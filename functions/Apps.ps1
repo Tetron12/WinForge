@@ -92,6 +92,10 @@ function Install-WinForgeApps {
     $stepIdx = 0
 
     foreach ($id in $AppIds) {
+        if ($sync.CancelSetupRequested) {
+            Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "App installation batch cancelled by user."
+            break
+        }
         $stepIdx++
         $app = $catalog[$id]
         $curProg = $ProgressOffset + $stepIdx

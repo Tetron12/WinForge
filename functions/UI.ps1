@@ -74,13 +74,23 @@ function Show-WinForgeUI {
     if ($sync.Controls["BtnCopyLogs"]) {
         $sync.Controls["BtnCopyLogs"].Add_Click({
             if ($sync.LogBox -and -not [string]::IsNullOrEmpty($sync.LogBox.Text)) {
-                try { [System.Windows.Clipboard]::SetText($sync.LogBox.Text) } catch { }
+                try {
+                    [System.Windows.Clipboard]::SetText($sync.LogBox.Text)
+                    if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgLogsCopied" }
+                } catch { }
             }
         })
     }
     if ($sync.Controls["BtnClearLogs"]) {
         $sync.Controls["BtnClearLogs"].Add_Click({
             if ($sync.LogBox) { $sync.LogBox.Clear() }
+        })
+    }
+    if ($sync.Controls["BtnCancelSetup"]) {
+        $sync.Controls["BtnCancelSetup"].Add_Click({
+            $sync.CancelSetupRequested = $true
+            $sync.Controls["BtnCancelSetup"].IsEnabled = $false
+            Write-WinForgeLog -Level "WARN" -Component "WinForge" -Message "Cancellation requested; finishing current step..."
         })
     }
 
@@ -106,9 +116,11 @@ function Show-WinForgeUI {
     })
     $sync.Controls["BtnHomeQuickApply"].Add_Click({
         $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
-        Apply-WinForgePresetSelections -ProfileKey $prof
-        Set-WinForgeWizardStep 5
-        Invoke-WinForgeQueuedSetup
+        if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
+            Apply-WinForgePresetSelections -ProfileKey $prof
+            Set-WinForgeWizardStep 5
+            Invoke-WinForgeQueuedSetup -SkipConfirm
+        }
     })
 
     $sync.Controls["BtnWizardBack"].Add_Click({
@@ -324,6 +336,45 @@ function Show-WinForgeUI {
     $initMsg = Get-WinForgeText -Key "MsgInitialized" -FormatArgs @($detected, [System.Globalization.CultureInfo]::CurrentUICulture.Name)
     Write-WinForgeLog -Level "OK" -Component "WinForge" -Message $initMsg
     $sync.StatusText.Text = Get-WinForgeText -Key "StatusReady"
+
+    function Register-WinForgeRowDoubleClick {
+        param([string]$ListName, [scriptblock]$OnChanged)
+        $lb = $sync.Controls[$ListName]
+        if (-not $lb) { return }
+        $lb.Tag = $OnChanged
+        $lb.Add_MouseDoubleClick({
+            param($sender, $e)
+            $cur = $e.OriginalSource
+            while ($cur -is [System.Windows.DependencyObject]) {
+                if ($cur -is [System.Windows.Controls.CheckBox]) { return }
+                $cur = [System.Windows.Media.VisualTreeHelper]::GetParent($cur)
+            }
+            $item = $sender.SelectedItem
+            if ($item -and $null -ne $item.PSObject.Properties["IsSelected"]) {
+                $item.IsSelected = (-not [bool]$item.IsSelected)
+                $sender.Items.Refresh()
+                if ($sender.Tag) { & $sender.Tag }
+            }
+        })
+    }
+    Register-WinForgeRowDoubleClick -ListName "LstApps" -OnChanged { Update-WinForgeAppSelectionCount }
+    Register-WinForgeRowDoubleClick -ListName "LstDebloat" -OnChanged { Update-WinForgeDebloatSelectionCount }
+    Register-WinForgeRowDoubleClick -ListName "LstTweaks" -OnChanged {
+        Sync-WinForgeDriverGuardCheckbox
+        Update-WinForgeTweakSelectionCount
+    }
+
+    $window.Add_PreviewKeyDown({
+        param($sender, $e)
+        if ($e.Key -eq [System.Windows.Input.Key]::F -and (([System.Windows.Input.Keyboard]::Modifiers -band [System.Windows.Input.ModifierKeys]::Control) -eq [System.Windows.Input.ModifierKeys]::Control)) {
+            $map = @{ 1 = "TxtAppSearch"; 3 = "TxtDebloatSearch"; 4 = "TxtTweakSearch" }
+            $step = [int]$sync.CurrentWizardStep
+            if ($map.ContainsKey($step) -and $sync.Controls[$map[$step]]) {
+                $null = $sync.Controls[$map[$step]].Focus()
+                $e.Handled = $true
+            }
+        }
+    })
 
     $window.Add_Closing({
         param($sender, $e)

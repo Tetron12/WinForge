@@ -391,12 +391,49 @@ function Update-WinForgeReviewSummary {
 }
 
 function Set-WinForgeApplyButtonsEnabled {
-    <# Prevents duplicate setup runs while a batch job is in flight. #>
+    <# Prevents duplicate setup runs and toggles the inline Cancel button while a job is active. #>
     param([bool]$Enabled)
     $sync.IsApplyingSetup = (-not $Enabled)
+    if ($Enabled) { $sync.CancelSetupRequested = $false }
     foreach ($btnName in @("BtnApplyAllSetup", "BtnHomeQuickApply")) {
         if ($sync.Controls[$btnName]) { $sync.Controls[$btnName].IsEnabled = $Enabled }
     }
+    if ($sync.Controls["BtnCancelSetup"]) {
+        $sync.Controls["BtnCancelSetup"].Visibility = if ($Enabled) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+        $sync.Controls["BtnCancelSetup"].IsEnabled = (-not $Enabled)
+    }
+}
+
+function Confirm-WinForgeHomeQuickApply {
+    <# Prompts with exact profile counts before overwriting current wizard selections. #>
+    param([Parameter(Mandatory = $true)][string]$ProfileKey)
+    $preset = Resolve-WinForgePreset -PresetKey $ProfileKey
+    if (-not $preset) { return $false }
+
+    $newApps = 0
+    if ($sync.AppItems) {
+        $newApps = @($sync.AppItems | Where-Object { ($preset.Apps -contains $_.Id) -and ($_.StatusKey -ne "StatusInstalled") }).Count
+    } else {
+        $newApps = $preset.Apps.Count
+    }
+    $cleanCnt = if ($sync.DebloatItems) {
+        @($sync.DebloatItems | Where-Object {
+            $isPres = if ($sync.InstalledAppxSet) { $sync.InstalledAppxSet.Contains($_.PackageId) } else { $true }
+            ($preset.DebloatDefaultSafe -and $_.SelectedByDefault -and $isPres)
+        }).Count
+    } else { 0 }
+    $twCnt = if ($sync.TweakItems) {
+        $isDesktop = ($sync.LastTelemetry -and (-not $sync.LastTelemetry.HasBattery))
+        @($sync.TweakItems | Where-Object {
+            $w = ($preset.Tweaks -contains $_.Id) -or ($ProfileKey -eq "DeveloperWorkstation" -and $_.Id -eq "WinForge_UltimatePerformance" -and $isDesktop)
+            $w -and ($_.StateKey -ne "StatusApplied")
+        }).Count
+    } else { $preset.Tweaks.Count }
+
+    if (($newApps + $cleanCnt + $twCnt) -le 0) { return $false }
+    if (-not $sync.Form) { return $true }
+    $msg = Get-WinForgeText -Key "MsgConfirmApply" -FormatArgs @($newApps, 0, $cleanCnt, $twCnt)
+    return ([System.Windows.MessageBox]::Show($sync.Form, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -eq [System.Windows.MessageBoxResult]::Yes)
 }
 
 function Invoke-WinForgeQueuedSetup {
@@ -440,6 +477,7 @@ function Invoke-WinForgeQueuedSetup {
         if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { return }
     }
 
+    $sync.CancelSetupRequested = $false
     Set-WinForgeApplyButtonsEnabled -Enabled $false
 
     if ($sync.Controls["BorderReviewResult"]) {
@@ -459,37 +497,45 @@ function Invoke-WinForgeQueuedSetup {
         if ($CreateRestore) {
             if (-not (New-WinForgeRestorePoint)) { $otherFail++ }
         }
-        if ($Tweaks -and $Tweaks.Count -gt 0) {
+        if ($Tweaks -and $Tweaks.Count -gt 0 -and -not $sync.CancelSetupRequested) {
             $twMsg = Get-WinForgeText -Key "ProgressApplyingTweaks"
             foreach ($tw in $Tweaks) {
+                if ($sync.CancelSetupRequested) {
+                    Write-WinForgeLog -Level "WARN" -Component "Tweaks" -Message "Tweak application cancelled by user."
+                    break
+                }
                 $progCur++
                 Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "$twMsg ($($tw.Title))"
                 if (Invoke-WinForgeTweak -Tweak $tw -Action "Apply") { $twOk++ } else { $twFail++ }
             }
         }
-        if ($DnsMode -eq "__DHCP__") {
-            $progCur++
-            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "DNS -> DHCP"
-            if (Invoke-WinForgePhysicalAdaptersDns -Reset) { $dnsChanged = $true } else { $otherFail++ }
-        } elseif ($DnsMode -and $DnsMode -ne "__KEEP__") {
-            $progCur++
-            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "DNS -> $DnsMode"
-            if (Invoke-WinForgePhysicalAdaptersDns -ProviderName $DnsMode) { $dnsChanged = $true } else { $otherFail++ }
+        if (-not $sync.CancelSetupRequested) {
+            if ($DnsMode -eq "__DHCP__") {
+                $progCur++
+                Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "DNS -> DHCP"
+                if (Invoke-WinForgePhysicalAdaptersDns -Reset) { $dnsChanged = $true } else { $otherFail++ }
+            } elseif ($DnsMode -and $DnsMode -ne "__KEEP__") {
+                $progCur++
+                Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "DNS -> $DnsMode"
+                if (Invoke-WinForgePhysicalAdaptersDns -ProviderName $DnsMode) { $dnsChanged = $true } else { $otherFail++ }
+            }
         }
-        if ($DebloatIds -and $DebloatIds.Count -gt 0) {
+        if ($DebloatIds -and $DebloatIds.Count -gt 0 -and -not $sync.CancelSetupRequested) {
             $progCur++
             Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "ProgressApplyingCleanup")
             $debCount = [int](Remove-WinForgeAppxPackages -PackageIds $DebloatIds)
         }
-        if ($RemoveOneDrive) {
+        if ($RemoveOneDrive -and -not $sync.CancelSetupRequested) {
             $progCur++
             Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "OneDrive"
             if (Invoke-WinForgeOneDriveUninstall) { $debCount++ } else { $otherFail++ }
         }
 
         $needOnline = (($GpuIds -and $GpuIds.Count -gt 0) -or ($AppIds -and $AppIds.Count -gt 0))
-        $hasNet = if ($needOnline) { Test-WinForgeInternetConnection } else { $true }
-        if ($needOnline -and -not $hasNet) {
+        $hasNet = if ($needOnline -and -not $sync.CancelSetupRequested) { Test-WinForgeInternetConnection } else { $true }
+        if ($sync.CancelSetupRequested) {
+            $appsSkip += $AppIds.Count + $GpuIds.Count
+        } elseif ($needOnline -and -not $hasNet) {
             $offlineSkip = $true
             $appsSkip += $AppIds.Count + $GpuIds.Count
             Write-WinForgeLog -Level "WARN" -Component "Network" -Message "No internet connection detected. Skipped online package downloads; local tweaks & cleanup finished."
@@ -498,6 +544,7 @@ function Invoke-WinForgeQueuedSetup {
                 if (-not (Test-WinForgeWinget)) { $null = Repair-WinForgeWinget }
                 $gpuInstalled = Get-WinForgeInstalledWingetIds
                 foreach ($pkg in $GpuIds) {
+                    if ($sync.CancelSetupRequested) { break }
                     $progCur++
                     $norm = Resolve-WinForgeWingetTarget -RawId $pkg
                     Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "ProgressInstallingApp" -FormatArgs @($norm.PackageId))
@@ -515,7 +562,7 @@ function Invoke-WinForgeQueuedSetup {
                     }
                 }
             }
-            if ($AppIds -and $AppIds.Count -gt 0) {
+            if ($AppIds -and $AppIds.Count -gt 0 -and -not $sync.CancelSetupRequested) {
                 $appRes = Install-WinForgeApps -AppIds $AppIds -ProgressOffset $progCur -ProgressTotal $progTotal
                 $progCur += $AppIds.Count
                 if ($appRes) {
@@ -528,8 +575,13 @@ function Invoke-WinForgeQueuedSetup {
         }
 
         Send-WinForgeShellSettingChange
-        if ($RestartExp) { Restart-WinForgeExplorer }
-        Write-WinForgeLog -Level "OK" -Component "WinForge" -Message "Queued workstation setup complete."
+        if ($RestartExp -and -not $sync.CancelSetupRequested) { Restart-WinForgeExplorer }
+        $wasCancelled = [bool]$sync.CancelSetupRequested
+        if ($wasCancelled) {
+            Write-WinForgeLog -Level "WARN" -Component "WinForge" -Message "Setup stopped after user cancellation request."
+        } else {
+            Write-WinForgeLog -Level "OK" -Component "WinForge" -Message "Queued workstation setup complete."
+        }
         return [PSCustomObject]@{
             AppsInstalled  = $appsOk
             AppsSkipped    = $appsSkip
@@ -539,6 +591,7 @@ function Invoke-WinForgeQueuedSetup {
             OtherFailed    = $otherFail
             DebloatRemoved = $debCount
             OfflineSkipped = $offlineSkip
+            Cancelled      = $wasCancelled
             NeedReboot     = ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $wingetReboot)
         }
     } -OnComplete {
@@ -546,7 +599,7 @@ function Invoke-WinForgeQueuedSetup {
         Set-WinForgeApplyButtonsEnabled -Enabled $true
         if ($res -and $sync.Controls["BorderReviewResult"]) {
             $totalFail = $res.AppsFailed + $res.TweaksFailed + $res.OtherFailed
-            $hasWarn = ($totalFail -gt 0 -or $res.OfflineSkipped)
+            $hasWarn = ($totalFail -gt 0 -or $res.OfflineSkipped -or $res.Cancelled)
             $pal = if ($hasWarn) { Get-WinForgeStatusPalette "warn" } else { Get-WinForgeStatusPalette "positive" }
             $bc = [System.Windows.Media.BrushConverter]::new()
             $sync.Controls["BorderReviewResult"].Background = $bc.ConvertFromString($pal.Bg)
@@ -554,6 +607,7 @@ function Invoke-WinForgeQueuedSetup {
             $sync.Controls["TxtReviewResultTitle"].Foreground = $bc.ConvertFromString($pal.Fg)
             $sync.Controls["TxtReviewResultTitle"].Text = Get-WinForgeText -Key $(if ($hasWarn) { "ReviewResultTitleWarn" } else { "ReviewResultTitleOk" })
             $body = Get-WinForgeText -Key "ReviewResultBody" -FormatArgs @($res.AppsInstalled, $res.AppsSkipped, $totalFail, $res.TweaksApplied, $res.DebloatRemoved)
+            if ($res.Cancelled) { $body += "  |  " + (Get-WinForgeText -Key "ReviewCancelledNote") }
             if ($res.OfflineSkipped) { $body += "  |  " + (Get-WinForgeText -Key "ReviewOfflineNote") }
             if ($res.NeedReboot) { $body += "  |  " + (Get-WinForgeText -Key "ReviewRebootNote") }
             $sync.Controls["TxtReviewResultDetail"].Text = $body

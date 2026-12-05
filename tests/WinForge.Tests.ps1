@@ -137,7 +137,7 @@ try {
         $null = Set-WinForgeLocale -LocaleCode "en-US"
         $enLtr = ($win.FlowDirection -eq [System.Windows.FlowDirection]::LeftToRight)
         $liveLocOk = $locDisplayClean -and ($trStart -eq "Tek Tek Seçerek İlerle") -and $arRtl -and $enLtr
-        $newControlsOk = ($null -ne $sync.Controls["ChkBlockWuDrivers"]) -and ($null -ne $sync.Controls["BorderReviewResult"]) -and ($null -ne $sync.Controls["LstRuntimes"]) -and ($null -ne $sync.Controls["BtnElevateAdmin"]) -and ($null -ne $sync.Controls["BtnReviewSaveCfg"]) -and ($null -ne $sync.Controls["BtnReviewLoadCfg"]) -and ($null -ne $sync.Controls["ChkDebloatInstalledOnly"]) -and ($null -ne $sync.Controls["TxtDebloatSelectionCount"]) -and ($null -ne $sync.Controls["TxtTweakSelectionCount"]) -and ($null -ne $sync.Controls["BtnCopyLogs"]) -and ($null -ne $sync.Controls["BtnClearLogs"]) -and ($null -ne $sync.Controls["BadgeOneDriveState"]) -and ($null -ne $sync.Controls["ChkAppsHideInstalled"]) -and ($null -ne $sync.Controls["BorderReviewAdminWarn"]) -and ($null -ne $sync.Controls["BtnReviewElevate"])
+        $newControlsOk = ($null -ne $sync.Controls["ChkBlockWuDrivers"]) -and ($null -ne $sync.Controls["BorderReviewResult"]) -and ($null -ne $sync.Controls["LstRuntimes"]) -and ($null -ne $sync.Controls["BtnElevateAdmin"]) -and ($null -ne $sync.Controls["BtnReviewSaveCfg"]) -and ($null -ne $sync.Controls["BtnReviewLoadCfg"]) -and ($null -ne $sync.Controls["ChkDebloatInstalledOnly"]) -and ($null -ne $sync.Controls["TxtDebloatSelectionCount"]) -and ($null -ne $sync.Controls["TxtTweakSelectionCount"]) -and ($null -ne $sync.Controls["BtnCopyLogs"]) -and ($null -ne $sync.Controls["BtnClearLogs"]) -and ($null -ne $sync.Controls["BadgeOneDriveState"]) -and ($null -ne $sync.Controls["ChkAppsHideInstalled"]) -and ($null -ne $sync.Controls["BorderReviewAdminWarn"]) -and ($null -ne $sync.Controls["BtnReviewElevate"]) -and ($null -ne $sync.Controls["BtnCancelSetup"])
         $win.Close()
         $sync.Form = $null
         $sync.Controls = $null
@@ -279,6 +279,12 @@ Assert-True ($hkcrOk -and ($hideToks -contains "home") -and ($hideToks -contains
 
 $spacedDeb = @($sync.configs.appx_debloat | Where-Object { $_.PackageId -match '\s' }).Count
 Assert-True ($spacedDeb -eq 0) "Zero whitespace characters in appx_debloat.json PackageId entries"
+
+$aiTw = $sync.configs.tweaks | Where-Object { $_.Id -eq "WPFTweaksWindowsAI" } | Select-Object -First 1
+$aiUndoOk = $aiTw -and $aiTw.UndoScript -and (($aiTw.UndoScript -join " ") -match "WSAIFabricSvc")
+$noSubsetDups = -not (($stdP.Tweaks -contains "FC_DisableNotepadAFeatures") -or ($stdP.Tweaks -contains "FC_DisablePersonalizedAds") -or ($stdP.Tweaks -contains "FC_DisableActivityHistory"))
+$cancelFnOk = ($null -ne (Get-Command Confirm-WinForgeHomeQuickApply -ErrorAction SilentlyContinue))
+Assert-True ($aiUndoOk -and $noSubsetDups -and $cancelFnOk) "WPFTweaksWindowsAI UndoScript, deduplicated Standard subset tweaks, and safe QuickApply/Cancel hooks verified"
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

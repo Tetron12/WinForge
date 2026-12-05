@@ -149,7 +149,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Apply {0} apps, {1} GPU/runtime tools, {2} cleanup targets, and {3} system/DNS tweaks to Windows?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "tr-TR": {
     "_meta": {
@@ -301,7 +304,10 @@
     "ProgressApplyingCleanup": "Ön yüklü uygulamalar temizleniyor...",
     "ProgressInstallingApp": "Kuruluyor: {0}...",
     "MsgConfirmApply": "{0} yeni uygulama, {1} GPU/bileşen, {2} temizlik hedefi ve {3} sistem/DNS ayarı Windows'a uygulanacak. Devam edilsin mi?",
-    "MsgConfirmCloseBusy": "Arka planda kurulum işlemleri devam ediyor. WinForge'u kapatmak istediğinizden emin misiniz?"
+    "MsgConfirmCloseBusy": "Arka planda kurulum işlemleri devam ediyor. WinForge'u kapatmak istediğinizden emin misiniz?",
+    "BtnCancelSetup": "İptal Et",
+    "MsgLogsCopied": "Kayıtlar panoya kopyalandı.",
+    "ReviewCancelledNote": "İşlem kullanıcı isteğiyle yarıda durduruldu."
   },
   "de-DE": {
     "_meta": {
@@ -453,7 +459,10 @@
     "ProgressApplyingCleanup": "Vorinstallierte Apps werden bereinigt...",
     "ProgressInstallingApp": "Installiere {0}...",
     "MsgConfirmApply": "{0} Apps, {1} GPU-/Laufzeit-Tools, {2} Bereinigungsziele und {3} System-/DNS-Optimierungen anwenden?",
-    "MsgConfirmCloseBusy": "Im Hintergrund laufen noch Installationsaufgaben. WinForge wirklich schließen?"
+    "MsgConfirmCloseBusy": "Im Hintergrund laufen noch Installationsaufgaben. WinForge wirklich schließen?",
+    "BtnCancelSetup": "Abbrechen",
+    "MsgLogsCopied": "Protokolle in die Zwischenablage kopiert.",
+    "ReviewCancelledNote": "Vorgang durch Benutzerabbruch vorzeitig beendet."
   },
   "fr-FR": {
     "_meta": {
@@ -605,7 +614,10 @@
     "ProgressApplyingCleanup": "Nettoyage des applications préinstallées...",
     "ProgressInstallingApp": "Installation de {0}...",
     "MsgConfirmApply": "Appliquer {0} applications, {1} outils GPU/runtimes, {2} nettoyages et {3} réglages système/DNS ?",
-    "MsgConfirmCloseBusy": "Des tâches d'installation sont en cours en arrière-plan. Voulez-vous vraiment fermer WinForge ?"
+    "MsgConfirmCloseBusy": "Des tâches d'installation sont en cours en arrière-plan. Voulez-vous vraiment fermer WinForge ?",
+    "BtnCancelSetup": "Annuler",
+    "MsgLogsCopied": "Journaux copiés dans le presse-papiers.",
+    "ReviewCancelledNote": "Opération interrompue à la demande de l'utilisateur."
   },
   "es-ES": {
     "_meta": {
@@ -757,7 +769,10 @@
     "ProgressApplyingCleanup": "Limpiando aplicaciones preinstaladas...",
     "ProgressInstallingApp": "Instalando {0}...",
     "MsgConfirmApply": "¿Aplicar {0} apps, {1} herramientas GPU/runtimes, {2} limpiezas y {3} ajustes de sistema/DNS?",
-    "MsgConfirmCloseBusy": "Hay tareas de configuración ejecutándose en segundo plano. ¿Seguro que desea cerrar WinForge?"
+    "MsgConfirmCloseBusy": "Hay tareas de configuración ejecutándose en segundo plano. ¿Seguro que desea cerrar WinForge?",
+    "BtnCancelSetup": "Cancelar",
+    "MsgLogsCopied": "Registros copiados al portapapeles.",
+    "ReviewCancelledNote": "Operación detenida antes de finalizar por cancelación del usuario."
   },
   "it-IT": {
     "_meta": {
@@ -909,7 +924,10 @@
     "ProgressApplyingCleanup": "Pulizia app preinstallate...",
     "ProgressInstallingApp": "Installazione di {0}...",
     "MsgConfirmApply": "Applicare {0} app, {1} strumenti GPU/runtime, {2} pulizie e {3} regolazioni sistema/DNS?",
-    "MsgConfirmCloseBusy": "Le attività di configurazione sono in esecuzione. Chiudere davvero WinForge?"
+    "MsgConfirmCloseBusy": "Le attività di configurazione sono in esecuzione. Chiudere davvero WinForge?",
+    "BtnCancelSetup": "Annulla",
+    "MsgLogsCopied": "Log copiati negli appunti.",
+    "ReviewCancelledNote": "Operazione interrotta anticipatamente dall'utente."
   },
   "pt-BR": {
     "_meta": {
@@ -1061,7 +1079,10 @@
     "ProgressApplyingCleanup": "Limpando aplicativos pré-instalados...",
     "ProgressInstallingApp": "Instalando {0}...",
     "MsgConfirmApply": "Aplicar {0} aplicativos, {1} ferramentas GPU/runtimes, {2} limpezas e {3} ajustes de sistema/DNS?",
-    "MsgConfirmCloseBusy": "As tarefas de configuração estão em andamento. Deseja realmente fechar o WinForge?"
+    "MsgConfirmCloseBusy": "As tarefas de configuração estão em andamento. Deseja realmente fechar o WinForge?",
+    "BtnCancelSetup": "Cancelar",
+    "MsgLogsCopied": "Logs copiados para a área de transferência.",
+    "ReviewCancelledNote": "Operação interrompida pelo usuário."
   },
   "pt-PT": {
     "_meta": {
@@ -1213,7 +1234,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Aplicar {0} apps, {1} ferramentas GPU, {2} limpezas e {3} ajustes de sistema/DNS?",
-    "MsgConfirmCloseBusy": "Existem tarefas de configuração em curso. Pretende mesmo fechar o WinForge?"
+    "MsgConfirmCloseBusy": "Existem tarefas de configuração em curso. Pretende mesmo fechar o WinForge?",
+    "BtnCancelSetup": "Cancelar",
+    "MsgLogsCopied": "Registos copiados para a área de transferência.",
+    "ReviewCancelledNote": "Operação interrompida pelo utilizador."
   },
   "ru-RU": {
     "_meta": {
@@ -1365,7 +1389,10 @@
     "ProgressApplyingCleanup": "Очистка предустановленных приложений...",
     "ProgressInstallingApp": "Установка {0}...",
     "MsgConfirmApply": "Применить {0} приложений, {1} компонентов GPU, {2} очисток и {3} настроек системы/DNS?",
-    "MsgConfirmCloseBusy": "Задачи настройки всё ещё выполняются в фоне. Вы уверены, что хотите закрыть WinForge?"
+    "MsgConfirmCloseBusy": "Задачи настройки всё ещё выполняются в фоне. Вы уверены, что хотите закрыть WinForge?",
+    "BtnCancelSetup": "Отмена",
+    "MsgLogsCopied": "Журнал скопирован в буфер обмена.",
+    "ReviewCancelledNote": "Операция остановлена пользователем."
   },
   "uk-UA": {
     "_meta": {
@@ -1517,7 +1544,10 @@
     "ProgressApplyingCleanup": "Очищення попередньо встановлених програм...",
     "ProgressInstallingApp": "Встановлення {0}...",
     "MsgConfirmApply": "Застосувати {0} програм, {1} компонентів GPU, {2} очищень і {3} системних/DNS налаштувань?",
-    "MsgConfirmCloseBusy": "Завдання налаштування ще виконуються у фоні. Ви впевнені, що хочете закрити WinForge?"
+    "MsgConfirmCloseBusy": "Завдання налаштування ще виконуються у фоні. Ви впевнені, що хочете закрити WinForge?",
+    "BtnCancelSetup": "Скасувати",
+    "MsgLogsCopied": "Журнал скопійовано до буфера обміну.",
+    "ReviewCancelledNote": "Операцію зупинено користувачем."
   },
   "pl-PL": {
     "_meta": {
@@ -1669,7 +1699,10 @@
     "ProgressApplyingCleanup": "Czyszczenie preinstalowanych aplikacji...",
     "ProgressInstallingApp": "Instalowanie {0}...",
     "MsgConfirmApply": "Zastosować {0} aplikacji, {1} narzędzi GPU/bibliotek, {2} elementów czyszczenia i {3} ustawień systemu/DNS?",
-    "MsgConfirmCloseBusy": "Zadania instalacyjne wciąż działają w tle. Czy na pewno chcesz zamknąć WinForge?"
+    "MsgConfirmCloseBusy": "Zadania instalacyjne wciąż działają w tle. Czy na pewno chcesz zamknąć WinForge?",
+    "BtnCancelSetup": "Anuluj",
+    "MsgLogsCopied": "Dzienniki skopiowane do schowka.",
+    "ReviewCancelledNote": "Operacja przerwana przez użytkownika."
   },
   "nl-NL": {
     "_meta": {
@@ -1821,7 +1854,10 @@
     "ProgressApplyingCleanup": "Voorgeïnstalleerde apps opschonen...",
     "ProgressInstallingApp": "{0} installeren...",
     "MsgConfirmApply": "{0} apps, {1} GPU-/runtime-tools, {2} opschoonacties en {3} systeem-/DNS-aanpassingen toepassen?",
-    "MsgConfirmCloseBusy": "Installatietaken worden nog op de achtergrond uitgevoerd. Weet u zeker dat u WinForge wilt sluiten?"
+    "MsgConfirmCloseBusy": "Installatietaken worden nog op de achtergrond uitgevoerd. Weet u zeker dat u WinForge wilt sluiten?",
+    "BtnCancelSetup": "Annuleren",
+    "MsgLogsCopied": "Logboeken naar klembord gekopieerd.",
+    "ReviewCancelledNote": "Bewerking voortijdig gestopt door gebruiker."
   },
   "ja-JP": {
     "_meta": {
@@ -1973,7 +2009,10 @@
     "ProgressApplyingCleanup": "プリインストールアプリを削除中...",
     "ProgressInstallingApp": "{0} をインストール中...",
     "MsgConfirmApply": "{0} 件のアプリ、{1} 件の GPU/ランタイム、{2} 件の削除、{3} 件のシステム/DNS 設定を適用しますか？",
-    "MsgConfirmCloseBusy": "セットアップ作業がバックグラウンドで実行中です。WinForge を閉じてもよろしいですか？"
+    "MsgConfirmCloseBusy": "セットアップ作業がバックグラウンドで実行中です。WinForge を閉じてもよろしいですか？",
+    "BtnCancelSetup": "中止",
+    "MsgLogsCopied": "ログをクリップボードにコピーしました。",
+    "ReviewCancelledNote": "ユーザーのキャンセルにより処理が中断されました。"
   },
   "ko-KR": {
     "_meta": {
@@ -2125,7 +2164,10 @@
     "ProgressApplyingCleanup": "기본 설치 앱 정리 중...",
     "ProgressInstallingApp": "{0} 설치 중...",
     "MsgConfirmApply": "앱 {0}개, GPU/런타임 {1}개, 정리 {2}개, 시스템/DNS 설정 {3}개를 적용하시겠습니까?",
-    "MsgConfirmCloseBusy": "백그라운드에서 설정 작업이 아직 실행 중입니다. WinForge를 닫으시겠습니까?"
+    "MsgConfirmCloseBusy": "백그라운드에서 설정 작업이 아직 실행 중입니다. WinForge를 닫으시겠습니까?",
+    "BtnCancelSetup": "취소",
+    "MsgLogsCopied": "로그가 클립보드에 복사되었습니다.",
+    "ReviewCancelledNote": "사용자 요청으로 작업이 중지되었습니다."
   },
   "zh-CN": {
     "_meta": {
@@ -2277,7 +2319,10 @@
     "ProgressApplyingCleanup": "正在清理预装应用...",
     "ProgressInstallingApp": "正在安装 {0}...",
     "MsgConfirmApply": "确定应用 {0} 个应用、{1} 个显卡/运行库、{2} 项清理和 {3} 项系统/DNS 优化吗？",
-    "MsgConfirmCloseBusy": "后台仍有配置任务正在运行。确定要关闭 WinForge 吗？"
+    "MsgConfirmCloseBusy": "后台仍有配置任务正在运行。确定要关闭 WinForge 吗？",
+    "BtnCancelSetup": "取消",
+    "MsgLogsCopied": "日志已复制到剪贴板。",
+    "ReviewCancelledNote": "操作已被用户提前取消。"
   },
   "zh-TW": {
     "_meta": {
@@ -2429,7 +2474,10 @@
     "ProgressApplyingCleanup": "正在清理預先安裝的應用程式...",
     "ProgressInstallingApp": "正在安裝 {0}...",
     "MsgConfirmApply": "確定套用 {0} 個應用程式、{1} 個 GPU/執行階段、{2} 項清理與 {3} 項系統/DNS 調整嗎？",
-    "MsgConfirmCloseBusy": "背景仍有設定工作正在執行。確定要關閉 WinForge 嗎？"
+    "MsgConfirmCloseBusy": "背景仍有設定工作正在執行。確定要關閉 WinForge 嗎？",
+    "BtnCancelSetup": "取消",
+    "MsgLogsCopied": "記錄已複製到剪貼簿。",
+    "ReviewCancelledNote": "操作已被使用者提前取消。"
   },
   "ar-SA": {
     "_meta": {
@@ -2581,7 +2629,10 @@
     "ProgressApplyingCleanup": "جارٍ تنظيف التطبيقات المثبتة مسبقًا...",
     "ProgressInstallingApp": "جارٍ تثبيت {0}...",
     "MsgConfirmApply": "هل تريد تطبيق {0} تطبيقات، و{1} أدوات شاشة، و{2} عناصر تنظيف، و{3} إعدادات نظام/DNS؟",
-    "MsgConfirmCloseBusy": "مهام الإعداد ما زالت قيد التشغيل في الخلفية. هل أنت متأكد من إغلاق WinForge؟"
+    "MsgConfirmCloseBusy": "مهام الإعداد ما زالت قيد التشغيل في الخلفية. هل أنت متأكد من إغلاق WinForge؟",
+    "BtnCancelSetup": "إلغاء",
+    "MsgLogsCopied": "تم نسخ السجل إلى الحافظة.",
+    "ReviewCancelledNote": "تم إيقاف العملية مبكرًا بناءً على طلب المستخدم."
   },
   "hi-IN": {
     "_meta": {
@@ -2733,7 +2784,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "क्या {0} ऐप्स, {1} GPU/रनटाइम, {2} क्लीनअप और {3} सिस्टम/DNS सेटिंग्स लागू करें?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "id-ID": {
     "_meta": {
@@ -2885,7 +2939,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Terapkan {0} aplikasi, {1} alat GPU/runtime, {2} pembersihan, dan {3} pengaturan sistem/DNS?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "vi-VN": {
     "_meta": {
@@ -3037,7 +3094,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Áp dụng {0} ứng dụng, {1} công cụ GPU, {2} mục dọn dẹp và {3} tùy chỉnh hệ thống/DNS?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "th-TH": {
     "_meta": {
@@ -3189,7 +3249,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "ต้องการใช้ {0} แอป, {1} เครื่องมือ GPU, {2} การลบ และ {3} การตั้งค่าระบบ/DNS หรือไม่?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "sv-SE": {
     "_meta": {
@@ -3341,7 +3404,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Tillämpa {0} appar, {1} GPU-verktyg, {2} rensningar och {3} system-/DNS-inställningar?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "nb-NO": {
     "_meta": {
@@ -3493,7 +3559,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Bruk {0} apper, {1} GPU-verktøy, {2} opprydninger og {3} system-/DNS-valg?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "da-DK": {
     "_meta": {
@@ -3645,7 +3714,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Anvend {0} apps, {1} GPU-værktøjer, {2} oprydninger og {3} system-/DNS-valg?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "fi-FI": {
     "_meta": {
@@ -3797,7 +3869,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Käytetäänkö {0} sovellusta, {1} GPU-työkalua, {2} siivousta ja {3} järjestelmä/DNS-asetusta?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "cs-CZ": {
     "_meta": {
@@ -3949,7 +4024,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Použít {0} aplikací, {1} nástrojů GPU, {2} odebrání a {3} nastavení systému/DNS?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "sk-SK": {
     "_meta": {
@@ -4101,7 +4179,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Použiť {0} aplikácií, {1} nástrojov GPU, {2} odstránení a {3} nastavení systému/DNS?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "hu-HU": {
     "_meta": {
@@ -4253,7 +4334,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Alkalmazza a(z) {0} alkalmazást, {1} GPU-elemet, {2} eltávolítást és {3} rendszer/DNS beállítást?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "ro-RO": {
     "_meta": {
@@ -4405,7 +4489,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Aplicați {0} aplicații, {1} instrumente GPU, {2} curățări și {3} setări sistem/DNS?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "bg-BG": {
     "_meta": {
@@ -4557,7 +4644,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Да се приложат ли {0} приложения, {1} GPU инструмента, {2} почиствания и {3} системни/DNS настройки?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "el-GR": {
     "_meta": {
@@ -4709,7 +4799,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Να εφαρμοστούν {0} εφαρμογές, {1} εργαλεία GPU, {2} αφαιρέσεις και {3} ρυθμίσεις συστήματος/DNS;",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "he-IL": {
     "_meta": {
@@ -4861,7 +4954,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "להחיל {0} אפליקציות, {1} כלי GPU, {2} הסרות ו-{3} התאמות מערכת/DNS?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "fa-IR": {
     "_meta": {
@@ -5013,7 +5109,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "آیا {0} برنامه، {1} ابزار گرافیک، {2} مورد پاک‌سازی و {3} تنظیم سیستم/DNS اعمال شود؟",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "ms-MY": {
     "_meta": {
@@ -5165,7 +5264,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Laksanakan {0} aplikasi, {1} alat GPU, {2} pembersihan dan {3} tetapan sistem/DNS?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "tl-PH": {
     "_meta": {
@@ -5317,7 +5419,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Ilapat ang {0} apps, {1} GPU tools, {2} paglilinis, at {3} system/DNS tweaks?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "bn-BD": {
     "_meta": {
@@ -5469,7 +5574,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "{0}টি অ্যাপ, {1}টি GPU টুল, {2}টি ক্লিনআপ ও {3}টি সিস্টেম/DNS সেটিং প্রয়োগ করবেন?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "ur-PK": {
     "_meta": {
@@ -5621,7 +5729,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "کیا {0} ایپس، {1} GPU ٹولز، {2} کلین اپ اور {3} سسٹم/DNS ترتیبات لاگو کریں؟",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "az-Latn-AZ": {
     "_meta": {
@@ -5773,7 +5884,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "{0} yeni tətbiq, {1} GPU vasitəsi, {2} təmizlik və {3} sistem/DNS ayarı tətbiq olunsun?",
-    "MsgConfirmCloseBusy": "Arxa planda quraşdırma əməliyyatları davam edir. WinForge-u bağlamaq istədiyinizə əminsiniz?"
+    "MsgConfirmCloseBusy": "Arxa planda quraşdırma əməliyyatları davam edir. WinForge-u bağlamaq istədiyinizə əminsiniz?",
+    "BtnCancelSetup": "Ləğv et",
+    "MsgLogsCopied": "Jurnal buferə kopyalandı.",
+    "ReviewCancelledNote": "Əməliyyat istifadəçi tərəfindən yarıda dayandırıldı."
   },
   "kk-KZ": {
     "_meta": {
@@ -5925,7 +6039,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "{0} қолданба, {1} GPU құралы, {2} тазалау және {3} жүйе/DNS параметрін қолдану керек пе?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "uz-Latn-UZ": {
     "_meta": {
@@ -6077,7 +6194,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "{0} ta ilova, {1} ta GPU vositasi, {2} ta tozalash va {3} ta tizim/DNS sozlamasi qo'llansinmi?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "sr-Latn-RS": {
     "_meta": {
@@ -6229,7 +6349,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Primeniti {0} aplikacija, {1} GPU alata, {2} čišćenja i {3} sistemskih/DNS podešavanja?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "hr-HR": {
     "_meta": {
@@ -6381,7 +6504,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Primijeniti {0} aplikacija, {1} GPU alata, {2} čišćenja i {3} postavki sustava/DNS-a?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "sl-SI": {
     "_meta": {
@@ -6533,7 +6659,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Uporabim {0} aplikacij, {1} orodij GPU, {2} čiščenj in {3} sistemskih/DNS nastavitev?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "lt-LT": {
     "_meta": {
@@ -6685,7 +6814,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Taikyti {0} programų, {1} GPU įrankių, {2} šalinimų ir {3} sistemos/DNS nustatymų?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "lv-LV": {
     "_meta": {
@@ -6837,7 +6969,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Lietot {0} lietotnes, {1} GPU rīkus, {2} tīrīšanas un {3} sistēmas/DNS iestatījumus?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "et-EE": {
     "_meta": {
@@ -6989,7 +7124,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Kas rakendada {0} rakendust, {1} GPU tööriista, {2} puhastust ja {3} süsteemi/DNS sätet?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "ca-ES": {
     "_meta": {
@@ -7141,7 +7279,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Voleu aplicar {0} aplicacions, {1} eines GPU, {2} neteges i {3} ajustos de sistema/DNS?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "eu-ES": {
     "_meta": {
@@ -7293,7 +7434,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Aplikatu {0} aplikazio, {1} GPU tresna, {2} garbiketa eta {3} sistema/DNS doikuntza?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "gl-ES": {
     "_meta": {
@@ -7445,7 +7589,10 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Aplicar {0} aplicacións, {1} ferramentas GPU, {2} limpezas e {3} axustes de sistema/DNS?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   },
   "af-ZA": {
     "_meta": {
@@ -7597,6 +7744,9 @@
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
     "MsgConfirmApply": "Pas {0} toepassings, {1} GPU-nutsgoed, {2} skoonmaakaksies en {3} stelsel-/DNS-instellings toe?",
-    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
+    "BtnCancelSetup": "Cancel",
+    "MsgLogsCopied": "Logs copied to clipboard.",
+    "ReviewCancelledNote": "Operation stopped early by user cancellation."
   }
 }

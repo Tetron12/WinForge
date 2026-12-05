@@ -1042,6 +1042,7 @@
             <StackPanel>
                 <DockPanel>
                     <Button x:Name="BtnToggleLogs" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="26" Padding="10,2" Tag="loc:BtnShowLogs" Content="Logs" Margin="8,0,0,0"/>
+                    <Button x:Name="BtnCancelSetup" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="26" Padding="10,2" Visibility="Collapsed" Tag="loc:BtnCancelSetup" Content="Cancel" Foreground="#FCA5A5" BorderBrush="#7F1D1D" Margin="8,0,0,0"/>
                     <ProgressBar x:Name="ProgressBar" DockPanel.Dock="Right" Width="170" Height="5" Visibility="Collapsed" VerticalAlignment="Center" Foreground="#4CC2FF" Background="#25252B"/>
                     <TextBlock x:Name="StatusText" Tag="loc:StatusReady" Text="Ready" FontWeight="Medium" Foreground="#A1A1AA" VerticalAlignment="Center" FontSize="12"/>
                 </DockPanel>

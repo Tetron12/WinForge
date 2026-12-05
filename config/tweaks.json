@@ -2598,7 +2598,9 @@
     "ApplyScript": [
       "$pkg = Get-AppxPackage MicrosoftWindows.Client.CoreAI -ErrorAction SilentlyContinue\r\nif ($pkg) {\r\n    $sid = (Get-LocalUser $env:USERNAME -ErrorAction SilentlyContinue).SID.Value\r\n    if ($sid) { New-Item \"HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Appx\\AppxAllUserStore\\EndOfLife\\$sid\\$($pkg.PackageFullName)\" -Force | Out-Null }\r\n    Remove-AppxPackage -Package $pkg.PackageFullName -ErrorAction SilentlyContinue\r\n}\r\nGet-AppxPackage -AllUsers '*Copilot*' -ErrorAction SilentlyContinue | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue\r\nif (Get-Service -Name WSAIFabricSvc -ErrorAction SilentlyContinue) { Set-Service -Name WSAIFabricSvc -StartupType Disabled -ErrorAction SilentlyContinue }\r\n$recall = Get-WindowsOptionalFeature -Online -FeatureName Recall -ErrorAction SilentlyContinue\r\nif ($recall -and $recall.State -eq 'Enabled') { Disable-WindowsOptionalFeature -FeatureName Recall -Online -NoRestart -ErrorAction SilentlyContinue | Out-Null }"
     ],
-    "UndoScript": {}
+    "UndoScript": [
+      "if (Get-Service -Name WSAIFabricSvc -ErrorAction SilentlyContinue) { Set-Service -Name WSAIFabricSvc -StartupType Manual -ErrorAction SilentlyContinue }"
+    ]
   },
   {
     "Id": "WPFTweaksWPBT",
