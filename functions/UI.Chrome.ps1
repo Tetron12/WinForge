@@ -2,6 +2,15 @@
 
 function Set-WinForgeWindowChrome {
     param([Parameter(Mandatory = $true)][System.Windows.Window]$Window)
+    try {
+        $wa = [System.Windows.SystemParameters]::WorkArea
+        if ($wa.Width -gt 0 -and $wa.Height -gt 0) {
+            if ($Window.Width -gt ($wa.Width - 24)) { $Window.Width = [Math]::Max(640, ($wa.Width - 24)) }
+            if ($Window.Height -gt ($wa.Height - 24)) { $Window.Height = [Math]::Max(460, ($wa.Height - 24)) }
+            if ($Window.MinHeight -gt $Window.Height) { $Window.MinHeight = $Window.Height }
+            if ($Window.MinWidth -gt $Window.Width) { $Window.MinWidth = $Window.Width }
+        }
+    } catch { }
     $Window.Add_SourceInitialized({
         try {
             if (-not ('WinForge.DwmNative' -as [type])) {
