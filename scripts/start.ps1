@@ -1,0 +1,162 @@
+<#
+.SYNOPSIS
+    WinForge - Post-Install Windows Workstation Setup & Optimization Suite
+.DESCRIPTION
+    Unified Windows post-installation workstation setup, batch application installer,
+    GPU driver advisor, app cleanup, system tweaks, and 50-language localized WPF suite.
+#>
+param(
+    [string]$Config = "",
+    [ValidateSet("", "EssentialFresh", "DeveloperWorkstation")]
+    [string]$Preset = "",
+    [string]$Locale = "",
+    [switch]$NoElevation,
+    [switch]$Headless,
+    [switch]$DryRun
+)
+
+function Test-WinForgeOwnsFileProcess {
+    param(
+        [string]$ScriptPath = $PSCommandPath,
+        [string[]]$CommandLineArgs = [Environment]::GetCommandLineArgs()
+    )
+
+    if ([string]::IsNullOrWhiteSpace($ScriptPath)) { return $false }
+
+    $hostOptionKinds = [ordered]@{
+        Command = "Command"; EncodedCommand = "Command"; CommandWithArgs = "Command"; File = "File"
+        ConfigurationFile = "Value"; ConfigurationName = "Value"; CustomPipeName = "Value"; ExecutionPolicy = "Value"
+        InputFormat = "Value"; Interactive = "Switch"; Login = "Switch"; MTA = "Switch"; NoLogo = "Switch"
+        NonInteractive = "Switch"; NoProfile = "Switch"; NoProfileLoadTime = "Switch"; OutputFormat = "Value"
+        PSConsoleFile = "Value"; SettingsFile = "Value"; SSHServerMode = "Switch"; STA = "Switch"
+        Version = "Value"; WindowStyle = "Value"; WorkingDirectory = "Value"; NoExit = "NoExit"
+    }
+    $hostOptionAliases = @{
+        c = "Command"; cwa = "Command"; e = "Command"; ec = "Command"; f = "File"; noe = "NoExit"
+        config = "Value"; ConfigName = "Value"; CustomPipe = "Value"; ep = "Value"; ex = "Value"
+        i = "Switch"; Input = "Value"; In = "Value"; if = "Value"; Output = "Value"; Out = "Value"; of = "Value"
+        Settings = "Value"; Window = "Value"; w = "Value"; Working = "Value"; wd = "Value"
+    }
+
+    for ($index = 1; $index -lt $CommandLineArgs.Count; $index++) {
+        $arg = $CommandLineArgs[$index]
+        $optionKind = $null
+        if (-not [string]::IsNullOrWhiteSpace($arg) -and $arg.StartsWith("-")) {
+            $optName = $arg.TrimStart("-")
+            if ($hostOptionAliases.ContainsKey($optName)) {
+                $optionKind = $hostOptionAliases[$optName]
+            } else {
+                $matches = @($hostOptionKinds.Keys | Where-Object { $_.StartsWith($optName, [StringComparison]::OrdinalIgnoreCase) })
+                $kinds = @($matches | ForEach-Object { $hostOptionKinds[$_] } | Select-Object -Unique)
+                if ($kinds.Count -eq 1) { $optionKind = $kinds[0] }
+            }
+        }
+        switch ($optionKind) {
+            "Command" { return $false }
+            "NoExit"  { return $false }
+            "Switch"  { continue }
+            "File"    {
+                if ($index + 1 -ge $CommandLineArgs.Count) { return $false }
+                $fileTarget = $CommandLineArgs[$index + 1]
+                if ([string]::IsNullOrWhiteSpace($fileTarget) -or $fileTarget -eq "-") { return $false }
+                return [string]::Equals([IO.Path]::GetFullPath($fileTarget), [IO.Path]::GetFullPath($ScriptPath), [StringComparison]::OrdinalIgnoreCase)
+            }
+            "Value"   { $index++; continue }
+        }
+        if ($arg.StartsWith("-")) { continue }
+        return [string]::Equals([IO.Path]::GetFullPath($arg), [IO.Path]::GetFullPath($ScriptPath), [StringComparison]::OrdinalIgnoreCase)
+    }
+    return $false
+}
+
+$script:WinForgeIsFileProcess = Test-WinForgeOwnsFileProcess
+
+if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
+    Write-Host "WinForge cannot run because PowerShell LanguageMode is restricted by security policies." -ForegroundColor Red
+    $global:LASTEXITCODE = 1
+    if ($env:WINFORGE_HEADLESS_CHILD -eq "1" -or $script:WinForgeIsFileProcess) { exit 1 }
+    return 1
+}
+
+function New-WinForgeElevationCommand {
+    param(
+        [string]$ScriptPath,
+        [hashtable]$Parameters = @{},
+        [switch]$HeadlessMode
+    )
+
+    $launchData = @{
+        ScriptPath = $ScriptPath
+        Parameters = $Parameters
+        Headless   = [bool]$HeadlessMode
+    }
+    $serialized = [System.Management.Automation.PSSerializer]::Serialize($launchData)
+    $payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($serialized))
+
+    $bootstrap = @"
+`$launchXml = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('$payload'))
+`$launch = [System.Management.Automation.PSSerializer]::Deserialize(`$launchXml)
+`$invokeParameters = `$launch.Parameters
+if (`$launch.Headless) { `$env:WINFORGE_HEADLESS_CHILD = '1' }
+if (`$launch.ScriptPath -and (Test-Path -LiteralPath `$launch.ScriptPath)) {
+    & `$launch.ScriptPath @invokeParameters
+}
+"@
+    return [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($bootstrap))
+}
+
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if (-not $NoElevation -and -not $isAdmin -and $PSCommandPath) {
+    $elevParams = @{}
+    foreach ($p in $PSBoundParameters.GetEnumerator()) {
+        $elevParams[$p.Key] = if ($p.Value -is [switch]) { [bool]$p.Value } else { $p.Value }
+    }
+    $psCmd = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
+
+    if ($Headless -or $Config -or $Preset -or $DryRun) {
+        try {
+            $enc = New-WinForgeElevationCommand -ScriptPath $PSCommandPath -Parameters $elevParams -HeadlessMode
+            $elevProc = Start-Process -FilePath $psCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $enc) -Verb RunAs -Wait -PassThru -ErrorAction Stop
+            $global:LASTEXITCODE = $elevProc.ExitCode
+            if ($script:WinForgeIsFileProcess) { exit $elevProc.ExitCode }
+            return $elevProc.ExitCode
+        } catch {
+            Write-Host "Elevation declined or failed: $($_.Exception.Message)" -ForegroundColor Red
+            $global:LASTEXITCODE = 1
+            if ($script:WinForgeIsFileProcess) { exit 1 }
+            return 1
+        }
+    }
+
+    try {
+        $enc = New-WinForgeElevationCommand -ScriptPath $PSCommandPath -Parameters $elevParams
+        Start-Process -FilePath $psCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $enc) -Verb RunAs -ErrorAction Stop
+        if ($script:WinForgeIsFileProcess) { exit 0 }
+        return
+    } catch {
+        # UAC declined; continue gracefully in Standard User mode
+    }
+}
+
+$ErrorActionPreference = "Continue"
+
+if (-not $sync) {
+    $sync = [Hashtable]::Synchronized(@{})
+}
+$sync.RequestedLocale = $Locale
+$sync.EntryScriptPath = $PSCommandPath
+
+$logDir = Join-Path $env:TEMP "WinForge"
+if (-not (Test-Path -LiteralPath $logDir)) {
+    New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+}
+$sync.LogFile = Join-Path $logDir "winforge.log"
+
+try {
+    $Host.UI.RawUI.WindowTitle = "WinForge Console"
+    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+} catch { }
+
+if (-not $sync.configs) {
+    $sync.configs = @{}
+}

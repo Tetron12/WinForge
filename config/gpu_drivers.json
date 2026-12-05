@@ -1,0 +1,28 @@
+{
+  "CoreRuntimes": [
+    {
+      "Id": "vcredist14",
+      "Name": "Microsoft Visual C++ 2015-2022 Redistributable (x64)",
+      "WingetId": "Microsoft.VCRedist.2015+.x64",
+      "RequiredFor": "Almost all PC games, creative apps, and native runtimes"
+    },
+    {
+      "Id": "vcredist14_x86",
+      "Name": "Microsoft Visual C++ 2015-2022 Redistributable (x86)",
+      "WingetId": "Microsoft.VCRedist.2015+.x86",
+      "RequiredFor": "32-bit game launchers, plugins, and legacy utilities"
+    },
+    {
+      "Id": "directx",
+      "Name": "Microsoft DirectX End-User Runtime",
+      "WingetId": "Microsoft.DirectX",
+      "RequiredFor": "DirectX 9/10/11 legacy shader & audio DLLs (d3dx9, xinput)"
+    },
+    {
+      "Id": "dotnet8",
+      "Name": ".NET 8.0 Desktop Runtime",
+      "WingetId": "Microsoft.DotNet.DesktopRuntime.8",
+      "RequiredFor": "Modern WPF/WinUI desktop utilities"
+    }
+  ]
+}

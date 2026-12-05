@@ -1,0 +1,1306 @@
+[
+    {
+        "PackageId":  "Microsoft.SurfaceHub",
+        "Name":  "Surface Hub",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.SurfaceHub).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.RemoteDesktop",
+        "Name":  "Remote Desktop",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.RemoteDesktop).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.Whiteboard",
+        "Name":  "Whiteboard",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.Whiteboard).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.WindowsStore",
+        "Name":  "Windows Store",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.WindowsStore).",
+        "Recommendation":  "unsafe",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.windowscommunicationsapps",
+        "Name":  "Mail and Calendar",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.windowscommunicationsapps).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.MSPaint",
+        "Name":  "MS Paint",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.MSPaint).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.M365Companions",
+        "Name":  "M365 Companions",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.M365Companions).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.OneDrive",
+        "Name":  "One Drive",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.OneDrive).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "MicrosoftCorporationII.Windows365",
+        "Name":  "Windows365",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (MicrosoftCorporationII.Windows365).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.People",
+        "Name":  "People",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.People).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "B9ECED6F.ASUSPCAssistant",
+        "Name":  "ASUSPC Assistant",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (B9ECED6F.ASUSPCAssistant).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "AcerIncorporated.AcerCareCenterS",
+        "Name":  "Acer Care Center S",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AcerIncorporated.AcerCareCenterS).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "B9ECED6F.Glidex",
+        "Name":  "Glidex",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (B9ECED6F.Glidex).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "9426MICRO-STARINTERNATION.MSICenter",
+        "Name":  "MSI Center",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (9426MICRO-STARINTERNATION.MSICenter).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "SAMSUNGELECTRONICSCoLtd.SamsungQuickShare",
+        "Name":  "Samsung Quick Share",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCoLtd.SamsungQuickShare).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.XboxGameOverlay",
+        "Name":  "Xbox Game Overlay",
+        "Category":  "Xbox \u0026 Gaming",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.XboxGameOverlay).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.WindowsTerminal",
+        "Name":  "Windows Terminal",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.WindowsTerminal).",
+        "Recommendation":  "unsafe",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "MicrosoftWindows.Client.WebExperience",
+        "Name":  "Web Experience",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (MicrosoftWindows.Client.WebExperience).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "AD2F1837.OMENCommandCenter",
+        "Name":  "OMEN Command Center",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AD2F1837.OMENCommandCenter).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.WidgetsPlatformRuntime",
+        "Name":  "Widgets Platform Runtime",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.WidgetsPlatformRuntime).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "NYTCrossword",
+        "Name":  "NYT Crossword",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (NYTCrossword).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "4DF9E0F8.Netflix",
+        "Name":  "Netflix",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (4DF9E0F8.Netflix).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "OneCalendar",
+        "Name":  "One Calendar",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (OneCalendar).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "PhototasticCollage",
+        "Name":  "Phototastic Collage",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (PhototasticCollage).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "PandoraMediaInc",
+        "Name":  "Pandora Media Inc",
+        "Category":  "AI \u0026 Assistants",
+        "Description":  "Windows built-in or pre-installed package (PandoraMediaInc).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "king.com.CandyCrushSaga",
+        "Name":  "Candy Crush Saga",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (king.com.CandyCrushSaga).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "king.com.BubbleWitch3Saga",
+        "Name":  "Bubble Witch3 Saga",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (king.com.BubbleWitch3Saga).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "king.com.CandyCrushSodaSaga",
+        "Name":  "Candy Crush Soda Saga",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (king.com.CandyCrushSodaSaga).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "MarchofEmpires",
+        "Name":  "Marchof Empires",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (MarchofEmpires).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "LinkedInforWindows",
+        "Name":  "Linked Infor Windows",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (LinkedInforWindows).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "BytedancePte.Ltd.TikTok",
+        "Name":  "Tik Tok",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (BytedancePte.Ltd.TikTok).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "SpotifyAB.SpotifyMusic",
+        "Name":  "Spotify Music",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (SpotifyAB.SpotifyMusic).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "TuneInRadio",
+        "Name":  "Tune In Radio",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (TuneInRadio).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.Edge XPFFTQ037JWMHS",
+        "Name":  "Microsoft Edge",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.Edge XPFFTQ037JWMHS).",
+        "Recommendation":  "unsafe",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "WinZipUniversal",
+        "Name":  "Win Zip Universal",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (WinZipUniversal).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "PolarrPhotoEditorAcademicEdition",
+        "Name":  "Polarr Photo Editor Academic Edition",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (PolarrPhotoEditorAcademicEdition).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "PicsArt-PhotoStudio",
+        "Name":  "Pics Art-Photo Studio",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (PicsArt-PhotoStudio).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "flaregamesGmbH.RoyalRevolt",
+        "Name":  "Royal Revolt",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (flaregamesGmbH.RoyalRevolt).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "SlingTV",
+        "Name":  "Sling TV",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (SlingTV).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Sidia.LiveWallpaper",
+        "Name":  "Live Wallpaper",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Sidia.LiveWallpaper).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "SAMSUNGELECTRONICSCO.LTD.PCGallery",
+        "Name":  "PC Gallery",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCO.LTD.PCGallery).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "AD2F1837.HPQuickDrop",
+        "Name":  "HP Quick Drop",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPQuickDrop).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "AD2F1837.HPPrivacySettings",
+        "Name":  "HP Privacy Settings",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPPrivacySettings).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "AD2F1837.HPQuickTouch",
+        "Name":  "HP Quick Touch",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPQuickTouch).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "AD2F1837.HPSupportAssistant",
+        "Name":  "HP Support Assistant",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPSupportAssistant).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "AD2F1837.HPRegistration",
+        "Name":  "HP Registration",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPRegistration).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "AD2F1837.HPJumpStarts",
+        "Name":  "HP Jump Starts",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPJumpStarts).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "AD2F1837.HPFileViewer",
+        "Name":  "HP File Viewer",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPFileViewer).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "AD2F1837.HPPCHardwareDiagnosticsWindows",
+        "Name":  "HPPC Hardware Diagnostics Windows",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPPCHardwareDiagnosticsWindows).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "AD2F1837.HPPrinterControl",
+        "Name":  "HP Printer Control",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPPrinterControl).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "AD2F1837.HPPowerManager",
+        "Name":  "HP Power Manager",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPPowerManager).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "LenovoCompanyLimited.LenovoVantageService",
+        "Name":  "Lenovo Vantage Service",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (LenovoCompanyLimited.LenovoVantageService).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "E046963F.LenovoCompanion",
+        "Name":  "Lenovo Companion",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (E046963F.LenovoCompanion).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "DellInc.DellSupportAssistforPCs",
+        "Name":  "Dell Support Assistfor P Cs",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (DellInc.DellSupportAssistforPCs).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "DellInc.DellMobileConnect",
+        "Name":  "Dell Mobile Connect",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (DellInc.DellMobileConnect).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "DellInc.DellDigitalDelivery",
+        "Name":  "Dell Digital Delivery",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (DellInc.DellDigitalDelivery).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "AD2F1837.HPSystemInformation",
+        "Name":  "HP System Information",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPSystemInformation).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "AD2F1837.HPSureShieldAI",
+        "Name":  "HP Sure Shield AI",
+        "Category":  "AI \u0026 Assistants",
+        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPSureShieldAI).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "AD2F1837.HPWelcome",
+        "Name":  "HP Welcome",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPWelcome).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "AD2F1837.myHP",
+        "Name":  "My HP",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AD2F1837.myHP).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "AD2F1837.HPWorkWell",
+        "Name":  "HP Work Well",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPWorkWell).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "SAMSUNGELECTRONICSCO.LTD.SamsungWelcome",
+        "Name":  "Samsung Welcome",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCO.LTD.SamsungWelcome).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "SAMSUNGELECTRONICSCO.LTD.Bixby",
+        "Name":  "Bixby",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCO.LTD.Bixby).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "SAMSUNGELECTRONICSCO.LTD.SmartThingsWindows",
+        "Name":  "Smart Things Windows",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCO.LTD.SmartThingsWindows).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "SAMSUNGELECTRONICSCoLtd.SecondScreen",
+        "Name":  "Second Screen",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCoLtd.SecondScreen).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "SAMSUNGELECTRONICSCoLtd.MultiControl",
+        "Name":  "Multi Control",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCoLtd.MultiControl).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "SAMSUNGELECTRONICSCoLtd.SamsungNotes",
+        "Name":  "Samsung Notes",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCoLtd.SamsungNotes).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "SAMSUNGELECTRONICSCoLtd.SamsungFlux",
+        "Name":  "Samsung Flux",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCoLtd.SamsungFlux).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "B9ECED6F.ScreenPadMaster",
+        "Name":  "Screen Pad Master",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (B9ECED6F.ScreenPadMaster).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "SAMSUNGELECTRONICSCO.LTD.SamsungScreenRecording",
+        "Name":  "Samsung Screen Recording",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCO.LTD.SamsungScreenRecording).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "SAMSUNGELECTRONICSCO.LTD.SamsungStudio",
+        "Name":  "Samsung Studio",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCO.LTD.SamsungStudio).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "AD2F1837.HPConnectedMusic",
+        "Name":  "HP Connected Music",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPConnectedMusic).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "AD2F1837.HPAIExperienceCenter",
+        "Name":  "HPAI Experience Center",
+        "Category":  "AI \u0026 Assistants",
+        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPAIExperienceCenter).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "AD2F1837.HPConnectedPhotopoweredbySnapfish",
+        "Name":  "HP Connected Photopoweredby Snapfish",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPConnectedPhotopoweredbySnapfish).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "AD2F1837.HPEasyClean",
+        "Name":  "HP Easy Clean",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPEasyClean).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "AD2F1837.HPDesktopSupportUtilities",
+        "Name":  "HP Desktop Support Utilities",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPDesktopSupportUtilities).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "9426MICRO-STARINTERNATION.BusinessCenter",
+        "Name":  "Business Center",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (9426MICRO-STARINTERNATION.BusinessCenter).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "SAMSUNGELECTRONICSCO.LTD.PENUP",
+        "Name":  "PENUP",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCO.LTD.PENUP).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "AcerIncorporated.AcerRegistration",
+        "Name":  "Acer Registration",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AcerIncorporated.AcerRegistration).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "LGElectronics.LGMonitorApp",
+        "Name":  "LG Monitor App",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (LGElectronics.LGMonitorApp).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "E0469640.SmartAppearance",
+        "Name":  "Smart Appearance",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (E0469640.SmartAppearance).",
+        "Recommendation":  "optional",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Facebook.Instagram",
+        "Name":  "Instagram",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Facebook.Instagram).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.GamingApp",
+        "Name":  "Xbox App",
+        "Category":  "Xbox \u0026 Gaming",
+        "Description":  "Serves as the primary gaming library manager, social community interface, and PC Game Pass dashboard.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.BingWeather",
+        "Name":  "Weather",
+        "Category":  "Bing \u0026 Web Services",
+        "Description":  "Displays local real-time weather tracking, radar maps, and historical meteorological forecasts.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.XboxGamingOverlay",
+        "Name":  "Xbox Game Bar",
+        "Category":  "Xbox \u0026 Gaming",
+        "Description":  "Provides customizable in-game status widgets, audio balancing sliders, system monitoring tools, and gameplay recording.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.XboxSpeechToTextOverlay",
+        "Name":  "Xbox Speech To Text Overlay",
+        "Category":  "Xbox \u0026 Gaming",
+        "Description":  "Provides system-level live accessibility captions and voice-to-text translation for gaming chat networks.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.XboxIdentityProvider",
+        "Name":  "Xbox Identity Provider",
+        "Category":  "Xbox \u0026 Gaming",
+        "Description":  "Manages Xbox network user authentication and background account validation for connected titles. Warning: removing this may break Microsoft account sign-in for non-Xbox games and apps that rely on this authentication pipeline.",
+        "Recommendation":  "caution",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.WindowsCalculator",
+        "Name":  "Calculator",
+        "Category":  "Utilities \u0026 Productivity",
+        "Description":  "Performs standard arithmetic, scientific operations, programming calculations, and unit conversions.",
+        "Recommendation":  "caution",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.Copilot",
+        "Name":  "Copilot",
+        "Category":  "Bing \u0026 Web Services",
+        "Description":  "Launches the Microsoft AI companion for contextual answers, creative writing assistance, and intelligent web search.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.WindowsCamera",
+        "Name":  "Camera",
+        "Category":  "Utilities \u0026 Productivity",
+        "Description":  "Captures photographs and records video files via connected webcams or imaging hardware.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.BingNews",
+        "Name":  "News",
+        "Category":  "Bing \u0026 Web Services",
+        "Description":  "Aggregates breaking news headlines, personalized article feeds, and world current events.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.Windows.Photos",
+        "Name":  "Photos",
+        "Category":  "Utilities \u0026 Productivity",
+        "Description":  "Organizes, views, and crops local images with basic color adjustment and album creation tools.",
+        "Recommendation":  "caution",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.BingFinance",
+        "Name":  "Bing Finance",
+        "Category":  "Bing \u0026 Web Services",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.BingFinance).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.549981C3F5F10",
+        "Name":  "549981C3F5F10",
+        "Category":  "AI \u0026 Assistants",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.549981C3F5F10).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.BingFoodAndDrink",
+        "Name":  "Bing Food And Drink",
+        "Category":  "Bing \u0026 Web Services",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.BingFoodAndDrink).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.BingSports",
+        "Name":  "Bing Sports",
+        "Category":  "Bing \u0026 Web Services",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.BingSports).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.BingHealthAndFitness",
+        "Name":  "Bing Health And Fitness",
+        "Category":  "Bing \u0026 Web Services",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.BingHealthAndFitness).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.StartExperiencesApp",
+        "Name":  "Start Experiences App",
+        "Category":  "Bing \u0026 Web Services",
+        "Description":  "Powers the Windows Widgets board, delivering a personalized feed of news, weather, sports, and finance content.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.Xbox.TCUI",
+        "Name":  "Xbox TCUI",
+        "Category":  "Xbox \u0026 Gaming",
+        "Description":  "Provides core account connection UI modules for single sign-on flows within game titles. Warning: removing this may break Microsoft account authentication in games and apps that do not otherwise require the Xbox app.",
+        "Recommendation":  "caution",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.MicrosoftSolitaireCollection",
+        "Name":  "Solitaire Collection",
+        "Category":  "Xbox \u0026 Gaming",
+        "Description":  "Bundles built-in card game modes including Klondike, Spider, FreeCell, Pyramid, and TriPeaks alongside daily challenges.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.3DBuilder",
+        "Name":  "3 D Builder",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.3DBuilder).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.ZuneVideo",
+        "Name":  "Movies \u0026 TV",
+        "Category":  "Utilities \u0026 Productivity",
+        "Description":  "The default video player and storefront for purchasing or renting media.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.ZuneMusic",
+        "Name":  "Media Player",
+        "Category":  "Utilities \u0026 Productivity",
+        "Description":  "Plays local audio and video files with modern playlist management and casting capabilities.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.MicrosoftOfficeHub",
+        "Name":  "Microsoft 365",
+        "Category":  "Microsoft Apps",
+        "Description":  "Serves as a centralized launcher and dashboard for accessing cloud-based Microsoft 365 apps and recent documents.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.BingSearch",
+        "Name":  "Bing Search",
+        "Category":  "Bing \u0026 Web Services",
+        "Description":  "Integrates Microsoft Bing search capabilities and web services directly into the operating system.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.Windows.DevHome",
+        "Name":  "Dev Home",
+        "Category":  "Developer Tools",
+        "Description":  "Provides a specialized dashboard for software developer environment setups, repository syncing, and hardware widgets.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "MicrosoftCorporationII.QuickAssist",
+        "Name":  "Quick Assist",
+        "Category":  "Utilities \u0026 Productivity",
+        "Description":  "Enables secure remote technical support and screen sharing over an internet connection.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.GetHelp",
+        "Name":  "Get Help",
+        "Category":  "Microsoft Apps",
+        "Description":  "Provides access to automated troubleshooting guides, support documentation, and direct Microsoft customer assistance.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.WindowsFeedbackHub",
+        "Name":  "Feedback Hub",
+        "Category":  "Microsoft Apps",
+        "Description":  "Allows users to submit bug reports, feature suggestions, and diagnostic data directly to Microsoft.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.OutlookForWindows",
+        "Name":  "Outlook For Windows",
+        "Category":  "Microsoft Apps",
+        "Description":  "Provides modern email management, calendar scheduling, and contact organization features.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Clipchamp.Clipchamp",
+        "Name":  "Clipchamp",
+        "Category":  "Utilities \u0026 Productivity",
+        "Description":  "Provides a user-friendly video editor with built-in templates, effects, and timeline editing tools.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "MSTeams",
+        "Name":  "Microsoft Teams",
+        "Category":  "Microsoft Apps",
+        "Description":  "Facilitates instant messaging, video conferencing, file sharing, and workspace collaboration.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.WindowsAlarms",
+        "Name":  "Clock",
+        "Category":  "Utilities \u0026 Productivity",
+        "Description":  "Features world clocks, alarms, countdown timers, stopwatches, and dedicated focus session tracking.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.WindowsSoundRecorder",
+        "Name":  "Sound Recorder",
+        "Category":  "Utilities \u0026 Productivity",
+        "Description":  "Records and trims live audio inputs with simple microphone adjustment controls.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.Paint",
+        "Name":  "Paint",
+        "Category":  "Utilities \u0026 Productivity",
+        "Description":  "Provides built-in digital sketching, basic image editing, and pixel-level graphic manipulation tools.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.ScreenSketch",
+        "Name":  "Snipping Tool",
+        "Category":  "Utilities \u0026 Productivity",
+        "Description":  "Captures screenshots or screen recordings with built-in markup, image cropping, and optical character recognition (OCR).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.WindowsNotepad",
+        "Name":  "Notepad",
+        "Category":  "Utilities \u0026 Productivity",
+        "Description":  "Provides a lightweight text editor with multi-tab support for plain text files and code snippets.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.Todos",
+        "Name":  "To Do",
+        "Category":  "Utilities \u0026 Productivity",
+        "Description":  "Creates, tracks, and synchronizes personal tasks, smart lists, and daily reminders.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "MicrosoftWindows.CrossDevice",
+        "Name":  "Mobile Devices",
+        "Category":  "Microsoft Ecosystem",
+        "Description":  "Manages system-level background connectivity with paired mobile devices. Removing this may disable cross-device features such as phone screen mirroring, file transfer, and mobile hotspot handoff integrated into Windows Settings.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.PowerAutomateDesktop",
+        "Name":  "Power Automate",
+        "Category":  "Developer Tools",
+        "Description":  "Automates repetitive workflows and desktop tasks using low-code visual scripting.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.MicrosoftStickyNotes",
+        "Name":  "Sticky Notes",
+        "Category":  "Utilities \u0026 Productivity",
+        "Description":  "Creates quick, floating text notes on the desktop that automatically sync across devices.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.YourPhone",
+        "Name":  "Phone Link",
+        "Category":  "Microsoft Ecosystem",
+        "Description":  "Synchronizes text messages, phone notifications, photos, and calls from a mobile device to the desktop.",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  false
+    },
+    {
+        "PackageId":  "Microsoft.BingTranslator",
+        "Name":  "Bing Translator",
+        "Category":  "Bing \u0026 Web Services",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.BingTranslator).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "AutodeskSketchBook",
+        "Name":  "Autodesk Sketch Book",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AutodeskSketchBook).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Asphalt8Airborne",
+        "Name":  "Asphalt8 Airborne",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Asphalt8Airborne).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "CaesarsSlotsFreeCasino",
+        "Name":  "Caesars Slots Free Casino",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (CaesarsSlotsFreeCasino).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "CyberLinkMediaSuiteEssentials",
+        "Name":  "Cyber Link Media Suite Essentials",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (CyberLinkMediaSuiteEssentials).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "COOKINGFEVER",
+        "Name":  "COOKINGFEVER",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (COOKINGFEVER).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "ActiproSoftwareLLC",
+        "Name":  "Actipro Software LLC",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (ActiproSoftwareLLC).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "ACGMediaPlayer",
+        "Name":  "ACG Media Player",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (ACGMediaPlayer).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "AdobeSystemsIncorporated.AdobePhotoshopExpress",
+        "Name":  "Adobe Photoshop Express",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AdobeSystemsIncorporated.AdobePhotoshopExpress).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "AmazonVideo.PrimeVideo",
+        "Name":  "Prime Video",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (AmazonVideo.PrimeVideo).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Amazon.com.Amazon",
+        "Name":  "Amazon",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Amazon.com.Amazon).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Flipboard",
+        "Name":  "Flipboard",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Flipboard).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "FarmVille2CountryEscape",
+        "Name":  "Farm Ville2 Country Escape",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (FarmVille2CountryEscape).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "HiddenCity",
+        "Name":  "Hidden City",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (HiddenCity).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "iHeartRadio",
+        "Name":  "İ Heart Radio",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (iHeartRadio).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "HULULLC.HULUPLUS",
+        "Name":  "HULUPLUS",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (HULULLC.HULUPLUS).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Disney.37853FC22B2CE",
+        "Name":  "37853F C22B2C E",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Disney.37853FC22B2CE).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "DisneyMagicKingdoms",
+        "Name":  "Disney Magic Kingdoms",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (DisneyMagicKingdoms).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "DrawboardPDF",
+        "Name":  "Drawboard PDF",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (DrawboardPDF).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "FACEBOOK.FACEBOOK",
+        "Name":  "FACEBOOK",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (FACEBOOK.FACEBOOK).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Duolingo-LearnLanguagesforFree",
+        "Name":  "Duolingo-Learn Languagesfor Free",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Duolingo-LearnLanguagesforFree).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.Microsoft3DViewer",
+        "Name":  "Microsoft3 D Viewer",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.Microsoft3DViewer).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.Messaging",
+        "Name":  "Messaging",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.Messaging).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.MicrosoftJournal",
+        "Name":  "Microsoft Journal",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.MicrosoftJournal).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.MixedReality.Portal",
+        "Name":  "Portal",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.MixedReality.Portal).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.MicrosoftPowerBIForWindows",
+        "Name":  "Microsoft Power BI For Windows",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.MicrosoftPowerBIForWindows).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "XP9CXNGPPJ97XX",
+        "Name":  "X P9C XN GP PJ97X X",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (XP9CXNGPPJ97XX).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.BingTravel",
+        "Name":  "Bing Travel",
+        "Category":  "Bing \u0026 Web Services",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.BingTravel).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.Windows.AIHub",
+        "Name":  "AIH ub",
+        "Category":  "AI \u0026 Assistants",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.Windows.AIHub).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.Getstarted",
+        "Name":  "Getstarted",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.Getstarted).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.PCManager Microsoft.MicrosoftPCManager",
+        "Name":  "Microsoft PC Manager",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.PCManager Microsoft.MicrosoftPCManager).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.WindowsMaps",
+        "Name":  "Windows Maps",
+        "Category":  "Bing \u0026 Web Services",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.WindowsMaps).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.SkypeApp",
+        "Name":  "Skype App",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.SkypeApp).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.XboxApp",
+        "Name":  "Xbox App",
+        "Category":  "Xbox \u0026 Gaming",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.XboxApp).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "MicrosoftTeams",
+        "Name":  "Microsoft Teams",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (MicrosoftTeams).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "MicrosoftCorporationII.MicrosoftFamily",
+        "Name":  "Microsoft Family",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (MicrosoftCorporationII.MicrosoftFamily).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.Office.OneNote",
+        "Name":  "One Note",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.Office.OneNote).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.NetworkSpeedTest",
+        "Name":  "Network Speed Test",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.NetworkSpeedTest).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.Office.Sway",
+        "Name":  "Sway",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.Office.Sway).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.Print3D",
+        "Name":  "Print3 D",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.Print3D).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    },
+    {
+        "PackageId":  "Microsoft.OneConnect",
+        "Name":  "One Connect",
+        "Category":  "Built-in \u0026 Sponsored Apps",
+        "Description":  "Windows built-in or pre-installed package (Microsoft.OneConnect).",
+        "Recommendation":  "safe",
+        "SelectedByDefault":  true
+    }
+]

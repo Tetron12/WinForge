@@ -1,0 +1,469 @@
+# WinForge Core Engine - Logging, Runspaces, Restore Point, Config Export/Import, Telemetry
+
+function Write-WinForgeLog {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Message,
+        [ValidateSet("INFO", "WARN", "ERROR", "OK")]
+        [string]$Level = "INFO",
+        [string]$Component = "Core"
+    )
+
+    $timestamp = Get-Date -Format "HH:mm:ss"
+    $line = "[$timestamp][$Level][$Component] $Message"
+
+    if ($sync -and $sync.LogFile) {
+        try {
+            $mutex = New-Object System.Threading.Mutex($false, "WinForgeLogMutex")
+            $null = $mutex.WaitOne(1000)
+            [System.IO.File]::AppendAllText($sync.LogFile, ($line + [Environment]::NewLine), [System.Text.Encoding]::UTF8)
+            $mutex.ReleaseMutex()
+            $mutex.Dispose()
+        } catch { }
+    }
+
+    try {
+        $prevColor = [Console]::ForegroundColor
+        $color = switch ($Level) {
+            "OK"    { [ConsoleColor]::Green }
+            "WARN"  { [ConsoleColor]::Yellow }
+            "ERROR" { [ConsoleColor]::Red }
+            default { [ConsoleColor]::Gray }
+        }
+        [Console]::ForegroundColor = $color
+        [Console]::WriteLine($line)
+        [Console]::ForegroundColor = $prevColor
+    } catch {
+        Write-Host $line
+    }
+
+    if ($sync -and $sync.Form -and $sync.LogBox) {
+        try {
+            $sync.Form.Dispatcher.Invoke([Action]{
+                if ($sync.LogBox) {
+                    $sync.LogBox.AppendText($line + [Environment]::NewLine)
+                    $sync.LogBox.ScrollToEnd()
+                }
+                if ($sync.StatusText) {
+                    $sync.StatusText.Text = $Message
+                }
+            }, [System.Windows.Threading.DispatcherPriority]::Background)
+        } catch { }
+    }
+}
+
+function Set-WinForgeRegistryValue {
+    <# Creates parent key if needed and writes a registry property or default value. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$Name,
+        [Parameter(Mandatory = $true)]$Value,
+        [string]$Type = "DWord"
+    )
+    if (-not (Test-Path -LiteralPath $Path)) {
+        New-Item -Path $Path -Force | Out-Null
+    }
+    if ($Name -eq "(Default)") {
+        Set-Item -LiteralPath $Path -Value $Value -Force
+    } else {
+        Set-ItemProperty -LiteralPath $Path -Name $Name -Value $Value -Type $Type -Force
+    }
+}
+
+function Resolve-WinForgePreset {
+    <# Resolves a setup preset and recursively inherits Apps, Tweaks, and cleanup defaults via Extends. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$PresetKey,
+        [string[]]$Visited = @()
+    )
+
+    if (-not ($sync.configs.presets -and $sync.configs.presets.PSObject.Properties[$PresetKey])) {
+        return $null
+    }
+    if ($Visited -contains $PresetKey) {
+        throw "Circular preset inheritance detected at '$PresetKey'."
+    }
+
+    $raw = $sync.configs.presets.PSObject.Properties[$PresetKey].Value
+    $appsList = New-Object System.Collections.Generic.List[string]
+    $tweaksList = New-Object System.Collections.Generic.List[string]
+    $seenApps = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $seenTweaks = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $debloatSafe = [bool]$raw.DebloatDefaultSafe
+
+    if ($raw.PSObject.Properties["Extends"] -and -not [string]::IsNullOrWhiteSpace($raw.Extends)) {
+        $parent = Resolve-WinForgePreset -PresetKey ([string]$raw.Extends) -Visited ($Visited + $PresetKey)
+        if ($parent) {
+            foreach ($pa in $parent.Apps) { if ($seenApps.Add($pa)) { $appsList.Add($pa) } }
+            foreach ($pt in $parent.Tweaks) { if ($seenTweaks.Add($pt)) { $tweaksList.Add($pt) } }
+            $debloatSafe = ($debloatSafe -or [bool]$parent.DebloatDefaultSafe)
+        }
+    }
+
+    if ($raw.Apps) { foreach ($a in $raw.Apps) { if ($a -and $seenApps.Add($a)) { $appsList.Add($a) } } }
+    if ($raw.Tweaks) { foreach ($t in $raw.Tweaks) { if ($t -and $seenTweaks.Add($t)) { $tweaksList.Add($t) } } }
+
+    return [PSCustomObject]@{
+        Key                = $PresetKey
+        Name               = [string]$raw.Name
+        Description        = [string]$raw.Description
+        Extends            = if ($raw.PSObject.Properties["Extends"]) { [string]$raw.Extends } else { "" }
+        Apps               = @($appsList)
+        Tweaks             = @($tweaksList)
+        DebloatDefaultSafe = $debloatSafe
+    }
+}
+
+function Test-WinForgeAdmin {
+    try {
+        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+        $principal = New-Object Security.Principal.WindowsPrincipal($identity)
+        return $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    } catch {
+        return $false
+    }
+}
+
+function Initialize-WinForgeRunspacePool {
+    if ($sync.RunspacePool) { return $sync.RunspacePool }
+
+    $iss = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
+    $iss.Variables.Add((New-Object System.Management.Automation.Runspaces.SessionStateVariableEntry("sync", $sync, "Shared state")))
+
+    # Export all WinForge functions into worker runspaces so background jobs can call them directly
+    $funcs = Get-ChildItem Function:\ | Where-Object { $_.Name -like "*-WinForge*" }
+    foreach ($f in $funcs) {
+        $iss.Commands.Add((New-Object System.Management.Automation.Runspaces.SessionStateFunctionEntry($f.Name, $f.Definition)))
+    }
+
+    $pool = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspacePool(1, 4, $iss, $Host)
+    $pool.ApartmentState = [System.Threading.ApartmentState]::STA
+    $pool.Open()
+    $sync.RunspacePool = $pool
+    $sync.ActiveJobs = [System.Collections.ArrayList]::Synchronized((New-Object System.Collections.ArrayList))
+    return $pool
+}
+
+function Start-WinForgeJob {
+    param(
+        [Parameter(Mandatory = $true)]
+        [scriptblock]$ScriptBlock,
+        [hashtable]$Parameters = @{},
+        [string]$JobName = "BackgroundTask",
+        [scriptblock]$OnComplete
+    )
+
+    $pool = Initialize-WinForgeRunspacePool
+    $ps = [System.Management.Automation.PowerShell]::Create()
+    $ps.RunspacePool = $pool
+    $null = $ps.AddScript($ScriptBlock)
+    foreach ($key in $Parameters.Keys) {
+        $null = $ps.AddParameter($key, $Parameters[$key])
+    }
+
+    Set-WinForgeBusyState -IsBusy $true -Label $JobName
+    $handle = $ps.BeginInvoke()
+
+    $jobRecord = [PSCustomObject]@{
+        Name       = $JobName
+        PowerShell = $ps
+        Handle     = $handle
+        OnComplete = $OnComplete
+    }
+    $null = $sync.ActiveJobs.Add($jobRecord)
+    return $jobRecord
+}
+
+function Set-WinForgeBusyState {
+    param(
+        [bool]$IsBusy,
+        [string]$Label = ""
+    )
+    if (-not $sync.Form) { return }
+    try {
+        $sync.Form.Dispatcher.Invoke([Action]{
+            if ($sync.ProgressBar) {
+                if ($IsBusy) {
+                    $sync.ProgressBar.IsIndeterminate = $true
+                    $sync.ProgressBar.Visibility = "Visible"
+                } else {
+                    $sync.ProgressBar.IsIndeterminate = $true
+                    $sync.ProgressBar.Value = 0
+                    $sync.ProgressBar.Visibility = "Collapsed"
+                }
+            }
+            if ($sync.StatusText -and $Label) {
+                $sync.StatusText.Text = $Label
+            }
+        }, [System.Windows.Threading.DispatcherPriority]::Background)
+    } catch { }
+}
+
+function Set-WinForgeProgress {
+    <# Updates determinate ProgressBar percentage and step status text from background workers. #>
+    param(
+        [int]$Current,
+        [int]$Total,
+        [string]$Message = ""
+    )
+    if (-not $sync.Form) { return }
+    try {
+        $safeTotal = [Math]::Max(1, $Total)
+        $safeCur = [Math]::Max(0, [Math]::Min($safeTotal, $Current))
+        $sync.Form.Dispatcher.Invoke([Action]{
+            if ($sync.ProgressBar) {
+                $sync.ProgressBar.IsIndeterminate = $false
+                $sync.ProgressBar.Minimum = 0
+                $sync.ProgressBar.Maximum = $safeTotal
+                $sync.ProgressBar.Value = $safeCur
+                $sync.ProgressBar.Visibility = "Visible"
+            }
+            if ($sync.StatusText -and $Message) {
+                $sync.StatusText.Text = "[$safeCur/$safeTotal] $Message"
+            }
+        }, [System.Windows.Threading.DispatcherPriority]::Background)
+    } catch { }
+}
+
+function Close-WinForgeRunspacePool {
+    try {
+        if ($sync.JobTimer) { $sync.JobTimer.Stop() }
+        if ($sync.ActiveJobs) {
+            foreach ($j in @($sync.ActiveJobs)) {
+                try { $j.PowerShell.Stop(); $j.PowerShell.Dispose() } catch { }
+            }
+            $sync.ActiveJobs.Clear()
+        }
+        if ($sync.RunspacePool) {
+            $sync.RunspacePool.Close()
+            $sync.RunspacePool.Dispose()
+            $sync.RunspacePool = $null
+        }
+    } catch { }
+}
+
+function New-WinForgeRestorePoint {
+    param([string]$Description = "WinForge Pre-Configuration Checkpoint")
+
+    if (-not (Test-WinForgeAdmin)) {
+        Write-WinForgeLog -Level "WARN" -Component "RestorePoint" -Message "Administrator rights are required to create a System Restore Point."
+        return $false
+    }
+
+    try {
+        Write-WinForgeLog -Component "RestorePoint" -Message "Enabling System Restore on system drive and creating checkpoint..."
+        Enable-ComputerRestore -Drive "$env:SystemDrive\" -ErrorAction SilentlyContinue
+        # Bypass 24-hour frequency cap if user explicitly requested a restore point
+        if (Test-Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore") {
+            Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore" -Name "SystemRestorePointCreationFrequency" -Value 0 -Type "DWord"
+        }
+        Checkpoint-Computer -Description $Description -RestorePointType "MODIFY_SETTINGS" -ErrorAction Stop
+        Write-WinForgeLog -Level "OK" -Component "RestorePoint" -Message "Restore point created: $Description"
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "RestorePoint" -Message "Failed to create restore point: $($_.Exception.Message)"
+        return $false
+    }
+}
+
+function Test-WinForgeInternetConnection {
+    <# Performs a fast non-blocking connectivity check before starting online package downloads. #>
+    try {
+        if (-not [System.Net.NetworkInformation.NetworkInterface]::GetIsNetworkAvailable()) {
+            return $false
+        }
+        $tcp = New-Object System.Net.Sockets.TcpClient
+        $ar = $tcp.BeginConnect("www.msftconnecttest.com", 80, $null, $null)
+        $ok = $ar.AsyncWaitHandle.WaitOne(1800, $false)
+        if ($ok -and $tcp.Connected) {
+            $tcp.EndConnect($ar)
+            $tcp.Close()
+            return $true
+        }
+        $tcp.Close()
+        return $false
+    } catch {
+        return $false
+    }
+}
+
+function Test-WinForgeWinget {
+    $cmd = Get-Command winget.exe -ErrorAction SilentlyContinue
+    if (-not $cmd) { return $false }
+    try {
+        $ver = & winget.exe --version 2>$null
+        return ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($ver))
+    } catch {
+        return $false
+    }
+}
+
+function Repair-WinForgeWinget {
+    Write-WinForgeLog -Component "Winget" -Message "Bootstrapping / repairing Windows Package Manager (winget)..."
+    try {
+        # Ensure NuGet / Microsoft.WinGet.Client or AppInstaller Appx registration
+        $appx = Get-AppxPackage -Name "Microsoft.DesktopAppInstaller" -AllUsers -ErrorAction SilentlyContinue
+        if ($appx) {
+            Add-AppxPackage -DisableDevelopmentMode -Register "$($appx.InstallLocation)\AppXManifest.xml" -ErrorAction SilentlyContinue
+        }
+
+        if (-not (Test-WinForgeWinget)) {
+            $tmpDir = Join-Path $env:TEMP "WinForge\winget"
+            New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
+            $msixPath = Join-Path $tmpDir "Microsoft.DesktopAppInstaller.msixbundle"
+            Write-WinForgeLog -Component "Winget" -Message "Downloading latest Microsoft.DesktopAppInstaller release from GitHub..."
+            $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/microsoft/winget-cli/releases/latest" -UseBasicParsing -TimeoutSec 20
+            $asset = $rel.assets | Where-Object { $_.name -like "*.msixbundle" } | Select-Object -First 1
+            if ($asset) {
+                Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $msixPath -UseBasicParsing -TimeoutSec 60
+                Add-AppxPackage -Path $msixPath -ErrorAction Stop
+            }
+        }
+
+        if (Test-WinForgeWinget) {
+            & winget.exe source update --disable-interactivity 2>$null | Out-Null
+            Write-WinForgeLog -Level "OK" -Component "Winget" -Message "Winget is operational."
+            return $true
+        }
+        Write-WinForgeLog -Level "WARN" -Component "Winget" -Message "Winget repair finished, but winget.exe is still unavailable."
+        return $false
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Winget" -Message "Winget repair failed: $($_.Exception.Message)"
+        return $false
+    }
+}
+
+function Get-WinForgeSystemTelemetry {
+    try {
+        $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
+        $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue
+        $cpu = Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1
+        $disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$env:SystemDrive'" -ErrorAction SilentlyContinue
+
+        $ramGb = if ($cs.TotalPhysicalMemory) { [math]::Round($cs.TotalPhysicalMemory / 1GB, 1) } else { 0 }
+        $freeGb = if ($disk.FreeSpace) { [math]::Round($disk.FreeSpace / 1GB, 1) } else { 0 }
+        $totalGb = if ($disk.Size) { [math]::Round($disk.Size / 1GB, 1) } else { 0 }
+        $uptime = if ($os.LastBootUpTime) { (Get-Date) - $os.LastBootUpTime } else { [TimeSpan]::Zero }
+        $hasBattery = [bool](Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)
+
+        return [PSCustomObject]@{
+            ComputerName  = $env:COMPUTERNAME
+            OSCaption     = ($os.Caption -replace 'Microsoft ', '').Trim()
+            OSBuild       = "$($os.Version) (Build $($os.BuildNumber))"
+            CPUName       = ($cpu.Name -replace '\s+', ' ').Trim()
+            RAMTotalGB    = $ramGb
+            DiskDrive     = $env:SystemDrive
+            DiskFreeGB    = $freeGb
+            DiskTotalGB   = $totalGb
+            UptimeText    = "{0}d {1}h {2}m" -f [int]$uptime.TotalDays, $uptime.Hours, $uptime.Minutes
+            HasBattery    = $hasBattery
+            IsAdmin       = Test-WinForgeAdmin
+            WingetReady   = Test-WinForgeWinget
+            PSVersion     = "$($PSVersionTable.PSVersion)"
+            OSCulture     = [System.Globalization.CultureInfo]::CurrentUICulture.Name
+        }
+    } catch {
+        return $null
+    }
+}
+
+function Export-WinForgeConfig {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$FilePath
+    )
+    try {
+        $hasUi = ($sync.Form -and $sync.Controls)
+        $appsOut = if ($sync.AppItems) { @($sync.AppItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Id }) } else { @($sync.SelectedAppIds) }
+        $tweaksOut = if ($sync.TweakItems) { @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Id }) } else { @($sync.SelectedTweakIds) }
+        $debloatOut = if ($sync.DebloatItems) { @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.PackageId }) } else { @($sync.SelectedDebloatIds) }
+        $oneDriveOut = if ($hasUi -and $sync.Controls["ChkQueueOneDrive"]) { [bool]$sync.Controls["ChkQueueOneDrive"].IsChecked } else { [bool]$sync.SelectedOneDrive }
+        $dnsOut = if ($hasUi -and $sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) {
+            [string]$sync.Controls["CmbDnsProvider"].SelectedItem.RawKey
+        } elseif ($sync.SelectedDns) {
+            [string]$sync.SelectedDns
+        } else {
+            "__KEEP__"
+        }
+        $payload = [ordered]@{
+            ExportedAt = (Get-Date).ToString("o")
+            Locale     = $sync.CurrentLocale
+            Apps       = $appsOut
+            Tweaks     = $tweaksOut
+            Debloat    = $debloatOut
+            OneDrive   = $oneDriveOut
+            Dns        = $dnsOut
+        }
+        $json = $payload | ConvertTo-Json -Depth 6
+        [System.IO.File]::WriteAllText($FilePath, $json, [System.Text.UTF8Encoding]::new($false))
+        Write-WinForgeLog -Level "OK" -Component "Config" -Message "Exported configuration to $FilePath"
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Config" -Message "Export failed: $($_.Exception.Message)"
+        return $false
+    }
+}
+
+function Import-WinForgeConfig {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$FilePath
+    )
+    try {
+        if (-not (Test-Path -LiteralPath $FilePath)) {
+            throw "Configuration file not found: $FilePath"
+        }
+        $cfg = [System.IO.File]::ReadAllText($FilePath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        $appSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        $twSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        $debSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        if ($cfg.Apps)    { foreach ($a in $cfg.Apps) { if ($a) { $null = $appSet.Add([string]$a) } } }
+        if ($cfg.Tweaks)  { foreach ($t in $cfg.Tweaks) { if ($t) { $null = $twSet.Add([string]$t) } } }
+        if ($cfg.Debloat) { foreach ($d in $cfg.Debloat) { if ($d) { $null = $debSet.Add([string]$d) } } }
+
+        $sync.SelectedAppIds     = $appSet
+        $sync.SelectedTweakIds   = $twSet
+        $sync.SelectedDebloatIds = $debSet
+        $sync.SelectedOneDrive   = [bool]($cfg.PSObject.Properties["OneDrive"] -and $cfg.OneDrive)
+        $sync.SelectedDns        = if ($cfg.PSObject.Properties["Dns"] -and $cfg.Dns) { [string]$cfg.Dns } else { "__KEEP__" }
+
+        $hasUi = ($sync.Form -and $sync.Controls)
+        if ($hasUi -and $sync.Controls["ChkQueueOneDrive"] -and $cfg.PSObject.Properties["OneDrive"]) {
+            $sync.Controls["ChkQueueOneDrive"].IsChecked = $sync.SelectedOneDrive
+        }
+        if ($hasUi -and $sync.Controls["CmbDnsProvider"] -and $sync.DnsItems -and $cfg.PSObject.Properties["Dns"]) {
+            for ($di = 0; $di -lt $sync.DnsItems.Count; $di++) {
+                if ($sync.DnsItems[$di].RawKey -eq $sync.SelectedDns) {
+                    $sync.Controls["CmbDnsProvider"].SelectedIndex = $di
+                    break
+                }
+            }
+        }
+
+        if ($sync.AppItems -or $sync.TweakItems -or $sync.DebloatItems) {
+            $sync.UserOverrodeSelections = $true
+            if ($sync.AppItems) {
+                foreach ($a in $sync.AppItems) { $a.IsSelected = $appSet.Contains($a.Id) }
+                Update-WinForgeAppsView
+            }
+            if ($sync.TweakItems) {
+                foreach ($t in $sync.TweakItems) { $t.IsSelected = $twSet.Contains($t.Id) }
+                Update-WinForgeTweaksView
+                Sync-WinForgeDriverGuardCheckbox
+            }
+            if ($sync.DebloatItems) {
+                foreach ($d in $sync.DebloatItems) { $d.IsSelected = $debSet.Contains($d.PackageId) }
+                Update-WinForgeDebloatView
+            }
+            if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+        }
+        if ($cfg.Locale -and $sync.configs.locales.PSObject.Properties.Name -contains $cfg.Locale) {
+            Set-WinForgeLocale -LocaleCode $cfg.Locale
+        }
+        Write-WinForgeLog -Level "OK" -Component "Config" -Message "Imported configuration from $FilePath"
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Config" -Message "Import failed: $($_.Exception.Message)"
+        return $false
+    }
+}

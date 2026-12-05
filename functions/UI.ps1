@@ -1,0 +1,330 @@
+# WinForge WPF UI Controller - Window Initialization, Control Binding & Event Dispatch
+
+function Show-WinForgeUI {
+    Add-Type -AssemblyName PresentationFramework
+    Add-Type -AssemblyName PresentationCore
+    Add-Type -AssemblyName WindowsBase
+    Add-Type -AssemblyName System.Windows.Forms
+
+    $reader = New-Object System.Xml.XmlNodeReader ([xml]$sync.XamlText)
+    $window = [System.Windows.Markup.XamlReader]::Load($reader)
+    Set-WinForgeWindowChrome -Window $window
+    $sync.Form = $window
+    $sync.Controls = @{}
+
+    $queue = New-Object System.Collections.Queue
+    $queue.Enqueue($window)
+    while ($queue.Count -gt 0) {
+        $el = $queue.Dequeue()
+        if ($el -is [System.Windows.FrameworkElement] -and -not [string]::IsNullOrWhiteSpace($el.Name)) {
+            $sync.Controls[$el.Name] = $el
+        }
+        if ($el -is [System.Windows.DependencyObject]) {
+            foreach ($child in [System.Windows.LogicalTreeHelper]::GetChildren($el)) {
+                if ($child -is [System.Windows.DependencyObject]) { $queue.Enqueue($child) }
+            }
+        }
+    }
+
+    $sync.LogBox = $sync.Controls["LogBox"]
+    $sync.StatusText = $sync.Controls["StatusText"]
+    $sync.ProgressBar = $sync.Controls["ProgressBar"]
+
+    if ($sync.configs.assets) {
+        if ($sync.configs.assets.LogoPng) {
+            $logoImg = ConvertFrom-WinForgeBase64Image $sync.configs.assets.LogoPng
+            if ($logoImg) { $sync.Controls["ImgLogo"].Source = $logoImg }
+        }
+        if ($sync.configs.assets.HeaderJpg) {
+            $hdrImg = ConvertFrom-WinForgeBase64Image $sync.configs.assets.HeaderJpg
+            if ($hdrImg) { $sync.Controls["ImgHeaderBg"].Source = $hdrImg }
+        }
+        if ($sync.configs.assets.LogoIco) {
+            $icoImg = ConvertFrom-WinForgeBase64Image $sync.configs.assets.LogoIco
+            if ($icoImg) { $window.Icon = $icoImg }
+        }
+    }
+
+    $sync.RefreshLocalizedLists = { Refresh-WinForgeLocalizedDynamicContent }
+
+    $locales = Get-WinForgeAvailableLocales
+    $sync.Controls["CmbLocale"].ItemsSource = $locales
+    $detected = Resolve-WinForgeLocale -RequestedLocale $sync.RequestedLocale
+    $sync.CurrentLocale = $detected
+    $sync.Controls["CmbLocale"].SelectedValue = $detected
+
+    $sync.Controls["CmbLocale"].Add_SelectionChanged({
+        $sel = [string]$sync.Controls["CmbLocale"].SelectedValue
+        if ($sel) {
+            $null = Set-WinForgeLocale -LocaleCode $sel
+            $sync.StatusText.Text = Get-WinForgeText -Key "StatusReady"
+        }
+    })
+
+    $sync.Controls["BtnToggleLogs"].Add_Click({
+        $lc = $sync.Controls["BorderLogContainer"]
+        if ($lc.Visibility -eq [System.Windows.Visibility]::Visible) {
+            $lc.Visibility = [System.Windows.Visibility]::Collapsed
+            $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key "BtnShowLogs"
+        } else {
+            $lc.Visibility = [System.Windows.Visibility]::Visible
+            $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key "BtnHideLogs"
+        }
+    })
+    if ($sync.Controls["BtnCopyLogs"]) {
+        $sync.Controls["BtnCopyLogs"].Add_Click({
+            if ($sync.LogBox -and -not [string]::IsNullOrEmpty($sync.LogBox.Text)) {
+                try { [System.Windows.Clipboard]::SetText($sync.LogBox.Text) } catch { }
+            }
+        })
+    }
+    if ($sync.Controls["BtnClearLogs"]) {
+        $sync.Controls["BtnClearLogs"].Add_Click({
+            if ($sync.LogBox) { $sync.LogBox.Clear() }
+        })
+    }
+
+    $sync.UserOverrodeSelections = $false
+    $sync.UserTouchedRestartExplorer = $false
+    $sync.SelectedHomeProfile = "EssentialFresh"
+    Build-WinForgeHomeProfiles
+    Set-WinForgeWizardStep 0
+
+    $sync.Controls["HomeProfileItems"].AddHandler(
+        [System.Windows.Controls.Primitives.ButtonBase]::ClickEvent,
+        [System.Windows.RoutedEventHandler]{
+            param($sender, $e)
+            $btn = $e.OriginalSource -as [System.Windows.Controls.Button]
+            if ($btn -and $btn.Tag) { Select-WinForgeHomeProfile -ProfileKey ([string]$btn.Tag) }
+        }
+    )
+
+    $sync.Controls["BtnHomeStartWizard"].Add_Click({
+        $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
+        Apply-WinForgePresetSelections -ProfileKey $prof
+        Set-WinForgeWizardStep 1
+    })
+    $sync.Controls["BtnHomeQuickApply"].Add_Click({
+        $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
+        Apply-WinForgePresetSelections -ProfileKey $prof
+        Set-WinForgeWizardStep 5
+        Invoke-WinForgeQueuedSetup
+    })
+
+    $sync.Controls["BtnWizardBack"].Add_Click({
+        $cur = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
+        Set-WinForgeWizardStep ([Math]::Max(0, $cur - 1))
+    })
+    $sync.Controls["BtnWizardNext"].Add_Click({
+        $cur = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
+        Set-WinForgeWizardStep ([Math]::Min(5, $cur + 1))
+    })
+    $sync.Controls["BtnWizardHome"].Add_Click({ Set-WinForgeWizardStep 0 })
+    for ($dotIdx = 1; $dotIdx -le 5; $dotIdx++) {
+        $dCtrl = $sync.Controls["StepDot$dotIdx"]
+        if ($dCtrl) {
+            $dCtrl.Tag = $dotIdx
+            $dCtrl.Add_MouseLeftButtonUp({
+                param($sender, $e)
+                if ($sender.Tag) { Set-WinForgeWizardStep ([int]$sender.Tag) }
+            })
+        }
+    }
+    $sync.Controls["BtnApplyAllSetup"].Add_Click({ Invoke-WinForgeQueuedSetup })
+    if ($sync.Controls["BtnElevateAdmin"]) {
+        $sync.Controls["BtnElevateAdmin"].Add_Click({ $null = Invoke-WinForgeElevate })
+    }
+    if ($sync.Controls["BtnReviewElevate"]) {
+        $sync.Controls["BtnReviewElevate"].Add_Click({ $null = Invoke-WinForgeElevate })
+    }
+    if ($sync.Controls["BtnReviewSaveCfg"]) {
+        $sync.Controls["BtnReviewSaveCfg"].Add_Click({
+            $dlg = New-Object System.Windows.Forms.SaveFileDialog
+            $dlg.Filter = "JSON Files (*.json)|*.json"
+            $dlg.FileName = "winforge-profile.json"
+            if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+                $null = Export-WinForgeConfig -FilePath $dlg.FileName
+            }
+        })
+    }
+    if ($sync.Controls["BtnReviewLoadCfg"]) {
+        $sync.Controls["BtnReviewLoadCfg"].Add_Click({
+            $dlg = New-Object System.Windows.Forms.OpenFileDialog
+            $dlg.Filter = "JSON Files (*.json)|*.json"
+            if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+                $null = Import-WinForgeConfig -FilePath $dlg.FileName
+            }
+        })
+    }
+    if ($sync.Controls["ChkRestartExplorer"]) {
+        $sync.Controls["ChkRestartExplorer"].Add_Click({ $sync.UserTouchedRestartExplorer = $true })
+    }
+    if ($sync.Controls["ChkBlockWuDrivers"]) {
+        $sync.Controls["ChkBlockWuDrivers"].Add_Click({
+            $sync.UserOverrodeSelections = $true
+            $tw = $sync.TweakItems | Where-Object { $_.Id -eq "FC_DoNotncludeDriversinUpdates" } | Select-Object -First 1
+            if ($tw) {
+                $tw.IsSelected = [bool]$sync.Controls["ChkBlockWuDrivers"].IsChecked
+                Update-WinForgeTweaksView
+            }
+        })
+    }
+
+    Initialize-WinForgeCatalogModels
+    Refresh-WinForgeTelemetry
+    Select-WinForgeHomeProfile -ProfileKey "EssentialFresh" -InitialSync
+
+    $sync.Controls["CmbAppCategory"].ItemsSource = $sync.AppCatItems
+    $sync.Controls["CmbAppCategory"].SelectedIndex = 0
+    $sync.Controls["TxtAppSearch"].Add_TextChanged({ Update-WinForgeAppsView })
+    $sync.Controls["CmbAppCategory"].Add_SelectionChanged({ Update-WinForgeAppsView })
+    if ($sync.Controls["ChkAppsHideInstalled"]) {
+        $sync.Controls["ChkAppsHideInstalled"].Add_Click({ Update-WinForgeAppsView })
+    }
+    $sync.Controls["LstApps"].AddHandler(
+        [System.Windows.Controls.CheckBox]::ClickEvent,
+        [System.Windows.RoutedEventHandler]{ Update-WinForgeAppSelectionCount }
+    )
+
+    $sync.Controls["BtnAppsClear"].Add_Click({
+        foreach ($item in $sync.AppItems) { $item.IsSelected = $false }
+        Update-WinForgeAppsView
+    })
+    $sync.Controls["BtnAppsScanInstalled"].Add_Click({ Start-WinForgeAutoAppsScan })
+    $sync.Controls["BtnAppsUpgradeAll"].Add_Click({
+        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+            Invoke-WinForgeUpgradeAll
+        } -OnComplete { Start-WinForgeAutoAppsScan }
+    })
+
+    $sync.Controls["BtnGpuScanOnline"].Add_Click({ Refresh-WinForgeGpuCards -CheckWindowsUpdate })
+    $sync.Controls["LstGpus"].AddHandler(
+        [System.Windows.Controls.Primitives.ButtonBase]::ClickEvent,
+        [System.Windows.RoutedEventHandler]{
+            param($sender, $e)
+            $btn = $e.OriginalSource -as [System.Windows.Controls.Button]
+            if ($btn -and $btn.Name -eq "BtnGpuPortal" -and $btn.Tag) { Start-Process ([string]$btn.Tag) }
+        }
+    )
+
+    $sync.Controls["TxtDebloatSearch"].Add_TextChanged({ Update-WinForgeDebloatView })
+    if ($sync.Controls["ChkDebloatInstalledOnly"]) {
+        $sync.Controls["ChkDebloatInstalledOnly"].Add_Click({ Update-WinForgeDebloatView })
+    }
+    if ($sync.Controls["ChkQueueOneDrive"]) {
+        $sync.Controls["ChkQueueOneDrive"].Add_Click({ Update-WinForgeDebloatSelectionCount })
+    }
+    $sync.Controls["LstDebloat"].AddHandler(
+        [System.Windows.Controls.CheckBox]::ClickEvent,
+        [System.Windows.RoutedEventHandler]{ Update-WinForgeDebloatSelectionCount }
+    )
+    $sync.Controls["BtnDebloatRec"].Add_Click({
+        $sync.UserOverrodeSelections = $true
+        foreach ($d in $sync.DebloatItems) {
+            $isPres = if ($sync.InstalledAppxSet) { $sync.InstalledAppxSet.Contains($d.PackageId) } else { $true }
+            $d.IsSelected = ($d.SelectedByDefault -and $isPres)
+        }
+        Update-WinForgeDebloatView
+    })
+    $sync.Controls["BtnDebloatClear"].Add_Click({
+        $sync.UserOverrodeSelections = $true
+        foreach ($d in $sync.DebloatItems) { $d.IsSelected = $false }
+        Update-WinForgeDebloatView
+    })
+    $sync.Controls["BtnDebloatScan"].Add_Click({ Start-WinForgeAutoDebloatScan })
+
+    $sync.Controls["CmbTweakCategory"].ItemsSource = $sync.TweakCatItems
+    $sync.Controls["CmbTweakCategory"].SelectedIndex = 0
+    $sync.Controls["TxtTweakSearch"].Add_TextChanged({ Update-WinForgeTweaksView })
+    $sync.Controls["CmbTweakCategory"].Add_SelectionChanged({ Update-WinForgeTweaksView })
+    $sync.Controls["LstTweaks"].AddHandler(
+        [System.Windows.Controls.CheckBox]::ClickEvent,
+        [System.Windows.RoutedEventHandler]{
+            Sync-WinForgeDriverGuardCheckbox
+            Update-WinForgeTweakSelectionCount
+        }
+    )
+    $sync.Controls["BtnTweaksRec"].Add_Click({
+        $sync.UserOverrodeSelections = $true
+        foreach ($t in $sync.TweakItems) { $t.IsSelected = ($t.DefaultSelected -and ($t.StateKey -ne "StatusApplied")) }
+        Update-WinForgeTweaksView
+        Sync-WinForgeDriverGuardCheckbox
+    })
+    $sync.Controls["BtnTweaksClear"].Add_Click({
+        $sync.UserOverrodeSelections = $true
+        foreach ($t in $sync.TweakItems) { $t.IsSelected = $false }
+        Update-WinForgeTweaksView
+        Sync-WinForgeDriverGuardCheckbox
+    })
+    $sync.Controls["BtnTweaksScan"].Add_Click({ Start-WinForgeAutoTweaksScan })
+    $sync.Controls["BtnTweaksRevert"].Add_Click({
+        $selected = @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Raw })
+        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ List = $selected } -ScriptBlock {
+            param($List)
+            foreach ($tw in $List) { $null = Invoke-WinForgeTweak -Tweak $tw -Action "Revert" }
+            Send-WinForgeShellSettingChange
+        } -OnComplete { Start-WinForgeAutoTweaksScan }
+    })
+
+    $dnsModels = @([PSCustomObject]@{ RawKey = "__KEEP__"; Display = (Get-WinForgeText -Key "DnsKeepCurrent") })
+    foreach ($dn in $sync.configs.dns.PSObject.Properties.Name) {
+        $dnsModels += [PSCustomObject]@{ RawKey = $dn; Display = $dn }
+    }
+    $dnsModels += [PSCustomObject]@{ RawKey = "__DHCP__"; Display = (Get-WinForgeText -Key "DnsResetDhcp") }
+    $sync.DnsItems = $dnsModels
+    $sync.Controls["CmbDnsProvider"].ItemsSource = $dnsModels
+    $sync.Controls["CmbDnsProvider"].SelectedIndex = 0
+
+    $sync.Controls["BtnResetDns"].Add_Click({
+        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock { Invoke-WinForgePhysicalAdaptersDns -Reset }
+    })
+    $sync.Controls["BtnRestartExplorer"].Add_Click({ Restart-WinForgeExplorer })
+    $sync.Controls["BtnOvRestartExplorer"].Add_Click({ Restart-WinForgeExplorer })
+    $sync.Controls["BtnOvRepairWinget"].Add_Click({
+        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+            Repair-WinForgeWinget
+        } -OnComplete {
+            Refresh-WinForgeTelemetry
+            Start-WinForgeAutoAppsScan
+        }
+    })
+
+    $timer = New-Object System.Windows.Threading.DispatcherTimer
+    $timer.Interval = [TimeSpan]::FromMilliseconds(250)
+    $timer.Add_Tick({
+        if (-not $sync.ActiveJobs -or $sync.ActiveJobs.Count -eq 0) { return }
+        $done = @()
+        foreach ($j in @($sync.ActiveJobs)) {
+            if ($j.Handle.IsCompleted) {
+                $done += $j
+                try {
+                    $result = $j.PowerShell.EndInvoke($j.Handle)
+                    if ($j.OnComplete) { & $j.OnComplete $result }
+                } catch {
+                    Write-WinForgeLog -Level "ERROR" -Component "Job" -Message "Task error: $($_.Exception.Message)"
+                } finally {
+                    $j.PowerShell.Dispose()
+                }
+            }
+        }
+        foreach ($d in $done) { $sync.ActiveJobs.Remove($d) }
+        if ($sync.ActiveJobs.Count -eq 0) {
+            if ($sync.IsApplyingSetup) { Set-WinForgeApplyButtonsEnabled -Enabled $true }
+            Set-WinForgeBusyState -IsBusy $false -Label (Get-WinForgeText -Key "StatusReady")
+        }
+    })
+    $timer.Start()
+    $sync.JobTimer = $timer
+
+    $null = Set-WinForgeLocale -LocaleCode $detected
+    Refresh-WinForgeGpuCards
+    Start-WinForgeAutoTweaksScan -SmartSelect
+    Start-WinForgeAutoDebloatScan -SmartSelect
+    Start-WinForgeAutoAppsScan
+    $initMsg = Get-WinForgeText -Key "MsgInitialized" -FormatArgs @($detected, [System.Globalization.CultureInfo]::CurrentUICulture.Name)
+    Write-WinForgeLog -Level "OK" -Component "WinForge" -Message $initMsg
+    $sync.StatusText.Text = Get-WinForgeText -Key "StatusReady"
+
+    $window.Add_Closed({ Close-WinForgeRunspacePool })
+    $null = $window.ShowDialog()
+}

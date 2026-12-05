@@ -1,0 +1,2690 @@
+[
+  {
+    "Id": "FC_DisableFileExplorerAds",
+    "Title": "Disable File Explorer Ads",
+    "Category": "Ads",
+    "Restart": "",
+    "Description": "Disables sync provider notifications (OneDrive ads) in the File Explorer status bar.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "Name": "ShowSyncProviderNotifications",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableFinishSetupAds",
+    "Title": "Disable Finish Setup Ads",
+    "Category": "Ads",
+    "Restart": "",
+    "Description": "Stops Windows from showing setup prompts and ads after user profile creation.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\UserProfileEngagement",
+        "Name": "ScoobeSystemSettingEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableLockScreenAds",
+    "Title": "Disable Lock Screen Ads",
+    "Category": "Ads",
+    "Restart": "",
+    "Description": "Removes Windows Spotlight ads and overlay from the lock screen.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "Name": "RotatingLockScreenOverlayEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      },
+      {
+        "Path": "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "Name": "SubscribedContent-338387Enabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisablePersonalizedAds",
+    "Title": "Disable Personalized Ads",
+    "Category": "Ads",
+    "Restart": "",
+    "Description": "Turns off the advertising ID used for personalized ads across apps.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo",
+        "Name": "Enabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableSettingsAppAds",
+    "Title": "Disable Settings App Ads",
+    "Category": "Ads",
+    "Restart": "",
+    "Description": "Removes Microsoft account, Office, and app suggestions from the Settings app.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "Name": "SubscribedContent-338393Enabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      },
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "Name": "SubscribedContent-353694Enabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      },
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "Name": "SubscribedContent-353696Enabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableStartMenuAds",
+    "Title": "Disable Start Menu Ads",
+    "Category": "Ads",
+    "Restart": "",
+    "Description": "Removes app recommendations and ads from the Start menu (Windows 11).",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "Name": "Start_IrisRecommendations",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableTailoredExperiences",
+    "Title": "Disable Tailored Experiences",
+    "Category": "Ads",
+    "Restart": "",
+    "Description": "Prevents Microsoft from using diagnostic data to show personalized tips, ads, and recommendations.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Privacy",
+        "Name": "TailoredExperiencesWithDiagnosticDataEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      },
+      {
+        "Path": "HKCU:\\Software\\Policies\\Microsoft\\Windows\\CloudContent",
+        "Name": "DisableTailoredExperiencesWithDiagnosticData",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\Software\\Policies\\Microsoft\\Windows\\CloudContent",
+        "Name": "DisableTailoredExperiencesWithDiagnosticData",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableTipsandSuggestions",
+    "Title": "Disable Tips and Suggestions",
+    "Category": "Ads",
+    "Restart": "",
+    "Description": "Turns off Windows tips and suggestions that appear on the lock screen and in notifications.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "Name": "SubscribedContent-338389Enabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableWelcomeExperienceAds",
+    "Title": "Disable Welcome Experience Ads",
+    "Category": "Ads",
+    "Restart": "",
+    "Description": "Hides the \"What's new\" and welcome experience after Windows updates.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "Name": "SubscribedContent-310093Enabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableAServiceAutostart",
+    "Title": "Disable AI Service Autostart",
+    "Category": "AI",
+    "Restart": "system",
+    "Description": "Sets the Windows AI fabric service to start on demand instead of with Windows. Features that need it still start it, they just no longer hold memory from boot.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\WSAIFabricSvc",
+        "Name": "Start",
+        "Type": "DWORD",
+        "ApplyValue": "3",
+        "DefaultValue": "2"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableChromeAFeatures",
+    "Title": "Disable Chrome AI Features",
+    "Category": "AI",
+    "Restart": "",
+    "Description": "Turns off the Gemini parts of Google Chrome through the policies Google documents, including the local model, history search and the AI entries in the address bar.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+        "Name": "GeminiSettings",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+        "Name": "GeminiSparkSettings",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+        "Name": "AIModeSetting",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+        "Name": "GenAILocalFoundationalModelSettings",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+        "Name": "ChromeSuggestionsSettings",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+        "Name": "SearchContentSharingSettings",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+        "Name": "SmartTabSharingSettings",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+        "Name": "ThirdPartyAiChatSettings",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+        "Name": "HelpMeWriteSettings",
+        "Type": "DWORD",
+        "ApplyValue": "2",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+        "Name": "HistorySearchSettings",
+        "Type": "DWORD",
+        "ApplyValue": "2",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+        "Name": "AutofillPredictionSettings",
+        "Type": "DWORD",
+        "ApplyValue": "2",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+        "Name": "CreateThemesSettings",
+        "Type": "DWORD",
+        "ApplyValue": "2",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+        "Name": "DevToolsGenAiSettings",
+        "Type": "DWORD",
+        "ApplyValue": "2",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+        "Name": "FindAndFillWithGeminiSettings",
+        "Type": "DWORD",
+        "ApplyValue": "2",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+        "Name": "TabCompareSettings",
+        "Type": "DWORD",
+        "ApplyValue": "2",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome",
+        "Name": "VoiceTypingSettings",
+        "Type": "DWORD",
+        "ApplyValue": "2",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableClickToDo",
+    "Title": "Disable Click To Do",
+    "Category": "AI",
+    "Restart": "",
+    "Description": "Turns off the Click To Do overlay, which offers AI actions on whatever is on screen when you hold the Windows key and click. Selecting and copying works as before.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Policies\\Microsoft\\Windows\\WindowsAI",
+        "Name": "DisableClickToDo",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\Shell\\ClickToDo",
+        "Name": "DisableClickToDo",
+        "Type": "DWORD",
+        "ApplyValue": "<deletevalue>",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableCopilotonTaskbar",
+    "Title": "Disable Copilot on Taskbar",
+    "Category": "AI",
+    "Restart": "system",
+    "Description": "Removes the Copilot button from the taskbar via policy.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Policies\\Microsoft\\Windows\\WindowsCopilot",
+        "Name": "TurnOffWindowsCopilot",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableEdgeAFeatures",
+    "Title": "Disable Edge AI Features",
+    "Category": "AI",
+    "Restart": "",
+    "Description": "Turns off the Copilot parts of Microsoft Edge, including the page content the browser would hand to the assistant, the Copilot chat icon, AI history search and the local language model.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\Software\\Policies\\Microsoft\\Edge",
+        "Name": "CopilotPageContext",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\Software\\Policies\\Microsoft\\Edge",
+        "Name": "CopilotCDPPageContext",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\Software\\Policies\\Microsoft\\Edge",
+        "Name": "EdgeEntraCopilotPageContext",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\Software\\Policies\\Microsoft\\Edge",
+        "Name": "Microsoft365CopilotChatIconEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\Software\\Policies\\Microsoft\\Edge",
+        "Name": "EdgeHistoryAISearchEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\Software\\Policies\\Microsoft\\Edge",
+        "Name": "ComposeInlineEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\Software\\Policies\\Microsoft\\Edge",
+        "Name": "NewTabPageBingChatEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\Software\\Policies\\Microsoft\\Edge",
+        "Name": "GenAILocalFoundationalModelSettings",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableNotepadAFeatures",
+    "Title": "Disable Notepad AI Features",
+    "Category": "AI",
+    "Restart": "",
+    "Description": "Removes the Copilot entries from Notepad, so Rewrite and Summarize no longer send text away.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\WindowsNotepad",
+        "Name": "DisableAIFeatures",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisablePaintAFeatures",
+    "Title": "Disable Paint AI Features",
+    "Category": "AI",
+    "Restart": "",
+    "Description": "Removes Cocreator, Image Creator, Generative Fill, Generative Erase and Remove Background from Paint. Everything else in Paint stays as it is.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+        "Name": "DisableCocreator",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+        "Name": "DisableImageCreator",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+        "Name": "DisableGenerativeFill",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+        "Name": "DisableGenerativeErase",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+        "Name": "DisableRemoveBackground",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableRecall",
+    "Title": "Disable Recall",
+    "Category": "AI",
+    "Restart": "system",
+    "Description": "Keeps Recall off on a Copilot+ PC. Recall takes a picture of the screen every few seconds and makes it searchable. This blocks both turning it on and the analysis behind it.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+        "Name": "AllowRecallEnablement",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+        "Name": "DisableAIDataAnalysis",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableSearchBoxSuggestions",
+    "Title": "Disable Search Box Suggestions",
+    "Category": "AI",
+    "Restart": "",
+    "Description": "Turns off web-based suggestions in the Start menu search box for privacy.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Policies\\Microsoft\\Windows\\Explorer",
+        "Name": "DisableSearchBoxSuggestions",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableEdgeBrowserSignin",
+    "Title": "Disable Edge Browser Sign-in",
+    "Category": "Edge",
+    "Restart": "",
+    "Description": "Prevents Microsoft Edge from prompting users to sign in with a Microsoft account.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\Software\\Policies\\Microsoft\\Edge",
+        "Name": "BrowserSignin",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableEdgeDefaultTopSites",
+    "Title": "Disable Edge Default Top Sites",
+    "Category": "Edge",
+    "Restart": "",
+    "Description": "Hides default top site shortcuts (e.g. MSN, Office) on the Edge new tab page.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\Software\\Policies\\Microsoft\\Edge",
+        "Name": "NewTabPageHideDefaultTopSites",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableEdgeDefaultBrowserPrompt",
+    "Title": "Disable Edge Default Browser Prompt",
+    "Category": "Edge",
+    "Restart": "",
+    "Description": "Stops Edge from prompting users to set it as the default browser.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\Software\\Policies\\Microsoft\\Edge",
+        "Name": "DefaultBrowserSettingEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableEdgeCollections",
+    "Title": "Disable Edge Collections",
+    "Category": "Edge",
+    "Restart": "",
+    "Description": "Disables the Collections feature in Microsoft Edge.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\Software\\Policies\\Microsoft\\Edge",
+        "Name": "EdgeCollectionsEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableEdgeShoppingAssistant",
+    "Title": "Disable Edge Shopping Assistant",
+    "Category": "Edge",
+    "Restart": "",
+    "Description": "Turns off the price comparison and shopping assistant sidebar in Edge.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\Software\\Policies\\Microsoft\\Edge",
+        "Name": "EdgeShoppingAssistantEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableEdgeFirstRunExperience",
+    "Title": "Disable Edge First Run Experience",
+    "Category": "Edge",
+    "Restart": "",
+    "Description": "Skips the welcome/first-run page that appears after a fresh Edge install or update.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\Software\\Policies\\Microsoft\\Edge",
+        "Name": "HideFirstRunExperience",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableEdgeGamerMode",
+    "Title": "Disable Edge Gamer Mode",
+    "Category": "Edge",
+    "Restart": "",
+    "Description": "Disables the Gamer Mode feature in Microsoft Edge.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\Software\\Policies\\Microsoft\\Edge",
+        "Name": "GamerModeEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableEdgeHubsSidebar",
+    "Title": "Disable Edge Hubs Sidebar",
+    "Category": "Edge",
+    "Restart": "",
+    "Description": "Removes the Hubs sidebar (Discover, Tools, etc.) from Microsoft Edge.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Policies\\Microsoft\\Edge",
+        "Name": "HubsSidebarEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableEdgemportonLaunch",
+    "Title": "Disable Edge Import on Launch",
+    "Category": "Edge",
+    "Restart": "",
+    "Description": "Prevents Edge from showing the import data dialog on each launch.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\Software\\Policies\\Microsoft\\Edge",
+        "Name": "ImportOnEachLaunch",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableEdgeStartupBoost",
+    "Title": "Disable Edge Startup Boost",
+    "Category": "Edge",
+    "Restart": "",
+    "Description": "Turns off Edge Startup Boost which keeps Edge running in the background after closing.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\Software\\Policies\\Microsoft\\Edge",
+        "Name": "StartupBoostEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableEdgeNewTabQuickLinks",
+    "Title": "Disable Edge New Tab Quick Links",
+    "Category": "Edge",
+    "Restart": "",
+    "Description": "Hides quick link shortcuts on the Edge new tab page.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\Software\\Policies\\Microsoft\\Edge",
+        "Name": "NewTabPageQuickLinksEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableEdgeUserFeedback",
+    "Title": "Disable Edge User Feedback",
+    "Category": "Edge",
+    "Restart": "",
+    "Description": "Prevents users from submitting feedback to Microsoft from Edge.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\Software\\Policies\\Microsoft\\Edge",
+        "Name": "UserFeedbackAllowed",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_HideDriveLetters",
+    "Title": "Hide Drive Letters",
+    "Category": "Explorer",
+    "Restart": "explorer",
+    "Description": "Shows drive names without the letter in front, so This PC reads Windows instead of Windows (C:). The letters keep working everywhere you type a path.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer",
+        "Name": "ShowDriveLettersFirst",
+        "Type": "DWORD",
+        "ApplyValue": "2",
+        "DefaultValue": "0"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_HideDuplicateRemovableDrives",
+    "Title": "Hide Duplicate Removable Drives",
+    "Category": "Explorer",
+    "Restart": "explorer",
+    "Description": "Removes the second entry a USB stick gets in the navigation pane, where it already stands under This PC.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Desktop\\NameSpace\\DelegateFolders\\{F5FB2C77-0E2F-4A16-A381-3E560C68BC83}",
+        "Name": "(Default)",
+        "Type": "String",
+        "ApplyValue": "<delete>",
+        "DefaultValue": "Removable Drives"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_HideGalleryfromNavigationPane",
+    "Title": "Hide Gallery from Navigation Pane",
+    "Category": "Explorer",
+    "Restart": "explorer",
+    "Description": "Takes the Gallery entry out of the navigation pane. Your photos stay where they are.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Classes\\CLSID\\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}",
+        "Name": "System.IsPinnedToNameSpaceTree",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_HideHomefromNavigationPane",
+    "Title": "Hide Home from Navigation Pane",
+    "Category": "Explorer",
+    "Restart": "explorer",
+    "Description": "Takes the Home entry out of the navigation pane, the one that lists recent and recommended files.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Classes\\CLSID\\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}",
+        "Name": "System.IsPinnedToNameSpaceTree",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_HideOneDrivefromNavigationPane",
+    "Title": "Hide OneDrive from Navigation Pane",
+    "Category": "Explorer",
+    "Restart": "explorer",
+    "Description": "Takes the OneDrive entry out of the navigation pane. Nothing is unlinked and nothing is deleted, the folder is only no longer pinned there.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Classes\\CLSID\\{018D5C66-4533-4307-9B53-224DE2ED1FE6}",
+        "Name": "System.IsPinnedToNameSpaceTree",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_OpenFileExplorerinThisPC",
+    "Title": "Open File Explorer in This PC",
+    "Category": "Explorer",
+    "Restart": "explorer",
+    "Description": "Opens File Explorer on This PC instead of Home, so the drives are the first thing you see.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "Name": "LaunchTo",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "2"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_RemoveGiveAccessTofromContextMenu",
+    "Title": "Remove Give Access To from Context Menu",
+    "Category": "Explorer",
+    "Restart": "explorer",
+    "Description": "Removes the sharing submenu from the right click menu of files, folders and drives. Sharing itself keeps working through the Properties dialog.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKCR:\\*\\shellex\\ContextMenuHandlers\\Sharing",
+        "Name": "(Default)",
+        "Type": "String",
+        "ApplyValue": "<delete>",
+        "DefaultValue": "{f81e9010-6ea4-11ce-a7ff-00aa003ca9f6}"
+      },
+      {
+        "Path": "HKCR:\\Directory\\shellex\\ContextMenuHandlers\\Sharing",
+        "Name": "(Default)",
+        "Type": "String",
+        "ApplyValue": "<delete>",
+        "DefaultValue": "{f81e9010-6ea4-11ce-a7ff-00aa003ca9f6}"
+      },
+      {
+        "Path": "HKCR:\\Directory\\Background\\shellex\\ContextMenuHandlers\\Sharing",
+        "Name": "(Default)",
+        "Type": "String",
+        "ApplyValue": "<delete>",
+        "DefaultValue": "{f81e9010-6ea4-11ce-a7ff-00aa003ca9f6}"
+      },
+      {
+        "Path": "HKCR:\\Drive\\shellex\\ContextMenuHandlers\\Sharing",
+        "Name": "(Default)",
+        "Type": "String",
+        "ApplyValue": "<delete>",
+        "DefaultValue": "{f81e9010-6ea4-11ce-a7ff-00aa003ca9f6}"
+      },
+      {
+        "Path": "HKCR:\\LibraryFolder\\background\\shellex\\ContextMenuHandlers\\Sharing",
+        "Name": "(Default)",
+        "Type": "String",
+        "ApplyValue": "<delete>",
+        "DefaultValue": "{f81e9010-6ea4-11ce-a7ff-00aa003ca9f6}"
+      },
+      {
+        "Path": "HKCR:\\UserLibraryFolder\\shellex\\ContextMenuHandlers\\Sharing",
+        "Name": "(Default)",
+        "Type": "String",
+        "ApplyValue": "<delete>",
+        "DefaultValue": "{f81e9010-6ea4-11ce-a7ff-00aa003ca9f6}"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_RemovencludeinLibraryfromContextMenu",
+    "Title": "Remove Include in Library from Context Menu",
+    "Category": "Explorer",
+    "Restart": "explorer",
+    "Description": "Removes the library entry from the right click menu of folders. The libraries themselves stay.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKCR:\\Folder\\ShellEx\\ContextMenuHandlers\\Library Location",
+        "Name": "(Default)",
+        "Type": "String",
+        "ApplyValue": "<delete>",
+        "DefaultValue": "{3dad6c5d-2167-4cae-9914-f99e41c12cfa}"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_ShowFileExtensions",
+    "Title": "Show File Extensions",
+    "Category": "Explorer",
+    "Restart": "explorer",
+    "Description": "Shows the file type at the end of every name, which is how you see that an invoice.pdf.exe is a program.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "Name": "HideFileExt",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_ShowHiddenFilesandFolders",
+    "Title": "Show Hidden Files and Folders",
+    "Category": "Explorer",
+    "Restart": "explorer",
+    "Description": "Shows files and folders Windows keeps out of sight. System files stay hidden, those have a switch of their own.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "Name": "Hidden",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "2"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableGameBar",
+    "Title": "Disable Game Bar",
+    "Category": "Gaming",
+    "Restart": "",
+    "Description": "Stops the Game Bar overlay from opening on Win+G and from greeting you when a game starts. Game Mode itself is untouched.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\GameBar",
+        "Name": "UseNexusForGameBarEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\GameBar",
+        "Name": "ShowStartupPanel",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableGameDVR",
+    "Title": "Disable Game DVR",
+    "Category": "Gaming",
+    "Restart": "",
+    "Description": "Disables Xbox Game DVR background recording which can reduce gaming performance and CPU usage.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\System\\GameConfigStore",
+        "Name": "GameDVR_Enabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      },
+      {
+        "Path": "HKCU:\\System\\GameConfigStore",
+        "Name": "GameDVR_FSEBehaviorMode",
+        "Type": "DWORD",
+        "ApplyValue": "2",
+        "DefaultValue": "0"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR",
+        "Name": "AllowGameDVR",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
+        "Name": "AppCaptureEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisablePowerThrottling",
+    "Title": "Disable Power Throttling",
+    "Category": "Gaming",
+    "Restart": "",
+    "Description": "Disables Power Throttling so the CPU runs at full speed for all processes, improving performance.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling",
+        "Name": "PowerThrottlingOff",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "0"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_OptimizeVisualEffectsforPerformance",
+    "Title": "Optimize Visual Effects for Performance",
+    "Category": "Gaming",
+    "Restart": "system",
+    "Description": "Switches off the window, taskbar and peek animations and the window contents while dragging. The Performance Options dialog then shows Custom, because that is what it is.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects",
+        "Name": "VisualFXSetting",
+        "Type": "DWORD",
+        "ApplyValue": "3",
+        "DefaultValue": "0"
+      },
+      {
+        "Path": "HKCU:\\Control Panel\\Desktop\\WindowMetrics",
+        "Name": "MinAnimate",
+        "Type": "String",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      },
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "Name": "TaskbarAnimations",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      },
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\DWM",
+        "Name": "EnableAeroPeek",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      },
+      {
+        "Path": "HKCU:\\Control Panel\\Desktop",
+        "Name": "DragFullWindows",
+        "Type": "String",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableActivityHistory",
+    "Title": "Disable Activity History",
+    "Category": "Privacy",
+    "Restart": "",
+    "Description": "Stops Windows from recording activities (apps opened, files used) for the Timeline feature.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+        "Name": "PublishUserActivities",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableAppLaunchTracking",
+    "Title": "Disable App Launch Tracking",
+    "Category": "Privacy",
+    "Restart": "",
+    "Description": "Prevents Windows from tracking which apps you launch for personalized Start menu suggestions.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "Name": "Start_TrackProgs",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_ReduceDiagnosticData",
+    "Title": "Reduce Diagnostic Data",
+    "Category": "Privacy",
+    "Restart": "",
+    "Description": "Limits Windows diagnostic and telemetry data sent to Microsoft to the minimum allowed level.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection",
+        "Name": "AllowTelemetry",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection",
+        "Name": "AllowTelemetry",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection",
+        "Name": "AllowTelemetry",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableFindMyDevice",
+    "Title": "Disable Find My Device",
+    "Category": "Privacy",
+    "Restart": "",
+    "Description": "Stops Windows from reporting this device's location so it can be found from a Microsoft account. You lose that way of locating a stolen laptop.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\FindMyDevice",
+        "Name": "AllowFindMyDevice",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableLocationTracking",
+    "Title": "Disable Location Tracking",
+    "Category": "Privacy",
+    "Restart": "",
+    "Description": "Disables the Windows location service for all apps on the device.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\LocationAndSensors",
+        "Name": "LocationEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableLockScreenSlideshow",
+    "Title": "Disable Lock Screen Slideshow",
+    "Category": "Privacy",
+    "Restart": "",
+    "Description": "Disables the lock screen slideshow that can use personal photos.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "Name": "SlideshowEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableNarratorOnlineServices",
+    "Title": "Disable Narrator Online Services",
+    "Category": "Privacy",
+    "Restart": "",
+    "Description": "Prevents Windows Narrator from sending data to Microsoft online services.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Narrator\\NoRoam",
+        "Name": "OnlineServicesEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableNotificationBanners",
+    "Title": "Disable Notification Banners",
+    "Category": "Privacy",
+    "Restart": "",
+    "Description": "Silences the pop-up banners from apps and from Windows itself. The notification centre still collects them, so nothing is lost, it just stops interrupting.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications",
+        "Name": "ToastEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableOnlineSpeechRecognition",
+    "Title": "Disable Online Speech Recognition",
+    "Category": "Privacy",
+    "Restart": "",
+    "Description": "Turns off cloud-based speech recognition and input personalization.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Speech_OneCore\\Settings\\OnlineSpeechPrivacy",
+        "Name": "HasAccepted",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      },
+      {
+        "Path": "HKCU:\\SOFTWARE\\Policies\\Microsoft\\InputPersonalization",
+        "Name": "AllowInputPersonalization",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\InputPersonalization",
+        "Name": "AllowInputPersonalization",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableSilentAppnstallation",
+    "Title": "Disable Silent App Installation",
+    "Category": "Privacy",
+    "Restart": "",
+    "Description": "Stops Windows from silently installing suggested apps in the background.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "Name": "SilentInstalledAppsEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableWindowsSpotlightLockScreen",
+    "Title": "Disable Windows Spotlight Lock Screen",
+    "Category": "Privacy",
+    "Restart": "",
+    "Description": "Turns off Windows Spotlight which shows Microsoft-curated images and tips on the lock screen.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "Name": "RotatingLockScreenEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_ShowBSODDetails",
+    "Title": "Show BSOD Details",
+    "Category": "System",
+    "Restart": "",
+    "Description": "Displays technical details (stop code, parameters) on Blue Screen of Death instead of the smiley face.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\System\\CurrentControlSet\\Control\\CrashControl",
+        "Name": "DisplayParameters",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "0"
+      },
+      {
+        "Path": "HKLM:\\System\\CurrentControlSet\\Control\\CrashControl",
+        "Name": "DisableEmoticon",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "0"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_EnableLongPaths",
+    "Title": "Enable Long Paths",
+    "Category": "System",
+    "Restart": "system",
+    "Description": "Lifts the 260 character path limit for programs whose manifest declares long path support. Programs read the value once at start, so only a restart makes it apply everywhere.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem",
+        "Name": "LongPathsEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableHibernation",
+    "Title": "Disable Hibernation",
+    "Category": "System",
+    "Restart": "system",
+    "Description": "Disables hibernation, which drops hiberfil.sys and frees as much disk space as you have RAM. Fast Startup uses the same file and is switched off along with it, so the next boot is a full one.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power",
+        "Name": "HibernateEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FlyoutMenuSettings",
+        "Name": "ShowHibernateOption",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      },
+      {
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power",
+        "Name": "HiberbootEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_ReduceMenuShowDelay",
+    "Title": "Reduce Menu Show Delay",
+    "Category": "System",
+    "Restart": "",
+    "Description": "Sets the submenu hover delay to 10ms. Windows default is 400ms. If your current value is already below 10ms, applying this will increase it.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Control Panel\\Desktop",
+        "Name": "MenuShowDelay",
+        "Type": "String",
+        "ApplyValue": "10",
+        "DefaultValue": "400"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableNetworkThrottling",
+    "Title": "Disable Network Throttling",
+    "Category": "System",
+    "Restart": "",
+    "Description": "Removes the Windows multimedia networking throttle that can limit network throughput for background tasks.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile",
+        "Name": "NetworkThrottlingIndex",
+        "Type": "DWORD",
+        "ApplyValue": "4294967295",
+        "DefaultValue": "10"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_SpeedUpShutdown",
+    "Title": "Speed Up Shutdown",
+    "Category": "System",
+    "Restart": "",
+    "Description": "Reduces the time Windows waits for services to stop on shutdown from 5000ms to 1000ms.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control",
+        "Name": "WaitToKillServiceTimeout",
+        "Type": "String",
+        "ApplyValue": "1000",
+        "DefaultValue": "5000"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_OptimizeMultimediaCPUPriority",
+    "Title": "Optimize Multimedia CPU Priority",
+    "Category": "System",
+    "Restart": "",
+    "Description": "Reserves 10% of CPU time for background tasks instead of the Windows default of 20%, giving more headroom to games and multimedia. If your current value is already below 10, applying this will reduce priority.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile",
+        "Name": "SystemResponsiveness",
+        "Type": "DWORD",
+        "ApplyValue": "10",
+        "DefaultValue": "20"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_ShowVerboseStatusMessages",
+    "Title": "Show Verbose Status Messages",
+    "Category": "System",
+    "Restart": "system",
+    "Description": "Shows detailed startup and shutdown status messages instead of the generic \"Please wait...\" screen.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
+        "Name": "VerboseStatus",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableAutomaticDeviceEncryption",
+    "Title": "Disable Automatic Device Encryption",
+    "Category": "System",
+    "Restart": "",
+    "Description": "Stops Windows from switching on device encryption by itself during setup or the first sign-in with a Microsoft account. A drive that is already encrypted stays that way, so decrypt it yourself if that is what you want.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\BitLocker",
+        "Name": "PreventDeviceEncryption",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableEnhancePointerPrecision",
+    "Title": "Disable Enhance Pointer Precision",
+    "Category": "System",
+    "Restart": "system",
+    "Description": "Turns off mouse acceleration, so the same hand movement always covers the same distance on screen. The three values belong together and Windows reads them when you sign in.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Control Panel\\Mouse",
+        "Name": "MouseSpeed",
+        "Type": "String",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      },
+      {
+        "Path": "HKCU:\\Control Panel\\Mouse",
+        "Name": "MouseThreshold1",
+        "Type": "String",
+        "ApplyValue": "0",
+        "DefaultValue": "6"
+      },
+      {
+        "Path": "HKCU:\\Control Panel\\Mouse",
+        "Name": "MouseThreshold2",
+        "Type": "String",
+        "ApplyValue": "0",
+        "DefaultValue": "10"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableStickyKeysShortcut",
+    "Title": "Disable Sticky Keys Shortcut",
+    "Category": "System",
+    "Restart": "system",
+    "Description": "Stops five presses of Shift from offering Sticky Keys, the prompt that interrupts games and typing. Sticky Keys itself stays available in the accessibility settings.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Control Panel\\Accessibility\\StickyKeys",
+        "Name": "Flags",
+        "Type": "String",
+        "ApplyValue": "506",
+        "DefaultValue": "510"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableStorageSense",
+    "Title": "Disable Storage Sense",
+    "Category": "System",
+    "Restart": "",
+    "Description": "Stops Storage Sense from emptying the recycle bin and the Downloads folder on its own schedule. This is written as a policy, so the switch in Settings is greyed out afterwards.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\StorageSense",
+        "Name": "AllowStorageSenseGlobal",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_AlignTaskbarLeft",
+    "Title": "Align Taskbar Left",
+    "Category": "Taskbar",
+    "Restart": "explorer",
+    "Description": "Moves the taskbar icons back to the left edge, where they stood up to Windows 10. The default profile carries no value for this, so resetting removes it and leaves the decision to Windows.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "Name": "TaskbarAl",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_AlwaysShowAllTraycons",
+    "Title": "Always Show All Tray Icons",
+    "Category": "Taskbar",
+    "Restart": "",
+    "Description": "Shows all notification area icons instead of hiding them behind the ^ arrow. (Windows 10 only)",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer",
+        "Name": "EnableAutoTray",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableNewsandnterests",
+    "Title": "Disable News and Interests",
+    "Category": "Taskbar",
+    "Restart": "",
+    "Description": "Removes the weather/news widget from the Windows 10 taskbar. (Windows 10 only)",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Policies\\Microsoft\\Windows\\Windows Feeds",
+        "Name": "EnableFeeds",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\Software\\Policies\\Microsoft\\Windows\\Windows Feeds",
+        "Name": "EnableFeeds",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_RemoveMeetNowButton",
+    "Title": "Remove Meet Now Button",
+    "Category": "Taskbar",
+    "Restart": "",
+    "Description": "Hides the Meet Now (video call) button from the system tray. (Windows 10 only)",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Policies\\Microsoft\\Windows\\Explorer",
+        "Name": "HideSCAMeetNow",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_HideSearchfromTaskbar",
+    "Title": "Hide Search from Taskbar",
+    "Category": "Taskbar",
+    "Restart": "",
+    "Description": "Removes the search from the taskbar completely, field and icon alike. Search still opens from the Start menu or with Win+S.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Search",
+        "Name": "SearchboxTaskbarMode",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "2"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_ShowSearchconOnly",
+    "Title": "Show Search Icon Only",
+    "Category": "Taskbar",
+    "Restart": "",
+    "Description": "Shrinks the search field to a single icon, which gives the taskbar back the width without hiding search entirely.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Search",
+        "Name": "SearchboxTaskbarMode",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "2"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_HideTaskViewButton",
+    "Title": "Hide Task View Button",
+    "Category": "Taskbar",
+    "Restart": "",
+    "Description": "Removes the Task View button from the taskbar.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "Name": "ShowTaskViewButton",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_EnableEndTaskonTaskbar",
+    "Title": "Enable End Task on Taskbar",
+    "Category": "Taskbar",
+    "Restart": "",
+    "Description": "Adds an \"End Task\" option to the taskbar right-click menu for quick process termination. (Windows 11 only)",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings",
+        "Name": "TaskbarEndTask",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "0"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_UseSmallTaskbarcons",
+    "Title": "Use Small Taskbar Icons",
+    "Category": "Taskbar",
+    "Restart": "",
+    "Description": "Reduces taskbar icon size for a more compact taskbar. (Windows 10 only)",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "Name": "TaskbarSmallIcons",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "0"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_ReturntoLastActiveWindowonClick",
+    "Title": "Return to Last Active Window on Click",
+    "Category": "Taskbar",
+    "Restart": "explorer",
+    "Description": "Clicking a grouped taskbar button brings back the window you used last instead of opening the thumbnail row. Hovering still shows all windows of the group.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "Name": "LastActiveClick",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableBingSearchinStartMenu",
+    "Title": "Disable Bing Search in Start Menu",
+    "Category": "Appearance",
+    "Restart": "",
+    "Description": "Stops the Start menu from sending typed search queries to Bing/the web.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Search",
+        "Name": "BingSearchEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_EnableDarkMode",
+    "Title": "Enable Dark Mode",
+    "Category": "Appearance",
+    "Restart": "",
+    "Description": "Switches Windows and its apps to the dark colour scheme. The shipped default theme sets both to light, which is what resetting puts back.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+        "Name": "AppsUseLightTheme",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      },
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+        "Name": "SystemUsesLightTheme",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_EnableClassicContextMenus",
+    "Title": "Enable Classic Context Menus",
+    "Category": "Appearance",
+    "Restart": "explorer",
+    "Description": "Restores the full Windows 10-style right-click context menu in Windows 11. (Windows 11 only)",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKCU:\\SOFTWARE\\CLASSES\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32",
+        "Name": "(Default)",
+        "Type": "String",
+        "ApplyValue": "",
+        "DefaultValue": "<delete>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableLockScreen",
+    "Title": "Disable Lock Screen",
+    "Category": "Appearance",
+    "Restart": "",
+    "Description": "Skips the lock screen and goes directly to the sign-in screen on wake.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Personalization",
+        "Name": "NoLockScreen",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_ShowMostUsedAppsinStartMenu",
+    "Title": "Show Most Used Apps in Start Menu",
+    "Category": "Appearance",
+    "Restart": "",
+    "Description": "Forces the Most Used list in the Start menu to stay visible. The policy takes 1 for show and 2 for hide; without it the switch in Settings decides.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer",
+        "Name": "ShowOrHideMostUsedApps",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableSnapLayoutsWhenDragging",
+    "Title": "Disable Snap Layouts When Dragging",
+    "Category": "Appearance",
+    "Restart": "",
+    "Description": "Stops the layout bar from dropping down when you drag a window to the top edge of the screen. Dragging into a corner still snaps.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "Name": "EnableSnapBar",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableSnapSuggestions",
+    "Title": "Disable Snap Suggestions",
+    "Category": "Appearance",
+    "Restart": "",
+    "Description": "After snapping a window, Windows offers the remaining windows for the free half of the screen. This turns that offer off. The layouts on the maximize button are a separate setting.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "Name": "SnapAssist",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableSnapAssistFlyout",
+    "Title": "Disable Snap Assist Flyout",
+    "Category": "Appearance",
+    "Restart": "",
+    "Description": "Disables the snap layout flyout that appears when hovering over the maximize button.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "Name": "EnableSnapAssistFlyout",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_HideEdgeTabsinAltTab",
+    "Title": "Hide Edge Tabs in Alt Tab",
+    "Category": "Appearance",
+    "Restart": "",
+    "Description": "Keeps Alt Tab to open windows and leaves the browser tabs out of it, so the switcher no longer fills up with pages.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Policies\\Microsoft\\Windows\\Explorer",
+        "Name": "MultiTaskingAltTabFilter",
+        "Type": "DWORD",
+        "ApplyValue": "4",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableTransparencyEffects",
+    "Title": "Disable Transparency Effects",
+    "Category": "Appearance",
+    "Restart": "",
+    "Description": "Turns off the translucent taskbar, Start menu and window backgrounds. The surfaces become solid, which costs the composer less work on weak graphics.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+        "Name": "EnableTransparency",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_HideSettingsHomePage",
+    "Title": "Hide Settings Home Page",
+    "Category": "Appearance",
+    "Restart": "",
+    "Description": "Removes the Home page from the Settings app, so it opens on System and shows no recommendation cards. This value is a list of pages, and applying it replaces whatever the list held before.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+        "Name": "SettingsPageVisibility",
+        "Type": "String",
+        "ApplyValue": "hide:home",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_SetStartMenutoMorePinsLayout",
+    "Title": "Set Start Menu to More Pins Layout",
+    "Category": "Appearance",
+    "Restart": "",
+    "Description": "Sets the Windows 11 Start menu to show more pinned apps and fewer recommendations.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "Name": "Start_Layout",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "0"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableStartMenuPhoneCompanion",
+    "Title": "Disable Start Menu Phone Companion",
+    "Category": "Appearance",
+    "Restart": "explorer",
+    "Description": "Hides the phone companion panel that Windows 11 opens on the right side of the Start menu. Same result as the toggle under Settings > Personalization > Start > Companions.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Start",
+        "Name": "RightCompanionToggledOpen",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      },
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Start\\Companions\\Microsoft.YourPhone_8wekyb3d8bbwe",
+        "Name": "IsEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_KeepUpdatePauseAvailable",
+    "Title": "Keep Update Pause Available",
+    "Category": "Updates",
+    "Restart": "",
+    "Description": "Raises the pause limit so Settings offers the long \"pause updates\" periods instead of only one week.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings",
+        "Name": "FlightSettingsMaxPauseDays",
+        "Type": "DWORD",
+        "ApplyValue": "36500",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate",
+        "Name": "SetDisablePauseUXAccess",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_NeverRestartWhileSignedn",
+    "Title": "Never Restart While Signed In",
+    "Category": "Updates",
+    "Restart": "",
+    "Description": "Stops Windows from rebooting on its own to finish an update while someone is still signed in.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU",
+        "Name": "NoAutoRebootWithLoggedOnUsers",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DownloadUpdatesButAskBeforenstalling",
+    "Title": "Download Updates But Ask Before Installing",
+    "Category": "Updates",
+    "Restart": "",
+    "Description": "Keeps downloading updates but waits for your click to install them, instead of installing on its own schedule.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU",
+        "Name": "AUOptions",
+        "Type": "DWORD",
+        "ApplyValue": "3",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DoNotncludeDriversinUpdates",
+    "Title": "Do Not Include Drivers in Updates",
+    "Category": "Updates",
+    "Restart": "",
+    "Description": "Leaves driver updates out of Windows Update, so a working driver is not replaced behind your back.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate",
+        "Name": "ExcludeWUDriversInQualityUpdate",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DoNotRestartDevicesAutomatically",
+    "Title": "Do Not Restart Devices Automatically",
+    "Category": "Updates",
+    "Restart": "",
+    "Description": "Blocks the automatic restart that Windows schedules after an update outside active hours.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU",
+        "Name": "AlwaysAutoRebootAtScheduledTime",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DoNotnstallUpdatesEarly",
+    "Title": "Do Not Install Updates Early",
+    "Category": "Updates",
+    "Restart": "",
+    "Description": "Turns off \"get the latest updates as soon as they are available\", so this pc waits for the regular rollout instead of taking the first wave.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings",
+        "Name": "IsContinuousInnovationOptedIn",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DownloadUpdatesOnlyFromMicrosoft",
+    "Title": "Download Updates Only From Microsoft",
+    "Category": "Updates",
+    "Restart": "",
+    "Description": "Switches Delivery Optimization to Microsoft servers only, so this pc neither pulls update parts from nor serves them to other machines.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization",
+        "Name": "DODownloadMode",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DoNotDownloadDeviceconsandnfo",
+    "Title": "Do Not Download Device Icons and Info",
+    "Category": "Updates",
+    "Restart": "",
+    "Description": "Stops Windows from fetching icons, names and app suggestions for newly connected hardware. Devices still work, they just show a generic icon.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Device Metadata",
+        "Name": "PreventDeviceMetadataFromNetwork",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "0"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "WPFTweaksHiber",
+    "Title": "Hibernation - Disable",
+    "Category": "Privacy",
+    "Restart": "",
+    "Description": "Hibernation is really meant for laptops as it saves what's in memory before turning the PC off. It really should never be used.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKLM:\\System\\CurrentControlSet\\Control\\Session Manager\\Power",
+        "Name": "HibernateEnabled",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FlyoutMenuSettings",
+        "Name": "ShowHibernateOption",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": "powercfg.exe /hibernate off",
+    "UndoScript": "powercfg.exe /hibernate on"
+  },
+  {
+    "Id": "WPFTweaksServices",
+    "Title": "Services - Set to Manual",
+    "Category": "Privacy",
+    "Restart": "",
+    "Description": "Sets some services to Manual startup.",
+    "DefaultSelected": false,
+    "Registry": [],
+    "ApplyScript": {},
+    "UndoScript": {}
+  },
+  {
+    "Id": "WPFTweaksEdgeDebloat",
+    "Title": "Microsoft Edge - Debloat",
+    "Category": "System",
+    "Restart": "",
+    "Description": "Disables various telemetry options, popups, and other annoyances in Edge.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\EdgeUpdate",
+        "Name": "CreateDesktopShortcutDefault",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+        "Name": "PersonalizationReportingEnabled",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge\\ExtensionInstallBlocklist",
+        "Name": "1",
+        "Type": "String",
+        "ApplyValue": "ofefcgjbeghpigppfmkologfjadafddi",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+        "Name": "ShowRecommendationsEnabled",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+        "Name": "HideFirstRunExperience",
+        "Type": "DWord",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+        "Name": "UserFeedbackAllowed",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+        "Name": "ConfigureDoNotTrack",
+        "Type": "DWord",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+        "Name": "AlternateErrorPagesEnabled",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+        "Name": "EdgeCollectionsEnabled",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+        "Name": "EdgeShoppingAssistantEnabled",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+        "Name": "MicrosoftEdgeInsiderPromotionEnabled",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+        "Name": "ShowMicrosoftRewards",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+        "Name": "WebWidgetAllowed",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+        "Name": "DiagnosticData",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+        "Name": "EdgeAssetDeliveryServiceEnabled",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+        "Name": "WalletDonationEnabled",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+        "Name": "DefaultBrowserSettingsCampaignEnabled",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": {},
+    "UndoScript": {}
+  },
+  {
+    "Id": "WPFTweaksTelemetry",
+    "Title": "Telemetry - Disable",
+    "Category": "Privacy",
+    "Restart": "",
+    "Description": "Disables Microsoft Telemetry.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo",
+        "Name": "Enabled",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Privacy",
+        "Name": "TailoredExperiencesWithDiagnosticDataEnabled",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Speech_OneCore\\Settings\\OnlineSpeechPrivacy",
+        "Name": "HasAccepted",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Input\\TIPC",
+        "Name": "Enabled",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\InputPersonalization",
+        "Name": "RestrictImplicitInkCollection",
+        "Type": "DWord",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\InputPersonalization",
+        "Name": "RestrictImplicitTextCollection",
+        "Type": "DWord",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\InputPersonalization\\TrainedDataStore",
+        "Name": "HarvestContacts",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Personalization\\Settings",
+        "Name": "AcceptedPrivacyPolicy",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection",
+        "Name": "AllowTelemetry",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "Name": "Start_TrackProgs",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+        "Name": "PublishUserActivities",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Siuf\\Rules",
+        "Name": "NumberOfSIUFInPeriod",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Siuf\\Rules",
+        "Name": "PeriodInNanoSeconds",
+        "Type": "QWord",
+        "ApplyValue": "<RemoveEntry>",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": "\r\n      # Disable Defender Auto Sample Submission\r\n      try {\r\n          Set-MpPreference -SubmitSamplesConsent 2 -ErrorAction Stop\r\n      } catch {\r\n          # Skip Defender error 0x800106ba when its service is unavailable; other errors must fail.\r\n          if ($_.Exception.Message -notmatch '\\b0x800106ba\\b' -and $_.Exception.HResult -ne 0x800106BA) {\r\n              throw\r\n          }\r\n          Write-Warning 'Defender sample submission preference could not be changed; Defender may be unavailable or disabled.'\r\n          Write-WinForgeLog -Level 'WARN' -Component 'Script' -Message 'Defender sample submission preference could not be changed; Defender may be unavailable or disabled.'\r\n      }\r\n\r\n      # Disable PowerShell 7 telemetry\r\n      [Environment]::SetEnvironmentVariable('POWERSHELL_TELEMETRY_OPTOUT', '1', 'Machine')\r\n      ",
+    "UndoScript": "\r\n      # Enable Defender Auto Sample Submission\r\n      try {\r\n          Set-MpPreference -SubmitSamplesConsent 1 -ErrorAction Stop\r\n      } catch {\r\n          # Skip Defender error 0x800106ba when its service is unavailable; other errors must fail.\r\n          if ($_.Exception.Message -notmatch '\\b0x800106ba\\b' -and $_.Exception.HResult -ne 0x800106BA) {\r\n              throw\r\n          }\r\n          Write-Warning 'Defender sample submission preference could not be restored; Defender may be unavailable or disabled.'\r\n          Write-WinForgeLog -Level 'WARN' -Component 'Script' -Message 'Defender sample submission preference could not be restored; Defender may be unavailable or disabled.'\r\n      }\r\n\r\n      # Enable PowerShell 7 telemetry\r\n      [Environment]::SetEnvironmentVariable('POWERSHELL_TELEMETRY_OPTOUT', '', 'Machine')\r\n      "
+  },
+  {
+    "Id": "WPFTweaksUTC",
+    "Title": "Date & Time - Set Time to UTC",
+    "Category": "System",
+    "Restart": "",
+    "Description": "Essential for computers that are dual booting. Fixes the time sync with Linux systems.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\TimeZoneInformation",
+        "Name": "RealTimeIsUniversal",
+        "Type": "QWord",
+        "ApplyValue": "1",
+        "DefaultValue": "0"
+      }
+    ],
+    "ApplyScript": {},
+    "UndoScript": {}
+  },
+  {
+    "Id": "WPFTweaksStorage",
+    "Title": "Storage Sense - Disable",
+    "Category": "System",
+    "Restart": "",
+    "Description": "Storage Sense deletes temp files automatically.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy",
+        "Name": "01",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": {},
+    "UndoScript": {}
+  },
+  {
+    "Id": "WPFTweaksWindowsAI",
+    "Title": "Windows AI - Disable And Remove",
+    "Category": "System",
+    "Restart": "",
+    "Description": "Removes and disables all AI features/packages",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+        "Name": "SettingsPageVisibility",
+        "Type": "String",
+        "ApplyValue": "hide:aicomponents",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\WindowsNotepad",
+        "Name": "DisableAIFeatures",
+        "Type": "DWord",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [
+      "$pkg = Get-AppxPackage MicrosoftWindows.Client.CoreAI -ErrorAction SilentlyContinue\r\nif ($pkg) {\r\n    $sid = (Get-LocalUser $env:USERNAME -ErrorAction SilentlyContinue).SID.Value\r\n    if ($sid) { New-Item \"HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Appx\\AppxAllUserStore\\EndOfLife\\$sid\\$($pkg.PackageFullName)\" -Force | Out-Null }\r\n    Remove-AppxPackage -Package $pkg.PackageFullName -ErrorAction SilentlyContinue\r\n}\r\nGet-AppxPackage -AllUsers '*Copilot*' -ErrorAction SilentlyContinue | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue\r\nif (Get-Service -Name WSAIFabricSvc -ErrorAction SilentlyContinue) { Set-Service -Name WSAIFabricSvc -StartupType Disabled -ErrorAction SilentlyContinue }\r\n$recall = Get-WindowsOptionalFeature -Online -FeatureName Recall -ErrorAction SilentlyContinue\r\nif ($recall -and $recall.State -eq 'Enabled') { Disable-WindowsOptionalFeature -FeatureName Recall -Online -NoRestart -ErrorAction SilentlyContinue | Out-Null }"
+    ],
+    "UndoScript": {}
+  },
+  {
+    "Id": "WPFTweaksWPBT",
+    "Title": "Windows Platform Binary Table (WPBT) - Disable",
+    "Category": "Privacy",
+    "Restart": "",
+    "Description": "If enabled, WPBT allows your computer vendor to execute programs at boot time, such as anti-theft software, software drivers, as well as force install software without user consent. Poses potential security risk.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager",
+        "Name": "DisableWpbtExecution",
+        "Type": "DWord",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": {},
+    "UndoScript": {}
+  },
+  {
+    "Id": "WPFTweaksDisableIPv6",
+    "Title": "IPv6 - Disable",
+    "Category": "System",
+    "Restart": "",
+    "Description": "Disables IPv6.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Parameters",
+        "Name": "DisabledComponents",
+        "Type": "DWord",
+        "ApplyValue": "255",
+        "DefaultValue": "0"
+      }
+    ],
+    "ApplyScript": "Disable-NetAdapterBinding -Name * -ComponentID ms_tcpip6",
+    "UndoScript": "Enable-NetAdapterBinding -Name * -ComponentID ms_tcpip6"
+  },
+  {
+    "Id": "WPFTweaksDisableBGapps",
+    "Title": "Background Apps - Disable",
+    "Category": "System",
+    "Restart": "",
+    "Description": "Disables all Microsoft Store apps from running in the background, which has to be done individually since Windows 11.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications",
+        "Name": "GlobalUserDisabled",
+        "Type": "DWord",
+        "ApplyValue": "1",
+        "DefaultValue": "0"
+      }
+    ],
+    "ApplyScript": {},
+    "UndoScript": {}
+  },
+  {
+    "Id": "WinForge_UltimatePerformance",
+    "Title": "Enable Ultimate Performance Power Plan",
+    "Category": "Performance",
+    "Restart": "",
+    "Description": "Activates the Ultimate Performance power scheme for lower latency and zero CPU core parking (recommended on desktop PCs; reverts to Balanced).",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power\\User\\PowerSchemes",
+        "Name": "ActivePowerScheme",
+        "Type": "String",
+        "ApplyValue": "e9a42b02-d5df-448d-aa00-03f14749eb61",
+        "DefaultValue": "381b4222-f694-41f0-9685-ff5bb260df2e"
+      }
+    ],
+    "ApplyScript": "powercfg -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61 e9a42b02-d5df-448d-aa00-03f14749eb61 2>$null | Out-Null; powercfg -setactive e9a42b02-d5df-448d-aa00-03f14749eb61",
+    "UndoScript": "powercfg -setactive 381b4222-f694-41f0-9685-ff5bb260df2e"
+  }
+]

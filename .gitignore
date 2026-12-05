@@ -1,0 +1,14 @@
+# Logs and exported user profiles
+*.log
+winforge-profile*.json
+
+# Temporary scratch outputs
+scratch/
+*.tmp
+
+# OS & editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.vs/

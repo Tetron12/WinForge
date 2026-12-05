@@ -1,0 +1,253 @@
+﻿# WinForge Automated Verification Suite (PS 5.1 & PS 7+)
+$ErrorActionPreference = "Stop"
+$root = Split-Path -Parent $PSScriptRoot
+$passed = 0
+$failed = 0
+
+function Assert-True {
+    param([bool]$Condition, [string]$Message)
+    if ($Condition) {
+        Write-Host "[PASS] $Message" -ForegroundColor Green
+        $script:passed++
+    } else {
+        Write-Host "[FAIL] $Message" -ForegroundColor Red
+        $script:failed++
+    }
+}
+
+Write-Host "=== WinForge Test Suite on PowerShell $($PSVersionTable.PSVersion) ==="
+
+# 1. AST Syntax Validation of all .ps1 files (including dist\WinForge.ps1)
+$psFiles = Get-ChildItem -Path $root -Filter "*.ps1" -Recurse | Where-Object { $_.FullName -notmatch '\\tests\\' }
+foreach ($f in $psFiles) {
+    $tokens = $null
+    $errs = $null
+    $null = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$errs)
+    Assert-True ($errs.Count -eq 0) "AST syntax valid: $($f.FullName.Replace($root + '\', '')) (errors: $($errs.Count))"
+}
+
+# Verify compiled standalone WinForge.ps1
+Assert-True (Test-Path (Join-Path $root "dist\WinForge.ps1")) "dist\WinForge.ps1 exists"
+Assert-True (-not (Test-Path (Join-Path $root "dist\WinForge.exe"))) "No WinForge.exe wrapper present"
+$startRaw = [System.IO.File]::ReadAllText((Join-Path $root "scripts\start.ps1"), [System.Text.Encoding]::UTF8)
+Assert-True (-not ($startRaw -match 'sync\.Version')) "No app version string in start.ps1"
+$xamlCheck = [System.IO.File]::ReadAllText((Join-Path $root "xaml\MainWindow.xaml"), [System.Text.Encoding]::UTF8)
+Assert-True (-not ($xamlCheck -match 'TxtVersionBadge|v1\.0')) "No app version badge in MainWindow.xaml"
+
+# 2. Load modules and configs
+$sync = [Hashtable]::Synchronized(@{})
+$sync.configs = @{}
+$sync.LogFile = Join-Path $env:TEMP "WinForge\test_winforge.log"
+New-Item -ItemType Directory -Force -Path (Split-Path $sync.LogFile -Parent) | Out-Null
+
+Get-ChildItem -Path (Join-Path $root "functions") -Filter "*.ps1" | Sort-Object Name | ForEach-Object { . $_.FullName }
+Get-ChildItem -Path (Join-Path $root "config") -Filter "*.json" | ForEach-Object {
+    $sync.configs[$_.BaseName] = ([System.IO.File]::ReadAllText($_.FullName, [System.Text.Encoding]::UTF8) | ConvertFrom-Json)
+}
+
+# 3. Config & 50-Locale Completeness Checks
+$localeProps = @($sync.configs.locales.PSObject.Properties)
+Assert-True ($localeProps.Count -eq 50) "Locales count equals 50 (actual: $($localeProps.Count))"
+$enKeys = @($sync.configs.locales.'en-US'.PSObject.Properties.Name | Where-Object { $_ -ne "_meta" })
+$allLocalesComplete = $true
+foreach ($lp in $localeProps) {
+    foreach ($k in $enKeys) {
+        $v = $lp.Value.PSObject.Properties[$k].Value
+        if ([string]::IsNullOrWhiteSpace($v)) { $allLocalesComplete = $false; break }
+    }
+}
+Assert-True ($enKeys.Count -ge 100) "Localization schema covers full UI ($($enKeys.Count) keys per language)"
+Assert-True $allLocalesComplete "All 50 locales contain non-empty translations for all $($enKeys.Count) keys"
+Assert-True (-not [string]::IsNullOrWhiteSpace((Get-WinForgeText -Key "PresetEssentialTitle" -LocaleCode "tr-TR")) -and (Get-WinForgeText -Key "PresetEssentialTitle" -LocaleCode "tr-TR") -ne "Essential Fresh PC") "Turkish preset title is natively localized"
+$validAppIds = [System.Collections.Generic.HashSet[string]]::new([string[]]$sync.configs.applications.Id)
+$validTweakIds = [System.Collections.Generic.HashSet[string]]::new([string[]]$sync.configs.tweaks.Id)
+$stdP = Resolve-WinForgePreset -PresetKey "EssentialFresh"
+$devP = Resolve-WinForgePreset -PresetKey "DeveloperWorkstation"
+$rawDevExtends = ($sync.configs.presets.DeveloperWorkstation.Extends -eq "EssentialFresh")
+$supersetOk = ($null -ne $stdP) -and ($null -ne $devP) -and $rawDevExtends
+if ($supersetOk) {
+    foreach ($sa in $stdP.Apps) { if (-not ($devP.Apps -contains $sa) -or -not $validAppIds.Contains($sa)) { $supersetOk = $false } }
+    foreach ($st in $stdP.Tweaks) { if (-not ($devP.Tweaks -contains $st) -or -not $validTweakIds.Contains($st)) { $supersetOk = $false } }
+    foreach ($da in $devP.Apps) { if (-not $validAppIds.Contains($da)) { $supersetOk = $false } }
+    foreach ($dt in $devP.Tweaks) { if (-not $validTweakIds.Contains($dt)) { $supersetOk = $false } }
+    if (-not (($devP.Apps -contains "python3") -and ($devP.Apps -contains "nodejslts") -and ($devP.Tweaks -contains "FC_EnableLongPaths"))) { $supersetOk = $false }
+}
+$stdAntiBloatOk = ($stdP.Tweaks -contains "FC_DisableBingSearchinStartMenu") -and ($stdP.Tweaks -contains "FC_DisableSearchBoxSuggestions") -and ($stdP.Tweaks -contains "FC_DisableCopilotonTaskbar") -and ($stdP.Tweaks -contains "FC_DisableRecall") -and ($stdP.Tweaks -contains "WPFTweaksEdgeDebloat") -and ($stdP.Tweaks.Count -ge 50)
+Assert-True $supersetOk "Developer dynamically extends EssentialFresh via Extends inheritance (Apps: $($devP.Apps.Count), Tweaks: $($devP.Tweaks.Count))"
+Assert-True $stdAntiBloatOk "Standard profile pre-selects all Bing search, AI, Edge bloat, and annoyance tweaks ($($stdP.Tweaks.Count) tweaks)"
+Assert-True ($sync.configs.applications.Count -ge 80 -and -not ($sync.configs.applications.WingetId -contains "Proton.ProtonVPN")) "Curated applications catalog loaded ($($sync.configs.applications.Count) apps, bloat removed)"
+Assert-True ($sync.configs.tweaks.Count -ge 100) "Tweaks catalog loaded ($($sync.configs.tweaks.Count) tweaks)"
+Assert-True ($sync.configs.appx_debloat.Count -ge 150) "Appx debloat catalog loaded ($($sync.configs.appx_debloat.Count) items)"
+$spacedAppx = @($sync.configs.appx_debloat | Where-Object { $_.Name -cmatch '\s[a-z]{1,2}\s' })
+Assert-True ($spacedAppx.Count -eq 0) "Zero broken spaced names in appx_debloat.json (actual: $($spacedAppx.Count))"
+
+# 4. Localization Auto-Detection & Resolution Tests
+$osAuto = Resolve-WinForgeLocale
+Assert-True ($localeProps.Name -contains $osAuto) "Auto-detected OS locale '$osAuto' is supported (CurrentUICulture: $([System.Globalization.CultureInfo]::CurrentUICulture.Name))"
+Assert-True ((Resolve-WinForgeLocale -RequestedLocale "de") -eq "de-DE") "Prefix resolution: de -> de-DE"
+Assert-True ((Resolve-WinForgeLocale -RequestedLocale "zh-Hans") -eq "zh-CN") "Script resolution: zh-Hans -> zh-CN"
+Assert-True ((Resolve-WinForgeLocale -RequestedLocale "tr-TR") -eq "tr-TR") "Exact resolution: tr-TR -> tr-TR"
+Assert-True (-not [string]::IsNullOrWhiteSpace((Get-WinForgeText -Key "StepGpuTitle" -LocaleCode "ja-JP"))) "Localized string lookup works for ja-JP"
+Assert-True ((Get-WinForgeText -Key "LblSelectedCount" -LocaleCode "tr-TR" -FormatArgs @(0)) -eq "0 seçili") "FormatArgs handles single zero element @(0) cleanly"
+
+# 5. WPF XAML Parse & Live Window Smoke Test (STA)
+$xamlRaw = [System.IO.File]::ReadAllText((Join-Path $root "xaml\MainWindow.xaml"), [System.Text.Encoding]::UTF8)
+$xamlOk = $false
+$liveLocOk = $false
+$tabCountOk = $false
+try {
+    Add-Type -AssemblyName PresentationFramework
+    Add-Type -AssemblyName PresentationCore
+    Add-Type -AssemblyName WindowsBase
+    $reader = New-Object System.Xml.XmlNodeReader ([xml]$xamlRaw)
+    $win = [System.Windows.Markup.XamlReader]::Load($reader)
+    $xamlOk = ($null -ne $win)
+    if ($win) {
+        $sync.Form = $win
+        $sync.Controls = @{}
+        $sync.XamlText = $xamlRaw
+        $q = New-Object System.Collections.Queue
+        $q.Enqueue($win)
+        while ($q.Count -gt 0) {
+            $el = $q.Dequeue()
+            if ($el -is [System.Windows.FrameworkElement] -and $el.Name) { $sync.Controls[$el.Name] = $el }
+            if ($el -is [System.Windows.DependencyObject]) {
+                foreach ($ch in [System.Windows.LogicalTreeHelper]::GetChildren($el)) {
+                    if ($ch -is [System.Windows.DependencyObject]) { $q.Enqueue($ch) }
+                }
+            }
+        }
+        $tabCountOk = ($sync.Controls["MainTabs"].Items.Count -eq 6)
+        $cleanHeaderOk = (-not $sync.Controls.ContainsKey("BtnRestorePoint")) -and (-not $sync.Controls.ContainsKey("BtnExportCfg")) -and (-not $sync.Controls.ContainsKey("BtnImportCfg")) -and (-not $sync.Controls.ContainsKey("TxtCultureCode")) -and ($null -ne $sync.Controls["CmbLocale"]) -and (-not $sync.Controls.ContainsKey("BtnBundleEssential")) -and (-not $sync.Controls.ContainsKey("BtnBundleDev"))
+        Build-WinForgeHomeProfiles
+        $twoProfilesOk = ($sync.Controls["HomeProfileItems"].ItemsSource.Count -eq 2)
+        $tablessWizardOk = (-not $sync.Controls.ContainsKey("NavOverview")) -and ($null -ne $sync.Controls["WizardNavBar"]) -and ($sync.Controls["WizardNavBar"].Visibility -eq [System.Windows.Visibility]::Collapsed)
+        Set-WinForgeWizardStep 1
+        $step1BarVis = ($sync.Controls["WizardNavBar"].Visibility -eq [System.Windows.Visibility]::Visible)
+        Set-WinForgeWizardStep 5
+        $step5NextCollapsed = ($sync.Controls["BtnWizardNext"].Visibility -eq [System.Windows.Visibility]::Collapsed)
+        Set-WinForgeWizardStep 0
+        $wizardNavOk = $tablessWizardOk -and $step1BarVis -and $step5NextCollapsed
+
+        $locDisplayClean = ((Get-WinForgeAvailableLocales | Where-Object { $_.Code -eq "tr-TR" }).Display -eq "Türkçe")
+        $null = Set-WinForgeLocale -LocaleCode "tr-TR"
+        $trStart = $sync.Controls["BtnHomeStartWizard"].Content.Children[0].Text
+        $null = Set-WinForgeLocale -LocaleCode "ar-SA"
+        $arRtl = ($win.FlowDirection -eq [System.Windows.FlowDirection]::RightToLeft)
+        $null = Set-WinForgeLocale -LocaleCode "en-US"
+        $enLtr = ($win.FlowDirection -eq [System.Windows.FlowDirection]::LeftToRight)
+        $liveLocOk = $locDisplayClean -and ($trStart -eq "Tek Tek Seçerek İlerle") -and $arRtl -and $enLtr
+        $newControlsOk = ($null -ne $sync.Controls["ChkBlockWuDrivers"]) -and ($null -ne $sync.Controls["BorderReviewResult"]) -and ($null -ne $sync.Controls["LstRuntimes"]) -and ($null -ne $sync.Controls["BtnElevateAdmin"]) -and ($null -ne $sync.Controls["BtnReviewSaveCfg"]) -and ($null -ne $sync.Controls["BtnReviewLoadCfg"]) -and ($null -ne $sync.Controls["ChkDebloatInstalledOnly"]) -and ($null -ne $sync.Controls["TxtDebloatSelectionCount"]) -and ($null -ne $sync.Controls["TxtTweakSelectionCount"]) -and ($null -ne $sync.Controls["BtnCopyLogs"]) -and ($null -ne $sync.Controls["BtnClearLogs"]) -and ($null -ne $sync.Controls["BadgeOneDriveState"]) -and ($null -ne $sync.Controls["ChkAppsHideInstalled"]) -and ($null -ne $sync.Controls["BorderReviewAdminWarn"]) -and ($null -ne $sync.Controls["BtnReviewElevate"])
+        $win.Close()
+        $sync.Form = $null
+        $sync.Controls = $null
+    }
+} catch {
+    Write-Host "XAML error: $($_.Exception.Message)" -ForegroundColor Red
+}
+Assert-True $xamlOk "WPF MainWindow.xaml parses and instantiates cleanly"
+Assert-True $cleanHeaderOk "Header clutter and Quick Bundles bar removed cleanly while keeping Home language selector"
+Assert-True $twoProfilesOk "Home screen shows exactly 2 clear setup profiles (Standart & Developer)"
+Assert-True $tabCountOk "Tabless wizard layout has Home screen + 5 step-by-step pages (6 views total)"
+Assert-True $wizardNavOk "Top tab bar is removed and WizardNavBar toggles cleanly across Home / Steps / Review"
+Assert-True $liveLocOk "Live UI localization switching works (tr-TR wizard text + ar-SA RTL + en-US LTR)"
+Assert-True $newControlsOk "Step 2 WU driver block checkbox, Step 2 runtime status list, and Step 5 completion banner exist"
+
+# 6. GPU Advisor Hardware Detection Test
+$gpus = @(Get-WinForgeGpuDiagnostics)
+Assert-True ($gpus.Count -ge 1) "GPU Advisor detected $($gpus.Count) display adapter(s)"
+$firstGpu = $gpus[0]
+Assert-True (-not [string]::IsNullOrWhiteSpace($firstGpu.Name) -and -not [string]::IsNullOrWhiteSpace($firstGpu.Recommendation)) "GPU Advisor returned adapter name '$($firstGpu.Name)' and recommendation"
+
+# 7. Non-Destructive Registry Tweak Scanner Test
+$tweakSample = $sync.configs.tweaks | Select-Object -First 15
+$states = @($tweakSample | ForEach-Object { Test-WinForgeTweakState -Tweak $_ })
+Assert-True ($states.Count -eq 15) "Registry tweak live state scanner inspected 15 rules cleanly"
+
+# 8. Config Export/Import Roundtrip
+$tmpCfg = Join-Path $env:TEMP "WinForge\roundtrip_test.json"
+$sync.CurrentLocale = "de-DE"
+$sync.SelectedAppIds = @("7zip", "git")
+$sync.SelectedTweakIds = @("FC_ShowFileExtensions")
+$sync.SelectedDebloatIds = @("Clipchamp.Clipchamp")
+$sync.SelectedOneDrive = $true
+$sync.SelectedDns = "Cloudflare"
+$expOk = Export-WinForgeConfig -FilePath $tmpCfg
+$sync.SelectedAppIds = @()
+$sync.SelectedOneDrive = $false
+$sync.SelectedDns = "__KEEP__"
+$impOk = Import-WinForgeConfig -FilePath $tmpCfg
+Assert-True ($expOk -and $impOk -and ($sync.SelectedAppIds -contains "7zip") -and ($sync.SelectedDebloatIds -contains "Clipchamp.Clipchamp") -and $sync.SelectedOneDrive -and ($sync.SelectedDns -eq "Cloudflare") -and ($sync.CurrentLocale -eq "de-DE")) "Config Export/Import roundtrip preserved apps, cleanup, OneDrive, DNS, and locale"
+Remove-Item -LiteralPath $tmpCfg -Force -ErrorAction SilentlyContinue
+
+# 9. Category Localization & Jargon-Free Term Verification
+$trAdsCat = Get-WinForgeCategoryText -RawCategory "Ads" -LocaleCode "tr-TR"
+$trAiCat = Get-WinForgeCategoryText -RawCategory "AI & Assistants" -LocaleCode "tr-TR"
+$enBuiltInCat = Get-WinForgeCategoryText -RawCategory "Built-in & Sponsored Apps" -LocaleCode "en-US"
+Assert-True ($trAdsCat -eq "Reklam ve Öneriler" -and -not [string]::IsNullOrWhiteSpace($trAiCat) -and $trAiCat -ne "AI & Assistants") "Category localization translates raw English categories cleanly for tr-TR ('$trAdsCat', '$trAiCat')"
+Assert-True ($enBuiltInCat -eq "Built-in & Sponsored") "English category mapping returns expected label ('$enBuiltInCat')"
+
+$jargonFree = $true
+foreach ($locCheck in @("en-US", "tr-TR")) {
+    foreach ($kCheck in @("StepCleanupTitle", "StepTweaksTitle", "LblPresetMeta", "StatusAvailable")) {
+        $vCheck = Get-WinForgeText -Key $kCheck -LocaleCode $locCheck
+        if ($vCheck -match '(?i)debloat') { $jargonFree = $false }
+    }
+}
+Assert-True $jargonFree "UI locale keys (StepCleanupTitle, StepTweaksTitle, LblPresetMeta, StatusAvailable) contain zero 'Debloat' jargon in en-US and tr-TR"
+
+# 10. Winget MSStore Target Normalization, Telemetry HasBattery, Ultimate Performance & Offline Probe
+$storeTarget = Resolve-WinForgeWingetTarget -RawId "msstore:9NKSQGP7F2NH"
+$plainTarget = Resolve-WinForgeWingetTarget -RawId "7zip.7zip"
+Assert-True (($storeTarget.PackageId -eq "9NKSQGP7F2NH") -and ($storeTarget.SourceArgs -contains "msstore") -and ($plainTarget.PackageId -eq "7zip.7zip") -and ($plainTarget.SourceArgs.Count -eq 0)) "Resolve-WinForgeWingetTarget normalizes msstore: prefix cleanly"
+$hasUltPerf = @($sync.configs.tweaks | Where-Object { $_.Id -eq "WinForge_UltimatePerformance" }).Count -eq 1
+Assert-True ($hasUltPerf -and ($sync.configs.tweaks.Count -ge 109)) "Ultimate Performance desktop power plan tweak is registered cleanly ($($sync.configs.tweaks.Count) tweaks)"
+$tel = Get-WinForgeSystemTelemetry
+$hasNetFn = $null -ne (Get-Command Test-WinForgeInternetConnection -ErrorAction SilentlyContinue)
+Assert-True (($null -ne $tel.PSObject.Properties["HasBattery"]) -and $hasNetFn) "System telemetry exposes HasBattery ($($tel.HasBattery)) and Test-WinForgeInternetConnection is loaded"
+
+# Runtime deduplication check (Step 1 app vs Step 2 runtime sharing same WingetId)
+$sync.RuntimeItems = @(
+    [PSCustomObject]@{ Id = "vc2015_64"; Name = "VC++ x64"; WingetId = "Microsoft.VCRedist.2015+.x64"; IsSelected = $true },
+    [PSCustomObject]@{ Id = "directx"; Name = "DirectX"; WingetId = "Microsoft.DirectX"; IsSelected = $true }
+)
+$selAppsMock = @([PSCustomObject]@{ Id = "vc2015_64"; WingetId = "Microsoft.VCRedist.2015+.x64" })
+$dedupedRuntimes = @(Get-WinForgeQueuedRuntimeItems -SelectedApps $selAppsMock)
+Assert-True (($dedupedRuntimes.Count -eq 1) -and ($dedupedRuntimes[0].Id -eq "directx")) "Get-WinForgeQueuedRuntimeItems deduplicates runtimes already selected in Step 1"
+$sync.RuntimeItems = $null
+
+# 11. Delete-based Tweak State Detection & OneDrive Presence Probe
+$mockDelKey = [PSCustomObject]@{ Registry = @([PSCustomObject]@{ Path = "HKCU:\Software\WinForgeNonExistentKey_TestOnly"; Name = "Any"; ApplyValue = "<delete>"; Type = "DWord" }) }
+$mockDelVal = [PSCustomObject]@{ Registry = @([PSCustomObject]@{ Path = "HKCU:\Software"; Name = "WinForgeNonExistentVal_TestOnly"; ApplyValue = "<RemoveEntry>"; Type = "DWord" }) }
+Assert-True ((Test-WinForgeTweakState -Tweak $mockDelKey) -eq "Applied" -and (Test-WinForgeTweakState -Tweak $mockDelVal) -eq "Applied") "Test-WinForgeTweakState reports Applied when <delete>/<RemoveEntry> target is absent"
+$odPresent = Test-WinForgeOneDrivePresent
+Assert-True ($odPresent -is [bool]) "Test-WinForgeOneDrivePresent returns boolean status cleanly ($odPresent)"
+
+# 12. DNS DoH Catalog Hygiene, Progress API & InitialSync Non-Override Check
+$dnsEntries = @($sync.configs.dns.PSObject.Properties)
+$dnsCleanOk = ($dnsEntries.Count -ge 8) -and (@($dnsEntries | Where-Object { $_.Value.PSObject.Properties["BenchmarkEligible"] }).Count -eq 0) -and (@($dnsEntries | Where-Object { -not ($_.Value.DohTemplate -like "https://*") }).Count -eq 0)
+Assert-True $dnsCleanOk "DNS catalog exposes valid DoH templates across all $($dnsEntries.Count) providers with zero dead fields"
+$hasProgFn = $null -ne (Get-Command Set-WinForgeProgress -ErrorAction SilentlyContinue)
+$sync.UserOverrodeSelections = $false
+Apply-WinForgePresetSelections -ProfileKey "EssentialFresh" -InitialSync
+Assert-True ($hasProgFn -and (-not $sync.UserOverrodeSelections)) "Apply-WinForgePresetSelections -InitialSync preserves startup scanner state and Set-WinForgeProgress is loaded"
+$plusSample = "Notepad++  Notepad++.Notepad++  8.7  winget"
+$plusMatched = ($plusSample -match '\s([A-Za-z0-9_+-]+\.[A-Za-z0-9_.+-]+)\s') -and ($Matches[1] -eq "Notepad++.Notepad++")
+Assert-True $plusMatched "Winget parser token regex matches package IDs containing '+' (Notepad++.Notepad++)"
+
+# 13. Compiled Single-File End-to-End Smoke Tests (-DryRun + -Config in fresh child process)
+$distScript = Join-Path $root "dist\WinForge.ps1"
+$shellBin = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
+$dryOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Preset DeveloperWorkstation -DryRun -NoElevation -Locale "de-DE" 2>&1) -join "`n"
+$dryExit = $LASTEXITCODE
+Assert-True (($dryExit -eq 0) -and ($dryOut -match '\[DRY-RUN\]') -and ($dryOut -match 'python3')) "Compiled dist\WinForge.ps1 -Headless -Preset DeveloperWorkstation -DryRun succeeds cleanly (ExitCode: $dryExit)"
+
+$tmpDryCfg = Join-Path $env:TEMP "WinForge\e2e_cfg_test.json"
+'{"Locale":"tr-TR","Apps":["7zip"],"Tweaks":["FC_ShowFileExtensions"],"Debloat":["Clipchamp.Clipchamp"],"OneDrive":false,"Dns":"__KEEP__"}' | Set-Content -LiteralPath $tmpDryCfg -Encoding UTF8
+$cfgOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Config $tmpDryCfg -DryRun -NoElevation 2>&1) -join "`n"
+$cfgExit = $LASTEXITCODE
+Remove-Item -LiteralPath $tmpDryCfg -Force -ErrorAction SilentlyContinue
+Assert-True (($cfgExit -eq 0) -and ($cfgOut -match '\[DRY-RUN\]') -and ($cfgOut -match 'Clipchamp\.Clipchamp')) "Compiled dist\WinForge.ps1 -Headless -Config -DryRun processes custom profile JSON (ExitCode: $cfgExit)"
+
+Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
+if ($failed -gt 0) { exit 1 }

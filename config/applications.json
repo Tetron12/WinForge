@@ -1,0 +1,639 @@
+[
+  {
+    "Id": "brave",
+    "Name": "Brave",
+    "Category": "Browsers",
+    "Description": "Brave is a privacy-focused web browser that blocks ads and trackers, offering a faster and safer browsing experience.",
+    "WingetId": "Brave.Brave"
+  },
+  {
+    "Id": "chrome",
+    "Name": "Chrome",
+    "Category": "Browsers",
+    "Description": "Google Chrome is a widely used web browser known for its speed, simplicity, and seamless integration with Google services.",
+    "WingetId": "Google.Chrome"
+  },
+  {
+    "Id": "edge",
+    "Name": "Edge",
+    "Category": "Browsers",
+    "Description": "Microsoft Edge is a modern web browser built on Chromium, offering performance, security, and integration with Microsoft services.",
+    "WingetId": "Microsoft.Edge"
+  },
+  {
+    "Id": "firefox",
+    "Name": "Firefox",
+    "Category": "Browsers",
+    "Description": "Mozilla Firefox is an open-source web browser known for its customization options, privacy features, and extensions.",
+    "WingetId": "Mozilla.Firefox"
+  },
+  {
+    "Id": "librewolf",
+    "Name": "LibreWolf",
+    "Category": "Browsers",
+    "Description": "LibreWolf is a privacy-focused web browser based on Firefox, with additional privacy and security enhancements.",
+    "WingetId": "LibreWolf.LibreWolf"
+  },
+  {
+    "Id": "vivaldi",
+    "Name": "Vivaldi",
+    "Category": "Browsers",
+    "Description": "Vivaldi is a highly customizable web browser with a focus on user personalization and productivity features.",
+    "WingetId": "Vivaldi.Vivaldi"
+  },
+  {
+    "Id": "ZenBrowser",
+    "Name": "Zen Browser",
+    "Category": "Browsers",
+    "Description": "The modern, privacy-focused, performance-driven browser built on Firefox.",
+    "WingetId": "Zen-Team.Zen-Browser"
+  },
+  {
+    "Id": "discord",
+    "Name": "Discord",
+    "Category": "Communications",
+    "Description": "Discord is a popular communication platform with voice, video, and text chat, designed for gamers but used by a wide range of communities.",
+    "WingetId": "Discord.Discord"
+  },
+  {
+    "Id": "slack",
+    "Name": "Slack",
+    "Category": "Communications",
+    "Description": "Slack is a collaboration hub that connects teams and facilitates communication through channels, messaging, and file sharing.",
+    "WingetId": "SlackTechnologies.Slack"
+  },
+  {
+    "Id": "teams",
+    "Name": "Teams",
+    "Category": "Communications",
+    "Description": "Microsoft Teams is a collaboration platform that integrates with Office 365 and offers chat, video conferencing, file sharing, and more.",
+    "WingetId": "Microsoft.Teams"
+  },
+  {
+    "Id": "telegram",
+    "Name": "Telegram",
+    "Category": "Communications",
+    "Description": "Telegram is a cloud-based instant messaging app known for its security features, speed, and simplicity.",
+    "WingetId": "Telegram.TelegramDesktop"
+  },
+  {
+    "Id": "thunderbird",
+    "Name": "Thunderbird",
+    "Category": "Communications",
+    "Description": "Mozilla Thunderbird is a free and open-source email client, news client, and chat client with advanced features.",
+    "WingetId": "Mozilla.Thunderbird"
+  },
+  {
+    "Id": "whatsapp",
+    "Name": "WhatsApp Desktop",
+    "Category": "Communications",
+    "Description": "WhatsApp Desktop is the official Windows desktop messaging app from Meta, distributed through the Microsoft Store.",
+    "WingetId": "msstore:9NKSQGP7F2NH"
+  },
+  {
+    "Id": "zoom",
+    "Name": "Zoom",
+    "Category": "Communications",
+    "Description": "Zoom is a popular video conferencing and web conferencing service for online meetings, webinars, and collaborative projects.",
+    "WingetId": "Zoom.Zoom"
+  },
+  {
+    "Id": "java21",
+    "Name": "Amazon Corretto 21 (LTS)",
+    "Category": "Development",
+    "Description": "Amazon Corretto is a no-cost, multiplatform, production-ready distribution of the Open Java Development Kit (OpenJDK).",
+    "WingetId": "Amazon.Corretto.21.JDK"
+  },
+  {
+    "Id": "cursor",
+    "Name": "Cursor",
+    "Category": "Development",
+    "Description": "AI-powered code editor (VS Code-based) with agentic coding features and integrated AI assistance for development workflows.",
+    "WingetId": "Anysphere.Cursor"
+  },
+  {
+    "Id": "dockerdesktop",
+    "Name": "Docker Desktop",
+    "Category": "Development",
+    "Description": "Docker Desktop provides a local environment for building, running, and testing containerized applications on Windows.",
+    "WingetId": "Docker.DockerDesktop"
+  },
+  {
+    "Id": "git",
+    "Name": "Git",
+    "Category": "Development",
+    "Description": "Git is a distributed version control system widely used for tracking changes in source code during software development.",
+    "WingetId": "Git.Git"
+  },
+  {
+    "Id": "githubcli",
+    "Name": "GitHub CLI",
+    "Category": "Development",
+    "Description": "GitHub CLI brings pull requests, issues, releases, and other GitHub workflows to the terminal.",
+    "WingetId": "GitHub.cli"
+  },
+  {
+    "Id": "githubdesktop",
+    "Name": "GitHub Desktop",
+    "Category": "Development",
+    "Description": "GitHub Desktop is a visual Git client that simplifies collaboration on GitHub repositories with an easy-to-use interface.",
+    "WingetId": "GitHub.GitHubDesktop"
+  },
+  {
+    "Id": "golang",
+    "Name": "Go",
+    "Category": "Development",
+    "Description": "Go (or Golang) is a statically typed, compiled programming language designed for simplicity, reliability, and efficiency.",
+    "WingetId": "GoLang.Go"
+  },
+  {
+    "Id": "jetbrains",
+    "Name": "Jetbrains Toolbox",
+    "Category": "Development",
+    "Description": "Jetbrains Toolbox is a platform for easy installation and management of JetBrains developer tools.",
+    "WingetId": "JetBrains.Toolbox"
+  },
+  {
+    "Id": "nodejslts",
+    "Name": "NodeJS LTS",
+    "Category": "Development",
+    "Description": "NodeJS LTS provides Long-Term Support releases for stable and reliable server-side JavaScript development.",
+    "WingetId": "OpenJS.NodeJS.LTS"
+  },
+  {
+    "Id": "notepadplus",
+    "Name": "Notepad++",
+    "Category": "Development",
+    "Description": "Notepad++ is a free, open-source code editor and Notepad replacement with support for multiple languages.",
+    "WingetId": "Notepad++.Notepad++"
+  },
+  {
+    "Id": "postman",
+    "Name": "Postman",
+    "Category": "Development",
+    "Description": "Postman is an API platform and desktop client for designing, testing, documenting, and collaborating on APIs.",
+    "WingetId": "Postman.Postman"
+  },
+  {
+    "Id": "python3",
+    "Name": "Python3",
+    "Category": "Development",
+    "Description": "Python is a versatile programming language used for web development, data analysis, artificial intelligence, and more.",
+    "WingetId": "Python.Python.3.14"
+  },
+  {
+    "Id": "rustlang",
+    "Name": "Rust",
+    "Category": "Development",
+    "Description": "Rust is a programming language designed for safety and performance, particularly focused on systems programming.",
+    "WingetId": "Rustlang.Rust.MSVC"
+  },
+  {
+    "Id": "sublimetext",
+    "Name": "Sublime Text",
+    "Category": "Development",
+    "Description": "Sublime Text is a sophisticated text editor for code, markup, and prose.",
+    "WingetId": "SublimeHQ.SublimeText.4"
+  },
+  {
+    "Id": "uv",
+    "Name": "uv",
+    "Category": "Development",
+    "Description": "uv is a fast Python package and project manager written in Rust.",
+    "WingetId": "astral-sh.uv"
+  },
+  {
+    "Id": "visualstudio2022",
+    "Name": "Visual Studio 2022",
+    "Category": "Development",
+    "Description": "Visual Studio 2022 is an integrated development environment (IDE) for building, debugging, and deploying applications.",
+    "WingetId": "Microsoft.VisualStudio.2022.Community"
+  },
+  {
+    "Id": "vscode",
+    "Name": "VS Code",
+    "Category": "Development",
+    "Description": "Visual Studio Code is a free, open-source code editor with support for multiple programming languages.",
+    "WingetId": "Microsoft.VisualStudioCode"
+  },
+  {
+    "Id": "adobe",
+    "Name": "Adobe Acrobat Reader",
+    "Category": "Document",
+    "Description": "Adobe Acrobat Reader is a free PDF viewer with essential features for viewing, printing, and annotating PDF documents.",
+    "WingetId": "Adobe.Acrobat.Reader.64-bit"
+  },
+  {
+    "Id": "libreoffice",
+    "Name": "LibreOffice",
+    "Category": "Document",
+    "Description": "LibreOffice is a powerful and free office suite, compatible with other major office suites.",
+    "WingetId": "TheDocumentFoundation.LibreOffice"
+  },
+  {
+    "Id": "obsidian",
+    "Name": "Obsidian",
+    "Category": "Document",
+    "Description": "Obsidian is a powerful note-taking and knowledge management application.",
+    "WingetId": "Obsidian.Obsidian"
+  },
+  {
+    "Id": "onlyoffice",
+    "Name": "ONLYOFFICE Desktop",
+    "Category": "Document",
+    "Description": "ONLYOFFICE Desktop is a comprehensive office suite for document editing and collaboration.",
+    "WingetId": "ONLYOFFICE.DesktopEditors"
+  },
+  {
+    "Id": "pdfgear",
+    "Name": "PDFgear",
+    "Category": "Document",
+    "Description": "PDFgear is a piece of full-featured PDF management software for Windows, macOS, and mobile, and it's completely free to use.",
+    "WingetId": "PDFgear.PDFgear"
+  },
+  {
+    "Id": "sumatra",
+    "Name": "Sumatra PDF",
+    "Category": "Document",
+    "Description": "Sumatra PDF is a lightweight and fast PDF viewer with minimalistic design.",
+    "WingetId": "SumatraPDF.SumatraPDF"
+  },
+  {
+    "Id": "battlenet",
+    "Name": "Battle.net",
+    "Category": "Games",
+    "Description": "Battle.net is a launcher for games created and developed by Activision Blizzard",
+    "WingetId": "Blizzard.BattleNet"
+  },
+  {
+    "Id": "eaapp",
+    "Name": "EA App",
+    "Category": "Games",
+    "Description": "EA App is a platform for accessing and playing Electronic Arts games.",
+    "WingetId": "ElectronicArts.EADesktop"
+  },
+  {
+    "Id": "epicgames",
+    "Name": "Epic Games Launcher",
+    "Category": "Games",
+    "Description": "Epic Games Launcher is the client for accessing and playing games from the Epic Games Store.",
+    "WingetId": "EpicGames.EpicGamesLauncher"
+  },
+  {
+    "Id": "gog",
+    "Name": "GOG Galaxy",
+    "Category": "Games",
+    "Description": "GOG Galaxy is a gaming client that offers DRM-free games, additional content, and more.",
+    "WingetId": "GOG.Galaxy"
+  },
+  {
+    "Id": "steam",
+    "Name": "Steam",
+    "Category": "Games",
+    "Description": "Steam is a digital distribution platform for purchasing and playing video games, offering multiplayer gaming, video streaming, and more.",
+    "WingetId": "Valve.Steam"
+  },
+  {
+    "Id": "ubisoft",
+    "Name": "Ubisoft Connect",
+    "Category": "Games",
+    "Description": "Ubisoft Connect is Ubisoft's digital distribution and online gaming service, providing access to Ubisoft's games and services.",
+    "WingetId": "Ubisoft.Connect"
+  },
+  {
+    "Id": "dotnet8",
+    "Name": ".NET Desktop Runtime 8",
+    "Category": "Microsoft Tools",
+    "Description": ".NET Desktop Runtime 8 is a runtime environment required for running applications developed with .NET 8.",
+    "WingetId": "Microsoft.DotNet.DesktopRuntime.8"
+  },
+  {
+    "Id": "dotnet9",
+    "Name": ".NET Desktop Runtime 9",
+    "Category": "Microsoft Tools",
+    "Description": ".NET Desktop Runtime 9 is a runtime environment required for running applications developed with .NET 9.",
+    "WingetId": "Microsoft.DotNet.DesktopRuntime.9"
+  },
+  {
+    "Id": "autoruns",
+    "Name": "Autoruns",
+    "Category": "Microsoft Tools",
+    "Description": "This utility shows you what programs are configured to run during system bootup or login.",
+    "WingetId": "Microsoft.Sysinternals.Autoruns"
+  },
+  {
+    "Id": "powershell",
+    "Name": "PowerShell",
+    "Category": "Microsoft Tools",
+    "Description": "PowerShell is a task automation framework and scripting language designed for system administrators, offering powerful command-line capabilities.",
+    "WingetId": "Microsoft.PowerShell"
+  },
+  {
+    "Id": "powertoys",
+    "Name": "PowerToys",
+    "Category": "Microsoft Tools",
+    "Description": "PowerToys is a set of utilities for power users to enhance productivity, featuring tools like FancyZones, PowerRename, and more.",
+    "WingetId": "Microsoft.PowerToys"
+  },
+  {
+    "Id": "processexplorer",
+    "Name": "Process Explorer",
+    "Category": "Microsoft Tools",
+    "Description": "Process Explorer is a task manager and system monitor.",
+    "WingetId": "Microsoft.Sysinternals.ProcessExplorer"
+  },
+  {
+    "Id": "vc2015_32",
+    "Name": "Visual C++ 2015-2022 32-bit",
+    "Category": "Microsoft Tools",
+    "Description": "Visual C++ 2015-2022 32-bit redistributable package installs runtime components of Visual C++ libraries required to run 32-bit applications.",
+    "WingetId": "Microsoft.VCRedist.2015+.x86"
+  },
+  {
+    "Id": "vc2015_64",
+    "Name": "Visual C++ 2015-2022 64-bit",
+    "Category": "Microsoft Tools",
+    "Description": "Visual C++ 2015-2022 64-bit redistributable package installs runtime components of Visual C++ libraries required to run 64-bit applications.",
+    "WingetId": "Microsoft.VCRedist.2015+.x64"
+  },
+  {
+    "Id": "terminal",
+    "Name": "Windows Terminal",
+    "Category": "Microsoft Tools",
+    "Description": "Windows Terminal is a modern, fast, and efficient terminal application for command-line users, supporting multiple tabs, panes, and more.",
+    "WingetId": "Microsoft.WindowsTerminal"
+  },
+  {
+    "Id": "audacity",
+    "Name": "Audacity",
+    "Category": "Multimedia Tools",
+    "Description": "Audacity is a free and open-source audio editing software known for its powerful recording and editing capabilities.",
+    "WingetId": "Audacity.Audacity"
+  },
+  {
+    "Id": "blender",
+    "Name": "Blender (3D Graphics)",
+    "Category": "Multimedia Tools",
+    "Description": "Blender is a powerful open-source 3D creation suite, offering modeling, sculpting, animation, and rendering tools.",
+    "WingetId": "BlenderFoundation.Blender"
+  },
+  {
+    "Id": "eartrumpet",
+    "Name": "EarTrumpet (Audio)",
+    "Category": "Multimedia Tools",
+    "Description": "EarTrumpet is an audio control app for Windows, providing a simple and intuitive interface for managing sound settings.",
+    "WingetId": "File-New-Project.EarTrumpet"
+  },
+  {
+    "Id": "gimp",
+    "Name": "GIMP (Image Editor)",
+    "Category": "Multimedia Tools",
+    "Description": "GIMP is a versatile open-source raster graphics editor used for tasks such as photo retouching, image editing, and image composition.",
+    "WingetId": "GIMP.GIMP.3"
+  },
+  {
+    "Id": "handbrake",
+    "Name": "HandBrake",
+    "Category": "Multimedia Tools",
+    "Description": "HandBrake is an open-source video transcoder, allowing you to convert video from nearly any format to a selection of widely supported codecs.",
+    "WingetId": "HandBrake.HandBrake"
+  },
+  {
+    "Id": "klite",
+    "Name": "K-Lite Codec Standard",
+    "Category": "Multimedia Tools",
+    "Description": "K-Lite Codec Pack Standard is a collection of audio and video codecs and related tools, providing essential components for media playback.",
+    "WingetId": "CodecGuide.K-LiteCodecPack.Standard"
+  },
+  {
+    "Id": "obs",
+    "Name": "OBS Studio",
+    "Category": "Multimedia Tools",
+    "Description": "OBS Studio is a free and open-source software for video recording and live streaming. It supports real-time video/audio capturing and mixing, making it popular among content creators.",
+    "WingetId": "OBSProject.OBSStudio"
+  },
+  {
+    "Id": "Paintdotnet",
+    "Name": "Paint.NET",
+    "Category": "Multimedia Tools",
+    "Description": "Paint.NET is a free image and photo editing software for Windows. It features an intuitive user interface and supports a wide range of powerful editing tools.",
+    "WingetId": "dotPDN.PaintDotNet"
+  },
+  {
+    "Id": "sharex",
+    "Name": "ShareX (Screenshots)",
+    "Category": "Multimedia Tools",
+    "Description": "ShareX is a free and open-source screen capture and file sharing tool. It supports various capture methods and offers advanced features for editing and sharing screenshots.",
+    "WingetId": "ShareX.ShareX"
+  },
+  {
+    "Id": "vlc",
+    "Name": "VLC (Video Player)",
+    "Category": "Multimedia Tools",
+    "Description": "VLC Media Player is a free and open-source multimedia player that supports a wide range of audio and video formats. It is known for its versatility and cross-platform compatibility.",
+    "WingetId": "VideoLAN.VLC"
+  },
+  {
+    "Id": "cpuz",
+    "Name": "CPU-Z",
+    "Category": "Pro Tools",
+    "Description": "CPU-Z is a system monitoring and diagnostic tool for Windows. It provides detailed information about the computer's hardware components, including the CPU, memory, and motherboard.",
+    "WingetId": "CPUID.CPU-Z"
+  },
+  {
+    "Id": "gpuz",
+    "Name": "GPU-Z",
+    "Category": "Pro Tools",
+    "Description": "GPU-Z provides detailed information about your graphics card and GPU.",
+    "WingetId": "TechPowerUp.GPU-Z"
+  },
+  {
+    "Id": "hwinfo",
+    "Name": "HWiNFO",
+    "Category": "Pro Tools",
+    "Description": "HWiNFO provides comprehensive hardware information and diagnostics for Windows.",
+    "WingetId": "REALiX.HWiNFO"
+  },
+  {
+    "Id": "msiafterburner",
+    "Name": "MSI Afterburner",
+    "Category": "Pro Tools",
+    "Description": "MSI Afterburner is a graphics card overclocking utility with advanced features.",
+    "WingetId": "Guru3D.Afterburner"
+  },
+  {
+    "Id": "putty",
+    "Name": "PuTTY",
+    "Category": "Pro Tools",
+    "Description": "PuTTY is a free and open-source terminal emulator, serial console, and network file transfer application. It supports various network protocols such as SSH, Telnet, and SCP.",
+    "WingetId": "PuTTY.PuTTY"
+  },
+  {
+    "Id": "rufus",
+    "Name": "Rufus Imager",
+    "Category": "Pro Tools",
+    "Description": "Rufus is a utility that helps format and create bootable USB drives, such as USB keys or pen drives.",
+    "WingetId": "Rufus.Rufus"
+  },
+  {
+    "Id": "ventoy",
+    "Name": "Ventoy",
+    "Category": "Pro Tools",
+    "Description": "Ventoy is an open-source tool for creating bootable USB drives. It supports multiple ISO files on a single USB drive, making it a versatile solution for installing operating systems.",
+    "WingetId": "Ventoy.Ventoy"
+  },
+  {
+    "Id": "winscp",
+    "Name": "WinSCP",
+    "Category": "Pro Tools",
+    "Description": "WinSCP is a popular open-source SFTP, FTP, and SCP client for Windows. It allows secure file transfers between a local and a remote computer.",
+    "WingetId": "WinSCP.WinSCP"
+  },
+  {
+    "Id": "wireshark",
+    "Name": "Wireshark",
+    "Category": "Pro Tools",
+    "Description": "Wireshark is a widely-used open-source network protocol analyzer. It allows users to capture and analyze network traffic in real-time, providing detailed insights into network activities.",
+    "WingetId": "WiresharkFoundation.Wireshark"
+  },
+  {
+    "Id": "1password",
+    "Name": "1Password",
+    "Category": "Utilities",
+    "Description": "1Password is a password manager that allows you to store and manage your passwords securely.",
+    "WingetId": "AgileBits.1Password"
+  },
+  {
+    "Id": "7zip",
+    "Name": "7-Zip",
+    "Category": "Utilities",
+    "Description": "7-Zip is a free and open-source file archiver utility. It supports several compression formats and provides a high compression ratio, making it a popular choice for file compression.",
+    "WingetId": "7zip.7zip"
+  },
+  {
+    "Id": "anydesk",
+    "Name": "AnyDesk",
+    "Category": "Utilities",
+    "Description": "AnyDesk is a remote desktop software that enables users to access and control computers remotely. It is known for its fast connection and low latency.",
+    "WingetId": "AnyDesk.AnyDesk"
+  },
+  {
+    "Id": "autohotkey",
+    "Name": "AutoHotkey",
+    "Category": "Utilities",
+    "Description": "AutoHotkey is a scripting language for Windows that allows users to create custom automation scripts and macros. It is often used for automating repetitive tasks and customizing keyboard shortcuts.",
+    "WingetId": "AutoHotkey.AutoHotkey"
+  },
+  {
+    "Id": "bitwarden",
+    "Name": "Bitwarden",
+    "Category": "Utilities",
+    "Description": "Bitwarden is an open-source password management solution. It allows users to store and manage their passwords in a secure and encrypted vault, accessible across multiple devices.",
+    "WingetId": "Bitwarden.Bitwarden"
+  },
+  {
+    "Id": "bulkcrapuninstaller",
+    "Name": "Bulk Crap Uninstaller",
+    "Category": "Utilities",
+    "Description": "Bulk Crap Uninstaller is a free and open-source uninstaller utility for Windows. It helps users remove unwanted programs and clean up their system by uninstalling multiple applications at once.",
+    "WingetId": "Klocman.BulkCrapUninstaller"
+  },
+  {
+    "Id": "crystaldiskinfo",
+    "Name": "Crystal Disk Info",
+    "Category": "Utilities",
+    "Description": "Crystal Disk Info is a disk health monitoring tool that provides information about the status and performance of hard drives. It helps users anticipate potential issues and monitor drive health.",
+    "WingetId": "CrystalDewWorld.CrystalDiskInfo"
+  },
+  {
+    "Id": "crystaldiskmark",
+    "Name": "Crystal Disk Mark",
+    "Category": "Utilities",
+    "Description": "Crystal Disk Mark is a disk benchmarking tool that measures the read and write speeds of storage devices. It helps users assess the performance of their hard drives and SSDs.",
+    "WingetId": "CrystalDewWorld.CrystalDiskMark"
+  },
+  {
+    "Id": "dropbox",
+    "Name": "Dropbox",
+    "Category": "Utilities",
+    "Description": "Dropbox is a cloud storage client for syncing files, sharing content, and keeping documents available across devices.",
+    "WingetId": "Dropbox.Dropbox"
+  },
+  {
+    "Id": "everything",
+    "Name": "Everything",
+    "Category": "Utilities",
+    "Description": "Everything is a search engine that locates files and folders by filename instantly for Windows. Unlike Windows search Everything initially displays every file and folder on your computer (hence the name Everything). You type in a search filter to limit what files and folders are displayed.",
+    "WingetId": "voidtools.Everything"
+  },
+  {
+    "Id": "googledrive",
+    "Name": "Google Drive",
+    "Category": "Utilities",
+    "Description": "File syncing across devices all tied to your Google account.",
+    "WingetId": "Google.GoogleDrive"
+  },
+  {
+    "Id": "keepassxc",
+    "Name": "KeePassXC",
+    "Category": "Utilities",
+    "Description": "KeePassXC is a modern, secure, and open-source password manager that stores and manages your most sensitive information. You can run KeePassXC on Windows, macOS, and Linux systems. KeePassXC is for people with extremely high demands of secure personal data management. It saves many different types of information, such as usernames, passwords, URLs, attachments, and notes in an offline, encrypted file that can be stored in any location, including private and public cloud solutions. For easy identification and management, user-defined titles and icons can be specified for entries. In addition, entries are sorted into customizable groups. An integrated search function allows you to use advanced patterns to easily find any entry in your database. A customizable, fast, and easy-to-use password generator utility allows you to create passwords with any combination of characters or easy to remember passphrases.",
+    "WingetId": "KeePassXCTeam.KeePassXC"
+  },
+  {
+    "Id": "localsend",
+    "Name": "LocalSend",
+    "Category": "Utilities",
+    "Description": "An open-source cross-platform alternative to AirDrop.",
+    "WingetId": "LocalSend.LocalSend"
+  },
+  {
+    "Id": "nanazip",
+    "Name": "NanaZip",
+    "Category": "Utilities",
+    "Description": "NanaZip is a fast and efficient file compression and decompression tool.",
+    "WingetId": "M2Team.NanaZip"
+  },
+  {
+    "Id": "OVirtualBox",
+    "Name": "Oracle VirtualBox",
+    "Category": "Utilities",
+    "Description": "Oracle VirtualBox is a powerful and free open-source virtualization tool for x86 and AMD64/Intel64 architectures.",
+    "WingetId": "Oracle.VirtualBox"
+  },
+  {
+    "Id": "qbittorrent",
+    "Name": "qBittorrent",
+    "Category": "Utilities",
+    "Description": "qBittorrent is a free and open-source BitTorrent client that aims to provide a feature-rich and lightweight alternative to other torrent clients.",
+    "WingetId": "qBittorrent.qBittorrent"
+  },
+  {
+    "Id": "revo",
+    "Name": "Revo Uninstaller",
+    "Category": "Utilities",
+    "Description": "Revo Uninstaller is an advanced uninstaller tool that helps you remove unwanted software and clean up your system.",
+    "WingetId": "RevoUninstaller.RevoUninstaller"
+  },
+  {
+    "Id": "teamviewer",
+    "Name": "TeamViewer",
+    "Category": "Utilities",
+    "Description": "TeamViewer is a popular remote access and support software that allows you to connect to and control remote devices.",
+    "WingetId": "TeamViewer.TeamViewer"
+  },
+  {
+    "Id": "winrar",
+    "Name": "WinRAR",
+    "Category": "Utilities",
+    "Description": "WinRAR is a powerful archive manager that allows you to create, manage, and extract compressed files.",
+    "WingetId": "RARLab.WinRAR"
+  },
+  {
+    "Id": "wiztree",
+    "Name": "WizTree",
+    "Category": "Utilities",
+    "Description": "WizTree is a fast disk space analyzer that helps you quickly find the files and folders consuming the most space on your hard drive.",
+    "WingetId": "AntibodySoftware.WizTree"
+  }
+]
