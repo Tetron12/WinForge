@@ -248,6 +248,9 @@ $cfgOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Hea
 $cfgExit = $LASTEXITCODE
 Remove-Item -LiteralPath $tmpDryCfg -Force -ErrorAction SilentlyContinue
 Assert-True (($cfgExit -eq 0) -and ($cfgOut -match '\[DRY-RUN\]') -and ($cfgOut -match 'Clipchamp\.Clipchamp')) "Compiled dist\WinForge.ps1 -Headless -Config -DryRun processes custom profile JSON (ExitCode: $cfgExit)"
+$confirmTxt = Get-WinForgeText -Key "MsgConfirmApply" -LocaleCode "tr-TR" -FormatArgs @(10, 1, 16, 57)
+$hasSkipConfirm = (Get-Command Invoke-WinForgeQueuedSetup).Parameters.ContainsKey("SkipConfirm")
+Assert-True ($hasSkipConfirm -and ($confirmTxt -match '^10 yeni uygulama')) "Localized apply confirmation dialog and -SkipConfirm parameter verified"
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

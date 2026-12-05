@@ -400,8 +400,9 @@ function Set-WinForgeApplyButtonsEnabled {
 }
 
 function Invoke-WinForgeQueuedSetup {
+    param([switch]$SkipConfirm)
+
     if ($sync.IsApplyingSetup) { return }
-    Set-WinForgeApplyButtonsEnabled -Enabled $false
 
     $selectedApps = @($sync.AppItems | Where-Object { $_.IsSelected })
     $appIds = @($selectedApps | ForEach-Object { $_.Id })
@@ -421,6 +422,25 @@ function Invoke-WinForgeQueuedSetup {
     $createRestore = [bool]($sync.Controls["ChkRestorePoint"] -and $sync.Controls["ChkRestorePoint"].IsChecked)
     $restartExp = [bool]($sync.Controls["ChkRestartExplorer"] -and $sync.Controls["ChkRestartExplorer"].IsChecked)
     $dnsSel = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { $sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "__KEEP__" }
+
+    $newAppCnt = @($selectedApps | Where-Object { $_.StatusKey -ne "StatusInstalled" }).Count
+    $cleanCnt = $debloatIds.Count + $(if ($removeOneDrive) { 1 } else { 0 })
+    $tweakCnt = $tweakList.Count + $(if ($dnsSel -and $dnsSel -ne "__KEEP__") { 1 } else { 0 })
+    if (($newAppCnt + $gpuWingetIds.Count + $cleanCnt + $tweakCnt) -le 0) { return }
+
+    if (-not $SkipConfirm -and $sync.Form) {
+        $confirmMsg = Get-WinForgeText -Key "MsgConfirmApply" -FormatArgs @($newAppCnt, $gpuWingetIds.Count, $cleanCnt, $tweakCnt)
+        $ans = [System.Windows.MessageBox]::Show(
+            $sync.Form,
+            $confirmMsg,
+            "WinForge",
+            [System.Windows.MessageBoxButton]::YesNo,
+            [System.Windows.MessageBoxImage]::Question
+        )
+        if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { return }
+    }
+
+    Set-WinForgeApplyButtonsEnabled -Enabled $false
 
     if ($sync.Controls["BorderReviewResult"]) {
         $sync.Controls["BorderReviewResult"].Visibility = [System.Windows.Visibility]::Collapsed
