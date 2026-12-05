@@ -148,7 +148,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Apply {0} apps, {1} GPU/runtime tools, {2} cleanup targets, and {3} system/DNS tweaks to Windows?"
+    "MsgConfirmApply": "Apply {0} apps, {1} GPU/runtime tools, {2} cleanup targets, and {3} system/DNS tweaks to Windows?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "tr-TR": {
     "_meta": {
@@ -299,7 +300,8 @@
     "ProgressApplyingTweaks": "Ayar uygulanıyor",
     "ProgressApplyingCleanup": "Ön yüklü uygulamalar temizleniyor...",
     "ProgressInstallingApp": "Kuruluyor: {0}...",
-    "MsgConfirmApply": "{0} yeni uygulama, {1} GPU/bileşen, {2} temizlik hedefi ve {3} sistem/DNS ayarı Windows'a uygulanacak. Devam edilsin mi?"
+    "MsgConfirmApply": "{0} yeni uygulama, {1} GPU/bileşen, {2} temizlik hedefi ve {3} sistem/DNS ayarı Windows'a uygulanacak. Devam edilsin mi?",
+    "MsgConfirmCloseBusy": "Arka planda kurulum işlemleri devam ediyor. WinForge'u kapatmak istediğinizden emin misiniz?"
   },
   "de-DE": {
     "_meta": {
@@ -450,7 +452,8 @@
     "ProgressApplyingTweaks": "Optimierung wird angewendet",
     "ProgressApplyingCleanup": "Vorinstallierte Apps werden bereinigt...",
     "ProgressInstallingApp": "Installiere {0}...",
-    "MsgConfirmApply": "{0} Apps, {1} GPU-/Laufzeit-Tools, {2} Bereinigungsziele und {3} System-/DNS-Optimierungen anwenden?"
+    "MsgConfirmApply": "{0} Apps, {1} GPU-/Laufzeit-Tools, {2} Bereinigungsziele und {3} System-/DNS-Optimierungen anwenden?",
+    "MsgConfirmCloseBusy": "Im Hintergrund laufen noch Installationsaufgaben. WinForge wirklich schließen?"
   },
   "fr-FR": {
     "_meta": {
@@ -601,7 +604,8 @@
     "ProgressApplyingTweaks": "Application du réglage",
     "ProgressApplyingCleanup": "Nettoyage des applications préinstallées...",
     "ProgressInstallingApp": "Installation de {0}...",
-    "MsgConfirmApply": "Appliquer {0} applications, {1} outils GPU/runtimes, {2} nettoyages et {3} réglages système/DNS ?"
+    "MsgConfirmApply": "Appliquer {0} applications, {1} outils GPU/runtimes, {2} nettoyages et {3} réglages système/DNS ?",
+    "MsgConfirmCloseBusy": "Des tâches d'installation sont en cours en arrière-plan. Voulez-vous vraiment fermer WinForge ?"
   },
   "es-ES": {
     "_meta": {
@@ -752,7 +756,8 @@
     "ProgressApplyingTweaks": "Aplicando ajuste",
     "ProgressApplyingCleanup": "Limpiando aplicaciones preinstaladas...",
     "ProgressInstallingApp": "Instalando {0}...",
-    "MsgConfirmApply": "¿Aplicar {0} apps, {1} herramientas GPU/runtimes, {2} limpiezas y {3} ajustes de sistema/DNS?"
+    "MsgConfirmApply": "¿Aplicar {0} apps, {1} herramientas GPU/runtimes, {2} limpiezas y {3} ajustes de sistema/DNS?",
+    "MsgConfirmCloseBusy": "Hay tareas de configuración ejecutándose en segundo plano. ¿Seguro que desea cerrar WinForge?"
   },
   "it-IT": {
     "_meta": {
@@ -903,7 +908,8 @@
     "ProgressApplyingTweaks": "Applicazione regolazione",
     "ProgressApplyingCleanup": "Pulizia app preinstallate...",
     "ProgressInstallingApp": "Installazione di {0}...",
-    "MsgConfirmApply": "Applicare {0} app, {1} strumenti GPU/runtime, {2} pulizie e {3} regolazioni sistema/DNS?"
+    "MsgConfirmApply": "Applicare {0} app, {1} strumenti GPU/runtime, {2} pulizie e {3} regolazioni sistema/DNS?",
+    "MsgConfirmCloseBusy": "Le attività di configurazione sono in esecuzione. Chiudere davvero WinForge?"
   },
   "pt-BR": {
     "_meta": {
@@ -1054,7 +1060,8 @@
     "ProgressApplyingTweaks": "Aplicando ajuste",
     "ProgressApplyingCleanup": "Limpando aplicativos pré-instalados...",
     "ProgressInstallingApp": "Instalando {0}...",
-    "MsgConfirmApply": "Aplicar {0} aplicativos, {1} ferramentas GPU/runtimes, {2} limpezas e {3} ajustes de sistema/DNS?"
+    "MsgConfirmApply": "Aplicar {0} aplicativos, {1} ferramentas GPU/runtimes, {2} limpezas e {3} ajustes de sistema/DNS?",
+    "MsgConfirmCloseBusy": "As tarefas de configuração estão em andamento. Deseja realmente fechar o WinForge?"
   },
   "pt-PT": {
     "_meta": {
@@ -1205,7 +1212,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Aplicar {0} apps, {1} ferramentas GPU, {2} limpezas e {3} ajustes de sistema/DNS?"
+    "MsgConfirmApply": "Aplicar {0} apps, {1} ferramentas GPU, {2} limpezas e {3} ajustes de sistema/DNS?",
+    "MsgConfirmCloseBusy": "Existem tarefas de configuração em curso. Pretende mesmo fechar o WinForge?"
   },
   "ru-RU": {
     "_meta": {
@@ -1356,7 +1364,8 @@
     "ProgressApplyingTweaks": "Применение настройки",
     "ProgressApplyingCleanup": "Очистка предустановленных приложений...",
     "ProgressInstallingApp": "Установка {0}...",
-    "MsgConfirmApply": "Применить {0} приложений, {1} компонентов GPU, {2} очисток и {3} настроек системы/DNS?"
+    "MsgConfirmApply": "Применить {0} приложений, {1} компонентов GPU, {2} очисток и {3} настроек системы/DNS?",
+    "MsgConfirmCloseBusy": "Задачи настройки всё ещё выполняются в фоне. Вы уверены, что хотите закрыть WinForge?"
   },
   "uk-UA": {
     "_meta": {
@@ -1507,7 +1516,8 @@
     "ProgressApplyingTweaks": "Застосування налаштування",
     "ProgressApplyingCleanup": "Очищення попередньо встановлених програм...",
     "ProgressInstallingApp": "Встановлення {0}...",
-    "MsgConfirmApply": "Застосувати {0} програм, {1} компонентів GPU, {2} очищень і {3} системних/DNS налаштувань?"
+    "MsgConfirmApply": "Застосувати {0} програм, {1} компонентів GPU, {2} очищень і {3} системних/DNS налаштувань?",
+    "MsgConfirmCloseBusy": "Завдання налаштування ще виконуються у фоні. Ви впевнені, що хочете закрити WinForge?"
   },
   "pl-PL": {
     "_meta": {
@@ -1658,7 +1668,8 @@
     "ProgressApplyingTweaks": "Stosowanie ustawienia",
     "ProgressApplyingCleanup": "Czyszczenie preinstalowanych aplikacji...",
     "ProgressInstallingApp": "Instalowanie {0}...",
-    "MsgConfirmApply": "Zastosować {0} aplikacji, {1} narzędzi GPU/bibliotek, {2} elementów czyszczenia i {3} ustawień systemu/DNS?"
+    "MsgConfirmApply": "Zastosować {0} aplikacji, {1} narzędzi GPU/bibliotek, {2} elementów czyszczenia i {3} ustawień systemu/DNS?",
+    "MsgConfirmCloseBusy": "Zadania instalacyjne wciąż działają w tle. Czy na pewno chcesz zamknąć WinForge?"
   },
   "nl-NL": {
     "_meta": {
@@ -1809,7 +1820,8 @@
     "ProgressApplyingTweaks": "Instelling toepassen",
     "ProgressApplyingCleanup": "Voorgeïnstalleerde apps opschonen...",
     "ProgressInstallingApp": "{0} installeren...",
-    "MsgConfirmApply": "{0} apps, {1} GPU-/runtime-tools, {2} opschoonacties en {3} systeem-/DNS-aanpassingen toepassen?"
+    "MsgConfirmApply": "{0} apps, {1} GPU-/runtime-tools, {2} opschoonacties en {3} systeem-/DNS-aanpassingen toepassen?",
+    "MsgConfirmCloseBusy": "Installatietaken worden nog op de achtergrond uitgevoerd. Weet u zeker dat u WinForge wilt sluiten?"
   },
   "ja-JP": {
     "_meta": {
@@ -1960,7 +1972,8 @@
     "ProgressApplyingTweaks": "設定を適用中",
     "ProgressApplyingCleanup": "プリインストールアプリを削除中...",
     "ProgressInstallingApp": "{0} をインストール中...",
-    "MsgConfirmApply": "{0} 件のアプリ、{1} 件の GPU/ランタイム、{2} 件の削除、{3} 件のシステム/DNS 設定を適用しますか？"
+    "MsgConfirmApply": "{0} 件のアプリ、{1} 件の GPU/ランタイム、{2} 件の削除、{3} 件のシステム/DNS 設定を適用しますか？",
+    "MsgConfirmCloseBusy": "セットアップ作業がバックグラウンドで実行中です。WinForge を閉じてもよろしいですか？"
   },
   "ko-KR": {
     "_meta": {
@@ -2111,7 +2124,8 @@
     "ProgressApplyingTweaks": "설정 적용 중",
     "ProgressApplyingCleanup": "기본 설치 앱 정리 중...",
     "ProgressInstallingApp": "{0} 설치 중...",
-    "MsgConfirmApply": "앱 {0}개, GPU/런타임 {1}개, 정리 {2}개, 시스템/DNS 설정 {3}개를 적용하시겠습니까?"
+    "MsgConfirmApply": "앱 {0}개, GPU/런타임 {1}개, 정리 {2}개, 시스템/DNS 설정 {3}개를 적용하시겠습니까?",
+    "MsgConfirmCloseBusy": "백그라운드에서 설정 작업이 아직 실행 중입니다. WinForge를 닫으시겠습니까?"
   },
   "zh-CN": {
     "_meta": {
@@ -2262,7 +2276,8 @@
     "ProgressApplyingTweaks": "正在应用优化",
     "ProgressApplyingCleanup": "正在清理预装应用...",
     "ProgressInstallingApp": "正在安装 {0}...",
-    "MsgConfirmApply": "确定应用 {0} 个应用、{1} 个显卡/运行库、{2} 项清理和 {3} 项系统/DNS 优化吗？"
+    "MsgConfirmApply": "确定应用 {0} 个应用、{1} 个显卡/运行库、{2} 项清理和 {3} 项系统/DNS 优化吗？",
+    "MsgConfirmCloseBusy": "后台仍有配置任务正在运行。确定要关闭 WinForge 吗？"
   },
   "zh-TW": {
     "_meta": {
@@ -2413,7 +2428,8 @@
     "ProgressApplyingTweaks": "正在套用調整",
     "ProgressApplyingCleanup": "正在清理預先安裝的應用程式...",
     "ProgressInstallingApp": "正在安裝 {0}...",
-    "MsgConfirmApply": "確定套用 {0} 個應用程式、{1} 個 GPU/執行階段、{2} 項清理與 {3} 項系統/DNS 調整嗎？"
+    "MsgConfirmApply": "確定套用 {0} 個應用程式、{1} 個 GPU/執行階段、{2} 項清理與 {3} 項系統/DNS 調整嗎？",
+    "MsgConfirmCloseBusy": "背景仍有設定工作正在執行。確定要關閉 WinForge 嗎？"
   },
   "ar-SA": {
     "_meta": {
@@ -2564,7 +2580,8 @@
     "ProgressApplyingTweaks": "جارٍ تطبيق الضبط",
     "ProgressApplyingCleanup": "جارٍ تنظيف التطبيقات المثبتة مسبقًا...",
     "ProgressInstallingApp": "جارٍ تثبيت {0}...",
-    "MsgConfirmApply": "هل تريد تطبيق {0} تطبيقات، و{1} أدوات شاشة، و{2} عناصر تنظيف، و{3} إعدادات نظام/DNS؟"
+    "MsgConfirmApply": "هل تريد تطبيق {0} تطبيقات، و{1} أدوات شاشة، و{2} عناصر تنظيف، و{3} إعدادات نظام/DNS؟",
+    "MsgConfirmCloseBusy": "مهام الإعداد ما زالت قيد التشغيل في الخلفية. هل أنت متأكد من إغلاق WinForge؟"
   },
   "hi-IN": {
     "_meta": {
@@ -2715,7 +2732,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "क्या {0} ऐप्स, {1} GPU/रनटाइम, {2} क्लीनअप और {3} सिस्टम/DNS सेटिंग्स लागू करें?"
+    "MsgConfirmApply": "क्या {0} ऐप्स, {1} GPU/रनटाइम, {2} क्लीनअप और {3} सिस्टम/DNS सेटिंग्स लागू करें?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "id-ID": {
     "_meta": {
@@ -2866,7 +2884,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Terapkan {0} aplikasi, {1} alat GPU/runtime, {2} pembersihan, dan {3} pengaturan sistem/DNS?"
+    "MsgConfirmApply": "Terapkan {0} aplikasi, {1} alat GPU/runtime, {2} pembersihan, dan {3} pengaturan sistem/DNS?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "vi-VN": {
     "_meta": {
@@ -3017,7 +3036,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Áp dụng {0} ứng dụng, {1} công cụ GPU, {2} mục dọn dẹp và {3} tùy chỉnh hệ thống/DNS?"
+    "MsgConfirmApply": "Áp dụng {0} ứng dụng, {1} công cụ GPU, {2} mục dọn dẹp và {3} tùy chỉnh hệ thống/DNS?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "th-TH": {
     "_meta": {
@@ -3168,7 +3188,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "ต้องการใช้ {0} แอป, {1} เครื่องมือ GPU, {2} การลบ และ {3} การตั้งค่าระบบ/DNS หรือไม่?"
+    "MsgConfirmApply": "ต้องการใช้ {0} แอป, {1} เครื่องมือ GPU, {2} การลบ และ {3} การตั้งค่าระบบ/DNS หรือไม่?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "sv-SE": {
     "_meta": {
@@ -3319,7 +3340,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Tillämpa {0} appar, {1} GPU-verktyg, {2} rensningar och {3} system-/DNS-inställningar?"
+    "MsgConfirmApply": "Tillämpa {0} appar, {1} GPU-verktyg, {2} rensningar och {3} system-/DNS-inställningar?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "nb-NO": {
     "_meta": {
@@ -3470,7 +3492,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Bruk {0} apper, {1} GPU-verktøy, {2} opprydninger og {3} system-/DNS-valg?"
+    "MsgConfirmApply": "Bruk {0} apper, {1} GPU-verktøy, {2} opprydninger og {3} system-/DNS-valg?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "da-DK": {
     "_meta": {
@@ -3621,7 +3644,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Anvend {0} apps, {1} GPU-værktøjer, {2} oprydninger og {3} system-/DNS-valg?"
+    "MsgConfirmApply": "Anvend {0} apps, {1} GPU-værktøjer, {2} oprydninger og {3} system-/DNS-valg?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "fi-FI": {
     "_meta": {
@@ -3772,7 +3796,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Käytetäänkö {0} sovellusta, {1} GPU-työkalua, {2} siivousta ja {3} järjestelmä/DNS-asetusta?"
+    "MsgConfirmApply": "Käytetäänkö {0} sovellusta, {1} GPU-työkalua, {2} siivousta ja {3} järjestelmä/DNS-asetusta?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "cs-CZ": {
     "_meta": {
@@ -3923,7 +3948,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Použít {0} aplikací, {1} nástrojů GPU, {2} odebrání a {3} nastavení systému/DNS?"
+    "MsgConfirmApply": "Použít {0} aplikací, {1} nástrojů GPU, {2} odebrání a {3} nastavení systému/DNS?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "sk-SK": {
     "_meta": {
@@ -4074,7 +4100,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Použiť {0} aplikácií, {1} nástrojov GPU, {2} odstránení a {3} nastavení systému/DNS?"
+    "MsgConfirmApply": "Použiť {0} aplikácií, {1} nástrojov GPU, {2} odstránení a {3} nastavení systému/DNS?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "hu-HU": {
     "_meta": {
@@ -4225,7 +4252,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Alkalmazza a(z) {0} alkalmazást, {1} GPU-elemet, {2} eltávolítást és {3} rendszer/DNS beállítást?"
+    "MsgConfirmApply": "Alkalmazza a(z) {0} alkalmazást, {1} GPU-elemet, {2} eltávolítást és {3} rendszer/DNS beállítást?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "ro-RO": {
     "_meta": {
@@ -4376,7 +4404,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Aplicați {0} aplicații, {1} instrumente GPU, {2} curățări și {3} setări sistem/DNS?"
+    "MsgConfirmApply": "Aplicați {0} aplicații, {1} instrumente GPU, {2} curățări și {3} setări sistem/DNS?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "bg-BG": {
     "_meta": {
@@ -4527,7 +4556,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Да се приложат ли {0} приложения, {1} GPU инструмента, {2} почиствания и {3} системни/DNS настройки?"
+    "MsgConfirmApply": "Да се приложат ли {0} приложения, {1} GPU инструмента, {2} почиствания и {3} системни/DNS настройки?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "el-GR": {
     "_meta": {
@@ -4678,7 +4708,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Να εφαρμοστούν {0} εφαρμογές, {1} εργαλεία GPU, {2} αφαιρέσεις και {3} ρυθμίσεις συστήματος/DNS;"
+    "MsgConfirmApply": "Να εφαρμοστούν {0} εφαρμογές, {1} εργαλεία GPU, {2} αφαιρέσεις και {3} ρυθμίσεις συστήματος/DNS;",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "he-IL": {
     "_meta": {
@@ -4829,7 +4860,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "להחיל {0} אפליקציות, {1} כלי GPU, {2} הסרות ו-{3} התאמות מערכת/DNS?"
+    "MsgConfirmApply": "להחיל {0} אפליקציות, {1} כלי GPU, {2} הסרות ו-{3} התאמות מערכת/DNS?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "fa-IR": {
     "_meta": {
@@ -4980,7 +5012,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "آیا {0} برنامه، {1} ابزار گرافیک، {2} مورد پاک‌سازی و {3} تنظیم سیستم/DNS اعمال شود؟"
+    "MsgConfirmApply": "آیا {0} برنامه، {1} ابزار گرافیک، {2} مورد پاک‌سازی و {3} تنظیم سیستم/DNS اعمال شود؟",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "ms-MY": {
     "_meta": {
@@ -5131,7 +5164,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Laksanakan {0} aplikasi, {1} alat GPU, {2} pembersihan dan {3} tetapan sistem/DNS?"
+    "MsgConfirmApply": "Laksanakan {0} aplikasi, {1} alat GPU, {2} pembersihan dan {3} tetapan sistem/DNS?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "tl-PH": {
     "_meta": {
@@ -5282,7 +5316,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Ilapat ang {0} apps, {1} GPU tools, {2} paglilinis, at {3} system/DNS tweaks?"
+    "MsgConfirmApply": "Ilapat ang {0} apps, {1} GPU tools, {2} paglilinis, at {3} system/DNS tweaks?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "bn-BD": {
     "_meta": {
@@ -5433,7 +5468,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "{0}টি অ্যাপ, {1}টি GPU টুল, {2}টি ক্লিনআপ ও {3}টি সিস্টেম/DNS সেটিং প্রয়োগ করবেন?"
+    "MsgConfirmApply": "{0}টি অ্যাপ, {1}টি GPU টুল, {2}টি ক্লিনআপ ও {3}টি সিস্টেম/DNS সেটিং প্রয়োগ করবেন?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "ur-PK": {
     "_meta": {
@@ -5584,7 +5620,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "کیا {0} ایپس، {1} GPU ٹولز، {2} کلین اپ اور {3} سسٹم/DNS ترتیبات لاگو کریں؟"
+    "MsgConfirmApply": "کیا {0} ایپس، {1} GPU ٹولز، {2} کلین اپ اور {3} سسٹم/DNS ترتیبات لاگو کریں؟",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "az-Latn-AZ": {
     "_meta": {
@@ -5735,7 +5772,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "{0} yeni tətbiq, {1} GPU vasitəsi, {2} təmizlik və {3} sistem/DNS ayarı tətbiq olunsun?"
+    "MsgConfirmApply": "{0} yeni tətbiq, {1} GPU vasitəsi, {2} təmizlik və {3} sistem/DNS ayarı tətbiq olunsun?",
+    "MsgConfirmCloseBusy": "Arxa planda quraşdırma əməliyyatları davam edir. WinForge-u bağlamaq istədiyinizə əminsiniz?"
   },
   "kk-KZ": {
     "_meta": {
@@ -5886,7 +5924,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "{0} қолданба, {1} GPU құралы, {2} тазалау және {3} жүйе/DNS параметрін қолдану керек пе?"
+    "MsgConfirmApply": "{0} қолданба, {1} GPU құралы, {2} тазалау және {3} жүйе/DNS параметрін қолдану керек пе?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "uz-Latn-UZ": {
     "_meta": {
@@ -6037,7 +6076,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "{0} ta ilova, {1} ta GPU vositasi, {2} ta tozalash va {3} ta tizim/DNS sozlamasi qo'llansinmi?"
+    "MsgConfirmApply": "{0} ta ilova, {1} ta GPU vositasi, {2} ta tozalash va {3} ta tizim/DNS sozlamasi qo'llansinmi?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "sr-Latn-RS": {
     "_meta": {
@@ -6188,7 +6228,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Primeniti {0} aplikacija, {1} GPU alata, {2} čišćenja i {3} sistemskih/DNS podešavanja?"
+    "MsgConfirmApply": "Primeniti {0} aplikacija, {1} GPU alata, {2} čišćenja i {3} sistemskih/DNS podešavanja?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "hr-HR": {
     "_meta": {
@@ -6339,7 +6380,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Primijeniti {0} aplikacija, {1} GPU alata, {2} čišćenja i {3} postavki sustava/DNS-a?"
+    "MsgConfirmApply": "Primijeniti {0} aplikacija, {1} GPU alata, {2} čišćenja i {3} postavki sustava/DNS-a?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "sl-SI": {
     "_meta": {
@@ -6490,7 +6532,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Uporabim {0} aplikacij, {1} orodij GPU, {2} čiščenj in {3} sistemskih/DNS nastavitev?"
+    "MsgConfirmApply": "Uporabim {0} aplikacij, {1} orodij GPU, {2} čiščenj in {3} sistemskih/DNS nastavitev?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "lt-LT": {
     "_meta": {
@@ -6641,7 +6684,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Taikyti {0} programų, {1} GPU įrankių, {2} šalinimų ir {3} sistemos/DNS nustatymų?"
+    "MsgConfirmApply": "Taikyti {0} programų, {1} GPU įrankių, {2} šalinimų ir {3} sistemos/DNS nustatymų?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "lv-LV": {
     "_meta": {
@@ -6792,7 +6836,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Lietot {0} lietotnes, {1} GPU rīkus, {2} tīrīšanas un {3} sistēmas/DNS iestatījumus?"
+    "MsgConfirmApply": "Lietot {0} lietotnes, {1} GPU rīkus, {2} tīrīšanas un {3} sistēmas/DNS iestatījumus?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "et-EE": {
     "_meta": {
@@ -6943,7 +6988,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Kas rakendada {0} rakendust, {1} GPU tööriista, {2} puhastust ja {3} süsteemi/DNS sätet?"
+    "MsgConfirmApply": "Kas rakendada {0} rakendust, {1} GPU tööriista, {2} puhastust ja {3} süsteemi/DNS sätet?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "ca-ES": {
     "_meta": {
@@ -7094,7 +7140,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Voleu aplicar {0} aplicacions, {1} eines GPU, {2} neteges i {3} ajustos de sistema/DNS?"
+    "MsgConfirmApply": "Voleu aplicar {0} aplicacions, {1} eines GPU, {2} neteges i {3} ajustos de sistema/DNS?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "eu-ES": {
     "_meta": {
@@ -7245,7 +7292,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Aplikatu {0} aplikazio, {1} GPU tresna, {2} garbiketa eta {3} sistema/DNS doikuntza?"
+    "MsgConfirmApply": "Aplikatu {0} aplikazio, {1} GPU tresna, {2} garbiketa eta {3} sistema/DNS doikuntza?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "gl-ES": {
     "_meta": {
@@ -7396,7 +7444,8 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Aplicar {0} aplicacións, {1} ferramentas GPU, {2} limpezas e {3} axustes de sistema/DNS?"
+    "MsgConfirmApply": "Aplicar {0} aplicacións, {1} ferramentas GPU, {2} limpezas e {3} axustes de sistema/DNS?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "af-ZA": {
     "_meta": {
@@ -7547,6 +7596,7 @@
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Pas {0} toepassings, {1} GPU-nutsgoed, {2} skoonmaakaksies en {3} stelsel-/DNS-instellings toe?"
+    "MsgConfirmApply": "Pas {0} toepassings, {1} GPU-nutsgoed, {2} skoonmaakaksies en {3} stelsel-/DNS-instellings toe?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   }
 }

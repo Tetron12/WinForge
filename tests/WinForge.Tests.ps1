@@ -201,7 +201,7 @@ $storeTarget = Resolve-WinForgeWingetTarget -RawId "msstore:9NKSQGP7F2NH"
 $plainTarget = Resolve-WinForgeWingetTarget -RawId "7zip.7zip"
 Assert-True (($storeTarget.PackageId -eq "9NKSQGP7F2NH") -and ($storeTarget.SourceArgs -contains "msstore") -and ($plainTarget.PackageId -eq "7zip.7zip") -and ($plainTarget.SourceArgs.Count -eq 0)) "Resolve-WinForgeWingetTarget normalizes msstore: prefix cleanly"
 $hasUltPerf = @($sync.configs.tweaks | Where-Object { $_.Id -eq "WinForge_UltimatePerformance" }).Count -eq 1
-Assert-True ($hasUltPerf -and ($sync.configs.tweaks.Count -ge 109)) "Ultimate Performance desktop power plan tweak is registered cleanly ($($sync.configs.tweaks.Count) tweaks)"
+Assert-True ($hasUltPerf -and ($sync.configs.tweaks.Count -ge 108)) "Ultimate Performance desktop power plan tweak is registered cleanly ($($sync.configs.tweaks.Count) tweaks)"
 $tel = Get-WinForgeSystemTelemetry
 $hasNetFn = $null -ne (Get-Command Test-WinForgeInternetConnection -ErrorAction SilentlyContinue)
 Assert-True (($null -ne $tel.PSObject.Properties["HasBattery"]) -and $hasNetFn) "System telemetry exposes HasBattery ($($tel.HasBattery)) and Test-WinForgeInternetConnection is loaded"
@@ -251,6 +251,34 @@ Assert-True (($cfgExit -eq 0) -and ($cfgOut -match '\[DRY-RUN\]') -and ($cfgOut 
 $confirmTxt = Get-WinForgeText -Key "MsgConfirmApply" -LocaleCode "tr-TR" -FormatArgs @(10, 1, 16, 57)
 $hasSkipConfirm = (Get-Command Invoke-WinForgeQueuedSetup).Parameters.ContainsKey("SkipConfirm")
 Assert-True ($hasSkipConfirm -and ($confirmTxt -match '^10 yeni uygulama')) "Localized apply confirmation dialog and -SkipConfirm parameter verified"
+
+# 14. Schema Integrity: Unsigned DWord 4294967295, HKCR Mounting, Ghost Tweaks, Hide Tokens, Winget 3010 & AMD GPU Tool
+$dwordConvOk = $true
+foreach ($tItem in $sync.configs.tweaks) {
+    $hasAction = ($tItem.Registry -and $tItem.Registry.Count -gt 0) -or ($tItem.ApplyScript -and ($tItem.ApplyScript -is [array] -or $tItem.ApplyScript.PSObject.Properties.Count -gt 0))
+    if (-not $hasAction) { $dwordConvOk = $false }
+    foreach ($rr in $tItem.Registry) {
+        if ($rr.Type -eq "DWord") {
+            foreach ($rv in @([string]$rr.ApplyValue, [string]$rr.DefaultValue)) {
+                if ($rv -and $rv -notmatch '^<') {
+                    try { $null = Convert-WinForgeRegValue -ValueText $rv -ValueType "DWord" } catch { $dwordConvOk = $false }
+                }
+            }
+        }
+    }
+}
+$u32Val = Convert-WinForgeRegValue -ValueText "4294967295" -ValueType "DWord"
+Assert-True ($dwordConvOk -and ($u32Val -eq -1)) "All tweaks have non-empty actions and DWord 4294967295 converts cleanly without Int32 overflow"
+
+Initialize-WinForgeRegistryHive -Path "HKCR:\*\shellex"
+$hkcrOk = Test-Path -LiteralPath "HKCR:\"
+$hideToks = @(Get-WinForgeHideTokens -RawText "hide:home;aicomponents")
+$winget3010Ok = (Test-WinForgeWingetSuccessCode -ExitCode 3010) -and (-not (Test-WinForgeWingetSuccessCode -ExitCode 1))
+$stdNoTelConflict = (-not ($stdP.Tweaks -contains "FC_ReduceDiagnosticData")) -and ($stdP.Tweaks -contains "WPFTweaksTelemetry")
+Assert-True ($hkcrOk -and ($hideToks -contains "home") -and ($hideToks -contains "aicomponents") -and $winget3010Ok -and $stdNoTelConflict) "HKCR drive mounts, SettingsPageVisibility tokens merge, Winget 3010 passes, and telemetry conflict removed"
+
+$spacedDeb = @($sync.configs.appx_debloat | Where-Object { $_.PackageId -match '\s' }).Count
+Assert-True ($spacedDeb -eq 0) "Zero whitespace characters in appx_debloat.json PackageId entries"
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

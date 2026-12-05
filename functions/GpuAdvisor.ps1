@@ -125,7 +125,7 @@ function Get-WinForgeGpuDiagnostics {
             "1002" {
                 $vendorName = "AMD Radeon"
                 $portalUrl = "https://www.amd.com/en/support/download/drivers.html"
-                $wingetSuggest = @("Guru3D.DisplayDriverUninstaller", "TechPowerUp.GPU-Z")
+                $wingetSuggest = @("TechPowerUp.GPU-Z", "Guru3D.DisplayDriverUninstaller")
                 $recKey = "GpuRecAmd"
                 $recArgs = @($rawVer, $dateText)
                 if ($ageDays -gt 120 -or $signer -match 'Microsoft Windows Hardware Compatibility') {

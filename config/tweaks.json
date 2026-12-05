@@ -2301,17 +2301,6 @@
     "UndoScript": "powercfg.exe /hibernate on"
   },
   {
-    "Id": "WPFTweaksServices",
-    "Title": "Services - Set to Manual",
-    "Category": "Privacy",
-    "Restart": "",
-    "Description": "Sets some services to Manual startup.",
-    "DefaultSelected": false,
-    "Registry": [],
-    "ApplyScript": {},
-    "UndoScript": {}
-  },
-  {
     "Id": "WPFTweaksEdgeDebloat",
     "Title": "Microsoft Edge - Debloat",
     "Category": "System",

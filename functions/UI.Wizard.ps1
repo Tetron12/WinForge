@@ -451,7 +451,7 @@ function Invoke-WinForgeQueuedSetup {
         RemoveOneDrive = $removeOneDrive; CreateRestore = $createRestore; RestartExp = $restartExp; DnsMode = $dnsSel
     } -ScriptBlock {
         param($AppIds, $GpuIds, $DebloatIds, $Tweaks, $RemoveOneDrive, $CreateRestore, $RestartExp, $DnsMode)
-        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $twOk = 0; $twFail = 0; $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false
+        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $twOk = 0; $twFail = 0; $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false
 
         $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 })
         $progCur = 0
@@ -507,7 +507,12 @@ function Invoke-WinForgeQueuedSetup {
                         continue
                     }
                     $code = Invoke-WinForgeWingetInstallById -RawId $pkg
-                    if ($code -eq 0 -or $code -eq -1978335189) { $appsOk++ } else { $appsFail++ }
+                    if (Test-WinForgeWingetSuccessCode -ExitCode $code) {
+                        if ($code -eq 3010) { $wingetReboot = $true }
+                        $appsOk++
+                    } else {
+                        $appsFail++
+                    }
                 }
             }
             if ($AppIds -and $AppIds.Count -gt 0) {
@@ -517,6 +522,7 @@ function Invoke-WinForgeQueuedSetup {
                     $appsOk += $appRes.Installed
                     $appsSkip += $appRes.Skipped
                     $appsFail += $appRes.Failed
+                    if ($appRes.RebootRequired) { $wingetReboot = $true }
                 }
             }
         }
@@ -533,7 +539,7 @@ function Invoke-WinForgeQueuedSetup {
             OtherFailed    = $otherFail
             DebloatRemoved = $debCount
             OfflineSkipped = $offlineSkip
-            NeedReboot     = ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged)
+            NeedReboot     = ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $wingetReboot)
         }
     } -OnComplete {
         param($res)

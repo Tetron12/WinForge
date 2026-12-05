@@ -198,6 +198,12 @@ function Get-WinForgeInstalledWingetIds {
     return $installed
 }
 
+function Test-WinForgeWingetSuccessCode {
+    <# Checks whether Winget exit code represents success, already-installed (0x8A15002B), or reboot-required (3010). #>
+    param([int]$ExitCode)
+    return ($ExitCode -eq 0 -or $ExitCode -eq -1978335189 -or $ExitCode -eq 3010)
+}
+
 function Invoke-WinForgeWingetInstallById {
     <# Installs a single normalized Winget ID (handling msstore: sources cleanly). Returns Winget exit code. #>
     param(
@@ -247,6 +253,7 @@ function Install-WinForgeApps {
     $okCount = 0
     $skipCount = 0
     $failCount = 0
+    $rebootNeed = $false
     $stepIdx = 0
 
     foreach ($id in $AppIds) {
@@ -271,8 +278,8 @@ function Install-WinForgeApps {
         }
 
         $code = Invoke-WinForgeWingetInstallById -RawId $app.WingetId -DisplayName $app.Name
-        # Winget exit codes: 0 = success, -1978335189 (0x8A15002B) = already installed / no applicable update
-        if ($code -eq 0 -or $code -eq -1978335189) {
+        if (Test-WinForgeWingetSuccessCode -ExitCode $code) {
+            if ($code -eq 3010) { $rebootNeed = $true }
             Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Completed '$($app.Name)'."
             $okCount++
         } else {
@@ -282,7 +289,7 @@ function Install-WinForgeApps {
     }
 
     Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Batch complete: $okCount installed, $skipCount skipped (up-to-date), $failCount failed."
-    return [PSCustomObject]@{ Installed = $okCount; Skipped = $skipCount; Failed = $failCount }
+    return [PSCustomObject]@{ Installed = $okCount; Skipped = $skipCount; Failed = $failCount; RebootRequired = $rebootNeed }
 }
 
 function Invoke-WinForgeUpgradeAll {
@@ -1003,7 +1010,7 @@ function Get-WinForgeGpuDiagnostics {
             "1002" {
                 $vendorName = "AMD Radeon"
                 $portalUrl = "https://www.amd.com/en/support/download/drivers.html"
-                $wingetSuggest = @("Guru3D.DisplayDriverUninstaller", "TechPowerUp.GPU-Z")
+                $wingetSuggest = @("TechPowerUp.GPU-Z", "Guru3D.DisplayDriverUninstaller")
                 $recKey = "GpuRecAmd"
                 $recArgs = @($rawVer, $dateText)
                 if ($ageDays -gt 120 -or $signer -match 'Microsoft Windows Hardware Compatibility') {
@@ -1316,6 +1323,22 @@ function Set-WinForgeLocale {
 # === Module: Tweaks.ps1 ===
 # WinForge Tweaks & DNS Engine - Live Registry Scanner, Reversible Apply/Revert, DNS Switcher
 
+function Initialize-WinForgeRegistryHive {
+    <# Mounts HKCR: PSDrive when registry rules target HKEY_CLASSES_ROOT. #>
+    param([string]$Path)
+    if ($Path -like 'HKCR:*' -and -not (Test-Path -LiteralPath 'HKCR:\')) {
+        $null = New-PSDrive -Name 'HKCR' -PSProvider Registry -Root 'HKEY_CLASSES_ROOT' -Scope Global -ErrorAction SilentlyContinue
+    }
+}
+
+function Get-WinForgeHideTokens {
+    param([string]$RawText)
+    if ($RawText -match '^hide:(.+)$') {
+        return @($Matches[1] -split ';' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { $_.Trim().ToLowerInvariant() })
+    }
+    return @()
+}
+
 function Convert-WinForgeRegValue {
     param(
         [string]$ValueText,
@@ -1326,7 +1349,11 @@ function Convert-WinForgeRegValue {
     switch ($t) {
         "dword" {
             if ($ValueText -match '^0x([0-9A-Fa-f]+)$') {
-                return [int][Convert]::ToInt32($Matches[1], 16)
+                return [BitConverter]::ToInt32([BitConverter]::GetBytes([Convert]::ToUInt32($Matches[1], 16)), 0)
+            }
+            $u32 = [uint32]0
+            if ([uint32]::TryParse($ValueText, [ref]$u32)) {
+                return [BitConverter]::ToInt32([BitConverter]::GetBytes($u32), 0)
             }
             return [int]$ValueText
         }
@@ -1379,6 +1406,7 @@ function Test-WinForgeTweakState {
             $allMatch = $false
             break
         }
+        Initialize-WinForgeRegistryHive -Path $path
         $exists = Test-Path -LiteralPath $path
         if ($applyRaw -eq "<delete>") {
             if ($exists) { $allMatch = $false; break }
@@ -1409,7 +1437,14 @@ function Test-WinForgeTweakState {
             }
             $expected = Convert-WinForgeRegValue -ValueText $applyRaw -ValueType ([string]$r.Type)
             $actual = $prop.Value
-            if ($expected -is [byte[]]) {
+            if ($name -eq "SettingsPageVisibility" -and $applyRaw -match '^hide:') {
+                $reqTokens = Get-WinForgeHideTokens -RawText $applyRaw
+                $curTokens = Get-WinForgeHideTokens -RawText "$actual"
+                foreach ($tk in $reqTokens) {
+                    if ($curTokens -notcontains $tk) { $allMatch = $false; break }
+                }
+                if (-not $allMatch) { break }
+            } elseif ($expected -is [byte[]]) {
                 if (-not ($actual -is [byte[]]) -or ([BitConverter]::ToString($actual) -ne [BitConverter]::ToString($expected))) {
                     $allMatch = $false
                     break
@@ -1444,6 +1479,13 @@ function Invoke-WinForgeTweak {
             if ($r.Path -match '^HKLM:|^HKCR:|\\Policies\\') { $needsAdmin = $true; break }
         }
     }
+    $scriptCheckList = if ($Action -eq "Apply") { $Tweak.ApplyScript } else { $Tweak.UndoScript }
+    if (-not $needsAdmin -and $scriptCheckList) {
+        $joined = ($scriptCheckList -join "`n")
+        if ($joined -match 'Set-MpPreference|Set-Service|Disable-WindowsOptionalFeature|Disable-NetAdapterBinding|powercfg|\x27Machine\x27|Remove-AppxPackage\s+-AllUsers') {
+            $needsAdmin = $true
+        }
+    }
 
     if ($needsAdmin -and -not $isAdmin) {
         Write-WinForgeLog -Level "WARN" -Component "Tweaks" -Message "Skipped '$($Tweak.Title)' (Administrator rights required)."
@@ -1458,6 +1500,26 @@ function Invoke-WinForgeTweak {
                 $targetRaw = if ($Action -eq "Apply") { [string]$r.ApplyValue } else { [string]$r.DefaultValue }
 
                 if ([string]::IsNullOrWhiteSpace($path) -or [string]::IsNullOrWhiteSpace($name)) { continue }
+                Initialize-WinForgeRegistryHive -Path $path
+
+                if ($name -eq "SettingsPageVisibility") {
+                    $ownTokens = Get-WinForgeHideTokens -RawText ([string]$r.ApplyValue)
+                    $curRaw = if (Test-Path -LiteralPath $path) { (Get-ItemProperty -LiteralPath $path -Name $name -ErrorAction SilentlyContinue).$name } else { "" }
+                    $curList = New-Object System.Collections.Generic.List[string]
+                    foreach ($ct in (Get-WinForgeHideTokens -RawText "$curRaw")) { if (-not $curList.Contains($ct)) { $curList.Add($ct) } }
+                    if ($Action -eq "Apply") {
+                        foreach ($ot in $ownTokens) { if (-not $curList.Contains($ot)) { $curList.Add($ot) } }
+                        Set-WinForgeRegistryValue -Path $path -Name $name -Value ("hide:" + ($curList -join ';')) -Type "String"
+                    } else {
+                        $rem = @($curList | Where-Object { $ownTokens -notcontains $_ })
+                        if ($rem.Count -gt 0) {
+                            Set-WinForgeRegistryValue -Path $path -Name $name -Value ("hide:" + ($rem -join ';')) -Type "String"
+                        } elseif (Test-Path -LiteralPath $path) {
+                            Remove-ItemProperty -LiteralPath $path -Name $name -Force -ErrorAction SilentlyContinue
+                        }
+                    }
+                    continue
+                }
 
                 if ($targetRaw -eq "<delete>") {
                     if (Test-Path -LiteralPath $path) {
@@ -1698,7 +1760,10 @@ function Invoke-WinForgeElevate {
     try {
         $psCmd = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
         $locArg = if ($sync.CurrentLocale) { $sync.CurrentLocale } else { "en-US" }
-        $args = @("-ExecutionPolicy", "Bypass", "-NoProfile", "-File", $sync.EntryScriptPath, "-Locale", $locArg)
+        $safeScript = $sync.EntryScriptPath -replace "'", "''"
+        $safeLoc = $locArg -replace "'", "''"
+        $encCmd = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("& '$safeScript' -Locale '$safeLoc'"))
+        $args = @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $encCmd)
         $null = Start-Process -FilePath $psCmd -ArgumentList $args -Verb RunAs -ErrorAction Stop
         if ($sync.Form) { $sync.Form.Close() }
         return $true
@@ -2036,6 +2101,14 @@ function Show-WinForgeUI {
     Write-WinForgeLog -Level "OK" -Component "WinForge" -Message $initMsg
     $sync.StatusText.Text = Get-WinForgeText -Key "StatusReady"
 
+    $window.Add_Closing({
+        param($sender, $e)
+        if ($sync.IsApplyingSetup) {
+            $closeMsg = Get-WinForgeText -Key "MsgConfirmCloseBusy"
+            $ans = [System.Windows.MessageBox]::Show($sender, $closeMsg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
+            if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { $e.Cancel = $true }
+        }
+    })
     $window.Add_Closed({ Close-WinForgeRunspacePool })
     $null = $window.ShowDialog()
 }
@@ -2846,7 +2919,7 @@ function Invoke-WinForgeQueuedSetup {
         RemoveOneDrive = $removeOneDrive; CreateRestore = $createRestore; RestartExp = $restartExp; DnsMode = $dnsSel
     } -ScriptBlock {
         param($AppIds, $GpuIds, $DebloatIds, $Tweaks, $RemoveOneDrive, $CreateRestore, $RestartExp, $DnsMode)
-        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $twOk = 0; $twFail = 0; $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false
+        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $twOk = 0; $twFail = 0; $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false
 
         $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 })
         $progCur = 0
@@ -2902,7 +2975,12 @@ function Invoke-WinForgeQueuedSetup {
                         continue
                     }
                     $code = Invoke-WinForgeWingetInstallById -RawId $pkg
-                    if ($code -eq 0 -or $code -eq -1978335189) { $appsOk++ } else { $appsFail++ }
+                    if (Test-WinForgeWingetSuccessCode -ExitCode $code) {
+                        if ($code -eq 3010) { $wingetReboot = $true }
+                        $appsOk++
+                    } else {
+                        $appsFail++
+                    }
                 }
             }
             if ($AppIds -and $AppIds.Count -gt 0) {
@@ -2912,6 +2990,7 @@ function Invoke-WinForgeQueuedSetup {
                     $appsOk += $appRes.Installed
                     $appsSkip += $appRes.Skipped
                     $appsFail += $appRes.Failed
+                    if ($appRes.RebootRequired) { $wingetReboot = $true }
                 }
             }
         }
@@ -2928,7 +3007,7 @@ function Invoke-WinForgeQueuedSetup {
             OtherFailed    = $otherFail
             DebloatRemoved = $debCount
             OfflineSkipped = $offlineSkip
-            NeedReboot     = ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged)
+            NeedReboot     = ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $wingetReboot)
         }
     } -OnComplete {
         param($res)
@@ -3602,1310 +3681,1310 @@ $sync.configs.applications = @'
 '@ | ConvertFrom-Json
 $sync.configs.appx_debloat = @'
 [
-    {
-        "PackageId":  "Microsoft.SurfaceHub",
-        "Name":  "Surface Hub",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.SurfaceHub).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.RemoteDesktop",
-        "Name":  "Remote Desktop",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.RemoteDesktop).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.Whiteboard",
-        "Name":  "Whiteboard",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.Whiteboard).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.WindowsStore",
-        "Name":  "Windows Store",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.WindowsStore).",
-        "Recommendation":  "unsafe",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.windowscommunicationsapps",
-        "Name":  "Mail and Calendar",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.windowscommunicationsapps).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.MSPaint",
-        "Name":  "MS Paint",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.MSPaint).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.M365Companions",
-        "Name":  "M365 Companions",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.M365Companions).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.OneDrive",
-        "Name":  "One Drive",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.OneDrive).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "MicrosoftCorporationII.Windows365",
-        "Name":  "Windows365",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (MicrosoftCorporationII.Windows365).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.People",
-        "Name":  "People",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.People).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "B9ECED6F.ASUSPCAssistant",
-        "Name":  "ASUSPC Assistant",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (B9ECED6F.ASUSPCAssistant).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "AcerIncorporated.AcerCareCenterS",
-        "Name":  "Acer Care Center S",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AcerIncorporated.AcerCareCenterS).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "B9ECED6F.Glidex",
-        "Name":  "Glidex",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (B9ECED6F.Glidex).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "9426MICRO-STARINTERNATION.MSICenter",
-        "Name":  "MSI Center",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (9426MICRO-STARINTERNATION.MSICenter).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "SAMSUNGELECTRONICSCoLtd.SamsungQuickShare",
-        "Name":  "Samsung Quick Share",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCoLtd.SamsungQuickShare).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.XboxGameOverlay",
-        "Name":  "Xbox Game Overlay",
-        "Category":  "Xbox \u0026 Gaming",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.XboxGameOverlay).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.WindowsTerminal",
-        "Name":  "Windows Terminal",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.WindowsTerminal).",
-        "Recommendation":  "unsafe",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "MicrosoftWindows.Client.WebExperience",
-        "Name":  "Web Experience",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (MicrosoftWindows.Client.WebExperience).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "AD2F1837.OMENCommandCenter",
-        "Name":  "OMEN Command Center",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AD2F1837.OMENCommandCenter).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.WidgetsPlatformRuntime",
-        "Name":  "Widgets Platform Runtime",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.WidgetsPlatformRuntime).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "NYTCrossword",
-        "Name":  "NYT Crossword",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (NYTCrossword).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "4DF9E0F8.Netflix",
-        "Name":  "Netflix",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (4DF9E0F8.Netflix).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "OneCalendar",
-        "Name":  "One Calendar",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (OneCalendar).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "PhototasticCollage",
-        "Name":  "Phototastic Collage",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (PhototasticCollage).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "PandoraMediaInc",
-        "Name":  "Pandora Media Inc",
-        "Category":  "AI \u0026 Assistants",
-        "Description":  "Windows built-in or pre-installed package (PandoraMediaInc).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "king.com.CandyCrushSaga",
-        "Name":  "Candy Crush Saga",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (king.com.CandyCrushSaga).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "king.com.BubbleWitch3Saga",
-        "Name":  "Bubble Witch3 Saga",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (king.com.BubbleWitch3Saga).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "king.com.CandyCrushSodaSaga",
-        "Name":  "Candy Crush Soda Saga",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (king.com.CandyCrushSodaSaga).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "MarchofEmpires",
-        "Name":  "Marchof Empires",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (MarchofEmpires).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "LinkedInforWindows",
-        "Name":  "Linked Infor Windows",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (LinkedInforWindows).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "BytedancePte.Ltd.TikTok",
-        "Name":  "Tik Tok",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (BytedancePte.Ltd.TikTok).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "SpotifyAB.SpotifyMusic",
-        "Name":  "Spotify Music",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (SpotifyAB.SpotifyMusic).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "TuneInRadio",
-        "Name":  "Tune In Radio",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (TuneInRadio).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.Edge XPFFTQ037JWMHS",
-        "Name":  "Microsoft Edge",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.Edge XPFFTQ037JWMHS).",
-        "Recommendation":  "unsafe",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "WinZipUniversal",
-        "Name":  "Win Zip Universal",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (WinZipUniversal).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "PolarrPhotoEditorAcademicEdition",
-        "Name":  "Polarr Photo Editor Academic Edition",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (PolarrPhotoEditorAcademicEdition).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "PicsArt-PhotoStudio",
-        "Name":  "Pics Art-Photo Studio",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (PicsArt-PhotoStudio).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "flaregamesGmbH.RoyalRevolt",
-        "Name":  "Royal Revolt",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (flaregamesGmbH.RoyalRevolt).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "SlingTV",
-        "Name":  "Sling TV",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (SlingTV).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Sidia.LiveWallpaper",
-        "Name":  "Live Wallpaper",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Sidia.LiveWallpaper).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "SAMSUNGELECTRONICSCO.LTD.PCGallery",
-        "Name":  "PC Gallery",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCO.LTD.PCGallery).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "AD2F1837.HPQuickDrop",
-        "Name":  "HP Quick Drop",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPQuickDrop).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "AD2F1837.HPPrivacySettings",
-        "Name":  "HP Privacy Settings",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPPrivacySettings).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "AD2F1837.HPQuickTouch",
-        "Name":  "HP Quick Touch",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPQuickTouch).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "AD2F1837.HPSupportAssistant",
-        "Name":  "HP Support Assistant",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPSupportAssistant).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "AD2F1837.HPRegistration",
-        "Name":  "HP Registration",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPRegistration).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "AD2F1837.HPJumpStarts",
-        "Name":  "HP Jump Starts",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPJumpStarts).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "AD2F1837.HPFileViewer",
-        "Name":  "HP File Viewer",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPFileViewer).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "AD2F1837.HPPCHardwareDiagnosticsWindows",
-        "Name":  "HPPC Hardware Diagnostics Windows",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPPCHardwareDiagnosticsWindows).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "AD2F1837.HPPrinterControl",
-        "Name":  "HP Printer Control",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPPrinterControl).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "AD2F1837.HPPowerManager",
-        "Name":  "HP Power Manager",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPPowerManager).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "LenovoCompanyLimited.LenovoVantageService",
-        "Name":  "Lenovo Vantage Service",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (LenovoCompanyLimited.LenovoVantageService).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "E046963F.LenovoCompanion",
-        "Name":  "Lenovo Companion",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (E046963F.LenovoCompanion).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "DellInc.DellSupportAssistforPCs",
-        "Name":  "Dell Support Assistfor P Cs",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (DellInc.DellSupportAssistforPCs).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "DellInc.DellMobileConnect",
-        "Name":  "Dell Mobile Connect",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (DellInc.DellMobileConnect).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "DellInc.DellDigitalDelivery",
-        "Name":  "Dell Digital Delivery",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (DellInc.DellDigitalDelivery).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "AD2F1837.HPSystemInformation",
-        "Name":  "HP System Information",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPSystemInformation).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "AD2F1837.HPSureShieldAI",
-        "Name":  "HP Sure Shield AI",
-        "Category":  "AI \u0026 Assistants",
-        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPSureShieldAI).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "AD2F1837.HPWelcome",
-        "Name":  "HP Welcome",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPWelcome).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "AD2F1837.myHP",
-        "Name":  "My HP",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AD2F1837.myHP).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "AD2F1837.HPWorkWell",
-        "Name":  "HP Work Well",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPWorkWell).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "SAMSUNGELECTRONICSCO.LTD.SamsungWelcome",
-        "Name":  "Samsung Welcome",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCO.LTD.SamsungWelcome).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "SAMSUNGELECTRONICSCO.LTD.Bixby",
-        "Name":  "Bixby",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCO.LTD.Bixby).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "SAMSUNGELECTRONICSCO.LTD.SmartThingsWindows",
-        "Name":  "Smart Things Windows",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCO.LTD.SmartThingsWindows).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "SAMSUNGELECTRONICSCoLtd.SecondScreen",
-        "Name":  "Second Screen",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCoLtd.SecondScreen).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "SAMSUNGELECTRONICSCoLtd.MultiControl",
-        "Name":  "Multi Control",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCoLtd.MultiControl).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "SAMSUNGELECTRONICSCoLtd.SamsungNotes",
-        "Name":  "Samsung Notes",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCoLtd.SamsungNotes).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "SAMSUNGELECTRONICSCoLtd.SamsungFlux",
-        "Name":  "Samsung Flux",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCoLtd.SamsungFlux).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "B9ECED6F.ScreenPadMaster",
-        "Name":  "Screen Pad Master",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (B9ECED6F.ScreenPadMaster).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "SAMSUNGELECTRONICSCO.LTD.SamsungScreenRecording",
-        "Name":  "Samsung Screen Recording",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCO.LTD.SamsungScreenRecording).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "SAMSUNGELECTRONICSCO.LTD.SamsungStudio",
-        "Name":  "Samsung Studio",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCO.LTD.SamsungStudio).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "AD2F1837.HPConnectedMusic",
-        "Name":  "HP Connected Music",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPConnectedMusic).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "AD2F1837.HPAIExperienceCenter",
-        "Name":  "HPAI Experience Center",
-        "Category":  "AI \u0026 Assistants",
-        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPAIExperienceCenter).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "AD2F1837.HPConnectedPhotopoweredbySnapfish",
-        "Name":  "HP Connected Photopoweredby Snapfish",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPConnectedPhotopoweredbySnapfish).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "AD2F1837.HPEasyClean",
-        "Name":  "HP Easy Clean",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPEasyClean).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "AD2F1837.HPDesktopSupportUtilities",
-        "Name":  "HP Desktop Support Utilities",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AD2F1837.HPDesktopSupportUtilities).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "9426MICRO-STARINTERNATION.BusinessCenter",
-        "Name":  "Business Center",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (9426MICRO-STARINTERNATION.BusinessCenter).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "SAMSUNGELECTRONICSCO.LTD.PENUP",
-        "Name":  "PENUP",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCO.LTD.PENUP).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "AcerIncorporated.AcerRegistration",
-        "Name":  "Acer Registration",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AcerIncorporated.AcerRegistration).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "LGElectronics.LGMonitorApp",
-        "Name":  "LG Monitor App",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (LGElectronics.LGMonitorApp).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "E0469640.SmartAppearance",
-        "Name":  "Smart Appearance",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (E0469640.SmartAppearance).",
-        "Recommendation":  "optional",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Facebook.Instagram",
-        "Name":  "Instagram",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Facebook.Instagram).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.GamingApp",
-        "Name":  "Xbox App",
-        "Category":  "Xbox \u0026 Gaming",
-        "Description":  "Serves as the primary gaming library manager, social community interface, and PC Game Pass dashboard.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.BingWeather",
-        "Name":  "Weather",
-        "Category":  "Bing \u0026 Web Services",
-        "Description":  "Displays local real-time weather tracking, radar maps, and historical meteorological forecasts.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.XboxGamingOverlay",
-        "Name":  "Xbox Game Bar",
-        "Category":  "Xbox \u0026 Gaming",
-        "Description":  "Provides customizable in-game status widgets, audio balancing sliders, system monitoring tools, and gameplay recording.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.XboxSpeechToTextOverlay",
-        "Name":  "Xbox Speech To Text Overlay",
-        "Category":  "Xbox \u0026 Gaming",
-        "Description":  "Provides system-level live accessibility captions and voice-to-text translation for gaming chat networks.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.XboxIdentityProvider",
-        "Name":  "Xbox Identity Provider",
-        "Category":  "Xbox \u0026 Gaming",
-        "Description":  "Manages Xbox network user authentication and background account validation for connected titles. Warning: removing this may break Microsoft account sign-in for non-Xbox games and apps that rely on this authentication pipeline.",
-        "Recommendation":  "caution",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.WindowsCalculator",
-        "Name":  "Calculator",
-        "Category":  "Utilities \u0026 Productivity",
-        "Description":  "Performs standard arithmetic, scientific operations, programming calculations, and unit conversions.",
-        "Recommendation":  "caution",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.Copilot",
-        "Name":  "Copilot",
-        "Category":  "Bing \u0026 Web Services",
-        "Description":  "Launches the Microsoft AI companion for contextual answers, creative writing assistance, and intelligent web search.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.WindowsCamera",
-        "Name":  "Camera",
-        "Category":  "Utilities \u0026 Productivity",
-        "Description":  "Captures photographs and records video files via connected webcams or imaging hardware.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.BingNews",
-        "Name":  "News",
-        "Category":  "Bing \u0026 Web Services",
-        "Description":  "Aggregates breaking news headlines, personalized article feeds, and world current events.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.Windows.Photos",
-        "Name":  "Photos",
-        "Category":  "Utilities \u0026 Productivity",
-        "Description":  "Organizes, views, and crops local images with basic color adjustment and album creation tools.",
-        "Recommendation":  "caution",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.BingFinance",
-        "Name":  "Bing Finance",
-        "Category":  "Bing \u0026 Web Services",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.BingFinance).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.549981C3F5F10",
-        "Name":  "549981C3F5F10",
-        "Category":  "AI \u0026 Assistants",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.549981C3F5F10).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.BingFoodAndDrink",
-        "Name":  "Bing Food And Drink",
-        "Category":  "Bing \u0026 Web Services",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.BingFoodAndDrink).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.BingSports",
-        "Name":  "Bing Sports",
-        "Category":  "Bing \u0026 Web Services",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.BingSports).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.BingHealthAndFitness",
-        "Name":  "Bing Health And Fitness",
-        "Category":  "Bing \u0026 Web Services",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.BingHealthAndFitness).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.StartExperiencesApp",
-        "Name":  "Start Experiences App",
-        "Category":  "Bing \u0026 Web Services",
-        "Description":  "Powers the Windows Widgets board, delivering a personalized feed of news, weather, sports, and finance content.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.Xbox.TCUI",
-        "Name":  "Xbox TCUI",
-        "Category":  "Xbox \u0026 Gaming",
-        "Description":  "Provides core account connection UI modules for single sign-on flows within game titles. Warning: removing this may break Microsoft account authentication in games and apps that do not otherwise require the Xbox app.",
-        "Recommendation":  "caution",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.MicrosoftSolitaireCollection",
-        "Name":  "Solitaire Collection",
-        "Category":  "Xbox \u0026 Gaming",
-        "Description":  "Bundles built-in card game modes including Klondike, Spider, FreeCell, Pyramid, and TriPeaks alongside daily challenges.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.3DBuilder",
-        "Name":  "3 D Builder",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.3DBuilder).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.ZuneVideo",
-        "Name":  "Movies \u0026 TV",
-        "Category":  "Utilities \u0026 Productivity",
-        "Description":  "The default video player and storefront for purchasing or renting media.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.ZuneMusic",
-        "Name":  "Media Player",
-        "Category":  "Utilities \u0026 Productivity",
-        "Description":  "Plays local audio and video files with modern playlist management and casting capabilities.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.MicrosoftOfficeHub",
-        "Name":  "Microsoft 365",
-        "Category":  "Microsoft Apps",
-        "Description":  "Serves as a centralized launcher and dashboard for accessing cloud-based Microsoft 365 apps and recent documents.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.BingSearch",
-        "Name":  "Bing Search",
-        "Category":  "Bing \u0026 Web Services",
-        "Description":  "Integrates Microsoft Bing search capabilities and web services directly into the operating system.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.Windows.DevHome",
-        "Name":  "Dev Home",
-        "Category":  "Developer Tools",
-        "Description":  "Provides a specialized dashboard for software developer environment setups, repository syncing, and hardware widgets.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "MicrosoftCorporationII.QuickAssist",
-        "Name":  "Quick Assist",
-        "Category":  "Utilities \u0026 Productivity",
-        "Description":  "Enables secure remote technical support and screen sharing over an internet connection.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.GetHelp",
-        "Name":  "Get Help",
-        "Category":  "Microsoft Apps",
-        "Description":  "Provides access to automated troubleshooting guides, support documentation, and direct Microsoft customer assistance.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.WindowsFeedbackHub",
-        "Name":  "Feedback Hub",
-        "Category":  "Microsoft Apps",
-        "Description":  "Allows users to submit bug reports, feature suggestions, and diagnostic data directly to Microsoft.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.OutlookForWindows",
-        "Name":  "Outlook For Windows",
-        "Category":  "Microsoft Apps",
-        "Description":  "Provides modern email management, calendar scheduling, and contact organization features.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Clipchamp.Clipchamp",
-        "Name":  "Clipchamp",
-        "Category":  "Utilities \u0026 Productivity",
-        "Description":  "Provides a user-friendly video editor with built-in templates, effects, and timeline editing tools.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "MSTeams",
-        "Name":  "Microsoft Teams",
-        "Category":  "Microsoft Apps",
-        "Description":  "Facilitates instant messaging, video conferencing, file sharing, and workspace collaboration.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.WindowsAlarms",
-        "Name":  "Clock",
-        "Category":  "Utilities \u0026 Productivity",
-        "Description":  "Features world clocks, alarms, countdown timers, stopwatches, and dedicated focus session tracking.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.WindowsSoundRecorder",
-        "Name":  "Sound Recorder",
-        "Category":  "Utilities \u0026 Productivity",
-        "Description":  "Records and trims live audio inputs with simple microphone adjustment controls.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.Paint",
-        "Name":  "Paint",
-        "Category":  "Utilities \u0026 Productivity",
-        "Description":  "Provides built-in digital sketching, basic image editing, and pixel-level graphic manipulation tools.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.ScreenSketch",
-        "Name":  "Snipping Tool",
-        "Category":  "Utilities \u0026 Productivity",
-        "Description":  "Captures screenshots or screen recordings with built-in markup, image cropping, and optical character recognition (OCR).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.WindowsNotepad",
-        "Name":  "Notepad",
-        "Category":  "Utilities \u0026 Productivity",
-        "Description":  "Provides a lightweight text editor with multi-tab support for plain text files and code snippets.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.Todos",
-        "Name":  "To Do",
-        "Category":  "Utilities \u0026 Productivity",
-        "Description":  "Creates, tracks, and synchronizes personal tasks, smart lists, and daily reminders.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "MicrosoftWindows.CrossDevice",
-        "Name":  "Mobile Devices",
-        "Category":  "Microsoft Ecosystem",
-        "Description":  "Manages system-level background connectivity with paired mobile devices. Removing this may disable cross-device features such as phone screen mirroring, file transfer, and mobile hotspot handoff integrated into Windows Settings.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.PowerAutomateDesktop",
-        "Name":  "Power Automate",
-        "Category":  "Developer Tools",
-        "Description":  "Automates repetitive workflows and desktop tasks using low-code visual scripting.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.MicrosoftStickyNotes",
-        "Name":  "Sticky Notes",
-        "Category":  "Utilities \u0026 Productivity",
-        "Description":  "Creates quick, floating text notes on the desktop that automatically sync across devices.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.YourPhone",
-        "Name":  "Phone Link",
-        "Category":  "Microsoft Ecosystem",
-        "Description":  "Synchronizes text messages, phone notifications, photos, and calls from a mobile device to the desktop.",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  false
-    },
-    {
-        "PackageId":  "Microsoft.BingTranslator",
-        "Name":  "Bing Translator",
-        "Category":  "Bing \u0026 Web Services",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.BingTranslator).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "AutodeskSketchBook",
-        "Name":  "Autodesk Sketch Book",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AutodeskSketchBook).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Asphalt8Airborne",
-        "Name":  "Asphalt8 Airborne",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Asphalt8Airborne).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "CaesarsSlotsFreeCasino",
-        "Name":  "Caesars Slots Free Casino",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (CaesarsSlotsFreeCasino).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "CyberLinkMediaSuiteEssentials",
-        "Name":  "Cyber Link Media Suite Essentials",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (CyberLinkMediaSuiteEssentials).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "COOKINGFEVER",
-        "Name":  "COOKINGFEVER",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (COOKINGFEVER).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "ActiproSoftwareLLC",
-        "Name":  "Actipro Software LLC",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (ActiproSoftwareLLC).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "ACGMediaPlayer",
-        "Name":  "ACG Media Player",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (ACGMediaPlayer).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "AdobeSystemsIncorporated.AdobePhotoshopExpress",
-        "Name":  "Adobe Photoshop Express",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AdobeSystemsIncorporated.AdobePhotoshopExpress).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "AmazonVideo.PrimeVideo",
-        "Name":  "Prime Video",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (AmazonVideo.PrimeVideo).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Amazon.com.Amazon",
-        "Name":  "Amazon",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Amazon.com.Amazon).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Flipboard",
-        "Name":  "Flipboard",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Flipboard).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "FarmVille2CountryEscape",
-        "Name":  "Farm Ville2 Country Escape",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (FarmVille2CountryEscape).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "HiddenCity",
-        "Name":  "Hidden City",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (HiddenCity).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "iHeartRadio",
-        "Name":  "İ Heart Radio",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (iHeartRadio).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "HULULLC.HULUPLUS",
-        "Name":  "HULUPLUS",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (HULULLC.HULUPLUS).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Disney.37853FC22B2CE",
-        "Name":  "37853F C22B2C E",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Disney.37853FC22B2CE).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "DisneyMagicKingdoms",
-        "Name":  "Disney Magic Kingdoms",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (DisneyMagicKingdoms).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "DrawboardPDF",
-        "Name":  "Drawboard PDF",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (DrawboardPDF).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "FACEBOOK.FACEBOOK",
-        "Name":  "FACEBOOK",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (FACEBOOK.FACEBOOK).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Duolingo-LearnLanguagesforFree",
-        "Name":  "Duolingo-Learn Languagesfor Free",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Duolingo-LearnLanguagesforFree).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.Microsoft3DViewer",
-        "Name":  "Microsoft3 D Viewer",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.Microsoft3DViewer).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.Messaging",
-        "Name":  "Messaging",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.Messaging).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.MicrosoftJournal",
-        "Name":  "Microsoft Journal",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.MicrosoftJournal).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.MixedReality.Portal",
-        "Name":  "Portal",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.MixedReality.Portal).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.MicrosoftPowerBIForWindows",
-        "Name":  "Microsoft Power BI For Windows",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.MicrosoftPowerBIForWindows).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "XP9CXNGPPJ97XX",
-        "Name":  "X P9C XN GP PJ97X X",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (XP9CXNGPPJ97XX).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.BingTravel",
-        "Name":  "Bing Travel",
-        "Category":  "Bing \u0026 Web Services",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.BingTravel).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.Windows.AIHub",
-        "Name":  "AIH ub",
-        "Category":  "AI \u0026 Assistants",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.Windows.AIHub).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.Getstarted",
-        "Name":  "Getstarted",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.Getstarted).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.PCManager Microsoft.MicrosoftPCManager",
-        "Name":  "Microsoft PC Manager",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.PCManager Microsoft.MicrosoftPCManager).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.WindowsMaps",
-        "Name":  "Windows Maps",
-        "Category":  "Bing \u0026 Web Services",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.WindowsMaps).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.SkypeApp",
-        "Name":  "Skype App",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.SkypeApp).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.XboxApp",
-        "Name":  "Xbox App",
-        "Category":  "Xbox \u0026 Gaming",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.XboxApp).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "MicrosoftTeams",
-        "Name":  "Microsoft Teams",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (MicrosoftTeams).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "MicrosoftCorporationII.MicrosoftFamily",
-        "Name":  "Microsoft Family",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (MicrosoftCorporationII.MicrosoftFamily).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.Office.OneNote",
-        "Name":  "One Note",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.Office.OneNote).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.NetworkSpeedTest",
-        "Name":  "Network Speed Test",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.NetworkSpeedTest).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.Office.Sway",
-        "Name":  "Sway",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.Office.Sway).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.Print3D",
-        "Name":  "Print3 D",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.Print3D).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    },
-    {
-        "PackageId":  "Microsoft.OneConnect",
-        "Name":  "One Connect",
-        "Category":  "Built-in \u0026 Sponsored Apps",
-        "Description":  "Windows built-in or pre-installed package (Microsoft.OneConnect).",
-        "Recommendation":  "safe",
-        "SelectedByDefault":  true
-    }
+  {
+    "PackageId": "Microsoft.SurfaceHub",
+    "Name": "Surface Hub",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.SurfaceHub).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.RemoteDesktop",
+    "Name": "Remote Desktop",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.RemoteDesktop).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.Whiteboard",
+    "Name": "Whiteboard",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.Whiteboard).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.WindowsStore",
+    "Name": "Windows Store",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.WindowsStore).",
+    "Recommendation": "unsafe",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.windowscommunicationsapps",
+    "Name": "Mail and Calendar",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.windowscommunicationsapps).",
+    "Recommendation": "safe",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.MSPaint",
+    "Name": "MS Paint",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.MSPaint).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.M365Companions",
+    "Name": "M365 Companions",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.M365Companions).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.OneDrive",
+    "Name": "One Drive",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.OneDrive).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "MicrosoftCorporationII.Windows365",
+    "Name": "Windows365",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (MicrosoftCorporationII.Windows365).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.People",
+    "Name": "People",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.People).",
+    "Recommendation": "safe",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "B9ECED6F.ASUSPCAssistant",
+    "Name": "ASUSPC Assistant",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (B9ECED6F.ASUSPCAssistant).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "AcerIncorporated.AcerCareCenterS",
+    "Name": "Acer Care Center S",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AcerIncorporated.AcerCareCenterS).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "B9ECED6F.Glidex",
+    "Name": "Glidex",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (B9ECED6F.Glidex).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "9426MICRO-STARINTERNATION.MSICenter",
+    "Name": "MSI Center",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (9426MICRO-STARINTERNATION.MSICenter).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "SAMSUNGELECTRONICSCoLtd.SamsungQuickShare",
+    "Name": "Samsung Quick Share",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCoLtd.SamsungQuickShare).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.XboxGameOverlay",
+    "Name": "Xbox Game Overlay",
+    "Category": "Xbox & Gaming",
+    "Description": "Windows built-in or pre-installed package (Microsoft.XboxGameOverlay).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.WindowsTerminal",
+    "Name": "Windows Terminal",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.WindowsTerminal).",
+    "Recommendation": "unsafe",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "MicrosoftWindows.Client.WebExperience",
+    "Name": "Web Experience",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (MicrosoftWindows.Client.WebExperience).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "AD2F1837.OMENCommandCenter",
+    "Name": "OMEN Command Center",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AD2F1837.OMENCommandCenter).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.WidgetsPlatformRuntime",
+    "Name": "Widgets Platform Runtime",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.WidgetsPlatformRuntime).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "NYTCrossword",
+    "Name": "NYT Crossword",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (NYTCrossword).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "4DF9E0F8.Netflix",
+    "Name": "Netflix",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (4DF9E0F8.Netflix).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "OneCalendar",
+    "Name": "One Calendar",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (OneCalendar).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "PhototasticCollage",
+    "Name": "Phototastic Collage",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (PhototasticCollage).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "PandoraMediaInc",
+    "Name": "Pandora Media Inc",
+    "Category": "AI & Assistants",
+    "Description": "Windows built-in or pre-installed package (PandoraMediaInc).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "king.com.CandyCrushSaga",
+    "Name": "Candy Crush Saga",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (king.com.CandyCrushSaga).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "king.com.BubbleWitch3Saga",
+    "Name": "Bubble Witch3 Saga",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (king.com.BubbleWitch3Saga).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "king.com.CandyCrushSodaSaga",
+    "Name": "Candy Crush Soda Saga",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (king.com.CandyCrushSodaSaga).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "MarchofEmpires",
+    "Name": "Marchof Empires",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (MarchofEmpires).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "LinkedInforWindows",
+    "Name": "Linked Infor Windows",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (LinkedInforWindows).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "BytedancePte.Ltd.TikTok",
+    "Name": "Tik Tok",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (BytedancePte.Ltd.TikTok).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "SpotifyAB.SpotifyMusic",
+    "Name": "Spotify Music",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (SpotifyAB.SpotifyMusic).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "TuneInRadio",
+    "Name": "Tune In Radio",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (TuneInRadio).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.MicrosoftEdge",
+    "Name": "Microsoft Edge",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.MicrosoftEdge).",
+    "Recommendation": "unsafe",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "WinZipUniversal",
+    "Name": "Win Zip Universal",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (WinZipUniversal).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "PolarrPhotoEditorAcademicEdition",
+    "Name": "Polarr Photo Editor Academic Edition",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (PolarrPhotoEditorAcademicEdition).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "PicsArt-PhotoStudio",
+    "Name": "Pics Art-Photo Studio",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (PicsArt-PhotoStudio).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "flaregamesGmbH.RoyalRevolt",
+    "Name": "Royal Revolt",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (flaregamesGmbH.RoyalRevolt).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "SlingTV",
+    "Name": "Sling TV",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (SlingTV).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Sidia.LiveWallpaper",
+    "Name": "Live Wallpaper",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Sidia.LiveWallpaper).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "SAMSUNGELECTRONICSCO.LTD.PCGallery",
+    "Name": "PC Gallery",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCO.LTD.PCGallery).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "AD2F1837.HPQuickDrop",
+    "Name": "HP Quick Drop",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AD2F1837.HPQuickDrop).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "AD2F1837.HPPrivacySettings",
+    "Name": "HP Privacy Settings",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AD2F1837.HPPrivacySettings).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "AD2F1837.HPQuickTouch",
+    "Name": "HP Quick Touch",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AD2F1837.HPQuickTouch).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "AD2F1837.HPSupportAssistant",
+    "Name": "HP Support Assistant",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AD2F1837.HPSupportAssistant).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "AD2F1837.HPRegistration",
+    "Name": "HP Registration",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AD2F1837.HPRegistration).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "AD2F1837.HPJumpStarts",
+    "Name": "HP Jump Starts",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AD2F1837.HPJumpStarts).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "AD2F1837.HPFileViewer",
+    "Name": "HP File Viewer",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AD2F1837.HPFileViewer).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "AD2F1837.HPPCHardwareDiagnosticsWindows",
+    "Name": "HPPC Hardware Diagnostics Windows",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AD2F1837.HPPCHardwareDiagnosticsWindows).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "AD2F1837.HPPrinterControl",
+    "Name": "HP Printer Control",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AD2F1837.HPPrinterControl).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "AD2F1837.HPPowerManager",
+    "Name": "HP Power Manager",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AD2F1837.HPPowerManager).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "LenovoCompanyLimited.LenovoVantageService",
+    "Name": "Lenovo Vantage Service",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (LenovoCompanyLimited.LenovoVantageService).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "E046963F.LenovoCompanion",
+    "Name": "Lenovo Companion",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (E046963F.LenovoCompanion).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "DellInc.DellSupportAssistforPCs",
+    "Name": "Dell Support Assistfor P Cs",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (DellInc.DellSupportAssistforPCs).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "DellInc.DellMobileConnect",
+    "Name": "Dell Mobile Connect",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (DellInc.DellMobileConnect).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "DellInc.DellDigitalDelivery",
+    "Name": "Dell Digital Delivery",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (DellInc.DellDigitalDelivery).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "AD2F1837.HPSystemInformation",
+    "Name": "HP System Information",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AD2F1837.HPSystemInformation).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "AD2F1837.HPSureShieldAI",
+    "Name": "HP Sure Shield AI",
+    "Category": "AI & Assistants",
+    "Description": "Windows built-in or pre-installed package (AD2F1837.HPSureShieldAI).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "AD2F1837.HPWelcome",
+    "Name": "HP Welcome",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AD2F1837.HPWelcome).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "AD2F1837.myHP",
+    "Name": "My HP",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AD2F1837.myHP).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "AD2F1837.HPWorkWell",
+    "Name": "HP Work Well",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AD2F1837.HPWorkWell).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "SAMSUNGELECTRONICSCO.LTD.SamsungWelcome",
+    "Name": "Samsung Welcome",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCO.LTD.SamsungWelcome).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "SAMSUNGELECTRONICSCO.LTD.Bixby",
+    "Name": "Bixby",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCO.LTD.Bixby).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "SAMSUNGELECTRONICSCO.LTD.SmartThingsWindows",
+    "Name": "Smart Things Windows",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCO.LTD.SmartThingsWindows).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "SAMSUNGELECTRONICSCoLtd.SecondScreen",
+    "Name": "Second Screen",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCoLtd.SecondScreen).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "SAMSUNGELECTRONICSCoLtd.MultiControl",
+    "Name": "Multi Control",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCoLtd.MultiControl).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "SAMSUNGELECTRONICSCoLtd.SamsungNotes",
+    "Name": "Samsung Notes",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCoLtd.SamsungNotes).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "SAMSUNGELECTRONICSCoLtd.SamsungFlux",
+    "Name": "Samsung Flux",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCoLtd.SamsungFlux).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "B9ECED6F.ScreenPadMaster",
+    "Name": "Screen Pad Master",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (B9ECED6F.ScreenPadMaster).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "SAMSUNGELECTRONICSCO.LTD.SamsungScreenRecording",
+    "Name": "Samsung Screen Recording",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCO.LTD.SamsungScreenRecording).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "SAMSUNGELECTRONICSCO.LTD.SamsungStudio",
+    "Name": "Samsung Studio",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCO.LTD.SamsungStudio).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "AD2F1837.HPConnectedMusic",
+    "Name": "HP Connected Music",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AD2F1837.HPConnectedMusic).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "AD2F1837.HPAIExperienceCenter",
+    "Name": "HPAI Experience Center",
+    "Category": "AI & Assistants",
+    "Description": "Windows built-in or pre-installed package (AD2F1837.HPAIExperienceCenter).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "AD2F1837.HPConnectedPhotopoweredbySnapfish",
+    "Name": "HP Connected Photopoweredby Snapfish",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AD2F1837.HPConnectedPhotopoweredbySnapfish).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "AD2F1837.HPEasyClean",
+    "Name": "HP Easy Clean",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AD2F1837.HPEasyClean).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "AD2F1837.HPDesktopSupportUtilities",
+    "Name": "HP Desktop Support Utilities",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AD2F1837.HPDesktopSupportUtilities).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "9426MICRO-STARINTERNATION.BusinessCenter",
+    "Name": "Business Center",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (9426MICRO-STARINTERNATION.BusinessCenter).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "SAMSUNGELECTRONICSCO.LTD.PENUP",
+    "Name": "PENUP",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCO.LTD.PENUP).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "AcerIncorporated.AcerRegistration",
+    "Name": "Acer Registration",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AcerIncorporated.AcerRegistration).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "LGElectronics.LGMonitorApp",
+    "Name": "LG Monitor App",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (LGElectronics.LGMonitorApp).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "E0469640.SmartAppearance",
+    "Name": "Smart Appearance",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (E0469640.SmartAppearance).",
+    "Recommendation": "optional",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Facebook.Instagram",
+    "Name": "Instagram",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Facebook.Instagram).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.GamingApp",
+    "Name": "Xbox App",
+    "Category": "Xbox & Gaming",
+    "Description": "Serves as the primary gaming library manager, social community interface, and PC Game Pass dashboard.",
+    "Recommendation": "safe",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.BingWeather",
+    "Name": "Weather",
+    "Category": "Bing & Web Services",
+    "Description": "Displays local real-time weather tracking, radar maps, and historical meteorological forecasts.",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.XboxGamingOverlay",
+    "Name": "Xbox Game Bar",
+    "Category": "Xbox & Gaming",
+    "Description": "Provides customizable in-game status widgets, audio balancing sliders, system monitoring tools, and gameplay recording.",
+    "Recommendation": "safe",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.XboxSpeechToTextOverlay",
+    "Name": "Xbox Speech To Text Overlay",
+    "Category": "Xbox & Gaming",
+    "Description": "Provides system-level live accessibility captions and voice-to-text translation for gaming chat networks.",
+    "Recommendation": "safe",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.XboxIdentityProvider",
+    "Name": "Xbox Identity Provider",
+    "Category": "Xbox & Gaming",
+    "Description": "Manages Xbox network user authentication and background account validation for connected titles. Warning: removing this may break Microsoft account sign-in for non-Xbox games and apps that rely on this authentication pipeline.",
+    "Recommendation": "caution",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.WindowsCalculator",
+    "Name": "Calculator",
+    "Category": "Utilities & Productivity",
+    "Description": "Performs standard arithmetic, scientific operations, programming calculations, and unit conversions.",
+    "Recommendation": "caution",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.Copilot",
+    "Name": "Copilot",
+    "Category": "Bing & Web Services",
+    "Description": "Launches the Microsoft AI companion for contextual answers, creative writing assistance, and intelligent web search.",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.WindowsCamera",
+    "Name": "Camera",
+    "Category": "Utilities & Productivity",
+    "Description": "Captures photographs and records video files via connected webcams or imaging hardware.",
+    "Recommendation": "safe",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.BingNews",
+    "Name": "News",
+    "Category": "Bing & Web Services",
+    "Description": "Aggregates breaking news headlines, personalized article feeds, and world current events.",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.Windows.Photos",
+    "Name": "Photos",
+    "Category": "Utilities & Productivity",
+    "Description": "Organizes, views, and crops local images with basic color adjustment and album creation tools.",
+    "Recommendation": "caution",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.BingFinance",
+    "Name": "Bing Finance",
+    "Category": "Bing & Web Services",
+    "Description": "Windows built-in or pre-installed package (Microsoft.BingFinance).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.549981C3F5F10",
+    "Name": "549981C3F5F10",
+    "Category": "AI & Assistants",
+    "Description": "Windows built-in or pre-installed package (Microsoft.549981C3F5F10).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.BingFoodAndDrink",
+    "Name": "Bing Food And Drink",
+    "Category": "Bing & Web Services",
+    "Description": "Windows built-in or pre-installed package (Microsoft.BingFoodAndDrink).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.BingSports",
+    "Name": "Bing Sports",
+    "Category": "Bing & Web Services",
+    "Description": "Windows built-in or pre-installed package (Microsoft.BingSports).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.BingHealthAndFitness",
+    "Name": "Bing Health And Fitness",
+    "Category": "Bing & Web Services",
+    "Description": "Windows built-in or pre-installed package (Microsoft.BingHealthAndFitness).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.StartExperiencesApp",
+    "Name": "Start Experiences App",
+    "Category": "Bing & Web Services",
+    "Description": "Powers the Windows Widgets board, delivering a personalized feed of news, weather, sports, and finance content.",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.Xbox.TCUI",
+    "Name": "Xbox TCUI",
+    "Category": "Xbox & Gaming",
+    "Description": "Provides core account connection UI modules for single sign-on flows within game titles. Warning: removing this may break Microsoft account authentication in games and apps that do not otherwise require the Xbox app.",
+    "Recommendation": "caution",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.MicrosoftSolitaireCollection",
+    "Name": "Solitaire Collection",
+    "Category": "Xbox & Gaming",
+    "Description": "Bundles built-in card game modes including Klondike, Spider, FreeCell, Pyramid, and TriPeaks alongside daily challenges.",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.3DBuilder",
+    "Name": "3 D Builder",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.3DBuilder).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.ZuneVideo",
+    "Name": "Movies & TV",
+    "Category": "Utilities & Productivity",
+    "Description": "The default video player and storefront for purchasing or renting media.",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.ZuneMusic",
+    "Name": "Media Player",
+    "Category": "Utilities & Productivity",
+    "Description": "Plays local audio and video files with modern playlist management and casting capabilities.",
+    "Recommendation": "safe",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.MicrosoftOfficeHub",
+    "Name": "Microsoft 365",
+    "Category": "Microsoft Apps",
+    "Description": "Serves as a centralized launcher and dashboard for accessing cloud-based Microsoft 365 apps and recent documents.",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.BingSearch",
+    "Name": "Bing Search",
+    "Category": "Bing & Web Services",
+    "Description": "Integrates Microsoft Bing search capabilities and web services directly into the operating system.",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.Windows.DevHome",
+    "Name": "Dev Home",
+    "Category": "Developer Tools",
+    "Description": "Provides a specialized dashboard for software developer environment setups, repository syncing, and hardware widgets.",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "MicrosoftCorporationII.QuickAssist",
+    "Name": "Quick Assist",
+    "Category": "Utilities & Productivity",
+    "Description": "Enables secure remote technical support and screen sharing over an internet connection.",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.GetHelp",
+    "Name": "Get Help",
+    "Category": "Microsoft Apps",
+    "Description": "Provides access to automated troubleshooting guides, support documentation, and direct Microsoft customer assistance.",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.WindowsFeedbackHub",
+    "Name": "Feedback Hub",
+    "Category": "Microsoft Apps",
+    "Description": "Allows users to submit bug reports, feature suggestions, and diagnostic data directly to Microsoft.",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.OutlookForWindows",
+    "Name": "Outlook For Windows",
+    "Category": "Microsoft Apps",
+    "Description": "Provides modern email management, calendar scheduling, and contact organization features.",
+    "Recommendation": "safe",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Clipchamp.Clipchamp",
+    "Name": "Clipchamp",
+    "Category": "Utilities & Productivity",
+    "Description": "Provides a user-friendly video editor with built-in templates, effects, and timeline editing tools.",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "MSTeams",
+    "Name": "Microsoft Teams",
+    "Category": "Microsoft Apps",
+    "Description": "Facilitates instant messaging, video conferencing, file sharing, and workspace collaboration.",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.WindowsAlarms",
+    "Name": "Clock",
+    "Category": "Utilities & Productivity",
+    "Description": "Features world clocks, alarms, countdown timers, stopwatches, and dedicated focus session tracking.",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.WindowsSoundRecorder",
+    "Name": "Sound Recorder",
+    "Category": "Utilities & Productivity",
+    "Description": "Records and trims live audio inputs with simple microphone adjustment controls.",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.Paint",
+    "Name": "Paint",
+    "Category": "Utilities & Productivity",
+    "Description": "Provides built-in digital sketching, basic image editing, and pixel-level graphic manipulation tools.",
+    "Recommendation": "safe",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.ScreenSketch",
+    "Name": "Snipping Tool",
+    "Category": "Utilities & Productivity",
+    "Description": "Captures screenshots or screen recordings with built-in markup, image cropping, and optical character recognition (OCR).",
+    "Recommendation": "safe",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.WindowsNotepad",
+    "Name": "Notepad",
+    "Category": "Utilities & Productivity",
+    "Description": "Provides a lightweight text editor with multi-tab support for plain text files and code snippets.",
+    "Recommendation": "safe",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.Todos",
+    "Name": "To Do",
+    "Category": "Utilities & Productivity",
+    "Description": "Creates, tracks, and synchronizes personal tasks, smart lists, and daily reminders.",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "MicrosoftWindows.CrossDevice",
+    "Name": "Mobile Devices",
+    "Category": "Microsoft Ecosystem",
+    "Description": "Manages system-level background connectivity with paired mobile devices. Removing this may disable cross-device features such as phone screen mirroring, file transfer, and mobile hotspot handoff integrated into Windows Settings.",
+    "Recommendation": "safe",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.PowerAutomateDesktop",
+    "Name": "Power Automate",
+    "Category": "Developer Tools",
+    "Description": "Automates repetitive workflows and desktop tasks using low-code visual scripting.",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.MicrosoftStickyNotes",
+    "Name": "Sticky Notes",
+    "Category": "Utilities & Productivity",
+    "Description": "Creates quick, floating text notes on the desktop that automatically sync across devices.",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.YourPhone",
+    "Name": "Phone Link",
+    "Category": "Microsoft Ecosystem",
+    "Description": "Synchronizes text messages, phone notifications, photos, and calls from a mobile device to the desktop.",
+    "Recommendation": "safe",
+    "SelectedByDefault": false
+  },
+  {
+    "PackageId": "Microsoft.BingTranslator",
+    "Name": "Bing Translator",
+    "Category": "Bing & Web Services",
+    "Description": "Windows built-in or pre-installed package (Microsoft.BingTranslator).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "AutodeskSketchBook",
+    "Name": "Autodesk Sketch Book",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AutodeskSketchBook).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Asphalt8Airborne",
+    "Name": "Asphalt8 Airborne",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Asphalt8Airborne).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "CaesarsSlotsFreeCasino",
+    "Name": "Caesars Slots Free Casino",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (CaesarsSlotsFreeCasino).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "CyberLinkMediaSuiteEssentials",
+    "Name": "Cyber Link Media Suite Essentials",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (CyberLinkMediaSuiteEssentials).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "COOKINGFEVER",
+    "Name": "COOKINGFEVER",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (COOKINGFEVER).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "ActiproSoftwareLLC",
+    "Name": "Actipro Software LLC",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (ActiproSoftwareLLC).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "ACGMediaPlayer",
+    "Name": "ACG Media Player",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (ACGMediaPlayer).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "AdobeSystemsIncorporated.AdobePhotoshopExpress",
+    "Name": "Adobe Photoshop Express",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AdobeSystemsIncorporated.AdobePhotoshopExpress).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "AmazonVideo.PrimeVideo",
+    "Name": "Prime Video",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (AmazonVideo.PrimeVideo).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Amazon.com.Amazon",
+    "Name": "Amazon",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Amazon.com.Amazon).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Flipboard",
+    "Name": "Flipboard",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Flipboard).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "FarmVille2CountryEscape",
+    "Name": "Farm Ville2 Country Escape",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (FarmVille2CountryEscape).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "HiddenCity",
+    "Name": "Hidden City",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (HiddenCity).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "iHeartRadio",
+    "Name": "İ Heart Radio",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (iHeartRadio).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "HULULLC.HULUPLUS",
+    "Name": "HULUPLUS",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (HULULLC.HULUPLUS).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Disney.37853FC22B2CE",
+    "Name": "37853F C22B2C E",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Disney.37853FC22B2CE).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "DisneyMagicKingdoms",
+    "Name": "Disney Magic Kingdoms",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (DisneyMagicKingdoms).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "DrawboardPDF",
+    "Name": "Drawboard PDF",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (DrawboardPDF).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "FACEBOOK.FACEBOOK",
+    "Name": "FACEBOOK",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (FACEBOOK.FACEBOOK).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Duolingo-LearnLanguagesforFree",
+    "Name": "Duolingo-Learn Languagesfor Free",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Duolingo-LearnLanguagesforFree).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.Microsoft3DViewer",
+    "Name": "Microsoft3 D Viewer",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.Microsoft3DViewer).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.Messaging",
+    "Name": "Messaging",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.Messaging).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.MicrosoftJournal",
+    "Name": "Microsoft Journal",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.MicrosoftJournal).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.MixedReality.Portal",
+    "Name": "Portal",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.MixedReality.Portal).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.MicrosoftPowerBIForWindows",
+    "Name": "Microsoft Power BI For Windows",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.MicrosoftPowerBIForWindows).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "XP9CXNGPPJ97XX",
+    "Name": "X P9C XN GP PJ97X X",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (XP9CXNGPPJ97XX).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.BingTravel",
+    "Name": "Bing Travel",
+    "Category": "Bing & Web Services",
+    "Description": "Windows built-in or pre-installed package (Microsoft.BingTravel).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.Windows.AIHub",
+    "Name": "AIH ub",
+    "Category": "AI & Assistants",
+    "Description": "Windows built-in or pre-installed package (Microsoft.Windows.AIHub).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.Getstarted",
+    "Name": "Getstarted",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.Getstarted).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.MicrosoftPCManager",
+    "Name": "Microsoft PC Manager",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.PCManager Microsoft.MicrosoftPCManager).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.WindowsMaps",
+    "Name": "Windows Maps",
+    "Category": "Bing & Web Services",
+    "Description": "Windows built-in or pre-installed package (Microsoft.WindowsMaps).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.SkypeApp",
+    "Name": "Skype App",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.SkypeApp).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.XboxApp",
+    "Name": "Xbox App",
+    "Category": "Xbox & Gaming",
+    "Description": "Windows built-in or pre-installed package (Microsoft.XboxApp).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "MicrosoftTeams",
+    "Name": "Microsoft Teams",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (MicrosoftTeams).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "MicrosoftCorporationII.MicrosoftFamily",
+    "Name": "Microsoft Family",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (MicrosoftCorporationII.MicrosoftFamily).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.Office.OneNote",
+    "Name": "One Note",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.Office.OneNote).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.NetworkSpeedTest",
+    "Name": "Network Speed Test",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.NetworkSpeedTest).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.Office.Sway",
+    "Name": "Sway",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.Office.Sway).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.Print3D",
+    "Name": "Print3 D",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.Print3D).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  },
+  {
+    "PackageId": "Microsoft.OneConnect",
+    "Name": "One Connect",
+    "Category": "Built-in & Sponsored Apps",
+    "Description": "Windows built-in or pre-installed package (Microsoft.OneConnect).",
+    "Recommendation": "safe",
+    "SelectedByDefault": true
+  }
 ]
 '@ | ConvertFrom-Json
 $sync.configs.dns = @'
@@ -5150,7 +5229,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Apply {0} apps, {1} GPU/runtime tools, {2} cleanup targets, and {3} system/DNS tweaks to Windows?"
+    "MsgConfirmApply": "Apply {0} apps, {1} GPU/runtime tools, {2} cleanup targets, and {3} system/DNS tweaks to Windows?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "tr-TR": {
     "_meta": {
@@ -5301,7 +5381,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Ayar uygulanıyor",
     "ProgressApplyingCleanup": "Ön yüklü uygulamalar temizleniyor...",
     "ProgressInstallingApp": "Kuruluyor: {0}...",
-    "MsgConfirmApply": "{0} yeni uygulama, {1} GPU/bileşen, {2} temizlik hedefi ve {3} sistem/DNS ayarı Windows'a uygulanacak. Devam edilsin mi?"
+    "MsgConfirmApply": "{0} yeni uygulama, {1} GPU/bileşen, {2} temizlik hedefi ve {3} sistem/DNS ayarı Windows'a uygulanacak. Devam edilsin mi?",
+    "MsgConfirmCloseBusy": "Arka planda kurulum işlemleri devam ediyor. WinForge'u kapatmak istediğinizden emin misiniz?"
   },
   "de-DE": {
     "_meta": {
@@ -5452,7 +5533,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Optimierung wird angewendet",
     "ProgressApplyingCleanup": "Vorinstallierte Apps werden bereinigt...",
     "ProgressInstallingApp": "Installiere {0}...",
-    "MsgConfirmApply": "{0} Apps, {1} GPU-/Laufzeit-Tools, {2} Bereinigungsziele und {3} System-/DNS-Optimierungen anwenden?"
+    "MsgConfirmApply": "{0} Apps, {1} GPU-/Laufzeit-Tools, {2} Bereinigungsziele und {3} System-/DNS-Optimierungen anwenden?",
+    "MsgConfirmCloseBusy": "Im Hintergrund laufen noch Installationsaufgaben. WinForge wirklich schließen?"
   },
   "fr-FR": {
     "_meta": {
@@ -5603,7 +5685,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Application du réglage",
     "ProgressApplyingCleanup": "Nettoyage des applications préinstallées...",
     "ProgressInstallingApp": "Installation de {0}...",
-    "MsgConfirmApply": "Appliquer {0} applications, {1} outils GPU/runtimes, {2} nettoyages et {3} réglages système/DNS ?"
+    "MsgConfirmApply": "Appliquer {0} applications, {1} outils GPU/runtimes, {2} nettoyages et {3} réglages système/DNS ?",
+    "MsgConfirmCloseBusy": "Des tâches d'installation sont en cours en arrière-plan. Voulez-vous vraiment fermer WinForge ?"
   },
   "es-ES": {
     "_meta": {
@@ -5754,7 +5837,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Aplicando ajuste",
     "ProgressApplyingCleanup": "Limpiando aplicaciones preinstaladas...",
     "ProgressInstallingApp": "Instalando {0}...",
-    "MsgConfirmApply": "¿Aplicar {0} apps, {1} herramientas GPU/runtimes, {2} limpiezas y {3} ajustes de sistema/DNS?"
+    "MsgConfirmApply": "¿Aplicar {0} apps, {1} herramientas GPU/runtimes, {2} limpiezas y {3} ajustes de sistema/DNS?",
+    "MsgConfirmCloseBusy": "Hay tareas de configuración ejecutándose en segundo plano. ¿Seguro que desea cerrar WinForge?"
   },
   "it-IT": {
     "_meta": {
@@ -5905,7 +5989,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applicazione regolazione",
     "ProgressApplyingCleanup": "Pulizia app preinstallate...",
     "ProgressInstallingApp": "Installazione di {0}...",
-    "MsgConfirmApply": "Applicare {0} app, {1} strumenti GPU/runtime, {2} pulizie e {3} regolazioni sistema/DNS?"
+    "MsgConfirmApply": "Applicare {0} app, {1} strumenti GPU/runtime, {2} pulizie e {3} regolazioni sistema/DNS?",
+    "MsgConfirmCloseBusy": "Le attività di configurazione sono in esecuzione. Chiudere davvero WinForge?"
   },
   "pt-BR": {
     "_meta": {
@@ -6056,7 +6141,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Aplicando ajuste",
     "ProgressApplyingCleanup": "Limpando aplicativos pré-instalados...",
     "ProgressInstallingApp": "Instalando {0}...",
-    "MsgConfirmApply": "Aplicar {0} aplicativos, {1} ferramentas GPU/runtimes, {2} limpezas e {3} ajustes de sistema/DNS?"
+    "MsgConfirmApply": "Aplicar {0} aplicativos, {1} ferramentas GPU/runtimes, {2} limpezas e {3} ajustes de sistema/DNS?",
+    "MsgConfirmCloseBusy": "As tarefas de configuração estão em andamento. Deseja realmente fechar o WinForge?"
   },
   "pt-PT": {
     "_meta": {
@@ -6207,7 +6293,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Aplicar {0} apps, {1} ferramentas GPU, {2} limpezas e {3} ajustes de sistema/DNS?"
+    "MsgConfirmApply": "Aplicar {0} apps, {1} ferramentas GPU, {2} limpezas e {3} ajustes de sistema/DNS?",
+    "MsgConfirmCloseBusy": "Existem tarefas de configuração em curso. Pretende mesmo fechar o WinForge?"
   },
   "ru-RU": {
     "_meta": {
@@ -6358,7 +6445,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Применение настройки",
     "ProgressApplyingCleanup": "Очистка предустановленных приложений...",
     "ProgressInstallingApp": "Установка {0}...",
-    "MsgConfirmApply": "Применить {0} приложений, {1} компонентов GPU, {2} очисток и {3} настроек системы/DNS?"
+    "MsgConfirmApply": "Применить {0} приложений, {1} компонентов GPU, {2} очисток и {3} настроек системы/DNS?",
+    "MsgConfirmCloseBusy": "Задачи настройки всё ещё выполняются в фоне. Вы уверены, что хотите закрыть WinForge?"
   },
   "uk-UA": {
     "_meta": {
@@ -6509,7 +6597,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Застосування налаштування",
     "ProgressApplyingCleanup": "Очищення попередньо встановлених програм...",
     "ProgressInstallingApp": "Встановлення {0}...",
-    "MsgConfirmApply": "Застосувати {0} програм, {1} компонентів GPU, {2} очищень і {3} системних/DNS налаштувань?"
+    "MsgConfirmApply": "Застосувати {0} програм, {1} компонентів GPU, {2} очищень і {3} системних/DNS налаштувань?",
+    "MsgConfirmCloseBusy": "Завдання налаштування ще виконуються у фоні. Ви впевнені, що хочете закрити WinForge?"
   },
   "pl-PL": {
     "_meta": {
@@ -6660,7 +6749,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Stosowanie ustawienia",
     "ProgressApplyingCleanup": "Czyszczenie preinstalowanych aplikacji...",
     "ProgressInstallingApp": "Instalowanie {0}...",
-    "MsgConfirmApply": "Zastosować {0} aplikacji, {1} narzędzi GPU/bibliotek, {2} elementów czyszczenia i {3} ustawień systemu/DNS?"
+    "MsgConfirmApply": "Zastosować {0} aplikacji, {1} narzędzi GPU/bibliotek, {2} elementów czyszczenia i {3} ustawień systemu/DNS?",
+    "MsgConfirmCloseBusy": "Zadania instalacyjne wciąż działają w tle. Czy na pewno chcesz zamknąć WinForge?"
   },
   "nl-NL": {
     "_meta": {
@@ -6811,7 +6901,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Instelling toepassen",
     "ProgressApplyingCleanup": "Voorgeïnstalleerde apps opschonen...",
     "ProgressInstallingApp": "{0} installeren...",
-    "MsgConfirmApply": "{0} apps, {1} GPU-/runtime-tools, {2} opschoonacties en {3} systeem-/DNS-aanpassingen toepassen?"
+    "MsgConfirmApply": "{0} apps, {1} GPU-/runtime-tools, {2} opschoonacties en {3} systeem-/DNS-aanpassingen toepassen?",
+    "MsgConfirmCloseBusy": "Installatietaken worden nog op de achtergrond uitgevoerd. Weet u zeker dat u WinForge wilt sluiten?"
   },
   "ja-JP": {
     "_meta": {
@@ -6962,7 +7053,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "設定を適用中",
     "ProgressApplyingCleanup": "プリインストールアプリを削除中...",
     "ProgressInstallingApp": "{0} をインストール中...",
-    "MsgConfirmApply": "{0} 件のアプリ、{1} 件の GPU/ランタイム、{2} 件の削除、{3} 件のシステム/DNS 設定を適用しますか？"
+    "MsgConfirmApply": "{0} 件のアプリ、{1} 件の GPU/ランタイム、{2} 件の削除、{3} 件のシステム/DNS 設定を適用しますか？",
+    "MsgConfirmCloseBusy": "セットアップ作業がバックグラウンドで実行中です。WinForge を閉じてもよろしいですか？"
   },
   "ko-KR": {
     "_meta": {
@@ -7113,7 +7205,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "설정 적용 중",
     "ProgressApplyingCleanup": "기본 설치 앱 정리 중...",
     "ProgressInstallingApp": "{0} 설치 중...",
-    "MsgConfirmApply": "앱 {0}개, GPU/런타임 {1}개, 정리 {2}개, 시스템/DNS 설정 {3}개를 적용하시겠습니까?"
+    "MsgConfirmApply": "앱 {0}개, GPU/런타임 {1}개, 정리 {2}개, 시스템/DNS 설정 {3}개를 적용하시겠습니까?",
+    "MsgConfirmCloseBusy": "백그라운드에서 설정 작업이 아직 실행 중입니다. WinForge를 닫으시겠습니까?"
   },
   "zh-CN": {
     "_meta": {
@@ -7264,7 +7357,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "正在应用优化",
     "ProgressApplyingCleanup": "正在清理预装应用...",
     "ProgressInstallingApp": "正在安装 {0}...",
-    "MsgConfirmApply": "确定应用 {0} 个应用、{1} 个显卡/运行库、{2} 项清理和 {3} 项系统/DNS 优化吗？"
+    "MsgConfirmApply": "确定应用 {0} 个应用、{1} 个显卡/运行库、{2} 项清理和 {3} 项系统/DNS 优化吗？",
+    "MsgConfirmCloseBusy": "后台仍有配置任务正在运行。确定要关闭 WinForge 吗？"
   },
   "zh-TW": {
     "_meta": {
@@ -7415,7 +7509,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "正在套用調整",
     "ProgressApplyingCleanup": "正在清理預先安裝的應用程式...",
     "ProgressInstallingApp": "正在安裝 {0}...",
-    "MsgConfirmApply": "確定套用 {0} 個應用程式、{1} 個 GPU/執行階段、{2} 項清理與 {3} 項系統/DNS 調整嗎？"
+    "MsgConfirmApply": "確定套用 {0} 個應用程式、{1} 個 GPU/執行階段、{2} 項清理與 {3} 項系統/DNS 調整嗎？",
+    "MsgConfirmCloseBusy": "背景仍有設定工作正在執行。確定要關閉 WinForge 嗎？"
   },
   "ar-SA": {
     "_meta": {
@@ -7566,7 +7661,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "جارٍ تطبيق الضبط",
     "ProgressApplyingCleanup": "جارٍ تنظيف التطبيقات المثبتة مسبقًا...",
     "ProgressInstallingApp": "جارٍ تثبيت {0}...",
-    "MsgConfirmApply": "هل تريد تطبيق {0} تطبيقات، و{1} أدوات شاشة، و{2} عناصر تنظيف، و{3} إعدادات نظام/DNS؟"
+    "MsgConfirmApply": "هل تريد تطبيق {0} تطبيقات، و{1} أدوات شاشة، و{2} عناصر تنظيف، و{3} إعدادات نظام/DNS؟",
+    "MsgConfirmCloseBusy": "مهام الإعداد ما زالت قيد التشغيل في الخلفية. هل أنت متأكد من إغلاق WinForge؟"
   },
   "hi-IN": {
     "_meta": {
@@ -7717,7 +7813,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "क्या {0} ऐप्स, {1} GPU/रनटाइम, {2} क्लीनअप और {3} सिस्टम/DNS सेटिंग्स लागू करें?"
+    "MsgConfirmApply": "क्या {0} ऐप्स, {1} GPU/रनटाइम, {2} क्लीनअप और {3} सिस्टम/DNS सेटिंग्स लागू करें?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "id-ID": {
     "_meta": {
@@ -7868,7 +7965,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Terapkan {0} aplikasi, {1} alat GPU/runtime, {2} pembersihan, dan {3} pengaturan sistem/DNS?"
+    "MsgConfirmApply": "Terapkan {0} aplikasi, {1} alat GPU/runtime, {2} pembersihan, dan {3} pengaturan sistem/DNS?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "vi-VN": {
     "_meta": {
@@ -8019,7 +8117,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Áp dụng {0} ứng dụng, {1} công cụ GPU, {2} mục dọn dẹp và {3} tùy chỉnh hệ thống/DNS?"
+    "MsgConfirmApply": "Áp dụng {0} ứng dụng, {1} công cụ GPU, {2} mục dọn dẹp và {3} tùy chỉnh hệ thống/DNS?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "th-TH": {
     "_meta": {
@@ -8170,7 +8269,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "ต้องการใช้ {0} แอป, {1} เครื่องมือ GPU, {2} การลบ และ {3} การตั้งค่าระบบ/DNS หรือไม่?"
+    "MsgConfirmApply": "ต้องการใช้ {0} แอป, {1} เครื่องมือ GPU, {2} การลบ และ {3} การตั้งค่าระบบ/DNS หรือไม่?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "sv-SE": {
     "_meta": {
@@ -8321,7 +8421,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Tillämpa {0} appar, {1} GPU-verktyg, {2} rensningar och {3} system-/DNS-inställningar?"
+    "MsgConfirmApply": "Tillämpa {0} appar, {1} GPU-verktyg, {2} rensningar och {3} system-/DNS-inställningar?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "nb-NO": {
     "_meta": {
@@ -8472,7 +8573,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Bruk {0} apper, {1} GPU-verktøy, {2} opprydninger og {3} system-/DNS-valg?"
+    "MsgConfirmApply": "Bruk {0} apper, {1} GPU-verktøy, {2} opprydninger og {3} system-/DNS-valg?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "da-DK": {
     "_meta": {
@@ -8623,7 +8725,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Anvend {0} apps, {1} GPU-værktøjer, {2} oprydninger og {3} system-/DNS-valg?"
+    "MsgConfirmApply": "Anvend {0} apps, {1} GPU-værktøjer, {2} oprydninger og {3} system-/DNS-valg?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "fi-FI": {
     "_meta": {
@@ -8774,7 +8877,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Käytetäänkö {0} sovellusta, {1} GPU-työkalua, {2} siivousta ja {3} järjestelmä/DNS-asetusta?"
+    "MsgConfirmApply": "Käytetäänkö {0} sovellusta, {1} GPU-työkalua, {2} siivousta ja {3} järjestelmä/DNS-asetusta?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "cs-CZ": {
     "_meta": {
@@ -8925,7 +9029,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Použít {0} aplikací, {1} nástrojů GPU, {2} odebrání a {3} nastavení systému/DNS?"
+    "MsgConfirmApply": "Použít {0} aplikací, {1} nástrojů GPU, {2} odebrání a {3} nastavení systému/DNS?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "sk-SK": {
     "_meta": {
@@ -9076,7 +9181,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Použiť {0} aplikácií, {1} nástrojov GPU, {2} odstránení a {3} nastavení systému/DNS?"
+    "MsgConfirmApply": "Použiť {0} aplikácií, {1} nástrojov GPU, {2} odstránení a {3} nastavení systému/DNS?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "hu-HU": {
     "_meta": {
@@ -9227,7 +9333,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Alkalmazza a(z) {0} alkalmazást, {1} GPU-elemet, {2} eltávolítást és {3} rendszer/DNS beállítást?"
+    "MsgConfirmApply": "Alkalmazza a(z) {0} alkalmazást, {1} GPU-elemet, {2} eltávolítást és {3} rendszer/DNS beállítást?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "ro-RO": {
     "_meta": {
@@ -9378,7 +9485,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Aplicați {0} aplicații, {1} instrumente GPU, {2} curățări și {3} setări sistem/DNS?"
+    "MsgConfirmApply": "Aplicați {0} aplicații, {1} instrumente GPU, {2} curățări și {3} setări sistem/DNS?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "bg-BG": {
     "_meta": {
@@ -9529,7 +9637,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Да се приложат ли {0} приложения, {1} GPU инструмента, {2} почиствания и {3} системни/DNS настройки?"
+    "MsgConfirmApply": "Да се приложат ли {0} приложения, {1} GPU инструмента, {2} почиствания и {3} системни/DNS настройки?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "el-GR": {
     "_meta": {
@@ -9680,7 +9789,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Να εφαρμοστούν {0} εφαρμογές, {1} εργαλεία GPU, {2} αφαιρέσεις και {3} ρυθμίσεις συστήματος/DNS;"
+    "MsgConfirmApply": "Να εφαρμοστούν {0} εφαρμογές, {1} εργαλεία GPU, {2} αφαιρέσεις και {3} ρυθμίσεις συστήματος/DNS;",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "he-IL": {
     "_meta": {
@@ -9831,7 +9941,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "להחיל {0} אפליקציות, {1} כלי GPU, {2} הסרות ו-{3} התאמות מערכת/DNS?"
+    "MsgConfirmApply": "להחיל {0} אפליקציות, {1} כלי GPU, {2} הסרות ו-{3} התאמות מערכת/DNS?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "fa-IR": {
     "_meta": {
@@ -9982,7 +10093,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "آیا {0} برنامه، {1} ابزار گرافیک، {2} مورد پاک‌سازی و {3} تنظیم سیستم/DNS اعمال شود؟"
+    "MsgConfirmApply": "آیا {0} برنامه، {1} ابزار گرافیک، {2} مورد پاک‌سازی و {3} تنظیم سیستم/DNS اعمال شود؟",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "ms-MY": {
     "_meta": {
@@ -10133,7 +10245,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Laksanakan {0} aplikasi, {1} alat GPU, {2} pembersihan dan {3} tetapan sistem/DNS?"
+    "MsgConfirmApply": "Laksanakan {0} aplikasi, {1} alat GPU, {2} pembersihan dan {3} tetapan sistem/DNS?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "tl-PH": {
     "_meta": {
@@ -10284,7 +10397,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Ilapat ang {0} apps, {1} GPU tools, {2} paglilinis, at {3} system/DNS tweaks?"
+    "MsgConfirmApply": "Ilapat ang {0} apps, {1} GPU tools, {2} paglilinis, at {3} system/DNS tweaks?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "bn-BD": {
     "_meta": {
@@ -10435,7 +10549,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "{0}টি অ্যাপ, {1}টি GPU টুল, {2}টি ক্লিনআপ ও {3}টি সিস্টেম/DNS সেটিং প্রয়োগ করবেন?"
+    "MsgConfirmApply": "{0}টি অ্যাপ, {1}টি GPU টুল, {2}টি ক্লিনআপ ও {3}টি সিস্টেম/DNS সেটিং প্রয়োগ করবেন?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "ur-PK": {
     "_meta": {
@@ -10586,7 +10701,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "کیا {0} ایپس، {1} GPU ٹولز، {2} کلین اپ اور {3} سسٹم/DNS ترتیبات لاگو کریں؟"
+    "MsgConfirmApply": "کیا {0} ایپس، {1} GPU ٹولز، {2} کلین اپ اور {3} سسٹم/DNS ترتیبات لاگو کریں؟",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "az-Latn-AZ": {
     "_meta": {
@@ -10737,7 +10853,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "{0} yeni tətbiq, {1} GPU vasitəsi, {2} təmizlik və {3} sistem/DNS ayarı tətbiq olunsun?"
+    "MsgConfirmApply": "{0} yeni tətbiq, {1} GPU vasitəsi, {2} təmizlik və {3} sistem/DNS ayarı tətbiq olunsun?",
+    "MsgConfirmCloseBusy": "Arxa planda quraşdırma əməliyyatları davam edir. WinForge-u bağlamaq istədiyinizə əminsiniz?"
   },
   "kk-KZ": {
     "_meta": {
@@ -10888,7 +11005,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "{0} қолданба, {1} GPU құралы, {2} тазалау және {3} жүйе/DNS параметрін қолдану керек пе?"
+    "MsgConfirmApply": "{0} қолданба, {1} GPU құралы, {2} тазалау және {3} жүйе/DNS параметрін қолдану керек пе?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "uz-Latn-UZ": {
     "_meta": {
@@ -11039,7 +11157,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "{0} ta ilova, {1} ta GPU vositasi, {2} ta tozalash va {3} ta tizim/DNS sozlamasi qo'llansinmi?"
+    "MsgConfirmApply": "{0} ta ilova, {1} ta GPU vositasi, {2} ta tozalash va {3} ta tizim/DNS sozlamasi qo'llansinmi?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "sr-Latn-RS": {
     "_meta": {
@@ -11190,7 +11309,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Primeniti {0} aplikacija, {1} GPU alata, {2} čišćenja i {3} sistemskih/DNS podešavanja?"
+    "MsgConfirmApply": "Primeniti {0} aplikacija, {1} GPU alata, {2} čišćenja i {3} sistemskih/DNS podešavanja?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "hr-HR": {
     "_meta": {
@@ -11341,7 +11461,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Primijeniti {0} aplikacija, {1} GPU alata, {2} čišćenja i {3} postavki sustava/DNS-a?"
+    "MsgConfirmApply": "Primijeniti {0} aplikacija, {1} GPU alata, {2} čišćenja i {3} postavki sustava/DNS-a?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "sl-SI": {
     "_meta": {
@@ -11492,7 +11613,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Uporabim {0} aplikacij, {1} orodij GPU, {2} čiščenj in {3} sistemskih/DNS nastavitev?"
+    "MsgConfirmApply": "Uporabim {0} aplikacij, {1} orodij GPU, {2} čiščenj in {3} sistemskih/DNS nastavitev?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "lt-LT": {
     "_meta": {
@@ -11643,7 +11765,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Taikyti {0} programų, {1} GPU įrankių, {2} šalinimų ir {3} sistemos/DNS nustatymų?"
+    "MsgConfirmApply": "Taikyti {0} programų, {1} GPU įrankių, {2} šalinimų ir {3} sistemos/DNS nustatymų?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "lv-LV": {
     "_meta": {
@@ -11794,7 +11917,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Lietot {0} lietotnes, {1} GPU rīkus, {2} tīrīšanas un {3} sistēmas/DNS iestatījumus?"
+    "MsgConfirmApply": "Lietot {0} lietotnes, {1} GPU rīkus, {2} tīrīšanas un {3} sistēmas/DNS iestatījumus?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "et-EE": {
     "_meta": {
@@ -11945,7 +12069,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Kas rakendada {0} rakendust, {1} GPU tööriista, {2} puhastust ja {3} süsteemi/DNS sätet?"
+    "MsgConfirmApply": "Kas rakendada {0} rakendust, {1} GPU tööriista, {2} puhastust ja {3} süsteemi/DNS sätet?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "ca-ES": {
     "_meta": {
@@ -12096,7 +12221,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Voleu aplicar {0} aplicacions, {1} eines GPU, {2} neteges i {3} ajustos de sistema/DNS?"
+    "MsgConfirmApply": "Voleu aplicar {0} aplicacions, {1} eines GPU, {2} neteges i {3} ajustos de sistema/DNS?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "eu-ES": {
     "_meta": {
@@ -12247,7 +12373,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Aplikatu {0} aplikazio, {1} GPU tresna, {2} garbiketa eta {3} sistema/DNS doikuntza?"
+    "MsgConfirmApply": "Aplikatu {0} aplikazio, {1} GPU tresna, {2} garbiketa eta {3} sistema/DNS doikuntza?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "gl-ES": {
     "_meta": {
@@ -12398,7 +12525,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Aplicar {0} aplicacións, {1} ferramentas GPU, {2} limpezas e {3} axustes de sistema/DNS?"
+    "MsgConfirmApply": "Aplicar {0} aplicacións, {1} ferramentas GPU, {2} limpezas e {3} axustes de sistema/DNS?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   },
   "af-ZA": {
     "_meta": {
@@ -12549,7 +12677,8 @@ $sync.configs.locales = @'
     "ProgressApplyingTweaks": "Applying tweak",
     "ProgressApplyingCleanup": "Cleaning pre-installed apps...",
     "ProgressInstallingApp": "Installing {0}...",
-    "MsgConfirmApply": "Pas {0} toepassings, {1} GPU-nutsgoed, {2} skoonmaakaksies en {3} stelsel-/DNS-instellings toe?"
+    "MsgConfirmApply": "Pas {0} toepassings, {1} GPU-nutsgoed, {2} skoonmaakaksies en {3} stelsel-/DNS-instellings toe?",
+    "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?"
   }
 }
 
@@ -12604,7 +12733,6 @@ $sync.configs.presets = @'
       "WPFTweaksEdgeDebloat",
       "FC_DisableActivityHistory",
       "FC_DisableAppLaunchTracking",
-      "FC_ReduceDiagnosticData",
       "FC_DisableLockScreenSlideshow",
       "FC_DisableNarratorOnlineServices",
       "FC_DisableOnlineSpeechRecognition",
@@ -14962,17 +15090,6 @@ $sync.configs.tweaks = @'
     ],
     "ApplyScript": "powercfg.exe /hibernate off",
     "UndoScript": "powercfg.exe /hibernate on"
-  },
-  {
-    "Id": "WPFTweaksServices",
-    "Title": "Services - Set to Manual",
-    "Category": "Privacy",
-    "Restart": "",
-    "Description": "Sets some services to Manual startup.",
-    "DefaultSelected": false,
-    "Registry": [],
-    "ApplyScript": {},
-    "UndoScript": {}
   },
   {
     "Id": "WPFTweaksEdgeDebloat",

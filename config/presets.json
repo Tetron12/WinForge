@@ -47,7 +47,6 @@
       "WPFTweaksEdgeDebloat",
       "FC_DisableActivityHistory",
       "FC_DisableAppLaunchTracking",
-      "FC_ReduceDiagnosticData",
       "FC_DisableLockScreenSlideshow",
       "FC_DisableNarratorOnlineServices",
       "FC_DisableOnlineSpeechRecognition",

@@ -1,5 +1,21 @@
 # WinForge Tweaks & DNS Engine - Live Registry Scanner, Reversible Apply/Revert, DNS Switcher
 
+function Initialize-WinForgeRegistryHive {
+    <# Mounts HKCR: PSDrive when registry rules target HKEY_CLASSES_ROOT. #>
+    param([string]$Path)
+    if ($Path -like 'HKCR:*' -and -not (Test-Path -LiteralPath 'HKCR:\')) {
+        $null = New-PSDrive -Name 'HKCR' -PSProvider Registry -Root 'HKEY_CLASSES_ROOT' -Scope Global -ErrorAction SilentlyContinue
+    }
+}
+
+function Get-WinForgeHideTokens {
+    param([string]$RawText)
+    if ($RawText -match '^hide:(.+)$') {
+        return @($Matches[1] -split ';' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { $_.Trim().ToLowerInvariant() })
+    }
+    return @()
+}
+
 function Convert-WinForgeRegValue {
     param(
         [string]$ValueText,
@@ -10,7 +26,11 @@ function Convert-WinForgeRegValue {
     switch ($t) {
         "dword" {
             if ($ValueText -match '^0x([0-9A-Fa-f]+)$') {
-                return [int][Convert]::ToInt32($Matches[1], 16)
+                return [BitConverter]::ToInt32([BitConverter]::GetBytes([Convert]::ToUInt32($Matches[1], 16)), 0)
+            }
+            $u32 = [uint32]0
+            if ([uint32]::TryParse($ValueText, [ref]$u32)) {
+                return [BitConverter]::ToInt32([BitConverter]::GetBytes($u32), 0)
             }
             return [int]$ValueText
         }
@@ -63,6 +83,7 @@ function Test-WinForgeTweakState {
             $allMatch = $false
             break
         }
+        Initialize-WinForgeRegistryHive -Path $path
         $exists = Test-Path -LiteralPath $path
         if ($applyRaw -eq "<delete>") {
             if ($exists) { $allMatch = $false; break }
@@ -93,7 +114,14 @@ function Test-WinForgeTweakState {
             }
             $expected = Convert-WinForgeRegValue -ValueText $applyRaw -ValueType ([string]$r.Type)
             $actual = $prop.Value
-            if ($expected -is [byte[]]) {
+            if ($name -eq "SettingsPageVisibility" -and $applyRaw -match '^hide:') {
+                $reqTokens = Get-WinForgeHideTokens -RawText $applyRaw
+                $curTokens = Get-WinForgeHideTokens -RawText "$actual"
+                foreach ($tk in $reqTokens) {
+                    if ($curTokens -notcontains $tk) { $allMatch = $false; break }
+                }
+                if (-not $allMatch) { break }
+            } elseif ($expected -is [byte[]]) {
                 if (-not ($actual -is [byte[]]) -or ([BitConverter]::ToString($actual) -ne [BitConverter]::ToString($expected))) {
                     $allMatch = $false
                     break
@@ -128,6 +156,13 @@ function Invoke-WinForgeTweak {
             if ($r.Path -match '^HKLM:|^HKCR:|\\Policies\\') { $needsAdmin = $true; break }
         }
     }
+    $scriptCheckList = if ($Action -eq "Apply") { $Tweak.ApplyScript } else { $Tweak.UndoScript }
+    if (-not $needsAdmin -and $scriptCheckList) {
+        $joined = ($scriptCheckList -join "`n")
+        if ($joined -match 'Set-MpPreference|Set-Service|Disable-WindowsOptionalFeature|Disable-NetAdapterBinding|powercfg|\x27Machine\x27|Remove-AppxPackage\s+-AllUsers') {
+            $needsAdmin = $true
+        }
+    }
 
     if ($needsAdmin -and -not $isAdmin) {
         Write-WinForgeLog -Level "WARN" -Component "Tweaks" -Message "Skipped '$($Tweak.Title)' (Administrator rights required)."
@@ -142,6 +177,26 @@ function Invoke-WinForgeTweak {
                 $targetRaw = if ($Action -eq "Apply") { [string]$r.ApplyValue } else { [string]$r.DefaultValue }
 
                 if ([string]::IsNullOrWhiteSpace($path) -or [string]::IsNullOrWhiteSpace($name)) { continue }
+                Initialize-WinForgeRegistryHive -Path $path
+
+                if ($name -eq "SettingsPageVisibility") {
+                    $ownTokens = Get-WinForgeHideTokens -RawText ([string]$r.ApplyValue)
+                    $curRaw = if (Test-Path -LiteralPath $path) { (Get-ItemProperty -LiteralPath $path -Name $name -ErrorAction SilentlyContinue).$name } else { "" }
+                    $curList = New-Object System.Collections.Generic.List[string]
+                    foreach ($ct in (Get-WinForgeHideTokens -RawText "$curRaw")) { if (-not $curList.Contains($ct)) { $curList.Add($ct) } }
+                    if ($Action -eq "Apply") {
+                        foreach ($ot in $ownTokens) { if (-not $curList.Contains($ot)) { $curList.Add($ot) } }
+                        Set-WinForgeRegistryValue -Path $path -Name $name -Value ("hide:" + ($curList -join ';')) -Type "String"
+                    } else {
+                        $rem = @($curList | Where-Object { $ownTokens -notcontains $_ })
+                        if ($rem.Count -gt 0) {
+                            Set-WinForgeRegistryValue -Path $path -Name $name -Value ("hide:" + ($rem -join ';')) -Type "String"
+                        } elseif (Test-Path -LiteralPath $path) {
+                            Remove-ItemProperty -LiteralPath $path -Name $name -Force -ErrorAction SilentlyContinue
+                        }
+                    }
+                    continue
+                }
 
                 if ($targetRaw -eq "<delete>") {
                     if (Test-Path -LiteralPath $path) {

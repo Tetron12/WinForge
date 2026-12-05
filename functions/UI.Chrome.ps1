@@ -103,7 +103,10 @@ function Invoke-WinForgeElevate {
     try {
         $psCmd = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
         $locArg = if ($sync.CurrentLocale) { $sync.CurrentLocale } else { "en-US" }
-        $args = @("-ExecutionPolicy", "Bypass", "-NoProfile", "-File", $sync.EntryScriptPath, "-Locale", $locArg)
+        $safeScript = $sync.EntryScriptPath -replace "'", "''"
+        $safeLoc = $locArg -replace "'", "''"
+        $encCmd = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("& '$safeScript' -Locale '$safeLoc'"))
+        $args = @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $encCmd)
         $null = Start-Process -FilePath $psCmd -ArgumentList $args -Verb RunAs -ErrorAction Stop
         if ($sync.Form) { $sync.Form.Close() }
         return $true

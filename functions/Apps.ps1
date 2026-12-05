@@ -33,6 +33,12 @@ function Get-WinForgeInstalledWingetIds {
     return $installed
 }
 
+function Test-WinForgeWingetSuccessCode {
+    <# Checks whether Winget exit code represents success, already-installed (0x8A15002B), or reboot-required (3010). #>
+    param([int]$ExitCode)
+    return ($ExitCode -eq 0 -or $ExitCode -eq -1978335189 -or $ExitCode -eq 3010)
+}
+
 function Invoke-WinForgeWingetInstallById {
     <# Installs a single normalized Winget ID (handling msstore: sources cleanly). Returns Winget exit code. #>
     param(
@@ -82,6 +88,7 @@ function Install-WinForgeApps {
     $okCount = 0
     $skipCount = 0
     $failCount = 0
+    $rebootNeed = $false
     $stepIdx = 0
 
     foreach ($id in $AppIds) {
@@ -106,8 +113,8 @@ function Install-WinForgeApps {
         }
 
         $code = Invoke-WinForgeWingetInstallById -RawId $app.WingetId -DisplayName $app.Name
-        # Winget exit codes: 0 = success, -1978335189 (0x8A15002B) = already installed / no applicable update
-        if ($code -eq 0 -or $code -eq -1978335189) {
+        if (Test-WinForgeWingetSuccessCode -ExitCode $code) {
+            if ($code -eq 3010) { $rebootNeed = $true }
             Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Completed '$($app.Name)'."
             $okCount++
         } else {
@@ -117,7 +124,7 @@ function Install-WinForgeApps {
     }
 
     Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Batch complete: $okCount installed, $skipCount skipped (up-to-date), $failCount failed."
-    return [PSCustomObject]@{ Installed = $okCount; Skipped = $skipCount; Failed = $failCount }
+    return [PSCustomObject]@{ Installed = $okCount; Skipped = $skipCount; Failed = $failCount; RebootRequired = $rebootNeed }
 }
 
 function Invoke-WinForgeUpgradeAll {

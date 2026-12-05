@@ -325,6 +325,14 @@ function Show-WinForgeUI {
     Write-WinForgeLog -Level "OK" -Component "WinForge" -Message $initMsg
     $sync.StatusText.Text = Get-WinForgeText -Key "StatusReady"
 
+    $window.Add_Closing({
+        param($sender, $e)
+        if ($sync.IsApplyingSetup) {
+            $closeMsg = Get-WinForgeText -Key "MsgConfirmCloseBusy"
+            $ans = [System.Windows.MessageBox]::Show($sender, $closeMsg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
+            if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { $e.Cancel = $true }
+        }
+    })
     $window.Add_Closed({ Close-WinForgeRunspacePool })
     $null = $window.ShowDialog()
 }
