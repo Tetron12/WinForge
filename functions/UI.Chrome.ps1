@@ -70,37 +70,76 @@ function Get-WinForgeStatusPalette {
     }
 }
 
-function Refresh-WinForgeTelemetry {
-    $t = Get-WinForgeSystemTelemetry
-    if (-not $t) { return }
-    $sync.LastTelemetry = $t
+function Set-WinForgeAdminHeaderUi {
+    <# Updates header admin badge and elevation button state from an admin boolean without blocking calls. #>
+    param([bool]$IsAdmin)
 
-    $sep = [char]0x00B7
-    $sync.Controls["TelOS"].Text = $t.OSCaption
-    $sync.Controls["TelBuild"].Text = $t.OSBuild
-    $sync.Controls["TelCPU"].Text = $t.CPUName
-    $sync.Controls["TelHost"].Text = "$($t.ComputerName)  $sep  $($t.UptimeText)"
-    $sync.Controls["TelRAM"].Text = "$($t.RAMTotalGB) GB RAM"
-    $sync.Controls["TelDisk"].Text = "$($t.DiskDrive) $($t.DiskFreeGB) / $($t.DiskTotalGB) GB"
-    $sync.Controls["TelWinget"].Text = if ($t.WingetReady) { Get-WinForgeText -Key "TelWingetReady" } else { Get-WinForgeText -Key "TelWingetMissing" }
-    $sync.Controls["TelWinget"].Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($(if ($t.WingetReady) { "#4ADE80" } else { "#FBBF24" }))
-    $sync.Controls["TelPS"].Text = "PS $($t.PSVersion)"
-
+    $bc = [System.Windows.Media.BrushConverter]::new()
     $badge = $sync.Controls["BadgeAdmin"]
     $txtAdmin = $sync.Controls["TxtAdminBadge"]
-    if ($t.IsAdmin) {
-        $txtAdmin.Text = Get-WinForgeText -Key "BadgeAdmin"
-    } else {
-        $txtAdmin.Text = Get-WinForgeText -Key "BadgeStandardUser"
-        $txtAdmin.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#FBBF24")
-        $badge.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#2A2013")
-        $badge.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#784F16")
+    if ($txtAdmin -and $badge) {
+        if ($IsAdmin) {
+            $txtAdmin.Text = Get-WinForgeText -Key "BadgeAdmin"
+            $txtAdmin.Foreground = $bc.ConvertFromString("#4ADE80")
+            $badge.Background = $bc.ConvertFromString("#172A1E")
+            $badge.BorderBrush = $bc.ConvertFromString("#235334")
+        } else {
+            $txtAdmin.Text = Get-WinForgeText -Key "BadgeStandardUser"
+            $txtAdmin.Foreground = $bc.ConvertFromString("#FBBF24")
+            $badge.Background = $bc.ConvertFromString("#2A2013")
+            $badge.BorderBrush = $bc.ConvertFromString("#784F16")
+        }
     }
     $btnElev = $sync.Controls["BtnElevateAdmin"]
     if ($btnElev) {
-        $canElev = (-not $t.IsAdmin) -and $sync.EntryScriptPath -and (Test-Path -LiteralPath $sync.EntryScriptPath)
+        $canElev = (-not $IsAdmin) -and $sync.EntryScriptPath -and (Test-Path -LiteralPath $sync.EntryScriptPath)
         $btnElev.Visibility = if ($canElev) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
     }
+}
+
+function Set-WinForgeTelemetryView {
+    <# Binds a telemetry snapshot to Home diagnostic cards without performing additional probes. #>
+    param([Parameter(Mandatory = $true)]$Telemetry)
+
+    $sync.LastTelemetry = $Telemetry
+    $sep = [char]0x00B7
+    $sync.Controls["TelOS"].Text = $Telemetry.OSCaption
+    $sync.Controls["TelBuild"].Text = $Telemetry.OSBuild
+    $sync.Controls["TelCPU"].Text = $Telemetry.CPUName
+    $sync.Controls["TelHost"].Text = "$($Telemetry.ComputerName)  $sep  $($Telemetry.UptimeText)"
+    $sync.Controls["TelRAM"].Text = "$($Telemetry.RAMTotalGB) GB RAM"
+    $sync.Controls["TelDisk"].Text = "$($Telemetry.DiskDrive) $($Telemetry.DiskFreeGB) / $($Telemetry.DiskTotalGB) GB"
+    $sync.Controls["TelWinget"].Text = if ($Telemetry.WingetReady) { Get-WinForgeText -Key "TelWingetReady" } else { Get-WinForgeText -Key "TelWingetMissing" }
+    $sync.Controls["TelWinget"].Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($(if ($Telemetry.WingetReady) { "#4ADE80" } else { "#FBBF24" }))
+    $sync.Controls["TelPS"].Text = "PS $($Telemetry.PSVersion)"
+
+    Set-WinForgeAdminHeaderUi -IsAdmin ([bool]$Telemetry.IsAdmin)
+}
+
+function Refresh-WinForgeTelemetry {
+    param([switch]$Async)
+
+    if ($Async) {
+        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+            Get-WinForgeSystemTelemetry
+        } -OnComplete {
+            param($t)
+            if (-not $t) { return }
+            Set-WinForgeTelemetryView -Telemetry $t
+            if ((-not $sync.UserOverrodeSelections) -and $sync.SelectedHomeProfile -eq "DeveloperWorkstation" -and (-not $t.HasBattery) -and $sync.TweakItems) {
+                $tw = $sync.TweakItems | Where-Object { $_.Id -eq "WinForge_UltimatePerformance" } | Select-Object -First 1
+                if ($tw -and $tw.StateKey -ne "StatusApplied") {
+                    $tw.IsSelected = $true
+                    Update-WinForgeTweaksView
+                }
+            }
+            if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+        }
+        return
+    }
+
+    $t = Get-WinForgeSystemTelemetry
+    if ($t) { Set-WinForgeTelemetryView -Telemetry $t }
 }
 
 function Invoke-WinForgeElevate {

@@ -146,13 +146,14 @@ function Initialize-WinForgeAppsCatalog {
 }
 
 function Update-WinForgeAppSelectionCount {
-    if (-not $sync.AppItems) { return }
+    if (-not $sync.AppItems -or -not $sync.Controls) { return }
     $count = @($sync.AppItems | Where-Object { $_.IsSelected }).Count
     Update-WinForgeSelectionCounter -ControlName "TxtAppSelectionCount" -Count $count
 }
 
 function Update-WinForgeAppsView {
     if (-not $sync.AppItems) { return }
+    if (-not ($sync.Controls -and $sync.Controls["LstApps"])) { return }
     $st = Get-WinForgeSearchFilterState -TextBoxName "TxtAppSearch" -HintName "HintAppSearch" -ComboName "CmbAppCategory"
     $q = $st.Search
     $ck = $st.CategoryKey
@@ -184,11 +185,18 @@ function Register-WinForgeAppsEvents {
 
     $sync.Controls["LstApps"].AddHandler(
         [System.Windows.Controls.CheckBox]::ClickEvent,
-        [System.Windows.RoutedEventHandler]{ Update-WinForgeAppSelectionCount }
+        [System.Windows.RoutedEventHandler]{
+            $sync.UserTouchedApps = $true
+            Update-WinForgeAppSelectionCount
+        }
     )
-    Register-WinForgeListRowDoubleClick -ListName "LstApps" -OnChanged { Update-WinForgeAppSelectionCount }
+    Register-WinForgeListRowDoubleClick -ListName "LstApps" -OnChanged {
+        $sync.UserTouchedApps = $true
+        Update-WinForgeAppSelectionCount
+    }
 
     $sync.Controls["BtnAppsClear"].Add_Click({
+        $sync.UserTouchedApps = $true
         foreach ($item in $sync.AppItems) { $item.IsSelected = $false }
         Update-WinForgeAppsView
     })

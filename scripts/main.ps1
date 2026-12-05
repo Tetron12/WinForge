@@ -138,9 +138,6 @@ $uiShell.Runspace = $sync.UIRunspace
     }
 })
 
-Write-Host "WinForge Console active. Live winget downloads, registry operations, and errors appear below." -ForegroundColor Cyan
-Write-Host "Log file: $($sync.LogFile)" -ForegroundColor DarkGray
-Write-WinForgeLog -Component "UI" -Message "Starting WinForge UI on dedicated STA runspace."
 $uiHandle = $uiShell.BeginInvoke()
 
 while (-not $uiHandle.AsyncWaitHandle.WaitOne(250)) { }

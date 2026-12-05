@@ -293,5 +293,31 @@ $fxApp = $sync.configs.applications | Where-Object { $_.Id -eq "fxsound" } | Sel
 $fxVis = Get-WinForgeAppVisual -AppId "fxsound" -Category "Multimedia Tools"
 Assert-True ($fxApp -and $fxApp.WingetId -eq "FxSound.FxSound" -and $fxVis.Glyph -and $fxVis.Fg -and ($sync.configs.applications.Id -contains "7zip") -and ($sync.configs.applications.Id -contains "python3")) "FxSound open-source catalog entry, app icons (Get-WinForgeAppVisual), and existing 91 apps intact ($($sync.configs.applications.Count) total)"
 
+# 15. Fast Async Telemetry, Step-Scanning Navigation Guard, Installed Apps Auto-Uncheck & Clean Console
+$sync.AppItems = @(
+    [PSCustomObject]@{ Id = "7zip"; Name = "7-Zip"; StatusKey = "StatusInstalled"; IsSelected = $true },
+    [PSCustomObject]@{ Id = "vlc";  Name = "VLC";   StatusKey = "StatusAvailable"; IsSelected = $false }
+)
+$sync.UserTouchedApps = $false
+Apply-WinForgePresetSelections -ProfileKey "EssentialFresh" -InitialSync
+Assert-True ((-not $sync.AppItems[0].IsSelected) -and $sync.AppItems[1].IsSelected) "Apply-WinForgePresetSelections automatically excludes StatusInstalled apps cleanly"
+$sync.AppItems = $null
+
+$hasSmartApps = (Get-Command Start-WinForgeAutoAppsScan).Parameters.ContainsKey("SmartSelect")
+$hasAsyncTel  = (Get-Command Refresh-WinForgeTelemetry).Parameters.ContainsKey("Async")
+$sync.StepScanning = @{ 1 = $true; 2 = $false; 3 = $false; 4 = $false }
+$sync.CurrentWizardStep = 0
+$sync.StatusText = [PSCustomObject]@{ Text = "" }
+Set-WinForgeWizardStep 1
+$waitMsg = Get-WinForgeText -Key "MsgStepScanningWait"
+$guardOk = (Test-WinForgeStepReady -StepIndex 0) -and (-not (Test-WinForgeStepReady -StepIndex 1)) -and (-not (Test-WinForgeStepReady -StepIndex 5)) -and ($sync.CurrentWizardStep -eq 0) -and ($sync.StatusText.Text -eq $waitMsg)
+$sync.StepScanning = $null
+$sync.StatusText = $null
+Assert-True ($hasSmartApps -and $hasAsyncTel -and $guardOk) "Async telemetry (-Async), SmartSelect apps scan (-SmartSelect), and StepScanning wizard guard work cleanly"
+
+$mainSrc = Get-Content -LiteralPath (Join-Path $root "scripts\main.ps1") -Raw
+$cleanMain = ($mainSrc -notmatch 'WinForge Console active') -and ($mainSrc -notmatch 'Starting WinForge UI on dedicated STA runspace')
+Assert-True $cleanMain "Startup script scripts\main.ps1 omits amateur console banner noise"
+
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

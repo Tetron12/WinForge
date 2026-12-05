@@ -120,10 +120,16 @@ function Show-WinForgeUI {
     }
 
     $sync.UserOverrodeSelections = $false
+    $sync.UserTouchedApps = $false
     $sync.UserTouchedRestartExplorer = $false
     $sync.SelectedHomeProfile = "EssentialFresh"
+    $sync.StepScanning = @{ 1 = $true; 2 = $true; 3 = $true; 4 = $true }
     Build-WinForgeHomeProfiles
     Set-WinForgeWizardStep 0
+
+    if ($sync.Controls["TelHost"]) { $sync.Controls["TelHost"].Text = $env:COMPUTERNAME }
+    if ($sync.Controls["TelPS"]) { $sync.Controls["TelPS"].Text = "PS $($PSVersionTable.PSVersion.Major).$($PSVersionTable.PSVersion.Minor)" }
+    Set-WinForgeAdminHeaderUi -IsAdmin (Test-WinForgeAdmin)
 
     $sync.Controls["HomeProfileItems"].AddHandler(
         [System.Windows.Controls.Primitives.ButtonBase]::ClickEvent,
@@ -135,11 +141,19 @@ function Show-WinForgeUI {
     )
 
     $sync.Controls["BtnHomeStartWizard"].Add_Click({
+        if (-not (Test-WinForgeStepReady -StepIndex 1)) {
+            if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
+            return
+        }
         $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
         Apply-WinForgePresetSelections -ProfileKey $prof
         Set-WinForgeWizardStep 1
     })
     $sync.Controls["BtnHomeQuickApply"].Add_Click({
+        if (-not (Test-WinForgeStepReady -StepIndex 5)) {
+            if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
+            return
+        }
         $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
         if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
             Apply-WinForgePresetSelections -ProfileKey $prof
@@ -207,12 +221,6 @@ function Show-WinForgeUI {
         })
     }
 
-    Initialize-WinForgeCatalogModels
-    Refresh-WinForgeTelemetry
-    Select-WinForgeHomeProfile -ProfileKey "EssentialFresh" -InitialSync
-
-    Register-WinForgeAppsEvents
-
     $sync.Controls["BtnGpuScanOnline"].Add_Click({ Refresh-WinForgeGpuCards -CheckWindowsUpdate })
     $sync.Controls["LstGpus"].AddHandler(
         [System.Windows.Controls.Primitives.ButtonBase]::ClickEvent,
@@ -249,8 +257,6 @@ function Show-WinForgeUI {
     })
     $sync.Controls["BtnDebloatScan"].Add_Click({ Start-WinForgeAutoDebloatScan })
 
-    $sync.Controls["CmbTweakCategory"].ItemsSource = $sync.TweakCatItems
-    $sync.Controls["CmbTweakCategory"].SelectedIndex = 0
     $sync.Controls["TxtTweakSearch"].Add_TextChanged({ Update-WinForgeTweaksView })
     $sync.Controls["CmbTweakCategory"].Add_SelectionChanged({ Update-WinForgeTweaksView })
     $sync.Controls["LstTweaks"].AddHandler(
@@ -300,8 +306,8 @@ function Show-WinForgeUI {
         $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
             Repair-WinForgeWinget
         } -OnComplete {
-            Refresh-WinForgeTelemetry
-            Start-WinForgeAutoAppsScan
+            Refresh-WinForgeTelemetry -Async
+            Start-WinForgeAutoAppsScan -SmartSelect
         }
     })
 
@@ -325,6 +331,9 @@ function Show-WinForgeUI {
         }
         foreach ($d in $done) { $sync.ActiveJobs.Remove($d) }
         if ($sync.ActiveJobs.Count -eq 0) {
+            if ($sync.StepScanning) {
+                foreach ($k in @($sync.StepScanning.Keys)) { $sync.StepScanning[$k] = $false }
+            }
             if ($sync.IsApplyingSetup) { Set-WinForgeApplyButtonsEnabled -Enabled $true }
             Set-WinForgeBusyState -IsBusy $false -Label (Get-WinForgeText -Key "StatusReady")
         }
@@ -333,13 +342,31 @@ function Show-WinForgeUI {
     $sync.JobTimer = $timer
 
     $null = Set-WinForgeLocale -LocaleCode $detected
-    Refresh-WinForgeGpuCards
-    Start-WinForgeAutoTweaksScan -SmartSelect
-    Start-WinForgeAutoDebloatScan -SmartSelect
-    Start-WinForgeAutoAppsScan
-    $initMsg = Get-WinForgeText -Key "MsgInitialized" -FormatArgs @($detected, [System.Globalization.CultureInfo]::CurrentUICulture.Name)
-    Write-WinForgeLog -Level "OK" -Component "WinForge" -Message $initMsg
     $sync.StatusText.Text = Get-WinForgeText -Key "StatusReady"
+
+    $sync.ContentRenderedDone = $false
+    $window.Add_ContentRendered({
+        if ($sync.ContentRenderedDone) { return }
+        $sync.ContentRenderedDone = $true
+
+        Initialize-WinForgeCatalogModels
+        Register-WinForgeAppsEvents
+        if ($sync.Controls["CmbTweakCategory"] -and $sync.TweakCatItems) {
+            $sync.Controls["CmbTweakCategory"].ItemsSource = $sync.TweakCatItems
+            $sync.Controls["CmbTweakCategory"].SelectedIndex = 0
+        }
+        Build-WinForgeLocalizedRuntimes
+        Select-WinForgeHomeProfile -ProfileKey $sync.SelectedHomeProfile -InitialSync
+
+        Refresh-WinForgeTelemetry -Async
+        Refresh-WinForgeGpuCards
+        Start-WinForgeAutoTweaksScan -SmartSelect
+        Start-WinForgeAutoDebloatScan -SmartSelect
+        Start-WinForgeAutoAppsScan -SmartSelect
+
+        $initMsg = Get-WinForgeText -Key "MsgInitialized" -FormatArgs @($sync.CurrentLocale, [System.Globalization.CultureInfo]::CurrentUICulture.Name)
+        Write-WinForgeLog -Level "OK" -Component "WinForge" -Message $initMsg
+    })
 
     Register-WinForgeListRowDoubleClick -ListName "LstDebloat" -OnChanged { Update-WinForgeDebloatSelectionCount }
     Register-WinForgeListRowDoubleClick -ListName "LstTweaks" -OnChanged {

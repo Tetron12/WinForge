@@ -153,7 +153,7 @@ if (-not (Test-Path -LiteralPath $logDir)) {
 $sync.LogFile = Join-Path $logDir "winforge.log"
 
 try {
-    $Host.UI.RawUI.WindowTitle = "WinForge Console"
+    $Host.UI.RawUI.WindowTitle = "WinForge"
     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 } catch { }
 
@@ -1807,13 +1807,14 @@ function Initialize-WinForgeAppsCatalog {
 }
 
 function Update-WinForgeAppSelectionCount {
-    if (-not $sync.AppItems) { return }
+    if (-not $sync.AppItems -or -not $sync.Controls) { return }
     $count = @($sync.AppItems | Where-Object { $_.IsSelected }).Count
     Update-WinForgeSelectionCounter -ControlName "TxtAppSelectionCount" -Count $count
 }
 
 function Update-WinForgeAppsView {
     if (-not $sync.AppItems) { return }
+    if (-not ($sync.Controls -and $sync.Controls["LstApps"])) { return }
     $st = Get-WinForgeSearchFilterState -TextBoxName "TxtAppSearch" -HintName "HintAppSearch" -ComboName "CmbAppCategory"
     $q = $st.Search
     $ck = $st.CategoryKey
@@ -1845,11 +1846,18 @@ function Register-WinForgeAppsEvents {
 
     $sync.Controls["LstApps"].AddHandler(
         [System.Windows.Controls.CheckBox]::ClickEvent,
-        [System.Windows.RoutedEventHandler]{ Update-WinForgeAppSelectionCount }
+        [System.Windows.RoutedEventHandler]{
+            $sync.UserTouchedApps = $true
+            Update-WinForgeAppSelectionCount
+        }
     )
-    Register-WinForgeListRowDoubleClick -ListName "LstApps" -OnChanged { Update-WinForgeAppSelectionCount }
+    Register-WinForgeListRowDoubleClick -ListName "LstApps" -OnChanged {
+        $sync.UserTouchedApps = $true
+        Update-WinForgeAppSelectionCount
+    }
 
     $sync.Controls["BtnAppsClear"].Add_Click({
+        $sync.UserTouchedApps = $true
         foreach ($item in $sync.AppItems) { $item.IsSelected = $false }
         Update-WinForgeAppsView
     })
@@ -1934,37 +1942,76 @@ function Get-WinForgeStatusPalette {
     }
 }
 
-function Refresh-WinForgeTelemetry {
-    $t = Get-WinForgeSystemTelemetry
-    if (-not $t) { return }
-    $sync.LastTelemetry = $t
+function Set-WinForgeAdminHeaderUi {
+    <# Updates header admin badge and elevation button state from an admin boolean without blocking calls. #>
+    param([bool]$IsAdmin)
 
-    $sep = [char]0x00B7
-    $sync.Controls["TelOS"].Text = $t.OSCaption
-    $sync.Controls["TelBuild"].Text = $t.OSBuild
-    $sync.Controls["TelCPU"].Text = $t.CPUName
-    $sync.Controls["TelHost"].Text = "$($t.ComputerName)  $sep  $($t.UptimeText)"
-    $sync.Controls["TelRAM"].Text = "$($t.RAMTotalGB) GB RAM"
-    $sync.Controls["TelDisk"].Text = "$($t.DiskDrive) $($t.DiskFreeGB) / $($t.DiskTotalGB) GB"
-    $sync.Controls["TelWinget"].Text = if ($t.WingetReady) { Get-WinForgeText -Key "TelWingetReady" } else { Get-WinForgeText -Key "TelWingetMissing" }
-    $sync.Controls["TelWinget"].Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($(if ($t.WingetReady) { "#4ADE80" } else { "#FBBF24" }))
-    $sync.Controls["TelPS"].Text = "PS $($t.PSVersion)"
-
+    $bc = [System.Windows.Media.BrushConverter]::new()
     $badge = $sync.Controls["BadgeAdmin"]
     $txtAdmin = $sync.Controls["TxtAdminBadge"]
-    if ($t.IsAdmin) {
-        $txtAdmin.Text = Get-WinForgeText -Key "BadgeAdmin"
-    } else {
-        $txtAdmin.Text = Get-WinForgeText -Key "BadgeStandardUser"
-        $txtAdmin.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#FBBF24")
-        $badge.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#2A2013")
-        $badge.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#784F16")
+    if ($txtAdmin -and $badge) {
+        if ($IsAdmin) {
+            $txtAdmin.Text = Get-WinForgeText -Key "BadgeAdmin"
+            $txtAdmin.Foreground = $bc.ConvertFromString("#4ADE80")
+            $badge.Background = $bc.ConvertFromString("#172A1E")
+            $badge.BorderBrush = $bc.ConvertFromString("#235334")
+        } else {
+            $txtAdmin.Text = Get-WinForgeText -Key "BadgeStandardUser"
+            $txtAdmin.Foreground = $bc.ConvertFromString("#FBBF24")
+            $badge.Background = $bc.ConvertFromString("#2A2013")
+            $badge.BorderBrush = $bc.ConvertFromString("#784F16")
+        }
     }
     $btnElev = $sync.Controls["BtnElevateAdmin"]
     if ($btnElev) {
-        $canElev = (-not $t.IsAdmin) -and $sync.EntryScriptPath -and (Test-Path -LiteralPath $sync.EntryScriptPath)
+        $canElev = (-not $IsAdmin) -and $sync.EntryScriptPath -and (Test-Path -LiteralPath $sync.EntryScriptPath)
         $btnElev.Visibility = if ($canElev) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
     }
+}
+
+function Set-WinForgeTelemetryView {
+    <# Binds a telemetry snapshot to Home diagnostic cards without performing additional probes. #>
+    param([Parameter(Mandatory = $true)]$Telemetry)
+
+    $sync.LastTelemetry = $Telemetry
+    $sep = [char]0x00B7
+    $sync.Controls["TelOS"].Text = $Telemetry.OSCaption
+    $sync.Controls["TelBuild"].Text = $Telemetry.OSBuild
+    $sync.Controls["TelCPU"].Text = $Telemetry.CPUName
+    $sync.Controls["TelHost"].Text = "$($Telemetry.ComputerName)  $sep  $($Telemetry.UptimeText)"
+    $sync.Controls["TelRAM"].Text = "$($Telemetry.RAMTotalGB) GB RAM"
+    $sync.Controls["TelDisk"].Text = "$($Telemetry.DiskDrive) $($Telemetry.DiskFreeGB) / $($Telemetry.DiskTotalGB) GB"
+    $sync.Controls["TelWinget"].Text = if ($Telemetry.WingetReady) { Get-WinForgeText -Key "TelWingetReady" } else { Get-WinForgeText -Key "TelWingetMissing" }
+    $sync.Controls["TelWinget"].Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($(if ($Telemetry.WingetReady) { "#4ADE80" } else { "#FBBF24" }))
+    $sync.Controls["TelPS"].Text = "PS $($Telemetry.PSVersion)"
+
+    Set-WinForgeAdminHeaderUi -IsAdmin ([bool]$Telemetry.IsAdmin)
+}
+
+function Refresh-WinForgeTelemetry {
+    param([switch]$Async)
+
+    if ($Async) {
+        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+            Get-WinForgeSystemTelemetry
+        } -OnComplete {
+            param($t)
+            if (-not $t) { return }
+            Set-WinForgeTelemetryView -Telemetry $t
+            if ((-not $sync.UserOverrodeSelections) -and $sync.SelectedHomeProfile -eq "DeveloperWorkstation" -and (-not $t.HasBattery) -and $sync.TweakItems) {
+                $tw = $sync.TweakItems | Where-Object { $_.Id -eq "WinForge_UltimatePerformance" } | Select-Object -First 1
+                if ($tw -and $tw.StateKey -ne "StatusApplied") {
+                    $tw.IsSelected = $true
+                    Update-WinForgeTweaksView
+                }
+            }
+            if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+        }
+        return
+    }
+
+    $t = Get-WinForgeSystemTelemetry
+    if ($t) { Set-WinForgeTelemetryView -Telemetry $t }
 }
 
 function Invoke-WinForgeElevate {
@@ -2112,10 +2159,16 @@ function Show-WinForgeUI {
     }
 
     $sync.UserOverrodeSelections = $false
+    $sync.UserTouchedApps = $false
     $sync.UserTouchedRestartExplorer = $false
     $sync.SelectedHomeProfile = "EssentialFresh"
+    $sync.StepScanning = @{ 1 = $true; 2 = $true; 3 = $true; 4 = $true }
     Build-WinForgeHomeProfiles
     Set-WinForgeWizardStep 0
+
+    if ($sync.Controls["TelHost"]) { $sync.Controls["TelHost"].Text = $env:COMPUTERNAME }
+    if ($sync.Controls["TelPS"]) { $sync.Controls["TelPS"].Text = "PS $($PSVersionTable.PSVersion.Major).$($PSVersionTable.PSVersion.Minor)" }
+    Set-WinForgeAdminHeaderUi -IsAdmin (Test-WinForgeAdmin)
 
     $sync.Controls["HomeProfileItems"].AddHandler(
         [System.Windows.Controls.Primitives.ButtonBase]::ClickEvent,
@@ -2127,11 +2180,19 @@ function Show-WinForgeUI {
     )
 
     $sync.Controls["BtnHomeStartWizard"].Add_Click({
+        if (-not (Test-WinForgeStepReady -StepIndex 1)) {
+            if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
+            return
+        }
         $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
         Apply-WinForgePresetSelections -ProfileKey $prof
         Set-WinForgeWizardStep 1
     })
     $sync.Controls["BtnHomeQuickApply"].Add_Click({
+        if (-not (Test-WinForgeStepReady -StepIndex 5)) {
+            if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
+            return
+        }
         $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
         if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
             Apply-WinForgePresetSelections -ProfileKey $prof
@@ -2199,12 +2260,6 @@ function Show-WinForgeUI {
         })
     }
 
-    Initialize-WinForgeCatalogModels
-    Refresh-WinForgeTelemetry
-    Select-WinForgeHomeProfile -ProfileKey "EssentialFresh" -InitialSync
-
-    Register-WinForgeAppsEvents
-
     $sync.Controls["BtnGpuScanOnline"].Add_Click({ Refresh-WinForgeGpuCards -CheckWindowsUpdate })
     $sync.Controls["LstGpus"].AddHandler(
         [System.Windows.Controls.Primitives.ButtonBase]::ClickEvent,
@@ -2241,8 +2296,6 @@ function Show-WinForgeUI {
     })
     $sync.Controls["BtnDebloatScan"].Add_Click({ Start-WinForgeAutoDebloatScan })
 
-    $sync.Controls["CmbTweakCategory"].ItemsSource = $sync.TweakCatItems
-    $sync.Controls["CmbTweakCategory"].SelectedIndex = 0
     $sync.Controls["TxtTweakSearch"].Add_TextChanged({ Update-WinForgeTweaksView })
     $sync.Controls["CmbTweakCategory"].Add_SelectionChanged({ Update-WinForgeTweaksView })
     $sync.Controls["LstTweaks"].AddHandler(
@@ -2292,8 +2345,8 @@ function Show-WinForgeUI {
         $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
             Repair-WinForgeWinget
         } -OnComplete {
-            Refresh-WinForgeTelemetry
-            Start-WinForgeAutoAppsScan
+            Refresh-WinForgeTelemetry -Async
+            Start-WinForgeAutoAppsScan -SmartSelect
         }
     })
 
@@ -2317,6 +2370,9 @@ function Show-WinForgeUI {
         }
         foreach ($d in $done) { $sync.ActiveJobs.Remove($d) }
         if ($sync.ActiveJobs.Count -eq 0) {
+            if ($sync.StepScanning) {
+                foreach ($k in @($sync.StepScanning.Keys)) { $sync.StepScanning[$k] = $false }
+            }
             if ($sync.IsApplyingSetup) { Set-WinForgeApplyButtonsEnabled -Enabled $true }
             Set-WinForgeBusyState -IsBusy $false -Label (Get-WinForgeText -Key "StatusReady")
         }
@@ -2325,13 +2381,31 @@ function Show-WinForgeUI {
     $sync.JobTimer = $timer
 
     $null = Set-WinForgeLocale -LocaleCode $detected
-    Refresh-WinForgeGpuCards
-    Start-WinForgeAutoTweaksScan -SmartSelect
-    Start-WinForgeAutoDebloatScan -SmartSelect
-    Start-WinForgeAutoAppsScan
-    $initMsg = Get-WinForgeText -Key "MsgInitialized" -FormatArgs @($detected, [System.Globalization.CultureInfo]::CurrentUICulture.Name)
-    Write-WinForgeLog -Level "OK" -Component "WinForge" -Message $initMsg
     $sync.StatusText.Text = Get-WinForgeText -Key "StatusReady"
+
+    $sync.ContentRenderedDone = $false
+    $window.Add_ContentRendered({
+        if ($sync.ContentRenderedDone) { return }
+        $sync.ContentRenderedDone = $true
+
+        Initialize-WinForgeCatalogModels
+        Register-WinForgeAppsEvents
+        if ($sync.Controls["CmbTweakCategory"] -and $sync.TweakCatItems) {
+            $sync.Controls["CmbTweakCategory"].ItemsSource = $sync.TweakCatItems
+            $sync.Controls["CmbTweakCategory"].SelectedIndex = 0
+        }
+        Build-WinForgeLocalizedRuntimes
+        Select-WinForgeHomeProfile -ProfileKey $sync.SelectedHomeProfile -InitialSync
+
+        Refresh-WinForgeTelemetry -Async
+        Refresh-WinForgeGpuCards
+        Start-WinForgeAutoTweaksScan -SmartSelect
+        Start-WinForgeAutoDebloatScan -SmartSelect
+        Start-WinForgeAutoAppsScan -SmartSelect
+
+        $initMsg = Get-WinForgeText -Key "MsgInitialized" -FormatArgs @($sync.CurrentLocale, [System.Globalization.CultureInfo]::CurrentUICulture.Name)
+        Write-WinForgeLog -Level "OK" -Component "WinForge" -Message $initMsg
+    })
 
     Register-WinForgeListRowDoubleClick -ListName "LstDebloat" -OnChanged { Update-WinForgeDebloatSelectionCount }
     Register-WinForgeListRowDoubleClick -ListName "LstTweaks" -OnChanged {
@@ -2506,8 +2580,19 @@ function Update-WinForgeTweaksView {
     Update-WinForgeTweakSelectionCount
 }
 
+function Set-WinForgeStepScanning {
+    <# Tracks active background scans per wizard step (1..4) to prevent entering scanning steps early. #>
+    param([int]$StepIndex, [bool]$IsScanning)
+    if (-not $sync.StepScanning) { $sync.StepScanning = @{} }
+    $sync.StepScanning[$StepIndex] = $IsScanning
+}
+
 function Start-WinForgeAutoAppsScan {
-    $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+    param([switch]$SmartSelect)
+    Set-WinForgeStepScanning -StepIndex 1 -IsScanning $true
+    $doSmart = [bool]$SmartSelect
+    $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ DoSmart = $doSmart } -ScriptBlock {
+        param([bool]$DoSmart)
         $wSet = Get-WinForgeInstalledWingetIds
         $extra = @{}
         try {
@@ -2532,11 +2617,13 @@ function Start-WinForgeAutoAppsScan {
                 if ($dnDirs | Where-Object { $_.Name -match '^9\.' }) { $extra["dotnet9"] = $true }
             }
         } catch { }
-        return @{ WingetSet = $wSet; ExtraInstalled = $extra }
+        return @{ WingetSet = $wSet; ExtraInstalled = $extra; Smart = $DoSmart }
     } -OnComplete {
         param($res)
+        Set-WinForgeStepScanning -StepIndex 1 -IsScanning $false
         $installedSet = $res.WingetSet
         $extraMap = if ($res.ExtraInstalled) { $res.ExtraInstalled } else { @{} }
+        $doS = [bool]$res.Smart
         $pOk = Get-WinForgeStatusPalette "positive"
         $pNeu = Get-WinForgeStatusPalette "neutral"
         $pWarn = Get-WinForgeStatusPalette "warn"
@@ -2548,6 +2635,7 @@ function Start-WinForgeAutoAppsScan {
                 $item.StatusKey = "StatusInstalled"
                 $item.StatusLabel = Get-WinForgeText -Key "StatusInstalled"
                 $item.StatusBg = $pOk.Bg; $item.StatusDot = $pOk.Dot; $item.StatusFg = $pOk.Fg
+                if ($doS -and (-not $sync.UserTouchedApps)) { $item.IsSelected = $false }
             } else {
                 $item.StatusKey = "StatusAvailable"
                 $item.StatusLabel = Get-WinForgeText -Key "StatusAvailable"
@@ -2579,12 +2667,14 @@ function Start-WinForgeAutoAppsScan {
 
 function Start-WinForgeAutoDebloatScan {
     param([switch]$SmartSelect)
+    Set-WinForgeStepScanning -StepIndex 3 -IsScanning $true
     $doSmart = [bool]$SmartSelect
     $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ DoSmart = $doSmart } -ScriptBlock {
         param([bool]$DoSmart)
         return @{ Set = (Get-WinForgeInstalledAppxSet); HasOneDrive = (Test-WinForgeOneDrivePresent); Smart = $DoSmart }
     } -OnComplete {
         param($res)
+        Set-WinForgeStepScanning -StepIndex 3 -IsScanning $false
         $set = $res.Set
         $sync.InstalledAppxSet = $set
         $sync.OneDrivePresent = [bool]$res.HasOneDrive
@@ -2621,6 +2711,7 @@ function Start-WinForgeAutoDebloatScan {
 
 function Start-WinForgeAutoTweaksScan {
     param([switch]$SmartSelect)
+    Set-WinForgeStepScanning -StepIndex 4 -IsScanning $true
     $doSmart = [bool]$SmartSelect
     $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ DoSmart = $doSmart } -ScriptBlock {
         param([bool]$DoSmart)
@@ -2629,6 +2720,7 @@ function Start-WinForgeAutoTweaksScan {
         return @{ Map = $map; Smart = $DoSmart }
     } -OnComplete {
         param($res)
+        Set-WinForgeStepScanning -StepIndex 4 -IsScanning $false
         $stateMap = $res.Map
         $doS = $res.Smart
         $pOk = Get-WinForgeStatusPalette "positive"
@@ -2663,12 +2755,14 @@ function Start-WinForgeAutoTweaksScan {
 function Refresh-WinForgeGpuCards {
     param([switch]$CheckWindowsUpdate)
 
+    Set-WinForgeStepScanning -StepIndex 2 -IsScanning $true
     $jobName = Get-WinForgeText -Key "StatusWorking"
     $null = Start-WinForgeJob -JobName $jobName -Parameters @{ DoWU = [bool]$CheckWindowsUpdate } -ScriptBlock {
         param([bool]$DoWU)
         Get-WinForgeGpuDiagnostics -CheckWindowsUpdate:$DoWU
     } -OnComplete {
         param($gpus)
+        Set-WinForgeStepScanning -StepIndex 2 -IsScanning $false
         $sync.LastGpuList = @($gpus)
         Build-WinForgeLocalizedGpuCards
     }
@@ -2677,10 +2771,30 @@ function Refresh-WinForgeGpuCards {
 # === Module: UI.Wizard.ps1 ===
 # WinForge UI Wizard & Orchestration - Step Navigation, Home Profiles, Localization Sync, Review & Apply
 
+function Test-WinForgeStepReady {
+    <# Returns whether a wizard step's background scan has finished (Home is always ready; Step 5 waits for Steps 1..4). #>
+    param([int]$StepIndex)
+
+    if (-not $sync.StepScanning -or $StepIndex -le 0) { return $true }
+    if ($StepIndex -ge 5) {
+        foreach ($k in @(1, 2, 3, 4)) {
+            if ($sync.StepScanning[$k]) { return $false }
+        }
+        return $true
+    }
+    return (-not [bool]$sync.StepScanning[$StepIndex])
+}
+
 function Set-WinForgeWizardStep {
     param([int]$StepIndex)
 
     $clamped = [Math]::Max(0, [Math]::Min(5, $StepIndex))
+    if (-not (Test-WinForgeStepReady -StepIndex $clamped)) {
+        if ($sync.StatusText) {
+            $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait"
+        }
+        return
+    }
     $sync.CurrentWizardStep = $clamped
 
     if ($sync.Controls["MainTabs"]) {
@@ -2740,8 +2854,10 @@ function Apply-WinForgePresetSelections {
     if (-not $preset) { return }
     if (-not $InitialSync) { $sync.UserOverrodeSelections = $true }
 
-    if ($sync.AppItems) {
-        foreach ($a in $sync.AppItems) { $a.IsSelected = ($preset.Apps -contains $a.Id) }
+    if ($sync.AppItems -and (-not ($InitialSync -and $sync.UserTouchedApps))) {
+        foreach ($a in $sync.AppItems) {
+            $a.IsSelected = (($preset.Apps -contains $a.Id) -and ($a.StatusKey -ne "StatusInstalled"))
+        }
         Update-WinForgeAppsView
     }
     if ($sync.TweakItems) {
@@ -3295,7 +3411,8 @@ function Invoke-WinForgeQueuedSetup {
                 if ($sync.Controls["BtnToggleLogs"]) { $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key "BtnHideLogs" }
             }
         }
-        Start-WinForgeAutoAppsScan
+        $sync.UserTouchedApps = $false
+        Start-WinForgeAutoAppsScan -SmartSelect
         Start-WinForgeAutoDebloatScan
         Start-WinForgeAutoTweaksScan
     }
@@ -5574,7 +5691,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Background scan for this step is still running. Please wait a moment."
   },
   "tr-TR": {
     "_meta": {
@@ -5730,7 +5848,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "İptal Et",
     "MsgLogsCopied": "Kayıtlar panoya kopyalandı.",
     "ReviewCancelledNote": "İşlem kullanıcı isteğiyle yarıda durduruldu.",
-    "ChkAppsSelectedOnly": "Yalnızca seçililer"
+    "ChkAppsSelectedOnly": "Yalnızca seçililer",
+    "MsgStepScanningWait": "Bu aşama için arka plan taraması hâlâ devam ediyor. Lütfen bekleyin."
   },
   "de-DE": {
     "_meta": {
@@ -5886,7 +6005,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Abbrechen",
     "MsgLogsCopied": "Protokolle in die Zwischenablage kopiert.",
     "ReviewCancelledNote": "Vorgang durch Benutzerabbruch vorzeitig beendet.",
-    "ChkAppsSelectedOnly": "Nur ausgewählte"
+    "ChkAppsSelectedOnly": "Nur ausgewählte",
+    "MsgStepScanningWait": "Der Hintergrundscan für diesen Schritt läuft noch. Bitte warten Sie einen Moment."
   },
   "fr-FR": {
     "_meta": {
@@ -6042,7 +6162,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Annuler",
     "MsgLogsCopied": "Journaux copiés dans le presse-papiers.",
     "ReviewCancelledNote": "Opération interrompue à la demande de l'utilisateur.",
-    "ChkAppsSelectedOnly": "Sélectionnés uniquement"
+    "ChkAppsSelectedOnly": "Sélectionnés uniquement",
+    "MsgStepScanningWait": "L’analyse en arrière-plan de cette étape est toujours en cours. Veuillez patienter."
   },
   "es-ES": {
     "_meta": {
@@ -6198,7 +6319,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancelar",
     "MsgLogsCopied": "Registros copiados al portapapeles.",
     "ReviewCancelledNote": "Operación detenida antes de finalizar por cancelación del usuario.",
-    "ChkAppsSelectedOnly": "Solo seleccionados"
+    "ChkAppsSelectedOnly": "Solo seleccionados",
+    "MsgStepScanningWait": "El análisis en segundo plano de este paso sigue en curso. Espere un momento."
   },
   "it-IT": {
     "_meta": {
@@ -6354,7 +6476,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Annulla",
     "MsgLogsCopied": "Log copiati negli appunti.",
     "ReviewCancelledNote": "Operazione interrotta anticipatamente dall'utente.",
-    "ChkAppsSelectedOnly": "Solo selezionati"
+    "ChkAppsSelectedOnly": "Solo selezionati",
+    "MsgStepScanningWait": "La scansione in background per questo passaggio è ancora in corso. Attendi un momento."
   },
   "pt-BR": {
     "_meta": {
@@ -6510,7 +6633,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancelar",
     "MsgLogsCopied": "Logs copiados para a área de transferência.",
     "ReviewCancelledNote": "Operação interrompida pelo usuário.",
-    "ChkAppsSelectedOnly": "Somente selecionados"
+    "ChkAppsSelectedOnly": "Somente selecionados",
+    "MsgStepScanningWait": "A verificação em segundo plano desta etapa ainda está em andamento. Aguarde um momento."
   },
   "pt-PT": {
     "_meta": {
@@ -6666,7 +6790,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancelar",
     "MsgLogsCopied": "Registos copiados para a área de transferência.",
     "ReviewCancelledNote": "Operação interrompida pelo utilizador.",
-    "ChkAppsSelectedOnly": "Apenas selecionados"
+    "ChkAppsSelectedOnly": "Apenas selecionados",
+    "MsgStepScanningWait": "A verificação em segundo plano deste passo ainda está em curso. Aguarde um momento."
   },
   "ru-RU": {
     "_meta": {
@@ -6822,7 +6947,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Отмена",
     "MsgLogsCopied": "Журнал скопирован в буфер обмена.",
     "ReviewCancelledNote": "Операция остановлена пользователем.",
-    "ChkAppsSelectedOnly": "Только выбранные"
+    "ChkAppsSelectedOnly": "Только выбранные",
+    "MsgStepScanningWait": "Фоновая проверка для этого шага ещё выполняется. Подождите немного."
   },
   "uk-UA": {
     "_meta": {
@@ -6978,7 +7104,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Скасувати",
     "MsgLogsCopied": "Журнал скопійовано до буфера обміну.",
     "ReviewCancelledNote": "Операцію зупинено користувачем.",
-    "ChkAppsSelectedOnly": "Лише вибрані"
+    "ChkAppsSelectedOnly": "Лише вибрані",
+    "MsgStepScanningWait": "Фонова перевірка для цього кроку ще триває. Будь ласка, зачекайте."
   },
   "pl-PL": {
     "_meta": {
@@ -7134,7 +7261,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Anuluj",
     "MsgLogsCopied": "Dzienniki skopiowane do schowka.",
     "ReviewCancelledNote": "Operacja przerwana przez użytkownika.",
-    "ChkAppsSelectedOnly": "Tylko wybrane"
+    "ChkAppsSelectedOnly": "Tylko wybrane",
+    "MsgStepScanningWait": "Skanowanie w tle dla tego kroku nadal trwa. Proszę chwilę poczekać."
   },
   "nl-NL": {
     "_meta": {
@@ -7290,7 +7418,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Annuleren",
     "MsgLogsCopied": "Logboeken naar klembord gekopieerd.",
     "ReviewCancelledNote": "Bewerking voortijdig gestopt door gebruiker.",
-    "ChkAppsSelectedOnly": "Alleen geselecteerde"
+    "ChkAppsSelectedOnly": "Alleen geselecteerde",
+    "MsgStepScanningWait": "De achtergrondscan voor deze stap loopt nog. Even geduld."
   },
   "ja-JP": {
     "_meta": {
@@ -7446,7 +7575,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "中止",
     "MsgLogsCopied": "ログをクリップボードにコピーしました。",
     "ReviewCancelledNote": "ユーザーのキャンセルにより処理が中断されました。",
-    "ChkAppsSelectedOnly": "選択済みのみ"
+    "ChkAppsSelectedOnly": "選択済みのみ",
+    "MsgStepScanningWait": "このステップのバックグラウンドスキャンを実行中です。しばらくお待ちください。"
   },
   "ko-KR": {
     "_meta": {
@@ -7602,7 +7732,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "취소",
     "MsgLogsCopied": "로그가 클립보드에 복사되었습니다.",
     "ReviewCancelledNote": "사용자 요청으로 작업이 중지되었습니다.",
-    "ChkAppsSelectedOnly": "선택 항목만"
+    "ChkAppsSelectedOnly": "선택 항목만",
+    "MsgStepScanningWait": "이 단계의 백그라운드 검사가 아직 진행 중입니다. 잠시만 기다려 주세요."
   },
   "zh-CN": {
     "_meta": {
@@ -7758,7 +7889,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "取消",
     "MsgLogsCopied": "日志已复制到剪贴板。",
     "ReviewCancelledNote": "操作已被用户提前取消。",
-    "ChkAppsSelectedOnly": "仅显示已选"
+    "ChkAppsSelectedOnly": "仅显示已选",
+    "MsgStepScanningWait": "此步骤的后台扫描仍在进行中，请稍候。"
   },
   "zh-TW": {
     "_meta": {
@@ -7914,7 +8046,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "取消",
     "MsgLogsCopied": "記錄已複製到剪貼簿。",
     "ReviewCancelledNote": "操作已被使用者提前取消。",
-    "ChkAppsSelectedOnly": "僅顯示已選"
+    "ChkAppsSelectedOnly": "僅顯示已選",
+    "MsgStepScanningWait": "此步驟的背景掃描仍在進行中，請稍候。"
   },
   "ar-SA": {
     "_meta": {
@@ -8070,7 +8203,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "إلغاء",
     "MsgLogsCopied": "تم نسخ السجل إلى الحافظة.",
     "ReviewCancelledNote": "تم إيقاف العملية مبكرًا بناءً على طلب المستخدم.",
-    "ChkAppsSelectedOnly": "المحددة فقط"
+    "ChkAppsSelectedOnly": "المحددة فقط",
+    "MsgStepScanningWait": "لا يزال الفحص في الخلفية لهذه الخطوة قيد التشغيل. يُرجى الانتظار لحظة."
   },
   "hi-IN": {
     "_meta": {
@@ -8226,7 +8360,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "इस चरण के लिए बैकग्राउंड स्कैन अभी चल रहा है। कृपया प्रतीक्षा करें।"
   },
   "id-ID": {
     "_meta": {
@@ -8382,7 +8517,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Pemindaian latar belakang untuk langkah ini masih berjalan. Harap tunggu sebentar."
   },
   "vi-VN": {
     "_meta": {
@@ -8538,7 +8674,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Quá trình quét nền cho bước này vẫn đang chạy. Vui lòng đợi một chút."
   },
   "th-TH": {
     "_meta": {
@@ -8694,7 +8831,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "การสแกนพื้นหลังสำหรับขั้นตอนนี้ยังคงทำงานอยู่ กรุณารอสักครู่"
   },
   "sv-SE": {
     "_meta": {
@@ -8850,7 +8988,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Bakgrundsskanningen för det här steget pågår fortfarande. Vänta ett ögonblick."
   },
   "nb-NO": {
     "_meta": {
@@ -9006,7 +9145,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Bakgrunnsskanningen for dette trinnet kjører fortsatt. Vent et øyeblikk."
   },
   "da-DK": {
     "_meta": {
@@ -9162,7 +9302,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Baggrundsscanningen for dette trin kører stadig. Vent et øjeblik."
   },
   "fi-FI": {
     "_meta": {
@@ -9318,7 +9459,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Tämän vaiheen taustaskannaus on vielä käynnissä. Odota hetki."
   },
   "cs-CZ": {
     "_meta": {
@@ -9474,7 +9616,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Kontrola na pozadí pro tento krok stále probíhá. Počkejte prosím chvíli."
   },
   "sk-SK": {
     "_meta": {
@@ -9630,7 +9773,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Kontrola na pozadí pre tento krok stále prebieha. Chvíľu počkajte."
   },
   "hu-HU": {
     "_meta": {
@@ -9786,7 +9930,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Ennek a lépésnek a háttérvizsgálata még folyamatban van. Kérjük, várjon."
   },
   "ro-RO": {
     "_meta": {
@@ -9942,7 +10087,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Scanarea în fundal pentru acest pas este încă în desfășurare. Vă rugăm să așteptați."
   },
   "bg-BG": {
     "_meta": {
@@ -10098,7 +10244,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Фоновото сканиране за тази стъпка все още продължава. Моля, изчакайте."
   },
   "el-GR": {
     "_meta": {
@@ -10254,7 +10401,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Η σάρωση στο παρασκήνιο για αυτό το βήμα εκτελείται ακόμη. Παρακαλώ περιμένετε."
   },
   "he-IL": {
     "_meta": {
@@ -10410,7 +10558,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "הסריקה ברקע עבור שלב זה עדיין פועלת. אנא המתן רגע."
   },
   "fa-IR": {
     "_meta": {
@@ -10566,7 +10715,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "اسکن پس‌زمینه برای این مرحله هنوز در حال اجراست. لطفاً کمی صبر کنید."
   },
   "ms-MY": {
     "_meta": {
@@ -10722,7 +10872,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Imbasan latar belakang untuk langkah ini masih berjalan. Sila tunggu sebentar."
   },
   "tl-PH": {
     "_meta": {
@@ -10878,7 +11029,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Tumatakbo pa ang background scan para sa hakbang na ito. Maghintay sandali."
   },
   "bn-BD": {
     "_meta": {
@@ -11034,7 +11186,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "এই ধাপের ব্যাকগ্রাউন্ড স্ক্যান এখনও চলছে। অনুগ্রহ করে একটু অপেক্ষা করুন।"
   },
   "ur-PK": {
     "_meta": {
@@ -11190,7 +11343,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "اس مرحلے کے لیے بیک گراؤنڈ اسکین ابھی جاری ہے۔ براہ کرم تھوڑا انتظار کریں۔"
   },
   "az-Latn-AZ": {
     "_meta": {
@@ -11346,7 +11500,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Ləğv et",
     "MsgLogsCopied": "Jurnal buferə kopyalandı.",
     "ReviewCancelledNote": "Əməliyyat istifadəçi tərəfindən yarıda dayandırıldı.",
-    "ChkAppsSelectedOnly": "Yalnız seçilənlər"
+    "ChkAppsSelectedOnly": "Yalnız seçilənlər",
+    "MsgStepScanningWait": "Bu addım üçün arxa plan taraması hələ davam edir. Zəhmət olmasa gözləyin."
   },
   "kk-KZ": {
     "_meta": {
@@ -11502,7 +11657,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Бұл қадамға арналған фондық тексеру әлі жалғасуда. Сәл күте тұрыңыз."
   },
   "uz-Latn-UZ": {
     "_meta": {
@@ -11658,7 +11814,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Ushbu bosqich uchun fon tekshiruvi hali davom etmoqda. Iltimos, kuting."
   },
   "sr-Latn-RS": {
     "_meta": {
@@ -11814,7 +11971,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Pozadinsko skeniranje za ovaj korak još traje. Sačekajte trenutak."
   },
   "hr-HR": {
     "_meta": {
@@ -11970,7 +12128,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Pozadinsko skeniranje za ovaj korak još traje. Pričekajte trenutak."
   },
   "sl-SI": {
     "_meta": {
@@ -12126,7 +12285,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Preverjanje v ozadju za ta korak še poteka. Počakajte trenutek."
   },
   "lt-LT": {
     "_meta": {
@@ -12282,7 +12442,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Šio veiksmo foninis nuskaitymas vis dar vyksta. Palaukite."
   },
   "lv-LV": {
     "_meta": {
@@ -12438,7 +12599,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Šī soļa fona skenēšana joprojām turpinās. Lūdzu, uzgaidiet."
   },
   "et-EE": {
     "_meta": {
@@ -12594,7 +12756,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Selle sammu taustakontroll veel kestab. Palun oodake."
   },
   "ca-ES": {
     "_meta": {
@@ -12750,7 +12913,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "L’anàlisi en segon pla d’aquest pas encara s’està executant. Espereu un moment."
   },
   "eu-ES": {
     "_meta": {
@@ -12906,7 +13070,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Urrats honetarako atzeko planoko azterketa martxan dago oraindik. Itxaron une bat."
   },
   "gl-ES": {
     "_meta": {
@@ -13062,7 +13227,8 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "A análise en segundo plano deste paso aínda está en curso. Agarde un momento."
   },
   "af-ZA": {
     "_meta": {
@@ -13218,9 +13384,11 @@ $sync.configs.locales = @'
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
-    "ChkAppsSelectedOnly": "Selected only"
+    "ChkAppsSelectedOnly": "Selected only",
+    "MsgStepScanningWait": "Agtergrondskandering vir hierdie stap loop nog. Wag asseblief ’n oomblik."
   }
 }
+
 '@ | ConvertFrom-Json
 $sync.configs.presets = @'
 {
@@ -17220,9 +17388,6 @@ $uiShell.Runspace = $sync.UIRunspace
     }
 })
 
-Write-Host "WinForge Console active. Live winget downloads, registry operations, and errors appear below." -ForegroundColor Cyan
-Write-Host "Log file: $($sync.LogFile)" -ForegroundColor DarkGray
-Write-WinForgeLog -Component "UI" -Message "Starting WinForge UI on dedicated STA runspace."
 $uiHandle = $uiShell.BeginInvoke()
 
 while (-not $uiHandle.AsyncWaitHandle.WaitOne(250)) { }

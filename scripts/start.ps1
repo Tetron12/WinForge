@@ -153,7 +153,7 @@ if (-not (Test-Path -LiteralPath $logDir)) {
 $sync.LogFile = Join-Path $logDir "winforge.log"
 
 try {
-    $Host.UI.RawUI.WindowTitle = "WinForge Console"
+    $Host.UI.RawUI.WindowTitle = "WinForge"
     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 } catch { }
 

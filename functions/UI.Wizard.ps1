@@ -1,9 +1,29 @@
 # WinForge UI Wizard & Orchestration - Step Navigation, Home Profiles, Localization Sync, Review & Apply
 
+function Test-WinForgeStepReady {
+    <# Returns whether a wizard step's background scan has finished (Home is always ready; Step 5 waits for Steps 1..4). #>
+    param([int]$StepIndex)
+
+    if (-not $sync.StepScanning -or $StepIndex -le 0) { return $true }
+    if ($StepIndex -ge 5) {
+        foreach ($k in @(1, 2, 3, 4)) {
+            if ($sync.StepScanning[$k]) { return $false }
+        }
+        return $true
+    }
+    return (-not [bool]$sync.StepScanning[$StepIndex])
+}
+
 function Set-WinForgeWizardStep {
     param([int]$StepIndex)
 
     $clamped = [Math]::Max(0, [Math]::Min(5, $StepIndex))
+    if (-not (Test-WinForgeStepReady -StepIndex $clamped)) {
+        if ($sync.StatusText) {
+            $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait"
+        }
+        return
+    }
     $sync.CurrentWizardStep = $clamped
 
     if ($sync.Controls["MainTabs"]) {
@@ -63,8 +83,10 @@ function Apply-WinForgePresetSelections {
     if (-not $preset) { return }
     if (-not $InitialSync) { $sync.UserOverrodeSelections = $true }
 
-    if ($sync.AppItems) {
-        foreach ($a in $sync.AppItems) { $a.IsSelected = ($preset.Apps -contains $a.Id) }
+    if ($sync.AppItems -and (-not ($InitialSync -and $sync.UserTouchedApps))) {
+        foreach ($a in $sync.AppItems) {
+            $a.IsSelected = (($preset.Apps -contains $a.Id) -and ($a.StatusKey -ne "StatusInstalled"))
+        }
         Update-WinForgeAppsView
     }
     if ($sync.TweakItems) {
@@ -618,7 +640,8 @@ function Invoke-WinForgeQueuedSetup {
                 if ($sync.Controls["BtnToggleLogs"]) { $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key "BtnHideLogs" }
             }
         }
-        Start-WinForgeAutoAppsScan
+        $sync.UserTouchedApps = $false
+        Start-WinForgeAutoAppsScan -SmartSelect
         Start-WinForgeAutoDebloatScan
         Start-WinForgeAutoTweaksScan
     }

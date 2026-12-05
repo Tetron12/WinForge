@@ -140,8 +140,19 @@ function Update-WinForgeTweaksView {
     Update-WinForgeTweakSelectionCount
 }
 
+function Set-WinForgeStepScanning {
+    <# Tracks active background scans per wizard step (1..4) to prevent entering scanning steps early. #>
+    param([int]$StepIndex, [bool]$IsScanning)
+    if (-not $sync.StepScanning) { $sync.StepScanning = @{} }
+    $sync.StepScanning[$StepIndex] = $IsScanning
+}
+
 function Start-WinForgeAutoAppsScan {
-    $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+    param([switch]$SmartSelect)
+    Set-WinForgeStepScanning -StepIndex 1 -IsScanning $true
+    $doSmart = [bool]$SmartSelect
+    $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ DoSmart = $doSmart } -ScriptBlock {
+        param([bool]$DoSmart)
         $wSet = Get-WinForgeInstalledWingetIds
         $extra = @{}
         try {
@@ -166,11 +177,13 @@ function Start-WinForgeAutoAppsScan {
                 if ($dnDirs | Where-Object { $_.Name -match '^9\.' }) { $extra["dotnet9"] = $true }
             }
         } catch { }
-        return @{ WingetSet = $wSet; ExtraInstalled = $extra }
+        return @{ WingetSet = $wSet; ExtraInstalled = $extra; Smart = $DoSmart }
     } -OnComplete {
         param($res)
+        Set-WinForgeStepScanning -StepIndex 1 -IsScanning $false
         $installedSet = $res.WingetSet
         $extraMap = if ($res.ExtraInstalled) { $res.ExtraInstalled } else { @{} }
+        $doS = [bool]$res.Smart
         $pOk = Get-WinForgeStatusPalette "positive"
         $pNeu = Get-WinForgeStatusPalette "neutral"
         $pWarn = Get-WinForgeStatusPalette "warn"
@@ -182,6 +195,7 @@ function Start-WinForgeAutoAppsScan {
                 $item.StatusKey = "StatusInstalled"
                 $item.StatusLabel = Get-WinForgeText -Key "StatusInstalled"
                 $item.StatusBg = $pOk.Bg; $item.StatusDot = $pOk.Dot; $item.StatusFg = $pOk.Fg
+                if ($doS -and (-not $sync.UserTouchedApps)) { $item.IsSelected = $false }
             } else {
                 $item.StatusKey = "StatusAvailable"
                 $item.StatusLabel = Get-WinForgeText -Key "StatusAvailable"
@@ -213,12 +227,14 @@ function Start-WinForgeAutoAppsScan {
 
 function Start-WinForgeAutoDebloatScan {
     param([switch]$SmartSelect)
+    Set-WinForgeStepScanning -StepIndex 3 -IsScanning $true
     $doSmart = [bool]$SmartSelect
     $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ DoSmart = $doSmart } -ScriptBlock {
         param([bool]$DoSmart)
         return @{ Set = (Get-WinForgeInstalledAppxSet); HasOneDrive = (Test-WinForgeOneDrivePresent); Smart = $DoSmart }
     } -OnComplete {
         param($res)
+        Set-WinForgeStepScanning -StepIndex 3 -IsScanning $false
         $set = $res.Set
         $sync.InstalledAppxSet = $set
         $sync.OneDrivePresent = [bool]$res.HasOneDrive
@@ -255,6 +271,7 @@ function Start-WinForgeAutoDebloatScan {
 
 function Start-WinForgeAutoTweaksScan {
     param([switch]$SmartSelect)
+    Set-WinForgeStepScanning -StepIndex 4 -IsScanning $true
     $doSmart = [bool]$SmartSelect
     $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ DoSmart = $doSmart } -ScriptBlock {
         param([bool]$DoSmart)
@@ -263,6 +280,7 @@ function Start-WinForgeAutoTweaksScan {
         return @{ Map = $map; Smart = $DoSmart }
     } -OnComplete {
         param($res)
+        Set-WinForgeStepScanning -StepIndex 4 -IsScanning $false
         $stateMap = $res.Map
         $doS = $res.Smart
         $pOk = Get-WinForgeStatusPalette "positive"
@@ -297,12 +315,14 @@ function Start-WinForgeAutoTweaksScan {
 function Refresh-WinForgeGpuCards {
     param([switch]$CheckWindowsUpdate)
 
+    Set-WinForgeStepScanning -StepIndex 2 -IsScanning $true
     $jobName = Get-WinForgeText -Key "StatusWorking"
     $null = Start-WinForgeJob -JobName $jobName -Parameters @{ DoWU = [bool]$CheckWindowsUpdate } -ScriptBlock {
         param([bool]$DoWU)
         Get-WinForgeGpuDiagnostics -CheckWindowsUpdate:$DoWU
     } -OnComplete {
         param($gpus)
+        Set-WinForgeStepScanning -StepIndex 2 -IsScanning $false
         $sync.LastGpuList = @($gpus)
         Build-WinForgeLocalizedGpuCards
     }
