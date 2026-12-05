@@ -152,7 +152,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "tr-TR": {
     "_meta": {
@@ -307,7 +308,8 @@
     "MsgConfirmCloseBusy": "Arka planda kurulum işlemleri devam ediyor. WinForge'u kapatmak istediğinizden emin misiniz?",
     "BtnCancelSetup": "İptal Et",
     "MsgLogsCopied": "Kayıtlar panoya kopyalandı.",
-    "ReviewCancelledNote": "İşlem kullanıcı isteğiyle yarıda durduruldu."
+    "ReviewCancelledNote": "İşlem kullanıcı isteğiyle yarıda durduruldu.",
+    "ChkAppsSelectedOnly": "Yalnızca seçililer"
   },
   "de-DE": {
     "_meta": {
@@ -462,7 +464,8 @@
     "MsgConfirmCloseBusy": "Im Hintergrund laufen noch Installationsaufgaben. WinForge wirklich schließen?",
     "BtnCancelSetup": "Abbrechen",
     "MsgLogsCopied": "Protokolle in die Zwischenablage kopiert.",
-    "ReviewCancelledNote": "Vorgang durch Benutzerabbruch vorzeitig beendet."
+    "ReviewCancelledNote": "Vorgang durch Benutzerabbruch vorzeitig beendet.",
+    "ChkAppsSelectedOnly": "Nur ausgewählte"
   },
   "fr-FR": {
     "_meta": {
@@ -617,7 +620,8 @@
     "MsgConfirmCloseBusy": "Des tâches d'installation sont en cours en arrière-plan. Voulez-vous vraiment fermer WinForge ?",
     "BtnCancelSetup": "Annuler",
     "MsgLogsCopied": "Journaux copiés dans le presse-papiers.",
-    "ReviewCancelledNote": "Opération interrompue à la demande de l'utilisateur."
+    "ReviewCancelledNote": "Opération interrompue à la demande de l'utilisateur.",
+    "ChkAppsSelectedOnly": "Sélectionnés uniquement"
   },
   "es-ES": {
     "_meta": {
@@ -772,7 +776,8 @@
     "MsgConfirmCloseBusy": "Hay tareas de configuración ejecutándose en segundo plano. ¿Seguro que desea cerrar WinForge?",
     "BtnCancelSetup": "Cancelar",
     "MsgLogsCopied": "Registros copiados al portapapeles.",
-    "ReviewCancelledNote": "Operación detenida antes de finalizar por cancelación del usuario."
+    "ReviewCancelledNote": "Operación detenida antes de finalizar por cancelación del usuario.",
+    "ChkAppsSelectedOnly": "Solo seleccionados"
   },
   "it-IT": {
     "_meta": {
@@ -927,7 +932,8 @@
     "MsgConfirmCloseBusy": "Le attività di configurazione sono in esecuzione. Chiudere davvero WinForge?",
     "BtnCancelSetup": "Annulla",
     "MsgLogsCopied": "Log copiati negli appunti.",
-    "ReviewCancelledNote": "Operazione interrotta anticipatamente dall'utente."
+    "ReviewCancelledNote": "Operazione interrotta anticipatamente dall'utente.",
+    "ChkAppsSelectedOnly": "Solo selezionati"
   },
   "pt-BR": {
     "_meta": {
@@ -1082,7 +1088,8 @@
     "MsgConfirmCloseBusy": "As tarefas de configuração estão em andamento. Deseja realmente fechar o WinForge?",
     "BtnCancelSetup": "Cancelar",
     "MsgLogsCopied": "Logs copiados para a área de transferência.",
-    "ReviewCancelledNote": "Operação interrompida pelo usuário."
+    "ReviewCancelledNote": "Operação interrompida pelo usuário.",
+    "ChkAppsSelectedOnly": "Somente selecionados"
   },
   "pt-PT": {
     "_meta": {
@@ -1237,7 +1244,8 @@
     "MsgConfirmCloseBusy": "Existem tarefas de configuração em curso. Pretende mesmo fechar o WinForge?",
     "BtnCancelSetup": "Cancelar",
     "MsgLogsCopied": "Registos copiados para a área de transferência.",
-    "ReviewCancelledNote": "Operação interrompida pelo utilizador."
+    "ReviewCancelledNote": "Operação interrompida pelo utilizador.",
+    "ChkAppsSelectedOnly": "Apenas selecionados"
   },
   "ru-RU": {
     "_meta": {
@@ -1392,7 +1400,8 @@
     "MsgConfirmCloseBusy": "Задачи настройки всё ещё выполняются в фоне. Вы уверены, что хотите закрыть WinForge?",
     "BtnCancelSetup": "Отмена",
     "MsgLogsCopied": "Журнал скопирован в буфер обмена.",
-    "ReviewCancelledNote": "Операция остановлена пользователем."
+    "ReviewCancelledNote": "Операция остановлена пользователем.",
+    "ChkAppsSelectedOnly": "Только выбранные"
   },
   "uk-UA": {
     "_meta": {
@@ -1547,7 +1556,8 @@
     "MsgConfirmCloseBusy": "Завдання налаштування ще виконуються у фоні. Ви впевнені, що хочете закрити WinForge?",
     "BtnCancelSetup": "Скасувати",
     "MsgLogsCopied": "Журнал скопійовано до буфера обміну.",
-    "ReviewCancelledNote": "Операцію зупинено користувачем."
+    "ReviewCancelledNote": "Операцію зупинено користувачем.",
+    "ChkAppsSelectedOnly": "Лише вибрані"
   },
   "pl-PL": {
     "_meta": {
@@ -1702,7 +1712,8 @@
     "MsgConfirmCloseBusy": "Zadania instalacyjne wciąż działają w tle. Czy na pewno chcesz zamknąć WinForge?",
     "BtnCancelSetup": "Anuluj",
     "MsgLogsCopied": "Dzienniki skopiowane do schowka.",
-    "ReviewCancelledNote": "Operacja przerwana przez użytkownika."
+    "ReviewCancelledNote": "Operacja przerwana przez użytkownika.",
+    "ChkAppsSelectedOnly": "Tylko wybrane"
   },
   "nl-NL": {
     "_meta": {
@@ -1857,7 +1868,8 @@
     "MsgConfirmCloseBusy": "Installatietaken worden nog op de achtergrond uitgevoerd. Weet u zeker dat u WinForge wilt sluiten?",
     "BtnCancelSetup": "Annuleren",
     "MsgLogsCopied": "Logboeken naar klembord gekopieerd.",
-    "ReviewCancelledNote": "Bewerking voortijdig gestopt door gebruiker."
+    "ReviewCancelledNote": "Bewerking voortijdig gestopt door gebruiker.",
+    "ChkAppsSelectedOnly": "Alleen geselecteerde"
   },
   "ja-JP": {
     "_meta": {
@@ -2012,7 +2024,8 @@
     "MsgConfirmCloseBusy": "セットアップ作業がバックグラウンドで実行中です。WinForge を閉じてもよろしいですか？",
     "BtnCancelSetup": "中止",
     "MsgLogsCopied": "ログをクリップボードにコピーしました。",
-    "ReviewCancelledNote": "ユーザーのキャンセルにより処理が中断されました。"
+    "ReviewCancelledNote": "ユーザーのキャンセルにより処理が中断されました。",
+    "ChkAppsSelectedOnly": "選択済みのみ"
   },
   "ko-KR": {
     "_meta": {
@@ -2167,7 +2180,8 @@
     "MsgConfirmCloseBusy": "백그라운드에서 설정 작업이 아직 실행 중입니다. WinForge를 닫으시겠습니까?",
     "BtnCancelSetup": "취소",
     "MsgLogsCopied": "로그가 클립보드에 복사되었습니다.",
-    "ReviewCancelledNote": "사용자 요청으로 작업이 중지되었습니다."
+    "ReviewCancelledNote": "사용자 요청으로 작업이 중지되었습니다.",
+    "ChkAppsSelectedOnly": "선택 항목만"
   },
   "zh-CN": {
     "_meta": {
@@ -2322,7 +2336,8 @@
     "MsgConfirmCloseBusy": "后台仍有配置任务正在运行。确定要关闭 WinForge 吗？",
     "BtnCancelSetup": "取消",
     "MsgLogsCopied": "日志已复制到剪贴板。",
-    "ReviewCancelledNote": "操作已被用户提前取消。"
+    "ReviewCancelledNote": "操作已被用户提前取消。",
+    "ChkAppsSelectedOnly": "仅显示已选"
   },
   "zh-TW": {
     "_meta": {
@@ -2477,7 +2492,8 @@
     "MsgConfirmCloseBusy": "背景仍有設定工作正在執行。確定要關閉 WinForge 嗎？",
     "BtnCancelSetup": "取消",
     "MsgLogsCopied": "記錄已複製到剪貼簿。",
-    "ReviewCancelledNote": "操作已被使用者提前取消。"
+    "ReviewCancelledNote": "操作已被使用者提前取消。",
+    "ChkAppsSelectedOnly": "僅顯示已選"
   },
   "ar-SA": {
     "_meta": {
@@ -2632,7 +2648,8 @@
     "MsgConfirmCloseBusy": "مهام الإعداد ما زالت قيد التشغيل في الخلفية. هل أنت متأكد من إغلاق WinForge؟",
     "BtnCancelSetup": "إلغاء",
     "MsgLogsCopied": "تم نسخ السجل إلى الحافظة.",
-    "ReviewCancelledNote": "تم إيقاف العملية مبكرًا بناءً على طلب المستخدم."
+    "ReviewCancelledNote": "تم إيقاف العملية مبكرًا بناءً على طلب المستخدم.",
+    "ChkAppsSelectedOnly": "المحددة فقط"
   },
   "hi-IN": {
     "_meta": {
@@ -2787,7 +2804,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "id-ID": {
     "_meta": {
@@ -2942,7 +2960,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "vi-VN": {
     "_meta": {
@@ -3097,7 +3116,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "th-TH": {
     "_meta": {
@@ -3252,7 +3272,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "sv-SE": {
     "_meta": {
@@ -3407,7 +3428,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "nb-NO": {
     "_meta": {
@@ -3562,7 +3584,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "da-DK": {
     "_meta": {
@@ -3717,7 +3740,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "fi-FI": {
     "_meta": {
@@ -3872,7 +3896,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "cs-CZ": {
     "_meta": {
@@ -4027,7 +4052,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "sk-SK": {
     "_meta": {
@@ -4182,7 +4208,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "hu-HU": {
     "_meta": {
@@ -4337,7 +4364,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "ro-RO": {
     "_meta": {
@@ -4492,7 +4520,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "bg-BG": {
     "_meta": {
@@ -4647,7 +4676,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "el-GR": {
     "_meta": {
@@ -4802,7 +4832,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "he-IL": {
     "_meta": {
@@ -4957,7 +4988,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "fa-IR": {
     "_meta": {
@@ -5112,7 +5144,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "ms-MY": {
     "_meta": {
@@ -5267,7 +5300,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "tl-PH": {
     "_meta": {
@@ -5422,7 +5456,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "bn-BD": {
     "_meta": {
@@ -5577,7 +5612,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "ur-PK": {
     "_meta": {
@@ -5732,7 +5768,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "az-Latn-AZ": {
     "_meta": {
@@ -5887,7 +5924,8 @@
     "MsgConfirmCloseBusy": "Arxa planda quraşdırma əməliyyatları davam edir. WinForge-u bağlamaq istədiyinizə əminsiniz?",
     "BtnCancelSetup": "Ləğv et",
     "MsgLogsCopied": "Jurnal buferə kopyalandı.",
-    "ReviewCancelledNote": "Əməliyyat istifadəçi tərəfindən yarıda dayandırıldı."
+    "ReviewCancelledNote": "Əməliyyat istifadəçi tərəfindən yarıda dayandırıldı.",
+    "ChkAppsSelectedOnly": "Yalnız seçilənlər"
   },
   "kk-KZ": {
     "_meta": {
@@ -6042,7 +6080,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "uz-Latn-UZ": {
     "_meta": {
@@ -6197,7 +6236,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "sr-Latn-RS": {
     "_meta": {
@@ -6352,7 +6392,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "hr-HR": {
     "_meta": {
@@ -6507,7 +6548,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "sl-SI": {
     "_meta": {
@@ -6662,7 +6704,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "lt-LT": {
     "_meta": {
@@ -6817,7 +6860,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "lv-LV": {
     "_meta": {
@@ -6972,7 +7016,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "et-EE": {
     "_meta": {
@@ -7127,7 +7172,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "ca-ES": {
     "_meta": {
@@ -7282,7 +7328,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "eu-ES": {
     "_meta": {
@@ -7437,7 +7484,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "gl-ES": {
     "_meta": {
@@ -7592,7 +7640,8 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "af-ZA": {
     "_meta": {
@@ -7747,6 +7796,7 @@
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   }
 }

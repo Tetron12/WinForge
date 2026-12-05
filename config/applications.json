@@ -635,5 +635,82 @@
     "Category": "Utilities",
     "Description": "WizTree is a fast disk space analyzer that helps you quickly find the files and folders consuming the most space on your hard drive.",
     "WingetId": "AntibodySoftware.WizTree"
+  },
+  {
+    "Id": "fxsound",
+    "Name": "FxSound",
+    "Category": "Multimedia Tools",
+    "WingetId": "FxSound.FxSound",
+    "Description": "Open-source audio enhancer with custom equalizer, bass boost, clarity, and presets."
+  },
+  {
+    "Id": "ffmpeg",
+    "Name": "FFmpeg",
+    "Category": "Multimedia Tools",
+    "WingetId": "Gyan.FFmpeg",
+    "Description": "Open-source command-line toolkit for recording, converting, and streaming audio and video."
+  },
+  {
+    "Id": "kdenlive",
+    "Name": "Kdenlive",
+    "Category": "Multimedia Tools",
+    "WingetId": "KDE.Kdenlive",
+    "Description": "Open-source multi-track non-linear video editor with timeline effects and proxy editing."
+  },
+  {
+    "Id": "ytdlp",
+    "Name": "yt-dlp",
+    "Category": "Multimedia Tools",
+    "WingetId": "yt-dlp.yt-dlp",
+    "Description": "Open-source command-line media downloader with format selection and metadata embedding."
+  },
+  {
+    "Id": "imageglass",
+    "Name": "ImageGlass",
+    "Category": "Multimedia Tools",
+    "WingetId": "DuongDieuPhap.ImageGlass",
+    "Description": "Lightweight open-source image viewer supporting RAW, SVG, WebP, HEIC, and 80+ formats."
+  },
+  {
+    "Id": "greenshot",
+    "Name": "Greenshot",
+    "Category": "Multimedia Tools",
+    "WingetId": "Greenshot.Greenshot",
+    "Description": "Lightweight open-source screenshot capture tool with quick arrow, blur, and box markup."
+  },
+  {
+    "Id": "bleachbit",
+    "Name": "BleachBit",
+    "Category": "Utilities",
+    "WingetId": "BleachBit.BleachBit",
+    "Description": "Open-source disk cleaner that frees space and clears system, browser, and app traces."
+  },
+  {
+    "Id": "flowlauncher",
+    "Name": "Flow Launcher",
+    "Category": "Utilities",
+    "WingetId": "Flow-Launcher.Flow-Launcher",
+    "Description": "Open-source quick launcher for instant file search, app launch, calculator, and plugins."
+  },
+  {
+    "Id": "quicklook",
+    "Name": "QuickLook",
+    "Category": "Utilities",
+    "WingetId": "QL-Win.QuickLook",
+    "Description": "Open-source instant file previewer for Windows Explorer triggered with Spacebar."
+  },
+  {
+    "Id": "fileconverter",
+    "Name": "File Converter",
+    "Category": "Utilities",
+    "WingetId": "AdrienAllard.FileConverter",
+    "Description": "Open-source Explorer context-menu tool to batch convert images, audio, video, and documents."
+  },
+  {
+    "Id": "nilesoftshell",
+    "Name": "Nilesoft Shell",
+    "Category": "Utilities",
+    "WingetId": "Nilesoft.Shell",
+    "Description": "Open-source modern Windows File Explorer context-menu enhancer with compact layout."
   }
 ]

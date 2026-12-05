@@ -75,7 +75,7 @@ if ($supersetOk) {
 $stdAntiBloatOk = ($stdP.Tweaks -contains "FC_DisableBingSearchinStartMenu") -and ($stdP.Tweaks -contains "FC_DisableSearchBoxSuggestions") -and ($stdP.Tweaks -contains "FC_DisableCopilotonTaskbar") -and ($stdP.Tweaks -contains "FC_DisableRecall") -and ($stdP.Tweaks -contains "WPFTweaksEdgeDebloat") -and ($stdP.Tweaks.Count -ge 50)
 Assert-True $supersetOk "Developer dynamically extends EssentialFresh via Extends inheritance (Apps: $($devP.Apps.Count), Tweaks: $($devP.Tweaks.Count))"
 Assert-True $stdAntiBloatOk "Standard profile pre-selects all Bing search, AI, Edge bloat, and annoyance tweaks ($($stdP.Tweaks.Count) tweaks)"
-Assert-True ($sync.configs.applications.Count -ge 80 -and -not ($sync.configs.applications.WingetId -contains "Proton.ProtonVPN")) "Curated applications catalog loaded ($($sync.configs.applications.Count) apps, bloat removed)"
+Assert-True ($sync.configs.applications.Count -ge 102 -and -not ($sync.configs.applications.WingetId -contains "Proton.ProtonVPN")) "Curated applications catalog loaded ($($sync.configs.applications.Count) apps, bloat removed)"
 Assert-True ($sync.configs.tweaks.Count -ge 100) "Tweaks catalog loaded ($($sync.configs.tweaks.Count) tweaks)"
 Assert-True ($sync.configs.appx_debloat.Count -ge 150) "Appx debloat catalog loaded ($($sync.configs.appx_debloat.Count) items)"
 $spacedAppx = @($sync.configs.appx_debloat | Where-Object { $_.Name -cmatch '\s[a-z]{1,2}\s' })
@@ -137,7 +137,7 @@ try {
         $null = Set-WinForgeLocale -LocaleCode "en-US"
         $enLtr = ($win.FlowDirection -eq [System.Windows.FlowDirection]::LeftToRight)
         $liveLocOk = $locDisplayClean -and ($trStart -eq "Tek Tek Seçerek İlerle") -and $arRtl -and $enLtr
-        $newControlsOk = ($null -ne $sync.Controls["ChkBlockWuDrivers"]) -and ($null -ne $sync.Controls["BorderReviewResult"]) -and ($null -ne $sync.Controls["LstRuntimes"]) -and ($null -ne $sync.Controls["BtnElevateAdmin"]) -and ($null -ne $sync.Controls["BtnReviewSaveCfg"]) -and ($null -ne $sync.Controls["BtnReviewLoadCfg"]) -and ($null -ne $sync.Controls["ChkDebloatInstalledOnly"]) -and ($null -ne $sync.Controls["TxtDebloatSelectionCount"]) -and ($null -ne $sync.Controls["TxtTweakSelectionCount"]) -and ($null -ne $sync.Controls["BtnCopyLogs"]) -and ($null -ne $sync.Controls["BtnClearLogs"]) -and ($null -ne $sync.Controls["BadgeOneDriveState"]) -and ($null -ne $sync.Controls["ChkAppsHideInstalled"]) -and ($null -ne $sync.Controls["BorderReviewAdminWarn"]) -and ($null -ne $sync.Controls["BtnReviewElevate"]) -and ($null -ne $sync.Controls["BtnCancelSetup"])
+        $newControlsOk = ($null -ne $sync.Controls["ChkBlockWuDrivers"]) -and ($null -ne $sync.Controls["BorderReviewResult"]) -and ($null -ne $sync.Controls["LstRuntimes"]) -and ($null -ne $sync.Controls["BtnElevateAdmin"]) -and ($null -ne $sync.Controls["BtnReviewSaveCfg"]) -and ($null -ne $sync.Controls["BtnReviewLoadCfg"]) -and ($null -ne $sync.Controls["ChkDebloatInstalledOnly"]) -and ($null -ne $sync.Controls["TxtDebloatSelectionCount"]) -and ($null -ne $sync.Controls["TxtTweakSelectionCount"]) -and ($null -ne $sync.Controls["BtnCopyLogs"]) -and ($null -ne $sync.Controls["BtnClearLogs"]) -and ($null -ne $sync.Controls["BadgeOneDriveState"]) -and ($null -ne $sync.Controls["ChkAppsHideInstalled"]) -and ($null -ne $sync.Controls["ChkAppsSelectedOnly"]) -and ($null -ne $sync.Controls["BorderReviewAdminWarn"]) -and ($null -ne $sync.Controls["BtnReviewElevate"]) -and ($null -ne $sync.Controls["BtnCancelSetup"])
         Set-WinForgeWindowChrome -Window $win
         $dpiFitOk = ($win.MinHeight -le 540) -and ($win.MinWidth -le 880) -and ($win.Width -le [System.Windows.SystemParameters]::WorkArea.Width) -and ($win.Height -le [System.Windows.SystemParameters]::WorkArea.Height)
         $newControlsOk = $newControlsOk -and $dpiFitOk
@@ -288,6 +288,10 @@ $aiUndoOk = $aiTw -and $aiTw.UndoScript -and (($aiTw.UndoScript -join " ") -matc
 $noSubsetDups = -not (($stdP.Tweaks -contains "FC_DisableNotepadAFeatures") -or ($stdP.Tweaks -contains "FC_DisablePersonalizedAds") -or ($stdP.Tweaks -contains "FC_DisableActivityHistory"))
 $cancelFnOk = ($null -ne (Get-Command Confirm-WinForgeHomeQuickApply -ErrorAction SilentlyContinue))
 Assert-True ($aiUndoOk -and $noSubsetDups -and $cancelFnOk) "WPFTweaksWindowsAI UndoScript, deduplicated Standard subset tweaks, and safe QuickApply/Cancel hooks verified"
+
+$fxApp = $sync.configs.applications | Where-Object { $_.Id -eq "fxsound" } | Select-Object -First 1
+$fxVis = Get-WinForgeAppVisual -AppId "fxsound" -Category "Multimedia Tools"
+Assert-True ($fxApp -and $fxApp.WingetId -eq "FxSound.FxSound" -and $fxVis.Glyph -and $fxVis.Fg -and ($sync.configs.applications.Id -contains "7zip") -and ($sync.configs.applications.Id -contains "python3")) "FxSound open-source catalog entry, app icons (Get-WinForgeAppVisual), and existing 91 apps intact ($($sync.configs.applications.Count) total)"
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

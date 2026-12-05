@@ -1,5 +1,30 @@
 # WinForge WPF UI Controller - Window Initialization, Control Binding & Event Dispatch
 
+function Register-WinForgeListRowDoubleClick {
+    <# Toggles item checkbox selection when double-clicking anywhere on a list row outside the checkbox. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$ListName,
+        [Parameter(Mandatory = $true)][scriptblock]$OnChanged
+    )
+    $lb = $sync.Controls[$ListName]
+    if (-not $lb) { return }
+    $lb.Tag = $OnChanged
+    $lb.Add_MouseDoubleClick({
+        param($sender, $e)
+        $cur = $e.OriginalSource
+        while ($cur -is [System.Windows.DependencyObject]) {
+            if ($cur -is [System.Windows.Controls.CheckBox]) { return }
+            $cur = [System.Windows.Media.VisualTreeHelper]::GetParent($cur)
+        }
+        $item = $sender.SelectedItem
+        if ($item -and $null -ne $item.PSObject.Properties["IsSelected"]) {
+            $item.IsSelected = (-not [bool]$item.IsSelected)
+            $sender.Items.Refresh()
+            if ($sender.Tag) { & $sender.Tag }
+        }
+    })
+}
+
 function Show-WinForgeUI {
     Add-Type -AssemblyName PresentationFramework
     Add-Type -AssemblyName PresentationCore
@@ -186,28 +211,7 @@ function Show-WinForgeUI {
     Refresh-WinForgeTelemetry
     Select-WinForgeHomeProfile -ProfileKey "EssentialFresh" -InitialSync
 
-    $sync.Controls["CmbAppCategory"].ItemsSource = $sync.AppCatItems
-    $sync.Controls["CmbAppCategory"].SelectedIndex = 0
-    $sync.Controls["TxtAppSearch"].Add_TextChanged({ Update-WinForgeAppsView })
-    $sync.Controls["CmbAppCategory"].Add_SelectionChanged({ Update-WinForgeAppsView })
-    if ($sync.Controls["ChkAppsHideInstalled"]) {
-        $sync.Controls["ChkAppsHideInstalled"].Add_Click({ Update-WinForgeAppsView })
-    }
-    $sync.Controls["LstApps"].AddHandler(
-        [System.Windows.Controls.CheckBox]::ClickEvent,
-        [System.Windows.RoutedEventHandler]{ Update-WinForgeAppSelectionCount }
-    )
-
-    $sync.Controls["BtnAppsClear"].Add_Click({
-        foreach ($item in $sync.AppItems) { $item.IsSelected = $false }
-        Update-WinForgeAppsView
-    })
-    $sync.Controls["BtnAppsScanInstalled"].Add_Click({ Start-WinForgeAutoAppsScan })
-    $sync.Controls["BtnAppsUpgradeAll"].Add_Click({
-        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
-            Invoke-WinForgeUpgradeAll
-        } -OnComplete { Start-WinForgeAutoAppsScan }
-    })
+    Register-WinForgeAppsEvents
 
     $sync.Controls["BtnGpuScanOnline"].Add_Click({ Refresh-WinForgeGpuCards -CheckWindowsUpdate })
     $sync.Controls["LstGpus"].AddHandler(
@@ -337,29 +341,8 @@ function Show-WinForgeUI {
     Write-WinForgeLog -Level "OK" -Component "WinForge" -Message $initMsg
     $sync.StatusText.Text = Get-WinForgeText -Key "StatusReady"
 
-    function Register-WinForgeRowDoubleClick {
-        param([string]$ListName, [scriptblock]$OnChanged)
-        $lb = $sync.Controls[$ListName]
-        if (-not $lb) { return }
-        $lb.Tag = $OnChanged
-        $lb.Add_MouseDoubleClick({
-            param($sender, $e)
-            $cur = $e.OriginalSource
-            while ($cur -is [System.Windows.DependencyObject]) {
-                if ($cur -is [System.Windows.Controls.CheckBox]) { return }
-                $cur = [System.Windows.Media.VisualTreeHelper]::GetParent($cur)
-            }
-            $item = $sender.SelectedItem
-            if ($item -and $null -ne $item.PSObject.Properties["IsSelected"]) {
-                $item.IsSelected = (-not [bool]$item.IsSelected)
-                $sender.Items.Refresh()
-                if ($sender.Tag) { & $sender.Tag }
-            }
-        })
-    }
-    Register-WinForgeRowDoubleClick -ListName "LstApps" -OnChanged { Update-WinForgeAppSelectionCount }
-    Register-WinForgeRowDoubleClick -ListName "LstDebloat" -OnChanged { Update-WinForgeDebloatSelectionCount }
-    Register-WinForgeRowDoubleClick -ListName "LstTweaks" -OnChanged {
+    Register-WinForgeListRowDoubleClick -ListName "LstDebloat" -OnChanged { Update-WinForgeDebloatSelectionCount }
+    Register-WinForgeListRowDoubleClick -ListName "LstTweaks" -OnChanged {
         Sync-WinForgeDriverGuardCheckbox
         Update-WinForgeTweakSelectionCount
     }

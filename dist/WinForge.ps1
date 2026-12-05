@@ -1658,6 +1658,209 @@ function Restart-WinForgeExplorer {
     }
 }
 
+# === Module: UI.Apps.ps1 ===
+# WinForge App Installer UI Module - Semantic App Icons, Filtering, Selection & Catalog View
+
+function Get-WinForgeAppVisual {
+    <# Maps each app ID and category to a semantic Segoe MDL2 glyph and brand-accented icon badge. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$AppId,
+        [Parameter(Mandatory = $true)][string]$Category
+    )
+
+    $palettes = @{
+        "blue"   = @{ Bg = "#172536"; Border = "#284B73"; Fg = "#60A5FA" }
+        "cyan"   = @{ Bg = "#142933"; Border = "#24546B"; Fg = "#4CC2FF" }
+        "violet" = @{ Bg = "#221C35"; Border = "#483978"; Fg = "#A78BFA" }
+        "green"  = @{ Bg = "#15291E"; Border = "#26593C"; Fg = "#4ADE80" }
+        "amber"  = @{ Bg = "#2B2114"; Border = "#6E4B18"; Fg = "#FBBF24" }
+        "rose"   = @{ Bg = "#2D1922"; Border = "#6E2B46"; Fg = "#FB7185" }
+        "slate"  = @{ Bg = "#23232A"; Border = "#3D3D4A"; Fg = "#D4D4D8" }
+    }
+
+    $appRules = @{
+        "firefox"              = @{ Code = 0xE774; Pal = "amber" }
+        "brave"                = @{ Code = 0xE774; Pal = "rose" }
+        "chrome"               = @{ Code = 0xE774; Pal = "amber" }
+        "edge"                 = @{ Code = 0xE774; Pal = "cyan" }
+        "librewolf"            = @{ Code = 0xE774; Pal = "blue" }
+        "vivaldi"              = @{ Code = 0xE774; Pal = "rose" }
+        "ZenBrowser"           = @{ Code = 0xE774; Pal = "violet" }
+        "whatsapp"             = @{ Code = 0xE8BD; Pal = "green" }
+        "thunderbird"          = @{ Code = 0xE715; Pal = "blue" }
+        "zoom"                 = @{ Code = 0xE714; Pal = "blue" }
+        "discord"              = @{ Code = 0xE8BD; Pal = "violet" }
+        "slack"                = @{ Code = 0xE8BD; Pal = "amber" }
+        "telegram"             = @{ Code = 0xE8BD; Pal = "cyan" }
+        "fxsound"              = @{ Code = 0xE767; Pal = "violet" }
+        "audacity"             = @{ Code = 0xE767; Pal = "blue" }
+        "eartrumpet"           = @{ Code = 0xE767; Pal = "cyan" }
+        "vlc"                  = @{ Code = 0xE714; Pal = "amber" }
+        "obs"                  = @{ Code = 0xE714; Pal = "slate" }
+        "kdenlive"             = @{ Code = 0xE714; Pal = "blue" }
+        "ffmpeg"               = @{ Code = 0xE756; Pal = "green" }
+        "ytdlp"                = @{ Code = 0xE896; Pal = "rose" }
+        "handbrake"            = @{ Code = 0xE714; Pal = "amber" }
+        "klite"                = @{ Code = 0xE714; Pal = "cyan" }
+        "blender"              = @{ Code = 0xEB9F; Pal = "amber" }
+        "gimp"                 = @{ Code = 0xEB9F; Pal = "violet" }
+        "Paintdotnet"          = @{ Code = 0xEB9F; Pal = "blue" }
+        "imageglass"           = @{ Code = 0xEB9F; Pal = "cyan" }
+        "sharex"               = @{ Code = 0xEB9F; Pal = "slate" }
+        "greenshot"            = @{ Code = 0xEB9F; Pal = "green" }
+        "terminal"             = @{ Code = 0xE756; Pal = "slate" }
+        "powershell"           = @{ Code = 0xE756; Pal = "blue" }
+        "git"                  = @{ Code = 0xE943; Pal = "rose" }
+        "githubcli"            = @{ Code = 0xE756; Pal = "slate" }
+        "githubdesktop"        = @{ Code = 0xE943; Pal = "violet" }
+        "uv"                   = @{ Code = 0xE756; Pal = "violet" }
+        "dockerdesktop"        = @{ Code = 0xE968; Pal = "blue" }
+        "bitwarden"            = @{ Code = 0xE72E; Pal = "blue" }
+        "1password"            = @{ Code = 0xE72E; Pal = "cyan" }
+        "keepassxc"            = @{ Code = 0xE72E; Pal = "green" }
+        "7zip"                 = @{ Code = 0xE8B7; Pal = "slate" }
+        "nanazip"              = @{ Code = 0xE8B7; Pal = "cyan" }
+        "winrar"               = @{ Code = 0xE8B7; Pal = "violet" }
+        "fileconverter"        = @{ Code = 0xE8B7; Pal = "amber" }
+        "everything"           = @{ Code = 0xE721; Pal = "amber" }
+        "flowlauncher"         = @{ Code = 0xE721; Pal = "cyan" }
+        "quicklook"            = @{ Code = 0xE721; Pal = "blue" }
+        "wiztree"              = @{ Code = 0xEDA2; Pal = "amber" }
+        "crystaldiskinfo"      = @{ Code = 0xEDA2; Pal = "cyan" }
+        "crystaldiskmark"      = @{ Code = 0xEDA2; Pal = "green" }
+        "rufus"                = @{ Code = 0xEDA2; Pal = "blue" }
+        "ventoy"               = @{ Code = 0xEDA2; Pal = "green" }
+        "bleachbit"            = @{ Code = 0xE74D; Pal = "rose" }
+        "bulkcrapuninstaller"  = @{ Code = 0xE74D; Pal = "amber" }
+        "revo"                 = @{ Code = 0xE74D; Pal = "blue" }
+        "nilesoftshell"        = @{ Code = 0xE90F; Pal = "violet" }
+        "powertoys"            = @{ Code = 0xE90F; Pal = "cyan" }
+        "obsidian"             = @{ Code = 0xE8A5; Pal = "violet" }
+        "adobe"                = @{ Code = 0xE8A5; Pal = "rose" }
+        "sumatra"              = @{ Code = 0xE8A5; Pal = "amber" }
+        "dropbox"              = @{ Code = 0xE753; Pal = "blue" }
+        "googledrive"          = @{ Code = 0xE753; Pal = "green" }
+        "localsend"            = @{ Code = 0xE8BD; Pal = "green" }
+        "qbittorrent"          = @{ Code = 0xE896; Pal = "blue" }
+    }
+
+    $catDefaults = @{
+        "Browsers"         = @{ Code = 0xE774; Pal = "cyan" }
+        "Communications"   = @{ Code = 0xE8BD; Pal = "blue" }
+        "Development"      = @{ Code = 0xE943; Pal = "cyan" }
+        "Document"         = @{ Code = 0xE8A5; Pal = "blue" }
+        "Games"            = @{ Code = 0xE7FC; Pal = "violet" }
+        "Microsoft Tools"  = @{ Code = 0xE90F; Pal = "cyan" }
+        "Multimedia Tools" = @{ Code = 0xE714; Pal = "violet" }
+        "Pro Tools"        = @{ Code = 0xE968; Pal = "amber" }
+        "Utilities"        = @{ Code = 0xE71D; Pal = "slate" }
+    }
+
+    $spec = if ($appRules.ContainsKey($AppId)) {
+        $appRules[$AppId]
+    } elseif ($catDefaults.ContainsKey($Category)) {
+        $catDefaults[$Category]
+    } else {
+        @{ Code = 0xE71D; Pal = "slate" }
+    }
+
+    $pal = $palettes[$spec.Pal]
+    return [PSCustomObject]@{
+        Glyph  = [string][char]$spec.Code
+        Bg     = $pal.Bg
+        Border = $pal.Border
+        Fg     = $pal.Fg
+    }
+}
+
+function Initialize-WinForgeAppsCatalog {
+    <# Builds localized Step 1 application models with semantic icons and sorted category filter options. #>
+    $palNeutral = Get-WinForgeStatusPalette "neutral"
+    $appItems = @()
+    $appCats = [System.Collections.Generic.HashSet[string]]::new()
+
+    foreach ($a in ($sync.configs.applications | Sort-Object Category, Name)) {
+        $null = $appCats.Add($a.Category)
+        $vis = Get-WinForgeAppVisual -AppId $a.Id -Category $a.Category
+        $appItems += [PSCustomObject]@{
+            Id              = $a.Id
+            Name            = $a.Name
+            Category        = $a.Category
+            CategoryDisplay = Get-WinForgeCategoryText -RawCategory $a.Category
+            WingetId        = $a.WingetId
+            Description     = $a.Description
+            IconGlyph       = $vis.Glyph
+            IconBg          = $vis.Bg
+            IconBorder      = $vis.Border
+            IconFg          = $vis.Fg
+            IsSelected      = $false
+            StatusKey       = "StatusAvailable"
+            StatusLabel     = Get-WinForgeText -Key "StatusAvailable"
+            StatusBg        = $palNeutral.Bg
+            StatusDot       = $palNeutral.Dot
+            StatusFg        = $palNeutral.Fg
+        }
+    }
+
+    $sync.AppItems = $appItems
+    $sync.AppCatItems = Build-WinForgeCategoryFilterList -RawCategories $appCats
+}
+
+function Update-WinForgeAppSelectionCount {
+    if (-not $sync.AppItems) { return }
+    $count = @($sync.AppItems | Where-Object { $_.IsSelected }).Count
+    Update-WinForgeSelectionCounter -ControlName "TxtAppSelectionCount" -Count $count
+}
+
+function Update-WinForgeAppsView {
+    if (-not $sync.AppItems) { return }
+    $st = Get-WinForgeSearchFilterState -TextBoxName "TxtAppSearch" -HintName "HintAppSearch" -ComboName "CmbAppCategory"
+    $q = $st.Search
+    $ck = $st.CategoryKey
+    $hideInst = [bool]($sync.Controls["ChkAppsHideInstalled"] -and $sync.Controls["ChkAppsHideInstalled"].IsChecked)
+    $selOnly = [bool]($sync.Controls["ChkAppsSelectedOnly"] -and $sync.Controls["ChkAppsSelectedOnly"].IsChecked)
+
+    $filtered = @($sync.AppItems | Where-Object {
+        (-not $hideInst -or $_.StatusKey -ne "StatusInstalled") -and
+        (-not $selOnly -or $_.IsSelected) -and
+        ($ck -eq "__ALL__" -or $_.Category -eq $ck) -and
+        ([string]::IsNullOrWhiteSpace($q) -or $_.Name -like "*$q*" -or $_.WingetId -like "*$q*" -or $_.Description -like "*$q*")
+    })
+    $sync.Controls["LstApps"].ItemsSource = $filtered
+    Update-WinForgeAppSelectionCount
+}
+
+function Register-WinForgeAppsEvents {
+    <# Wires all Step 1 App Installer filters, actions, and row selection interactions. #>
+    $sync.Controls["CmbAppCategory"].ItemsSource = $sync.AppCatItems
+    $sync.Controls["CmbAppCategory"].SelectedIndex = 0
+    $sync.Controls["TxtAppSearch"].Add_TextChanged({ Update-WinForgeAppsView })
+    $sync.Controls["CmbAppCategory"].Add_SelectionChanged({ Update-WinForgeAppsView })
+
+    foreach ($chkName in @("ChkAppsHideInstalled", "ChkAppsSelectedOnly")) {
+        if ($sync.Controls[$chkName]) {
+            $sync.Controls[$chkName].Add_Click({ Update-WinForgeAppsView })
+        }
+    }
+
+    $sync.Controls["LstApps"].AddHandler(
+        [System.Windows.Controls.CheckBox]::ClickEvent,
+        [System.Windows.RoutedEventHandler]{ Update-WinForgeAppSelectionCount }
+    )
+    Register-WinForgeListRowDoubleClick -ListName "LstApps" -OnChanged { Update-WinForgeAppSelectionCount }
+
+    $sync.Controls["BtnAppsClear"].Add_Click({
+        foreach ($item in $sync.AppItems) { $item.IsSelected = $false }
+        Update-WinForgeAppsView
+    })
+    $sync.Controls["BtnAppsScanInstalled"].Add_Click({ Start-WinForgeAutoAppsScan })
+    $sync.Controls["BtnAppsUpgradeAll"].Add_Click({
+        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+            Invoke-WinForgeUpgradeAll
+        } -OnComplete { Start-WinForgeAutoAppsScan }
+    })
+}
+
 # === Module: UI.Chrome.ps1 ===
 # WinForge UI Chrome & Telemetry - DWM Dark Titlebar, Image Helpers, Palette & Telemetry Strip
 
@@ -1788,6 +1991,31 @@ function Invoke-WinForgeElevate {
 
 # === Module: UI.ps1 ===
 # WinForge WPF UI Controller - Window Initialization, Control Binding & Event Dispatch
+
+function Register-WinForgeListRowDoubleClick {
+    <# Toggles item checkbox selection when double-clicking anywhere on a list row outside the checkbox. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$ListName,
+        [Parameter(Mandatory = $true)][scriptblock]$OnChanged
+    )
+    $lb = $sync.Controls[$ListName]
+    if (-not $lb) { return }
+    $lb.Tag = $OnChanged
+    $lb.Add_MouseDoubleClick({
+        param($sender, $e)
+        $cur = $e.OriginalSource
+        while ($cur -is [System.Windows.DependencyObject]) {
+            if ($cur -is [System.Windows.Controls.CheckBox]) { return }
+            $cur = [System.Windows.Media.VisualTreeHelper]::GetParent($cur)
+        }
+        $item = $sender.SelectedItem
+        if ($item -and $null -ne $item.PSObject.Properties["IsSelected"]) {
+            $item.IsSelected = (-not [bool]$item.IsSelected)
+            $sender.Items.Refresh()
+            if ($sender.Tag) { & $sender.Tag }
+        }
+    })
+}
 
 function Show-WinForgeUI {
     Add-Type -AssemblyName PresentationFramework
@@ -1975,28 +2203,7 @@ function Show-WinForgeUI {
     Refresh-WinForgeTelemetry
     Select-WinForgeHomeProfile -ProfileKey "EssentialFresh" -InitialSync
 
-    $sync.Controls["CmbAppCategory"].ItemsSource = $sync.AppCatItems
-    $sync.Controls["CmbAppCategory"].SelectedIndex = 0
-    $sync.Controls["TxtAppSearch"].Add_TextChanged({ Update-WinForgeAppsView })
-    $sync.Controls["CmbAppCategory"].Add_SelectionChanged({ Update-WinForgeAppsView })
-    if ($sync.Controls["ChkAppsHideInstalled"]) {
-        $sync.Controls["ChkAppsHideInstalled"].Add_Click({ Update-WinForgeAppsView })
-    }
-    $sync.Controls["LstApps"].AddHandler(
-        [System.Windows.Controls.CheckBox]::ClickEvent,
-        [System.Windows.RoutedEventHandler]{ Update-WinForgeAppSelectionCount }
-    )
-
-    $sync.Controls["BtnAppsClear"].Add_Click({
-        foreach ($item in $sync.AppItems) { $item.IsSelected = $false }
-        Update-WinForgeAppsView
-    })
-    $sync.Controls["BtnAppsScanInstalled"].Add_Click({ Start-WinForgeAutoAppsScan })
-    $sync.Controls["BtnAppsUpgradeAll"].Add_Click({
-        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
-            Invoke-WinForgeUpgradeAll
-        } -OnComplete { Start-WinForgeAutoAppsScan }
-    })
+    Register-WinForgeAppsEvents
 
     $sync.Controls["BtnGpuScanOnline"].Add_Click({ Refresh-WinForgeGpuCards -CheckWindowsUpdate })
     $sync.Controls["LstGpus"].AddHandler(
@@ -2126,29 +2333,8 @@ function Show-WinForgeUI {
     Write-WinForgeLog -Level "OK" -Component "WinForge" -Message $initMsg
     $sync.StatusText.Text = Get-WinForgeText -Key "StatusReady"
 
-    function Register-WinForgeRowDoubleClick {
-        param([string]$ListName, [scriptblock]$OnChanged)
-        $lb = $sync.Controls[$ListName]
-        if (-not $lb) { return }
-        $lb.Tag = $OnChanged
-        $lb.Add_MouseDoubleClick({
-            param($sender, $e)
-            $cur = $e.OriginalSource
-            while ($cur -is [System.Windows.DependencyObject]) {
-                if ($cur -is [System.Windows.Controls.CheckBox]) { return }
-                $cur = [System.Windows.Media.VisualTreeHelper]::GetParent($cur)
-            }
-            $item = $sender.SelectedItem
-            if ($item -and $null -ne $item.PSObject.Properties["IsSelected"]) {
-                $item.IsSelected = (-not [bool]$item.IsSelected)
-                $sender.Items.Refresh()
-                if ($sender.Tag) { & $sender.Tag }
-            }
-        })
-    }
-    Register-WinForgeRowDoubleClick -ListName "LstApps" -OnChanged { Update-WinForgeAppSelectionCount }
-    Register-WinForgeRowDoubleClick -ListName "LstDebloat" -OnChanged { Update-WinForgeDebloatSelectionCount }
-    Register-WinForgeRowDoubleClick -ListName "LstTweaks" -OnChanged {
+    Register-WinForgeListRowDoubleClick -ListName "LstDebloat" -OnChanged { Update-WinForgeDebloatSelectionCount }
+    Register-WinForgeListRowDoubleClick -ListName "LstTweaks" -OnChanged {
         Sync-WinForgeDriverGuardCheckbox
         Update-WinForgeTweakSelectionCount
     }
@@ -2206,27 +2392,7 @@ function Initialize-WinForgeCatalogModels {
     $palNeutral = Get-WinForgeStatusPalette "neutral"
     $palWarn = Get-WinForgeStatusPalette "warn"
 
-    $appItems = @()
-    $appCats = [System.Collections.Generic.HashSet[string]]::new()
-    foreach ($a in $sync.configs.applications) {
-        $null = $appCats.Add($a.Category)
-        $appItems += [PSCustomObject]@{
-            Id              = $a.Id
-            Name            = $a.Name
-            Category        = $a.Category
-            CategoryDisplay = Get-WinForgeCategoryText -RawCategory $a.Category
-            WingetId        = $a.WingetId
-            Description     = $a.Description
-            IsSelected      = $false
-            StatusKey       = "StatusAvailable"
-            StatusLabel     = Get-WinForgeText -Key "StatusAvailable"
-            StatusBg        = $palNeutral.Bg
-            StatusDot       = $palNeutral.Dot
-            StatusFg        = $palNeutral.Fg
-        }
-    }
-    $sync.AppItems = $appItems
-    $sync.AppCatItems = Build-WinForgeCategoryFilterList -RawCategories $appCats
+    Initialize-WinForgeAppsCatalog
 
     $debItems = @()
     foreach ($d in $sync.configs.appx_debloat) {
@@ -2288,27 +2454,6 @@ function Update-WinForgeSelectionCounter {
     if ($sync.Controls[$ControlName]) {
         $sync.Controls[$ControlName].Text = Get-WinForgeText -Key "LblSelectedCount" -FormatArgs @($Count)
     }
-}
-
-function Update-WinForgeAppsView {
-    if (-not $sync.AppItems) { return }
-    $st = Get-WinForgeSearchFilterState -TextBoxName "TxtAppSearch" -HintName "HintAppSearch" -ComboName "CmbAppCategory"
-    $q = $st.Search; $ck = $st.CategoryKey
-    $hideInst = [bool]($sync.Controls["ChkAppsHideInstalled"] -and $sync.Controls["ChkAppsHideInstalled"].IsChecked)
-
-    $filtered = @($sync.AppItems | Where-Object {
-        (-not $hideInst -or $_.StatusKey -ne "StatusInstalled") -and
-        ($ck -eq "__ALL__" -or $_.Category -eq $ck) -and
-        ([string]::IsNullOrWhiteSpace($q) -or $_.Name -like "*$q*" -or $_.WingetId -like "*$q*" -or $_.Description -like "*$q*")
-    })
-    $sync.Controls["LstApps"].ItemsSource = $filtered
-    Update-WinForgeAppSelectionCount
-}
-
-function Update-WinForgeAppSelectionCount {
-    if (-not $sync.AppItems) { return }
-    $count = @($sync.AppItems | Where-Object { $_.IsSelected }).Count
-    Update-WinForgeSelectionCounter -ControlName "TxtAppSelectionCount" -Count $count
 }
 
 function Update-WinForgeDebloatSelectionCount {
@@ -3794,6 +3939,83 @@ $sync.configs.applications = @'
     "Category": "Utilities",
     "Description": "WizTree is a fast disk space analyzer that helps you quickly find the files and folders consuming the most space on your hard drive.",
     "WingetId": "AntibodySoftware.WizTree"
+  },
+  {
+    "Id": "fxsound",
+    "Name": "FxSound",
+    "Category": "Multimedia Tools",
+    "WingetId": "FxSound.FxSound",
+    "Description": "Open-source audio enhancer with custom equalizer, bass boost, clarity, and presets."
+  },
+  {
+    "Id": "ffmpeg",
+    "Name": "FFmpeg",
+    "Category": "Multimedia Tools",
+    "WingetId": "Gyan.FFmpeg",
+    "Description": "Open-source command-line toolkit for recording, converting, and streaming audio and video."
+  },
+  {
+    "Id": "kdenlive",
+    "Name": "Kdenlive",
+    "Category": "Multimedia Tools",
+    "WingetId": "KDE.Kdenlive",
+    "Description": "Open-source multi-track non-linear video editor with timeline effects and proxy editing."
+  },
+  {
+    "Id": "ytdlp",
+    "Name": "yt-dlp",
+    "Category": "Multimedia Tools",
+    "WingetId": "yt-dlp.yt-dlp",
+    "Description": "Open-source command-line media downloader with format selection and metadata embedding."
+  },
+  {
+    "Id": "imageglass",
+    "Name": "ImageGlass",
+    "Category": "Multimedia Tools",
+    "WingetId": "DuongDieuPhap.ImageGlass",
+    "Description": "Lightweight open-source image viewer supporting RAW, SVG, WebP, HEIC, and 80+ formats."
+  },
+  {
+    "Id": "greenshot",
+    "Name": "Greenshot",
+    "Category": "Multimedia Tools",
+    "WingetId": "Greenshot.Greenshot",
+    "Description": "Lightweight open-source screenshot capture tool with quick arrow, blur, and box markup."
+  },
+  {
+    "Id": "bleachbit",
+    "Name": "BleachBit",
+    "Category": "Utilities",
+    "WingetId": "BleachBit.BleachBit",
+    "Description": "Open-source disk cleaner that frees space and clears system, browser, and app traces."
+  },
+  {
+    "Id": "flowlauncher",
+    "Name": "Flow Launcher",
+    "Category": "Utilities",
+    "WingetId": "Flow-Launcher.Flow-Launcher",
+    "Description": "Open-source quick launcher for instant file search, app launch, calculator, and plugins."
+  },
+  {
+    "Id": "quicklook",
+    "Name": "QuickLook",
+    "Category": "Utilities",
+    "WingetId": "QL-Win.QuickLook",
+    "Description": "Open-source instant file previewer for Windows Explorer triggered with Spacebar."
+  },
+  {
+    "Id": "fileconverter",
+    "Name": "File Converter",
+    "Category": "Utilities",
+    "WingetId": "AdrienAllard.FileConverter",
+    "Description": "Open-source Explorer context-menu tool to batch convert images, audio, video, and documents."
+  },
+  {
+    "Id": "nilesoftshell",
+    "Name": "Nilesoft Shell",
+    "Category": "Utilities",
+    "WingetId": "Nilesoft.Shell",
+    "Description": "Open-source modern Windows File Explorer context-menu enhancer with compact layout."
   }
 ]
 '@ | ConvertFrom-Json
@@ -5351,7 +5573,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "tr-TR": {
     "_meta": {
@@ -5506,7 +5729,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Arka planda kurulum işlemleri devam ediyor. WinForge'u kapatmak istediğinizden emin misiniz?",
     "BtnCancelSetup": "İptal Et",
     "MsgLogsCopied": "Kayıtlar panoya kopyalandı.",
-    "ReviewCancelledNote": "İşlem kullanıcı isteğiyle yarıda durduruldu."
+    "ReviewCancelledNote": "İşlem kullanıcı isteğiyle yarıda durduruldu.",
+    "ChkAppsSelectedOnly": "Yalnızca seçililer"
   },
   "de-DE": {
     "_meta": {
@@ -5661,7 +5885,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Im Hintergrund laufen noch Installationsaufgaben. WinForge wirklich schließen?",
     "BtnCancelSetup": "Abbrechen",
     "MsgLogsCopied": "Protokolle in die Zwischenablage kopiert.",
-    "ReviewCancelledNote": "Vorgang durch Benutzerabbruch vorzeitig beendet."
+    "ReviewCancelledNote": "Vorgang durch Benutzerabbruch vorzeitig beendet.",
+    "ChkAppsSelectedOnly": "Nur ausgewählte"
   },
   "fr-FR": {
     "_meta": {
@@ -5816,7 +6041,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Des tâches d'installation sont en cours en arrière-plan. Voulez-vous vraiment fermer WinForge ?",
     "BtnCancelSetup": "Annuler",
     "MsgLogsCopied": "Journaux copiés dans le presse-papiers.",
-    "ReviewCancelledNote": "Opération interrompue à la demande de l'utilisateur."
+    "ReviewCancelledNote": "Opération interrompue à la demande de l'utilisateur.",
+    "ChkAppsSelectedOnly": "Sélectionnés uniquement"
   },
   "es-ES": {
     "_meta": {
@@ -5971,7 +6197,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Hay tareas de configuración ejecutándose en segundo plano. ¿Seguro que desea cerrar WinForge?",
     "BtnCancelSetup": "Cancelar",
     "MsgLogsCopied": "Registros copiados al portapapeles.",
-    "ReviewCancelledNote": "Operación detenida antes de finalizar por cancelación del usuario."
+    "ReviewCancelledNote": "Operación detenida antes de finalizar por cancelación del usuario.",
+    "ChkAppsSelectedOnly": "Solo seleccionados"
   },
   "it-IT": {
     "_meta": {
@@ -6126,7 +6353,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Le attività di configurazione sono in esecuzione. Chiudere davvero WinForge?",
     "BtnCancelSetup": "Annulla",
     "MsgLogsCopied": "Log copiati negli appunti.",
-    "ReviewCancelledNote": "Operazione interrotta anticipatamente dall'utente."
+    "ReviewCancelledNote": "Operazione interrotta anticipatamente dall'utente.",
+    "ChkAppsSelectedOnly": "Solo selezionati"
   },
   "pt-BR": {
     "_meta": {
@@ -6281,7 +6509,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "As tarefas de configuração estão em andamento. Deseja realmente fechar o WinForge?",
     "BtnCancelSetup": "Cancelar",
     "MsgLogsCopied": "Logs copiados para a área de transferência.",
-    "ReviewCancelledNote": "Operação interrompida pelo usuário."
+    "ReviewCancelledNote": "Operação interrompida pelo usuário.",
+    "ChkAppsSelectedOnly": "Somente selecionados"
   },
   "pt-PT": {
     "_meta": {
@@ -6436,7 +6665,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Existem tarefas de configuração em curso. Pretende mesmo fechar o WinForge?",
     "BtnCancelSetup": "Cancelar",
     "MsgLogsCopied": "Registos copiados para a área de transferência.",
-    "ReviewCancelledNote": "Operação interrompida pelo utilizador."
+    "ReviewCancelledNote": "Operação interrompida pelo utilizador.",
+    "ChkAppsSelectedOnly": "Apenas selecionados"
   },
   "ru-RU": {
     "_meta": {
@@ -6591,7 +6821,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Задачи настройки всё ещё выполняются в фоне. Вы уверены, что хотите закрыть WinForge?",
     "BtnCancelSetup": "Отмена",
     "MsgLogsCopied": "Журнал скопирован в буфер обмена.",
-    "ReviewCancelledNote": "Операция остановлена пользователем."
+    "ReviewCancelledNote": "Операция остановлена пользователем.",
+    "ChkAppsSelectedOnly": "Только выбранные"
   },
   "uk-UA": {
     "_meta": {
@@ -6746,7 +6977,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Завдання налаштування ще виконуються у фоні. Ви впевнені, що хочете закрити WinForge?",
     "BtnCancelSetup": "Скасувати",
     "MsgLogsCopied": "Журнал скопійовано до буфера обміну.",
-    "ReviewCancelledNote": "Операцію зупинено користувачем."
+    "ReviewCancelledNote": "Операцію зупинено користувачем.",
+    "ChkAppsSelectedOnly": "Лише вибрані"
   },
   "pl-PL": {
     "_meta": {
@@ -6901,7 +7133,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Zadania instalacyjne wciąż działają w tle. Czy na pewno chcesz zamknąć WinForge?",
     "BtnCancelSetup": "Anuluj",
     "MsgLogsCopied": "Dzienniki skopiowane do schowka.",
-    "ReviewCancelledNote": "Operacja przerwana przez użytkownika."
+    "ReviewCancelledNote": "Operacja przerwana przez użytkownika.",
+    "ChkAppsSelectedOnly": "Tylko wybrane"
   },
   "nl-NL": {
     "_meta": {
@@ -7056,7 +7289,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Installatietaken worden nog op de achtergrond uitgevoerd. Weet u zeker dat u WinForge wilt sluiten?",
     "BtnCancelSetup": "Annuleren",
     "MsgLogsCopied": "Logboeken naar klembord gekopieerd.",
-    "ReviewCancelledNote": "Bewerking voortijdig gestopt door gebruiker."
+    "ReviewCancelledNote": "Bewerking voortijdig gestopt door gebruiker.",
+    "ChkAppsSelectedOnly": "Alleen geselecteerde"
   },
   "ja-JP": {
     "_meta": {
@@ -7211,7 +7445,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "セットアップ作業がバックグラウンドで実行中です。WinForge を閉じてもよろしいですか？",
     "BtnCancelSetup": "中止",
     "MsgLogsCopied": "ログをクリップボードにコピーしました。",
-    "ReviewCancelledNote": "ユーザーのキャンセルにより処理が中断されました。"
+    "ReviewCancelledNote": "ユーザーのキャンセルにより処理が中断されました。",
+    "ChkAppsSelectedOnly": "選択済みのみ"
   },
   "ko-KR": {
     "_meta": {
@@ -7366,7 +7601,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "백그라운드에서 설정 작업이 아직 실행 중입니다. WinForge를 닫으시겠습니까?",
     "BtnCancelSetup": "취소",
     "MsgLogsCopied": "로그가 클립보드에 복사되었습니다.",
-    "ReviewCancelledNote": "사용자 요청으로 작업이 중지되었습니다."
+    "ReviewCancelledNote": "사용자 요청으로 작업이 중지되었습니다.",
+    "ChkAppsSelectedOnly": "선택 항목만"
   },
   "zh-CN": {
     "_meta": {
@@ -7521,7 +7757,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "后台仍有配置任务正在运行。确定要关闭 WinForge 吗？",
     "BtnCancelSetup": "取消",
     "MsgLogsCopied": "日志已复制到剪贴板。",
-    "ReviewCancelledNote": "操作已被用户提前取消。"
+    "ReviewCancelledNote": "操作已被用户提前取消。",
+    "ChkAppsSelectedOnly": "仅显示已选"
   },
   "zh-TW": {
     "_meta": {
@@ -7676,7 +7913,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "背景仍有設定工作正在執行。確定要關閉 WinForge 嗎？",
     "BtnCancelSetup": "取消",
     "MsgLogsCopied": "記錄已複製到剪貼簿。",
-    "ReviewCancelledNote": "操作已被使用者提前取消。"
+    "ReviewCancelledNote": "操作已被使用者提前取消。",
+    "ChkAppsSelectedOnly": "僅顯示已選"
   },
   "ar-SA": {
     "_meta": {
@@ -7831,7 +8069,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "مهام الإعداد ما زالت قيد التشغيل في الخلفية. هل أنت متأكد من إغلاق WinForge؟",
     "BtnCancelSetup": "إلغاء",
     "MsgLogsCopied": "تم نسخ السجل إلى الحافظة.",
-    "ReviewCancelledNote": "تم إيقاف العملية مبكرًا بناءً على طلب المستخدم."
+    "ReviewCancelledNote": "تم إيقاف العملية مبكرًا بناءً على طلب المستخدم.",
+    "ChkAppsSelectedOnly": "المحددة فقط"
   },
   "hi-IN": {
     "_meta": {
@@ -7986,7 +8225,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "id-ID": {
     "_meta": {
@@ -8141,7 +8381,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "vi-VN": {
     "_meta": {
@@ -8296,7 +8537,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "th-TH": {
     "_meta": {
@@ -8451,7 +8693,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "sv-SE": {
     "_meta": {
@@ -8606,7 +8849,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "nb-NO": {
     "_meta": {
@@ -8761,7 +9005,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "da-DK": {
     "_meta": {
@@ -8916,7 +9161,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "fi-FI": {
     "_meta": {
@@ -9071,7 +9317,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "cs-CZ": {
     "_meta": {
@@ -9226,7 +9473,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "sk-SK": {
     "_meta": {
@@ -9381,7 +9629,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "hu-HU": {
     "_meta": {
@@ -9536,7 +9785,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "ro-RO": {
     "_meta": {
@@ -9691,7 +9941,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "bg-BG": {
     "_meta": {
@@ -9846,7 +10097,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "el-GR": {
     "_meta": {
@@ -10001,7 +10253,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "he-IL": {
     "_meta": {
@@ -10156,7 +10409,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "fa-IR": {
     "_meta": {
@@ -10311,7 +10565,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "ms-MY": {
     "_meta": {
@@ -10466,7 +10721,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "tl-PH": {
     "_meta": {
@@ -10621,7 +10877,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "bn-BD": {
     "_meta": {
@@ -10776,7 +11033,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "ur-PK": {
     "_meta": {
@@ -10931,7 +11189,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "az-Latn-AZ": {
     "_meta": {
@@ -11086,7 +11345,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Arxa planda quraşdırma əməliyyatları davam edir. WinForge-u bağlamaq istədiyinizə əminsiniz?",
     "BtnCancelSetup": "Ləğv et",
     "MsgLogsCopied": "Jurnal buferə kopyalandı.",
-    "ReviewCancelledNote": "Əməliyyat istifadəçi tərəfindən yarıda dayandırıldı."
+    "ReviewCancelledNote": "Əməliyyat istifadəçi tərəfindən yarıda dayandırıldı.",
+    "ChkAppsSelectedOnly": "Yalnız seçilənlər"
   },
   "kk-KZ": {
     "_meta": {
@@ -11241,7 +11501,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "uz-Latn-UZ": {
     "_meta": {
@@ -11396,7 +11657,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "sr-Latn-RS": {
     "_meta": {
@@ -11551,7 +11813,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "hr-HR": {
     "_meta": {
@@ -11706,7 +11969,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "sl-SI": {
     "_meta": {
@@ -11861,7 +12125,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "lt-LT": {
     "_meta": {
@@ -12016,7 +12281,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "lv-LV": {
     "_meta": {
@@ -12171,7 +12437,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "et-EE": {
     "_meta": {
@@ -12326,7 +12593,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "ca-ES": {
     "_meta": {
@@ -12481,7 +12749,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "eu-ES": {
     "_meta": {
@@ -12636,7 +12905,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "gl-ES": {
     "_meta": {
@@ -12791,7 +13061,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   },
   "af-ZA": {
     "_meta": {
@@ -12946,7 +13217,8 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
-    "ReviewCancelledNote": "Operation stopped early by user cancellation."
+    "ReviewCancelledNote": "Operation stopped early by user cancellation.",
+    "ChkAppsSelectedOnly": "Selected only"
   }
 }
 '@ | ConvertFrom-Json
@@ -16268,13 +16540,16 @@ $sync.XamlText = @'
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                <Grid Width="230" Margin="0,0,8,0">
-                                    <TextBox x:Name="TxtAppSearch" Style="{StaticResource DarkTextBox}" Width="230"/>
+                                <Grid Width="210" Margin="0,0,8,0">
+                                    <TextBox x:Name="TxtAppSearch" Style="{StaticResource DarkTextBox}" Width="210"/>
                                     <TextBlock x:Name="HintAppSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
                                 </Grid>
-                                <ComboBox x:Name="CmbAppCategory" Style="{StaticResource DarkComboBox}" Width="175" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                                <ComboBox x:Name="CmbAppCategory" Style="{StaticResource DarkComboBox}" Width="165" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
                                 <CheckBox x:Name="ChkAppsHideInstalled" VerticalAlignment="Center" Margin="12,0,0,0">
                                     <TextBlock Tag="loc:ChkAppsHideInstalled" Text="Hide installed" Foreground="#D4D4D8" FontSize="12"/>
+                                </CheckBox>
+                                <CheckBox x:Name="ChkAppsSelectedOnly" VerticalAlignment="Center" Margin="12,0,0,0">
+                                    <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
                                 </CheckBox>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
@@ -16291,11 +16566,11 @@ $sync.XamlText = @'
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="27"/>
-                                    <ColumnDefinition Width="210"/>
-                                    <ColumnDefinition Width="130"/>
-                                    <ColumnDefinition Width="205"/>
+                                    <ColumnDefinition Width="235"/>
+                                    <ColumnDefinition Width="135"/>
+                                    <ColumnDefinition Width="195"/>
                                     <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="110"/>
+                                    <ColumnDefinition Width="105"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="1" Tag="loc:ColName" Text="NAME" Style="{StaticResource ColHdrText}"/>
                                 <TextBlock Grid.Column="2" Tag="loc:ColCategory" Text="CATEGORY" Style="{StaticResource ColHdrText}"/>
@@ -16311,17 +16586,22 @@ $sync.XamlText = @'
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="27"/>
-                                            <ColumnDefinition Width="210"/>
-                                            <ColumnDefinition Width="130"/>
-                                            <ColumnDefinition Width="205"/>
+                                            <ColumnDefinition Width="235"/>
+                                            <ColumnDefinition Width="135"/>
+                                            <ColumnDefinition Width="195"/>
                                             <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="110"/>
+                                            <ColumnDefinition Width="105"/>
                                         </Grid.ColumnDefinitions>
                                         <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" Foreground="#F4F4F5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
-                                        <TextBlock Grid.Column="2" Text="{Binding CategoryDisplay}" Foreground="#A1A1AA" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
-                                        <TextBlock Grid.Column="3" Text="{Binding WingetId}" FontFamily="Consolas" FontSize="11.5" Foreground="#7DD3FC" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
-                                        <TextBlock Grid.Column="4" Text="{Binding Description}" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                                            <Border Width="22" Height="22" CornerRadius="5" Background="{Binding IconBg}" BorderBrush="{Binding IconBorder}" BorderThickness="1" Margin="0,0,8,0">
+                                                <TextBlock Text="{Binding IconGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="11.5" Foreground="{Binding IconFg}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="#F4F4F5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="192"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Text="{Binding CategoryDisplay}" Foreground="#A1A1AA" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+                                        <TextBlock Grid.Column="3" Text="{Binding WingetId}" FontFamily="Consolas" FontSize="11.5" Foreground="#7DD3FC" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+                                        <TextBlock Grid.Column="4" Text="{Binding Description}" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
                                         <Border Grid.Column="5" Background="{Binding StatusBg}" CornerRadius="4" Padding="8,2" HorizontalAlignment="Right" VerticalAlignment="Center">
                                             <StackPanel Orientation="Horizontal">
                                                 <Ellipse Width="6" Height="6" Fill="{Binding StatusDot}" Margin="0,0,6,0" VerticalAlignment="Center"/>

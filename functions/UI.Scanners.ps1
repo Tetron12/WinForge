@@ -26,27 +26,7 @@ function Initialize-WinForgeCatalogModels {
     $palNeutral = Get-WinForgeStatusPalette "neutral"
     $palWarn = Get-WinForgeStatusPalette "warn"
 
-    $appItems = @()
-    $appCats = [System.Collections.Generic.HashSet[string]]::new()
-    foreach ($a in $sync.configs.applications) {
-        $null = $appCats.Add($a.Category)
-        $appItems += [PSCustomObject]@{
-            Id              = $a.Id
-            Name            = $a.Name
-            Category        = $a.Category
-            CategoryDisplay = Get-WinForgeCategoryText -RawCategory $a.Category
-            WingetId        = $a.WingetId
-            Description     = $a.Description
-            IsSelected      = $false
-            StatusKey       = "StatusAvailable"
-            StatusLabel     = Get-WinForgeText -Key "StatusAvailable"
-            StatusBg        = $palNeutral.Bg
-            StatusDot       = $palNeutral.Dot
-            StatusFg        = $palNeutral.Fg
-        }
-    }
-    $sync.AppItems = $appItems
-    $sync.AppCatItems = Build-WinForgeCategoryFilterList -RawCategories $appCats
+    Initialize-WinForgeAppsCatalog
 
     $debItems = @()
     foreach ($d in $sync.configs.appx_debloat) {
@@ -108,27 +88,6 @@ function Update-WinForgeSelectionCounter {
     if ($sync.Controls[$ControlName]) {
         $sync.Controls[$ControlName].Text = Get-WinForgeText -Key "LblSelectedCount" -FormatArgs @($Count)
     }
-}
-
-function Update-WinForgeAppsView {
-    if (-not $sync.AppItems) { return }
-    $st = Get-WinForgeSearchFilterState -TextBoxName "TxtAppSearch" -HintName "HintAppSearch" -ComboName "CmbAppCategory"
-    $q = $st.Search; $ck = $st.CategoryKey
-    $hideInst = [bool]($sync.Controls["ChkAppsHideInstalled"] -and $sync.Controls["ChkAppsHideInstalled"].IsChecked)
-
-    $filtered = @($sync.AppItems | Where-Object {
-        (-not $hideInst -or $_.StatusKey -ne "StatusInstalled") -and
-        ($ck -eq "__ALL__" -or $_.Category -eq $ck) -and
-        ([string]::IsNullOrWhiteSpace($q) -or $_.Name -like "*$q*" -or $_.WingetId -like "*$q*" -or $_.Description -like "*$q*")
-    })
-    $sync.Controls["LstApps"].ItemsSource = $filtered
-    Update-WinForgeAppSelectionCount
-}
-
-function Update-WinForgeAppSelectionCount {
-    if (-not $sync.AppItems) { return }
-    $count = @($sync.AppItems | Where-Object { $_.IsSelected }).Count
-    Update-WinForgeSelectionCounter -ControlName "TxtAppSelectionCount" -Count $count
 }
 
 function Update-WinForgeDebloatSelectionCount {
