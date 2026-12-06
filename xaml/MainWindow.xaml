@@ -587,10 +587,11 @@
                                         </Grid.ColumnDefinitions>
                                         <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}"/>
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
-                                            <Border Width="22" Height="22" CornerRadius="5" Background="{Binding IconBg}" BorderBrush="{Binding IconBorder}" BorderThickness="1" Margin="0,0,8,0">
-                                                <TextBlock Text="{Binding IconGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="11.5" Foreground="{Binding IconFg}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            <Image Source="{Binding IconImage}" Visibility="{Binding IconImageVisibility}" Width="20" Height="20" Margin="0,0,9,0" VerticalAlignment="Center" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                            <Border Width="20" Height="20" CornerRadius="5" Background="{Binding IconBg}" BorderBrush="{Binding IconBorder}" BorderThickness="1" Margin="0,0,9,0" Visibility="{Binding IconFallbackVisibility}">
+                                                <TextBlock Text="{Binding IconGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{Binding IconFg}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
-                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="#F4F4F5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="192"/>
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="#F4F4F5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="194"/>
                                         </StackPanel>
                                         <TextBlock Grid.Column="2" Text="{Binding CategoryDisplay}" Foreground="#A1A1AA" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
                                         <TextBlock Grid.Column="3" Text="{Binding WingetId}" FontFamily="Consolas" FontSize="11.5" Foreground="#7DD3FC" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>

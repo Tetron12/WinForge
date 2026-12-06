@@ -291,7 +291,9 @@ Assert-True ($aiUndoOk -and $noSubsetDups -and $cancelFnOk) "WPFTweaksWindowsAI 
 
 $fxApp = $sync.configs.applications | Where-Object { $_.Id -eq "fxsound" } | Select-Object -First 1
 $fxVis = Get-WinForgeAppVisual -AppId "fxsound" -Category "Multimedia Tools"
-Assert-True ($fxApp -and $fxApp.WingetId -eq "FxSound.FxSound" -and $fxVis.Glyph -and $fxVis.Fg -and ($sync.configs.applications.Id -contains "7zip") -and ($sync.configs.applications.Id -contains "python3")) "FxSound open-source catalog entry, app icons (Get-WinForgeAppVisual), and existing 91 apps intact ($($sync.configs.applications.Count) total)"
+$braveVis = Get-WinForgeAppVisual -AppId "brave" -Category "Browsers"
+$missingIcons = @($sync.configs.applications | Where-Object { -not ($sync.configs.app_icons.PSObject.Properties[$_.Id] -and $sync.configs.app_icons.PSObject.Properties[$_.Id].Value) })
+Assert-True ($fxApp -and $fxApp.WingetId -eq "FxSound.FxSound" -and $fxVis.ImageBytes -and $fxVis.ImageBytes.Length -gt 64 -and $braveVis.ImageBytes -and $braveVis.ImageBytes.Length -gt 64 -and $fxVis.Glyph -and $fxVis.Fg -and ($missingIcons.Count -eq 0) -and ($sync.configs.applications.Id -contains "7zip") -and ($sync.configs.applications.Id -contains "python3")) "All $($sync.configs.applications.Count) apps have embedded PNG brand icons (missing: $($missingIcons.Count))"
 
 # 15. Fast Async Telemetry, Step-Scanning Navigation Guard, Installed Apps Auto-Uncheck & Clean Console
 $sync.AppItems = @(

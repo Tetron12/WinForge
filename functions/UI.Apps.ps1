@@ -1,86 +1,33 @@
-# WinForge App Installer UI Module - Semantic App Icons, Filtering, Selection & Catalog View
+# WinForge App Installer UI Module - App Brand Icons, Filtering, Selection & Catalog View
 
 function Get-WinForgeAppVisual {
-    <# Maps each app ID and category to a semantic Segoe MDL2 glyph and brand-accented icon badge. #>
+    <# Resolves each app's embedded PNG logo bytes and semantic category fallback badge. #>
     param(
         [Parameter(Mandatory = $true)][string]$AppId,
         [Parameter(Mandatory = $true)][string]$Category
     )
 
+    $iconBytes = $null
+    if ($sync) {
+        if (-not $sync.AppIconCache) { $sync.AppIconCache = @{} }
+        $iconBytes = $sync.AppIconCache[$AppId]
+        if (-not $iconBytes -and $sync.configs -and $sync.configs.app_icons) {
+            $iconProp = $sync.configs.app_icons.PSObject.Properties[$AppId]
+            if ($iconProp -and $iconProp.Value) {
+                try {
+                    $iconBytes = [Convert]::FromBase64String([string]$iconProp.Value)
+                    if ($iconBytes -and $iconBytes.Length -gt 0) { $sync.AppIconCache[$AppId] = $iconBytes }
+                } catch { $iconBytes = $null }
+            }
+        }
+    }
+
     $palettes = @{
         "blue"   = @{ Bg = "#172536"; Border = "#284B73"; Fg = "#60A5FA" }
         "cyan"   = @{ Bg = "#142933"; Border = "#24546B"; Fg = "#4CC2FF" }
         "violet" = @{ Bg = "#221C35"; Border = "#483978"; Fg = "#A78BFA" }
-        "green"  = @{ Bg = "#15291E"; Border = "#26593C"; Fg = "#4ADE80" }
         "amber"  = @{ Bg = "#2B2114"; Border = "#6E4B18"; Fg = "#FBBF24" }
-        "rose"   = @{ Bg = "#2D1922"; Border = "#6E2B46"; Fg = "#FB7185" }
         "slate"  = @{ Bg = "#23232A"; Border = "#3D3D4A"; Fg = "#D4D4D8" }
-    }
-
-    $appRules = @{
-        "firefox"              = @{ Code = 0xE774; Pal = "amber" }
-        "brave"                = @{ Code = 0xE774; Pal = "rose" }
-        "chrome"               = @{ Code = 0xE774; Pal = "amber" }
-        "edge"                 = @{ Code = 0xE774; Pal = "cyan" }
-        "librewolf"            = @{ Code = 0xE774; Pal = "blue" }
-        "vivaldi"              = @{ Code = 0xE774; Pal = "rose" }
-        "ZenBrowser"           = @{ Code = 0xE774; Pal = "violet" }
-        "whatsapp"             = @{ Code = 0xE8BD; Pal = "green" }
-        "thunderbird"          = @{ Code = 0xE715; Pal = "blue" }
-        "zoom"                 = @{ Code = 0xE714; Pal = "blue" }
-        "discord"              = @{ Code = 0xE8BD; Pal = "violet" }
-        "slack"                = @{ Code = 0xE8BD; Pal = "amber" }
-        "telegram"             = @{ Code = 0xE8BD; Pal = "cyan" }
-        "fxsound"              = @{ Code = 0xE767; Pal = "violet" }
-        "audacity"             = @{ Code = 0xE767; Pal = "blue" }
-        "eartrumpet"           = @{ Code = 0xE767; Pal = "cyan" }
-        "vlc"                  = @{ Code = 0xE714; Pal = "amber" }
-        "obs"                  = @{ Code = 0xE714; Pal = "slate" }
-        "kdenlive"             = @{ Code = 0xE714; Pal = "blue" }
-        "ffmpeg"               = @{ Code = 0xE756; Pal = "green" }
-        "ytdlp"                = @{ Code = 0xE896; Pal = "rose" }
-        "handbrake"            = @{ Code = 0xE714; Pal = "amber" }
-        "klite"                = @{ Code = 0xE714; Pal = "cyan" }
-        "blender"              = @{ Code = 0xEB9F; Pal = "amber" }
-        "gimp"                 = @{ Code = 0xEB9F; Pal = "violet" }
-        "Paintdotnet"          = @{ Code = 0xEB9F; Pal = "blue" }
-        "imageglass"           = @{ Code = 0xEB9F; Pal = "cyan" }
-        "sharex"               = @{ Code = 0xEB9F; Pal = "slate" }
-        "greenshot"            = @{ Code = 0xEB9F; Pal = "green" }
-        "terminal"             = @{ Code = 0xE756; Pal = "slate" }
-        "powershell"           = @{ Code = 0xE756; Pal = "blue" }
-        "git"                  = @{ Code = 0xE943; Pal = "rose" }
-        "githubcli"            = @{ Code = 0xE756; Pal = "slate" }
-        "githubdesktop"        = @{ Code = 0xE943; Pal = "violet" }
-        "uv"                   = @{ Code = 0xE756; Pal = "violet" }
-        "dockerdesktop"        = @{ Code = 0xE968; Pal = "blue" }
-        "bitwarden"            = @{ Code = 0xE72E; Pal = "blue" }
-        "1password"            = @{ Code = 0xE72E; Pal = "cyan" }
-        "keepassxc"            = @{ Code = 0xE72E; Pal = "green" }
-        "7zip"                 = @{ Code = 0xE8B7; Pal = "slate" }
-        "nanazip"              = @{ Code = 0xE8B7; Pal = "cyan" }
-        "winrar"               = @{ Code = 0xE8B7; Pal = "violet" }
-        "fileconverter"        = @{ Code = 0xE8B7; Pal = "amber" }
-        "everything"           = @{ Code = 0xE721; Pal = "amber" }
-        "flowlauncher"         = @{ Code = 0xE721; Pal = "cyan" }
-        "quicklook"            = @{ Code = 0xE721; Pal = "blue" }
-        "wiztree"              = @{ Code = 0xEDA2; Pal = "amber" }
-        "crystaldiskinfo"      = @{ Code = 0xEDA2; Pal = "cyan" }
-        "crystaldiskmark"      = @{ Code = 0xEDA2; Pal = "green" }
-        "rufus"                = @{ Code = 0xEDA2; Pal = "blue" }
-        "ventoy"               = @{ Code = 0xEDA2; Pal = "green" }
-        "bleachbit"            = @{ Code = 0xE74D; Pal = "rose" }
-        "bulkcrapuninstaller"  = @{ Code = 0xE74D; Pal = "amber" }
-        "revo"                 = @{ Code = 0xE74D; Pal = "blue" }
-        "nilesoftshell"        = @{ Code = 0xE90F; Pal = "violet" }
-        "powertoys"            = @{ Code = 0xE90F; Pal = "cyan" }
-        "obsidian"             = @{ Code = 0xE8A5; Pal = "violet" }
-        "adobe"                = @{ Code = 0xE8A5; Pal = "rose" }
-        "sumatra"              = @{ Code = 0xE8A5; Pal = "amber" }
-        "dropbox"              = @{ Code = 0xE753; Pal = "blue" }
-        "googledrive"          = @{ Code = 0xE753; Pal = "green" }
-        "localsend"            = @{ Code = 0xE8BD; Pal = "green" }
-        "qbittorrent"          = @{ Code = 0xE896; Pal = "blue" }
     }
 
     $catDefaults = @{
@@ -95,9 +42,7 @@ function Get-WinForgeAppVisual {
         "Utilities"        = @{ Code = 0xE71D; Pal = "slate" }
     }
 
-    $spec = if ($appRules.ContainsKey($AppId)) {
-        $appRules[$AppId]
-    } elseif ($catDefaults.ContainsKey($Category)) {
+    $spec = if ($catDefaults.ContainsKey($Category)) {
         $catDefaults[$Category]
     } else {
         @{ Code = 0xE71D; Pal = "slate" }
@@ -105,15 +50,16 @@ function Get-WinForgeAppVisual {
 
     $pal = $palettes[$spec.Pal]
     return [PSCustomObject]@{
-        Glyph  = [string][char]$spec.Code
-        Bg     = $pal.Bg
-        Border = $pal.Border
-        Fg     = $pal.Fg
+        ImageBytes = $iconBytes
+        Glyph      = [string][char]$spec.Code
+        Bg         = $pal.Bg
+        Border     = $pal.Border
+        Fg         = $pal.Fg
     }
 }
 
 function Initialize-WinForgeAppsCatalog {
-    <# Builds localized Step 1 application models with semantic icons and sorted category filter options. #>
+    <# Builds localized Step 1 application models with real app icons and sorted category filter options. #>
     $palNeutral = Get-WinForgeStatusPalette "neutral"
     $appItems = @()
     $appCats = [System.Collections.Generic.HashSet[string]]::new()
@@ -121,23 +67,27 @@ function Initialize-WinForgeAppsCatalog {
     foreach ($a in ($sync.configs.applications | Sort-Object Category, Name)) {
         $null = $appCats.Add($a.Category)
         $vis = Get-WinForgeAppVisual -AppId $a.Id -Category $a.Category
+        $hasImg = ($null -ne $vis.ImageBytes -and $vis.ImageBytes.Length -gt 0)
         $appItems += [PSCustomObject]@{
-            Id              = $a.Id
-            Name            = $a.Name
-            Category        = $a.Category
-            CategoryDisplay = Get-WinForgeCategoryText -RawCategory $a.Category
-            WingetId        = $a.WingetId
-            Description     = $a.Description
-            IconGlyph       = $vis.Glyph
-            IconBg          = $vis.Bg
-            IconBorder      = $vis.Border
-            IconFg          = $vis.Fg
-            IsSelected      = $false
-            StatusKey       = "StatusAvailable"
-            StatusLabel     = Get-WinForgeText -Key "StatusAvailable"
-            StatusBg        = $palNeutral.Bg
-            StatusDot       = $palNeutral.Dot
-            StatusFg        = $palNeutral.Fg
+            Id                     = $a.Id
+            Name                   = $a.Name
+            Category               = $a.Category
+            CategoryDisplay        = Get-WinForgeCategoryText -RawCategory $a.Category
+            WingetId               = $a.WingetId
+            Description            = $a.Description
+            IconImage              = $vis.ImageBytes
+            IconImageVisibility    = if ($hasImg) { "Visible" } else { "Collapsed" }
+            IconFallbackVisibility = if ($hasImg) { "Collapsed" } else { "Visible" }
+            IconGlyph              = $vis.Glyph
+            IconBg                 = $vis.Bg
+            IconBorder             = $vis.Border
+            IconFg                 = $vis.Fg
+            IsSelected             = $false
+            StatusKey              = "StatusAvailable"
+            StatusLabel            = Get-WinForgeText -Key "StatusAvailable"
+            StatusBg               = $palNeutral.Bg
+            StatusDot              = $palNeutral.Dot
+            StatusFg               = $palNeutral.Fg
         }
     }
 
