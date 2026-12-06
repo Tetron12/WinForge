@@ -77,6 +77,9 @@ function Invoke-WinForgeHeadlessPlan {
             $tw = $sync.configs.tweaks | Where-Object { $_.Id -eq $twId } | Select-Object -First 1
             if ($tw) { $null = Invoke-WinForgeTweak -Tweak $tw -Action $tweakAction }
         }
+        if (Get-Command Send-WinForgeShellSettingChange -ErrorAction SilentlyContinue) {
+            Send-WinForgeShellSettingChange
+        }
     }
     if (-not $Revert) {
         if ($Dns -eq "__DHCP__") {

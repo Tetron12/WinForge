@@ -150,7 +150,7 @@ if (-not $Help -and -not $ListPresets -and -not $NoElevation -and -not $isAdmin 
     }
     $psCmd = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
 
-    if ($Headless -or $Config -or $Preset -or $DryRun) {
+    if ($Headless -or $Config -or $Preset -or $DryRun -or $Revert) {
         try {
             $enc = New-WinForgeElevationCommand -ScriptPath $PSCommandPath -Parameters $elevParams -HeadlessMode
             $elevProc = Start-Process -FilePath $psCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $enc) -Verb RunAs -Wait -PassThru -ErrorAction Stop

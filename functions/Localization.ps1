@@ -187,8 +187,6 @@ function Set-WinForgeLocale {
                         $node.Content = $text
                     } elseif ($node -is [System.Windows.Controls.TextBlock]) {
                         $node.Text = $text
-                    } elseif ($node -is [System.Windows.Controls.TextBox]) {
-                        $node.ToolTip = $text
                     }
                 } elseif ($node.Tag.StartsWith("tip:")) {
                     $tipKey = $node.Tag.Substring(4)

@@ -198,7 +198,7 @@ function New-WinForgeLocalizedGpuCards {
             "StatusGpuMissing" { Get-WinForgeStatusPalette "danger" }
             default            { Get-WinForgeStatusPalette "neutral" }
         }
-        $primaryTool = if ($g.RecommendedTools -and $g.RecommendedTools.Count -gt 0) { $g.RecommendedTools[0] } else { "TechPowerUp.GPU-Z" }
+        $primaryTool = if ($g.PrimaryTool) { $g.PrimaryTool } else { "TechPowerUp.GPU-Z" }
         $cards += [PSCustomObject]@{
             Name              = $g.Name
             VendorTag         = if ($g.VendorId) { "VEN_$($g.VendorId) / DEV_$($g.DeviceId)" } else { $g.VendorName }

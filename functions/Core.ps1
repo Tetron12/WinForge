@@ -1,5 +1,30 @@
 # WinForge Core Engine - Logging, Runspaces, Restore Point, Config Export/Import, Telemetry
 
+function Invoke-WinForgeWithLogMutex {
+    <# Executes a scriptblock while safely holding the cross-thread log mutex. #>
+    param([Parameter(Mandatory = $true)][scriptblock]$Action)
+
+    $mutex = $null
+    $acquired = $false
+    try {
+        $mutex = New-Object System.Threading.Mutex($false, "WinForgeLogMutex")
+        try {
+            $acquired = $mutex.WaitOne(1000)
+        } catch [System.Threading.AbandonedMutexException] {
+            $acquired = $true
+        }
+        if (-not $acquired) { return $null }
+        return (& $Action)
+    } finally {
+        if ($mutex) {
+            if ($acquired) {
+                try { $mutex.ReleaseMutex() } catch { }
+            }
+            $mutex.Dispose()
+        }
+    }
+}
+
 function Initialize-WinForgeLogRotation {
     <# Archives winforge.log to .bak once it exceeds MaxBytes so temp logs stay bounded cleanly. #>
     param(
@@ -11,17 +36,13 @@ function Initialize-WinForgeLogRotation {
     try {
         $info = Get-Item -LiteralPath $LogPath -ErrorAction Stop
         if ($info.Length -lt $MaxBytes) { return $false }
-        $mutex = New-Object System.Threading.Mutex($false, "WinForgeLogMutex")
-        $null = $mutex.WaitOne(1000)
-        try {
+        $rotated = Invoke-WinForgeWithLogMutex -Action {
             $bak = "$LogPath.bak"
             if (Test-Path -LiteralPath $bak) { Remove-Item -LiteralPath $bak -Force -ErrorAction SilentlyContinue }
             Move-Item -LiteralPath $LogPath -Destination $bak -Force -ErrorAction Stop
             return $true
-        } finally {
-            $mutex.ReleaseMutex()
-            $mutex.Dispose()
         }
+        return ($rotated -eq $true)
     } catch {
         return $false
     }
@@ -41,11 +62,9 @@ function Write-WinForgeLog {
 
     if ($sync -and $sync.LogFile) {
         try {
-            $mutex = New-Object System.Threading.Mutex($false, "WinForgeLogMutex")
-            $null = $mutex.WaitOne(1000)
-            [System.IO.File]::AppendAllText($sync.LogFile, ($line + [Environment]::NewLine), [System.Text.Encoding]::UTF8)
-            $mutex.ReleaseMutex()
-            $mutex.Dispose()
+            $null = Invoke-WinForgeWithLogMutex -Action {
+                [System.IO.File]::AppendAllText($sync.LogFile, ($line + [Environment]::NewLine), [System.Text.Encoding]::UTF8)
+            }
         } catch { }
     }
 
@@ -349,7 +368,10 @@ function Test-WinForgeWinget {
 function Repair-WinForgeWinget {
     Write-WinForgeLog -Component "Winget" -Message "Bootstrapping / repairing Windows Package Manager (winget)..."
     try {
-        # Ensure NuGet / Microsoft.WinGet.Client or AppInstaller Appx registration
+        # Ensure Appx module compatibility (including PowerShell 7+) and AppInstaller registration
+        if (Get-Command Initialize-WinForgeAppxModule -ErrorAction SilentlyContinue) {
+            $null = Initialize-WinForgeAppxModule
+        }
         $appx = Get-AppxPackage -Name "Microsoft.DesktopAppInstaller" -AllUsers -ErrorAction SilentlyContinue
         if ($appx) {
             Add-AppxPackage -DisableDevelopmentMode -Register "$($appx.InstallLocation)\AppXManifest.xml" -ErrorAction SilentlyContinue

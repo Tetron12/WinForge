@@ -88,9 +88,7 @@ function Get-WinForgeOnlineNvidiaLatest {
         if ($resp -and $resp.IDS -and $resp.IDS.Count -gt 0) {
             $d = $resp.IDS[0].downloadInfo
             return [PSCustomObject]@{
-                Version     = [string]$d.Version
-                ReleaseDate = [string]$d.ReleaseDateTime
-                DownloadUrl = [string]$d.DownloadURL
+                Version = [string]$d.Version
             }
         }
     } catch { }
@@ -123,8 +121,6 @@ function Get-WinForgeGpuDiagnostics {
         if ($pnpId -match 'VEN_([0-9A-Fa-f]{4})') { $venId = $Matches[1].ToUpperInvariant() }
         if ($pnpId -match 'DEV_([0-9A-Fa-f]{4})') { $devId = $Matches[1].ToUpperInvariant() }
 
-        $isVirtual = ($name -match 'Microsoft Basic Display|Virtual|Parsec|RDP|Citrix|Hyper-V' -and $venId -eq "")
-
         $matchedPnp = $pnpDrivers | Where-Object { $_.DeviceID -eq $pnpId } | Select-Object -First 1
         $infName = if ($matchedPnp) { [string]$matchedPnp.InfName } else { "" }
         $signer = if ($matchedPnp) { [string]$matchedPnp.Signer } else { "" }
@@ -144,14 +140,14 @@ function Get-WinForgeGpuDiagnostics {
         $recKey = "GpuRecIntelArc"
         $recArgs = @($rawVer, $dateText)
         $portalUrl = ""
-        $wingetSuggest = @()
+        $primaryTool = "TechPowerUp.GPU-Z"
 
         switch ($venId) {
             "10DE" {
                 $vendorName = "NVIDIA"
                 $friendlyVer = Convert-WinForgeNvidiaVersion -WindowsDriverVersion $rawVer
                 $portalUrl = "https://www.nvidia.com/Download/index.aspx"
-                $wingetSuggest = @("TechPowerUp.NVCleanstall", "Nvidia.GeForceExperience", "Guru3D.DisplayDriverUninstaller")
+                $primaryTool = "TechPowerUp.NVCleanstall"
                 if (-not $vendorsSeen["10DE"]) {
                     $vendorsSeen["10DE"] = $true
                     $nvLatest = Get-WinForgeOnlineNvidiaLatest
@@ -166,7 +162,7 @@ function Get-WinForgeGpuDiagnostics {
             "1002" {
                 $vendorName = "AMD Radeon"
                 $portalUrl = "https://www.amd.com/en/support/download/drivers.html"
-                $wingetSuggest = @("TechPowerUp.GPU-Z", "Guru3D.DisplayDriverUninstaller")
+                $primaryTool = "TechPowerUp.GPU-Z"
                 $recKey = "GpuRecAmd"
                 $recArgs = @($rawVer, $dateText)
                 if ($ageDays -gt 120 -or $signer -match 'Microsoft Windows Hardware Compatibility') {
@@ -175,7 +171,7 @@ function Get-WinForgeGpuDiagnostics {
             }
             "8086" {
                 $vendorName = "Intel Graphics"
-                $wingetSuggest = @("Intel.IntelDriverAndSupportAssistant", "TechPowerUp.GPU-Z")
+                $primaryTool = "Intel.IntelDriverAndSupportAssistant"
                 $isLegacyUhd = ($name -match 'UHD|HD Graphics' -and $name -notmatch 'Arc|Iris Xe') -or ($devId -match '^(19|59|3E|9B|8A|4E)')
                 if ($isLegacyUhd) {
                     $portalUrl = "https://www.intel.com/content/www/us/en/download/776137/intel-7th-10th-gen-processor-graphics-windows.html"
@@ -226,23 +222,20 @@ function Get-WinForgeGpuDiagnostics {
             VendorName        = $vendorName
             VendorId          = $venId
             DeviceId          = $devId
-            PNPDeviceID       = $pnpId
             DriverVersion     = $rawVer
             FriendlyVersion   = $friendlyVer
             DriverDate        = $dateText
             DriverAgeDays     = $ageDays
             InfName           = $infName
             VRAMMB            = $vramMB
-            IsVirtual         = $isVirtual
             StatusKey         = $statusKey
-            StatusBadge       = $statusKey
             RecKey            = $recKey
             RecArgs           = $recArgs
             Recommendation    = $recFallback
             WuKey             = $wuKey
             WuArgs            = $wuArgs
             PortalUrl         = $portalUrl
-            RecommendedTools  = $wingetSuggest
+            PrimaryTool       = $primaryTool
         }
     }
 

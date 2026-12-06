@@ -150,7 +150,7 @@ if (-not $Help -and -not $ListPresets -and -not $NoElevation -and -not $isAdmin 
     }
     $psCmd = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
 
-    if ($Headless -or $Config -or $Preset -or $DryRun) {
+    if ($Headless -or $Config -or $Preset -or $DryRun -or $Revert) {
         try {
             $enc = New-WinForgeElevationCommand -ScriptPath $PSCommandPath -Parameters $elevParams -HeadlessMode
             $elevProc = Start-Process -FilePath $psCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $enc) -Verb RunAs -Wait -PassThru -ErrorAction Stop
@@ -389,6 +389,31 @@ function Invoke-WinForgeUpgradeAll {
 # === Module: Core.ps1 ===
 # WinForge Core Engine - Logging, Runspaces, Restore Point, Config Export/Import, Telemetry
 
+function Invoke-WinForgeWithLogMutex {
+    <# Executes a scriptblock while safely holding the cross-thread log mutex. #>
+    param([Parameter(Mandatory = $true)][scriptblock]$Action)
+
+    $mutex = $null
+    $acquired = $false
+    try {
+        $mutex = New-Object System.Threading.Mutex($false, "WinForgeLogMutex")
+        try {
+            $acquired = $mutex.WaitOne(1000)
+        } catch [System.Threading.AbandonedMutexException] {
+            $acquired = $true
+        }
+        if (-not $acquired) { return $null }
+        return (& $Action)
+    } finally {
+        if ($mutex) {
+            if ($acquired) {
+                try { $mutex.ReleaseMutex() } catch { }
+            }
+            $mutex.Dispose()
+        }
+    }
+}
+
 function Initialize-WinForgeLogRotation {
     <# Archives winforge.log to .bak once it exceeds MaxBytes so temp logs stay bounded cleanly. #>
     param(
@@ -400,17 +425,13 @@ function Initialize-WinForgeLogRotation {
     try {
         $info = Get-Item -LiteralPath $LogPath -ErrorAction Stop
         if ($info.Length -lt $MaxBytes) { return $false }
-        $mutex = New-Object System.Threading.Mutex($false, "WinForgeLogMutex")
-        $null = $mutex.WaitOne(1000)
-        try {
+        $rotated = Invoke-WinForgeWithLogMutex -Action {
             $bak = "$LogPath.bak"
             if (Test-Path -LiteralPath $bak) { Remove-Item -LiteralPath $bak -Force -ErrorAction SilentlyContinue }
             Move-Item -LiteralPath $LogPath -Destination $bak -Force -ErrorAction Stop
             return $true
-        } finally {
-            $mutex.ReleaseMutex()
-            $mutex.Dispose()
         }
+        return ($rotated -eq $true)
     } catch {
         return $false
     }
@@ -430,11 +451,9 @@ function Write-WinForgeLog {
 
     if ($sync -and $sync.LogFile) {
         try {
-            $mutex = New-Object System.Threading.Mutex($false, "WinForgeLogMutex")
-            $null = $mutex.WaitOne(1000)
-            [System.IO.File]::AppendAllText($sync.LogFile, ($line + [Environment]::NewLine), [System.Text.Encoding]::UTF8)
-            $mutex.ReleaseMutex()
-            $mutex.Dispose()
+            $null = Invoke-WinForgeWithLogMutex -Action {
+                [System.IO.File]::AppendAllText($sync.LogFile, ($line + [Environment]::NewLine), [System.Text.Encoding]::UTF8)
+            }
         } catch { }
     }
 
@@ -738,7 +757,10 @@ function Test-WinForgeWinget {
 function Repair-WinForgeWinget {
     Write-WinForgeLog -Component "Winget" -Message "Bootstrapping / repairing Windows Package Manager (winget)..."
     try {
-        # Ensure NuGet / Microsoft.WinGet.Client or AppInstaller Appx registration
+        # Ensure Appx module compatibility (including PowerShell 7+) and AppInstaller registration
+        if (Get-Command Initialize-WinForgeAppxModule -ErrorAction SilentlyContinue) {
+            $null = Initialize-WinForgeAppxModule
+        }
         $appx = Get-AppxPackage -Name "Microsoft.DesktopAppInstaller" -AllUsers -ErrorAction SilentlyContinue
         if ($appx) {
             Add-AppxPackage -DisableDevelopmentMode -Register "$($appx.InstallLocation)\AppXManifest.xml" -ErrorAction SilentlyContinue
@@ -1144,9 +1166,7 @@ function Get-WinForgeOnlineNvidiaLatest {
         if ($resp -and $resp.IDS -and $resp.IDS.Count -gt 0) {
             $d = $resp.IDS[0].downloadInfo
             return [PSCustomObject]@{
-                Version     = [string]$d.Version
-                ReleaseDate = [string]$d.ReleaseDateTime
-                DownloadUrl = [string]$d.DownloadURL
+                Version = [string]$d.Version
             }
         }
     } catch { }
@@ -1179,8 +1199,6 @@ function Get-WinForgeGpuDiagnostics {
         if ($pnpId -match 'VEN_([0-9A-Fa-f]{4})') { $venId = $Matches[1].ToUpperInvariant() }
         if ($pnpId -match 'DEV_([0-9A-Fa-f]{4})') { $devId = $Matches[1].ToUpperInvariant() }
 
-        $isVirtual = ($name -match 'Microsoft Basic Display|Virtual|Parsec|RDP|Citrix|Hyper-V' -and $venId -eq "")
-
         $matchedPnp = $pnpDrivers | Where-Object { $_.DeviceID -eq $pnpId } | Select-Object -First 1
         $infName = if ($matchedPnp) { [string]$matchedPnp.InfName } else { "" }
         $signer = if ($matchedPnp) { [string]$matchedPnp.Signer } else { "" }
@@ -1200,14 +1218,14 @@ function Get-WinForgeGpuDiagnostics {
         $recKey = "GpuRecIntelArc"
         $recArgs = @($rawVer, $dateText)
         $portalUrl = ""
-        $wingetSuggest = @()
+        $primaryTool = "TechPowerUp.GPU-Z"
 
         switch ($venId) {
             "10DE" {
                 $vendorName = "NVIDIA"
                 $friendlyVer = Convert-WinForgeNvidiaVersion -WindowsDriverVersion $rawVer
                 $portalUrl = "https://www.nvidia.com/Download/index.aspx"
-                $wingetSuggest = @("TechPowerUp.NVCleanstall", "Nvidia.GeForceExperience", "Guru3D.DisplayDriverUninstaller")
+                $primaryTool = "TechPowerUp.NVCleanstall"
                 if (-not $vendorsSeen["10DE"]) {
                     $vendorsSeen["10DE"] = $true
                     $nvLatest = Get-WinForgeOnlineNvidiaLatest
@@ -1222,7 +1240,7 @@ function Get-WinForgeGpuDiagnostics {
             "1002" {
                 $vendorName = "AMD Radeon"
                 $portalUrl = "https://www.amd.com/en/support/download/drivers.html"
-                $wingetSuggest = @("TechPowerUp.GPU-Z", "Guru3D.DisplayDriverUninstaller")
+                $primaryTool = "TechPowerUp.GPU-Z"
                 $recKey = "GpuRecAmd"
                 $recArgs = @($rawVer, $dateText)
                 if ($ageDays -gt 120 -or $signer -match 'Microsoft Windows Hardware Compatibility') {
@@ -1231,7 +1249,7 @@ function Get-WinForgeGpuDiagnostics {
             }
             "8086" {
                 $vendorName = "Intel Graphics"
-                $wingetSuggest = @("Intel.IntelDriverAndSupportAssistant", "TechPowerUp.GPU-Z")
+                $primaryTool = "Intel.IntelDriverAndSupportAssistant"
                 $isLegacyUhd = ($name -match 'UHD|HD Graphics' -and $name -notmatch 'Arc|Iris Xe') -or ($devId -match '^(19|59|3E|9B|8A|4E)')
                 if ($isLegacyUhd) {
                     $portalUrl = "https://www.intel.com/content/www/us/en/download/776137/intel-7th-10th-gen-processor-graphics-windows.html"
@@ -1282,23 +1300,20 @@ function Get-WinForgeGpuDiagnostics {
             VendorName        = $vendorName
             VendorId          = $venId
             DeviceId          = $devId
-            PNPDeviceID       = $pnpId
             DriverVersion     = $rawVer
             FriendlyVersion   = $friendlyVer
             DriverDate        = $dateText
             DriverAgeDays     = $ageDays
             InfName           = $infName
             VRAMMB            = $vramMB
-            IsVirtual         = $isVirtual
             StatusKey         = $statusKey
-            StatusBadge       = $statusKey
             RecKey            = $recKey
             RecArgs           = $recArgs
             Recommendation    = $recFallback
             WuKey             = $wuKey
             WuArgs            = $wuArgs
             PortalUrl         = $portalUrl
-            RecommendedTools  = $wingetSuggest
+            PrimaryTool       = $primaryTool
         }
     }
 
@@ -1495,8 +1510,6 @@ function Set-WinForgeLocale {
                         $node.Content = $text
                     } elseif ($node -is [System.Windows.Controls.TextBlock]) {
                         $node.Text = $text
-                    } elseif ($node -is [System.Windows.Controls.TextBox]) {
-                        $node.ToolTip = $text
                     }
                 } elseif ($node.Tag.StartsWith("tip:")) {
                     $tipKey = $node.Tag.Substring(4)
@@ -3303,7 +3316,7 @@ function New-WinForgeLocalizedGpuCards {
             "StatusGpuMissing" { Get-WinForgeStatusPalette "danger" }
             default            { Get-WinForgeStatusPalette "neutral" }
         }
-        $primaryTool = if ($g.RecommendedTools -and $g.RecommendedTools.Count -gt 0) { $g.RecommendedTools[0] } else { "TechPowerUp.GPU-Z" }
+        $primaryTool = if ($g.PrimaryTool) { $g.PrimaryTool } else { "TechPowerUp.GPU-Z" }
         $cards += [PSCustomObject]@{
             Name              = $g.Name
             VendorTag         = if ($g.VendorId) { "VEN_$($g.VendorId) / DEV_$($g.DeviceId)" } else { $g.VendorName }
@@ -18017,6 +18030,9 @@ function Invoke-WinForgeHeadlessPlan {
         foreach ($twId in $Tweaks) {
             $tw = $sync.configs.tweaks | Where-Object { $_.Id -eq $twId } | Select-Object -First 1
             if ($tw) { $null = Invoke-WinForgeTweak -Tweak $tw -Action $tweakAction }
+        }
+        if (Get-Command Send-WinForgeShellSettingChange -ErrorAction SilentlyContinue) {
+            Send-WinForgeShellSettingChange
         }
     }
     if (-not $Revert) {

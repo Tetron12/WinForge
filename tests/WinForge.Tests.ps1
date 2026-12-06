@@ -390,5 +390,15 @@ Remove-Item -LiteralPath $tmpRotLog, "$tmpRotLog.bak" -Force -ErrorAction Silent
 $sumText = Get-WinForgeDiagnosticSummary
 Assert-True ($rotOk -and ($sumText -match 'WinForge Summary') -and ($sumText -match 'Profile:')) "Log rotation archives oversized logs to .bak and Get-WinForgeDiagnosticSummary formats clean summary"
 
+# 21. Mutex Helper, Headless Revert Elevation & Shell Broadcast, Clean GPU Output
+$mutexRes = Invoke-WinForgeWithLogMutex -Action { return "mutex_ok" }
+$startSrc = Get-Content -LiteralPath (Join-Path $root "scripts\start.ps1") -Raw
+$mainSrc = Get-Content -LiteralPath (Join-Path $root "scripts\main.ps1") -Raw
+$hasRevertSync = ($startSrc -match '\$Headless\s+-or\s+\$Config\s+-or\s+\$Preset\s+-or\s+\$DryRun\s+-or\s+\$Revert')
+$hasHeadlessBroadcast = ($mainSrc -match 'Send-WinForgeShellSettingChange')
+$gpuProps = @($firstGpu.PSObject.Properties.Name)
+$gpuClean = (-not [string]::IsNullOrWhiteSpace($firstGpu.PrimaryTool)) -and ($gpuProps -notcontains "RecommendedTools") -and ($gpuProps -notcontains "PNPDeviceID") -and ($gpuProps -notcontains "IsVirtual")
+Assert-True (($mutexRes -eq "mutex_ok") -and $hasRevertSync -and $hasHeadlessBroadcast -and $gpuClean) "Log mutex helper, -Revert sync elevation, headless shell broadcast, and clean GPU object verified"
+
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }
