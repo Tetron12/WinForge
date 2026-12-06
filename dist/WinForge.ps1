@@ -5257,7 +5257,7 @@ $sync.configs.appx_debloat = @'
   },
   {
     "PackageId": "Microsoft.549981C3F5F10",
-    "Name": "549981C3F5F10",
+    "Name": "Cortana",
     "Category": "AI & Assistants",
     "Description": "Windows built-in or pre-installed package (Microsoft.549981C3F5F10).",
     "Recommendation": "safe",
@@ -5657,7 +5657,7 @@ $sync.configs.appx_debloat = @'
   },
   {
     "PackageId": "Microsoft.Microsoft3DViewer",
-    "Name": "Microsoft3 D Viewer",
+    "Name": "Microsoft 3D Viewer",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (Microsoft.Microsoft3DViewer).",
     "Recommendation": "safe",
