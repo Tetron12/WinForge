@@ -36,7 +36,7 @@
 
 ### Quick Launch (Recommended)
 
-1. Download [`dist/WinForge.ps1`](dist/WinForge.ps1) (from the repository or the latest GitHub Release).
+1. Download [`dist/WinForge.ps1`](dist/WinForge.ps1).
 2. **Right-click `WinForge.ps1` -> Run with PowerShell**.
 3. Accept the Windows UAC Administrator prompt when asked. WinForge elevates automatically (or continues cleanly in Standard User mode if UAC is declined) and launches the WPF interface on a dedicated STA runspace.
 
