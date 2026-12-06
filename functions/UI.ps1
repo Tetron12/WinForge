@@ -222,9 +222,6 @@ function Show-WinForgeUI {
             }
         })
     }
-    if ($sync.Controls["ChkRestartExplorer"]) {
-        $sync.Controls["ChkRestartExplorer"].Add_Click({ $sync.UserTouchedRestartExplorer = $true })
-    }
     if ($sync.Controls["ChkBlockWuDrivers"]) {
         $sync.Controls["ChkBlockWuDrivers"].Add_Click({
             $sync.UserOverrodeSelections = $true
@@ -336,7 +333,7 @@ function Show-WinForgeUI {
         $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ List = $selected } -ScriptBlock {
             param($List)
             foreach ($tw in $List) { $null = Invoke-WinForgeTweak -Tweak $tw -Action "Revert" }
-            Send-WinForgeShellSettingChange
+            Invoke-WinForgeAutoShellRefresh -Tweaks $List
         } -OnComplete { Start-WinForgeAutoTweaksScan }
     })
 
@@ -351,16 +348,6 @@ function Show-WinForgeUI {
 
     $sync.Controls["BtnResetDns"].Add_Click({
         $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock { Invoke-WinForgePhysicalAdaptersDns -Reset }
-    })
-    $sync.Controls["BtnRestartExplorer"].Add_Click({ Restart-WinForgeExplorer })
-    $sync.Controls["BtnOvRestartExplorer"].Add_Click({ Restart-WinForgeExplorer })
-    $sync.Controls["BtnOvRepairWinget"].Add_Click({
-        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
-            Repair-WinForgeWinget
-        } -OnComplete {
-            Update-WinForgeTelemetry -Async
-            Start-WinForgeAutoAppsScan -SmartSelect
-        }
     })
 
     $timer = New-Object System.Windows.Threading.DispatcherTimer
@@ -410,11 +397,7 @@ function Show-WinForgeUI {
         New-WinForgeLocalizedRuntimes
         Select-WinForgeHomeProfile -ProfileKey $sync.SelectedHomeProfile -InitialSync
 
-        Update-WinForgeTelemetry -Async
-        Update-WinForgeGpuCards
-        Start-WinForgeAutoTweaksScan -SmartSelect
-        Start-WinForgeAutoDebloatScan -SmartSelect
-        Start-WinForgeAutoAppsScan -SmartSelect
+        Start-WinForgeAutoStartup
 
         $initMsg = Get-WinForgeText -Key "MsgInitialized" -FormatArgs @($sync.CurrentLocale, [System.Globalization.CultureInfo]::CurrentUICulture.Name)
         Write-WinForgeLog -Level "OK" -Component "WinForge" -Message $initMsg

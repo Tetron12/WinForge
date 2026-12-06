@@ -118,9 +118,10 @@ try {
             }
         }
         $tabCountOk = ($sync.Controls["MainTabs"].Items.Count -eq 6)
-        $cleanHeaderOk = (-not $sync.Controls.ContainsKey("BtnRestorePoint")) -and (-not $sync.Controls.ContainsKey("BtnExportCfg")) -and (-not $sync.Controls.ContainsKey("BtnImportCfg")) -and (-not $sync.Controls.ContainsKey("TxtCultureCode")) -and ($null -ne $sync.Controls["CmbLocale"]) -and (-not $sync.Controls.ContainsKey("BtnBundleEssential")) -and (-not $sync.Controls.ContainsKey("BtnBundleDev"))
+        $cleanHeaderOk = (-not $sync.Controls.ContainsKey("BtnRestorePoint")) -and (-not $sync.Controls.ContainsKey("BtnExportCfg")) -and (-not $sync.Controls.ContainsKey("BtnImportCfg")) -and (-not $sync.Controls.ContainsKey("TxtCultureCode")) -and ($null -ne $sync.Controls["CmbLocale"]) -and (-not $sync.Controls.ContainsKey("BtnBundleEssential")) -and (-not $sync.Controls.ContainsKey("BtnBundleDev")) -and (-not $sync.Controls.ContainsKey("BtnOvRepairWinget")) -and (-not $sync.Controls.ContainsKey("BtnOvRestartExplorer")) -and (-not $sync.Controls.ContainsKey("BtnRestartExplorer")) -and (-not $sync.Controls.ContainsKey("ChkRestartExplorer"))
         New-WinForgeHomeProfiles
-        $twoProfilesOk = ($sync.Controls["HomeProfileItems"].ItemsSource.Count -eq 2)
+        $hpItems = @($sync.Controls["HomeProfileItems"].ItemsSource)
+        $twoProfilesOk = ($hpItems.Count -eq 2) -and ($hpItems[0].PreviewIcons.Count -ge 5) -and ($hpItems[1].PreviewIcons.Count -ge 5) -and ($null -ne $sync.Controls["TxtHomeSelectedMeta"])
         $tablessWizardOk = (-not $sync.Controls.ContainsKey("NavOverview")) -and ($null -ne $sync.Controls["WizardNavBar"]) -and ($sync.Controls["WizardNavBar"].Visibility -eq [System.Windows.Visibility]::Collapsed)
         Set-WinForgeWizardStep 1
         $step1BarVis = ($sync.Controls["WizardNavBar"].Visibility -eq [System.Windows.Visibility]::Visible)
@@ -397,10 +398,17 @@ $mutexRes = Invoke-WinForgeWithLogMutex -Action { return "mutex_ok" }
 $startSrc = Get-Content -LiteralPath (Join-Path $root "scripts\start.ps1") -Raw
 $mainSrc = Get-Content -LiteralPath (Join-Path $root "scripts\main.ps1") -Raw
 $hasRevertSync = ($startSrc -match '\$Headless\s+-or\s+\$Config\s+-or\s+\$Preset\s+-or\s+\$DryRun\s+-or\s+\$Revert')
-$hasHeadlessBroadcast = ($mainSrc -match 'Send-WinForgeShellSettingChange')
+$autoSrc = Get-Content -LiteralPath (Join-Path $root "functions\Automation.ps1") -Raw
+$hasHeadlessBroadcast = ($mainSrc -match 'Invoke-WinForgeAutoShellRefresh') -and ($autoSrc -match 'Send-WinForgeShellSettingChange')
 $gpuProps = @($firstGpu.PSObject.Properties.Name)
 $gpuClean = (-not [string]::IsNullOrWhiteSpace($firstGpu.PrimaryTool)) -and ($gpuProps -notcontains "RecommendedTools") -and ($gpuProps -notcontains "PNPDeviceID") -and ($gpuProps -notcontains "IsVirtual")
 Assert-True (($mutexRes -eq "mutex_ok") -and $hasRevertSync -and $hasHeadlessBroadcast -and $gpuClean) "Log mutex helper, -Revert sync elevation, headless shell broadcast, and clean GPU object verified"
+
+# 22. Centralized Automation Hub Verification
+$autoFnsOk = ($null -ne (Get-Command Start-WinForgeAutoStartup -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Resolve-WinForgeAutoWinget -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Invoke-WinForgeAutoShellRefresh -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Invoke-WinForgeAutoPostSetupSync -ErrorAction SilentlyContinue))
+$expReqTrue = Test-WinForgeExplorerRestartRequired -Tweaks @([PSCustomObject]@{ Category = "Explorer" })
+$expReqFalse = Test-WinForgeExplorerRestartRequired -Tweaks @([PSCustomObject]@{ Category = "Privacy" })
+Assert-True ($autoFnsOk -and $expReqTrue -and (-not $expReqFalse)) "Centralized Automation.ps1 hub and automatic Explorer restart detector verified"
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

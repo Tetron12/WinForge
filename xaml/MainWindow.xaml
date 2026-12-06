@@ -371,7 +371,7 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel MaxWidth="980" HorizontalAlignment="Stretch" VerticalAlignment="Top">
                             <!-- Compact System Readiness Telemetry Bar -->
-                            <Border Style="{StaticResource CardBorder}" Padding="0" Margin="0,0,0,14">
+                            <Border Style="{StaticResource CardBorder}" Padding="0" Margin="0,0,0,18">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="1.05*"/>
@@ -379,7 +379,7 @@
                                         <ColumnDefinition Width="1*"/>
                                         <ColumnDefinition Width="0.9*"/>
                                     </Grid.ColumnDefinitions>
-                                    <Border Grid.Column="0" Padding="13,9" BorderBrush="#2C2C33" BorderThickness="0,0,1,0">
+                                    <Border Grid.Column="0" Padding="13,10" BorderBrush="#2C2C33" BorderThickness="0,0,1,0">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE770;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#4CC2FF" VerticalAlignment="Top" Margin="0,2,9,0"/>
                                             <StackPanel>
@@ -389,7 +389,7 @@
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>
-                                    <Border Grid.Column="1" Padding="13,9" BorderBrush="#2C2C33" BorderThickness="0,0,1,0">
+                                    <Border Grid.Column="1" Padding="13,10" BorderBrush="#2C2C33" BorderThickness="0,0,1,0">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE950;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#A78BFA" VerticalAlignment="Top" Margin="0,2,9,0"/>
                                             <StackPanel>
@@ -399,7 +399,7 @@
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>
-                                    <Border Grid.Column="2" Padding="13,9" BorderBrush="#2C2C33" BorderThickness="0,0,1,0">
+                                    <Border Grid.Column="2" Padding="13,10" BorderBrush="#2C2C33" BorderThickness="0,0,1,0">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE964;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#34D399" VerticalAlignment="Top" Margin="0,2,9,0"/>
                                             <StackPanel>
@@ -409,7 +409,7 @@
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>
-                                    <Border Grid.Column="3" Padding="13,9">
+                                    <Border Grid.Column="3" Padding="13,10">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE7B8;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#FBBF24" VerticalAlignment="Top" Margin="0,2,9,0"/>
                                             <StackPanel>
@@ -423,58 +423,88 @@
                             </Border>
 
                             <!-- Home Mode Heading + Clean Home Language Selector -->
-                            <DockPanel Margin="0,2,0,12">
+                            <DockPanel Margin="0,0,0,16">
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
                                     <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#A1A1AA" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                     <TextBlock Tag="loc:HeaderLanguage" Text="Language" FontSize="12.5" Foreground="#A1A1AA" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                     <ComboBox x:Name="CmbLocale" Style="{StaticResource DarkComboBox}" Width="175" SelectedValuePath="Code" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
                                 </StackPanel>
                                 <StackPanel>
-                                    <TextBlock Tag="loc:HomeWelcomeTitle" Text="How would you like to set up this PC?" FontSize="19" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                    <TextBlock Tag="loc:HomeWelcomeSubtitle" Text="Choose a starting profile or select Custom to configure apps, drivers, cleanup, tweaks, and DNS step by step." FontSize="12.5" Foreground="#A1A1AA" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                    <TextBlock Tag="loc:HomeWelcomeTitle" Text="How would you like to set up this PC?" FontSize="20" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                    <TextBlock Tag="loc:HomeWelcomeSubtitle" Text="Choose a starting profile or walk through every step individually to customize." FontSize="13" Foreground="#A1A1AA" Margin="0,4,0,0" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </DockPanel>
 
-                            <!-- Selectable Profile Options (Standard / Developer / Gaming / Privacy / Custom) -->
-                            <ItemsControl x:Name="HomeProfileItems" Margin="0,0,0,14">
+                            <!-- Side-by-Side Profile Comparison Cards -->
+                            <ItemsControl x:Name="HomeProfileItems" Margin="-6,0,-6,18">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="2"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Tag="{Binding Key}" Margin="0,0,0,8" Cursor="Hand" FocusVisualStyle="{x:Null}">
+                                        <Button Tag="{Binding Key}" Margin="6,0" Cursor="Hand" FocusVisualStyle="{x:Null}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
                                             <Button.Template>
                                                 <ControlTemplate TargetType="Button">
-                                                    <Border x:Name="cardBd" Background="{Binding CardBg}" BorderBrush="{Binding CardBorder}" BorderThickness="1.2" CornerRadius="8" Padding="14,11">
+                                                    <Border x:Name="cardBd" Background="{Binding CardBg}" BorderBrush="{Binding CardBorder}" BorderThickness="1.3" CornerRadius="10" Padding="0">
                                                         <Grid>
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="Auto"/>
-                                                                <ColumnDefinition Width="Auto"/>
-                                                                <ColumnDefinition Width="*"/>
-                                                                <ColumnDefinition Width="Auto"/>
-                                                            </Grid.ColumnDefinitions>
-                                                            <!-- Radio selection indicator -->
-                                                            <Grid Grid.Column="0" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center">
-                                                                <Ellipse Stroke="{Binding RingBrush}" StrokeThickness="1.6" Fill="#161618"/>
-                                                                <Ellipse Width="9" Height="9" Fill="#4CC2FF" Visibility="{Binding DotVisibility}"/>
+                                                            <Grid.RowDefinitions>
+                                                                <RowDefinition Height="3"/>
+                                                                <RowDefinition Height="*"/>
+                                                            </Grid.RowDefinitions>
+                                                            <Border Grid.Row="0" Background="{Binding TopStripeBrush}" CornerRadius="9,9,0,0"/>
+                                                            <Grid Grid.Row="1" Margin="20,18,20,18">
+                                                                <Grid.RowDefinitions>
+                                                                    <RowDefinition Height="Auto"/>
+                                                                    <RowDefinition Height="*"/>
+                                                                    <RowDefinition Height="Auto"/>
+                                                                    <RowDefinition Height="Auto"/>
+                                                                </Grid.RowDefinitions>
+                                                                <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                                                                    <Grid DockPanel.Dock="Right" Width="20" Height="20" VerticalAlignment="Top" Margin="8,2,0,0">
+                                                                        <Ellipse Stroke="{Binding RingBrush}" StrokeThickness="1.8" Fill="#141418"/>
+                                                                        <Ellipse Width="10" Height="10" Fill="{Binding AccentColor}" Visibility="{Binding DotVisibility}"/>
+                                                                    </Grid>
+                                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                        <Border Width="42" Height="42" CornerRadius="9" Background="{Binding BadgeBg}" BorderBrush="{Binding BadgeBorder}" BorderThickness="1" Margin="0,0,13,0">
+                                                                            <TextBlock Text="{Binding IconGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="18" Foreground="{Binding AccentColor}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                        </Border>
+                                                                        <StackPanel VerticalAlignment="Center">
+                                                                            <TextBlock Text="{Binding Name}" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                                                            <Border Background="{Binding BadgeBg}" BorderBrush="{Binding BadgeBorder}" BorderThickness="1" CornerRadius="4" Padding="7,2" HorizontalAlignment="Left" Margin="0,4,0,0">
+                                                                                <TextBlock Text="{Binding RoleBadge}" FontSize="10" FontWeight="Bold" Foreground="{Binding AccentColor}"/>
+                                                                            </Border>
+                                                                        </StackPanel>
+                                                                    </StackPanel>
+                                                                </DockPanel>
+                                                                <TextBlock Grid.Row="1" Text="{Binding Description}" FontSize="12.5" Foreground="#B4B4BE" LineHeight="19" TextWrapping="Wrap" MinHeight="42" VerticalAlignment="Top"/>
+                                                                <Border Grid.Row="2" Background="#141418" BorderBrush="#262630" BorderThickness="1" CornerRadius="7" Padding="10,8" Margin="0,14,0,12">
+                                                                    <DockPanel>
+                                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding ExtraAppsLabel}" Visibility="{Binding ExtraAppsVis}" FontSize="11.5" FontWeight="SemiBold" Foreground="#8E8E9B" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                                                        <ItemsControl ItemsSource="{Binding PreviewIcons}">
+                                                                            <ItemsControl.ItemsPanel>
+                                                                                <ItemsPanelTemplate>
+                                                                                    <StackPanel Orientation="Horizontal"/>
+                                                                                </ItemsPanelTemplate>
+                                                                            </ItemsControl.ItemsPanel>
+                                                                            <ItemsControl.ItemTemplate>
+                                                                                <DataTemplate>
+                                                                                    <Image Source="{Binding Image}" ToolTip="{Binding Name}" Width="20" Height="20" Margin="0,0,8,0" RenderOptions.BitmapScalingMode="HighQuality" Stretch="Uniform"/>
+                                                                                </DataTemplate>
+                                                                            </ItemsControl.ItemTemplate>
+                                                                        </ItemsControl>
+                                                                    </DockPanel>
+                                                                </Border>
+                                                                <Border Grid.Row="3" Background="#17171D" BorderBrush="#282832" BorderThickness="1" CornerRadius="6" Padding="11,7">
+                                                                    <TextBlock Text="{Binding Summary}" FontSize="12" FontWeight="Medium" Foreground="#D4D4D8" HorizontalAlignment="Center"/>
+                                                                </Border>
                                                             </Grid>
-                                                            <Border Grid.Column="1" Width="34" Height="34" CornerRadius="6" Background="#26262E" BorderBrush="#34343E" BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center">
-                                                                <TextBlock Text="{Binding IconGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{Binding AccentColor}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                            </Border>
-                                                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,12,0">
-                                                                <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                                                <TextBlock Text="{Binding Description}" FontSize="12" Foreground="#A1A1AA" TextWrapping="Wrap" Margin="0,1,0,0"/>
-                                                            </StackPanel>
-                                                            <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                                                                <Border Background="#26262C" BorderBrush="#33333C" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,0,10,0">
-                                                                    <TextBlock Text="{Binding Summary}" FontSize="11" Foreground="#A1A1AA"/>
-                                                                </Border>
-                                                                <Border Background="{Binding BadgeBg}" BorderBrush="{Binding BadgeBorder}" BorderThickness="1" CornerRadius="4" Padding="7,2">
-                                                                    <TextBlock Text="{Binding RoleBadge}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding AccentColor}"/>
-                                                                </Border>
-                                                            </StackPanel>
                                                         </Grid>
                                                     </Border>
                                                     <ControlTemplate.Triggers>
                                                         <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter TargetName="cardBd" Property="BorderBrush" Value="#4CC2FF"/>
+                                                            <Setter TargetName="cardBd" Property="BorderBrush" Value="{Binding HoverBorder}"/>
                                                         </Trigger>
                                                     </ControlTemplate.Triggers>
                                                 </ControlTemplate>
@@ -484,17 +514,17 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <!-- Home Action Footer Bar (Quick Apply vs Step-by-Step + Quick Tools) -->
-                            <Border Style="{StaticResource CardBorder}" Padding="14,10">
+                            <!-- Clean Home Action Footer Bar -->
+                            <Border Style="{StaticResource CardBorder}" Padding="16,12">
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button x:Name="BtnHomeQuickApply" Style="{StaticResource SecondaryBtn}" Margin="0,0,8,0" Height="34" Padding="14,0">
+                                        <Button x:Name="BtnHomeQuickApply" Style="{StaticResource SecondaryBtn}" Margin="0,0,10,0" Height="36" Padding="16,0">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="#4CC2FF"/>
                                                 <TextBlock Tag="loc:BtnHomeQuickApply" Text="Quick Apply Profile" VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </Button>
-                                        <Button x:Name="BtnHomeStartWizard" Style="{StaticResource PrimaryBtn}" Height="34" Padding="16,0">
+                                        <Button x:Name="BtnHomeStartWizard" Style="{StaticResource PrimaryBtn}" Height="36" Padding="18,0">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Tag="loc:BtnHomeStepByStep" Text="Customize Step by Step" VerticalAlignment="Center"/>
                                                 <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="8,1,0,0" VerticalAlignment="Center"/>
@@ -502,8 +532,8 @@
                                         </Button>
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button x:Name="BtnOvRepairWinget" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnRepairWinget" Content="Repair Winget" Margin="0,0,6,0"/>
-                                        <Button x:Name="BtnOvRestartExplorer" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnRestartExplorer" Content="Restart Explorer"/>
+                                        <Ellipse x:Name="DotHomeSelected" Width="8" Height="8" Fill="#4CC2FF" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="TxtHomeSelectedMeta" Text="" FontSize="12.5" FontWeight="Medium" Foreground="#D4D4D8" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </DockPanel>
                             </Border>
@@ -896,8 +926,7 @@
                         <Border Grid.Row="4" Style="{StaticResource CardBorder}" Margin="0,10,0,0" Padding="12,9">
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button x:Name="BtnResetDns" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetDns" Content="Reset DHCP" Margin="0,0,6,0"/>
-                                    <Button x:Name="BtnRestartExplorer" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnRestartExplorer" Content="Restart Explorer"/>
+                                    <Button x:Name="BtnResetDns" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetDns" Content="Reset DHCP"/>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#4CC2FF" Margin="0,0,8,0" VerticalAlignment="Center"/>
@@ -989,14 +1018,9 @@
                             <Border Style="{StaticResource CardBorder}" Padding="14,12" Margin="0,0,0,10">
                                 <DockPanel>
                                     <Button x:Name="BtnApplyAllSetup" DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Height="38" Padding="20,0" Content="Apply Setup" VerticalAlignment="Center"/>
-                                    <StackPanel VerticalAlignment="Center">
-                                        <CheckBox x:Name="ChkRestorePoint" IsChecked="True" Margin="0,0,0,6">
-                                            <TextBlock Tag="loc:OptCreateRestorePoint" Text="Create a System Restore Point before making changes (Recommended)" Foreground="#E4E4E7" FontSize="12.5"/>
-                                        </CheckBox>
-                                        <CheckBox x:Name="ChkRestartExplorer">
-                                            <TextBlock Tag="loc:OptRestartExplorer" Text="Restart Windows Explorer after applying system tweaks" Foreground="#E4E4E7" FontSize="12.5"/>
-                                        </CheckBox>
-                                    </StackPanel>
+                                    <CheckBox x:Name="ChkRestorePoint" IsChecked="True" VerticalAlignment="Center">
+                                        <TextBlock Tag="loc:OptCreateRestorePoint" Text="Create a System Restore Point before making changes (Recommended)" Foreground="#E4E4E7" FontSize="12.5"/>
+                                    </CheckBox>
                                 </DockPanel>
                             </Border>
 

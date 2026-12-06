@@ -72,13 +72,14 @@ function Invoke-WinForgeHeadlessPlan {
         $null = New-WinForgeRestorePoint
     }
     if (-not $Revert -and $Apps -and $Apps.Count -gt 0) { $null = Install-WinForgeApps -AppIds $Apps }
+    $appliedTweaks = @()
     if ($Tweaks -and $Tweaks.Count -gt 0) {
         foreach ($twId in $Tweaks) {
             $tw = $sync.configs.tweaks | Where-Object { $_.Id -eq $twId } | Select-Object -First 1
-            if ($tw) { $null = Invoke-WinForgeTweak -Tweak $tw -Action $tweakAction }
-        }
-        if (Get-Command Send-WinForgeShellSettingChange -ErrorAction SilentlyContinue) {
-            Send-WinForgeShellSettingChange
+            if ($tw) {
+                $appliedTweaks += $tw
+                $null = Invoke-WinForgeTweak -Tweak $tw -Action $tweakAction
+            }
         }
     }
     if (-not $Revert) {
@@ -89,6 +90,9 @@ function Invoke-WinForgeHeadlessPlan {
         }
         if ($targetDebloat.Count -gt 0) { $null = Remove-WinForgeAppxPackages -PackageIds $targetDebloat }
         if ($OneDrive) { $null = Invoke-WinForgeOneDriveUninstall }
+    }
+    if (($appliedTweaks.Count -gt 0 -or $targetDebloat.Count -gt 0) -and (Get-Command Invoke-WinForgeAutoShellRefresh -ErrorAction SilentlyContinue)) {
+        Invoke-WinForgeAutoShellRefresh -Tweaks $appliedTweaks
     }
 }
 

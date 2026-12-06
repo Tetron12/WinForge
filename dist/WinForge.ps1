@@ -315,12 +315,9 @@ function Install-WinForgeApps {
         return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = 0 }
     }
 
-    if (-not (Test-WinForgeWinget)) {
-        Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Winget is not ready. Attempting automatic repair..."
-        if (-not (Repair-WinForgeWinget)) {
-            Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Cannot install via Winget because winget.exe is unavailable."
-            return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = $AppIds.Count }
-        }
+    if (-not (Resolve-WinForgeAutoWinget)) {
+        Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Cannot install via Winget because winget.exe is unavailable."
+        return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = $AppIds.Count }
     }
 
     Write-WinForgeLog -Component "Apps" -Message "Scanning installed packages to skip existing apps..."
@@ -384,6 +381,231 @@ function Invoke-WinForgeUpgradeAll {
     $upCode = Invoke-WinForgeWingetCommand -ArgumentList @("upgrade", "--all", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity") -Label "UpgradeAll" -LogSummary
     Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Winget upgrade finished (ExitCode: $upCode)."
     return ($upCode -eq 0)
+}
+
+# === Module: Automation.ps1 ===
+# WinForge Automation Hub - Centralized Startup Scanners, Self-Healing & Post-Action Pipelines
+
+function Start-WinForgeAutoStartup {
+    <# Launches all automatic startup telemetry, GPU diagnostics, and catalog scanners once the UI renders. #>
+    Update-WinForgeTelemetry -Async
+    Update-WinForgeGpuCards
+    Start-WinForgeAutoTweaksScan -SmartSelect
+    Start-WinForgeAutoDebloatScan -SmartSelect
+    Start-WinForgeAutoAppsScan -SmartSelect
+}
+
+function Resolve-WinForgeAutoWinget {
+    <# Ensures Winget is operational before package operations, repairing automatically when unavailable. #>
+    if (Test-WinForgeWinget) { return $true }
+    Write-WinForgeLog -Level "WARN" -Component "Automation" -Message "Winget is not ready. Running automatic self-repair..."
+    if (Repair-WinForgeWinget) { return $true }
+    Write-WinForgeLog -Level "ERROR" -Component "Automation" -Message "Automatic Winget repair failed; winget.exe remains unavailable."
+    return $false
+}
+
+function Test-WinForgeExplorerRestartRequired {
+    <# Returns true when any applied or reverted tweak targets Explorer, Taskbar, or Appearance surfaces. #>
+    param([object[]]$Tweaks = @())
+    if (-not $Tweaks -or $Tweaks.Count -eq 0) { return $false }
+    foreach ($tw in $Tweaks) {
+        if ($tw -and ($tw.Category -in @("Explorer", "Taskbar", "Appearance"))) {
+            return $true
+        }
+    }
+    return $false
+}
+
+function Invoke-WinForgeAutoShellRefresh {
+    <# Automatically broadcasts Windows policy/theme changes and restarts Explorer when shell tweaks changed. #>
+    param(
+        [object[]]$Tweaks = @(),
+        [switch]$ForceExplorerRestart
+    )
+
+    Send-WinForgeShellSettingChange
+    if ($ForceExplorerRestart -or (Test-WinForgeExplorerRestartRequired -Tweaks $Tweaks)) {
+        Restart-WinForgeExplorer
+    }
+}
+
+function Invoke-WinForgeAutoPostSetupSync {
+    <# Resets manual app override state and re-runs smart catalog scanners after apply operations complete. #>
+    $sync.UserTouchedApps = $false
+    Start-WinForgeAutoAppsScan -SmartSelect
+    Start-WinForgeAutoDebloatScan
+    Start-WinForgeAutoTweaksScan
+}
+
+function Start-WinForgeAutoAppsScan {
+    <# Scans installed Winget packages and native runtimes in background, optionally applying smart preset selection. #>
+    param([switch]$SmartSelect)
+    Set-WinForgeStepScanning -StepIndex 1 -IsScanning $true
+    $doSmart = [bool]$SmartSelect
+    $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ DoSmart = $doSmart } -ScriptBlock {
+        param([bool]$DoSmart)
+        $wSet = Get-WinForgeInstalledWingetIds
+        $extra = @{}
+        try {
+            $dxVer = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\DirectX" -ErrorAction SilentlyContinue).Version
+            if ($dxVer) { $extra["directx"] = $true }
+            foreach ($archPath in @(
+                @{ Ids = @("vc2015_64", "vcredist14");     Paths = @("HKLM:\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64") },
+                @{ Ids = @("vc2015_32", "vcredist14_x86"); Paths = @("HKLM:\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x86", "HKLM:\SOFTWARE\WOW6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\x86") }
+            )) {
+                foreach ($p in $archPath.Paths) {
+                    $vc = Get-ItemProperty $p -ErrorAction SilentlyContinue
+                    if ($vc -and $vc.Installed -eq 1) {
+                        foreach ($k in $archPath.Ids) { $extra[$k] = $true }
+                        break
+                    }
+                }
+            }
+            $dnBase = Join-Path $env:ProgramFiles "dotnet\shared\Microsoft.WindowsDesktop.App"
+            if (Test-Path -LiteralPath $dnBase) {
+                $dnDirs = Get-ChildItem -LiteralPath $dnBase -Directory -ErrorAction SilentlyContinue
+                if ($dnDirs | Where-Object { $_.Name -match '^8\.' }) { $extra["dotnet8"] = $true }
+                if ($dnDirs | Where-Object { $_.Name -match '^9\.' }) { $extra["dotnet9"] = $true }
+            }
+        } catch { }
+        return @{ WingetSet = $wSet; ExtraInstalled = $extra; Smart = $DoSmart }
+    } -OnComplete {
+        param($res)
+        Set-WinForgeStepScanning -StepIndex 1 -IsScanning $false
+        $installedSet = $res.WingetSet
+        $extraMap = if ($res.ExtraInstalled) { $res.ExtraInstalled } else { @{} }
+        $doS = [bool]$res.Smart
+        $pOk = Get-WinForgeStatusPalette "positive"
+        $pNeu = Get-WinForgeStatusPalette "neutral"
+        $pWarn = Get-WinForgeStatusPalette "warn"
+
+        foreach ($item in $sync.AppItems) {
+            $lookup = (Resolve-WinForgeWingetTarget -RawId $item.WingetId).LookupId
+            $isInst = ($lookup -and $installedSet.Contains($lookup)) -or [bool]$extraMap[$item.Id]
+            if ($isInst) {
+                $item.StatusKey = "StatusInstalled"
+                $item.StatusLabel = Get-WinForgeText -Key "StatusInstalled"
+                $item.StatusBg = $pOk.Bg; $item.StatusDot = $pOk.Dot; $item.StatusFg = $pOk.Fg
+                if ($doS -and (-not $sync.UserTouchedApps)) { $item.IsSelected = $false }
+            } else {
+                $item.StatusKey = "StatusAvailable"
+                $item.StatusLabel = Get-WinForgeText -Key "StatusAvailable"
+                $item.StatusBg = $pNeu.Bg; $item.StatusDot = $pNeu.Dot; $item.StatusFg = $pNeu.Fg
+            }
+        }
+        Update-WinForgeAppsView
+
+        if ($sync.RuntimeItems) {
+            foreach ($r in $sync.RuntimeItems) {
+                $lookupRt = (Resolve-WinForgeWingetTarget -RawId $r.WingetId).LookupId
+                $isRtInst = ($lookupRt -and $installedSet.Contains($lookupRt)) -or [bool]$extraMap[$r.Id]
+                if ($isRtInst) {
+                    $r.StatusKey = "StatusInstalled"
+                    $r.StatusLabel = Get-WinForgeText -Key "StatusInstalled"
+                    $r.StatusBg = $pOk.Bg; $r.StatusDot = $pOk.Dot; $r.StatusFg = $pOk.Fg
+                } else {
+                    $r.StatusKey = "StatusRecommended"
+                    $r.StatusLabel = Get-WinForgeText -Key "StatusRecommended"
+                    $r.StatusBg = $pWarn.Bg; $r.StatusDot = $pWarn.Dot; $r.StatusFg = $pWarn.Fg
+                }
+            }
+            if ($sync.Controls["LstRuntimes"]) { $sync.Controls["LstRuntimes"].Items.Refresh() }
+        }
+        Sync-WinForgeRuntimeSelection -FromApps
+        New-WinForgeHomeProfiles
+        if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+        Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Auto-detected $($installedSet.Count) installed Winget packages."
+    }
+}
+
+function Start-WinForgeAutoDebloatScan {
+    <# Scans installed Appx packages and OneDrive state in background for Step 3 cleanup. #>
+    param([switch]$SmartSelect)
+    Set-WinForgeStepScanning -StepIndex 3 -IsScanning $true
+    $doSmart = [bool]$SmartSelect
+    $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ DoSmart = $doSmart } -ScriptBlock {
+        param([bool]$DoSmart)
+        return @{ Set = (Get-WinForgeInstalledAppxSet); HasOneDrive = (Test-WinForgeOneDrivePresent); Smart = $DoSmart }
+    } -OnComplete {
+        param($res)
+        Set-WinForgeStepScanning -StepIndex 3 -IsScanning $false
+        $set = $res.Set
+        $sync.InstalledAppxSet = $set
+        $sync.OneDrivePresent = [bool]$res.HasOneDrive
+        Sync-WinForgeOneDriveBadge
+        $doS = $res.Smart
+        $pInfo = Get-WinForgeStatusPalette "info"
+        $pW = Get-WinForgeStatusPalette "warn"
+        $pNeu = Get-WinForgeStatusPalette "neutral"
+        $presentCount = 0
+        foreach ($d in $sync.DebloatItems) {
+            $isPresent = $set.Contains($d.PackageId)
+            if ($isPresent) {
+                $presentCount++
+                $d.StatusKey = "StatusInstalled"
+                $d.StatusLabel = Get-WinForgeText -Key "StatusInstalled"
+                $pal = if ($d.Recommendation -eq "caution") { $pW } else { $pInfo }
+                $d.StatusBg = $pal.Bg; $d.StatusDot = $pal.Dot; $d.StatusFg = $pal.Fg
+            } else {
+                $d.StatusKey = "StatusAbsent"
+                $d.StatusLabel = Get-WinForgeText -Key "StatusAbsent"
+                $d.StatusBg = $pNeu.Bg; $d.StatusDot = $pNeu.Dot; $d.StatusFg = $pNeu.Fg
+            }
+            if ($doS -and (-not $sync.UserOverrodeSelections)) {
+                $d.IsSelected = ($isPresent -and $d.SelectedByDefault)
+            } elseif (-not $isPresent) {
+                $d.IsSelected = $false
+            }
+        }
+        Update-WinForgeDebloatView
+        if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+        Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Auto-scanned Appx packages ($presentCount catalog matches present)."
+    }
+}
+
+function Start-WinForgeAutoTweaksScan {
+    <# Evaluates current registry tweak state in background for Step 4 and refreshes profile counters. #>
+    param([switch]$SmartSelect)
+    Set-WinForgeStepScanning -StepIndex 4 -IsScanning $true
+    $doSmart = [bool]$SmartSelect
+    $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ DoSmart = $doSmart } -ScriptBlock {
+        param([bool]$DoSmart)
+        $map = @{}
+        foreach ($tw in $sync.configs.tweaks) { $map[$tw.Id] = Test-WinForgeTweakState -Tweak $tw }
+        return @{ Map = $map; Smart = $DoSmart }
+    } -OnComplete {
+        param($res)
+        Set-WinForgeStepScanning -StepIndex 4 -IsScanning $false
+        $stateMap = $res.Map
+        $doS = $res.Smart
+        $pOk = Get-WinForgeStatusPalette "positive"
+        $pNeu = Get-WinForgeStatusPalette "neutral"
+        $appliedCount = 0
+        foreach ($t in $sync.TweakItems) {
+            $st = $stateMap[$t.Id]
+            $isApp = ($st -eq "Applied")
+            if ($isApp) { $appliedCount++ }
+            $sk = if ($isApp) { "StatusApplied" } else { "StatusDefault" }
+            $pal = if ($isApp) { $pOk } else { $pNeu }
+            $t.StateKey = $sk
+            $t.StateLabel = Get-WinForgeText -Key $sk
+            $t.StateBg = $pal.Bg; $t.StateDot = $pal.Dot; $t.StateFg = $pal.Fg
+        }
+        if ($doS -and (-not $sync.UserOverrodeSelections) -and $sync.SelectedHomeProfile) {
+            Set-WinForgePresetSelections -ProfileKey $sync.SelectedHomeProfile -InitialSync
+        } else {
+            if ($doS) {
+                foreach ($t in $sync.TweakItems) {
+                    if ($t.StateKey -eq "StatusApplied") { $t.IsSelected = $false }
+                }
+            }
+            Update-WinForgeTweaksView
+            Sync-WinForgeDriverGuardCheckbox
+        }
+        New-WinForgeHomeProfiles
+        if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+        Write-WinForgeLog -Level "OK" -Component "Tweaks" -Message "Auto-scanned $($sync.TweakItems.Count) registry tweaks ($appliedCount already applied)."
+    }
 }
 
 # === Module: Core.ps1 ===
@@ -2497,9 +2719,6 @@ function Show-WinForgeUI {
             }
         })
     }
-    if ($sync.Controls["ChkRestartExplorer"]) {
-        $sync.Controls["ChkRestartExplorer"].Add_Click({ $sync.UserTouchedRestartExplorer = $true })
-    }
     if ($sync.Controls["ChkBlockWuDrivers"]) {
         $sync.Controls["ChkBlockWuDrivers"].Add_Click({
             $sync.UserOverrodeSelections = $true
@@ -2611,7 +2830,7 @@ function Show-WinForgeUI {
         $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ List = $selected } -ScriptBlock {
             param($List)
             foreach ($tw in $List) { $null = Invoke-WinForgeTweak -Tweak $tw -Action "Revert" }
-            Send-WinForgeShellSettingChange
+            Invoke-WinForgeAutoShellRefresh -Tweaks $List
         } -OnComplete { Start-WinForgeAutoTweaksScan }
     })
 
@@ -2626,16 +2845,6 @@ function Show-WinForgeUI {
 
     $sync.Controls["BtnResetDns"].Add_Click({
         $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock { Invoke-WinForgePhysicalAdaptersDns -Reset }
-    })
-    $sync.Controls["BtnRestartExplorer"].Add_Click({ Restart-WinForgeExplorer })
-    $sync.Controls["BtnOvRestartExplorer"].Add_Click({ Restart-WinForgeExplorer })
-    $sync.Controls["BtnOvRepairWinget"].Add_Click({
-        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
-            Repair-WinForgeWinget
-        } -OnComplete {
-            Update-WinForgeTelemetry -Async
-            Start-WinForgeAutoAppsScan -SmartSelect
-        }
     })
 
     $timer = New-Object System.Windows.Threading.DispatcherTimer
@@ -2685,11 +2894,7 @@ function Show-WinForgeUI {
         New-WinForgeLocalizedRuntimes
         Select-WinForgeHomeProfile -ProfileKey $sync.SelectedHomeProfile -InitialSync
 
-        Update-WinForgeTelemetry -Async
-        Update-WinForgeGpuCards
-        Start-WinForgeAutoTweaksScan -SmartSelect
-        Start-WinForgeAutoDebloatScan -SmartSelect
-        Start-WinForgeAutoAppsScan -SmartSelect
+        Start-WinForgeAutoStartup
 
         $initMsg = Get-WinForgeText -Key "MsgInitialized" -FormatArgs @($sync.CurrentLocale, [System.Globalization.CultureInfo]::CurrentUICulture.Name)
         Write-WinForgeLog -Level "OK" -Component "WinForge" -Message $initMsg
@@ -2881,175 +3086,8 @@ function Set-WinForgeStepScanning {
     $sync.StepScanning[$StepIndex] = $IsScanning
 }
 
-function Start-WinForgeAutoAppsScan {
-    param([switch]$SmartSelect)
-    Set-WinForgeStepScanning -StepIndex 1 -IsScanning $true
-    $doSmart = [bool]$SmartSelect
-    $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ DoSmart = $doSmart } -ScriptBlock {
-        param([bool]$DoSmart)
-        $wSet = Get-WinForgeInstalledWingetIds
-        $extra = @{}
-        try {
-            $dxVer = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\DirectX" -ErrorAction SilentlyContinue).Version
-            if ($dxVer) { $extra["directx"] = $true }
-            foreach ($archPath in @(
-                @{ Ids = @("vc2015_64", "vcredist14");     Paths = @("HKLM:\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64") },
-                @{ Ids = @("vc2015_32", "vcredist14_x86"); Paths = @("HKLM:\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x86", "HKLM:\SOFTWARE\WOW6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\x86") }
-            )) {
-                foreach ($p in $archPath.Paths) {
-                    $vc = Get-ItemProperty $p -ErrorAction SilentlyContinue
-                    if ($vc -and $vc.Installed -eq 1) {
-                        foreach ($k in $archPath.Ids) { $extra[$k] = $true }
-                        break
-                    }
-                }
-            }
-            $dnBase = Join-Path $env:ProgramFiles "dotnet\shared\Microsoft.WindowsDesktop.App"
-            if (Test-Path -LiteralPath $dnBase) {
-                $dnDirs = Get-ChildItem -LiteralPath $dnBase -Directory -ErrorAction SilentlyContinue
-                if ($dnDirs | Where-Object { $_.Name -match '^8\.' }) { $extra["dotnet8"] = $true }
-                if ($dnDirs | Where-Object { $_.Name -match '^9\.' }) { $extra["dotnet9"] = $true }
-            }
-        } catch { }
-        return @{ WingetSet = $wSet; ExtraInstalled = $extra; Smart = $DoSmart }
-    } -OnComplete {
-        param($res)
-        Set-WinForgeStepScanning -StepIndex 1 -IsScanning $false
-        $installedSet = $res.WingetSet
-        $extraMap = if ($res.ExtraInstalled) { $res.ExtraInstalled } else { @{} }
-        $doS = [bool]$res.Smart
-        $pOk = Get-WinForgeStatusPalette "positive"
-        $pNeu = Get-WinForgeStatusPalette "neutral"
-        $pWarn = Get-WinForgeStatusPalette "warn"
-
-        foreach ($item in $sync.AppItems) {
-            $lookup = (Resolve-WinForgeWingetTarget -RawId $item.WingetId).LookupId
-            $isInst = ($lookup -and $installedSet.Contains($lookup)) -or [bool]$extraMap[$item.Id]
-            if ($isInst) {
-                $item.StatusKey = "StatusInstalled"
-                $item.StatusLabel = Get-WinForgeText -Key "StatusInstalled"
-                $item.StatusBg = $pOk.Bg; $item.StatusDot = $pOk.Dot; $item.StatusFg = $pOk.Fg
-                if ($doS -and (-not $sync.UserTouchedApps)) { $item.IsSelected = $false }
-            } else {
-                $item.StatusKey = "StatusAvailable"
-                $item.StatusLabel = Get-WinForgeText -Key "StatusAvailable"
-                $item.StatusBg = $pNeu.Bg; $item.StatusDot = $pNeu.Dot; $item.StatusFg = $pNeu.Fg
-            }
-        }
-        Update-WinForgeAppsView
-
-        if ($sync.RuntimeItems) {
-            foreach ($r in $sync.RuntimeItems) {
-                $lookupRt = (Resolve-WinForgeWingetTarget -RawId $r.WingetId).LookupId
-                $isRtInst = ($lookupRt -and $installedSet.Contains($lookupRt)) -or [bool]$extraMap[$r.Id]
-                if ($isRtInst) {
-                    $r.StatusKey = "StatusInstalled"
-                    $r.StatusLabel = Get-WinForgeText -Key "StatusInstalled"
-                    $r.StatusBg = $pOk.Bg; $r.StatusDot = $pOk.Dot; $r.StatusFg = $pOk.Fg
-                } else {
-                    $r.StatusKey = "StatusRecommended"
-                    $r.StatusLabel = Get-WinForgeText -Key "StatusRecommended"
-                    $r.StatusBg = $pWarn.Bg; $r.StatusDot = $pWarn.Dot; $r.StatusFg = $pWarn.Fg
-                }
-            }
-            if ($sync.Controls["LstRuntimes"]) { $sync.Controls["LstRuntimes"].Items.Refresh() }
-        }
-        Sync-WinForgeRuntimeSelection -FromApps
-        New-WinForgeHomeProfiles
-        if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
-        Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Auto-detected $($installedSet.Count) installed Winget packages."
-    }
-}
-
-function Start-WinForgeAutoDebloatScan {
-    param([switch]$SmartSelect)
-    Set-WinForgeStepScanning -StepIndex 3 -IsScanning $true
-    $doSmart = [bool]$SmartSelect
-    $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ DoSmart = $doSmart } -ScriptBlock {
-        param([bool]$DoSmart)
-        return @{ Set = (Get-WinForgeInstalledAppxSet); HasOneDrive = (Test-WinForgeOneDrivePresent); Smart = $DoSmart }
-    } -OnComplete {
-        param($res)
-        Set-WinForgeStepScanning -StepIndex 3 -IsScanning $false
-        $set = $res.Set
-        $sync.InstalledAppxSet = $set
-        $sync.OneDrivePresent = [bool]$res.HasOneDrive
-        Sync-WinForgeOneDriveBadge
-        $doS = $res.Smart
-        $pInfo = Get-WinForgeStatusPalette "info"
-        $pW = Get-WinForgeStatusPalette "warn"
-        $pNeu = Get-WinForgeStatusPalette "neutral"
-        $presentCount = 0
-        foreach ($d in $sync.DebloatItems) {
-            $isPresent = $set.Contains($d.PackageId)
-            if ($isPresent) {
-                $presentCount++
-                $d.StatusKey = "StatusInstalled"
-                $d.StatusLabel = Get-WinForgeText -Key "StatusInstalled"
-                $pal = if ($d.Recommendation -eq "caution") { $pW } else { $pInfo }
-                $d.StatusBg = $pal.Bg; $d.StatusDot = $pal.Dot; $d.StatusFg = $pal.Fg
-            } else {
-                $d.StatusKey = "StatusAbsent"
-                $d.StatusLabel = Get-WinForgeText -Key "StatusAbsent"
-                $d.StatusBg = $pNeu.Bg; $d.StatusDot = $pNeu.Dot; $d.StatusFg = $pNeu.Fg
-            }
-            if ($doS -and (-not $sync.UserOverrodeSelections)) {
-                $d.IsSelected = ($isPresent -and $d.SelectedByDefault)
-            } elseif (-not $isPresent) {
-                $d.IsSelected = $false
-            }
-        }
-        Update-WinForgeDebloatView
-        if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
-        Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Auto-scanned Appx packages ($presentCount catalog matches present)."
-    }
-}
-
-function Start-WinForgeAutoTweaksScan {
-    param([switch]$SmartSelect)
-    Set-WinForgeStepScanning -StepIndex 4 -IsScanning $true
-    $doSmart = [bool]$SmartSelect
-    $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ DoSmart = $doSmart } -ScriptBlock {
-        param([bool]$DoSmart)
-        $map = @{}
-        foreach ($tw in $sync.configs.tweaks) { $map[$tw.Id] = Test-WinForgeTweakState -Tweak $tw }
-        return @{ Map = $map; Smart = $DoSmart }
-    } -OnComplete {
-        param($res)
-        Set-WinForgeStepScanning -StepIndex 4 -IsScanning $false
-        $stateMap = $res.Map
-        $doS = $res.Smart
-        $pOk = Get-WinForgeStatusPalette "positive"
-        $pNeu = Get-WinForgeStatusPalette "neutral"
-        $appliedCount = 0
-        foreach ($t in $sync.TweakItems) {
-            $st = $stateMap[$t.Id]
-            $isApp = ($st -eq "Applied")
-            if ($isApp) { $appliedCount++ }
-            $sk = if ($isApp) { "StatusApplied" } else { "StatusDefault" }
-            $pal = if ($isApp) { $pOk } else { $pNeu }
-            $t.StateKey = $sk
-            $t.StateLabel = Get-WinForgeText -Key $sk
-            $t.StateBg = $pal.Bg; $t.StateDot = $pal.Dot; $t.StateFg = $pal.Fg
-        }
-        if ($doS -and (-not $sync.UserOverrodeSelections) -and $sync.SelectedHomeProfile) {
-            Set-WinForgePresetSelections -ProfileKey $sync.SelectedHomeProfile -InitialSync
-        } else {
-            if ($doS) {
-                foreach ($t in $sync.TweakItems) {
-                    if ($t.StateKey -eq "StatusApplied") { $t.IsSelected = $false }
-                }
-            }
-            Update-WinForgeTweaksView
-            Sync-WinForgeDriverGuardCheckbox
-        }
-        New-WinForgeHomeProfiles
-        if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
-        Write-WinForgeLog -Level "OK" -Component "Tweaks" -Message "Auto-scanned $($sync.TweakItems.Count) registry tweaks ($appliedCount already applied)."
-    }
-}
-
 function Update-WinForgeGpuCards {
+    <# Queries local and optional Windows Update GPU driver state asynchronously for Step 2. #>
     param([switch]$CheckWindowsUpdate)
 
     Set-WinForgeStepScanning -StepIndex 2 -IsScanning $true
@@ -3185,14 +3223,25 @@ function Set-WinForgePresetSelections {
 
 function New-WinForgeHomeProfiles {
     $metaMap = [ordered]@{
-        "EssentialFresh"       = @{ Keys = @("PresetEssentialTitle", "PresetEssentialDesc", "PresetStandardBadge"); Icon = [char]0xE71D; Accent = "#4CC2FF"; Bg = "#162436"; Border = "#264873" }
-        "DeveloperWorkstation" = @{ Keys = @("PresetDevTitle", "PresetDevDesc", "PresetDevBadge");             Icon = [char]0xE943; Accent = "#A78BFA"; Bg = "#221C35"; Border = "#443670" }
+        "EssentialFresh"       = @{ Keys = @("PresetEssentialTitle", "PresetEssentialDesc", "PresetStandardBadge"); Icon = [char]0xE71D; Accent = "#4CC2FF"; CardSelBg = "#17202C"; Bg = "#15263B"; Border = "#255080" }
+        "DeveloperWorkstation" = @{ Keys = @("PresetDevTitle", "PresetDevDesc", "PresetDevBadge");             Icon = [char]0xE943; Accent = "#A78BFA"; CardSelBg = "#1F1A2E"; Bg = "#231B3A"; Border = "#4C3B82" }
     }
     if (-not $sync.SelectedHomeProfile -or -not $metaMap.Contains($sync.SelectedHomeProfile)) {
         $sync.SelectedHomeProfile = "EssentialFresh"
     }
 
+    $appNameById = @{}
+    if ($sync.configs -and $sync.configs.applications) {
+        foreach ($appEntry in $sync.configs.applications) { $appNameById[$appEntry.Id] = $appEntry.Name }
+    }
+    $stdPreset = Resolve-WinForgePreset -PresetKey "EssentialFresh"
+    $stdAppSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    if ($stdPreset -and $stdPreset.Apps) {
+        foreach ($sa in $stdPreset.Apps) { $null = $stdAppSet.Add($sa) }
+    }
+
     $models = @()
+    $selectedModel = $null
     foreach ($k in $metaMap.Keys) {
         $v = Resolve-WinForgePreset -PresetKey $k
         if (-not $v) { continue }
@@ -3206,25 +3255,57 @@ function New-WinForgeHomeProfiles {
         if ($sync.TweakItems -and (-not ($sync.StepScanning -and $sync.StepScanning[4]))) {
             $twCnt = @($sync.TweakItems | Where-Object { ($v.Tweaks -contains $_.Id) -and ($_.StateKey -ne "StatusApplied") }).Count
         }
-        $models += [PSCustomObject]@{
-            Key           = $k
-            Name          = Get-WinForgeText -Key $m.Keys[0]
-            Description   = Get-WinForgeText -Key $m.Keys[1]
-            RoleBadge     = Get-WinForgeText -Key $m.Keys[2]
-            Summary       = Get-WinForgeText -Key "LblPresetMeta" -FormatArgs @($appCnt, $twCnt)
-            IconGlyph     = [string]$m.Icon
-            AccentColor   = $m.Accent
-            BadgeBg       = $m.Bg
-            BadgeBorder   = $m.Border
-            CardBg        = if ($isSel) { "#1D2430" } else { "#1F1F23" }
-            CardBorder    = if ($isSel) { "#4CC2FF" } else { "#2C2C33" }
-            RingBrush     = if ($isSel) { "#4CC2FF" } else { "#4C4C58" }
-            DotVisibility = if ($isSel) { "Visible" } else { "Collapsed" }
+
+        $orderedIds = if ($k -eq "DeveloperWorkstation") {
+            @($v.Apps | Where-Object { -not $stdAppSet.Contains($_) }) + @($v.Apps | Where-Object { $stdAppSet.Contains($_) })
+        } else {
+            @($v.Apps)
         }
+        $previewIcons = @()
+        foreach ($aid in ($orderedIds | Select-Object -First 7)) {
+            $vis = Get-WinForgeAppVisual -AppId $aid -Category "Utilities"
+            if ($vis -and $vis.ImageBytes) {
+                $previewIcons += [PSCustomObject]@{
+                    Id    = $aid
+                    Name  = if ($appNameById[$aid]) { $appNameById[$aid] } else { $aid }
+                    Image = $vis.ImageBytes
+                }
+            }
+        }
+        $extraCnt = [Math]::Max(0, $v.Apps.Count - $previewIcons.Count)
+
+        $cardModel = [PSCustomObject]@{
+            Key             = $k
+            Name            = Get-WinForgeText -Key $m.Keys[0]
+            Description     = Get-WinForgeText -Key $m.Keys[1]
+            RoleBadge       = Get-WinForgeText -Key $m.Keys[2]
+            Summary         = Get-WinForgeText -Key "LblPresetMeta" -FormatArgs @($appCnt, $twCnt)
+            IconGlyph       = [string]$m.Icon
+            AccentColor     = $m.Accent
+            BadgeBg         = $m.Bg
+            BadgeBorder     = $m.Border
+            CardBg          = if ($isSel) { $m.CardSelBg } else { "#1D1D22" }
+            CardBorder      = if ($isSel) { $m.Accent } else { "#2C2C35" }
+            TopStripeBrush  = if ($isSel) { $m.Accent } else { "#2A2A32" }
+            HoverBorder     = $m.Accent
+            RingBrush       = if ($isSel) { $m.Accent } else { "#4C4C58" }
+            DotVisibility   = if ($isSel) { "Visible" } else { "Collapsed" }
+            PreviewIcons    = $previewIcons
+            ExtraAppsLabel  = if ($extraCnt -gt 0) { "+$extraCnt" } else { "" }
+            ExtraAppsVis    = if ($extraCnt -gt 0) { "Visible" } else { "Collapsed" }
+        }
+        $models += $cardModel
+        if ($isSel) { $selectedModel = $cardModel }
     }
 
     if ($sync.Controls["HomeProfileItems"]) {
         $sync.Controls["HomeProfileItems"].ItemsSource = $models
+    }
+    if ($selectedModel -and $sync.Controls["TxtHomeSelectedMeta"]) {
+        $sync.Controls["TxtHomeSelectedMeta"].Text = "$($selectedModel.Name)  -  $($selectedModel.Summary)"
+        if ($sync.Controls["DotHomeSelected"]) {
+            $sync.Controls["DotHomeSelected"].Fill = ([System.Windows.Media.BrushConverter]::new()).ConvertFromString($selectedModel.AccentColor)
+        }
     }
 }
 
@@ -3470,11 +3551,6 @@ function Update-WinForgeReviewSummary {
     if ($dnsSel -and $dnsSel.RawKey -and $dnsSel.RawKey -ne "__KEEP__") { $tweakLabels += "DNS: $($dnsSel.Display)" }
     Set-WinForgeReviewCard -CountCtrl "TxtReviewTweaksCount" -ListCtrl "TxtReviewTweaksList" -Labels $tweakLabels -MaxPreview 5 -NoneText $noneTxt
 
-    if (-not $sync.UserTouchedRestartExplorer -and $sync.Controls["ChkRestartExplorer"]) {
-        $hasShellTweak = @($selectedTweakItems | Where-Object { $_.Category -in @("Explorer", "Taskbar", "Appearance") }).Count -gt 0
-        $sync.Controls["ChkRestartExplorer"].IsChecked = $hasShellTweak
-    }
-
     $totalActions = $newApps.Count + $gpuLabels.Count + $cleanupLabels.Count + $tweakLabels.Count
     if ($sync.Controls["BtnApplyAllSetup"]) {
         $sync.Controls["BtnApplyAllSetup"].Content = Get-WinForgeText -Key "BtnApplyAllSetup" -FormatArgs @($totalActions)
@@ -3586,7 +3662,6 @@ function Invoke-WinForgeQueuedSetup {
     $tweakList = @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Raw })
     $removeOneDrive = [bool]($sync.Controls["ChkQueueOneDrive"] -and $sync.Controls["ChkQueueOneDrive"].IsChecked)
     $createRestore = [bool]($sync.Controls["ChkRestorePoint"] -and $sync.Controls["ChkRestorePoint"].IsChecked)
-    $restartExp = [bool]($sync.Controls["ChkRestartExplorer"] -and $sync.Controls["ChkRestartExplorer"].IsChecked)
     $dnsSel = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { $sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "__KEEP__" }
 
     $newAppCnt = @($selectedApps | Where-Object { $_.StatusKey -ne "StatusInstalled" }).Count
@@ -3615,9 +3690,9 @@ function Invoke-WinForgeQueuedSetup {
 
     $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{
         AppIds = $appIds; GpuIds = $gpuWingetIds; DebloatIds = $debloatIds; Tweaks = $tweakList
-        RemoveOneDrive = $removeOneDrive; CreateRestore = $createRestore; RestartExp = $restartExp; DnsMode = $dnsSel
+        RemoveOneDrive = $removeOneDrive; CreateRestore = $createRestore; DnsMode = $dnsSel
     } -ScriptBlock {
-        param($AppIds, $GpuIds, $DebloatIds, $Tweaks, $RemoveOneDrive, $CreateRestore, $RestartExp, $DnsMode)
+        param($AppIds, $GpuIds, $DebloatIds, $Tweaks, $RemoveOneDrive, $CreateRestore, $DnsMode)
         $appsOk = 0; $appsSkip = 0; $appsFail = 0; $twOk = 0; $twFail = 0; $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false
 
         $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 })
@@ -3670,7 +3745,7 @@ function Invoke-WinForgeQueuedSetup {
             Write-WinForgeLog -Level "WARN" -Component "Network" -Message "No internet connection detected. Skipped online package downloads; local tweaks & cleanup finished."
         } else {
             if ($GpuIds -and $GpuIds.Count -gt 0) {
-                if (-not (Test-WinForgeWinget)) { $null = Repair-WinForgeWinget }
+                $null = Resolve-WinForgeAutoWinget
                 $gpuInstalled = Get-WinForgeInstalledWingetIds
                 foreach ($pkg in $GpuIds) {
                     if ($sync.CancelSetupRequested) { break }
@@ -3703,8 +3778,11 @@ function Invoke-WinForgeQueuedSetup {
             }
         }
 
-        Send-WinForgeShellSettingChange
-        if ($RestartExp -and -not $sync.CancelSetupRequested) { Restart-WinForgeExplorer }
+        if (-not $sync.CancelSetupRequested -and ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged)) {
+            Invoke-WinForgeAutoShellRefresh -Tweaks $Tweaks
+        } else {
+            Send-WinForgeShellSettingChange
+        }
         $wasCancelled = [bool]$sync.CancelSetupRequested
         if ($wasCancelled) {
             Write-WinForgeLog -Level "WARN" -Component "WinForge" -Message "Setup stopped after user cancellation request."
@@ -3747,10 +3825,7 @@ function Invoke-WinForgeQueuedSetup {
                 if ($sync.Controls["BtnToggleLogs"]) { $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key "BtnHideLogs" }
             }
         }
-        $sync.UserTouchedApps = $false
-        Start-WinForgeAutoAppsScan -SmartSelect
-        Start-WinForgeAutoDebloatScan
-        Start-WinForgeAutoTweaksScan
+        Invoke-WinForgeAutoPostSetupSync
     }
 }
 
@@ -5898,8 +5973,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Re-Scan GPU",
     "BtnOpenDriverPortal": "Driver Portal",
     "BtnResetDns": "Reset DHCP",
-    "BtnRestartExplorer": "Restart Explorer",
-    "BtnRepairWinget": "Repair Winget",
     "LblSearchPlaceholder": "Search...",
     "LblCoreRuntimes": "Core Runtimes",
     "LblDnsTitle": "DNS & Network",
@@ -6005,7 +6078,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "Remove & disable Microsoft OneDrive",
     "DnsKeepCurrent": "Keep Current DNS (No Change)",
     "DnsResetDhcp": "Reset to Automatic (DHCP)",
@@ -6061,8 +6133,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "GPU Yeniden Tara",
     "BtnOpenDriverPortal": "Resmi Sürücü Sitesi",
     "BtnResetDns": "DHCP Sıfırla",
-    "BtnRestartExplorer": "Explorer'ı Yeniden Başlat",
-    "BtnRepairWinget": "Winget Onar",
     "LblSearchPlaceholder": "Ara...",
     "LblCoreRuntimes": "Temel Çalışma Zamanları",
     "LblDnsTitle": "DNS ve Ağ Ayarları",
@@ -6168,7 +6238,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Kaldırılacak Uygulamalar",
     "ReviewTweaksHeader": "Sistem Ayarları ve DNS",
     "OptCreateRestorePoint": "Değişikliklerden önce Sistem Geri Yükleme Noktası oluştur (Önerilen)",
-    "OptRestartExplorer": "Sistem ayarları uygulandıktan sonra Windows Gezgini'ni yeniden başlat",
     "ChkQueueOneDrive": "OneDrive'ı da kaldır ve devre dışı bırak",
     "DnsKeepCurrent": "Mevcut DNS'i Koru (Değişiklik Yok)",
     "DnsResetDhcp": "Otomatik DNS'e Sıfırla (DHCP)",
@@ -6224,8 +6293,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "GPU neu scannen",
     "BtnOpenDriverPortal": "Treiberportal",
     "BtnResetDns": "DHCP zurücksetzen",
-    "BtnRestartExplorer": "Explorer neu starten",
-    "BtnRepairWinget": "Winget reparieren",
     "LblSearchPlaceholder": "Suchen...",
     "LblCoreRuntimes": "Basis-Laufzeiten",
     "LblDnsTitle": "DNS & Netzwerk",
@@ -6331,7 +6398,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Zu entfernende Apps",
     "ReviewTweaksHeader": "Systemoptimierungen & DNS",
     "OptCreateRestorePoint": "Vor Änderungen einen Systemwiederherstellungspunkt erstellen (Empfohlen)",
-    "OptRestartExplorer": "Windows-Explorer nach dem Anwenden neu starten",
     "ChkQueueOneDrive": "Microsoft OneDrive entfernen & deaktivieren",
     "DnsKeepCurrent": "Aktuelles DNS beibehalten",
     "DnsResetDhcp": "Auf Automatisch zurücksetzen (DHCP)",
@@ -6387,8 +6453,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Réanalyser le GPU",
     "BtnOpenDriverPortal": "Portail pilotes",
     "BtnResetDns": "Réinitialiser DHCP",
-    "BtnRestartExplorer": "Redémarrer Explorer",
-    "BtnRepairWinget": "Réparer Winget",
     "LblSearchPlaceholder": "Rechercher...",
     "LblCoreRuntimes": "Runtimes essentiels",
     "LblDnsTitle": "DNS & Réseau",
@@ -6494,7 +6558,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Applications à supprimer",
     "ReviewTweaksHeader": "Réglages système & DNS",
     "OptCreateRestorePoint": "Créer un point de restauration système avant modifications (Recommandé)",
-    "OptRestartExplorer": "Redémarrer l'Explorateur Windows après les réglages",
     "ChkQueueOneDrive": "Supprimer et désactiver Microsoft OneDrive",
     "DnsKeepCurrent": "Conserver le DNS actuel",
     "DnsResetDhcp": "Réinitialiser en automatique (DHCP)",
@@ -6550,8 +6613,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Reescanear GPU",
     "BtnOpenDriverPortal": "Portal de drivers",
     "BtnResetDns": "Restablecer DHCP",
-    "BtnRestartExplorer": "Reiniciar Explorador",
-    "BtnRepairWinget": "Reparar Winget",
     "LblSearchPlaceholder": "Buscar...",
     "LblCoreRuntimes": "Runtimes esenciales",
     "LblDnsTitle": "DNS y Red",
@@ -6657,7 +6718,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Aplicaciones a eliminar",
     "ReviewTweaksHeader": "Ajustes del sistema y DNS",
     "OptCreateRestorePoint": "Crear un punto de restauración del sistema antes de aplicar (Recomendado)",
-    "OptRestartExplorer": "Reiniciar el Explorador de Windows tras aplicar ajustes",
     "ChkQueueOneDrive": "Eliminar y desactivar Microsoft OneDrive",
     "DnsKeepCurrent": "Mantener DNS actual (Sin cambios)",
     "DnsResetDhcp": "Restablecer a automático (DHCP)",
@@ -6713,8 +6773,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Riscansiona GPU",
     "BtnOpenDriverPortal": "Portale driver",
     "BtnResetDns": "Ripristina DHCP",
-    "BtnRestartExplorer": "Riavvia Explorer",
-    "BtnRepairWinget": "Ripara Winget",
     "LblSearchPlaceholder": "Cerca...",
     "LblCoreRuntimes": "Runtime essenziali",
     "LblDnsTitle": "DNS e Rete",
@@ -6820,7 +6878,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "App da rimuovere",
     "ReviewTweaksHeader": "Impostazioni di sistema e DNS",
     "OptCreateRestorePoint": "Crea un punto di ripristino di sistema prima delle modifiche (Consigliato)",
-    "OptRestartExplorer": "Riavvia Esplora risorse dopo le modifiche di sistema",
     "ChkQueueOneDrive": "Rimuovi e disattiva Microsoft OneDrive",
     "DnsKeepCurrent": "Mantieni DNS attuale",
     "DnsResetDhcp": "Ripristina automatico (DHCP)",
@@ -6876,8 +6933,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Reescanear GPU",
     "BtnOpenDriverPortal": "Portal de Drivers",
     "BtnResetDns": "Redefinir DHCP",
-    "BtnRestartExplorer": "Reiniciar Explorer",
-    "BtnRepairWinget": "Reparar Winget",
     "LblSearchPlaceholder": "Pesquisar...",
     "LblCoreRuntimes": "Runtimes Essenciais",
     "LblDnsTitle": "DNS e Rede",
@@ -6983,7 +7038,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Aplicativos para remover",
     "ReviewTweaksHeader": "Ajustes do sistema e DNS",
     "OptCreateRestorePoint": "Criar um Ponto de Restauração antes das alterações (Recomendado)",
-    "OptRestartExplorer": "Reiniciar o Windows Explorer após aplicar os ajustes",
     "ChkQueueOneDrive": "Remover e desativar o Microsoft OneDrive",
     "DnsKeepCurrent": "Manter DNS atual (Sem alterações)",
     "DnsResetDhcp": "Redefinir para automático (DHCP)",
@@ -7039,8 +7093,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Reanalisar GPU",
     "BtnOpenDriverPortal": "Portal de Drivers",
     "BtnResetDns": "Repor DHCP",
-    "BtnRestartExplorer": "Reiniciar Explorador",
-    "BtnRepairWinget": "Reparar Winget",
     "LblSearchPlaceholder": "Pesquisar...",
     "LblCoreRuntimes": "Runtimes Essenciais",
     "LblDnsTitle": "DNS e Rede",
@@ -7146,7 +7198,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Aplicações a remover",
     "ReviewTweaksHeader": "Sistema e DNS",
     "OptCreateRestorePoint": "Criar ponto de restauro antes das alterações (Recomendado)",
-    "OptRestartExplorer": "Reiniciar Explorador do Windows após os ajustes",
     "ChkQueueOneDrive": "Remover e desativar o Microsoft OneDrive",
     "DnsKeepCurrent": "Manter DNS atual",
     "DnsResetDhcp": "Repor automático (DHCP)",
@@ -7202,8 +7253,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Пересканировать GPU",
     "BtnOpenDriverPortal": "Портал драйверов",
     "BtnResetDns": "Сброс DHCP",
-    "BtnRestartExplorer": "Перезапуск Explorer",
-    "BtnRepairWinget": "Восстановить Winget",
     "LblSearchPlaceholder": "Поиск...",
     "LblCoreRuntimes": "Базовые среды выполнения",
     "LblDnsTitle": "DNS и Сеть",
@@ -7309,7 +7358,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Удаляемые приложения",
     "ReviewTweaksHeader": "Настройки системы и DNS",
     "OptCreateRestorePoint": "Создать точку восстановления системы перед изменениями (Рекомендуется)",
-    "OptRestartExplorer": "Перезапустить Проводник Windows после применения настроек",
     "ChkQueueOneDrive": "Удалить и отключить Microsoft OneDrive",
     "DnsKeepCurrent": "Оставить текущий DNS",
     "DnsResetDhcp": "Сбросить на автоматический (DHCP)",
@@ -7365,8 +7413,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Пересканувати GPU",
     "BtnOpenDriverPortal": "Портал драйверів",
     "BtnResetDns": "Скинути DHCP",
-    "BtnRestartExplorer": "Перезапуск Explorer",
-    "BtnRepairWinget": "Відновити Winget",
     "LblSearchPlaceholder": "Пошук...",
     "LblCoreRuntimes": "Базові середовища",
     "LblDnsTitle": "DNS і Мережа",
@@ -7472,7 +7518,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Програми для видалення",
     "ReviewTweaksHeader": "Системні налаштування та DNS",
     "OptCreateRestorePoint": "Створити точку відновлення системи перед змінами (Рекомендовано)",
-    "OptRestartExplorer": "Перезапустити Провідник Windows після застосування налаштувань",
     "ChkQueueOneDrive": "Видалити та вимкнути Microsoft OneDrive",
     "DnsKeepCurrent": "Залишити поточний DNS",
     "DnsResetDhcp": "Скинути на автоматичний (DHCP)",
@@ -7528,8 +7573,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Skanuj GPU ponownie",
     "BtnOpenDriverPortal": "Portal sterowników",
     "BtnResetDns": "Resetuj DHCP",
-    "BtnRestartExplorer": "Uruchom ponownie Explorer",
-    "BtnRepairWinget": "Napraw Winget",
     "LblSearchPlaceholder": "Szukaj...",
     "LblCoreRuntimes": "Środowiska uruchomieniowe",
     "LblDnsTitle": "DNS i Sieć",
@@ -7635,7 +7678,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Aplikacje do usunięcia",
     "ReviewTweaksHeader": "Ustawienia systemowe i DNS",
     "OptCreateRestorePoint": "Utwórz punkt przywracania systemu przed zmianami (Zalecane)",
-    "OptRestartExplorer": "Uruchom ponownie Eksplorator Windows po zmianach",
     "ChkQueueOneDrive": "Usuń i wyłącz Microsoft OneDrive",
     "DnsKeepCurrent": "Zachowaj obecny DNS",
     "DnsResetDhcp": "Przywróć automatyczny (DHCP)",
@@ -7691,8 +7733,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "GPU opnieuw scannen",
     "BtnOpenDriverPortal": "Driverportaal",
     "BtnResetDns": "DHCP resetten",
-    "BtnRestartExplorer": "Explorer herstarten",
-    "BtnRepairWinget": "Winget herstellen",
     "LblSearchPlaceholder": "Zoeken...",
     "LblCoreRuntimes": "Essentiële runtimes",
     "LblDnsTitle": "DNS & Netwerk",
@@ -7798,7 +7838,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Te verwijderen apps",
     "ReviewTweaksHeader": "Systeeminstellingen & DNS",
     "OptCreateRestorePoint": "Systeemherstelpunt maken vóór wijzigingen (Aanbevolen)",
-    "OptRestartExplorer": "Windows Verkenner opnieuw starten na systeeminstellingen",
     "ChkQueueOneDrive": "Microsoft OneDrive verwijderen en uitschakelen",
     "DnsKeepCurrent": "Huidige DNS behouden",
     "DnsResetDhcp": "Herstellen naar automatisch (DHCP)",
@@ -7854,8 +7893,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "GPU再スキャン",
     "BtnOpenDriverPortal": "公式ドライバー",
     "BtnResetDns": "DHCPリセット",
-    "BtnRestartExplorer": "Explorer再起動",
-    "BtnRepairWinget": "Winget修復",
     "LblSearchPlaceholder": "検索...",
     "LblCoreRuntimes": "必須ランタイム",
     "LblDnsTitle": "DNS＆ネットワーク",
@@ -7961,7 +7998,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "削除対象アプリ",
     "ReviewTweaksHeader": "システム設定と DNS",
     "OptCreateRestorePoint": "変更前にシステムの復元ポイントを作成する（推奨）",
-    "OptRestartExplorer": "システム設定の適用後にエクスプローラーを再起動する",
     "ChkQueueOneDrive": "Microsoft OneDrive をアンインストール・無効化",
     "DnsKeepCurrent": "現在の DNS を維持",
     "DnsResetDhcp": "自動取得にリセット (DHCP)",
@@ -8017,8 +8053,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "GPU 다시 스캔",
     "BtnOpenDriverPortal": "공식 드라이버 포털",
     "BtnResetDns": "DHCP 초기화",
-    "BtnRestartExplorer": "탐색기 재시작",
-    "BtnRepairWinget": "Winget 복구",
     "LblSearchPlaceholder": "검색...",
     "LblCoreRuntimes": "필수 런타임",
     "LblDnsTitle": "DNS 및 네트워크",
@@ -8124,7 +8158,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "제거할 앱",
     "ReviewTweaksHeader": "시스템 설정 및 DNS",
     "OptCreateRestorePoint": "변경 전에 시스템 복원 지점 만들기 (권장)",
-    "OptRestartExplorer": "시스템 설정 적용 후 Windows 탐색기 다시 시작",
     "ChkQueueOneDrive": "Microsoft OneDrive 제거 및 비활성화",
     "DnsKeepCurrent": "현재 DNS 유지",
     "DnsResetDhcp": "자동으로 재설정 (DHCP)",
@@ -8180,8 +8213,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "重新检测 GPU",
     "BtnOpenDriverPortal": "官方驱动页面",
     "BtnResetDns": "重置 DHCP",
-    "BtnRestartExplorer": "重启资源管理器",
-    "BtnRepairWinget": "修复 Winget",
     "LblSearchPlaceholder": "搜索...",
     "LblCoreRuntimes": "核心运行库",
     "LblDnsTitle": "DNS 与网络",
@@ -8287,7 +8318,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "要移除的应用",
     "ReviewTweaksHeader": "系统优化与 DNS",
     "OptCreateRestorePoint": "更改前创建系统还原点（推荐）",
-    "OptRestartExplorer": "应用系统优化后重启 Windows 资源管理器",
     "ChkQueueOneDrive": "卸载并禁用 Microsoft OneDrive",
     "DnsKeepCurrent": "保留当前 DNS（不更改）",
     "DnsResetDhcp": "重置为自动获取 (DHCP)",
@@ -8343,8 +8373,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "重新掃描 GPU",
     "BtnOpenDriverPortal": "官方驅動入口",
     "BtnResetDns": "重設 DHCP",
-    "BtnRestartExplorer": "重新啟動檔案總管",
-    "BtnRepairWinget": "修復 Winget",
     "LblSearchPlaceholder": "搜尋...",
     "LblCoreRuntimes": "核心執行階段",
     "LblDnsTitle": "DNS 與網路",
@@ -8450,7 +8478,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "要移除的應用程式",
     "ReviewTweaksHeader": "系統調整與 DNS",
     "OptCreateRestorePoint": "變更前建立系統還原點（建議）",
-    "OptRestartExplorer": "套用系統調整後重新啟動 Windows 檔案總管",
     "ChkQueueOneDrive": "移除並停用 Microsoft OneDrive",
     "DnsKeepCurrent": "保留目前 DNS",
     "DnsResetDhcp": "重設為自動取得 (DHCP)",
@@ -8506,8 +8533,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "إعادة فحص GPU",
     "BtnOpenDriverPortal": "بوابة التعريفات",
     "BtnResetDns": "إعادة DHCP",
-    "BtnRestartExplorer": "إعادة تشغيل Explorer",
-    "BtnRepairWinget": "إصلاح Winget",
     "LblSearchPlaceholder": "بحث...",
     "LblCoreRuntimes": "مكتبات التشغيل الأساسية",
     "LblDnsTitle": "DNS والشبكة",
@@ -8613,7 +8638,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "التطبيقات المراد إزالتها",
     "ReviewTweaksHeader": "إعدادات النظام و DNS",
     "OptCreateRestorePoint": "إنشاء نقطة استعادة للنظام قبل التعديلات (موصى به)",
-    "OptRestartExplorer": "إعادة تشغيل مستكشف Windows بعد تطبيق التعديلات",
     "ChkQueueOneDrive": "إزالة وتعطيل Microsoft OneDrive",
     "DnsKeepCurrent": "الإبقاء على DNS الحالي",
     "DnsResetDhcp": "إعادة التعيين تلقائيًا (DHCP)",
@@ -8669,8 +8693,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "GPU पुनः स्कैन",
     "BtnOpenDriverPortal": "आधिकारिक ड्राइवर पोर्टल",
     "BtnResetDns": "DHCP रीसेट करें",
-    "BtnRestartExplorer": "Explorer रीस्टार्ट करें",
-    "BtnRepairWinget": "Winget सुधारें",
     "LblSearchPlaceholder": "खोजें...",
     "LblCoreRuntimes": "मुख्य रनटाइम",
     "LblDnsTitle": "DNS और नेटवर्क",
@@ -8776,7 +8798,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "Microsoft OneDrive हटाएँ और अक्षम करें",
     "DnsKeepCurrent": "Keep Current DNS (No Change)",
     "DnsResetDhcp": "Reset to Automatic (DHCP)",
@@ -8832,8 +8853,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Pindai Ulang GPU",
     "BtnOpenDriverPortal": "Portal Driver",
     "BtnResetDns": "Reset DHCP",
-    "BtnRestartExplorer": "Mulai Ulang Explorer",
-    "BtnRepairWinget": "Perbaiki Winget",
     "LblSearchPlaceholder": "Cari...",
     "LblCoreRuntimes": "Runtime Inti",
     "LblDnsTitle": "DNS & Jaringan",
@@ -8939,7 +8958,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "Hapus dan nonaktifkan Microsoft OneDrive",
     "DnsKeepCurrent": "Keep Current DNS (No Change)",
     "DnsResetDhcp": "Reset to Automatic (DHCP)",
@@ -8995,8 +9013,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Quét lại GPU",
     "BtnOpenDriverPortal": "Trang tải Driver",
     "BtnResetDns": "Đặt lại DHCP",
-    "BtnRestartExplorer": "Khởi động lại Explorer",
-    "BtnRepairWinget": "Sửa Winget",
     "LblSearchPlaceholder": "Tìm kiếm...",
     "LblCoreRuntimes": "Thư viện cốt lõi",
     "LblDnsTitle": "DNS & Mạng",
@@ -9102,7 +9118,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "Gỡ và vô hiệu hóa Microsoft OneDrive",
     "DnsKeepCurrent": "Keep Current DNS (No Change)",
     "DnsResetDhcp": "Reset to Automatic (DHCP)",
@@ -9158,8 +9173,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "สแกน GPU ใหม่",
     "BtnOpenDriverPortal": "พอร์ทัลไดรเวอร์",
     "BtnResetDns": "รีเซ็ต DHCP",
-    "BtnRestartExplorer": "รีสตาร์ท Explorer",
-    "BtnRepairWinget": "ซ่อมแซม Winget",
     "LblSearchPlaceholder": "ค้นหา...",
     "LblCoreRuntimes": "รันไทม์พื้นฐาน",
     "LblDnsTitle": "DNS และเครือข่าย",
@@ -9265,7 +9278,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "ถอนการติดตั้งและปิดใช้งาน Microsoft OneDrive",
     "DnsKeepCurrent": "Keep Current DNS (No Change)",
     "DnsResetDhcp": "Reset to Automatic (DHCP)",
@@ -9321,8 +9333,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Skanna om GPU",
     "BtnOpenDriverPortal": "Drivrutinsportal",
     "BtnResetDns": "Återställ DHCP",
-    "BtnRestartExplorer": "Starta om Explorer",
-    "BtnRepairWinget": "Reparera Winget",
     "LblSearchPlaceholder": "Sök...",
     "LblCoreRuntimes": "Kärnkörningar",
     "LblDnsTitle": "DNS & Nätverk",
@@ -9428,7 +9438,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Appar att ta bort",
     "ReviewTweaksHeader": "Systeminställningar & DNS",
     "OptCreateRestorePoint": "Skapa en systemåterställningspunkt före ändringar (Rekommenderas)",
-    "OptRestartExplorer": "Starta om Utforskaren efter systeminställningar",
     "ChkQueueOneDrive": "Ta bort och inaktivera Microsoft OneDrive",
     "DnsKeepCurrent": "Behåll nuvarande DNS",
     "DnsResetDhcp": "Återställ till automatisk (DHCP)",
@@ -9484,8 +9493,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Skann GPU på nytt",
     "BtnOpenDriverPortal": "Driverportal",
     "BtnResetDns": "Tilbakestill DHCP",
-    "BtnRestartExplorer": "Start Explorer på nytt",
-    "BtnRepairWinget": "Reparer Winget",
     "LblSearchPlaceholder": "Søk...",
     "LblCoreRuntimes": "Kjernekjøretider",
     "LblDnsTitle": "DNS & Nettverk",
@@ -9591,7 +9598,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apper å fjerne",
     "ReviewTweaksHeader": "System & DNS",
     "OptCreateRestorePoint": "Opprett systemgjenopprettingspunkt før endringer (Anbefales)",
-    "OptRestartExplorer": "Start Windows Utforsker på nytt etter justeringer",
     "ChkQueueOneDrive": "Fjern og deaktiver Microsoft OneDrive",
     "DnsKeepCurrent": "Behold gjeldende DNS",
     "DnsResetDhcp": "Tilbakestill til automatisk (DHCP)",
@@ -9647,8 +9653,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Scan GPU igen",
     "BtnOpenDriverPortal": "Driverportal",
     "BtnResetDns": "Nulstil DHCP",
-    "BtnRestartExplorer": "Genstart Explorer",
-    "BtnRepairWinget": "Reparer Winget",
     "LblSearchPlaceholder": "Søg...",
     "LblCoreRuntimes": "Kerne-runtimes",
     "LblDnsTitle": "DNS & Netværk",
@@ -9754,7 +9758,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps der fjernes",
     "ReviewTweaksHeader": "System & DNS",
     "OptCreateRestorePoint": "Opret systemgendannelsespunkt før ændringer (Anbefalet)",
-    "OptRestartExplorer": "Genstart Windows Stifinder efter systemjusteringer",
     "ChkQueueOneDrive": "Fjern og deaktiver Microsoft OneDrive",
     "DnsKeepCurrent": "Behold nuværende DNS",
     "DnsResetDhcp": "Nulstil til automatisk (DHCP)",
@@ -9810,8 +9813,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Skannaa GPU uudelleen",
     "BtnOpenDriverPortal": "Ajuriportaali",
     "BtnResetDns": "Palauta DHCP",
-    "BtnRestartExplorer": "Käynnistä Explorer uudelleen",
-    "BtnRepairWinget": "Korjaa Winget",
     "LblSearchPlaceholder": "Haku...",
     "LblCoreRuntimes": "Perusajoympäristöt",
     "LblDnsTitle": "DNS ja Verkko",
@@ -9917,7 +9918,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Luo järjestelmän palautuspiste ennen muutoksia (Suositeltu)",
-    "OptRestartExplorer": "Käynnistä Resurssienhallinta uudelleen asetusten jälkeen",
     "ChkQueueOneDrive": "Poista ja poista käytöstä Microsoft OneDrive",
     "DnsKeepCurrent": "Säilytä nykyinen DNS",
     "DnsResetDhcp": "Palauta automaattiseksi (DHCP)",
@@ -9973,8 +9973,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Znovu skenovat GPU",
     "BtnOpenDriverPortal": "Portál ovladačů",
     "BtnResetDns": "Resetovat DHCP",
-    "BtnRestartExplorer": "Restartovat Explorer",
-    "BtnRepairWinget": "Opravit Winget",
     "LblSearchPlaceholder": "Hledat...",
     "LblCoreRuntimes": "Základní runtime",
     "LblDnsTitle": "DNS a Síť",
@@ -10080,7 +10078,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Před změnami vytvořit bod obnovení systému (Doporučeno)",
-    "OptRestartExplorer": "Restartovat Průzkumníka Windows po úpravách",
     "ChkQueueOneDrive": "Odebrat a zakázat Microsoft OneDrive",
     "DnsKeepCurrent": "Ponechat aktuální DNS",
     "DnsResetDhcp": "Obnovit automaticky (DHCP)",
@@ -10136,8 +10133,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Znova skenovať GPU",
     "BtnOpenDriverPortal": "Portál ovládačov",
     "BtnResetDns": "Resetovať DHCP",
-    "BtnRestartExplorer": "Reštartovať Explorer",
-    "BtnRepairWinget": "Opraviť Winget",
     "LblSearchPlaceholder": "Hľadať...",
     "LblCoreRuntimes": "Základné runtime",
     "LblDnsTitle": "DNS a Sieť",
@@ -10243,7 +10238,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Pred zmenami vytvoriť bod obnovenia systému (Odporúčané)",
-    "OptRestartExplorer": "Reštartovať Prieskumníka Windows po úpravách",
     "ChkQueueOneDrive": "Odstrániť a zakázať Microsoft OneDrive",
     "DnsKeepCurrent": "Ponechať aktuálne DNS",
     "DnsResetDhcp": "Obnoviť automaticky (DHCP)",
@@ -10299,8 +10293,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "GPU újraolvasása",
     "BtnOpenDriverPortal": "Illesztőportál",
     "BtnResetDns": "DHCP alaphelyzet",
-    "BtnRestartExplorer": "Explorer újraindítása",
-    "BtnRepairWinget": "Winget javítása",
     "LblSearchPlaceholder": "Keresés...",
     "LblCoreRuntimes": "Alap futtatókörnyezetek",
     "LblDnsTitle": "DNS és Hálózat",
@@ -10406,7 +10398,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Rendszer-visszaállítási pont létrehozása módosítások előtt (Ajánlott)",
-    "OptRestartExplorer": "Windows Intéző újraindítása a beállítások után",
     "ChkQueueOneDrive": "Microsoft OneDrive eltávolítása és tiltása",
     "DnsKeepCurrent": "Jelenlegi DNS megtartása",
     "DnsResetDhcp": "Visszaállítás automatikusra (DHCP)",
@@ -10462,8 +10453,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Rescanează GPU",
     "BtnOpenDriverPortal": "Portal drivere",
     "BtnResetDns": "Resetează DHCP",
-    "BtnRestartExplorer": "Repornește Explorer",
-    "BtnRepairWinget": "Repară Winget",
     "LblSearchPlaceholder": "Caută...",
     "LblCoreRuntimes": "Runtime-uri de bază",
     "LblDnsTitle": "DNS și Rețea",
@@ -10569,7 +10558,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Creează punct de restaurare sistem înainte de modificări (Recomandat)",
-    "OptRestartExplorer": "Repornește Windows Explorer după modificări",
     "ChkQueueOneDrive": "Elimină și dezactivează Microsoft OneDrive",
     "DnsKeepCurrent": "Păstrează DNS actual",
     "DnsResetDhcp": "Resetează automat (DHCP)",
@@ -10625,8 +10613,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Сканирай GPU отново",
     "BtnOpenDriverPortal": "Портал за драйвери",
     "BtnResetDns": "Нулирай DHCP",
-    "BtnRestartExplorer": "Рестартирай Explorer",
-    "BtnRepairWinget": "Поправи Winget",
     "LblSearchPlaceholder": "Търсене...",
     "LblCoreRuntimes": "Основни библиотеки",
     "LblDnsTitle": "DNS и Мрежа",
@@ -10732,7 +10718,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "Премахни и забрани Microsoft OneDrive",
     "DnsKeepCurrent": "Запази текущия DNS",
     "DnsResetDhcp": "Автоматично (DHCP)",
@@ -10788,8 +10773,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Επανασάρωση GPU",
     "BtnOpenDriverPortal": "Πύλη drivers",
     "BtnResetDns": "Επαναφορά DHCP",
-    "BtnRestartExplorer": "Επανεκκίνηση Explorer",
-    "BtnRepairWinget": "Επισκευή Winget",
     "LblSearchPlaceholder": "Αναζήτηση...",
     "LblCoreRuntimes": "Βασικά Runtimes",
     "LblDnsTitle": "DNS & Δίκτυο",
@@ -10895,7 +10878,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "Απεγκατάσταση & απενεργοποίηση Microsoft OneDrive",
     "DnsKeepCurrent": "Διατήρηση τρέχοντος DNS",
     "DnsResetDhcp": "Επαναφορά σε αυτόματο (DHCP)",
@@ -10951,8 +10933,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "סרוק GPU מחדש",
     "BtnOpenDriverPortal": "פורטל דרייברים",
     "BtnResetDns": "אפס DHCP",
-    "BtnRestartExplorer": "הפעל Explorer מחדש",
-    "BtnRepairWinget": "תקן Winget",
     "LblSearchPlaceholder": "חיפוש...",
     "LblCoreRuntimes": "סביבות ריצה חיוניות",
     "LblDnsTitle": "DNS ורשת",
@@ -11058,7 +11038,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "הסר והשבת את Microsoft OneDrive",
     "DnsKeepCurrent": "שמור DNS נוכחי",
     "DnsResetDhcp": "אפס לאוטומטי (DHCP)",
@@ -11114,8 +11093,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "اسکن مجدد GPU",
     "BtnOpenDriverPortal": "سایت رسمی درایور",
     "BtnResetDns": "بازنشانی DHCP",
-    "BtnRestartExplorer": "راه‌اندازی مجدد Explorer",
-    "BtnRepairWinget": "تعمیر Winget",
     "LblSearchPlaceholder": "جستجو...",
     "LblCoreRuntimes": "پیش‌نیازهای اجرایی",
     "LblDnsTitle": "DNS و شبکه",
@@ -11221,7 +11198,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "حذف و غیرفعال‌سازی Microsoft OneDrive",
     "DnsKeepCurrent": "حفظ DNS فعلی",
     "DnsResetDhcp": "تنظیم خودکار (DHCP)",
@@ -11277,8 +11253,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Imbas Semula GPU",
     "BtnOpenDriverPortal": "Portal Pemacu",
     "BtnResetDns": "Tetap Semula DHCP",
-    "BtnRestartExplorer": "Mulakan Semula Explorer",
-    "BtnRepairWinget": "Baiki Winget",
     "LblSearchPlaceholder": "Cari...",
     "LblCoreRuntimes": "Masa Jalan Teras",
     "LblDnsTitle": "DNS & Rangkaian",
@@ -11384,7 +11358,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "Buang dan lumpuhkan Microsoft OneDrive",
     "DnsKeepCurrent": "Keep Current DNS (No Change)",
     "DnsResetDhcp": "Reset to Automatic (DHCP)",
@@ -11440,8 +11413,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "I-scan Muli ang GPU",
     "BtnOpenDriverPortal": "Driver Portal",
     "BtnResetDns": "I-reset ang DHCP",
-    "BtnRestartExplorer": "I-restart ang Explorer",
-    "BtnRepairWinget": "Ayusin ang Winget",
     "LblSearchPlaceholder": "Maghanap...",
     "LblCoreRuntimes": "Mga Pangunahing Runtime",
     "LblDnsTitle": "DNS at Network",
@@ -11547,7 +11518,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "Alisin at i-disable ang Microsoft OneDrive",
     "DnsKeepCurrent": "Keep Current DNS (No Change)",
     "DnsResetDhcp": "Reset to Automatic (DHCP)",
@@ -11603,8 +11573,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "GPU পুনরায় স্ক্যান",
     "BtnOpenDriverPortal": "অফিসিয়াল ড্রাইভার",
     "BtnResetDns": "DHCP রিসেট",
-    "BtnRestartExplorer": "Explorer রিস্টার্ট",
-    "BtnRepairWinget": "Winget মেরামত",
     "LblSearchPlaceholder": "অনুসন্ধান...",
     "LblCoreRuntimes": "মূল রানটাইম",
     "LblDnsTitle": "DNS এবং নেটওয়ার্ক",
@@ -11710,7 +11678,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "Remove & disable Microsoft OneDrive",
     "DnsKeepCurrent": "Keep Current DNS (No Change)",
     "DnsResetDhcp": "Reset to Automatic (DHCP)",
@@ -11766,8 +11733,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "GPU دوبارہ اسکین",
     "BtnOpenDriverPortal": "ڈرائیور پورٹل",
     "BtnResetDns": "DHCP ری سیٹ",
-    "BtnRestartExplorer": "Explorer دوبارہ شروع",
-    "BtnRepairWinget": "Winget مرمت",
     "LblSearchPlaceholder": "تلاش کریں...",
     "LblCoreRuntimes": "بنیادی رن ٹائمز",
     "LblDnsTitle": "DNS اور نیٹ ورک",
@@ -11873,7 +11838,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "Remove & disable Microsoft OneDrive",
     "DnsKeepCurrent": "Keep Current DNS (No Change)",
     "DnsResetDhcp": "Reset to Automatic (DHCP)",
@@ -11929,8 +11893,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "GPU Yenidən Skan",
     "BtnOpenDriverPortal": "Rəsmi Sürücü Portalı",
     "BtnResetDns": "DHCP Sıfırla",
-    "BtnRestartExplorer": "Explorer-i Yenidən Başlat",
-    "BtnRepairWinget": "Winget Bərpa Et",
     "LblSearchPlaceholder": "Axtar...",
     "LblCoreRuntimes": "Əsas Runtime-lar",
     "LblDnsTitle": "DNS və Şəbəkə",
@@ -12036,7 +11998,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Dəyişikliklərdən əvvəl Bərpa Nöqtəsi yarat (Tövsiyə olunur)",
-    "OptRestartExplorer": "Tənzimləmələrdən sonra Explorer-i yenidən başlat",
     "ChkQueueOneDrive": "Microsoft OneDrive-ı sil və söndür",
     "DnsKeepCurrent": "Cari DNS-i saxla",
     "DnsResetDhcp": "Avtomatikaya sıfırla (DHCP)",
@@ -12092,8 +12053,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "GPU қайта сканерлеу",
     "BtnOpenDriverPortal": "Драйвер порталы",
     "BtnResetDns": "DHCP қалпына келтіру",
-    "BtnRestartExplorer": "Explorer қайта қосу",
-    "BtnRepairWinget": "Winget жөндеу",
     "LblSearchPlaceholder": "Іздеу...",
     "LblCoreRuntimes": "Негізгі орталар",
     "LblDnsTitle": "DNS және Желі",
@@ -12199,7 +12158,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "Remove & disable Microsoft OneDrive",
     "DnsKeepCurrent": "Keep Current DNS (No Change)",
     "DnsResetDhcp": "Reset to Automatic (DHCP)",
@@ -12255,8 +12213,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "GPU qayta skanerlash",
     "BtnOpenDriverPortal": "Rasmiy drayver portali",
     "BtnResetDns": "DHCP tiklash",
-    "BtnRestartExplorer": "Explorer-ni qayta ishga tushirish",
-    "BtnRepairWinget": "Winget ta'mirlash",
     "LblSearchPlaceholder": "Qidirish...",
     "LblCoreRuntimes": "Asosiy kutubxonalar",
     "LblDnsTitle": "DNS va Tarmoq",
@@ -12362,7 +12318,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "Remove & disable Microsoft OneDrive",
     "DnsKeepCurrent": "Keep Current DNS (No Change)",
     "DnsResetDhcp": "Reset to Automatic (DHCP)",
@@ -12418,8 +12373,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Ponovo skeniraj GPU",
     "BtnOpenDriverPortal": "Portal drajvera",
     "BtnResetDns": "Resetuj DHCP",
-    "BtnRestartExplorer": "Restartuj Explorer",
-    "BtnRepairWinget": "Popravi Winget",
     "LblSearchPlaceholder": "Pretraga...",
     "LblCoreRuntimes": "Osnovni runtime paketi",
     "LblDnsTitle": "DNS i Mreža",
@@ -12525,7 +12478,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "Remove & disable Microsoft OneDrive",
     "DnsKeepCurrent": "Keep Current DNS (No Change)",
     "DnsResetDhcp": "Reset to Automatic (DHCP)",
@@ -12581,8 +12533,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Ponovno skeniraj GPU",
     "BtnOpenDriverPortal": "Portal upravljačkih programa",
     "BtnResetDns": "Resetiraj DHCP",
-    "BtnRestartExplorer": "Ponovno pokreni Explorer",
-    "BtnRepairWinget": "Popravi Winget",
     "LblSearchPlaceholder": "Pretraži...",
     "LblCoreRuntimes": "Osnovni runtime paketi",
     "LblDnsTitle": "DNS i Mreža",
@@ -12688,7 +12638,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "Remove & disable Microsoft OneDrive",
     "DnsKeepCurrent": "Keep Current DNS (No Change)",
     "DnsResetDhcp": "Reset to Automatic (DHCP)",
@@ -12744,8 +12693,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Znova preglej GPU",
     "BtnOpenDriverPortal": "Portal gonilnikov",
     "BtnResetDns": "Ponastavi DHCP",
-    "BtnRestartExplorer": "Znova zaženi Explorer",
-    "BtnRepairWinget": "Popravi Winget",
     "LblSearchPlaceholder": "Iskanje...",
     "LblCoreRuntimes": "Osnovna izvajalna okolja",
     "LblDnsTitle": "DNS in Omrežje",
@@ -12851,7 +12798,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "Remove & disable Microsoft OneDrive",
     "DnsKeepCurrent": "Keep Current DNS (No Change)",
     "DnsResetDhcp": "Reset to Automatic (DHCP)",
@@ -12907,8 +12853,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Iš naujo nuskaityti GPU",
     "BtnOpenDriverPortal": "Tvarkyklių portalas",
     "BtnResetDns": "Atstatyti DHCP",
-    "BtnRestartExplorer": "Paleisti Explorer iš naujo",
-    "BtnRepairWinget": "Taisyti Winget",
     "LblSearchPlaceholder": "Ieškoti...",
     "LblCoreRuntimes": "Pagrindinės vykdymo aplinkos",
     "LblDnsTitle": "DNS ir Tinklas",
@@ -13014,7 +12958,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "Remove & disable Microsoft OneDrive",
     "DnsKeepCurrent": "Keep Current DNS (No Change)",
     "DnsResetDhcp": "Reset to Automatic (DHCP)",
@@ -13070,8 +13013,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Atkārtoti skenēt GPU",
     "BtnOpenDriverPortal": "Draiveru portāls",
     "BtnResetDns": "Atiestatīt DHCP",
-    "BtnRestartExplorer": "Restartēt Explorer",
-    "BtnRepairWinget": "Salabot Winget",
     "LblSearchPlaceholder": "Meklēt...",
     "LblCoreRuntimes": "Pamata izpildlaiki",
     "LblDnsTitle": "DNS un Tīkls",
@@ -13177,7 +13118,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "Remove & disable Microsoft OneDrive",
     "DnsKeepCurrent": "Keep Current DNS (No Change)",
     "DnsResetDhcp": "Reset to Automatic (DHCP)",
@@ -13233,8 +13173,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Skanni GPU uuesti",
     "BtnOpenDriverPortal": "Draiverite portaal",
     "BtnResetDns": "Lähtesta DHCP",
-    "BtnRestartExplorer": "Taaskäivita Explorer",
-    "BtnRepairWinget": "Paranda Winget",
     "LblSearchPlaceholder": "Otsi...",
     "LblCoreRuntimes": "Põhilised käituskeskkonnad",
     "LblDnsTitle": "DNS ja Võrk",
@@ -13340,7 +13278,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "Remove & disable Microsoft OneDrive",
     "DnsKeepCurrent": "Keep Current DNS (No Change)",
     "DnsResetDhcp": "Reset to Automatic (DHCP)",
@@ -13396,8 +13333,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Torna a escanejar GPU",
     "BtnOpenDriverPortal": "Portal de controladors",
     "BtnResetDns": "Reinicia DHCP",
-    "BtnRestartExplorer": "Reinicia Explorer",
-    "BtnRepairWinget": "Repara Winget",
     "LblSearchPlaceholder": "Cerca...",
     "LblCoreRuntimes": "Entorns essencials",
     "LblDnsTitle": "DNS i Xarxa",
@@ -13503,7 +13438,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "Remove & disable Microsoft OneDrive",
     "DnsKeepCurrent": "Keep Current DNS (No Change)",
     "DnsResetDhcp": "Reset to Automatic (DHCP)",
@@ -13559,8 +13493,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Berreskaneatu GPU",
     "BtnOpenDriverPortal": "Kontrolatzaile ataria",
     "BtnResetDns": "Berrezarri DHCP",
-    "BtnRestartExplorer": "Berrabiarazi Explorer",
-    "BtnRepairWinget": "Konpondu Winget",
     "LblSearchPlaceholder": "Bilatu...",
     "LblCoreRuntimes": "Oinarrizko exekuzio-inguruneak",
     "LblDnsTitle": "DNS eta Sarea",
@@ -13666,7 +13598,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "Remove & disable Microsoft OneDrive",
     "DnsKeepCurrent": "Keep Current DNS (No Change)",
     "DnsResetDhcp": "Reset to Automatic (DHCP)",
@@ -13722,8 +13653,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Reescanear GPU",
     "BtnOpenDriverPortal": "Portal de drivers",
     "BtnResetDns": "Restablecer DHCP",
-    "BtnRestartExplorer": "Reiniciar Explorer",
-    "BtnRepairWinget": "Reparar Winget",
     "LblSearchPlaceholder": "Buscar...",
     "LblCoreRuntimes": "Runtimes esenciais",
     "LblDnsTitle": "DNS e Rede",
@@ -13829,7 +13758,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "Remove & disable Microsoft OneDrive",
     "DnsKeepCurrent": "Keep Current DNS (No Change)",
     "DnsResetDhcp": "Reset to Automatic (DHCP)",
@@ -13885,8 +13813,6 @@ $sync.configs.locales = @'
     "BtnDetectGpu": "Herskandeer GPU",
     "BtnOpenDriverPortal": "Bestuurderportaal",
     "BtnResetDns": "Stel DHCP terug",
-    "BtnRestartExplorer": "Herbegin Explorer",
-    "BtnRepairWinget": "Herstel Winget",
     "LblSearchPlaceholder": "Soek...",
     "LblCoreRuntimes": "Kern-looptye",
     "LblDnsTitle": "DNS & Netwerk",
@@ -13992,7 +13918,6 @@ $sync.configs.locales = @'
     "ReviewCleanupHeader": "Apps to Remove",
     "ReviewTweaksHeader": "System Tweaks & DNS",
     "OptCreateRestorePoint": "Create a System Restore Point before making changes (Recommended)",
-    "OptRestartExplorer": "Restart Windows Explorer after applying system tweaks",
     "ChkQueueOneDrive": "Remove & disable Microsoft OneDrive",
     "DnsKeepCurrent": "Keep Current DNS (No Change)",
     "DnsResetDhcp": "Reset to Automatic (DHCP)",
@@ -17193,7 +17118,7 @@ $sync.XamlText = @'
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel MaxWidth="980" HorizontalAlignment="Stretch" VerticalAlignment="Top">
                             <!-- Compact System Readiness Telemetry Bar -->
-                            <Border Style="{StaticResource CardBorder}" Padding="0" Margin="0,0,0,14">
+                            <Border Style="{StaticResource CardBorder}" Padding="0" Margin="0,0,0,18">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="1.05*"/>
@@ -17201,7 +17126,7 @@ $sync.XamlText = @'
                                         <ColumnDefinition Width="1*"/>
                                         <ColumnDefinition Width="0.9*"/>
                                     </Grid.ColumnDefinitions>
-                                    <Border Grid.Column="0" Padding="13,9" BorderBrush="#2C2C33" BorderThickness="0,0,1,0">
+                                    <Border Grid.Column="0" Padding="13,10" BorderBrush="#2C2C33" BorderThickness="0,0,1,0">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE770;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#4CC2FF" VerticalAlignment="Top" Margin="0,2,9,0"/>
                                             <StackPanel>
@@ -17211,7 +17136,7 @@ $sync.XamlText = @'
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>
-                                    <Border Grid.Column="1" Padding="13,9" BorderBrush="#2C2C33" BorderThickness="0,0,1,0">
+                                    <Border Grid.Column="1" Padding="13,10" BorderBrush="#2C2C33" BorderThickness="0,0,1,0">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE950;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#A78BFA" VerticalAlignment="Top" Margin="0,2,9,0"/>
                                             <StackPanel>
@@ -17221,7 +17146,7 @@ $sync.XamlText = @'
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>
-                                    <Border Grid.Column="2" Padding="13,9" BorderBrush="#2C2C33" BorderThickness="0,0,1,0">
+                                    <Border Grid.Column="2" Padding="13,10" BorderBrush="#2C2C33" BorderThickness="0,0,1,0">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE964;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#34D399" VerticalAlignment="Top" Margin="0,2,9,0"/>
                                             <StackPanel>
@@ -17231,7 +17156,7 @@ $sync.XamlText = @'
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>
-                                    <Border Grid.Column="3" Padding="13,9">
+                                    <Border Grid.Column="3" Padding="13,10">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE7B8;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#FBBF24" VerticalAlignment="Top" Margin="0,2,9,0"/>
                                             <StackPanel>
@@ -17245,58 +17170,88 @@ $sync.XamlText = @'
                             </Border>
 
                             <!-- Home Mode Heading + Clean Home Language Selector -->
-                            <DockPanel Margin="0,2,0,12">
+                            <DockPanel Margin="0,0,0,16">
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
                                     <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#A1A1AA" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                     <TextBlock Tag="loc:HeaderLanguage" Text="Language" FontSize="12.5" Foreground="#A1A1AA" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                     <ComboBox x:Name="CmbLocale" Style="{StaticResource DarkComboBox}" Width="175" SelectedValuePath="Code" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
                                 </StackPanel>
                                 <StackPanel>
-                                    <TextBlock Tag="loc:HomeWelcomeTitle" Text="How would you like to set up this PC?" FontSize="19" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                    <TextBlock Tag="loc:HomeWelcomeSubtitle" Text="Choose a starting profile or select Custom to configure apps, drivers, cleanup, tweaks, and DNS step by step." FontSize="12.5" Foreground="#A1A1AA" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                    <TextBlock Tag="loc:HomeWelcomeTitle" Text="How would you like to set up this PC?" FontSize="20" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                    <TextBlock Tag="loc:HomeWelcomeSubtitle" Text="Choose a starting profile or walk through every step individually to customize." FontSize="13" Foreground="#A1A1AA" Margin="0,4,0,0" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </DockPanel>
 
-                            <!-- Selectable Profile Options (Standard / Developer / Gaming / Privacy / Custom) -->
-                            <ItemsControl x:Name="HomeProfileItems" Margin="0,0,0,14">
+                            <!-- Side-by-Side Profile Comparison Cards -->
+                            <ItemsControl x:Name="HomeProfileItems" Margin="-6,0,-6,18">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="2"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Tag="{Binding Key}" Margin="0,0,0,8" Cursor="Hand" FocusVisualStyle="{x:Null}">
+                                        <Button Tag="{Binding Key}" Margin="6,0" Cursor="Hand" FocusVisualStyle="{x:Null}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
                                             <Button.Template>
                                                 <ControlTemplate TargetType="Button">
-                                                    <Border x:Name="cardBd" Background="{Binding CardBg}" BorderBrush="{Binding CardBorder}" BorderThickness="1.2" CornerRadius="8" Padding="14,11">
+                                                    <Border x:Name="cardBd" Background="{Binding CardBg}" BorderBrush="{Binding CardBorder}" BorderThickness="1.3" CornerRadius="10" Padding="0">
                                                         <Grid>
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="Auto"/>
-                                                                <ColumnDefinition Width="Auto"/>
-                                                                <ColumnDefinition Width="*"/>
-                                                                <ColumnDefinition Width="Auto"/>
-                                                            </Grid.ColumnDefinitions>
-                                                            <!-- Radio selection indicator -->
-                                                            <Grid Grid.Column="0" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center">
-                                                                <Ellipse Stroke="{Binding RingBrush}" StrokeThickness="1.6" Fill="#161618"/>
-                                                                <Ellipse Width="9" Height="9" Fill="#4CC2FF" Visibility="{Binding DotVisibility}"/>
+                                                            <Grid.RowDefinitions>
+                                                                <RowDefinition Height="3"/>
+                                                                <RowDefinition Height="*"/>
+                                                            </Grid.RowDefinitions>
+                                                            <Border Grid.Row="0" Background="{Binding TopStripeBrush}" CornerRadius="9,9,0,0"/>
+                                                            <Grid Grid.Row="1" Margin="20,18,20,18">
+                                                                <Grid.RowDefinitions>
+                                                                    <RowDefinition Height="Auto"/>
+                                                                    <RowDefinition Height="*"/>
+                                                                    <RowDefinition Height="Auto"/>
+                                                                    <RowDefinition Height="Auto"/>
+                                                                </Grid.RowDefinitions>
+                                                                <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                                                                    <Grid DockPanel.Dock="Right" Width="20" Height="20" VerticalAlignment="Top" Margin="8,2,0,0">
+                                                                        <Ellipse Stroke="{Binding RingBrush}" StrokeThickness="1.8" Fill="#141418"/>
+                                                                        <Ellipse Width="10" Height="10" Fill="{Binding AccentColor}" Visibility="{Binding DotVisibility}"/>
+                                                                    </Grid>
+                                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                        <Border Width="42" Height="42" CornerRadius="9" Background="{Binding BadgeBg}" BorderBrush="{Binding BadgeBorder}" BorderThickness="1" Margin="0,0,13,0">
+                                                                            <TextBlock Text="{Binding IconGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="18" Foreground="{Binding AccentColor}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                        </Border>
+                                                                        <StackPanel VerticalAlignment="Center">
+                                                                            <TextBlock Text="{Binding Name}" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                                                            <Border Background="{Binding BadgeBg}" BorderBrush="{Binding BadgeBorder}" BorderThickness="1" CornerRadius="4" Padding="7,2" HorizontalAlignment="Left" Margin="0,4,0,0">
+                                                                                <TextBlock Text="{Binding RoleBadge}" FontSize="10" FontWeight="Bold" Foreground="{Binding AccentColor}"/>
+                                                                            </Border>
+                                                                        </StackPanel>
+                                                                    </StackPanel>
+                                                                </DockPanel>
+                                                                <TextBlock Grid.Row="1" Text="{Binding Description}" FontSize="12.5" Foreground="#B4B4BE" LineHeight="19" TextWrapping="Wrap" MinHeight="42" VerticalAlignment="Top"/>
+                                                                <Border Grid.Row="2" Background="#141418" BorderBrush="#262630" BorderThickness="1" CornerRadius="7" Padding="10,8" Margin="0,14,0,12">
+                                                                    <DockPanel>
+                                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding ExtraAppsLabel}" Visibility="{Binding ExtraAppsVis}" FontSize="11.5" FontWeight="SemiBold" Foreground="#8E8E9B" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                                                        <ItemsControl ItemsSource="{Binding PreviewIcons}">
+                                                                            <ItemsControl.ItemsPanel>
+                                                                                <ItemsPanelTemplate>
+                                                                                    <StackPanel Orientation="Horizontal"/>
+                                                                                </ItemsPanelTemplate>
+                                                                            </ItemsControl.ItemsPanel>
+                                                                            <ItemsControl.ItemTemplate>
+                                                                                <DataTemplate>
+                                                                                    <Image Source="{Binding Image}" ToolTip="{Binding Name}" Width="20" Height="20" Margin="0,0,8,0" RenderOptions.BitmapScalingMode="HighQuality" Stretch="Uniform"/>
+                                                                                </DataTemplate>
+                                                                            </ItemsControl.ItemTemplate>
+                                                                        </ItemsControl>
+                                                                    </DockPanel>
+                                                                </Border>
+                                                                <Border Grid.Row="3" Background="#17171D" BorderBrush="#282832" BorderThickness="1" CornerRadius="6" Padding="11,7">
+                                                                    <TextBlock Text="{Binding Summary}" FontSize="12" FontWeight="Medium" Foreground="#D4D4D8" HorizontalAlignment="Center"/>
+                                                                </Border>
                                                             </Grid>
-                                                            <Border Grid.Column="1" Width="34" Height="34" CornerRadius="6" Background="#26262E" BorderBrush="#34343E" BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center">
-                                                                <TextBlock Text="{Binding IconGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{Binding AccentColor}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                            </Border>
-                                                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,12,0">
-                                                                <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                                                <TextBlock Text="{Binding Description}" FontSize="12" Foreground="#A1A1AA" TextWrapping="Wrap" Margin="0,1,0,0"/>
-                                                            </StackPanel>
-                                                            <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                                                                <Border Background="#26262C" BorderBrush="#33333C" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,0,10,0">
-                                                                    <TextBlock Text="{Binding Summary}" FontSize="11" Foreground="#A1A1AA"/>
-                                                                </Border>
-                                                                <Border Background="{Binding BadgeBg}" BorderBrush="{Binding BadgeBorder}" BorderThickness="1" CornerRadius="4" Padding="7,2">
-                                                                    <TextBlock Text="{Binding RoleBadge}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding AccentColor}"/>
-                                                                </Border>
-                                                            </StackPanel>
                                                         </Grid>
                                                     </Border>
                                                     <ControlTemplate.Triggers>
                                                         <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter TargetName="cardBd" Property="BorderBrush" Value="#4CC2FF"/>
+                                                            <Setter TargetName="cardBd" Property="BorderBrush" Value="{Binding HoverBorder}"/>
                                                         </Trigger>
                                                     </ControlTemplate.Triggers>
                                                 </ControlTemplate>
@@ -17306,17 +17261,17 @@ $sync.XamlText = @'
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <!-- Home Action Footer Bar (Quick Apply vs Step-by-Step + Quick Tools) -->
-                            <Border Style="{StaticResource CardBorder}" Padding="14,10">
+                            <!-- Clean Home Action Footer Bar -->
+                            <Border Style="{StaticResource CardBorder}" Padding="16,12">
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button x:Name="BtnHomeQuickApply" Style="{StaticResource SecondaryBtn}" Margin="0,0,8,0" Height="34" Padding="14,0">
+                                        <Button x:Name="BtnHomeQuickApply" Style="{StaticResource SecondaryBtn}" Margin="0,0,10,0" Height="36" Padding="16,0">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="#4CC2FF"/>
                                                 <TextBlock Tag="loc:BtnHomeQuickApply" Text="Quick Apply Profile" VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </Button>
-                                        <Button x:Name="BtnHomeStartWizard" Style="{StaticResource PrimaryBtn}" Height="34" Padding="16,0">
+                                        <Button x:Name="BtnHomeStartWizard" Style="{StaticResource PrimaryBtn}" Height="36" Padding="18,0">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Tag="loc:BtnHomeStepByStep" Text="Customize Step by Step" VerticalAlignment="Center"/>
                                                 <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="8,1,0,0" VerticalAlignment="Center"/>
@@ -17324,8 +17279,8 @@ $sync.XamlText = @'
                                         </Button>
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button x:Name="BtnOvRepairWinget" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnRepairWinget" Content="Repair Winget" Margin="0,0,6,0"/>
-                                        <Button x:Name="BtnOvRestartExplorer" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnRestartExplorer" Content="Restart Explorer"/>
+                                        <Ellipse x:Name="DotHomeSelected" Width="8" Height="8" Fill="#4CC2FF" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="TxtHomeSelectedMeta" Text="" FontSize="12.5" FontWeight="Medium" Foreground="#D4D4D8" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </DockPanel>
                             </Border>
@@ -17718,8 +17673,7 @@ $sync.XamlText = @'
                         <Border Grid.Row="4" Style="{StaticResource CardBorder}" Margin="0,10,0,0" Padding="12,9">
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button x:Name="BtnResetDns" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetDns" Content="Reset DHCP" Margin="0,0,6,0"/>
-                                    <Button x:Name="BtnRestartExplorer" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnRestartExplorer" Content="Restart Explorer"/>
+                                    <Button x:Name="BtnResetDns" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetDns" Content="Reset DHCP"/>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#4CC2FF" Margin="0,0,8,0" VerticalAlignment="Center"/>
@@ -17811,14 +17765,9 @@ $sync.XamlText = @'
                             <Border Style="{StaticResource CardBorder}" Padding="14,12" Margin="0,0,0,10">
                                 <DockPanel>
                                     <Button x:Name="BtnApplyAllSetup" DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Height="38" Padding="20,0" Content="Apply Setup" VerticalAlignment="Center"/>
-                                    <StackPanel VerticalAlignment="Center">
-                                        <CheckBox x:Name="ChkRestorePoint" IsChecked="True" Margin="0,0,0,6">
-                                            <TextBlock Tag="loc:OptCreateRestorePoint" Text="Create a System Restore Point before making changes (Recommended)" Foreground="#E4E4E7" FontSize="12.5"/>
-                                        </CheckBox>
-                                        <CheckBox x:Name="ChkRestartExplorer">
-                                            <TextBlock Tag="loc:OptRestartExplorer" Text="Restart Windows Explorer after applying system tweaks" Foreground="#E4E4E7" FontSize="12.5"/>
-                                        </CheckBox>
-                                    </StackPanel>
+                                    <CheckBox x:Name="ChkRestorePoint" IsChecked="True" VerticalAlignment="Center">
+                                        <TextBlock Tag="loc:OptCreateRestorePoint" Text="Create a System Restore Point before making changes (Recommended)" Foreground="#E4E4E7" FontSize="12.5"/>
+                                    </CheckBox>
                                 </DockPanel>
                             </Border>
 
@@ -17980,13 +17929,14 @@ function Invoke-WinForgeHeadlessPlan {
         $null = New-WinForgeRestorePoint
     }
     if (-not $Revert -and $Apps -and $Apps.Count -gt 0) { $null = Install-WinForgeApps -AppIds $Apps }
+    $appliedTweaks = @()
     if ($Tweaks -and $Tweaks.Count -gt 0) {
         foreach ($twId in $Tweaks) {
             $tw = $sync.configs.tweaks | Where-Object { $_.Id -eq $twId } | Select-Object -First 1
-            if ($tw) { $null = Invoke-WinForgeTweak -Tweak $tw -Action $tweakAction }
-        }
-        if (Get-Command Send-WinForgeShellSettingChange -ErrorAction SilentlyContinue) {
-            Send-WinForgeShellSettingChange
+            if ($tw) {
+                $appliedTweaks += $tw
+                $null = Invoke-WinForgeTweak -Tweak $tw -Action $tweakAction
+            }
         }
     }
     if (-not $Revert) {
@@ -17997,6 +17947,9 @@ function Invoke-WinForgeHeadlessPlan {
         }
         if ($targetDebloat.Count -gt 0) { $null = Remove-WinForgeAppxPackages -PackageIds $targetDebloat }
         if ($OneDrive) { $null = Invoke-WinForgeOneDriveUninstall }
+    }
+    if (($appliedTweaks.Count -gt 0 -or $targetDebloat.Count -gt 0) -and (Get-Command Invoke-WinForgeAutoShellRefresh -ErrorAction SilentlyContinue)) {
+        Invoke-WinForgeAutoShellRefresh -Tweaks $appliedTweaks
     }
 }
 

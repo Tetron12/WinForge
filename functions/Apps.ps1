@@ -113,12 +113,9 @@ function Install-WinForgeApps {
         return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = 0 }
     }
 
-    if (-not (Test-WinForgeWinget)) {
-        Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Winget is not ready. Attempting automatic repair..."
-        if (-not (Repair-WinForgeWinget)) {
-            Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Cannot install via Winget because winget.exe is unavailable."
-            return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = $AppIds.Count }
-        }
+    if (-not (Resolve-WinForgeAutoWinget)) {
+        Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Cannot install via Winget because winget.exe is unavailable."
+        return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = $AppIds.Count }
     }
 
     Write-WinForgeLog -Component "Apps" -Message "Scanning installed packages to skip existing apps..."
