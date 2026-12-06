@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="WinForge"
         Height="740" Width="1200" MinHeight="540" MinWidth="880"
-        WindowStartupLocation="CenterScreen"
+        AllowDrop="True" WindowStartupLocation="CenterScreen"
         Background="#161618" Foreground="#F4F4F5"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13">
     <Window.Resources>
@@ -788,6 +788,7 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
@@ -796,7 +797,7 @@
                             <TextBlock Tag="loc:LblStep3Title" Text="Step 3: Pre-Installed App &amp; AI Cleanup" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                         </DockPanel>
 
-                        <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,10">
+                        <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,8">
                             <Border Background="#18181E" BorderBrush="#2A2A34" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,8,0">
                                 <DockPanel LastChildFill="True">
                                     <Border x:Name="BadgeOneDriveState" DockPanel.Dock="Right" Background="#26262C" CornerRadius="4" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center">
@@ -842,7 +843,14 @@
                             </Border>
                         </UniformGrid>
 
-                        <Grid Grid.Row="2" Margin="0,0,0,10">
+                        <Border x:Name="BorderDefenderTamperWarn" Grid.Row="2" Background="#2A2013" BorderBrush="#784F16" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,0,8" Visibility="Collapsed">
+                            <DockPanel>
+                                <Button x:Name="BtnOpenSecurity" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="24" Padding="10,0" Margin="10,0,0,0" Tag="loc:BtnOpenSecurity" Content="Open Windows Security" FontSize="11"/>
+                                <TextBlock Tag="loc:TipDefenderTamper" Text="Windows Security Tamper Protection is ON. Turn it off in Windows Security first so Defender stays disabled." Foreground="#FDE68A" FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                            </DockPanel>
+                        </Border>
+
+                        <Grid Grid.Row="3" Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
@@ -870,7 +878,7 @@
                             </StackPanel>
                         </Grid>
 
-                        <Border Grid.Row="3" Background="#1A1A1E" BorderBrush="#2C2C33" BorderThickness="1,1,1,0" CornerRadius="6,6,0,0" Padding="12,7">
+                        <Border Grid.Row="4" Background="#1A1A1E" BorderBrush="#2C2C33" BorderThickness="1,1,1,0" CornerRadius="6,6,0,0" Padding="12,7">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="27"/>
@@ -888,7 +896,7 @@
                             </Grid>
                         </Border>
 
-                        <ListBox x:Name="LstDebloat" Grid.Row="4" Style="{StaticResource DarkListBox}">
+                        <ListBox x:Name="LstDebloat" Grid.Row="5" Style="{StaticResource DarkListBox}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <Grid>
@@ -915,7 +923,7 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <StackPanel x:Name="EmptyDebloatPanel" Grid.Row="4" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                        <StackPanel x:Name="EmptyDebloatPanel" Grid.Row="5" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
                             <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="#52525B" HorizontalAlignment="Center" Margin="0,0,0,8"/>
                             <TextBlock Tag="loc:LblNoSearchResults" Text="No matching items found." FontSize="13.5" FontWeight="SemiBold" Foreground="#A1A1AA" HorizontalAlignment="Center" Margin="0,0,0,10"/>
                             <Button x:Name="BtnDebloatResetFilters" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetFilters" Content="Reset Filters" HorizontalAlignment="Center"/>
@@ -1123,9 +1131,14 @@
                             <Border Style="{StaticResource CardBorder}" Padding="14,12" Margin="0,0,0,10">
                                 <DockPanel>
                                     <Button x:Name="BtnApplyAllSetup" DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Height="38" Padding="20,0" Content="Apply Setup" VerticalAlignment="Center"/>
-                                    <CheckBox x:Name="ChkRestorePoint" IsChecked="True" VerticalAlignment="Center">
-                                        <TextBlock Tag="loc:OptCreateRestorePoint" Text="Create a System Restore Point before making changes (Recommended)" Foreground="#E4E4E7" FontSize="12.5"/>
-                                    </CheckBox>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <CheckBox x:Name="ChkRestorePoint" IsChecked="True" Margin="0,0,0,7">
+                                            <TextBlock Tag="loc:OptCreateRestorePoint" Text="Create a System Restore Point before making changes (Recommended)" Foreground="#E4E4E7" FontSize="12.5"/>
+                                        </CheckBox>
+                                        <CheckBox x:Name="ChkPostCleanup" IsChecked="False">
+                                            <TextBlock Tag="loc:OptPostCleanCache" Text="Clean Windows Update &amp; temporary files after setup" Foreground="#D4D4D8" FontSize="12"/>
+                                        </CheckBox>
+                                    </StackPanel>
                                 </DockPanel>
                             </Border>
 
@@ -1143,7 +1156,10 @@
 
                             <Border x:Name="BorderReviewResult" Background="#16261D" BorderBrush="#235334" BorderThickness="1" CornerRadius="8" Padding="14,10" Visibility="Collapsed">
                                 <DockPanel>
-                                    <Button x:Name="BtnRebootNow" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="30" Padding="12,0" Margin="12,0,0,0" Tag="loc:BtnRebootNow" Content="Restart Now" Visibility="Collapsed" VerticalAlignment="Center"/>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                        <Button x:Name="BtnRetryFailed" Style="{StaticResource SecondaryBtn}" Height="30" Padding="12,0" Margin="0,0,8,0" Tag="loc:BtnRetryFailed" Content="Retry Failed" Visibility="Collapsed" BorderBrush="#784F16" Foreground="#FDE68A"/>
+                                        <Button x:Name="BtnRebootNow" Style="{StaticResource SecondaryBtn}" Height="30" Padding="12,0" Tag="loc:BtnRebootNow" Content="Restart Now" Visibility="Collapsed"/>
+                                    </StackPanel>
                                     <StackPanel>
                                         <TextBlock x:Name="TxtReviewResultTitle" Text="Setup Completed" FontWeight="SemiBold" FontSize="13.5" Foreground="#86EFAC"/>
                                         <TextBlock x:Name="TxtReviewResultDetail" Text="" FontSize="12" Foreground="#D4D4D8" Margin="0,2,0,0" TextWrapping="Wrap"/>

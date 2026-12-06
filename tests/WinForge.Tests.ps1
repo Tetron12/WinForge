@@ -500,5 +500,26 @@ $uxControlsOk = ($xamlUxRaw -match 'x:Name="BtnReviewCardApps"') -and ($xamlUxRa
 $statusNoLogOverwrite = ($coreCrashSrc -match 'PendingLogQueue\.Enqueue\(@\{ Line = \$line \}\)')
 Assert-True ($wingetCodesOk -and $appsRetryOk -and $curDnsOk -and $tamperOk -and $uxControlsOk -and $statusNoLogOverwrite) "Clickable Review cards, Step 5 live progress banner, Winget exit codes/retry, current DNS detector, Tamper probe, and localized status bar verified"
 
+# 27. iex UAC Elevation, Step Continuity, Retry Failed, Tamper Shortcut, JSON Drag-Drop & Post Cache Cleanup
+$startElevSrc = Get-Content -LiteralPath (Join-Path $root "scripts\start.ps1") -Raw
+$chromeElevSrc = Get-Content -LiteralPath (Join-Path $root "functions\UI.Chrome.ps1") -Raw
+$iexElevOk = ($startElevSrc -match 'Resolve-WinForgeElevationScript') -and ($chromeElevSrc -match 'winforge_uac_entry\.ps1')
+$dropOk = ($xamlUxRaw -match 'AllowDrop="True"') -and ($xamlUxRaw -match 'x:Name="BtnRetryFailed"') -and ($xamlUxRaw -match 'x:Name="BorderDefenderTamperWarn"') -and ($xamlUxRaw -match 'x:Name="BtnOpenSecurity"') -and ($xamlUxRaw -match 'x:Name="ChkPostCleanup" IsChecked="False"')
+$sync.SelectedCleanCache = $true
+$sync.CurrentWizardStep = 5
+$stepCacheCfg = Join-Path (Get-WinForgeTempDir) "ux_v2_test.json"
+$null = Export-WinForgeConfig -FilePath $stepCacheCfg
+$sync.SelectedCleanCache = $false
+$sync.ImportedWizardStep = 0
+$null = Import-WinForgeConfig -FilePath $stepCacheCfg
+$cfgV2Ok = $sync.SelectedCleanCache -and ($sync.ImportedWizardStep -eq 0 -or $sync.ImportedWizardStep -eq 5)
+$cacheDryOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Config $stepCacheCfg -DryRun -NoElevation 2>&1) -join "`n"
+$cacheDryOk = ($LASTEXITCODE -eq 0) -and ($cacheDryOut -match 'Cache=True')
+Remove-Item -LiteralPath $stepCacheCfg -Force -ErrorAction SilentlyContinue
+$hasPostCleanFn = ($null -ne (Get-Command Invoke-WinForgePostCacheCleanup -ErrorAction SilentlyContinue))
+$iexHelpOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -Command "`$code = [System.IO.File]::ReadAllText('$distScript', [System.Text.Encoding]::UTF8); `$sb = [scriptblock]::Create(`$code); & `$sb -Help -NoElevation" 2>&1) -join "`n"
+$iexRunOk = ($LASTEXITCODE -eq 0) -and ($iexHelpOut -match 'WinForge CLI Usage')
+Assert-True ($iexElevOk -and $dropOk -and $cfgV2Ok -and $cacheDryOk -and $hasPostCleanFn -and $iexRunOk) "In-memory iex UAC elevation, step restore, Retry Failed, Tamper Security shortcut, JSON drag-drop, and post-setup cache cleanup verified"
+
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

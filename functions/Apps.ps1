@@ -116,12 +116,12 @@ function Install-WinForgeApps {
 
     if (-not $AppIds -or $AppIds.Count -eq 0) {
         Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "No applications selected."
-        return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = 0; RebootRequired = $false; FailedNames = @() }
+        return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = 0; RebootRequired = $false; FailedNames = @(); FailedIds = @() }
     }
 
     if (-not (Resolve-WinForgeAutoWinget)) {
         Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Cannot install via Winget because winget.exe is unavailable."
-        return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = $AppIds.Count; RebootRequired = $false; FailedNames = @($AppIds) }
+        return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = $AppIds.Count; RebootRequired = $false; FailedNames = @($AppIds); FailedIds = @($AppIds) }
     }
 
     Write-WinForgeLog -Component "Apps" -Message "Scanning installed packages to skip existing apps..."
@@ -134,6 +134,7 @@ function Install-WinForgeApps {
     $skipCount = 0
     $failCount = 0
     $failedNames = @()
+    $failedIds = @()
     $rebootNeed = $false
     $stepIdx = 0
 
@@ -171,9 +172,10 @@ function Install-WinForgeApps {
             Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Failed '$($app.Name)' (ExitCode: $code)."
             $failCount++
             $failedNames += [string]$app.Name
+            $failedIds += [string]$id
         }
     }
 
     Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Batch complete: $okCount installed, $skipCount skipped (up-to-date), $failCount failed."
-    return [PSCustomObject]@{ Installed = $okCount; Skipped = $skipCount; Failed = $failCount; RebootRequired = $rebootNeed; FailedNames = @($failedNames) }
+    return [PSCustomObject]@{ Installed = $okCount; Skipped = $skipCount; Failed = $failCount; RebootRequired = $rebootNeed; FailedNames = @($failedNames); FailedIds = @($failedIds) }
 }

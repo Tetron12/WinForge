@@ -142,36 +142,68 @@ if (`$launch.ScriptPath -and (Test-Path -LiteralPath `$launch.ScriptPath)) {
     return [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($bootstrap))
 }
 
-$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $Help -and -not $ListPresets -and -not $NoElevation -and -not $isAdmin -and $PSCommandPath) {
-    $elevParams = @{}
-    foreach ($p in $PSBoundParameters.GetEnumerator()) {
-        $elevParams[$p.Key] = if ($p.Value -is [switch]) { [bool]$p.Value } else { $p.Value }
-    }
-    $psCmd = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
+$logDir = Join-Path $env:TEMP "WinForge"
+if (-not (Test-Path -LiteralPath $logDir)) {
+    New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+}
+if ($env:WINFORGE_TMP_ENTRY -and (Test-Path -LiteralPath $env:WINFORGE_TMP_ENTRY)) {
+    Remove-Item -LiteralPath $env:WINFORGE_TMP_ENTRY -Force -ErrorAction SilentlyContinue
+    Remove-Item Env:WINFORGE_TMP_ENTRY -ErrorAction SilentlyContinue
+}
 
-    if ($Headless -or $Config -or $Preset -or $DryRun -or $Revert) {
-        try {
-            $enc = New-WinForgeElevationCommand -ScriptPath $PSCommandPath -Parameters $elevParams -HeadlessMode
-            $elevProc = Start-Process -FilePath $psCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $enc) -Verb RunAs -Wait -PassThru -ErrorAction Stop
-            $global:LASTEXITCODE = $elevProc.ExitCode
-            if ($script:WinForgeIsFileProcess) { exit $elevProc.ExitCode }
-            return $elevProc.ExitCode
-        } catch {
-            Write-Host "Elevation declined or failed: $($_.Exception.Message)" -ForegroundColor Red
-            $global:LASTEXITCODE = 1
-            if ($script:WinForgeIsFileProcess) { exit 1 }
-            return 1
-        }
-    }
-
+function Resolve-WinForgeElevationScript {
+    param([string]$CurrentPath, [string]$WorkDir)
+    if ($CurrentPath -and (Test-Path -LiteralPath $CurrentPath)) { return $CurrentPath }
+    $staged = Join-Path $WorkDir "winforge_uac_entry.ps1"
     try {
-        $enc = New-WinForgeElevationCommand -ScriptPath $PSCommandPath -Parameters $elevParams
-        Start-Process -FilePath $psCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $enc) -Verb RunAs -ErrorAction Stop
-        if ($script:WinForgeIsFileProcess) { exit 0 }
-        return
-    } catch {
-        # UAC declined; continue gracefully in Standard User mode
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $wc = New-Object System.Net.WebClient
+        $wc.DownloadFile("https://raw.githubusercontent.com/Tetron12/WinForge/main/dist/WinForge.ps1", $staged)
+        if ((Test-Path -LiteralPath $staged) -and ((Get-Item -LiteralPath $staged).Length -gt 10000)) {
+            return $staged
+        }
+    } catch { }
+    Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue
+    return ""
+}
+
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if (-not $Help -and -not $ListPresets -and -not $NoElevation -and -not $isAdmin) {
+    $entryForElev = Resolve-WinForgeElevationScript -CurrentPath $PSCommandPath -WorkDir $logDir
+    if ($entryForElev) {
+        $elevParams = @{}
+        foreach ($p in $PSBoundParameters.GetEnumerator()) {
+            $elevParams[$p.Key] = if ($p.Value -is [switch]) { [bool]$p.Value } else { $p.Value }
+        }
+        $psCmd = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
+
+        if ($Headless -or $Config -or $Preset -or $DryRun -or $Revert) {
+            try {
+                $enc = New-WinForgeElevationCommand -ScriptPath $entryForElev -Parameters $elevParams -HeadlessMode
+                if (-not $PSCommandPath) { $env:WINFORGE_TMP_ENTRY = $entryForElev }
+                $elevProc = Start-Process -FilePath $psCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $enc) -Verb RunAs -Wait -PassThru -ErrorAction Stop
+                $global:LASTEXITCODE = $elevProc.ExitCode
+                if ($script:WinForgeIsFileProcess) { exit $elevProc.ExitCode }
+                return $elevProc.ExitCode
+            } catch {
+                if (-not $PSCommandPath) { Remove-Item -LiteralPath $entryForElev -Force -ErrorAction SilentlyContinue; Remove-Item Env:WINFORGE_TMP_ENTRY -ErrorAction SilentlyContinue }
+                Write-Host "Elevation declined or failed: $($_.Exception.Message)" -ForegroundColor Red
+                $global:LASTEXITCODE = 1
+                if ($script:WinForgeIsFileProcess) { exit 1 }
+                return 1
+            }
+        }
+
+        try {
+            $enc = New-WinForgeElevationCommand -ScriptPath $entryForElev -Parameters $elevParams
+            if (-not $PSCommandPath) { $env:WINFORGE_TMP_ENTRY = $entryForElev }
+            Start-Process -FilePath $psCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $enc) -Verb RunAs -ErrorAction Stop
+            if ($script:WinForgeIsFileProcess) { exit 0 }
+            return
+        } catch {
+            if (-not $PSCommandPath) { Remove-Item -LiteralPath $entryForElev -Force -ErrorAction SilentlyContinue; Remove-Item Env:WINFORGE_TMP_ENTRY -ErrorAction SilentlyContinue }
+            # UAC declined; continue gracefully in Standard User mode
+        }
     }
 }
 
@@ -182,11 +214,6 @@ if (-not $sync) {
 }
 $sync.RequestedLocale = $Locale
 $sync.EntryScriptPath = $PSCommandPath
-
-$logDir = Join-Path $env:TEMP "WinForge"
-if (-not (Test-Path -LiteralPath $logDir)) {
-    New-Item -ItemType Directory -Force -Path $logDir | Out-Null
-}
 $sync.LogFile = Join-Path $logDir "winforge.log"
 
 try {

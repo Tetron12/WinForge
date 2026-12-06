@@ -538,10 +538,12 @@ function Export-WinForgeConfig {
         $appsOut = if ($sync.AppItems) { @($sync.AppItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Id }) } else { @($sync.SelectedAppIds) }
         $tweaksOut = if ($sync.TweakItems) { @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Id }) } else { @($sync.SelectedTweakIds) }
         $debloatOut = if ($sync.DebloatItems) { @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.PackageId }) } else { @($sync.SelectedDebloatIds) }
-        $oneDriveOut = if ($hasUi -and $sync.Controls["ChkQueueOneDrive"]) { [bool]$sync.Controls["ChkQueueOneDrive"].IsChecked } else { [bool]$sync.SelectedOneDrive }
-        $edgeOut     = if ($hasUi -and $sync.Controls["ChkQueueRemoveEdge"]) { [bool]$sync.Controls["ChkQueueRemoveEdge"].IsChecked } else { [bool]$sync.SelectedRemoveEdge }
-        $defenderOut = if ($hasUi -and $sync.Controls["ChkQueueDisableDefender"]) { [bool]$sync.Controls["ChkQueueDisableDefender"].IsChecked } else { [bool]$sync.SelectedDisableDefender }
-        $xboxOut     = if ($hasUi -and $sync.Controls["ChkQueueRemoveXbox"]) { [bool]$sync.Controls["ChkQueueRemoveXbox"].IsChecked } else { [bool]$sync.SelectedRemoveXbox }
+        $oneDriveOut   = if ($hasUi -and $sync.Controls["ChkQueueOneDrive"]) { [bool]$sync.Controls["ChkQueueOneDrive"].IsChecked } else { [bool]$sync.SelectedOneDrive }
+        $edgeOut       = if ($hasUi -and $sync.Controls["ChkQueueRemoveEdge"]) { [bool]$sync.Controls["ChkQueueRemoveEdge"].IsChecked } else { [bool]$sync.SelectedRemoveEdge }
+        $defenderOut   = if ($hasUi -and $sync.Controls["ChkQueueDisableDefender"]) { [bool]$sync.Controls["ChkQueueDisableDefender"].IsChecked } else { [bool]$sync.SelectedDisableDefender }
+        $xboxOut       = if ($hasUi -and $sync.Controls["ChkQueueRemoveXbox"]) { [bool]$sync.Controls["ChkQueueRemoveXbox"].IsChecked } else { [bool]$sync.SelectedRemoveXbox }
+        $cleanCacheOut = if ($hasUi -and $sync.Controls["ChkPostCleanup"]) { [bool]$sync.Controls["ChkPostCleanup"].IsChecked } else { [bool]$sync.SelectedCleanCache }
+        $wizardStepOut = if ($hasUi -and $null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
         $dnsOut = if ($hasUi -and $sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) {
             [string]$sync.Controls["CmbDnsProvider"].SelectedItem.RawKey
         } elseif ($sync.SelectedDns) {
@@ -559,6 +561,7 @@ function Export-WinForgeConfig {
             ExportedAt      = (Get-Date).ToString("o")
             Locale          = $sync.CurrentLocale
             Profile         = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
+            WizardStep      = $wizardStepOut
             Apps            = $appsOut
             Tweaks          = $tweaksOut
             Debloat         = $debloatOut
@@ -566,6 +569,7 @@ function Export-WinForgeConfig {
             RemoveEdge      = $edgeOut
             DisableDefender = $defenderOut
             RemoveXbox      = $xboxOut
+            CleanCache      = $cleanCacheOut
             Dns             = $dnsOut
             GpuPrimaryTool  = $gpuToolOut
             GpuDdu          = $gpuDduOut
@@ -604,6 +608,8 @@ function Import-WinForgeConfig {
         $sync.SelectedRemoveEdge      = [bool]($cfg.PSObject.Properties["RemoveEdge"] -and $cfg.RemoveEdge)
         $sync.SelectedDisableDefender = [bool]($cfg.PSObject.Properties["DisableDefender"] -and $cfg.DisableDefender)
         $sync.SelectedRemoveXbox      = [bool]($cfg.PSObject.Properties["RemoveXbox"] -and $cfg.RemoveXbox)
+        $sync.SelectedCleanCache      = [bool]($cfg.PSObject.Properties["CleanCache"] -and $cfg.CleanCache)
+        $sync.ImportedWizardStep      = if ($cfg.PSObject.Properties["WizardStep"]) { [Math]::Max(0, [Math]::Min(5, [int]$cfg.WizardStep)) } else { $null }
         $sync.SelectedDns             = if ($cfg.PSObject.Properties["Dns"] -and $cfg.Dns) { [string]$cfg.Dns } else { "__KEEP__" }
 
         $hasUi = ($sync.Form -and $sync.Controls)
@@ -618,6 +624,9 @@ function Import-WinForgeConfig {
         }
         if ($hasUi -and $sync.Controls["ChkQueueRemoveXbox"] -and $cfg.PSObject.Properties["RemoveXbox"]) {
             $sync.Controls["ChkQueueRemoveXbox"].IsChecked = $sync.SelectedRemoveXbox
+        }
+        if ($hasUi -and $sync.Controls["ChkPostCleanup"] -and $cfg.PSObject.Properties["CleanCache"]) {
+            $sync.Controls["ChkPostCleanup"].IsChecked = $sync.SelectedCleanCache
         }
         if ($hasUi -and $sync.Controls["CmbDnsProvider"] -and $sync.DnsItems -and $cfg.PSObject.Properties["Dns"]) {
             for ($di = 0; $di -lt $sync.DnsItems.Count; $di++) {

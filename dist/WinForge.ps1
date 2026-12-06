@@ -142,36 +142,68 @@ if (`$launch.ScriptPath -and (Test-Path -LiteralPath `$launch.ScriptPath)) {
     return [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($bootstrap))
 }
 
-$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $Help -and -not $ListPresets -and -not $NoElevation -and -not $isAdmin -and $PSCommandPath) {
-    $elevParams = @{}
-    foreach ($p in $PSBoundParameters.GetEnumerator()) {
-        $elevParams[$p.Key] = if ($p.Value -is [switch]) { [bool]$p.Value } else { $p.Value }
-    }
-    $psCmd = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
+$logDir = Join-Path $env:TEMP "WinForge"
+if (-not (Test-Path -LiteralPath $logDir)) {
+    New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+}
+if ($env:WINFORGE_TMP_ENTRY -and (Test-Path -LiteralPath $env:WINFORGE_TMP_ENTRY)) {
+    Remove-Item -LiteralPath $env:WINFORGE_TMP_ENTRY -Force -ErrorAction SilentlyContinue
+    Remove-Item Env:WINFORGE_TMP_ENTRY -ErrorAction SilentlyContinue
+}
 
-    if ($Headless -or $Config -or $Preset -or $DryRun -or $Revert) {
-        try {
-            $enc = New-WinForgeElevationCommand -ScriptPath $PSCommandPath -Parameters $elevParams -HeadlessMode
-            $elevProc = Start-Process -FilePath $psCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $enc) -Verb RunAs -Wait -PassThru -ErrorAction Stop
-            $global:LASTEXITCODE = $elevProc.ExitCode
-            if ($script:WinForgeIsFileProcess) { exit $elevProc.ExitCode }
-            return $elevProc.ExitCode
-        } catch {
-            Write-Host "Elevation declined or failed: $($_.Exception.Message)" -ForegroundColor Red
-            $global:LASTEXITCODE = 1
-            if ($script:WinForgeIsFileProcess) { exit 1 }
-            return 1
-        }
-    }
-
+function Resolve-WinForgeElevationScript {
+    param([string]$CurrentPath, [string]$WorkDir)
+    if ($CurrentPath -and (Test-Path -LiteralPath $CurrentPath)) { return $CurrentPath }
+    $staged = Join-Path $WorkDir "winforge_uac_entry.ps1"
     try {
-        $enc = New-WinForgeElevationCommand -ScriptPath $PSCommandPath -Parameters $elevParams
-        Start-Process -FilePath $psCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $enc) -Verb RunAs -ErrorAction Stop
-        if ($script:WinForgeIsFileProcess) { exit 0 }
-        return
-    } catch {
-        # UAC declined; continue gracefully in Standard User mode
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $wc = New-Object System.Net.WebClient
+        $wc.DownloadFile("https://raw.githubusercontent.com/Tetron12/WinForge/main/dist/WinForge.ps1", $staged)
+        if ((Test-Path -LiteralPath $staged) -and ((Get-Item -LiteralPath $staged).Length -gt 10000)) {
+            return $staged
+        }
+    } catch { }
+    Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue
+    return ""
+}
+
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if (-not $Help -and -not $ListPresets -and -not $NoElevation -and -not $isAdmin) {
+    $entryForElev = Resolve-WinForgeElevationScript -CurrentPath $PSCommandPath -WorkDir $logDir
+    if ($entryForElev) {
+        $elevParams = @{}
+        foreach ($p in $PSBoundParameters.GetEnumerator()) {
+            $elevParams[$p.Key] = if ($p.Value -is [switch]) { [bool]$p.Value } else { $p.Value }
+        }
+        $psCmd = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
+
+        if ($Headless -or $Config -or $Preset -or $DryRun -or $Revert) {
+            try {
+                $enc = New-WinForgeElevationCommand -ScriptPath $entryForElev -Parameters $elevParams -HeadlessMode
+                if (-not $PSCommandPath) { $env:WINFORGE_TMP_ENTRY = $entryForElev }
+                $elevProc = Start-Process -FilePath $psCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $enc) -Verb RunAs -Wait -PassThru -ErrorAction Stop
+                $global:LASTEXITCODE = $elevProc.ExitCode
+                if ($script:WinForgeIsFileProcess) { exit $elevProc.ExitCode }
+                return $elevProc.ExitCode
+            } catch {
+                if (-not $PSCommandPath) { Remove-Item -LiteralPath $entryForElev -Force -ErrorAction SilentlyContinue; Remove-Item Env:WINFORGE_TMP_ENTRY -ErrorAction SilentlyContinue }
+                Write-Host "Elevation declined or failed: $($_.Exception.Message)" -ForegroundColor Red
+                $global:LASTEXITCODE = 1
+                if ($script:WinForgeIsFileProcess) { exit 1 }
+                return 1
+            }
+        }
+
+        try {
+            $enc = New-WinForgeElevationCommand -ScriptPath $entryForElev -Parameters $elevParams
+            if (-not $PSCommandPath) { $env:WINFORGE_TMP_ENTRY = $entryForElev }
+            Start-Process -FilePath $psCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $enc) -Verb RunAs -ErrorAction Stop
+            if ($script:WinForgeIsFileProcess) { exit 0 }
+            return
+        } catch {
+            if (-not $PSCommandPath) { Remove-Item -LiteralPath $entryForElev -Force -ErrorAction SilentlyContinue; Remove-Item Env:WINFORGE_TMP_ENTRY -ErrorAction SilentlyContinue }
+            # UAC declined; continue gracefully in Standard User mode
+        }
     }
 }
 
@@ -182,11 +214,6 @@ if (-not $sync) {
 }
 $sync.RequestedLocale = $Locale
 $sync.EntryScriptPath = $PSCommandPath
-
-$logDir = Join-Path $env:TEMP "WinForge"
-if (-not (Test-Path -LiteralPath $logDir)) {
-    New-Item -ItemType Directory -Force -Path $logDir | Out-Null
-}
 $sync.LogFile = Join-Path $logDir "winforge.log"
 
 try {
@@ -318,12 +345,12 @@ function Install-WinForgeApps {
 
     if (-not $AppIds -or $AppIds.Count -eq 0) {
         Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "No applications selected."
-        return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = 0; RebootRequired = $false; FailedNames = @() }
+        return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = 0; RebootRequired = $false; FailedNames = @(); FailedIds = @() }
     }
 
     if (-not (Resolve-WinForgeAutoWinget)) {
         Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Cannot install via Winget because winget.exe is unavailable."
-        return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = $AppIds.Count; RebootRequired = $false; FailedNames = @($AppIds) }
+        return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = $AppIds.Count; RebootRequired = $false; FailedNames = @($AppIds); FailedIds = @($AppIds) }
     }
 
     Write-WinForgeLog -Component "Apps" -Message "Scanning installed packages to skip existing apps..."
@@ -336,6 +363,7 @@ function Install-WinForgeApps {
     $skipCount = 0
     $failCount = 0
     $failedNames = @()
+    $failedIds = @()
     $rebootNeed = $false
     $stepIdx = 0
 
@@ -373,11 +401,12 @@ function Install-WinForgeApps {
             Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Failed '$($app.Name)' (ExitCode: $code)."
             $failCount++
             $failedNames += [string]$app.Name
+            $failedIds += [string]$id
         }
     }
 
     Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Batch complete: $okCount installed, $skipCount skipped (up-to-date), $failCount failed."
-    return [PSCustomObject]@{ Installed = $okCount; Skipped = $skipCount; Failed = $failCount; RebootRequired = $rebootNeed; FailedNames = @($failedNames) }
+    return [PSCustomObject]@{ Installed = $okCount; Skipped = $skipCount; Failed = $failCount; RebootRequired = $rebootNeed; FailedNames = @($failedNames); FailedIds = @($failedIds) }
 }
 
 # === Module: Automation.ps1 ===
@@ -1385,10 +1414,12 @@ function Export-WinForgeConfig {
         $appsOut = if ($sync.AppItems) { @($sync.AppItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Id }) } else { @($sync.SelectedAppIds) }
         $tweaksOut = if ($sync.TweakItems) { @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Id }) } else { @($sync.SelectedTweakIds) }
         $debloatOut = if ($sync.DebloatItems) { @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.PackageId }) } else { @($sync.SelectedDebloatIds) }
-        $oneDriveOut = if ($hasUi -and $sync.Controls["ChkQueueOneDrive"]) { [bool]$sync.Controls["ChkQueueOneDrive"].IsChecked } else { [bool]$sync.SelectedOneDrive }
-        $edgeOut     = if ($hasUi -and $sync.Controls["ChkQueueRemoveEdge"]) { [bool]$sync.Controls["ChkQueueRemoveEdge"].IsChecked } else { [bool]$sync.SelectedRemoveEdge }
-        $defenderOut = if ($hasUi -and $sync.Controls["ChkQueueDisableDefender"]) { [bool]$sync.Controls["ChkQueueDisableDefender"].IsChecked } else { [bool]$sync.SelectedDisableDefender }
-        $xboxOut     = if ($hasUi -and $sync.Controls["ChkQueueRemoveXbox"]) { [bool]$sync.Controls["ChkQueueRemoveXbox"].IsChecked } else { [bool]$sync.SelectedRemoveXbox }
+        $oneDriveOut   = if ($hasUi -and $sync.Controls["ChkQueueOneDrive"]) { [bool]$sync.Controls["ChkQueueOneDrive"].IsChecked } else { [bool]$sync.SelectedOneDrive }
+        $edgeOut       = if ($hasUi -and $sync.Controls["ChkQueueRemoveEdge"]) { [bool]$sync.Controls["ChkQueueRemoveEdge"].IsChecked } else { [bool]$sync.SelectedRemoveEdge }
+        $defenderOut   = if ($hasUi -and $sync.Controls["ChkQueueDisableDefender"]) { [bool]$sync.Controls["ChkQueueDisableDefender"].IsChecked } else { [bool]$sync.SelectedDisableDefender }
+        $xboxOut       = if ($hasUi -and $sync.Controls["ChkQueueRemoveXbox"]) { [bool]$sync.Controls["ChkQueueRemoveXbox"].IsChecked } else { [bool]$sync.SelectedRemoveXbox }
+        $cleanCacheOut = if ($hasUi -and $sync.Controls["ChkPostCleanup"]) { [bool]$sync.Controls["ChkPostCleanup"].IsChecked } else { [bool]$sync.SelectedCleanCache }
+        $wizardStepOut = if ($hasUi -and $null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
         $dnsOut = if ($hasUi -and $sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) {
             [string]$sync.Controls["CmbDnsProvider"].SelectedItem.RawKey
         } elseif ($sync.SelectedDns) {
@@ -1406,6 +1437,7 @@ function Export-WinForgeConfig {
             ExportedAt      = (Get-Date).ToString("o")
             Locale          = $sync.CurrentLocale
             Profile         = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
+            WizardStep      = $wizardStepOut
             Apps            = $appsOut
             Tweaks          = $tweaksOut
             Debloat         = $debloatOut
@@ -1413,6 +1445,7 @@ function Export-WinForgeConfig {
             RemoveEdge      = $edgeOut
             DisableDefender = $defenderOut
             RemoveXbox      = $xboxOut
+            CleanCache      = $cleanCacheOut
             Dns             = $dnsOut
             GpuPrimaryTool  = $gpuToolOut
             GpuDdu          = $gpuDduOut
@@ -1451,6 +1484,8 @@ function Import-WinForgeConfig {
         $sync.SelectedRemoveEdge      = [bool]($cfg.PSObject.Properties["RemoveEdge"] -and $cfg.RemoveEdge)
         $sync.SelectedDisableDefender = [bool]($cfg.PSObject.Properties["DisableDefender"] -and $cfg.DisableDefender)
         $sync.SelectedRemoveXbox      = [bool]($cfg.PSObject.Properties["RemoveXbox"] -and $cfg.RemoveXbox)
+        $sync.SelectedCleanCache      = [bool]($cfg.PSObject.Properties["CleanCache"] -and $cfg.CleanCache)
+        $sync.ImportedWizardStep      = if ($cfg.PSObject.Properties["WizardStep"]) { [Math]::Max(0, [Math]::Min(5, [int]$cfg.WizardStep)) } else { $null }
         $sync.SelectedDns             = if ($cfg.PSObject.Properties["Dns"] -and $cfg.Dns) { [string]$cfg.Dns } else { "__KEEP__" }
 
         $hasUi = ($sync.Form -and $sync.Controls)
@@ -1465,6 +1500,9 @@ function Import-WinForgeConfig {
         }
         if ($hasUi -and $sync.Controls["ChkQueueRemoveXbox"] -and $cfg.PSObject.Properties["RemoveXbox"]) {
             $sync.Controls["ChkQueueRemoveXbox"].IsChecked = $sync.SelectedRemoveXbox
+        }
+        if ($hasUi -and $sync.Controls["ChkPostCleanup"] -and $cfg.PSObject.Properties["CleanCache"]) {
+            $sync.Controls["ChkPostCleanup"].IsChecked = $sync.SelectedCleanCache
         }
         if ($hasUi -and $sync.Controls["CmbDnsProvider"] -and $sync.DnsItems -and $cfg.PSObject.Properties["Dns"]) {
             for ($di = 0; $di -lt $sync.DnsItems.Count; $di++) {
@@ -1825,6 +1863,47 @@ function Invoke-WinForgeXboxUninstall {
     } catch { }
     Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Xbox apps and Game Bar cleanup finished ($removed package instances removed)."
     return $true
+}
+
+function Invoke-WinForgePostCacheCleanup {
+    <# Clears stale temporary files and Windows Update download cache after workstation setup. #>
+    $removed = 0
+    try {
+        $wfTemp = (Get-WinForgeTempDir).TrimEnd('\')
+        if (Test-Path -LiteralPath $env:TEMP) {
+            foreach ($item in (Get-ChildItem -LiteralPath $env:TEMP -Force -ErrorAction SilentlyContinue)) {
+                if ($item.FullName.TrimEnd('\') -ieq $wfTemp) { continue }
+                try {
+                    Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop
+                    $removed++
+                } catch { }
+            }
+        }
+        if (Test-WinForgeAdmin) {
+            $wuDl = Join-Path $env:SystemRoot "SoftwareDistribution\Download"
+            if (Test-Path -LiteralPath $wuDl) {
+                $wuSvc = Get-Service -Name "wuauserv" -ErrorAction SilentlyContinue
+                $wasRunning = ($wuSvc -and $wuSvc.Status -eq "Running")
+                if ($wasRunning) {
+                    try { Stop-Service -Name "wuauserv" -Force -ErrorAction SilentlyContinue } catch { }
+                }
+                foreach ($dl in (Get-ChildItem -LiteralPath $wuDl -Force -ErrorAction SilentlyContinue)) {
+                    try {
+                        Remove-Item -LiteralPath $dl.FullName -Recurse -Force -ErrorAction Stop
+                        $removed++
+                    } catch { }
+                }
+                if ($wasRunning) {
+                    try { Start-Service -Name "wuauserv" -ErrorAction SilentlyContinue } catch { }
+                }
+            }
+        }
+        Write-WinForgeLog -Level "OK" -Component "Cleanup" -Message "Post-setup cache cleanup finished ($removed items cleared)."
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "WARN" -Component "Cleanup" -Message "Partial cache cleanup completed ($removed items cleared)."
+        return $true
+    }
 }
 
 # === Module: GpuAdvisor.ps1 ===
@@ -2989,7 +3068,7 @@ function Set-WinForgeAdminHeaderUi {
     }
     $btnElev = $sync.Controls["BtnElevateAdmin"]
     if ($btnElev) {
-        $canElev = (-not $IsAdmin) -and $sync.EntryScriptPath -and (Test-Path -LiteralPath $sync.EntryScriptPath)
+        $canElev = (-not $IsAdmin) -and (($sync.EntryScriptPath -and (Test-Path -LiteralPath $sync.EntryScriptPath)) -or $sync.IsCompiled)
         $btnElev.Visibility = if ($canElev) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
     }
 }
@@ -3050,27 +3129,42 @@ function Update-WinForgeTelemetry {
 }
 
 function Invoke-WinForgeElevate {
-    <# Relaunches WinForge with UAC elevation, passing active selections & locale cleanly via %TEMP%\WinForge. #>
-    if (-not $sync.EntryScriptPath -or -not (Test-Path -LiteralPath $sync.EntryScriptPath)) {
-        Write-WinForgeLog -Level "WARN" -Component "Elevation" -Message "Restart as Administrator is only available when running from a script file."
+    <# Relaunches WinForge with UAC elevation, supporting file and in-memory iex runs while preserving step and selections via %TEMP%\WinForge. #>
+    $workDir = Get-WinForgeTempDir
+    $entry = if ($sync.EntryScriptPath -and (Test-Path -LiteralPath $sync.EntryScriptPath)) {
+        $sync.EntryScriptPath
+    } elseif (Get-Command Resolve-WinForgeElevationScript -ErrorAction SilentlyContinue) {
+        Resolve-WinForgeElevationScript -CurrentPath "" -WorkDir $workDir
+    } else {
+        ""
+    }
+    if (-not $entry -or -not (Test-Path -LiteralPath $entry)) {
+        Write-WinForgeLog -Level "WARN" -Component "Elevation" -Message "Unable to locate or stage WinForge script for UAC elevation."
         return $false
     }
-    $statePath = Join-Path (Get-WinForgeTempDir) "elevate_state.json"
+    $isTmpEntry = ($entry -like "*winforge_uac_entry.ps1")
+    $statePath = Join-Path $workDir "elevate_state.json"
     try {
         if (Get-Command Export-WinForgeConfig -ErrorAction SilentlyContinue) {
             $null = Export-WinForgeConfig -FilePath $statePath
         }
         $psCmd = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
         $locArg = if ($sync.CurrentLocale) { $sync.CurrentLocale } else { "en-US" }
-        $safeScript = $sync.EntryScriptPath -replace "'", "''"
+        $safeScript = $entry -replace "'", "''"
         $safeLoc = $locArg -replace "'", "''"
-        $encCmd = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("& '$safeScript' -Locale '$safeLoc'"))
+        $cmdLine = if ($isTmpEntry) {
+            "`$env:WINFORGE_TMP_ENTRY = '$safeScript'; & '$safeScript' -Locale '$safeLoc'"
+        } else {
+            "& '$safeScript' -Locale '$safeLoc'"
+        }
+        $encCmd = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmdLine))
         $args = @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $encCmd)
         $null = Start-Process -FilePath $psCmd -ArgumentList $args -Verb RunAs -ErrorAction Stop
         if ($sync.Form) { $sync.Form.Close() }
         return $true
     } catch {
         Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue
+        if ($isTmpEntry) { Remove-Item -LiteralPath $entry -Force -ErrorAction SilentlyContinue }
         Write-WinForgeLog -Level "WARN" -Component "Elevation" -Message "Elevation cancelled or failed: $($_.Exception.Message)"
         return $false
     }
@@ -3311,12 +3405,24 @@ function Show-WinForgeUI {
             }
         })
     }
+    if ($sync.Controls["BtnRetryFailed"]) {
+        $sync.Controls["BtnRetryFailed"].Add_Click({
+            if ($sync.LastFailedAppIds -and $sync.LastFailedAppIds.Count -gt 0) {
+                Invoke-WinForgeQueuedSetup -SkipConfirm -RetryAppIds @($sync.LastFailedAppIds)
+            }
+        })
+    }
     if ($sync.Controls["BtnRebootNow"]) {
         $sync.Controls["BtnRebootNow"].Add_Click({
             $msg = Get-WinForgeText -Key "MsgConfirmReboot"
             if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -eq [System.Windows.MessageBoxResult]::Yes) {
                 Restart-Computer -Force
             }
+        })
+    }
+    if ($sync.Controls["ChkPostCleanup"]) {
+        $sync.Controls["ChkPostCleanup"].Add_Click({
+            if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
         })
     }
     if ($sync.Controls["BtnReviewLoadCfg"]) {
@@ -3378,8 +3484,18 @@ function Show-WinForgeUI {
     }
     foreach ($topCleanupCtrl in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox")) {
         if ($sync.Controls[$topCleanupCtrl]) {
-            $sync.Controls[$topCleanupCtrl].Add_Click({ Update-WinForgeDebloatSelectionCount })
+            $sync.Controls[$topCleanupCtrl].Add_Click({
+                Update-WinForgeDebloatSelectionCount
+                Sync-WinForgeDefenderTamperBanner
+            })
         }
+    }
+    if ($sync.Controls["BtnOpenSecurity"]) {
+        $sync.Controls["BtnOpenSecurity"].Add_Click({
+            try { Start-Process "windowsdefender://threatsettings" } catch {
+                try { Start-Process "ms-settings:windowsdefender" } catch { }
+            }
+        })
     }
     $sync.Controls["LstDebloat"].AddHandler(
         [System.Windows.Controls.CheckBox]::ClickEvent,
@@ -3537,6 +3653,11 @@ function Show-WinForgeUI {
             }
         }
         foreach ($d in $done) { $sync.ActiveJobs.Remove($d) }
+        if ($null -ne $sync.PendingStepJump -and (Test-WinForgeStepReady -StepIndex ([int]$sync.PendingStepJump))) {
+            $targetJump = [int]$sync.PendingStepJump
+            $sync.PendingStepJump = $null
+            Set-WinForgeWizardStep $targetJump
+        }
         if ($sync.ActiveJobs.Count -eq 0) {
             if ($sync.StepScanning) {
                 foreach ($k in @($sync.StepScanning.Keys)) { $sync.StepScanning[$k] = $false }
@@ -3567,6 +3688,9 @@ function Show-WinForgeUI {
         if (Test-Path -LiteralPath $elevState) {
             $null = Import-WinForgeConfig -FilePath $elevState
             Remove-Item -LiteralPath $elevState -Force -ErrorAction SilentlyContinue
+            if ($null -ne $sync.ImportedWizardStep -and [int]$sync.ImportedWizardStep -gt 0) {
+                $sync.PendingStepJump = [int]$sync.ImportedWizardStep
+            }
         } else {
             Select-WinForgeHomeProfile -ProfileKey $sync.SelectedHomeProfile -InitialSync
         }
@@ -3612,6 +3736,29 @@ function Show-WinForgeUI {
         }
     })
 
+    $window.Add_DragOver({
+        param($sender, $e)
+        $okDrop = $false
+        if ($e.Data.GetDataPresent([System.Windows.DataFormats]::FileDrop)) {
+            $files = @($e.Data.GetData([System.Windows.DataFormats]::FileDrop))
+            if ($files.Count -gt 0 -and $files[0] -match '\.json$') { $okDrop = $true }
+        }
+        $e.Effects = if ($okDrop) { [System.Windows.DragDropEffects]::Copy } else { [System.Windows.DragDropEffects]::None }
+        $e.Handled = $true
+    })
+    $window.Add_Drop({
+        param($sender, $e)
+        if (-not $e.Data.GetDataPresent([System.Windows.DataFormats]::FileDrop)) { return }
+        $files = @($e.Data.GetData([System.Windows.DataFormats]::FileDrop))
+        if ($files.Count -gt 0 -and ($files[0] -match '\.json$') -and (Test-Path -LiteralPath $files[0])) {
+            if (Import-WinForgeConfig -FilePath $files[0]) {
+                if ($sync.StatusText) {
+                    $sync.StatusText.Text = Get-WinForgeText -Key "MsgProfileDropped" -FormatArgs @([System.IO.Path]::GetFileName($files[0]))
+                }
+                if (Test-WinForgeStepReady -StepIndex 5) { Set-WinForgeWizardStep 5 } else { $sync.PendingStepJump = 5 }
+            }
+        }
+    })
     $window.Add_Closing({
         param($sender, $e)
         if ($sync.IsApplyingSetup) {
@@ -3757,6 +3904,16 @@ function Sync-WinForgeCleanupBadge {
     $sync.Controls[$TextName].Text = Get-WinForgeText -Key $key
 }
 
+function Sync-WinForgeDefenderTamperBanner {
+    <# Shows a contextual one-click Windows Security banner in Step 3 when Defender disable is checked while Tamper Protection is ON. #>
+    if (-not $sync.Controls) { return }
+    if ($sync.Controls["BorderDefenderTamperWarn"]) {
+        $defChecked = [bool]($sync.Controls["ChkQueueDisableDefender"] -and $sync.Controls["ChkQueueDisableDefender"].IsChecked)
+        $showBanner = ($defChecked -and [bool]$sync.DefenderTamperProtected)
+        $sync.Controls["BorderDefenderTamperWarn"].Visibility = if ($showBanner) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
+}
+
 function Sync-WinForgeTopCleanupBadges {
     Sync-WinForgeCleanupBadge -BadgeName "BadgeOneDriveState" -TextName "TxtOneDriveState" -IsActive ([bool]$sync.OneDrivePresent)
     Sync-WinForgeCleanupBadge -BadgeName "BadgeEdgeState"     -TextName "TxtEdgeState"     -IsActive ([bool]$sync.EdgePresent)
@@ -3768,6 +3925,7 @@ function Sync-WinForgeTopCleanupBadges {
         if ($sync.Controls["CardDefenderCleanup"]) { $sync.Controls["CardDefenderCleanup"].ToolTip = $tamperTip }
         if ($sync.Controls["ChkQueueDisableDefender"]) { $sync.Controls["ChkQueueDisableDefender"].ToolTip = $tamperTip }
     }
+    Sync-WinForgeDefenderTamperBanner
 }
 
 function Update-WinForgeDebloatView {
@@ -4326,6 +4484,8 @@ function Update-WinForgeReviewSummary {
         $cleanupLabels += "Xbox & Game Bar"
     }
     $cleanupLabels += @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Name })
+    $cleanCache = [bool]($sync.Controls["ChkPostCleanup"] -and $sync.Controls["ChkPostCleanup"].IsChecked)
+    if ($cleanCache) { $cleanupLabels += "Windows Update / Temp Cache" }
     Set-WinForgeReviewCard -CountCtrl "TxtReviewCleanupCount" -ListCtrl "TxtReviewCleanupList" -Labels $cleanupLabels -MaxPreview 6 -NoneText $noneTxt
 
     $selectedTweakItems = @($sync.TweakItems | Where-Object { $_.IsSelected })
@@ -4345,7 +4505,7 @@ function Update-WinForgeReviewSummary {
         $isAdm = if ($sync.LastTelemetry) { [bool]$sync.LastTelemetry.IsAdmin } else { Test-WinForgeAdmin }
         $sync.Controls["BorderReviewAdminWarn"].Visibility = if ($isAdm) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
         if ($sync.Controls["BtnReviewElevate"]) {
-            $canElev = (-not $isAdm) -and $sync.EntryScriptPath -and (Test-Path -LiteralPath $sync.EntryScriptPath)
+            $canElev = (-not $isAdm) -and (($sync.EntryScriptPath -and (Test-Path -LiteralPath $sync.EntryScriptPath)) -or $sync.IsCompiled)
             $sync.Controls["BtnReviewElevate"].Visibility = if ($canElev) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
         }
     }
@@ -4515,47 +4675,61 @@ function Confirm-WinForgeHomeQuickApply {
 }
 
 function Invoke-WinForgeQueuedSetup {
-    param([switch]$SkipConfirm)
+    param(
+        [switch]$SkipConfirm,
+        [string[]]$RetryAppIds = @()
+    )
 
     if ($sync.IsApplyingSetup) { return }
+    $isRetryMode = ($RetryAppIds -and $RetryAppIds.Count -gt 0)
 
-    $selectedApps = @($sync.AppItems | Where-Object { $_.IsSelected })
-    $appIds = @($selectedApps | ForEach-Object { $_.Id })
-    $gpuWingetIds = @()
-    if ($sync.GpuCardsModel) {
-        foreach ($g in $sync.GpuCardsModel) {
-            if ($g.QueuePrimaryTool -and $g.PrimaryToolId -and ($gpuWingetIds -notcontains $g.PrimaryToolId)) { $gpuWingetIds += $g.PrimaryToolId }
-            if ($g.QueueDdu -and ($gpuWingetIds -notcontains "Guru3D.DisplayDriverUninstaller")) { $gpuWingetIds += "Guru3D.DisplayDriverUninstaller" }
+    if ($isRetryMode) {
+        $appIds = @($RetryAppIds)
+        $gpuWingetIds = @()
+        $debloatIds = @()
+        $tweakList = @()
+        $removeOneDrive = $false; $removeEdge = $false; $disableDefender = $false; $removeXbox = $false
+        $createRestore = $false; $cleanCache = $false; $dnsSel = "__KEEP__"
+    } else {
+        $selectedApps = @($sync.AppItems | Where-Object { $_.IsSelected })
+        $appIds = @($selectedApps | ForEach-Object { $_.Id })
+        $gpuWingetIds = @()
+        if ($sync.GpuCardsModel) {
+            foreach ($g in $sync.GpuCardsModel) {
+                if ($g.QueuePrimaryTool -and $g.PrimaryToolId -and ($gpuWingetIds -notcontains $g.PrimaryToolId)) { $gpuWingetIds += $g.PrimaryToolId }
+                if ($g.QueueDdu -and ($gpuWingetIds -notcontains "Guru3D.DisplayDriverUninstaller")) { $gpuWingetIds += "Guru3D.DisplayDriverUninstaller" }
+            }
         }
-    }
-    foreach ($r in (Get-WinForgeQueuedRuntimeItems -SelectedApps $selectedApps)) {
-        if ($r.WingetId -and ($gpuWingetIds -notcontains $r.WingetId)) { $gpuWingetIds += $r.WingetId }
-    }
-    $debloatIds = @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.PackageId })
-    $tweakList = @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Raw })
-    $removeOneDrive  = [bool]($sync.Controls["ChkQueueOneDrive"] -and $sync.Controls["ChkQueueOneDrive"].IsChecked)
-    $removeEdge      = [bool]($sync.Controls["ChkQueueRemoveEdge"] -and $sync.Controls["ChkQueueRemoveEdge"].IsChecked)
-    $disableDefender = [bool]($sync.Controls["ChkQueueDisableDefender"] -and $sync.Controls["ChkQueueDisableDefender"].IsChecked)
-    $removeXbox      = [bool]($sync.Controls["ChkQueueRemoveXbox"] -and $sync.Controls["ChkQueueRemoveXbox"].IsChecked)
-    $createRestore = [bool]($sync.Controls["ChkRestorePoint"] -and $sync.Controls["ChkRestorePoint"].IsChecked)
-    $dnsSel = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { $sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "__KEEP__" }
+        foreach ($r in (Get-WinForgeQueuedRuntimeItems -SelectedApps $selectedApps)) {
+            if ($r.WingetId -and ($gpuWingetIds -notcontains $r.WingetId)) { $gpuWingetIds += $r.WingetId }
+        }
+        $debloatIds = @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.PackageId })
+        $tweakList = @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Raw })
+        $removeOneDrive  = [bool]($sync.Controls["ChkQueueOneDrive"] -and $sync.Controls["ChkQueueOneDrive"].IsChecked)
+        $removeEdge      = [bool]($sync.Controls["ChkQueueRemoveEdge"] -and $sync.Controls["ChkQueueRemoveEdge"].IsChecked)
+        $disableDefender = [bool]($sync.Controls["ChkQueueDisableDefender"] -and $sync.Controls["ChkQueueDisableDefender"].IsChecked)
+        $removeXbox      = [bool]($sync.Controls["ChkQueueRemoveXbox"] -and $sync.Controls["ChkQueueRemoveXbox"].IsChecked)
+        $cleanCache      = [bool]($sync.Controls["ChkPostCleanup"] -and $sync.Controls["ChkPostCleanup"].IsChecked)
+        $createRestore = [bool]($sync.Controls["ChkRestorePoint"] -and $sync.Controls["ChkRestorePoint"].IsChecked)
+        $dnsSel = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { $sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "__KEEP__" }
 
-    $newAppCnt = @($selectedApps | Where-Object { $_.StatusKey -ne "StatusInstalled" }).Count
-    $topCleanCnt = $(if ($removeOneDrive) { 1 } else { 0 }) + $(if ($removeEdge) { 1 } else { 0 }) + $(if ($disableDefender) { 1 } else { 0 }) + $(if ($removeXbox) { 1 } else { 0 })
-    $cleanCnt = $debloatIds.Count + $topCleanCnt
-    $tweakCnt = $tweakList.Count + $(if ($dnsSel -and $dnsSel -ne "__KEEP__") { 1 } else { 0 })
-    if (($newAppCnt + $gpuWingetIds.Count + $cleanCnt + $tweakCnt) -le 0) { return }
+        $newAppCnt = @($selectedApps | Where-Object { $_.StatusKey -ne "StatusInstalled" }).Count
+        $topCleanCnt = $(if ($removeOneDrive) { 1 } else { 0 }) + $(if ($removeEdge) { 1 } else { 0 }) + $(if ($disableDefender) { 1 } else { 0 }) + $(if ($removeXbox) { 1 } else { 0 }) + $(if ($cleanCache) { 1 } else { 0 })
+        $cleanCnt = $debloatIds.Count + $topCleanCnt
+        $tweakCnt = $tweakList.Count + $(if ($dnsSel -and $dnsSel -ne "__KEEP__") { 1 } else { 0 })
+        if (($newAppCnt + $gpuWingetIds.Count + $cleanCnt + $tweakCnt) -le 0) { return }
 
-    if (-not $SkipConfirm -and $sync.Form) {
-        $confirmMsg = Get-WinForgeText -Key "MsgConfirmApply" -FormatArgs @($newAppCnt, $gpuWingetIds.Count, $cleanCnt, $tweakCnt)
-        $ans = [System.Windows.MessageBox]::Show(
-            $sync.Form,
-            $confirmMsg,
-            "WinForge",
-            [System.Windows.MessageBoxButton]::YesNo,
-            [System.Windows.MessageBoxImage]::Question
-        )
-        if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { return }
+        if (-not $SkipConfirm -and $sync.Form) {
+            $confirmMsg = Get-WinForgeText -Key "MsgConfirmApply" -FormatArgs @($newAppCnt, $gpuWingetIds.Count, $cleanCnt, $tweakCnt)
+            $ans = [System.Windows.MessageBox]::Show(
+                $sync.Form,
+                $confirmMsg,
+                "WinForge",
+                [System.Windows.MessageBoxButton]::YesNo,
+                [System.Windows.MessageBoxImage]::Question
+            )
+            if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { return }
+        }
     }
 
     $sync.CancelSetupRequested = $false
@@ -4568,14 +4742,14 @@ function Invoke-WinForgeQueuedSetup {
     $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{
         AppIds = $appIds; GpuIds = $gpuWingetIds; DebloatIds = $debloatIds; Tweaks = $tweakList
         RemoveOneDrive = $removeOneDrive; RemoveEdge = $removeEdge; DisableDefender = $disableDefender; RemoveXbox = $removeXbox
-        CreateRestore = $createRestore; DnsMode = $dnsSel
+        CleanCache = $cleanCache; CreateRestore = $createRestore; DnsMode = $dnsSel
     } -ScriptBlock {
-        param($AppIds, $GpuIds, $DebloatIds, $Tweaks, $RemoveOneDrive, $RemoveEdge, $DisableDefender, $RemoveXbox, $CreateRestore, $DnsMode)
-        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $failedAppNames = @(); $twOk = 0; $twFail = 0; $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false; $defChanged = $false
+        param($AppIds, $GpuIds, $DebloatIds, $Tweaks, $RemoveOneDrive, $RemoveEdge, $DisableDefender, $RemoveXbox, $CleanCache, $CreateRestore, $DnsMode)
+        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $failedAppNames = @(); $failedAppIds = @(); $twOk = 0; $twFail = 0; $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false; $defChanged = $false
         $null = Set-WinForgeSleepPrevention -Enable $true
         try {
 
-        $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 }) + $(if ($RemoveEdge) { 1 } else { 0 }) + $(if ($DisableDefender) { 1 } else { 0 }) + $(if ($RemoveXbox) { 1 } else { 0 })
+        $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 }) + $(if ($RemoveEdge) { 1 } else { 0 }) + $(if ($DisableDefender) { 1 } else { 0 }) + $(if ($RemoveXbox) { 1 } else { 0 }) + $(if ($CleanCache) { 1 } else { 0 })
         $progCur = 0
 
         if ($CreateRestore) {
@@ -4670,9 +4844,15 @@ function Invoke-WinForgeQueuedSetup {
                     $appsSkip += $appRes.Skipped
                     $appsFail += $appRes.Failed
                     if ($appRes.FailedNames) { $failedAppNames += @($appRes.FailedNames) }
+                    if ($appRes.FailedIds) { $failedAppIds += @($appRes.FailedIds) }
                     if ($appRes.RebootRequired) { $wingetReboot = $true }
                 }
             }
+        }
+        if ($CleanCache -and -not $sync.CancelSetupRequested) {
+            $progCur++
+            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "ProgressApplyingCleanup")
+            if (-not (Invoke-WinForgePostCacheCleanup)) { $otherFail++ }
         }
 
         if (-not $sync.CancelSetupRequested -and ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $defChanged)) {
@@ -4691,6 +4871,7 @@ function Invoke-WinForgeQueuedSetup {
             AppsSkipped    = $appsSkip
             AppsFailed     = $appsFail
             FailedAppNames = @($failedAppNames)
+            FailedAppIds   = @($failedAppIds)
             TweaksApplied  = $twOk
             TweaksFailed   = $twFail
             OtherFailed    = $otherFail
@@ -4705,6 +4886,7 @@ function Invoke-WinForgeQueuedSetup {
     } -OnComplete {
         param($res)
         Set-WinForgeApplyButtonsEnabled -Enabled $true
+        $sync.LastFailedAppIds = if ($res -and $res.FailedAppIds) { @($res.FailedAppIds) } else { @() }
         if ($res -and $sync.Controls["BorderReviewResult"]) {
             $totalFail = $res.AppsFailed + $res.TweaksFailed + $res.OtherFailed
             $hasWarn = ($totalFail -gt 0 -or $res.OfflineSkipped -or $res.Cancelled)
@@ -4722,6 +4904,9 @@ function Invoke-WinForgeQueuedSetup {
             if ($res.OfflineSkipped) { $body += "  |  " + (Get-WinForgeText -Key "ReviewOfflineNote") }
             if ($res.NeedReboot) { $body += "  |  " + (Get-WinForgeText -Key "ReviewRebootNote") }
             $sync.Controls["TxtReviewResultDetail"].Text = $body
+            if ($sync.Controls["BtnRetryFailed"]) {
+                $sync.Controls["BtnRetryFailed"].Visibility = if ($sync.LastFailedAppIds.Count -gt 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+            }
             if ($sync.Controls["BtnRebootNow"]) {
                 $sync.Controls["BtnRebootNow"].Visibility = if ($res.NeedReboot) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
             }
@@ -7037,7 +7222,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Disabled",
     "TipDefenderTamper": "Windows Security Tamper Protection is ON. Turn it off in Windows Security first so Defender stays disabled.",
     "ReviewRunningTitle": "Applying your setup...",
-    "ReviewFailedAppsNote": "Failed apps: {0}"
+    "ReviewFailedAppsNote": "Failed apps: {0}",
+    "BtnRetryFailed": "Retry Failed",
+    "BtnOpenSecurity": "Open Windows Security",
+    "OptPostCleanCache": "Clean Windows Update & temporary files after setup",
+    "MsgProfileDropped": "Loaded profile: {0}"
   },
   "tr-TR": {
     "_meta": {
@@ -7211,7 +7400,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Kapalı",
     "TipDefenderTamper": "Windows Güvenliği Kurcalamaya Karşı Koruma AÇIK. Defender'ın kapalı kalması için önce Windows Güvenliği'nden kapatın.",
     "ReviewRunningTitle": "Kurulumunuz uygulanıyor...",
-    "ReviewFailedAppsNote": "Başarısız uygulamalar: {0}"
+    "ReviewFailedAppsNote": "Başarısız uygulamalar: {0}",
+    "BtnRetryFailed": "Başarısızları Tekrar Dene",
+    "BtnOpenSecurity": "Windows Güvenliği'ni Aç",
+    "OptPostCleanCache": "Kurulumdan sonra Windows Update ve geçici dosya önbelleğini temizle",
+    "MsgProfileDropped": "Profil yüklendi: {0}"
   },
   "de-DE": {
     "_meta": {
@@ -7385,7 +7578,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Deaktiviert",
     "TipDefenderTamper": "Manipulationsschutz in Windows-Sicherheit ist EIN. Schalten Sie ihn dort zuerst aus, damit Defender deaktiviert bleibt.",
     "ReviewRunningTitle": "Einrichtung wird angewendet...",
-    "ReviewFailedAppsNote": "Fehlgeschlagene Apps: {0}"
+    "ReviewFailedAppsNote": "Fehlgeschlagene Apps: {0}",
+    "BtnRetryFailed": "Fehlgeschlagene wiederholen",
+    "BtnOpenSecurity": "Windows-Sicherheit öffnen",
+    "OptPostCleanCache": "Windows Update- & temporären Cache nach Setup bereinigen",
+    "MsgProfileDropped": "Profil geladen: {0}"
   },
   "fr-FR": {
     "_meta": {
@@ -7559,7 +7756,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Désactivé",
     "TipDefenderTamper": "La protection contre les falsifications est ACTIVÉE dans Sécurité Windows. Désactivez-la d'abord pour garder Defender désactivé.",
     "ReviewRunningTitle": "Application de votre configuration...",
-    "ReviewFailedAppsNote": "Applications échouées : {0}"
+    "ReviewFailedAppsNote": "Applications échouées : {0}",
+    "BtnRetryFailed": "Réessayer les échecs",
+    "BtnOpenSecurity": "Ouvrir Sécurité Windows",
+    "OptPostCleanCache": "Nettoyer le cache Windows Update et les fichiers temporaires",
+    "MsgProfileDropped": "Profil chargé : {0}"
   },
   "es-ES": {
     "_meta": {
@@ -7733,7 +7934,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Desactivado",
     "TipDefenderTamper": "La protección contra alteraciones está ACTIVADA en Seguridad de Windows. Desactívela primero para mantener Defender desactivado.",
     "ReviewRunningTitle": "Aplicando su configuración...",
-    "ReviewFailedAppsNote": "Aplicaciones fallidas: {0}"
+    "ReviewFailedAppsNote": "Aplicaciones fallidas: {0}",
+    "BtnRetryFailed": "Reintentar fallidos",
+    "BtnOpenSecurity": "Abrir Seguridad de Windows",
+    "OptPostCleanCache": "Limpiar caché de Windows Update y archivos temporales al finalizar",
+    "MsgProfileDropped": "Perfil cargado: {0}"
   },
   "it-IT": {
     "_meta": {
@@ -7907,7 +8112,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Disattivato",
     "TipDefenderTamper": "La protezione da manomissione è ATTIVA in Sicurezza di Windows. Disattivala prima affinché Defender resti disabilitato.",
     "ReviewRunningTitle": "Applicazione della configurazione...",
-    "ReviewFailedAppsNote": "App non riuscite: {0}"
+    "ReviewFailedAppsNote": "App non riuscite: {0}",
+    "BtnRetryFailed": "Riprova non riuscite",
+    "BtnOpenSecurity": "Apri Sicurezza di Windows",
+    "OptPostCleanCache": "Pulisci cache di Windows Update e file temporanei dopo l'installazione",
+    "MsgProfileDropped": "Profilo caricato: {0}"
   },
   "pt-BR": {
     "_meta": {
@@ -8081,7 +8290,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Desativado",
     "TipDefenderTamper": "A Proteção contra Adulteração está ATIVADA na Segurança do Windows. Desative-a primeiro para manter o Defender desativado.",
     "ReviewRunningTitle": "Aplicando sua configuração...",
-    "ReviewFailedAppsNote": "Apps com falha: {0}"
+    "ReviewFailedAppsNote": "Apps com falha: {0}",
+    "BtnRetryFailed": "Tentar novamente",
+    "BtnOpenSecurity": "Abrir Segurança do Windows",
+    "OptPostCleanCache": "Limpar cache do Windows Update e arquivos temporários após configurar",
+    "MsgProfileDropped": "Perfil carregado: {0}"
   },
   "pt-PT": {
     "_meta": {
@@ -8255,7 +8468,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Desativado",
     "TipDefenderTamper": "A Proteção contra Adulteração está ATIVADA na Segurança do Windows. Desative-a primeiro para manter o Defender desativado.",
     "ReviewRunningTitle": "A aplicar a configuração...",
-    "ReviewFailedAppsNote": "Aplicações com falha: {0}"
+    "ReviewFailedAppsNote": "Aplicações com falha: {0}",
+    "BtnRetryFailed": "Tentar novamente",
+    "BtnOpenSecurity": "Abrir Segurança do Windows",
+    "OptPostCleanCache": "Limpar cache do Windows Update e ficheiros temporários após configurar",
+    "MsgProfileDropped": "Perfil carregado: {0}"
   },
   "ru-RU": {
     "_meta": {
@@ -8429,7 +8646,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Отключён",
     "TipDefenderTamper": "Защита от подделки в Безопасности Windows ВКЛЮЧЕНА. Отключите её сначала, чтобы Defender оставался выключенным.",
     "ReviewRunningTitle": "Применение настроек...",
-    "ReviewFailedAppsNote": "Не удалось установить: {0}"
+    "ReviewFailedAppsNote": "Не удалось установить: {0}",
+    "BtnRetryFailed": "Повторить неудачные",
+    "BtnOpenSecurity": "Открыть Безопасность Windows",
+    "OptPostCleanCache": "Очистить кэш Windows Update и временные файлы после настройки",
+    "MsgProfileDropped": "Профиль загружен: {0}"
   },
   "uk-UA": {
     "_meta": {
@@ -8603,7 +8824,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Вимкнено",
     "TipDefenderTamper": "Захист від підробки в Безпеці Windows УВІМКНЕНО. Вимкніть його спершу, щоб Defender залишався вимкненим.",
     "ReviewRunningTitle": "Застосування налаштувань...",
-    "ReviewFailedAppsNote": "Невдалі програми: {0}"
+    "ReviewFailedAppsNote": "Невдалі програми: {0}",
+    "BtnRetryFailed": "Повторити невдалі",
+    "BtnOpenSecurity": "Відкрити Безпеку Windows",
+    "OptPostCleanCache": "Очистити кеш Windows Update та тимчасові файли після налаштування",
+    "MsgProfileDropped": "Профіль завантажено: {0}"
   },
   "pl-PL": {
     "_meta": {
@@ -8777,7 +9002,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Wyłączony",
     "TipDefenderTamper": "Ochrona przed naruszeniami w Zabezpieczeniach Windows jest WŁĄCZONA. Wyłącz ją najpierw, aby Defender pozostał wyłączony.",
     "ReviewRunningTitle": "Stosowanie konfiguracji...",
-    "ReviewFailedAppsNote": "Nieudane aplikacje: {0}"
+    "ReviewFailedAppsNote": "Nieudane aplikacje: {0}",
+    "BtnRetryFailed": "Ponów nieudane",
+    "BtnOpenSecurity": "Otwórz Zabezpieczenia Windows",
+    "OptPostCleanCache": "Wyczyść pamięć podręczną Windows Update i pliki tymczasowe po instalacji",
+    "MsgProfileDropped": "Wczytano profil: {0}"
   },
   "nl-NL": {
     "_meta": {
@@ -8951,7 +9180,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Uitgeschakeld",
     "TipDefenderTamper": "Manipulatiebeveiliging in Windows-beveiliging staat AAN. Schakel deze eerst uit zodat Defender uitgeschakeld blijft.",
     "ReviewRunningTitle": "Configuratie wordt toegepast...",
-    "ReviewFailedAppsNote": "Mislukte apps: {0}"
+    "ReviewFailedAppsNote": "Mislukte apps: {0}",
+    "BtnRetryFailed": "Mislukte opnieuw proberen",
+    "BtnOpenSecurity": "Windows-beveiliging openen",
+    "OptPostCleanCache": "Windows Update- en tijdelijke cache opschonen na installatie",
+    "MsgProfileDropped": "Profiel geladen: {0}"
   },
   "ja-JP": {
     "_meta": {
@@ -9125,7 +9358,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "無効",
     "TipDefenderTamper": "Windows セキュリティの改ざん防止がオンです。Defender を無効のままにするには先にオフにしてください。",
     "ReviewRunningTitle": "セットアップを適用しています...",
-    "ReviewFailedAppsNote": "失敗したアプリ: {0}"
+    "ReviewFailedAppsNote": "失敗したアプリ: {0}",
+    "BtnRetryFailed": "失敗した項目を再試行",
+    "BtnOpenSecurity": "Windows セキュリティを開く",
+    "OptPostCleanCache": "セットアップ後に Windows Update と一時キャッシュを削除する",
+    "MsgProfileDropped": "プロファイルを読み込みました: {0}"
   },
   "ko-KR": {
     "_meta": {
@@ -9299,7 +9536,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "비활성",
     "TipDefenderTamper": "Windows 보안의 변조 보호가 켜져 있습니다. Defender를 비활성화 상태로 유지하려면 먼저 끄세요.",
     "ReviewRunningTitle": "설정을 적용하는 중...",
-    "ReviewFailedAppsNote": "실패한 앱: {0}"
+    "ReviewFailedAppsNote": "실패한 앱: {0}",
+    "BtnRetryFailed": "실패한 항목 재시도",
+    "BtnOpenSecurity": "Windows 보안 열기",
+    "OptPostCleanCache": "설치 후 Windows Update 및 임시 파일 캐시 정리",
+    "MsgProfileDropped": "프로필 로드됨: {0}"
   },
   "zh-CN": {
     "_meta": {
@@ -9473,7 +9714,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "已禁用",
     "TipDefenderTamper": "Windows 安全中心的篡改防护已开启。请先在其中关闭它，以保持 Defender 处于禁用状态。",
     "ReviewRunningTitle": "正在应用您的配置...",
-    "ReviewFailedAppsNote": "失败的应用：{0}"
+    "ReviewFailedAppsNote": "失败的应用：{0}",
+    "BtnRetryFailed": "重试失败项",
+    "BtnOpenSecurity": "打开 Windows 安全中心",
+    "OptPostCleanCache": "安装后清理 Windows 更新和临时文件缓存",
+    "MsgProfileDropped": "已加载配置文件：{0}"
   },
   "zh-TW": {
     "_meta": {
@@ -9647,7 +9892,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "已停用",
     "TipDefenderTamper": "Windows 安全性中的竄改防護已開啟。請先將其關閉，以維持 Defender 停用狀態。",
     "ReviewRunningTitle": "正在套用您的設定...",
-    "ReviewFailedAppsNote": "失敗的應用程式：{0}"
+    "ReviewFailedAppsNote": "失敗的應用程式：{0}",
+    "BtnRetryFailed": "重試失敗項目",
+    "BtnOpenSecurity": "開啟 Windows 安全性",
+    "OptPostCleanCache": "設定完成後清理 Windows Update 與暫存檔快取",
+    "MsgProfileDropped": "已載入設定檔：{0}"
   },
   "ar-SA": {
     "_meta": {
@@ -9821,7 +10070,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "معطل",
     "TipDefenderTamper": "الحماية من التلاعب قيد التشغيل في أمان Windows. أوقف تشغيلها أولاً ليبقى Defender معطلاً.",
     "ReviewRunningTitle": "جارٍ تطبيق الإعداد...",
-    "ReviewFailedAppsNote": "التطبيقات الفاشلة: {0}"
+    "ReviewFailedAppsNote": "التطبيقات الفاشلة: {0}",
+    "BtnRetryFailed": "إعادة محاولة الفاشلة",
+    "BtnOpenSecurity": "فتح أمان Windows",
+    "OptPostCleanCache": "تنظيف ذاكرة Windows Update والملفات المؤقتة بعد الإعداد",
+    "MsgProfileDropped": "تم تحميل الملف الشخصي: {0}"
   },
   "hi-IN": {
     "_meta": {
@@ -9995,7 +10248,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "बंद",
     "TipDefenderTamper": "Windows सुरक्षा में टैम्पर प्रोटेक्शन चालू है। Defender को बंद रखने के लिए पहले इसे बंद करें।",
     "ReviewRunningTitle": "आपका सेटअप लागू किया जा रहा है...",
-    "ReviewFailedAppsNote": "विफल ऐप्स: {0}"
+    "ReviewFailedAppsNote": "विफल ऐप्स: {0}",
+    "BtnRetryFailed": "विफल फिर से आज़माएँ",
+    "BtnOpenSecurity": "Windows सुरक्षा खोलें",
+    "OptPostCleanCache": "सेटअप के बाद Windows Update और अस्थायी कैश साफ़ करें",
+    "MsgProfileDropped": "प्रोफ़ाइल लोड हुई: {0}"
   },
   "id-ID": {
     "_meta": {
@@ -10169,7 +10426,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Nonaktif",
     "TipDefenderTamper": "Perlindungan Perusakan di Keamanan Windows AKTIF. Matikan dulu di sana agar Defender tetap nonaktif.",
     "ReviewRunningTitle": "Menerapkan pengaturan Anda...",
-    "ReviewFailedAppsNote": "Aplikasi gagal: {0}"
+    "ReviewFailedAppsNote": "Aplikasi gagal: {0}",
+    "BtnRetryFailed": "Coba Lagi yang Gagal",
+    "BtnOpenSecurity": "Buka Keamanan Windows",
+    "OptPostCleanCache": "Bersihkan cache Windows Update & file sementara setelah pemasangan",
+    "MsgProfileDropped": "Profil dimuat: {0}"
   },
   "vi-VN": {
     "_meta": {
@@ -10343,7 +10604,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Đã tắt",
     "TipDefenderTamper": "Tính năng Bảo vệ chống giả mạo trong Bảo mật Windows đang BẬT. Hãy tắt trước để giữ Defender luôn tắt.",
     "ReviewRunningTitle": "Đang áp dụng thiết lập...",
-    "ReviewFailedAppsNote": "Ứng dụng thất bại: {0}"
+    "ReviewFailedAppsNote": "Ứng dụng thất bại: {0}",
+    "BtnRetryFailed": "Thử lại mục lỗi",
+    "BtnOpenSecurity": "Mở Bảo mật Windows",
+    "OptPostCleanCache": "Dọn bộ nhớ đệm Windows Update & tệp tạm sau khi thiết lập",
+    "MsgProfileDropped": "Đã tải hồ sơ: {0}"
   },
   "th-TH": {
     "_meta": {
@@ -10517,7 +10782,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "ปิดแล้ว",
     "TipDefenderTamper": "การป้องกันการปลอมแปลงในความปลอดภัยของ Windows เปิดอยู่ โปรดปิดก่อนเพื่อให้ Defender ปิดอยู่",
     "ReviewRunningTitle": "กำลังนำการตั้งค่าไปใช้...",
-    "ReviewFailedAppsNote": "แอปที่ล้มเหลว: {0}"
+    "ReviewFailedAppsNote": "แอปที่ล้มเหลว: {0}",
+    "BtnRetryFailed": "ลองรายการที่ล้มเหลวอีกครั้ง",
+    "BtnOpenSecurity": "เปิดความปลอดภัยของ Windows",
+    "OptPostCleanCache": "ล้างแคช Windows Update และไฟล์ชั่วคราวหลังติดตั้ง",
+    "MsgProfileDropped": "โหลดโปรไฟล์แล้ว: {0}"
   },
   "sv-SE": {
     "_meta": {
@@ -10691,7 +10960,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Inaktiverad",
     "TipDefenderTamper": "Manipuleringsskydd i Windows-säkerhet är PÅ. Stäng av det först så att Defender förblir inaktiverat.",
     "ReviewRunningTitle": "Tillämpar din konfiguration...",
-    "ReviewFailedAppsNote": "Misslyckade appar: {0}"
+    "ReviewFailedAppsNote": "Misslyckade appar: {0}",
+    "BtnRetryFailed": "Försök igen",
+    "BtnOpenSecurity": "Öppna Windows-säkerhet",
+    "OptPostCleanCache": "Rensa Windows Update- och temporär cache efter installation",
+    "MsgProfileDropped": "Profil inläst: {0}"
   },
   "nb-NO": {
     "_meta": {
@@ -10865,7 +11138,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Deaktivert",
     "TipDefenderTamper": "Manipuleringsbeskyttelse i Windows-sikkerhet er PÅ. Slå den av først slik at Defender forblir deaktivert.",
     "ReviewRunningTitle": "Bruker oppsettet ditt...",
-    "ReviewFailedAppsNote": "Mislykkede apper: {0}"
+    "ReviewFailedAppsNote": "Mislykkede apper: {0}",
+    "BtnRetryFailed": "Prøv feilede på nytt",
+    "BtnOpenSecurity": "Åpne Windows-sikkerhet",
+    "OptPostCleanCache": "Tøm Windows Update- og midlertidig hurtigbuffer etter oppsett",
+    "MsgProfileDropped": "Profil lastet: {0}"
   },
   "da-DK": {
     "_meta": {
@@ -11039,7 +11316,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Deaktiveret",
     "TipDefenderTamper": "Manipulationsbeskyttelse i Windows Sikkerhed er TIL. Slå den fra først, så Defender forbliver deaktiveret.",
     "ReviewRunningTitle": "Anvender din opsætning...",
-    "ReviewFailedAppsNote": "Mislykkede apps: {0}"
+    "ReviewFailedAppsNote": "Mislykkede apps: {0}",
+    "BtnRetryFailed": "Prøv mislykkede igen",
+    "BtnOpenSecurity": "Åbn Windows Sikkerhed",
+    "OptPostCleanCache": "Ryd Windows Update- og midlertidig cache efter opsætning",
+    "MsgProfileDropped": "Profil indlæst: {0}"
   },
   "fi-FI": {
     "_meta": {
@@ -11213,7 +11494,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Pois käytöstä",
     "TipDefenderTamper": "Windowsin suojauksen peukalointisuojaus on PÄÄLLÄ. Poista se ensin käytöstä, jotta Defender pysyy pois päältä.",
     "ReviewRunningTitle": "Otetaan määrityksiä käyttöön...",
-    "ReviewFailedAppsNote": "Epäonnistuneet sovellukset: {0}"
+    "ReviewFailedAppsNote": "Epäonnistuneet sovellukset: {0}",
+    "BtnRetryFailed": "Yritä uudelleen",
+    "BtnOpenSecurity": "Avaa Windowsin suojaus",
+    "OptPostCleanCache": "Tyhjennä Windows Update- ja väliaikaistiedostojen välimuisti",
+    "MsgProfileDropped": "Profiili ladattu: {0}"
   },
   "cs-CZ": {
     "_meta": {
@@ -11387,7 +11672,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Zakázáno",
     "TipDefenderTamper": "Ochrana před neoprávněnou manipulací v Zabezpečení Windows je ZAPNUTÁ. Nejprve ji vypněte, aby Defender zůstal vypnutý.",
     "ReviewRunningTitle": "Používání nastavení...",
-    "ReviewFailedAppsNote": "Neúspěšné aplikace: {0}"
+    "ReviewFailedAppsNote": "Neúspěšné aplikace: {0}",
+    "BtnRetryFailed": "Opakovat neúspěšné",
+    "BtnOpenSecurity": "Otevřít Zabezpečení Windows",
+    "OptPostCleanCache": "Vyčistit mezipaměť Windows Update a dočasné soubory po nastavení",
+    "MsgProfileDropped": "Profil načten: {0}"
   },
   "sk-SK": {
     "_meta": {
@@ -11561,7 +11850,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Zakázané",
     "TipDefenderTamper": "Ochrana pred neoprávnenou manipuláciou v Zabezpečení Windows je ZAPNUTÁ. Najprv ju vypnite, aby Defender zostal vypnutý.",
     "ReviewRunningTitle": "Aplikovanie nastavenia...",
-    "ReviewFailedAppsNote": "Neúspěšné aplikácie: {0}"
+    "ReviewFailedAppsNote": "Neúspěšné aplikácie: {0}",
+    "BtnRetryFailed": "Opakovať neúspešné",
+    "BtnOpenSecurity": "Otvoriť Zabezpečenie Windows",
+    "OptPostCleanCache": "Vyčistiť vyrovnávaciu pamäť Windows Update a dočasné súbory",
+    "MsgProfileDropped": "Profil načítaný: {0}"
   },
   "hu-HU": {
     "_meta": {
@@ -11735,7 +12028,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Kikapcsolva",
     "TipDefenderTamper": "A Windows Biztonság jogosulatlan módosítás elleni védelme BE van kapcsolva. Kapcsolja ki először, hogy a Defender kikapcsolva maradjon.",
     "ReviewRunningTitle": "Beállítások alkalmazása...",
-    "ReviewFailedAppsNote": "Sikertelen alkalmazások: {0}"
+    "ReviewFailedAppsNote": "Sikertelen alkalmazások: {0}",
+    "BtnRetryFailed": "Sikertelenek újrapróbálása",
+    "BtnOpenSecurity": "Windows Biztonság megnyitása",
+    "OptPostCleanCache": "Windows Update és ideiglenes gyorsítótár tisztítása beállítás után",
+    "MsgProfileDropped": "Profil betöltve: {0}"
   },
   "ro-RO": {
     "_meta": {
@@ -11909,7 +12206,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Dezactivat",
     "TipDefenderTamper": "Protecția împotriva modificării în Securitate Windows este ACTIVATĂ. Dezactivați-o mai întâi ca Defender să rămână oprit.",
     "ReviewRunningTitle": "Se aplică configurarea...",
-    "ReviewFailedAppsNote": "Aplicații eșuate: {0}"
+    "ReviewFailedAppsNote": "Aplicații eșuate: {0}",
+    "BtnRetryFailed": "Reîncearcă eșuatele",
+    "BtnOpenSecurity": "Deschide Securitate Windows",
+    "OptPostCleanCache": "Curăță memoria cache Windows Update și fișierele temporare după configurare",
+    "MsgProfileDropped": "Profil încărcat: {0}"
   },
   "bg-BG": {
     "_meta": {
@@ -12083,7 +12384,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Изключен",
     "TipDefenderTamper": "Защитата от подправяне в Защита в Windows е ВКЛЮЧЕНА. Изключете я първо, за да остане Defender деактивиран.",
     "ReviewRunningTitle": "Прилагане на настройката...",
-    "ReviewFailedAppsNote": "Неуспешни приложения: {0}"
+    "ReviewFailedAppsNote": "Неуспешни приложения: {0}",
+    "BtnRetryFailed": "Повтори неуспешните",
+    "BtnOpenSecurity": "Отвори Защита в Windows",
+    "OptPostCleanCache": "Почисти кеша на Windows Update и временните файлове след настройката",
+    "MsgProfileDropped": "Зареден профил: {0}"
   },
   "el-GR": {
     "_meta": {
@@ -12257,7 +12562,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Ανενεργό",
     "TipDefenderTamper": "Η Προστασία από παραβίαση στην Ασφάλεια των Windows είναι ΕΝΕΡΓΗ. Απενεργοποιήστε την πρώτα ώστε το Defender να παραμείνει ανενεργό.",
     "ReviewRunningTitle": "Εφαρμογή της ρύθμισης...",
-    "ReviewFailedAppsNote": "Αποτυχημένες εφαρμογές: {0}"
+    "ReviewFailedAppsNote": "Αποτυχημένες εφαρμογές: {0}",
+    "BtnRetryFailed": "Επανάληψη αποτυχημένων",
+    "BtnOpenSecurity": "Άνοιγμα Ασφάλειας Windows",
+    "OptPostCleanCache": "Καθαρισμός προσωρινής μνήμης Windows Update μετά τη ρύθμιση",
+    "MsgProfileDropped": "Φορτώθηκε το προφίλ: {0}"
   },
   "he-IL": {
     "_meta": {
@@ -12431,7 +12740,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "מושבת",
     "TipDefenderTamper": "הגנה מפני שינויים בלתי מורשים באבטחת Windows פועלת. כבה אותה תחילה כדי ש-Defender יישאר מושבת.",
     "ReviewRunningTitle": "מחיל את ההגדרה שלך...",
-    "ReviewFailedAppsNote": "אפליקציות שנכשלו: {0}"
+    "ReviewFailedAppsNote": "אפליקציות שנכשלו: {0}",
+    "BtnRetryFailed": "נסה שוב שנכשלו",
+    "BtnOpenSecurity": "פתח את אבטחת Windows",
+    "OptPostCleanCache": "נקה מטמון Windows Update וקבצים זמניים לאחר ההתקנה",
+    "MsgProfileDropped": "הפרופיל נטען: {0}"
   },
   "fa-IR": {
     "_meta": {
@@ -12605,7 +12918,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "غیرفعال",
     "TipDefenderTamper": "محافظت در برابر دستکاری در امنیت ویندوز روشن است. ابتدا آن را خاموش کنید تا Defender غیرفعال بماند.",
     "ReviewRunningTitle": "در حال اعمال تنظیمات شما...",
-    "ReviewFailedAppsNote": "برنامه‌های ناموفق: {0}"
+    "ReviewFailedAppsNote": "برنامه‌های ناموفق: {0}",
+    "BtnRetryFailed": "تلاش مجدد موارد ناموفق",
+    "BtnOpenSecurity": "باز کردن امنیت ویندوز",
+    "OptPostCleanCache": "پاک‌سازی حافظه نهان Windows Update و فایل‌های موقت پس از نصب",
+    "MsgProfileDropped": "نمایه بارگذاری شد: {0}"
   },
   "ms-MY": {
     "_meta": {
@@ -12779,7 +13096,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Dilumpuhkan",
     "TipDefenderTamper": "Perlindungan Gangguan dalam Keselamatan Windows AKTIF. Matikannya dahulu supaya Defender kekal dinyahdayakan.",
     "ReviewRunningTitle": "Menggunakan persediaan anda...",
-    "ReviewFailedAppsNote": "Aplikasi gagal: {0}"
+    "ReviewFailedAppsNote": "Aplikasi gagal: {0}",
+    "BtnRetryFailed": "Cuba Semula yang Gagal",
+    "BtnOpenSecurity": "Buka Keselamatan Windows",
+    "OptPostCleanCache": "Bersihkan cache Windows Update & fail sementara selepas persediaan",
+    "MsgProfileDropped": "Profil dimuatkan: {0}"
   },
   "tl-PH": {
     "_meta": {
@@ -12953,7 +13274,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Naka-disable",
     "TipDefenderTamper": "NAKA-ON ang Tamper Protection sa Windows Security. I-off muna ito upang manatiling naka-disable ang Defender.",
     "ReviewRunningTitle": "Inilalapat ang iyong setup...",
-    "ReviewFailedAppsNote": "Nabigong mga app: {0}"
+    "ReviewFailedAppsNote": "Nabigong mga app: {0}",
+    "BtnRetryFailed": "Subukan Muli ang Nabigo",
+    "BtnOpenSecurity": "Buksan ang Windows Security",
+    "OptPostCleanCache": "Linisin ang cache ng Windows Update at pansamantalang file pagkatapos",
+    "MsgProfileDropped": "Na-load ang profile: {0}"
   },
   "bn-BD": {
     "_meta": {
@@ -13127,7 +13452,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "বন্ধ",
     "TipDefenderTamper": "Windows Security-এ Tamper Protection চালু আছে। Defender বন্ধ রাখতে প্রথমে এটি বন্ধ করুন।",
     "ReviewRunningTitle": "আপনার সেটআপ প্রয়োগ করা হচ্ছে...",
-    "ReviewFailedAppsNote": "ব্যর্থ অ্যাপসমূহ: {0}"
+    "ReviewFailedAppsNote": "ব্যর্থ অ্যাপসমূহ: {0}",
+    "BtnRetryFailed": "ব্যর্থগুলো আবার চেষ্টা করুন",
+    "BtnOpenSecurity": "Windows Security খুলুন",
+    "OptPostCleanCache": "সেটআপের পর Windows Update ও অস্থায়ী ক্যাশ পরিষ্কার করুন",
+    "MsgProfileDropped": "প্রোফাইল লোড হয়েছে: {0}"
   },
   "ur-PK": {
     "_meta": {
@@ -13301,7 +13630,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "غیر فعال",
     "TipDefenderTamper": "ونڈوز سیکیورٹی میں ٹیمپر پروٹیکشن آن ہے۔ Defender کو بند رکھنے کے لیے پہلے اسے بند کریں۔",
     "ReviewRunningTitle": "آپ کا سیٹ اپ لاگو کیا جا رہا ہے...",
-    "ReviewFailedAppsNote": "ناکام ایپس: {0}"
+    "ReviewFailedAppsNote": "ناکام ایپس: {0}",
+    "BtnRetryFailed": "ناکام دوبارہ آزمائیں",
+    "BtnOpenSecurity": "ونڈوز سیکیورٹی کھولیں",
+    "OptPostCleanCache": "سیٹ اپ کے بعد Windows Update اور عارضی کیش صاف کریں",
+    "MsgProfileDropped": "پروفائل لوڈ ہو گیا: {0}"
   },
   "az-Latn-AZ": {
     "_meta": {
@@ -13475,7 +13808,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Deaktiv",
     "TipDefenderTamper": "Windows Təhlükəsizliyində Müdaxilədən Qoruma AÇIQDIR. Defender-in bağlı qalması üçün əvvəlcə onu söndürün.",
     "ReviewRunningTitle": "Quraşdırmanız tətbiq edilir...",
-    "ReviewFailedAppsNote": "Uğursuz tətbiqlər: {0}"
+    "ReviewFailedAppsNote": "Uğursuz tətbiqlər: {0}",
+    "BtnRetryFailed": "Uğursuzları Yenidən Sına",
+    "BtnOpenSecurity": "Windows Təhlükəsizliyini Aç",
+    "OptPostCleanCache": "Quraşdırmadan sonra Windows Update və müvəqqəti keşini təmizlə",
+    "MsgProfileDropped": "Profil yükləndi: {0}"
   },
   "kk-KZ": {
     "_meta": {
@@ -13649,7 +13986,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Өшірілген",
     "TipDefenderTamper": "Windows қауіпсіздігіндегі өзгертуден қорғау ҚОСУЛЫ. Defender өшірулі қалуы үшін алдымен оны өшіріңіз.",
     "ReviewRunningTitle": "Баптау қолданылуда...",
-    "ReviewFailedAppsNote": "Сәтсіз қолданбалар: {0}"
+    "ReviewFailedAppsNote": "Сәтсіз қолданбалар: {0}",
+    "BtnRetryFailed": "Сәтсіздерді қайталау",
+    "BtnOpenSecurity": "Windows қауіпсіздігін ашу",
+    "OptPostCleanCache": "Баптаудан кейін Windows Update және уақытша кэшті тазарту",
+    "MsgProfileDropped": "Профиль жүктелді: {0}"
   },
   "uz-Latn-UZ": {
     "_meta": {
@@ -13823,7 +14164,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Oʻchirilgan",
     "TipDefenderTamper": "Windows Xavfsizligida Buzishdan himoya YOQIQ. Defender o'chiq qolishi uchun avval uni o'chiring.",
     "ReviewRunningTitle": "Sozlamalaringiz qo'llanmoqda...",
-    "ReviewFailedAppsNote": "Muvaffaqiyatsiz ilovalar: {0}"
+    "ReviewFailedAppsNote": "Muvaffaqiyatsiz ilovalar: {0}",
+    "BtnRetryFailed": "Muvaffaqiyatsizlarni qayta urinish",
+    "BtnOpenSecurity": "Windows Xavfsizligini ochish",
+    "OptPostCleanCache": "O'rnatishdan so'ng Windows Update va vaqtinchalik keshni tozalash",
+    "MsgProfileDropped": "Profil yuklandi: {0}"
   },
   "sr-Latn-RS": {
     "_meta": {
@@ -13997,7 +14342,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Onemogućen",
     "TipDefenderTamper": "Zaštita od neovlašćenih promena u Windows bezbednosti je UKLJUČENA. Isključite je prvo da bi Defender ostao onemogućen.",
     "ReviewRunningTitle": "Primenjivanje podešavanja...",
-    "ReviewFailedAppsNote": "Neuspele aplikacije: {0}"
+    "ReviewFailedAppsNote": "Neuspele aplikacije: {0}",
+    "BtnRetryFailed": "Ponovi neuspele",
+    "BtnOpenSecurity": "Otvori Windows bezbednost",
+    "OptPostCleanCache": "Očisti keš Windows Update-a i privremene datoteke nakon podešavanja",
+    "MsgProfileDropped": "Učitan profil: {0}"
   },
   "hr-HR": {
     "_meta": {
@@ -14171,7 +14520,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Onemogućen",
     "TipDefenderTamper": "Zaštita od neovlaštenih promjena u Windows sigurnosti je UKLJUČENA. Prvo je isključite kako bi Defender ostao onemogućen.",
     "ReviewRunningTitle": "Primjena postavki...",
-    "ReviewFailedAppsNote": "Neuspjele aplikacije: {0}"
+    "ReviewFailedAppsNote": "Neuspjele aplikacije: {0}",
+    "BtnRetryFailed": "Ponovno pokušaj neuspjele",
+    "BtnOpenSecurity": "Otvori Windows sigurnost",
+    "OptPostCleanCache": "Očisti predmemoriju Windows Updatea i privremene datoteke nakon postavljanja",
+    "MsgProfileDropped": "Učitan profil: {0}"
   },
   "sl-SI": {
     "_meta": {
@@ -14345,7 +14698,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Onemogočen",
     "TipDefenderTamper": "Zaščita pred nedovoljenimi posegi v Varnosti Windows je VKLOPLJENA. Najprej jo izklopite, da Defender ostane onemogočen.",
     "ReviewRunningTitle": "Uveljavljanje nastavitev...",
-    "ReviewFailedAppsNote": "Neuspešne aplikacije: {0}"
+    "ReviewFailedAppsNote": "Neuspešne aplikacije: {0}",
+    "BtnRetryFailed": "Ponovi neuspele",
+    "BtnOpenSecurity": "Odpri Varnost Windows",
+    "OptPostCleanCache": "Počisti predpomnilnik Windows Update in začasne datoteke po namestitvi",
+    "MsgProfileDropped": "Naložen profil: {0}"
   },
   "lt-LT": {
     "_meta": {
@@ -14519,7 +14876,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Išjungta",
     "TipDefenderTamper": "Apsauga nuo klastojimo „Windows“ saugoje yra ĮJUNGTA. Pirmiausia ją išjunkite, kad „Defender“ liktų išjungtas.",
     "ReviewRunningTitle": "Taikoma sąranka...",
-    "ReviewFailedAppsNote": "Nepavykusios programos: {0}"
+    "ReviewFailedAppsNote": "Nepavykusios programos: {0}",
+    "BtnRetryFailed": "Bandyti dar kartą",
+    "BtnOpenSecurity": "Atidaryti „Windows“ saugą",
+    "OptPostCleanCache": "Po sąrankos išvalyti „Windows Update“ ir laikinuosius failus",
+    "MsgProfileDropped": "Įkeltas profilis: {0}"
   },
   "lv-LV": {
     "_meta": {
@@ -14693,7 +15054,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Atspējots",
     "TipDefenderTamper": "Aizsardzība pret viltošanu Windows drošībā ir IESLĒGTA. Vispirms izslēdziet to, lai Defender paliktu atspējots.",
     "ReviewRunningTitle": "Tiek lietota iestatīšana...",
-    "ReviewFailedAppsNote": "Neizdevušās lietotnes: {0}"
+    "ReviewFailedAppsNote": "Neizdevušās lietotnes: {0}",
+    "BtnRetryFailed": "Atkārtot neizdevušos",
+    "BtnOpenSecurity": "Atvērt Windows drošību",
+    "OptPostCleanCache": "Pēc iestatīšanas notīrīt Windows Update un pagaidu kešatmiņu",
+    "MsgProfileDropped": "Ielādēts profils: {0}"
   },
   "et-EE": {
     "_meta": {
@@ -14867,7 +15232,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Keelatud",
     "TipDefenderTamper": "Windowsi turvalisuse rikkumiskaitse on SEES. Lülitage see esmalt välja, et Defender püsiks keelatuna.",
     "ReviewRunningTitle": "Seadistuse rakendamine...",
-    "ReviewFailedAppsNote": "Ebaõnnestunud rakendused: {0}"
+    "ReviewFailedAppsNote": "Ebaõnnestunud rakendused: {0}",
+    "BtnRetryFailed": "Proovi uuesti",
+    "BtnOpenSecurity": "Ava Windowsi turvalisus",
+    "OptPostCleanCache": "Puhasta pärast seadistust Windows Update'i ja ajutine vahemälu",
+    "MsgProfileDropped": "Profiil laaditud: {0}"
   },
   "ca-ES": {
     "_meta": {
@@ -15041,7 +15410,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Desactivat",
     "TipDefenderTamper": "La protecció contra manipulacions està ACTIVADA a Seguretat de Windows. Desactiveu-la primer perquè Defender continuï desactivat.",
     "ReviewRunningTitle": "S'està aplicant la configuració...",
-    "ReviewFailedAppsNote": "Aplicacions fallides: {0}"
+    "ReviewFailedAppsNote": "Aplicacions fallides: {0}",
+    "BtnRetryFailed": "Torna a intentar",
+    "BtnOpenSecurity": "Obre Seguretat de Windows",
+    "OptPostCleanCache": "Neteja la memòria cau de Windows Update i fitxers temporals en acabar",
+    "MsgProfileDropped": "Perfil carregat: {0}"
   },
   "eu-ES": {
     "_meta": {
@@ -15215,7 +15588,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Desgaituta",
     "TipDefenderTamper": "Manipulazioaren aurkako babesa AKTIBATUTA dago Windows-en segurtasunean. Desaktibatu lehenik Defender desgaituta mantentzeko.",
     "ReviewRunningTitle": "Konfigurazioa aplikatzen...",
-    "ReviewFailedAppsNote": "Huts egindako aplikazioak: {0}"
+    "ReviewFailedAppsNote": "Huts egindako aplikazioak: {0}",
+    "BtnRetryFailed": "Saiatu berriro",
+    "BtnOpenSecurity": "Ireki Windows-en segurtasuna",
+    "OptPostCleanCache": "Garbitu Windows Update-ren eta aldi baterako fitxategien cachea",
+    "MsgProfileDropped": "Profila kargatu da: {0}"
   },
   "gl-ES": {
     "_meta": {
@@ -15389,7 +15766,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Desactivado",
     "TipDefenderTamper": "A protección contra manipulacións está ACTIVADA en Seguridade de Windows. Desactívaa primeiro para manter Defender desactivado.",
     "ReviewRunningTitle": "Aplicando a configuración...",
-    "ReviewFailedAppsNote": "Aplicacións fallidas: {0}"
+    "ReviewFailedAppsNote": "Aplicacións fallidas: {0}",
+    "BtnRetryFailed": "Reintentar fallidos",
+    "BtnOpenSecurity": "Abrir Seguridade de Windows",
+    "OptPostCleanCache": "Limpar a caché de Windows Update e ficheiros temporais ao rematar",
+    "MsgProfileDropped": "Perfil cargado: {0}"
   },
   "af-ZA": {
     "_meta": {
@@ -15563,7 +15944,11 @@ $sync.configs.locales = @'
     "StatusDisabled": "Gedeaktiveer",
     "TipDefenderTamper": "Peuterbeskerming in Windows-sekuriteit is AAN. Skakel dit eers af sodat Defender gedeaktiveer bly.",
     "ReviewRunningTitle": "Pas jou opstelling toe...",
-    "ReviewFailedAppsNote": "Mislukte toepassings: {0}"
+    "ReviewFailedAppsNote": "Mislukte toepassings: {0}",
+    "BtnRetryFailed": "Probeer misluktes weer",
+    "BtnOpenSecurity": "Maak Windows-sekuriteit oop",
+    "OptPostCleanCache": "Maak Windows Update- en tydelike kas ná opstelling skoon",
+    "MsgProfileDropped": "Profiel gelaai: {0}"
   }
 }
 
@@ -18355,7 +18740,7 @@ $sync.XamlText = @'
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="WinForge"
         Height="740" Width="1200" MinHeight="540" MinWidth="880"
-        WindowStartupLocation="CenterScreen"
+        AllowDrop="True" WindowStartupLocation="CenterScreen"
         Background="#161618" Foreground="#F4F4F5"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13">
     <Window.Resources>
@@ -19141,6 +19526,7 @@ $sync.XamlText = @'
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
@@ -19149,7 +19535,7 @@ $sync.XamlText = @'
                             <TextBlock Tag="loc:LblStep3Title" Text="Step 3: Pre-Installed App &amp; AI Cleanup" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                         </DockPanel>
 
-                        <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,10">
+                        <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,8">
                             <Border Background="#18181E" BorderBrush="#2A2A34" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,8,0">
                                 <DockPanel LastChildFill="True">
                                     <Border x:Name="BadgeOneDriveState" DockPanel.Dock="Right" Background="#26262C" CornerRadius="4" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center">
@@ -19195,7 +19581,14 @@ $sync.XamlText = @'
                             </Border>
                         </UniformGrid>
 
-                        <Grid Grid.Row="2" Margin="0,0,0,10">
+                        <Border x:Name="BorderDefenderTamperWarn" Grid.Row="2" Background="#2A2013" BorderBrush="#784F16" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,0,8" Visibility="Collapsed">
+                            <DockPanel>
+                                <Button x:Name="BtnOpenSecurity" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="24" Padding="10,0" Margin="10,0,0,0" Tag="loc:BtnOpenSecurity" Content="Open Windows Security" FontSize="11"/>
+                                <TextBlock Tag="loc:TipDefenderTamper" Text="Windows Security Tamper Protection is ON. Turn it off in Windows Security first so Defender stays disabled." Foreground="#FDE68A" FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                            </DockPanel>
+                        </Border>
+
+                        <Grid Grid.Row="3" Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
@@ -19223,7 +19616,7 @@ $sync.XamlText = @'
                             </StackPanel>
                         </Grid>
 
-                        <Border Grid.Row="3" Background="#1A1A1E" BorderBrush="#2C2C33" BorderThickness="1,1,1,0" CornerRadius="6,6,0,0" Padding="12,7">
+                        <Border Grid.Row="4" Background="#1A1A1E" BorderBrush="#2C2C33" BorderThickness="1,1,1,0" CornerRadius="6,6,0,0" Padding="12,7">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="27"/>
@@ -19241,7 +19634,7 @@ $sync.XamlText = @'
                             </Grid>
                         </Border>
 
-                        <ListBox x:Name="LstDebloat" Grid.Row="4" Style="{StaticResource DarkListBox}">
+                        <ListBox x:Name="LstDebloat" Grid.Row="5" Style="{StaticResource DarkListBox}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <Grid>
@@ -19268,7 +19661,7 @@ $sync.XamlText = @'
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <StackPanel x:Name="EmptyDebloatPanel" Grid.Row="4" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                        <StackPanel x:Name="EmptyDebloatPanel" Grid.Row="5" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
                             <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="#52525B" HorizontalAlignment="Center" Margin="0,0,0,8"/>
                             <TextBlock Tag="loc:LblNoSearchResults" Text="No matching items found." FontSize="13.5" FontWeight="SemiBold" Foreground="#A1A1AA" HorizontalAlignment="Center" Margin="0,0,0,10"/>
                             <Button x:Name="BtnDebloatResetFilters" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetFilters" Content="Reset Filters" HorizontalAlignment="Center"/>
@@ -19476,9 +19869,14 @@ $sync.XamlText = @'
                             <Border Style="{StaticResource CardBorder}" Padding="14,12" Margin="0,0,0,10">
                                 <DockPanel>
                                     <Button x:Name="BtnApplyAllSetup" DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Height="38" Padding="20,0" Content="Apply Setup" VerticalAlignment="Center"/>
-                                    <CheckBox x:Name="ChkRestorePoint" IsChecked="True" VerticalAlignment="Center">
-                                        <TextBlock Tag="loc:OptCreateRestorePoint" Text="Create a System Restore Point before making changes (Recommended)" Foreground="#E4E4E7" FontSize="12.5"/>
-                                    </CheckBox>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <CheckBox x:Name="ChkRestorePoint" IsChecked="True" Margin="0,0,0,7">
+                                            <TextBlock Tag="loc:OptCreateRestorePoint" Text="Create a System Restore Point before making changes (Recommended)" Foreground="#E4E4E7" FontSize="12.5"/>
+                                        </CheckBox>
+                                        <CheckBox x:Name="ChkPostCleanup" IsChecked="False">
+                                            <TextBlock Tag="loc:OptPostCleanCache" Text="Clean Windows Update &amp; temporary files after setup" Foreground="#D4D4D8" FontSize="12"/>
+                                        </CheckBox>
+                                    </StackPanel>
                                 </DockPanel>
                             </Border>
 
@@ -19496,7 +19894,10 @@ $sync.XamlText = @'
 
                             <Border x:Name="BorderReviewResult" Background="#16261D" BorderBrush="#235334" BorderThickness="1" CornerRadius="8" Padding="14,10" Visibility="Collapsed">
                                 <DockPanel>
-                                    <Button x:Name="BtnRebootNow" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="30" Padding="12,0" Margin="12,0,0,0" Tag="loc:BtnRebootNow" Content="Restart Now" Visibility="Collapsed" VerticalAlignment="Center"/>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                        <Button x:Name="BtnRetryFailed" Style="{StaticResource SecondaryBtn}" Height="30" Padding="12,0" Margin="0,0,8,0" Tag="loc:BtnRetryFailed" Content="Retry Failed" Visibility="Collapsed" BorderBrush="#784F16" Foreground="#FDE68A"/>
+                                        <Button x:Name="BtnRebootNow" Style="{StaticResource SecondaryBtn}" Height="30" Padding="12,0" Tag="loc:BtnRebootNow" Content="Restart Now" Visibility="Collapsed"/>
+                                    </StackPanel>
                                     <StackPanel>
                                         <TextBlock x:Name="TxtReviewResultTitle" Text="Setup Completed" FontWeight="SemiBold" FontSize="13.5" Foreground="#86EFAC"/>
                                         <TextBlock x:Name="TxtReviewResultDetail" Text="" FontSize="12" Foreground="#D4D4D8" Margin="0,2,0,0" TextWrapping="Wrap"/>
@@ -19631,6 +20032,7 @@ function Invoke-WinForgeHeadlessPlan {
         [bool]$RemoveEdge = $false,
         [bool]$DisableDefender = $false,
         [bool]$RemoveXbox = $false,
+        [bool]$CleanCache = $false,
         [string]$Dns = "__KEEP__",
         [switch]$DryRun,
         [switch]$Revert,
@@ -19647,7 +20049,7 @@ function Invoke-WinForgeHeadlessPlan {
         Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Previewing plan without modifying Windows (TweakAction=$tweakAction):"
         Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Apps ($($appList.Count)): $($appList -join ', ')"
         Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Tweaks ($($twList.Count) - $tweakAction): $($twList -join ', ')"
-        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Cleanup Appx ($($targetDebloat.Count)): $($targetDebloat -join ', ') | OneDrive=$OneDrive | Edge=$RemoveEdge | Defender=$DisableDefender | Xbox=$RemoveXbox | DNS=$Dns"
+        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Cleanup Appx ($($targetDebloat.Count)): $($targetDebloat -join ', ') | OneDrive=$OneDrive | Edge=$RemoveEdge | Defender=$DisableDefender | Xbox=$RemoveXbox | Cache=$CleanCache | DNS=$Dns"
         return
     }
     if (Get-Command Set-WinForgeSleepPrevention -ErrorAction SilentlyContinue) { $null = Set-WinForgeSleepPrevention -Enable $true }
@@ -19677,6 +20079,9 @@ function Invoke-WinForgeHeadlessPlan {
             if ($RemoveEdge) { $null = Invoke-WinForgeEdgeUninstall }
             if ($DisableDefender) { $null = Invoke-WinForgeDisableDefender }
             if ($RemoveXbox) { $null = Invoke-WinForgeXboxUninstall }
+        }
+        if (-not $Revert -and $CleanCache -and (Get-Command Invoke-WinForgePostCacheCleanup -ErrorAction SilentlyContinue)) {
+            $null = Invoke-WinForgePostCacheCleanup
         }
         if (($appliedTweaks.Count -gt 0 -or $targetDebloat.Count -gt 0 -or $RemoveEdge -or $DisableDefender -or $RemoveXbox) -and (Get-Command Invoke-WinForgeAutoShellRefresh -ErrorAction SilentlyContinue)) {
             Invoke-WinForgeAutoShellRefresh -Tweaks $appliedTweaks
@@ -19733,8 +20138,9 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert) {
         $cfgOd  = [bool]($cfgObj.PSObject.Properties["OneDrive"] -and $cfgObj.OneDrive)
         $cfgEdge = [bool]($cfgObj.PSObject.Properties["RemoveEdge"] -and $cfgObj.RemoveEdge)
         $cfgDef  = [bool]($cfgObj.PSObject.Properties["DisableDefender"] -and $cfgObj.DisableDefender)
-        $cfgXbox = [bool]($cfgObj.PSObject.Properties["RemoveXbox"] -and $cfgObj.RemoveXbox)
-        Invoke-WinForgeHeadlessPlan -Apps ([string[]]$cfgObj.Apps) -Tweaks ([string[]]$cfgObj.Tweaks) -DebloatIds ([string[]]$cfgObj.Debloat) -OneDrive $cfgOd -RemoveEdge $cfgEdge -DisableDefender $cfgDef -RemoveXbox $cfgXbox -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint
+        $cfgXbox  = [bool]($cfgObj.PSObject.Properties["RemoveXbox"] -and $cfgObj.RemoveXbox)
+        $cfgCache = [bool]($cfgObj.PSObject.Properties["CleanCache"] -and $cfgObj.CleanCache)
+        Invoke-WinForgeHeadlessPlan -Apps ([string[]]$cfgObj.Apps) -Tweaks ([string[]]$cfgObj.Tweaks) -DebloatIds ([string[]]$cfgObj.Debloat) -OneDrive $cfgOd -RemoveEdge $cfgEdge -DisableDefender $cfgDef -RemoveXbox $cfgXbox -CleanCache $cfgCache -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint
     }
     Write-WinForgeLog -Level "OK" -Component "Headless" -Message "Headless run completed."
     if ($env:WINFORGE_HEADLESS_CHILD -eq "1" -or $script:WinForgeIsFileProcess) { exit 0 }

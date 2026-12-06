@@ -27,13 +27,19 @@
 - **Instant Startup, Crash-Free UI Pump & Background Scanners**: Renders the Home view immediately while hardware telemetry, current DNS inspection, and per-step system scanners run asynchronously in the background via a thread-safe UI pump (`ConcurrentQueue`, zero cross-runspace Dispatcher traps). Navigation into any step whose background scan is still running is safely guarded until detection completes.
 - **Curated Applications (102 Apps / 9 Categories)**: Includes Microsoft Store packages and open-source tools (such as FxSound, FFmpeg, Kdenlive, BleachBit, QuickLook, and Flow Launcher) with embedded real PNG brand icons, automatic installed-app detection, automatic exclusion of already-installed apps from preset selections, automatic transient Winget retry, installed/selected filters, search reset empty-states, and silent Winget deployment.
 - **Automatic GPU & Driver Advisor**: Inspects multi-GPU PCI Vendor/Device IDs (`NVIDIA 10DE`, `AMD 1002`, `Intel 8086`), driver age, and automatically queries Windows Update driver offers in the background; detects fallback Microsoft Basic Display Adapters, provides a one-click Windows Update GPU driver block guard, displays exact driver tools (`NVCleanstall`, `Intel DSA`, `GPU-Z`), links official driver portals, and auto-detects core runtimes (`VC++ x64/x86`, `DirectX`, `.NET 8`, `.NET 9`).
-- **App Cleanup, Edge/Defender/Xbox Top Bar & AI Control (163 Targets)**: Features an opt-in (unchecked by default) top quick-actions bar for **OneDrive**, **Microsoft Edge** (preserving WebView2), **Windows Defender & SmartScreen** (with live Tamper Protection detection), and **Xbox & Game Bar**, plus live Appx scanning, installed-only filtering, and Windows AI / Copilot / Recall cleanup.
+- **App Cleanup, Edge/Defender/Xbox Top Bar & AI Control (163 Targets)**: Features an opt-in (unchecked by default) top quick-actions bar for **OneDrive**, **Microsoft Edge** (preserving WebView2), **Windows Defender & SmartScreen** (with live Tamper Protection detection and a one-click Windows Security link), and **Xbox & Game Bar**, plus live Appx scanning, installed-only filtering, optional post-setup cache cleanup, and Windows AI / Copilot / Recall cleanup.
 - **System Tweaks & Automatic DNS Advisor (108 Tweaks / 8 DoH Presets)**: Scans current registry state (`Applied` vs `Default`) in the background, shows your active adapter DNS, continuously benchmarks all 5 upstream DNS providers (`Cloudflare`, `Google`, `Quad9`, `OpenDNS`, `AdGuard`) in the background for 2 minutes to recommend the fastest resolver live with one-click selection, supports desktop-aware power tuning, full rollback, automatic shell & Explorer refresh, and Windows 11 DoH switching.
-- **50-Language Localization & Portable Profiles**: Auto-detects the OS display language (`CultureInfo.CurrentUICulture`), switches locales live at runtime (including RTL layouts for `ar-SA`, `he-IL`, `fa-IR`, `ur-PK`), exports/imports full JSON setup profiles from Step 5 or `-Config`, and keeps zero persistent config footprint outside optional session logs in `%TEMP%\WinForge\winforge.log`.
+- **50-Language Localization, Drag & Drop & UAC Continuity**: Auto-detects the OS display language (`CultureInfo.CurrentUICulture`), switches locales live at runtime (including RTL layouts for `ar-SA`, `he-IL`, `fa-IR`, `ur-PK`), supports dragging and dropping exported `.json` profiles anywhere onto the window, preserves selections plus active step across UAC elevation (including in-memory `irm | iex` runs), lets you retry failed apps in one click, and keeps zero persistent config footprint outside optional session logs in `%TEMP%\WinForge\winforge.log`.
 
 ## Usage
 
-### Quick Launch (Recommended)
+### One-Line Launch (PowerShell)
+
+```powershell
+irm https://raw.githubusercontent.com/Tetron12/WinForge/main/dist/WinForge.ps1 | iex
+```
+
+### Quick Local Launch
 
 1. Download [`dist/WinForge.ps1`](dist/WinForge.ps1).
 2. **Right-click `WinForge.ps1` -> Run with PowerShell**.

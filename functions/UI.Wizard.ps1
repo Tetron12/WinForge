@@ -460,6 +460,8 @@ function Update-WinForgeReviewSummary {
         $cleanupLabels += "Xbox & Game Bar"
     }
     $cleanupLabels += @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Name })
+    $cleanCache = [bool]($sync.Controls["ChkPostCleanup"] -and $sync.Controls["ChkPostCleanup"].IsChecked)
+    if ($cleanCache) { $cleanupLabels += "Windows Update / Temp Cache" }
     Set-WinForgeReviewCard -CountCtrl "TxtReviewCleanupCount" -ListCtrl "TxtReviewCleanupList" -Labels $cleanupLabels -MaxPreview 6 -NoneText $noneTxt
 
     $selectedTweakItems = @($sync.TweakItems | Where-Object { $_.IsSelected })
@@ -479,7 +481,7 @@ function Update-WinForgeReviewSummary {
         $isAdm = if ($sync.LastTelemetry) { [bool]$sync.LastTelemetry.IsAdmin } else { Test-WinForgeAdmin }
         $sync.Controls["BorderReviewAdminWarn"].Visibility = if ($isAdm) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
         if ($sync.Controls["BtnReviewElevate"]) {
-            $canElev = (-not $isAdm) -and $sync.EntryScriptPath -and (Test-Path -LiteralPath $sync.EntryScriptPath)
+            $canElev = (-not $isAdm) -and (($sync.EntryScriptPath -and (Test-Path -LiteralPath $sync.EntryScriptPath)) -or $sync.IsCompiled)
             $sync.Controls["BtnReviewElevate"].Visibility = if ($canElev) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
         }
     }
@@ -649,47 +651,61 @@ function Confirm-WinForgeHomeQuickApply {
 }
 
 function Invoke-WinForgeQueuedSetup {
-    param([switch]$SkipConfirm)
+    param(
+        [switch]$SkipConfirm,
+        [string[]]$RetryAppIds = @()
+    )
 
     if ($sync.IsApplyingSetup) { return }
+    $isRetryMode = ($RetryAppIds -and $RetryAppIds.Count -gt 0)
 
-    $selectedApps = @($sync.AppItems | Where-Object { $_.IsSelected })
-    $appIds = @($selectedApps | ForEach-Object { $_.Id })
-    $gpuWingetIds = @()
-    if ($sync.GpuCardsModel) {
-        foreach ($g in $sync.GpuCardsModel) {
-            if ($g.QueuePrimaryTool -and $g.PrimaryToolId -and ($gpuWingetIds -notcontains $g.PrimaryToolId)) { $gpuWingetIds += $g.PrimaryToolId }
-            if ($g.QueueDdu -and ($gpuWingetIds -notcontains "Guru3D.DisplayDriverUninstaller")) { $gpuWingetIds += "Guru3D.DisplayDriverUninstaller" }
+    if ($isRetryMode) {
+        $appIds = @($RetryAppIds)
+        $gpuWingetIds = @()
+        $debloatIds = @()
+        $tweakList = @()
+        $removeOneDrive = $false; $removeEdge = $false; $disableDefender = $false; $removeXbox = $false
+        $createRestore = $false; $cleanCache = $false; $dnsSel = "__KEEP__"
+    } else {
+        $selectedApps = @($sync.AppItems | Where-Object { $_.IsSelected })
+        $appIds = @($selectedApps | ForEach-Object { $_.Id })
+        $gpuWingetIds = @()
+        if ($sync.GpuCardsModel) {
+            foreach ($g in $sync.GpuCardsModel) {
+                if ($g.QueuePrimaryTool -and $g.PrimaryToolId -and ($gpuWingetIds -notcontains $g.PrimaryToolId)) { $gpuWingetIds += $g.PrimaryToolId }
+                if ($g.QueueDdu -and ($gpuWingetIds -notcontains "Guru3D.DisplayDriverUninstaller")) { $gpuWingetIds += "Guru3D.DisplayDriverUninstaller" }
+            }
         }
-    }
-    foreach ($r in (Get-WinForgeQueuedRuntimeItems -SelectedApps $selectedApps)) {
-        if ($r.WingetId -and ($gpuWingetIds -notcontains $r.WingetId)) { $gpuWingetIds += $r.WingetId }
-    }
-    $debloatIds = @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.PackageId })
-    $tweakList = @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Raw })
-    $removeOneDrive  = [bool]($sync.Controls["ChkQueueOneDrive"] -and $sync.Controls["ChkQueueOneDrive"].IsChecked)
-    $removeEdge      = [bool]($sync.Controls["ChkQueueRemoveEdge"] -and $sync.Controls["ChkQueueRemoveEdge"].IsChecked)
-    $disableDefender = [bool]($sync.Controls["ChkQueueDisableDefender"] -and $sync.Controls["ChkQueueDisableDefender"].IsChecked)
-    $removeXbox      = [bool]($sync.Controls["ChkQueueRemoveXbox"] -and $sync.Controls["ChkQueueRemoveXbox"].IsChecked)
-    $createRestore = [bool]($sync.Controls["ChkRestorePoint"] -and $sync.Controls["ChkRestorePoint"].IsChecked)
-    $dnsSel = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { $sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "__KEEP__" }
+        foreach ($r in (Get-WinForgeQueuedRuntimeItems -SelectedApps $selectedApps)) {
+            if ($r.WingetId -and ($gpuWingetIds -notcontains $r.WingetId)) { $gpuWingetIds += $r.WingetId }
+        }
+        $debloatIds = @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.PackageId })
+        $tweakList = @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Raw })
+        $removeOneDrive  = [bool]($sync.Controls["ChkQueueOneDrive"] -and $sync.Controls["ChkQueueOneDrive"].IsChecked)
+        $removeEdge      = [bool]($sync.Controls["ChkQueueRemoveEdge"] -and $sync.Controls["ChkQueueRemoveEdge"].IsChecked)
+        $disableDefender = [bool]($sync.Controls["ChkQueueDisableDefender"] -and $sync.Controls["ChkQueueDisableDefender"].IsChecked)
+        $removeXbox      = [bool]($sync.Controls["ChkQueueRemoveXbox"] -and $sync.Controls["ChkQueueRemoveXbox"].IsChecked)
+        $cleanCache      = [bool]($sync.Controls["ChkPostCleanup"] -and $sync.Controls["ChkPostCleanup"].IsChecked)
+        $createRestore = [bool]($sync.Controls["ChkRestorePoint"] -and $sync.Controls["ChkRestorePoint"].IsChecked)
+        $dnsSel = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { $sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "__KEEP__" }
 
-    $newAppCnt = @($selectedApps | Where-Object { $_.StatusKey -ne "StatusInstalled" }).Count
-    $topCleanCnt = $(if ($removeOneDrive) { 1 } else { 0 }) + $(if ($removeEdge) { 1 } else { 0 }) + $(if ($disableDefender) { 1 } else { 0 }) + $(if ($removeXbox) { 1 } else { 0 })
-    $cleanCnt = $debloatIds.Count + $topCleanCnt
-    $tweakCnt = $tweakList.Count + $(if ($dnsSel -and $dnsSel -ne "__KEEP__") { 1 } else { 0 })
-    if (($newAppCnt + $gpuWingetIds.Count + $cleanCnt + $tweakCnt) -le 0) { return }
+        $newAppCnt = @($selectedApps | Where-Object { $_.StatusKey -ne "StatusInstalled" }).Count
+        $topCleanCnt = $(if ($removeOneDrive) { 1 } else { 0 }) + $(if ($removeEdge) { 1 } else { 0 }) + $(if ($disableDefender) { 1 } else { 0 }) + $(if ($removeXbox) { 1 } else { 0 }) + $(if ($cleanCache) { 1 } else { 0 })
+        $cleanCnt = $debloatIds.Count + $topCleanCnt
+        $tweakCnt = $tweakList.Count + $(if ($dnsSel -and $dnsSel -ne "__KEEP__") { 1 } else { 0 })
+        if (($newAppCnt + $gpuWingetIds.Count + $cleanCnt + $tweakCnt) -le 0) { return }
 
-    if (-not $SkipConfirm -and $sync.Form) {
-        $confirmMsg = Get-WinForgeText -Key "MsgConfirmApply" -FormatArgs @($newAppCnt, $gpuWingetIds.Count, $cleanCnt, $tweakCnt)
-        $ans = [System.Windows.MessageBox]::Show(
-            $sync.Form,
-            $confirmMsg,
-            "WinForge",
-            [System.Windows.MessageBoxButton]::YesNo,
-            [System.Windows.MessageBoxImage]::Question
-        )
-        if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { return }
+        if (-not $SkipConfirm -and $sync.Form) {
+            $confirmMsg = Get-WinForgeText -Key "MsgConfirmApply" -FormatArgs @($newAppCnt, $gpuWingetIds.Count, $cleanCnt, $tweakCnt)
+            $ans = [System.Windows.MessageBox]::Show(
+                $sync.Form,
+                $confirmMsg,
+                "WinForge",
+                [System.Windows.MessageBoxButton]::YesNo,
+                [System.Windows.MessageBoxImage]::Question
+            )
+            if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { return }
+        }
     }
 
     $sync.CancelSetupRequested = $false
@@ -702,14 +718,14 @@ function Invoke-WinForgeQueuedSetup {
     $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{
         AppIds = $appIds; GpuIds = $gpuWingetIds; DebloatIds = $debloatIds; Tweaks = $tweakList
         RemoveOneDrive = $removeOneDrive; RemoveEdge = $removeEdge; DisableDefender = $disableDefender; RemoveXbox = $removeXbox
-        CreateRestore = $createRestore; DnsMode = $dnsSel
+        CleanCache = $cleanCache; CreateRestore = $createRestore; DnsMode = $dnsSel
     } -ScriptBlock {
-        param($AppIds, $GpuIds, $DebloatIds, $Tweaks, $RemoveOneDrive, $RemoveEdge, $DisableDefender, $RemoveXbox, $CreateRestore, $DnsMode)
-        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $failedAppNames = @(); $twOk = 0; $twFail = 0; $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false; $defChanged = $false
+        param($AppIds, $GpuIds, $DebloatIds, $Tweaks, $RemoveOneDrive, $RemoveEdge, $DisableDefender, $RemoveXbox, $CleanCache, $CreateRestore, $DnsMode)
+        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $failedAppNames = @(); $failedAppIds = @(); $twOk = 0; $twFail = 0; $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false; $defChanged = $false
         $null = Set-WinForgeSleepPrevention -Enable $true
         try {
 
-        $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 }) + $(if ($RemoveEdge) { 1 } else { 0 }) + $(if ($DisableDefender) { 1 } else { 0 }) + $(if ($RemoveXbox) { 1 } else { 0 })
+        $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 }) + $(if ($RemoveEdge) { 1 } else { 0 }) + $(if ($DisableDefender) { 1 } else { 0 }) + $(if ($RemoveXbox) { 1 } else { 0 }) + $(if ($CleanCache) { 1 } else { 0 })
         $progCur = 0
 
         if ($CreateRestore) {
@@ -804,9 +820,15 @@ function Invoke-WinForgeQueuedSetup {
                     $appsSkip += $appRes.Skipped
                     $appsFail += $appRes.Failed
                     if ($appRes.FailedNames) { $failedAppNames += @($appRes.FailedNames) }
+                    if ($appRes.FailedIds) { $failedAppIds += @($appRes.FailedIds) }
                     if ($appRes.RebootRequired) { $wingetReboot = $true }
                 }
             }
+        }
+        if ($CleanCache -and -not $sync.CancelSetupRequested) {
+            $progCur++
+            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "ProgressApplyingCleanup")
+            if (-not (Invoke-WinForgePostCacheCleanup)) { $otherFail++ }
         }
 
         if (-not $sync.CancelSetupRequested -and ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $defChanged)) {
@@ -825,6 +847,7 @@ function Invoke-WinForgeQueuedSetup {
             AppsSkipped    = $appsSkip
             AppsFailed     = $appsFail
             FailedAppNames = @($failedAppNames)
+            FailedAppIds   = @($failedAppIds)
             TweaksApplied  = $twOk
             TweaksFailed   = $twFail
             OtherFailed    = $otherFail
@@ -839,6 +862,7 @@ function Invoke-WinForgeQueuedSetup {
     } -OnComplete {
         param($res)
         Set-WinForgeApplyButtonsEnabled -Enabled $true
+        $sync.LastFailedAppIds = if ($res -and $res.FailedAppIds) { @($res.FailedAppIds) } else { @() }
         if ($res -and $sync.Controls["BorderReviewResult"]) {
             $totalFail = $res.AppsFailed + $res.TweaksFailed + $res.OtherFailed
             $hasWarn = ($totalFail -gt 0 -or $res.OfflineSkipped -or $res.Cancelled)
@@ -856,6 +880,9 @@ function Invoke-WinForgeQueuedSetup {
             if ($res.OfflineSkipped) { $body += "  |  " + (Get-WinForgeText -Key "ReviewOfflineNote") }
             if ($res.NeedReboot) { $body += "  |  " + (Get-WinForgeText -Key "ReviewRebootNote") }
             $sync.Controls["TxtReviewResultDetail"].Text = $body
+            if ($sync.Controls["BtnRetryFailed"]) {
+                $sync.Controls["BtnRetryFailed"].Visibility = if ($sync.LastFailedAppIds.Count -gt 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+            }
             if ($sync.Controls["BtnRebootNow"]) {
                 $sync.Controls["BtnRebootNow"].Visibility = if ($res.NeedReboot) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
             }

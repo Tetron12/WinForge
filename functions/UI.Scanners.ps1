@@ -124,6 +124,16 @@ function Sync-WinForgeCleanupBadge {
     $sync.Controls[$TextName].Text = Get-WinForgeText -Key $key
 }
 
+function Sync-WinForgeDefenderTamperBanner {
+    <# Shows a contextual one-click Windows Security banner in Step 3 when Defender disable is checked while Tamper Protection is ON. #>
+    if (-not $sync.Controls) { return }
+    if ($sync.Controls["BorderDefenderTamperWarn"]) {
+        $defChecked = [bool]($sync.Controls["ChkQueueDisableDefender"] -and $sync.Controls["ChkQueueDisableDefender"].IsChecked)
+        $showBanner = ($defChecked -and [bool]$sync.DefenderTamperProtected)
+        $sync.Controls["BorderDefenderTamperWarn"].Visibility = if ($showBanner) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
+}
+
 function Sync-WinForgeTopCleanupBadges {
     Sync-WinForgeCleanupBadge -BadgeName "BadgeOneDriveState" -TextName "TxtOneDriveState" -IsActive ([bool]$sync.OneDrivePresent)
     Sync-WinForgeCleanupBadge -BadgeName "BadgeEdgeState"     -TextName "TxtEdgeState"     -IsActive ([bool]$sync.EdgePresent)
@@ -135,6 +145,7 @@ function Sync-WinForgeTopCleanupBadges {
         if ($sync.Controls["CardDefenderCleanup"]) { $sync.Controls["CardDefenderCleanup"].ToolTip = $tamperTip }
         if ($sync.Controls["ChkQueueDisableDefender"]) { $sync.Controls["ChkQueueDisableDefender"].ToolTip = $tamperTip }
     }
+    Sync-WinForgeDefenderTamperBanner
 }
 
 function Update-WinForgeDebloatView {

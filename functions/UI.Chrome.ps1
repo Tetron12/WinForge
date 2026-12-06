@@ -92,7 +92,7 @@ function Set-WinForgeAdminHeaderUi {
     }
     $btnElev = $sync.Controls["BtnElevateAdmin"]
     if ($btnElev) {
-        $canElev = (-not $IsAdmin) -and $sync.EntryScriptPath -and (Test-Path -LiteralPath $sync.EntryScriptPath)
+        $canElev = (-not $IsAdmin) -and (($sync.EntryScriptPath -and (Test-Path -LiteralPath $sync.EntryScriptPath)) -or $sync.IsCompiled)
         $btnElev.Visibility = if ($canElev) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
     }
 }
@@ -153,27 +153,42 @@ function Update-WinForgeTelemetry {
 }
 
 function Invoke-WinForgeElevate {
-    <# Relaunches WinForge with UAC elevation, passing active selections & locale cleanly via %TEMP%\WinForge. #>
-    if (-not $sync.EntryScriptPath -or -not (Test-Path -LiteralPath $sync.EntryScriptPath)) {
-        Write-WinForgeLog -Level "WARN" -Component "Elevation" -Message "Restart as Administrator is only available when running from a script file."
+    <# Relaunches WinForge with UAC elevation, supporting file and in-memory iex runs while preserving step and selections via %TEMP%\WinForge. #>
+    $workDir = Get-WinForgeTempDir
+    $entry = if ($sync.EntryScriptPath -and (Test-Path -LiteralPath $sync.EntryScriptPath)) {
+        $sync.EntryScriptPath
+    } elseif (Get-Command Resolve-WinForgeElevationScript -ErrorAction SilentlyContinue) {
+        Resolve-WinForgeElevationScript -CurrentPath "" -WorkDir $workDir
+    } else {
+        ""
+    }
+    if (-not $entry -or -not (Test-Path -LiteralPath $entry)) {
+        Write-WinForgeLog -Level "WARN" -Component "Elevation" -Message "Unable to locate or stage WinForge script for UAC elevation."
         return $false
     }
-    $statePath = Join-Path (Get-WinForgeTempDir) "elevate_state.json"
+    $isTmpEntry = ($entry -like "*winforge_uac_entry.ps1")
+    $statePath = Join-Path $workDir "elevate_state.json"
     try {
         if (Get-Command Export-WinForgeConfig -ErrorAction SilentlyContinue) {
             $null = Export-WinForgeConfig -FilePath $statePath
         }
         $psCmd = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
         $locArg = if ($sync.CurrentLocale) { $sync.CurrentLocale } else { "en-US" }
-        $safeScript = $sync.EntryScriptPath -replace "'", "''"
+        $safeScript = $entry -replace "'", "''"
         $safeLoc = $locArg -replace "'", "''"
-        $encCmd = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("& '$safeScript' -Locale '$safeLoc'"))
+        $cmdLine = if ($isTmpEntry) {
+            "`$env:WINFORGE_TMP_ENTRY = '$safeScript'; & '$safeScript' -Locale '$safeLoc'"
+        } else {
+            "& '$safeScript' -Locale '$safeLoc'"
+        }
+        $encCmd = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmdLine))
         $args = @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $encCmd)
         $null = Start-Process -FilePath $psCmd -ArgumentList $args -Verb RunAs -ErrorAction Stop
         if ($sync.Form) { $sync.Form.Close() }
         return $true
     } catch {
         Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue
+        if ($isTmpEntry) { Remove-Item -LiteralPath $entry -Force -ErrorAction SilentlyContinue }
         Write-WinForgeLog -Level "WARN" -Component "Elevation" -Message "Elevation cancelled or failed: $($_.Exception.Message)"
         return $false
     }

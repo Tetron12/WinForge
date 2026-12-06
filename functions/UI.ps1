@@ -232,12 +232,24 @@ function Show-WinForgeUI {
             }
         })
     }
+    if ($sync.Controls["BtnRetryFailed"]) {
+        $sync.Controls["BtnRetryFailed"].Add_Click({
+            if ($sync.LastFailedAppIds -and $sync.LastFailedAppIds.Count -gt 0) {
+                Invoke-WinForgeQueuedSetup -SkipConfirm -RetryAppIds @($sync.LastFailedAppIds)
+            }
+        })
+    }
     if ($sync.Controls["BtnRebootNow"]) {
         $sync.Controls["BtnRebootNow"].Add_Click({
             $msg = Get-WinForgeText -Key "MsgConfirmReboot"
             if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -eq [System.Windows.MessageBoxResult]::Yes) {
                 Restart-Computer -Force
             }
+        })
+    }
+    if ($sync.Controls["ChkPostCleanup"]) {
+        $sync.Controls["ChkPostCleanup"].Add_Click({
+            if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
         })
     }
     if ($sync.Controls["BtnReviewLoadCfg"]) {
@@ -299,8 +311,18 @@ function Show-WinForgeUI {
     }
     foreach ($topCleanupCtrl in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox")) {
         if ($sync.Controls[$topCleanupCtrl]) {
-            $sync.Controls[$topCleanupCtrl].Add_Click({ Update-WinForgeDebloatSelectionCount })
+            $sync.Controls[$topCleanupCtrl].Add_Click({
+                Update-WinForgeDebloatSelectionCount
+                Sync-WinForgeDefenderTamperBanner
+            })
         }
+    }
+    if ($sync.Controls["BtnOpenSecurity"]) {
+        $sync.Controls["BtnOpenSecurity"].Add_Click({
+            try { Start-Process "windowsdefender://threatsettings" } catch {
+                try { Start-Process "ms-settings:windowsdefender" } catch { }
+            }
+        })
     }
     $sync.Controls["LstDebloat"].AddHandler(
         [System.Windows.Controls.CheckBox]::ClickEvent,
@@ -458,6 +480,11 @@ function Show-WinForgeUI {
             }
         }
         foreach ($d in $done) { $sync.ActiveJobs.Remove($d) }
+        if ($null -ne $sync.PendingStepJump -and (Test-WinForgeStepReady -StepIndex ([int]$sync.PendingStepJump))) {
+            $targetJump = [int]$sync.PendingStepJump
+            $sync.PendingStepJump = $null
+            Set-WinForgeWizardStep $targetJump
+        }
         if ($sync.ActiveJobs.Count -eq 0) {
             if ($sync.StepScanning) {
                 foreach ($k in @($sync.StepScanning.Keys)) { $sync.StepScanning[$k] = $false }
@@ -488,6 +515,9 @@ function Show-WinForgeUI {
         if (Test-Path -LiteralPath $elevState) {
             $null = Import-WinForgeConfig -FilePath $elevState
             Remove-Item -LiteralPath $elevState -Force -ErrorAction SilentlyContinue
+            if ($null -ne $sync.ImportedWizardStep -and [int]$sync.ImportedWizardStep -gt 0) {
+                $sync.PendingStepJump = [int]$sync.ImportedWizardStep
+            }
         } else {
             Select-WinForgeHomeProfile -ProfileKey $sync.SelectedHomeProfile -InitialSync
         }
@@ -533,6 +563,29 @@ function Show-WinForgeUI {
         }
     })
 
+    $window.Add_DragOver({
+        param($sender, $e)
+        $okDrop = $false
+        if ($e.Data.GetDataPresent([System.Windows.DataFormats]::FileDrop)) {
+            $files = @($e.Data.GetData([System.Windows.DataFormats]::FileDrop))
+            if ($files.Count -gt 0 -and $files[0] -match '\.json$') { $okDrop = $true }
+        }
+        $e.Effects = if ($okDrop) { [System.Windows.DragDropEffects]::Copy } else { [System.Windows.DragDropEffects]::None }
+        $e.Handled = $true
+    })
+    $window.Add_Drop({
+        param($sender, $e)
+        if (-not $e.Data.GetDataPresent([System.Windows.DataFormats]::FileDrop)) { return }
+        $files = @($e.Data.GetData([System.Windows.DataFormats]::FileDrop))
+        if ($files.Count -gt 0 -and ($files[0] -match '\.json$') -and (Test-Path -LiteralPath $files[0])) {
+            if (Import-WinForgeConfig -FilePath $files[0]) {
+                if ($sync.StatusText) {
+                    $sync.StatusText.Text = Get-WinForgeText -Key "MsgProfileDropped" -FormatArgs @([System.IO.Path]::GetFileName($files[0]))
+                }
+                if (Test-WinForgeStepReady -StepIndex 5) { Set-WinForgeWizardStep 5 } else { $sync.PendingStepJump = 5 }
+            }
+        }
+    })
     $window.Add_Closing({
         param($sender, $e)
         if ($sync.IsApplyingSetup) {

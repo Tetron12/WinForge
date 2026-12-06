@@ -300,3 +300,44 @@ function Invoke-WinForgeXboxUninstall {
     Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Xbox apps and Game Bar cleanup finished ($removed package instances removed)."
     return $true
 }
+
+function Invoke-WinForgePostCacheCleanup {
+    <# Clears stale temporary files and Windows Update download cache after workstation setup. #>
+    $removed = 0
+    try {
+        $wfTemp = (Get-WinForgeTempDir).TrimEnd('\')
+        if (Test-Path -LiteralPath $env:TEMP) {
+            foreach ($item in (Get-ChildItem -LiteralPath $env:TEMP -Force -ErrorAction SilentlyContinue)) {
+                if ($item.FullName.TrimEnd('\') -ieq $wfTemp) { continue }
+                try {
+                    Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop
+                    $removed++
+                } catch { }
+            }
+        }
+        if (Test-WinForgeAdmin) {
+            $wuDl = Join-Path $env:SystemRoot "SoftwareDistribution\Download"
+            if (Test-Path -LiteralPath $wuDl) {
+                $wuSvc = Get-Service -Name "wuauserv" -ErrorAction SilentlyContinue
+                $wasRunning = ($wuSvc -and $wuSvc.Status -eq "Running")
+                if ($wasRunning) {
+                    try { Stop-Service -Name "wuauserv" -Force -ErrorAction SilentlyContinue } catch { }
+                }
+                foreach ($dl in (Get-ChildItem -LiteralPath $wuDl -Force -ErrorAction SilentlyContinue)) {
+                    try {
+                        Remove-Item -LiteralPath $dl.FullName -Recurse -Force -ErrorAction Stop
+                        $removed++
+                    } catch { }
+                }
+                if ($wasRunning) {
+                    try { Start-Service -Name "wuauserv" -ErrorAction SilentlyContinue } catch { }
+                }
+            }
+        }
+        Write-WinForgeLog -Level "OK" -Component "Cleanup" -Message "Post-setup cache cleanup finished ($removed items cleared)."
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "WARN" -Component "Cleanup" -Message "Partial cache cleanup completed ($removed items cleared)."
+        return $true
+    }
+}
