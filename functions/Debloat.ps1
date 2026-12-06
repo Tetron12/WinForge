@@ -135,3 +135,157 @@ function Invoke-WinForgeOneDriveUninstall {
         return $false
     }
 }
+
+function Test-WinForgeEdgePresent {
+    <# Checks whether Microsoft Edge browser binaries or Edge Stable AppX package are installed. #>
+    try {
+        foreach ($base in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) {
+            if (-not $base) { continue }
+            $appDir = Join-Path $base "Microsoft\Edge\Application"
+            if ((Test-Path -LiteralPath $appDir) -and (Test-Path -LiteralPath (Join-Path $appDir "msedge.exe"))) {
+                return $true
+            }
+        }
+        if (Initialize-WinForgeAppxModule) {
+            if (Get-AppxPackage -Name "Microsoft.MicrosoftEdge.Stable" -ErrorAction SilentlyContinue) { return $true }
+        }
+    } catch { }
+    return $false
+}
+
+function Invoke-WinForgeEdgeUninstall {
+    <# Removes Microsoft Edge via native setup.exe --force-uninstall (he3als/EdgeRemover pattern) while keeping WebView2 intact. #>
+    if (-not (Test-WinForgeAdmin)) {
+        Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Administrator rights required to uninstall Microsoft Edge cleanly."
+        return $false
+    }
+
+    try {
+        Write-WinForgeLog -Component "Debloat" -Message "Stopping Microsoft Edge processes (preserving WebView2) and unlocking uninstaller..."
+        foreach ($procName in @("msedge", "MicrosoftEdgeUpdate")) {
+            Get-Process -Name $procName -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        }
+
+        Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdateDev" -Name "AllowUninstall" -Value 1 -Type "DWord"
+
+        $setupExe = $null
+        foreach ($base in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) {
+            if (-not $base) { continue }
+            $edgeAppRoot = Join-Path $base "Microsoft\Edge\Application"
+            if (Test-Path -LiteralPath $edgeAppRoot) {
+                $found = Get-ChildItem -LiteralPath $edgeAppRoot -Filter "setup.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+                if ($found) { $setupExe = $found.FullName; break }
+            }
+        }
+
+        if ($setupExe -and (Test-Path -LiteralPath $setupExe)) {
+            Start-Process -FilePath $setupExe -ArgumentList "--uninstall --system-level --verbose-logging --force-uninstall" -Wait -NoNewWindow
+        }
+
+        if (Initialize-WinForgeAppxModule) {
+            Get-AppxPackage -Name "Microsoft.MicrosoftEdge.Stable" -AllUsers -ErrorAction SilentlyContinue | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue
+        }
+
+        # Block automatic re-push via EdgeUpdate policy and remove desktop shortcuts
+        Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Microsoft\EdgeUpdate" -Name "DoNotUpdateToEdgeWithChromium" -Value 1 -Type "DWord"
+        foreach ($lnk in @((Join-Path $env:PUBLIC "Desktop\Microsoft Edge.lnk"), (Join-Path ([Environment]::GetFolderPath("Desktop")) "Microsoft Edge.lnk"))) {
+            if ($lnk -and (Test-Path -LiteralPath $lnk)) { Remove-Item -LiteralPath $lnk -Force -ErrorAction SilentlyContinue }
+        }
+
+        Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Microsoft Edge uninstalled (WebView2 runtime preserved)."
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "Microsoft Edge removal failed: $($_.Exception.Message)"
+        return $false
+    }
+}
+
+function Test-WinForgeDefenderActive {
+    <# Checks whether Windows Defender Antivirus real-time protection or WinDefend service is currently active. #>
+    try {
+        $pol = Get-ItemProperty "HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender" -ErrorAction SilentlyContinue
+        if ($pol -and $pol.DisableAntiSpyware -eq 1) {
+            $rtPol = Get-ItemProperty "HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection" -ErrorAction SilentlyContinue
+            if ($rtPol -and $rtPol.DisableRealtimeMonitoring -eq 1) { return $false }
+        }
+        if (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue) {
+            $st = Get-MpComputerStatus -ErrorAction SilentlyContinue
+            if ($st) { return [bool]$st.RealTimeProtectionEnabled }
+        }
+        $svc = Get-Service -Name "WinDefend" -ErrorAction SilentlyContinue
+        return ($svc -and $svc.Status -eq "Running")
+    } catch { }
+    return $true
+}
+
+function Invoke-WinForgeDisableDefender {
+    <# Disables Windows Defender protection & SmartScreen using documented PowerShell and Group Policy settings. #>
+    if (-not (Test-WinForgeAdmin)) {
+        Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Administrator rights required to configure Windows Defender policies."
+        return $false
+    }
+
+    try {
+        if (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue) {
+            $st = Get-MpComputerStatus -ErrorAction SilentlyContinue
+            if ($st -and $st.IsTamperProtected) {
+                Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Windows Security Tamper Protection is ON. Turn off Tamper Protection in Windows Security settings first if real-time protection stays active."
+            }
+        }
+
+        if (Get-Command Set-MpPreference -ErrorAction SilentlyContinue) {
+            try {
+                Set-MpPreference -DisableRealtimeMonitoring $true -DisableBehaviorMonitoring $true -DisableBlockAtFirstSeen $true -DisableIOAVProtection $true -DisableScriptScanning $true -DisableArchiveScanning $true -ErrorAction Stop
+            } catch {
+                Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Set-MpPreference was partially blocked (Tamper Protection may be active): $($_.Exception.Message)"
+            }
+        }
+
+        Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender" -Name "DisableAntiSpyware" -Value 1 -Type "DWord"
+        $rtKey = "HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection"
+        foreach ($name in @("DisableRealtimeMonitoring", "DisableBehaviorMonitoring", "DisableOnAccessProtection", "DisableScanOnDownload")) {
+            Set-WinForgeRegistryValue -Path $rtKey -Name $name -Value 1 -Type "DWord"
+        }
+        Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender Security Center\Notifications" -Name "DisableNotifications" -Value 1 -Type "DWord"
+        Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\System" -Name "EnableSmartScreen" -Value 0 -Type "DWord"
+
+        Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Windows Defender policies & SmartScreen disable configuration applied."
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "Windows Defender configuration failed: $($_.Exception.Message)"
+        return $false
+    }
+}
+
+function Test-WinForgeXboxPresent {
+    <# Checks whether any Xbox gaming Appx packages are installed. #>
+    param([System.Collections.Generic.HashSet[string]]$InstalledSet = $null)
+    $targets = @("Microsoft.GamingApp", "Microsoft.XboxApp", "Microsoft.XboxGameOverlay", "Microsoft.XboxGamingOverlay", "Microsoft.XboxIdentityProvider", "Microsoft.XboxSpeechToTextOverlay", "Microsoft.Xbox.TCUI")
+    if ($InstalledSet) {
+        foreach ($t in $targets) { if ($InstalledSet.Contains($t)) { return $true } }
+        return $false
+    }
+    try {
+        if (Initialize-WinForgeAppxModule) {
+            foreach ($t in $targets) {
+                if (Get-AppxPackage -Name $t -ErrorAction SilentlyContinue) { return $true }
+            }
+        }
+    } catch { }
+    return $false
+}
+
+function Invoke-WinForgeXboxUninstall {
+    <# Removes Xbox gaming Appx packages and disables Xbox Game Bar / GameDVR. #>
+    $targets = @("Microsoft.GamingApp", "Microsoft.XboxApp", "Microsoft.XboxGameOverlay", "Microsoft.XboxGamingOverlay", "Microsoft.XboxIdentityProvider", "Microsoft.XboxSpeechToTextOverlay", "Microsoft.Xbox.TCUI")
+    $removed = [int](Remove-WinForgeAppxPackages -PackageIds $targets)
+    try {
+        Set-WinForgeRegistryValue -Path "HKCU:\System\GameConfigStore" -Name "GameDVR_Enabled" -Value 0 -Type "DWord"
+        Set-WinForgeRegistryValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR" -Name "AppCaptureEnabled" -Value 0 -Type "DWord"
+        if (Test-WinForgeAdmin) {
+            Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR" -Name "AllowGameDVR" -Value 0 -Type "DWord"
+        }
+    } catch { }
+    Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Xbox apps and Game Bar cleanup finished ($removed package instances removed)."
+    return $true
+}

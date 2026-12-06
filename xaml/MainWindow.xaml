@@ -55,16 +55,20 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
-                        <StackPanel Orientation="Horizontal" Background="Transparent">
-                            <Border x:Name="box" Width="17" Height="17" CornerRadius="4"
+                        <Grid Background="Transparent">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border x:Name="box" Grid.Column="0" Width="17" Height="17" CornerRadius="4"
                                     Background="#18181B" BorderBrush="#4C4C58" BorderThickness="1.2"
                                     VerticalAlignment="Center">
                                 <Path x:Name="chk" Data="M 3.5,8.5 L 6.8,11.8 L 13,4.8"
                                       Stroke="#FFFFFF" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                       Visibility="Collapsed"/>
                             </Border>
-                            <ContentPresenter Margin="6,0,0,0" VerticalAlignment="Center"/>
-                        </StackPanel>
+                            <ContentPresenter Grid.Column="1" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="box" Property="Background" Value="#2B7CE9"/>
@@ -755,21 +759,62 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
                         <DockPanel Grid.Row="0" Margin="0,0,0,8">
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Border x:Name="BadgeOneDriveState" Background="#26262C" CornerRadius="4" Padding="7,2" Margin="0,0,8,0" VerticalAlignment="Center">
-                                    <TextBlock x:Name="TxtOneDriveState" Text="-" FontSize="11" FontWeight="Medium" Foreground="#A1A1AA"/>
-                                </Border>
-                                <CheckBox x:Name="ChkQueueOneDrive" Tag="loc:ChkQueueOneDrive" Content="Remove &amp; disable Microsoft OneDrive" VerticalAlignment="Center" Margin="0,0,14,0"/>
-                                <TextBlock x:Name="TxtDebloatSelectionCount" Text="0 selected" VerticalAlignment="Center" Foreground="#FBBF24" FontWeight="SemiBold" FontSize="12.5"/>
-                            </StackPanel>
+                            <TextBlock x:Name="TxtDebloatSelectionCount" DockPanel.Dock="Right" Text="0 selected" VerticalAlignment="Center" Foreground="#FBBF24" FontWeight="SemiBold" FontSize="12.5"/>
                             <TextBlock Tag="loc:LblStep3Title" Text="Step 3: Pre-Installed App &amp; AI Cleanup" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                         </DockPanel>
 
-                        <Grid Grid.Row="1" Margin="0,0,0,10">
+                        <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,10">
+                            <Border Background="#18181E" BorderBrush="#2A2A34" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,8,0">
+                                <DockPanel LastChildFill="True">
+                                    <Border x:Name="BadgeOneDriveState" DockPanel.Dock="Right" Background="#26262C" CornerRadius="4" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtOneDriveState" Text="-" FontSize="10.5" FontWeight="Medium" Foreground="#A1A1AA"/>
+                                    </Border>
+                                    <CheckBox x:Name="ChkQueueOneDrive" IsChecked="False" VerticalAlignment="Center">
+                                        <TextBlock Tag="loc:ChkQueueOneDrive" Text="Remove &amp; disable OneDrive" TextWrapping="Wrap" Foreground="#E4E4E7" FontSize="12" FontWeight="Medium"/>
+                                    </CheckBox>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Background="#18181E" BorderBrush="#2A2A34" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,8,0">
+                                <DockPanel LastChildFill="True">
+                                    <Border x:Name="BadgeEdgeState" DockPanel.Dock="Right" Background="#26262C" CornerRadius="4" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtEdgeState" Text="-" FontSize="10.5" FontWeight="Medium" Foreground="#A1A1AA"/>
+                                    </Border>
+                                    <CheckBox x:Name="ChkQueueRemoveEdge" IsChecked="False" VerticalAlignment="Center">
+                                        <TextBlock Tag="loc:ChkQueueRemoveEdge" Text="Uninstall Microsoft Edge" TextWrapping="Wrap" Foreground="#E4E4E7" FontSize="12" FontWeight="Medium"/>
+                                    </CheckBox>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Background="#18181E" BorderBrush="#2A2A34" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,8,0">
+                                <DockPanel LastChildFill="True">
+                                    <Border x:Name="BadgeDefenderState" DockPanel.Dock="Right" Background="#26262C" CornerRadius="4" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtDefenderState" Text="-" FontSize="10.5" FontWeight="Medium" Foreground="#A1A1AA"/>
+                                    </Border>
+                                    <CheckBox x:Name="ChkQueueDisableDefender" IsChecked="False" VerticalAlignment="Center">
+                                        <TextBlock Tag="loc:ChkQueueDisableDefender" Text="Disable Windows Defender" TextWrapping="Wrap" Foreground="#E4E4E7" FontSize="12" FontWeight="Medium"/>
+                                    </CheckBox>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Background="#18181E" BorderBrush="#2A2A34" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0">
+                                <DockPanel LastChildFill="True">
+                                    <Border x:Name="BadgeXboxState" DockPanel.Dock="Right" Background="#26262C" CornerRadius="4" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtXboxState" Text="-" FontSize="10.5" FontWeight="Medium" Foreground="#A1A1AA"/>
+                                    </Border>
+                                    <CheckBox x:Name="ChkQueueRemoveXbox" IsChecked="False" VerticalAlignment="Center">
+                                        <TextBlock Tag="loc:ChkQueueRemoveXbox" Text="Remove Xbox &amp; Game Bar" TextWrapping="Wrap" Foreground="#E4E4E7" FontSize="12" FontWeight="Medium"/>
+                                    </CheckBox>
+                                </DockPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <Grid Grid.Row="2" Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
@@ -797,7 +842,7 @@
                             </StackPanel>
                         </Grid>
 
-                        <Border Grid.Row="2" Background="#1A1A1E" BorderBrush="#2C2C33" BorderThickness="1,1,1,0" CornerRadius="6,6,0,0" Padding="12,7">
+                        <Border Grid.Row="3" Background="#1A1A1E" BorderBrush="#2C2C33" BorderThickness="1,1,1,0" CornerRadius="6,6,0,0" Padding="12,7">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="27"/>
@@ -815,7 +860,7 @@
                             </Grid>
                         </Border>
 
-                        <ListBox x:Name="LstDebloat" Grid.Row="3" Style="{StaticResource DarkListBox}">
+                        <ListBox x:Name="LstDebloat" Grid.Row="4" Style="{StaticResource DarkListBox}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <Grid>
@@ -842,7 +887,7 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <StackPanel x:Name="EmptyDebloatPanel" Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                        <StackPanel x:Name="EmptyDebloatPanel" Grid.Row="4" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
                             <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="#52525B" HorizontalAlignment="Center" Margin="0,0,0,8"/>
                             <TextBlock Tag="loc:LblNoSearchResults" Text="No matching items found." FontSize="13.5" FontWeight="SemiBold" Foreground="#A1A1AA" HorizontalAlignment="Center" Margin="0,0,0,10"/>
                             <Button x:Name="BtnDebloatResetFilters" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetFilters" Content="Reset Filters" HorizontalAlignment="Center"/>

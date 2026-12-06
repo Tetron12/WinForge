@@ -163,7 +163,12 @@
     "MsgConfirmReboot": "Restart Windows now to finish applying changes?",
     "MsgConfirmRevertTweaks": "Revert {0} selected system tweak(s) back to Windows defaults?",
     "DnsTestingBadge": "Testing DNS ({0}/{1})...",
-    "DnsBestBadge": "Recommended: {0} ({1} ms)"
+    "DnsBestBadge": "Recommended: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Remove Microsoft Edge (keeps WebView2)",
+    "ChkQueueDisableDefender": "Disable Windows Defender & SmartScreen",
+    "ChkQueueRemoveXbox": "Remove all Xbox apps & Game Bar",
+    "StatusActive": "Active",
+    "StatusDisabled": "Disabled"
   },
   "tr-TR": {
     "_meta": {
@@ -329,7 +334,12 @@
     "MsgConfirmReboot": "Değişikliklerin tamamlanması için Windows şimdi yeniden başlatılsın mı?",
     "MsgConfirmRevertTweaks": "Seçili {0} sistem ayarı Windows varsayılanlarına döndürülsün mü?",
     "DnsTestingBadge": "DNS Ölçülüyor ({0}/{1})...",
-    "DnsBestBadge": "Önerilen: {0} ({1} ms)"
+    "DnsBestBadge": "Önerilen: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge'i Kaldır (WebView2 korunur)",
+    "ChkQueueDisableDefender": "Windows Defender ve SmartScreen'i Kapat",
+    "ChkQueueRemoveXbox": "Tüm Xbox uygulamalarını ve Game Bar'ı kaldır",
+    "StatusActive": "Aktif",
+    "StatusDisabled": "Kapalı"
   },
   "de-DE": {
     "_meta": {
@@ -495,7 +505,12 @@
     "MsgConfirmReboot": "Windows jetzt neu starten, um die Änderungen abzuschließen?",
     "MsgConfirmRevertTweaks": "{0} ausgewählte Systemeinstellung(en) auf Standard zurücksetzen?",
     "DnsTestingBadge": "DNS-Test ({0}/{1})...",
-    "DnsBestBadge": "Empfohlen: {0} ({1} ms)"
+    "DnsBestBadge": "Empfohlen: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge entfernen (WebView2 bleibt)",
+    "ChkQueueDisableDefender": "Windows Defender & SmartScreen deaktivieren",
+    "ChkQueueRemoveXbox": "Alle Xbox-Apps & Game Bar entfernen",
+    "StatusActive": "Aktiv",
+    "StatusDisabled": "Deaktiviert"
   },
   "fr-FR": {
     "_meta": {
@@ -661,7 +676,12 @@
     "MsgConfirmReboot": "Redémarrer Windows maintenant pour finaliser les modifications ?",
     "MsgConfirmRevertTweaks": "Rétablir {0} paramètre(s) système par défaut ?",
     "DnsTestingBadge": "Test DNS ({0}/{1})...",
-    "DnsBestBadge": "Recommandé : {0} ({1} ms)"
+    "DnsBestBadge": "Recommandé : {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Supprimer Microsoft Edge (conserve WebView2)",
+    "ChkQueueDisableDefender": "Désactiver Windows Defender et SmartScreen",
+    "ChkQueueRemoveXbox": "Supprimer toutes les apps Xbox et Game Bar",
+    "StatusActive": "Actif",
+    "StatusDisabled": "Désactivé"
   },
   "es-ES": {
     "_meta": {
@@ -827,7 +847,12 @@
     "MsgConfirmReboot": "¿Reiniciar Windows ahora para completar los cambios?",
     "MsgConfirmRevertTweaks": "¿Revertir {0} ajuste(s) del sistema a los valores predeterminados?",
     "DnsTestingBadge": "Probando DNS ({0}/{1})...",
-    "DnsBestBadge": "Recomendado: {0} ({1} ms)"
+    "DnsBestBadge": "Recomendado: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Eliminar Microsoft Edge (conserva WebView2)",
+    "ChkQueueDisableDefender": "Desactivar Windows Defender y SmartScreen",
+    "ChkQueueRemoveXbox": "Eliminar todas las apps de Xbox y Game Bar",
+    "StatusActive": "Activo",
+    "StatusDisabled": "Desactivado"
   },
   "it-IT": {
     "_meta": {
@@ -993,7 +1018,12 @@
     "MsgConfirmReboot": "Riavviare Windows ora per completare le modifiche?",
     "MsgConfirmRevertTweaks": "Ripristinare {0} impostazione/i di sistema predefinite?",
     "DnsTestingBadge": "Test DNS ({0}/{1})...",
-    "DnsBestBadge": "Consigliato: {0} ({1} ms)"
+    "DnsBestBadge": "Consigliato: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Rimuovi Microsoft Edge (mantiene WebView2)",
+    "ChkQueueDisableDefender": "Disattiva Windows Defender e SmartScreen",
+    "ChkQueueRemoveXbox": "Rimuovi tutte le app Xbox e Game Bar",
+    "StatusActive": "Attivo",
+    "StatusDisabled": "Disattivato"
   },
   "pt-BR": {
     "_meta": {
@@ -1159,7 +1189,12 @@
     "MsgConfirmReboot": "Reiniciar o Windows agora para concluir as alterações?",
     "MsgConfirmRevertTweaks": "Reverter {0} ajuste(s) do sistema para o padrão do Windows?",
     "DnsTestingBadge": "Testando DNS ({0}/{1})...",
-    "DnsBestBadge": "Recomendado: {0} ({1} ms)"
+    "DnsBestBadge": "Recomendado: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Remover Microsoft Edge (mantém WebView2)",
+    "ChkQueueDisableDefender": "Desativar Windows Defender e SmartScreen",
+    "ChkQueueRemoveXbox": "Remover todos os apps Xbox e Game Bar",
+    "StatusActive": "Ativo",
+    "StatusDisabled": "Desativado"
   },
   "pt-PT": {
     "_meta": {
@@ -1325,7 +1360,12 @@
     "MsgConfirmReboot": "Reiniciar o Windows agora para concluir as alterações?",
     "MsgConfirmRevertTweaks": "Reverter {0} definição(ões) do sistema para o padrão?",
     "DnsTestingBadge": "A testar DNS ({0}/{1})...",
-    "DnsBestBadge": "Recomendado: {0} ({1} ms)"
+    "DnsBestBadge": "Recomendado: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Remover Microsoft Edge (mantém WebView2)",
+    "ChkQueueDisableDefender": "Desativar Windows Defender e SmartScreen",
+    "ChkQueueRemoveXbox": "Remover todas as apps Xbox e Game Bar",
+    "StatusActive": "Ativo",
+    "StatusDisabled": "Desativado"
   },
   "ru-RU": {
     "_meta": {
@@ -1491,7 +1531,12 @@
     "MsgConfirmReboot": "Перезагрузить Windows сейчас для завершения изменений?",
     "MsgConfirmRevertTweaks": "Сбросить {0} выбранных настроек системы по умолчанию?",
     "DnsTestingBadge": "Тест DNS ({0}/{1})...",
-    "DnsBestBadge": "Рекомендуем: {0} ({1} мс)"
+    "DnsBestBadge": "Рекомендуем: {0} ({1} мс)",
+    "ChkQueueRemoveEdge": "Удалить Microsoft Edge (сохраняя WebView2)",
+    "ChkQueueDisableDefender": "Отключить Windows Defender и SmartScreen",
+    "ChkQueueRemoveXbox": "Удалить все приложения Xbox и Game Bar",
+    "StatusActive": "Активен",
+    "StatusDisabled": "Отключён"
   },
   "uk-UA": {
     "_meta": {
@@ -1657,7 +1702,12 @@
     "MsgConfirmReboot": "Перезавантажити Windows зараз для завершення змін?",
     "MsgConfirmRevertTweaks": "Скинути {0} вибраних налаштувань до стандартних?",
     "DnsTestingBadge": "Тест DNS ({0}/{1})...",
-    "DnsBestBadge": "Рекомендовано: {0} ({1} мс)"
+    "DnsBestBadge": "Рекомендовано: {0} ({1} мс)",
+    "ChkQueueRemoveEdge": "Видалити Microsoft Edge (зі збереженням WebView2)",
+    "ChkQueueDisableDefender": "Вимкнути Windows Defender і SmartScreen",
+    "ChkQueueRemoveXbox": "Видалити всі програми Xbox і Game Bar",
+    "StatusActive": "Активний",
+    "StatusDisabled": "Вимкнено"
   },
   "pl-PL": {
     "_meta": {
@@ -1823,7 +1873,12 @@
     "MsgConfirmReboot": "Uruchomić ponownie Windows, aby zastosować zmiany?",
     "MsgConfirmRevertTweaks": "Przywrócić {0} wybrane ustawienia systemowe do domyślnych?",
     "DnsTestingBadge": "Test DNS ({0}/{1})...",
-    "DnsBestBadge": "Zalecane: {0} ({1} ms)"
+    "DnsBestBadge": "Zalecane: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Usuń Microsoft Edge (zachowuje WebView2)",
+    "ChkQueueDisableDefender": "Wyłącz Windows Defender i SmartScreen",
+    "ChkQueueRemoveXbox": "Usuń wszystkie aplikacje Xbox i Game Bar",
+    "StatusActive": "Aktywny",
+    "StatusDisabled": "Wyłączony"
   },
   "nl-NL": {
     "_meta": {
@@ -1989,7 +2044,12 @@
     "MsgConfirmReboot": "Windows nu opnieuw opstarten om wijzigingen te voltooien?",
     "MsgConfirmRevertTweaks": "{0} geselecteerde systeeminstelling(en) herstellen?",
     "DnsTestingBadge": "DNS testen ({0}/{1})...",
-    "DnsBestBadge": "Aanbevolen: {0} ({1} ms)"
+    "DnsBestBadge": "Aanbevolen: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge verwijderen (behoudt WebView2)",
+    "ChkQueueDisableDefender": "Windows Defender en SmartScreen uitschakelen",
+    "ChkQueueRemoveXbox": "Alle Xbox-apps en Game Bar verwijderen",
+    "StatusActive": "Actief",
+    "StatusDisabled": "Uitgeschakeld"
   },
   "ja-JP": {
     "_meta": {
@@ -2155,7 +2215,12 @@
     "MsgConfirmReboot": "変更を完了するために今すぐWindowsを再起動しますか？",
     "MsgConfirmRevertTweaks": "選択した {0} 個のシステム設定を既定に戻しますか？",
     "DnsTestingBadge": "DNS計測中 ({0}/{1})...",
-    "DnsBestBadge": "推奨: {0} ({1} ms)"
+    "DnsBestBadge": "推奨: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge を削除 (WebView2 は維持)",
+    "ChkQueueDisableDefender": "Windows Defender と SmartScreen を無効化",
+    "ChkQueueRemoveXbox": "すべての Xbox アプリと Game Bar を削除",
+    "StatusActive": "有効",
+    "StatusDisabled": "無効"
   },
   "ko-KR": {
     "_meta": {
@@ -2321,7 +2386,12 @@
     "MsgConfirmReboot": "변경 사항을 완료하려면 지금 Windows를 다시 시작하시겠습니까?",
     "MsgConfirmRevertTweaks": "선택한 {0}개의 시스템 설정을 기본값으로 되돌리시겠습니까?",
     "DnsTestingBadge": "DNS 측정 중 ({0}/{1})...",
-    "DnsBestBadge": "추천: {0} ({1} ms)"
+    "DnsBestBadge": "추천: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge 제거 (WebView2 유지)",
+    "ChkQueueDisableDefender": "Windows Defender 및 SmartScreen 비활성화",
+    "ChkQueueRemoveXbox": "모든 Xbox 앱 및 Game Bar 제거",
+    "StatusActive": "활성",
+    "StatusDisabled": "비활성"
   },
   "zh-CN": {
     "_meta": {
@@ -2487,7 +2557,12 @@
     "MsgConfirmReboot": "是否立即重启 Windows 以完成更改？",
     "MsgConfirmRevertTweaks": "是否将选定的 {0} 项系统设置恢复为默认值？",
     "DnsTestingBadge": "正在测速 DNS ({0}/{1})...",
-    "DnsBestBadge": "推荐: {0} ({1} ms)"
+    "DnsBestBadge": "推荐: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "移除 Microsoft Edge（保留 WebView2）",
+    "ChkQueueDisableDefender": "禁用 Windows Defender 和 SmartScreen",
+    "ChkQueueRemoveXbox": "移除所有 Xbox 应用和 Game Bar",
+    "StatusActive": "已启用",
+    "StatusDisabled": "已禁用"
   },
   "zh-TW": {
     "_meta": {
@@ -2653,7 +2728,12 @@
     "MsgConfirmReboot": "是否立即重新啟動 Windows 以完成變更？",
     "MsgConfirmRevertTweaks": "是否將選取的 {0} 項系統設定還原為預設值？",
     "DnsTestingBadge": "正在測試 DNS ({0}/{1})...",
-    "DnsBestBadge": "建議: {0} ({1} ms)"
+    "DnsBestBadge": "建議: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "移除 Microsoft Edge（保留 WebView2）",
+    "ChkQueueDisableDefender": "停用 Windows Defender 與 SmartScreen",
+    "ChkQueueRemoveXbox": "移除所有 Xbox 應用程式與 Game Bar",
+    "StatusActive": "啟用中",
+    "StatusDisabled": "已停用"
   },
   "ar-SA": {
     "_meta": {
@@ -2819,7 +2899,12 @@
     "MsgConfirmReboot": "هل تريد إعادة تشغيل Windows الآن لإكمال التغييرات؟",
     "MsgConfirmRevertTweaks": "هل تريد إرجاع {0} من إعدادات النظام إلى الوضع الافتراضي؟",
     "DnsTestingBadge": "جارٍ اختبار DNS ({0}/{1})...",
-    "DnsBestBadge": "الموصى به: {0} ({1} ms)"
+    "DnsBestBadge": "الموصى به: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "إزالة Microsoft Edge (مع إبقاء WebView2)",
+    "ChkQueueDisableDefender": "تعطيل Windows Defender و SmartScreen",
+    "ChkQueueRemoveXbox": "إزالة جميع تطبيقات Xbox وشريط الألعاب",
+    "StatusActive": "نشط",
+    "StatusDisabled": "معطل"
   },
   "hi-IN": {
     "_meta": {
@@ -2985,7 +3070,12 @@
     "MsgConfirmReboot": "बदलाव पूरा करने के लिए अभी Windows पुनः आरंभ करें?",
     "MsgConfirmRevertTweaks": "चयनित {0} सिस्टम सेटिंग्स को डिफ़ॉल्ट पर वापस लाएँ?",
     "DnsTestingBadge": "DNS परीक्षण ({0}/{1})...",
-    "DnsBestBadge": "अनुशंसित: {0} ({1} ms)"
+    "DnsBestBadge": "अनुशंसित: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge हटाएँ (WebView2 सुरक्षित)",
+    "ChkQueueDisableDefender": "Windows Defender और SmartScreen बंद करें",
+    "ChkQueueRemoveXbox": "सभी Xbox ऐप्स और Game Bar हटाएँ",
+    "StatusActive": "सक्रिय",
+    "StatusDisabled": "बंद"
   },
   "id-ID": {
     "_meta": {
@@ -3151,7 +3241,12 @@
     "MsgConfirmReboot": "Mulai ulang Windows sekarang untuk menyelesaikan perubahan?",
     "MsgConfirmRevertTweaks": "Kembalikan {0} pengaturan sistem terpilih ke default?",
     "DnsTestingBadge": "Menguji DNS ({0}/{1})...",
-    "DnsBestBadge": "Disarankan: {0} ({1} ms)"
+    "DnsBestBadge": "Disarankan: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Hapus Microsoft Edge (pertahankan WebView2)",
+    "ChkQueueDisableDefender": "Nonaktifkan Windows Defender & SmartScreen",
+    "ChkQueueRemoveXbox": "Hapus semua aplikasi Xbox & Game Bar",
+    "StatusActive": "Aktif",
+    "StatusDisabled": "Nonaktif"
   },
   "vi-VN": {
     "_meta": {
@@ -3317,7 +3412,12 @@
     "MsgConfirmReboot": "Khởi động lại Windows ngay để hoàn tất thay đổi?",
     "MsgConfirmRevertTweaks": "Hoàn tác {0} tinh chỉnh hệ thống về mặc định?",
     "DnsTestingBadge": "Đang đo DNS ({0}/{1})...",
-    "DnsBestBadge": "Đề xuất: {0} ({1} ms)"
+    "DnsBestBadge": "Đề xuất: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Gỡ Microsoft Edge (giữ WebView2)",
+    "ChkQueueDisableDefender": "Tắt Windows Defender & SmartScreen",
+    "ChkQueueRemoveXbox": "Gỡ toàn bộ ứng dụng Xbox & Game Bar",
+    "StatusActive": "Hoạt động",
+    "StatusDisabled": "Đã tắt"
   },
   "th-TH": {
     "_meta": {
@@ -3483,7 +3583,12 @@
     "MsgConfirmReboot": "รีสตาร์ท Windows ทันทีเพื่อใช้การเปลี่ยนแปลงให้เสร็จสิ้นหรือไม่?",
     "MsgConfirmRevertTweaks": "คืนค่าการตั้งค่าระบบที่เลือก {0} รายการเป็นค่าเริ่มต้นหรือไม่?",
     "DnsTestingBadge": "กำลังทดสอบ DNS ({0}/{1})...",
-    "DnsBestBadge": "แนะนำ: {0} ({1} ms)"
+    "DnsBestBadge": "แนะนำ: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "ลบ Microsoft Edge (คง WebView2 ไว้)",
+    "ChkQueueDisableDefender": "ปิด Windows Defender และ SmartScreen",
+    "ChkQueueRemoveXbox": "ลบแอป Xbox และ Game Bar ทั้งหมด",
+    "StatusActive": "เปิดอยู่",
+    "StatusDisabled": "ปิดแล้ว"
   },
   "sv-SE": {
     "_meta": {
@@ -3649,7 +3754,12 @@
     "MsgConfirmReboot": "Starta om Windows nu för att slutföra ändringarna?",
     "MsgConfirmRevertTweaks": "Återställ {0} valda systemjusteringar till standard?",
     "DnsTestingBadge": "Testar DNS ({0}/{1})...",
-    "DnsBestBadge": "Rekommenderas: {0} ({1} ms)"
+    "DnsBestBadge": "Rekommenderas: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Ta bort Microsoft Edge (behåller WebView2)",
+    "ChkQueueDisableDefender": "Inaktivera Windows Defender & SmartScreen",
+    "ChkQueueRemoveXbox": "Ta bort alla Xbox-appar och Game Bar",
+    "StatusActive": "Aktiv",
+    "StatusDisabled": "Inaktiverad"
   },
   "nb-NO": {
     "_meta": {
@@ -3815,7 +3925,12 @@
     "MsgConfirmReboot": "Starte Windows på nytt nå for å fullføre endringene?",
     "MsgConfirmRevertTweaks": "Tilbakestille {0} valgte systeminnstillinger til standard?",
     "DnsTestingBadge": "Tester DNS ({0}/{1})...",
-    "DnsBestBadge": "Anbefalt: {0} ({1} ms)"
+    "DnsBestBadge": "Anbefalt: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Fjern Microsoft Edge (beholder WebView2)",
+    "ChkQueueDisableDefender": "Deaktiver Windows Defender og SmartScreen",
+    "ChkQueueRemoveXbox": "Fjern alle Xbox-apper og Game Bar",
+    "StatusActive": "Aktiv",
+    "StatusDisabled": "Deaktivert"
   },
   "da-DK": {
     "_meta": {
@@ -3981,7 +4096,12 @@
     "MsgConfirmReboot": "Genstart Windows nu for at færdiggøre ændringerne?",
     "MsgConfirmRevertTweaks": "Nulstil {0} valgte systemindstillinger til standard?",
     "DnsTestingBadge": "Tester DNS ({0}/{1})...",
-    "DnsBestBadge": "Anbefalet: {0} ({1} ms)"
+    "DnsBestBadge": "Anbefalet: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Fjern Microsoft Edge (beholder WebView2)",
+    "ChkQueueDisableDefender": "Deaktiver Windows Defender og SmartScreen",
+    "ChkQueueRemoveXbox": "Fjern alle Xbox-apps og Game Bar",
+    "StatusActive": "Aktiv",
+    "StatusDisabled": "Deaktiveret"
   },
   "fi-FI": {
     "_meta": {
@@ -4147,7 +4267,12 @@
     "MsgConfirmReboot": "Käynnistetäänkö Windows uudelleen muutosten viimeistelemiseksi?",
     "MsgConfirmRevertTweaks": "Palautetaanko {0} valittua järjestelmäasetusta oletusarvoihin?",
     "DnsTestingBadge": "Testataan DNS ({0}/{1})...",
-    "DnsBestBadge": "Suositeltu: {0} ({1} ms)"
+    "DnsBestBadge": "Suositeltu: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Poista Microsoft Edge (säilyttää WebView2)",
+    "ChkQueueDisableDefender": "Poista Windows Defender ja SmartScreen käytöstä",
+    "ChkQueueRemoveXbox": "Poista kaikki Xbox-sovellukset ja Game Bar",
+    "StatusActive": "Käytössä",
+    "StatusDisabled": "Pois käytöstä"
   },
   "cs-CZ": {
     "_meta": {
@@ -4313,7 +4438,12 @@
     "MsgConfirmReboot": "Restartovat Windows nyní pro dokončení změn?",
     "MsgConfirmRevertTweaks": "Vrátit {0} vybraných nastavení systému na výchozí?",
     "DnsTestingBadge": "Testování DNS ({0}/{1})...",
-    "DnsBestBadge": "Doporučeno: {0} ({1} ms)"
+    "DnsBestBadge": "Doporučeno: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Odebrat Microsoft Edge (ponechá WebView2)",
+    "ChkQueueDisableDefender": "Zakázat Windows Defender a SmartScreen",
+    "ChkQueueRemoveXbox": "Odebrat všechny aplikace Xbox a Game Bar",
+    "StatusActive": "Aktivní",
+    "StatusDisabled": "Zakázáno"
   },
   "sk-SK": {
     "_meta": {
@@ -4479,7 +4609,12 @@
     "MsgConfirmReboot": "Reštartovať Windows teraz na dokončenie zmien?",
     "MsgConfirmRevertTweaks": "Vrátiť {0} vybraných nastavení systému na predvolené?",
     "DnsTestingBadge": "Testovanie DNS ({0}/{1})...",
-    "DnsBestBadge": "Odporúčané: {0} ({1} ms)"
+    "DnsBestBadge": "Odporúčané: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Odstrániť Microsoft Edge (zachová WebView2)",
+    "ChkQueueDisableDefender": "Zakázať Windows Defender a SmartScreen",
+    "ChkQueueRemoveXbox": "Odstrániť všetky aplikácie Xbox a Game Bar",
+    "StatusActive": "Aktívny",
+    "StatusDisabled": "Zakázané"
   },
   "hu-HU": {
     "_meta": {
@@ -4645,7 +4780,12 @@
     "MsgConfirmReboot": "Újraindítja a Windowst a módosítások befejezéséhez?",
     "MsgConfirmRevertTweaks": "Visszaállítja a kijelölt {0} rendszerbeállítást alapértelmezettre?",
     "DnsTestingBadge": "DNS teszt ({0}/{1})...",
-    "DnsBestBadge": "Ajánlott: {0} ({1} ms)"
+    "DnsBestBadge": "Ajánlott: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge eltávolítása (WebView2 marad)",
+    "ChkQueueDisableDefender": "Windows Defender és SmartScreen kikapcsolása",
+    "ChkQueueRemoveXbox": "Összes Xbox alkalmazás és Game Bar törlése",
+    "StatusActive": "Aktív",
+    "StatusDisabled": "Kikapcsolva"
   },
   "ro-RO": {
     "_meta": {
@@ -4811,7 +4951,12 @@
     "MsgConfirmReboot": "Reporniți Windows acum pentru a finaliza modificările?",
     "MsgConfirmRevertTweaks": "Reveniți la valorile implicite pentru {0} setări?",
     "DnsTestingBadge": "Testare DNS ({0}/{1})...",
-    "DnsBestBadge": "Recomandat: {0} ({1} ms)"
+    "DnsBestBadge": "Recomandat: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Elimină Microsoft Edge (păstrează WebView2)",
+    "ChkQueueDisableDefender": "Dezactivează Windows Defender și SmartScreen",
+    "ChkQueueRemoveXbox": "Elimină toate aplicațiile Xbox și Game Bar",
+    "StatusActive": "Activ",
+    "StatusDisabled": "Dezactivat"
   },
   "bg-BG": {
     "_meta": {
@@ -4977,7 +5122,12 @@
     "MsgConfirmReboot": "Рестартиране на Windows сега за завършване на промените?",
     "MsgConfirmRevertTweaks": "Връщане на {0} избрани системни настройки по подразбиране?",
     "DnsTestingBadge": "Тест на DNS ({0}/{1})...",
-    "DnsBestBadge": "Препоръчано: {0} ({1} ms)"
+    "DnsBestBadge": "Препоръчано: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Премахни Microsoft Edge (запазва WebView2)",
+    "ChkQueueDisableDefender": "Изключи Windows Defender и SmartScreen",
+    "ChkQueueRemoveXbox": "Премахни всички Xbox приложения и Game Bar",
+    "StatusActive": "Активен",
+    "StatusDisabled": "Изключен"
   },
   "el-GR": {
     "_meta": {
@@ -5143,7 +5293,12 @@
     "MsgConfirmReboot": "Επανεκκίνηση των Windows τώρα για ολοκλήρωση των αλλαγών;",
     "MsgConfirmRevertTweaks": "Επαναφορά {0} επιλεγμένων ρυθμίσεων συστήματος στα προεπιλεγμένα;",
     "DnsTestingBadge": "Έλεγχος DNS ({0}/{1})...",
-    "DnsBestBadge": "Προτεινόμενο: {0} ({1} ms)"
+    "DnsBestBadge": "Προτεινόμενο: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Αφαίρεση Microsoft Edge (διατηρεί WebView2)",
+    "ChkQueueDisableDefender": "Απενεργοποίηση Windows Defender & SmartScreen",
+    "ChkQueueRemoveXbox": "Αφαίρεση όλων των εφαρμογών Xbox & Game Bar",
+    "StatusActive": "Ενεργό",
+    "StatusDisabled": "Ανενεργό"
   },
   "he-IL": {
     "_meta": {
@@ -5309,7 +5464,12 @@
     "MsgConfirmReboot": "להפעיל מחדש את Windows כעת להשלמת השינויים?",
     "MsgConfirmRevertTweaks": "להחזיר {0} הגדרות מערכת נבחרות לברירת המחדל?",
     "DnsTestingBadge": "בודק DNS ({0}/{1})...",
-    "DnsBestBadge": "מומלץ: {0} ({1} ms)"
+    "DnsBestBadge": "מומלץ: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "הסר את Microsoft Edge (שומר על WebView2)",
+    "ChkQueueDisableDefender": "השבת את Windows Defender ו-SmartScreen",
+    "ChkQueueRemoveXbox": "הסר את כל אפליקציות Xbox ו-Game Bar",
+    "StatusActive": "פעיל",
+    "StatusDisabled": "מושבת"
   },
   "fa-IR": {
     "_meta": {
@@ -5475,7 +5635,12 @@
     "MsgConfirmReboot": "ویندوز برای تکمیل تغییرات اکنون راه‌اندازی مجدد شود؟",
     "MsgConfirmRevertTweaks": "{0} تنظیم انتخاب‌شده سیستم به پیش‌فرض برگردانده شود؟",
     "DnsTestingBadge": "آزمایش DNS ({0}/{1})...",
-    "DnsBestBadge": "پیشنهادی: {0} ({1} ms)"
+    "DnsBestBadge": "پیشنهادی: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "حذف Microsoft Edge (با حفظ WebView2)",
+    "ChkQueueDisableDefender": "غیرفعال‌سازی Windows Defender و SmartScreen",
+    "ChkQueueRemoveXbox": "حذف همه برنامه‌های Xbox و Game Bar",
+    "StatusActive": "فعال",
+    "StatusDisabled": "غیرفعال"
   },
   "ms-MY": {
     "_meta": {
@@ -5641,7 +5806,12 @@
     "MsgConfirmReboot": "Mulakan semula Windows sekarang untuk melengkapkan perubahan?",
     "MsgConfirmRevertTweaks": "Pulihkan {0} tetapan sistem dipilih kepada asal?",
     "DnsTestingBadge": "Menguji DNS ({0}/{1})...",
-    "DnsBestBadge": "Disyorkan: {0} ({1} ms)"
+    "DnsBestBadge": "Disyorkan: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Alih keluar Microsoft Edge (kekal WebView2)",
+    "ChkQueueDisableDefender": "Lumpuhkan Windows Defender & SmartScreen",
+    "ChkQueueRemoveXbox": "Buang semua aplikasi Xbox & Game Bar",
+    "StatusActive": "Aktif",
+    "StatusDisabled": "Dilumpuhkan"
   },
   "tl-PH": {
     "_meta": {
@@ -5807,7 +5977,12 @@
     "MsgConfirmReboot": "I-restart ang Windows ngayon upang makumpleto ang mga pagbabago?",
     "MsgConfirmRevertTweaks": "Ibalik ang {0} napiling tweak ng system sa default?",
     "DnsTestingBadge": "Sinusubukan ang DNS ({0}/{1})...",
-    "DnsBestBadge": "Inirerekomenda: {0} ({1} ms)"
+    "DnsBestBadge": "Inirerekomenda: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Alisin ang Microsoft Edge (panatilihin WebView2)",
+    "ChkQueueDisableDefender": "I-disable ang Windows Defender at SmartScreen",
+    "ChkQueueRemoveXbox": "Alisin lahat ng Xbox apps at Game Bar",
+    "StatusActive": "Aktibo",
+    "StatusDisabled": "Naka-disable"
   },
   "bn-BD": {
     "_meta": {
@@ -5973,7 +6148,12 @@
     "MsgConfirmReboot": "পরিবর্তন সম্পন্ন করতে এখনই Windows রিস্টার্ট করবেন?",
     "MsgConfirmRevertTweaks": "নির্বাচিত {0}টি সিস্টেম সেটিংস ডিফল্টে ফিরিয়ে নেবেন?",
     "DnsTestingBadge": "DNS পরীক্ষা ({0}/{1})...",
-    "DnsBestBadge": "প্রস্তাবিত: {0} ({1} ms)"
+    "DnsBestBadge": "প্রস্তাবিত: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge সরান (WebView2 থাকবে)",
+    "ChkQueueDisableDefender": "Windows Defender ও SmartScreen বন্ধ করুন",
+    "ChkQueueRemoveXbox": "সব Xbox অ্যাপ ও Game Bar সরান",
+    "StatusActive": "সক্রিয়",
+    "StatusDisabled": "বন্ধ"
   },
   "ur-PK": {
     "_meta": {
@@ -6139,7 +6319,12 @@
     "MsgConfirmReboot": "تبدیلیاں مکمل کرنے کے لیے ابھی Windows دوبارہ شروع کریں؟",
     "MsgConfirmRevertTweaks": "منتخب {0} سسٹم ترتیبات کو ڈیفالٹ پر واپس لائیں؟",
     "DnsTestingBadge": "DNS ٹیسٹ ({0}/{1})...",
-    "DnsBestBadge": "تجویز کردہ: {0} ({1} ms)"
+    "DnsBestBadge": "تجویز کردہ: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge ہٹائیں (WebView2 برقرار)",
+    "ChkQueueDisableDefender": "Windows Defender اور SmartScreen بند کریں",
+    "ChkQueueRemoveXbox": "تمام Xbox ایپس اور Game Bar ہٹائیں",
+    "StatusActive": "فعال",
+    "StatusDisabled": "غیر فعال"
   },
   "az-Latn-AZ": {
     "_meta": {
@@ -6305,7 +6490,12 @@
     "MsgConfirmReboot": "Dəyişiklikləri tamamlamaq üçün Windows indi yenidən başlasın?",
     "MsgConfirmRevertTweaks": "Seçilmiş {0} sistem ayarı ilkin vəziyyətə qaytarılsın?",
     "DnsTestingBadge": "DNS Ölçülür ({0}/{1})...",
-    "DnsBestBadge": "Tövsiyə: {0} ({1} ms)"
+    "DnsBestBadge": "Tövsiyə: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge-i Sil (WebView2 saxlanır)",
+    "ChkQueueDisableDefender": "Windows Defender və SmartScreen-i Bağla",
+    "ChkQueueRemoveXbox": "Bütün Xbox tətbiqlərini və Game Bar-ı sil",
+    "StatusActive": "Aktiv",
+    "StatusDisabled": "Deaktiv"
   },
   "kk-KZ": {
     "_meta": {
@@ -6471,7 +6661,12 @@
     "MsgConfirmReboot": "Өзгерістерді аяқтау үшін Windows-ты қазір қайта қосу керек пе?",
     "MsgConfirmRevertTweaks": "Таңдалған {0} жүйе баптауын бастапқы күйге қайтару керек пе?",
     "DnsTestingBadge": "DNS тексеру ({0}/{1})...",
-    "DnsBestBadge": "Ұсынылатын: {0} ({1} ms)"
+    "DnsBestBadge": "Ұсынылатын: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge жою (WebView2 сақталады)",
+    "ChkQueueDisableDefender": "Windows Defender және SmartScreen өшіру",
+    "ChkQueueRemoveXbox": "Барлық Xbox қолданбалары мен Game Bar жою",
+    "StatusActive": "Белсенді",
+    "StatusDisabled": "Өшірілген"
   },
   "uz-Latn-UZ": {
     "_meta": {
@@ -6637,7 +6832,12 @@
     "MsgConfirmReboot": "Oʻzgarishlarni yakunlash uchun Windows qayta yuklansinmi?",
     "MsgConfirmRevertTweaks": "Tanlangan {0} tizim sozlamasi asl holiga qaytarilsinmi?",
     "DnsTestingBadge": "DNS tekshirilmoqda ({0}/{1})...",
-    "DnsBestBadge": "Tavsiya: {0} ({1} ms)"
+    "DnsBestBadge": "Tavsiya: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge-ni oʻchirish (WebView2 qoladi)",
+    "ChkQueueDisableDefender": "Windows Defender va SmartScreen-ni oʻchirish",
+    "ChkQueueRemoveXbox": "Barcha Xbox ilovalari va Game Bar-ni oʻchirish",
+    "StatusActive": "Faol",
+    "StatusDisabled": "Oʻchirilgan"
   },
   "sr-Latn-RS": {
     "_meta": {
@@ -6803,7 +7003,12 @@
     "MsgConfirmReboot": "Restartovati Windows sada radi primene izmena?",
     "MsgConfirmRevertTweaks": "Vratiti {0} izabranih sistemskih postavki na podrazumevano?",
     "DnsTestingBadge": "Testiranje DNS ({0}/{1})...",
-    "DnsBestBadge": "Preporučeno: {0} ({1} ms)"
+    "DnsBestBadge": "Preporučeno: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Ukloni Microsoft Edge (čuva WebView2)",
+    "ChkQueueDisableDefender": "Onemogući Windows Defender i SmartScreen",
+    "ChkQueueRemoveXbox": "Ukloni sve Xbox aplikacije i Game Bar",
+    "StatusActive": "Aktivan",
+    "StatusDisabled": "Onemogućen"
   },
   "hr-HR": {
     "_meta": {
@@ -6969,7 +7174,12 @@
     "MsgConfirmReboot": "Ponovno pokrenuti Windows sada za dovršetak promjena?",
     "MsgConfirmRevertTweaks": "Vratiti {0} odabranih postavki sustava na zadano?",
     "DnsTestingBadge": "Testiranje DNS-a ({0}/{1})...",
-    "DnsBestBadge": "Preporučeno: {0} ({1} ms)"
+    "DnsBestBadge": "Preporučeno: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Ukloni Microsoft Edge (zadržava WebView2)",
+    "ChkQueueDisableDefender": "Onemogući Windows Defender i SmartScreen",
+    "ChkQueueRemoveXbox": "Ukloni sve Xbox aplikacije i Game Bar",
+    "StatusActive": "Aktivan",
+    "StatusDisabled": "Onemogućen"
   },
   "sl-SI": {
     "_meta": {
@@ -7135,7 +7345,12 @@
     "MsgConfirmReboot": "Želite zdaj znova zagnati Windows za dokončanje sprememb?",
     "MsgConfirmRevertTweaks": "Povrniti {0} izbranih sistemskih nastavitev na privzeto?",
     "DnsTestingBadge": "Preizkus DNS ({0}/{1})...",
-    "DnsBestBadge": "Priporočeno: {0} ({1} ms)"
+    "DnsBestBadge": "Priporočeno: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Odstrani Microsoft Edge (ohrani WebView2)",
+    "ChkQueueDisableDefender": "Onemogoči Windows Defender in SmartScreen",
+    "ChkQueueRemoveXbox": "Odstrani vse aplikacije Xbox in Game Bar",
+    "StatusActive": "Aktiven",
+    "StatusDisabled": "Onemogočen"
   },
   "lt-LT": {
     "_meta": {
@@ -7301,7 +7516,12 @@
     "MsgConfirmReboot": "Paleisti Windows iš naujo dabar, kad užbaigtumėte pakeitimus?",
     "MsgConfirmRevertTweaks": "Atkurti {0} pasirinktų sistemos nustatymų į numatytuosius?",
     "DnsTestingBadge": "DNS testas ({0}/{1})...",
-    "DnsBestBadge": "Rekomenduojama: {0} ({1} ms)"
+    "DnsBestBadge": "Rekomenduojama: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Pašalinti Microsoft Edge (išsaugo WebView2)",
+    "ChkQueueDisableDefender": "Išjungti Windows Defender ir SmartScreen",
+    "ChkQueueRemoveXbox": "Pašalinti visas Xbox programas ir Game Bar",
+    "StatusActive": "Aktyvus",
+    "StatusDisabled": "Išjungta"
   },
   "lv-LV": {
     "_meta": {
@@ -7467,7 +7687,12 @@
     "MsgConfirmReboot": "Restartēt Windows tūlīt, lai pabeigtu izmaiņas?",
     "MsgConfirmRevertTweaks": "Atjaunot {0} atlasītos sistēmas iestatījumus uz noklusējumu?",
     "DnsTestingBadge": "DNS tests ({0}/{1})...",
-    "DnsBestBadge": "Ieteicams: {0} ({1} ms)"
+    "DnsBestBadge": "Ieteicams: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Noņemt Microsoft Edge (saglabā WebView2)",
+    "ChkQueueDisableDefender": "Atspējot Windows Defender un SmartScreen",
+    "ChkQueueRemoveXbox": "Noņemt visas Xbox lietotnes un Game Bar",
+    "StatusActive": "Aktīvs",
+    "StatusDisabled": "Atspējots"
   },
   "et-EE": {
     "_meta": {
@@ -7633,7 +7858,12 @@
     "MsgConfirmReboot": "Taaskäivitada Windows kohe muudatuste lõpuleviimiseks?",
     "MsgConfirmRevertTweaks": "Taastada {0} valitud süsteemisätet vaikeväärtusele?",
     "DnsTestingBadge": "DNS-i test ({0}/{1})...",
-    "DnsBestBadge": "Soovitatav: {0} ({1} ms)"
+    "DnsBestBadge": "Soovitatav: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Eemalda Microsoft Edge (säilitab WebView2)",
+    "ChkQueueDisableDefender": "Keela Windows Defender ja SmartScreen",
+    "ChkQueueRemoveXbox": "Eemalda kõik Xboxi rakendused ja Game Bar",
+    "StatusActive": "Aktiivne",
+    "StatusDisabled": "Keelatud"
   },
   "ca-ES": {
     "_meta": {
@@ -7799,7 +8029,12 @@
     "MsgConfirmReboot": "Voleu reiniciar Windows ara per completar els canvis?",
     "MsgConfirmRevertTweaks": "Revertir {0} ajustaments del sistema als valors per defecte?",
     "DnsTestingBadge": "Provant DNS ({0}/{1})...",
-    "DnsBestBadge": "Recomanat: {0} ({1} ms)"
+    "DnsBestBadge": "Recomanat: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Suprimeix Microsoft Edge (manté WebView2)",
+    "ChkQueueDisableDefender": "Desactiva Windows Defender i SmartScreen",
+    "ChkQueueRemoveXbox": "Suprimeix totes les apps Xbox i Game Bar",
+    "StatusActive": "Actiu",
+    "StatusDisabled": "Desactivat"
   },
   "eu-ES": {
     "_meta": {
@@ -7965,7 +8200,12 @@
     "MsgConfirmReboot": "Windows orain berrabiarazi aldaketak amaitzeko?",
     "MsgConfirmRevertTweaks": "Leheneratu hautatutako {0} sistemaren ezarpenak?",
     "DnsTestingBadge": "DNS probatzen ({0}/{1})...",
-    "DnsBestBadge": "Gomendatua: {0} ({1} ms)"
+    "DnsBestBadge": "Gomendatua: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Kendu Microsoft Edge (WebView2 mantentzen du)",
+    "ChkQueueDisableDefender": "Desgaitu Windows Defender eta SmartScreen",
+    "ChkQueueRemoveXbox": "Kendu Xbox aplikazio eta Game Bar guztiak",
+    "StatusActive": "Aktibo",
+    "StatusDisabled": "Desgaituta"
   },
   "gl-ES": {
     "_meta": {
@@ -8131,7 +8371,12 @@
     "MsgConfirmReboot": "Reiniciar Windows agora para completar os cambios?",
     "MsgConfirmRevertTweaks": "Reverter {0} axustes do sistema aos valores predeterminados?",
     "DnsTestingBadge": "Probando DNS ({0}/{1})...",
-    "DnsBestBadge": "Recomendado: {0} ({1} ms)"
+    "DnsBestBadge": "Recomendado: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Eliminar Microsoft Edge (conserva WebView2)",
+    "ChkQueueDisableDefender": "Desactivar Windows Defender e SmartScreen",
+    "ChkQueueRemoveXbox": "Eliminar todas as apps de Xbox e Game Bar",
+    "StatusActive": "Activo",
+    "StatusDisabled": "Desactivado"
   },
   "af-ZA": {
     "_meta": {
@@ -8297,6 +8542,11 @@
     "MsgConfirmReboot": "Herbegin Windows nou om veranderinge te voltooi?",
     "MsgConfirmRevertTweaks": "Herstel {0} gekose stelselinstellings na verstek?",
     "DnsTestingBadge": "Toets DNS ({0}/{1})...",
-    "DnsBestBadge": "Aanbeveel: {0} ({1} ms)"
+    "DnsBestBadge": "Aanbeveel: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Verwyder Microsoft Edge (behou WebView2)",
+    "ChkQueueDisableDefender": "Deaktiveer Windows Defender en SmartScreen",
+    "ChkQueueRemoveXbox": "Verwyder alle Xbox-toepassings en Game Bar",
+    "StatusActive": "Aktief",
+    "StatusDisabled": "Gedeaktiveer"
   }
 }

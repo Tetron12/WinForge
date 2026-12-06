@@ -434,5 +434,42 @@ $wizSrc2 = Get-Content -LiteralPath (Join-Path $root "functions\UI.Wizard.ps1") 
 $polishOk = $sleepOk -and ($autoSrc -match 'WingetSourceUpdated') -and ($coreSrc2 -match 'Remove-Item -LiteralPath \$tmpDir -Recurse') -and ($wizSrc2 -match 'ToolTip\s*=')
 Assert-True ($benchDone -and $polishOk) "5-provider DNS benchmark, sleep lock, Winget source refresh, .msixbundle cleanup, and DNS scoreboard tooltip verified"
 
+# 24. Step 3 Top Cleanup Cards (Edge, Defender, Xbox, OneDrive) - Unchecked Default, Config Roundtrip & DryRun
+$xamlRawTop = Get-Content -LiteralPath (Join-Path $root "xaml\MainWindow.xaml") -Raw
+$topCtrlsOk = $true
+foreach ($cName in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox")) {
+    if ($xamlRawTop -notmatch "x:Name=`"$cName`"\s+IsChecked=`"False`"") { $topCtrlsOk = $false }
+    if ($sync.Controls -and $sync.Controls[$cName] -and $sync.Controls[$cName].IsChecked) { $topCtrlsOk = $false }
+}
+$debSrc = Get-Content -LiteralPath (Join-Path $root "functions\Debloat.ps1") -Raw
+$probesOk = ((Test-WinForgeEdgePresent) -is [bool]) -and ((Test-WinForgeDefenderActive) -is [bool]) -and ((Test-WinForgeXboxPresent) -is [bool])
+$safetyOk = ($debSrc -match 'WebView2') -and ($debSrc -match 'DoNotUpdateToEdgeWithChromium') -and ($debSrc -match 'IsTamperProtected') -and ($debSrc -match 'Microsoft\.GamingApp')
+if ($sync.Controls -and $sync.Controls["ChkQueueRemoveEdge"]) {
+    $sync.Controls["ChkQueueOneDrive"].IsChecked = $false
+    $sync.Controls["ChkQueueRemoveEdge"].IsChecked = $true
+    $sync.Controls["ChkQueueDisableDefender"].IsChecked = $true
+    $sync.Controls["ChkQueueRemoveXbox"].IsChecked = $true
+}
+$sync.SelectedOneDrive = $false; $sync.SelectedRemoveEdge = $true; $sync.SelectedDisableDefender = $true; $sync.SelectedRemoveXbox = $true
+$topCfgPath = Join-Path (Get-WinForgeTempDir) "top_cleanup_test.json"
+$null = Export-WinForgeConfig -FilePath $topCfgPath
+if ($sync.Controls -and $sync.Controls["ChkQueueRemoveEdge"]) {
+    $sync.Controls["ChkQueueRemoveEdge"].IsChecked = $false
+    $sync.Controls["ChkQueueDisableDefender"].IsChecked = $false
+    $sync.Controls["ChkQueueRemoveXbox"].IsChecked = $false
+}
+$sync.SelectedRemoveEdge = $false; $sync.SelectedDisableDefender = $false; $sync.SelectedRemoveXbox = $false
+$null = Import-WinForgeConfig -FilePath $topCfgPath
+$roundtripOk = $sync.SelectedRemoveEdge -and $sync.SelectedDisableDefender -and $sync.SelectedRemoveXbox -and (-not $sync.SelectedOneDrive)
+if ($sync.Controls -and $sync.Controls["ChkQueueRemoveEdge"]) {
+    $roundtripOk = $roundtripOk -and $sync.Controls["ChkQueueRemoveEdge"].IsChecked -and $sync.Controls["ChkQueueDisableDefender"].IsChecked -and $sync.Controls["ChkQueueRemoveXbox"].IsChecked -and (-not $sync.Controls["ChkQueueOneDrive"].IsChecked)
+    foreach ($cName in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox")) { $sync.Controls[$cName].IsChecked = $false }
+}
+$sync.SelectedRemoveEdge = $false; $sync.SelectedDisableDefender = $false; $sync.SelectedRemoveXbox = $false
+$topDryOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Config $topCfgPath -DryRun -NoElevation 2>&1) -join "`n"
+$topDryOk = ($LASTEXITCODE -eq 0) -and ($topDryOut -match 'Edge=True') -and ($topDryOut -match 'Defender=True') -and ($topDryOut -match 'Xbox=True')
+Remove-Item -LiteralPath $topCfgPath -Force -ErrorAction SilentlyContinue
+Assert-True ($topCtrlsOk -and $probesOk -and $safetyOk -and $roundtripOk -and $topDryOk) "Step 3 top cleanup cards (Edge/Defender/Xbox/OneDrive) unchecked by default, safe probes, config roundtrip, and DryRun verified"
+
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

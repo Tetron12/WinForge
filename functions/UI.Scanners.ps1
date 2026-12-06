@@ -92,8 +92,11 @@ function Update-WinForgeSelectionCounter {
 
 function Update-WinForgeDebloatSelectionCount {
     if (-not $sync.DebloatItems) { return }
-    $odExtra = if ($sync.Controls["ChkQueueOneDrive"] -and $sync.Controls["ChkQueueOneDrive"].IsChecked) { 1 } else { 0 }
-    $count = @($sync.DebloatItems | Where-Object { $_.IsSelected }).Count + $odExtra
+    $topExtra = 0
+    foreach ($ctrlName in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox")) {
+        if ($sync.Controls[$ctrlName] -and $sync.Controls[$ctrlName].IsChecked) { $topExtra++ }
+    }
+    $count = @($sync.DebloatItems | Where-Object { $_.IsSelected }).Count + $topExtra
     Update-WinForgeSelectionCounter -ControlName "TxtDebloatSelectionCount" -Count $count
 }
 
@@ -103,15 +106,29 @@ function Update-WinForgeTweakSelectionCount {
     Update-WinForgeSelectionCounter -ControlName "TxtTweakSelectionCount" -Count $count
 }
 
-function Sync-WinForgeOneDriveBadge {
-    if (-not ($sync.Controls["BadgeOneDriveState"] -and $sync.Controls["TxtOneDriveState"])) { return }
-    $hasOd = [bool]$sync.OneDrivePresent
-    $key = if ($hasOd) { "StatusInstalled" } else { "StatusAbsent" }
-    $pal = if ($hasOd) { Get-WinForgeStatusPalette "info" } else { Get-WinForgeStatusPalette "neutral" }
+function Sync-WinForgeCleanupBadge {
+    param(
+        [string]$BadgeName,
+        [string]$TextName,
+        [bool]$IsActive,
+        [string]$ActiveKey = "StatusInstalled",
+        [string]$InactiveKey = "StatusAbsent",
+        [string]$ActiveTone = "info"
+    )
+    if (-not ($sync.Controls[$BadgeName] -and $sync.Controls[$TextName])) { return }
+    $key = if ($IsActive) { $ActiveKey } else { $InactiveKey }
+    $pal = if ($IsActive) { Get-WinForgeStatusPalette $ActiveTone } else { Get-WinForgeStatusPalette "neutral" }
     $bc = [System.Windows.Media.BrushConverter]::new()
-    $sync.Controls["BadgeOneDriveState"].Background = $bc.ConvertFromString($pal.Bg)
-    $sync.Controls["TxtOneDriveState"].Foreground = $bc.ConvertFromString($pal.Fg)
-    $sync.Controls["TxtOneDriveState"].Text = Get-WinForgeText -Key $key
+    $sync.Controls[$BadgeName].Background = $bc.ConvertFromString($pal.Bg)
+    $sync.Controls[$TextName].Foreground = $bc.ConvertFromString($pal.Fg)
+    $sync.Controls[$TextName].Text = Get-WinForgeText -Key $key
+}
+
+function Sync-WinForgeTopCleanupBadges {
+    Sync-WinForgeCleanupBadge -BadgeName "BadgeOneDriveState" -TextName "TxtOneDriveState" -IsActive ([bool]$sync.OneDrivePresent)
+    Sync-WinForgeCleanupBadge -BadgeName "BadgeEdgeState"     -TextName "TxtEdgeState"     -IsActive ([bool]$sync.EdgePresent)
+    Sync-WinForgeCleanupBadge -BadgeName "BadgeDefenderState" -TextName "TxtDefenderState" -IsActive ([bool]$sync.DefenderActive) -ActiveKey "StatusActive" -InactiveKey "StatusDisabled" -ActiveTone "warn"
+    Sync-WinForgeCleanupBadge -BadgeName "BadgeXboxState"     -TextName "TxtXboxState"     -IsActive ([bool]$sync.XboxPresent)
 }
 
 function Update-WinForgeDebloatView {

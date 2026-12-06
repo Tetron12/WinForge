@@ -45,6 +45,9 @@ function Invoke-WinForgeHeadlessPlan {
         [string[]]$DebloatIds = @(),
         [bool]$DebloatSafe = $false,
         [bool]$OneDrive = $false,
+        [bool]$RemoveEdge = $false,
+        [bool]$DisableDefender = $false,
+        [bool]$RemoveXbox = $false,
         [string]$Dns = "__KEEP__",
         [switch]$DryRun,
         [switch]$Revert,
@@ -61,7 +64,7 @@ function Invoke-WinForgeHeadlessPlan {
         Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Previewing plan without modifying Windows (TweakAction=$tweakAction):"
         Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Apps ($($appList.Count)): $($appList -join ', ')"
         Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Tweaks ($($twList.Count) - $tweakAction): $($twList -join ', ')"
-        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Cleanup Appx ($($targetDebloat.Count)): $($targetDebloat -join ', ') | OneDrive=$OneDrive | DNS=$Dns"
+        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Cleanup Appx ($($targetDebloat.Count)): $($targetDebloat -join ', ') | OneDrive=$OneDrive | Edge=$RemoveEdge | Defender=$DisableDefender | Xbox=$RemoveXbox | DNS=$Dns"
         return
     }
     if (Get-Command Set-WinForgeSleepPrevention -ErrorAction SilentlyContinue) { $null = Set-WinForgeSleepPrevention -Enable $true }
@@ -88,8 +91,11 @@ function Invoke-WinForgeHeadlessPlan {
             }
             if ($targetDebloat.Count -gt 0) { $null = Remove-WinForgeAppxPackages -PackageIds $targetDebloat }
             if ($OneDrive) { $null = Invoke-WinForgeOneDriveUninstall }
+            if ($RemoveEdge) { $null = Invoke-WinForgeEdgeUninstall }
+            if ($DisableDefender) { $null = Invoke-WinForgeDisableDefender }
+            if ($RemoveXbox) { $null = Invoke-WinForgeXboxUninstall }
         }
-        if (($appliedTweaks.Count -gt 0 -or $targetDebloat.Count -gt 0) -and (Get-Command Invoke-WinForgeAutoShellRefresh -ErrorAction SilentlyContinue)) {
+        if (($appliedTweaks.Count -gt 0 -or $targetDebloat.Count -gt 0 -or $RemoveEdge -or $DisableDefender -or $RemoveXbox) -and (Get-Command Invoke-WinForgeAutoShellRefresh -ErrorAction SilentlyContinue)) {
             Invoke-WinForgeAutoShellRefresh -Tweaks $appliedTweaks
         }
     } finally {
@@ -141,8 +147,11 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert) {
             $sync.CurrentLocale = Resolve-WinForgeLocale -RequestedLocale ([string]$cfgObj.Locale)
         }
         $cfgDns = if ($cfgObj.PSObject.Properties["Dns"] -and $cfgObj.Dns) { [string]$cfgObj.Dns } else { "__KEEP__" }
-        $cfgOd = [bool]($cfgObj.PSObject.Properties["OneDrive"] -and $cfgObj.OneDrive)
-        Invoke-WinForgeHeadlessPlan -Apps ([string[]]$cfgObj.Apps) -Tweaks ([string[]]$cfgObj.Tweaks) -DebloatIds ([string[]]$cfgObj.Debloat) -OneDrive $cfgOd -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint
+        $cfgOd  = [bool]($cfgObj.PSObject.Properties["OneDrive"] -and $cfgObj.OneDrive)
+        $cfgEdge = [bool]($cfgObj.PSObject.Properties["RemoveEdge"] -and $cfgObj.RemoveEdge)
+        $cfgDef  = [bool]($cfgObj.PSObject.Properties["DisableDefender"] -and $cfgObj.DisableDefender)
+        $cfgXbox = [bool]($cfgObj.PSObject.Properties["RemoveXbox"] -and $cfgObj.RemoveXbox)
+        Invoke-WinForgeHeadlessPlan -Apps ([string[]]$cfgObj.Apps) -Tweaks ([string[]]$cfgObj.Tweaks) -DebloatIds ([string[]]$cfgObj.Debloat) -OneDrive $cfgOd -RemoveEdge $cfgEdge -DisableDefender $cfgDef -RemoveXbox $cfgXbox -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint
     }
     Write-WinForgeLog -Level "OK" -Component "Headless" -Message "Headless run completed."
     if ($env:WINFORGE_HEADLESS_CHILD -eq "1" -or $script:WinForgeIsFileProcess) { exit 0 }

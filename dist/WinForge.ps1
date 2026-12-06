@@ -746,20 +746,30 @@ function Start-WinForgeAutoAppsScan {
 }
 
 function Start-WinForgeAutoDebloatScan {
-    <# Scans installed Appx packages and OneDrive state in background for Step 3 cleanup. #>
+    <# Scans installed Appx packages and top system cleanup targets in background for Step 3. #>
     param([switch]$SmartSelect)
     Set-WinForgeStepScanning -StepIndex 3 -IsScanning $true
     $doSmart = [bool]$SmartSelect
     $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ DoSmart = $doSmart } -ScriptBlock {
         param([bool]$DoSmart)
-        return @{ Set = (Get-WinForgeInstalledAppxSet); HasOneDrive = (Test-WinForgeOneDrivePresent); Smart = $DoSmart }
+        return @{
+            Set         = (Get-WinForgeInstalledAppxSet)
+            HasOneDrive = (Test-WinForgeOneDrivePresent)
+            HasEdge     = (Test-WinForgeEdgePresent)
+            HasDefender = (Test-WinForgeDefenderActive)
+            HasXbox     = (Test-WinForgeXboxPresent)
+            Smart       = $DoSmart
+        }
     } -OnComplete {
         param($res)
         Set-WinForgeStepScanning -StepIndex 3 -IsScanning $false
         $set = $res.Set
         $sync.InstalledAppxSet = $set
         $sync.OneDrivePresent = [bool]$res.HasOneDrive
-        Sync-WinForgeOneDriveBadge
+        $sync.EdgePresent     = [bool]$res.HasEdge
+        $sync.DefenderActive  = [bool]$res.HasDefender
+        $sync.XboxPresent     = [bool]$res.HasXbox
+        Sync-WinForgeTopCleanupBadges
         $doS = $res.Smart
         $pInfo = Get-WinForgeStatusPalette "info"
         $pW = Get-WinForgeStatusPalette "warn"
@@ -1287,6 +1297,9 @@ function Export-WinForgeConfig {
         $tweaksOut = if ($sync.TweakItems) { @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Id }) } else { @($sync.SelectedTweakIds) }
         $debloatOut = if ($sync.DebloatItems) { @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.PackageId }) } else { @($sync.SelectedDebloatIds) }
         $oneDriveOut = if ($hasUi -and $sync.Controls["ChkQueueOneDrive"]) { [bool]$sync.Controls["ChkQueueOneDrive"].IsChecked } else { [bool]$sync.SelectedOneDrive }
+        $edgeOut     = if ($hasUi -and $sync.Controls["ChkQueueRemoveEdge"]) { [bool]$sync.Controls["ChkQueueRemoveEdge"].IsChecked } else { [bool]$sync.SelectedRemoveEdge }
+        $defenderOut = if ($hasUi -and $sync.Controls["ChkQueueDisableDefender"]) { [bool]$sync.Controls["ChkQueueDisableDefender"].IsChecked } else { [bool]$sync.SelectedDisableDefender }
+        $xboxOut     = if ($hasUi -and $sync.Controls["ChkQueueRemoveXbox"]) { [bool]$sync.Controls["ChkQueueRemoveXbox"].IsChecked } else { [bool]$sync.SelectedRemoveXbox }
         $dnsOut = if ($hasUi -and $sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) {
             [string]$sync.Controls["CmbDnsProvider"].SelectedItem.RawKey
         } elseif ($sync.SelectedDns) {
@@ -1301,16 +1314,19 @@ function Export-WinForgeConfig {
             $gpuDduOut = @($sync.GpuCardsModel | Where-Object { $_.QueueDdu }).Count -gt 0
         }
         $payload = [ordered]@{
-            ExportedAt     = (Get-Date).ToString("o")
-            Locale         = $sync.CurrentLocale
-            Profile        = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
-            Apps           = $appsOut
-            Tweaks         = $tweaksOut
-            Debloat        = $debloatOut
-            OneDrive       = $oneDriveOut
-            Dns            = $dnsOut
-            GpuPrimaryTool = $gpuToolOut
-            GpuDdu         = $gpuDduOut
+            ExportedAt      = (Get-Date).ToString("o")
+            Locale          = $sync.CurrentLocale
+            Profile         = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
+            Apps            = $appsOut
+            Tweaks          = $tweaksOut
+            Debloat         = $debloatOut
+            OneDrive        = $oneDriveOut
+            RemoveEdge      = $edgeOut
+            DisableDefender = $defenderOut
+            RemoveXbox      = $xboxOut
+            Dns             = $dnsOut
+            GpuPrimaryTool  = $gpuToolOut
+            GpuDdu          = $gpuDduOut
         }
         $json = $payload | ConvertTo-Json -Depth 6
         [System.IO.File]::WriteAllText($FilePath, $json, [System.Text.UTF8Encoding]::new($false))
@@ -1342,12 +1358,24 @@ function Import-WinForgeConfig {
         $sync.SelectedAppIds     = $appSet
         $sync.SelectedTweakIds   = $twSet
         $sync.SelectedDebloatIds = $debSet
-        $sync.SelectedOneDrive   = [bool]($cfg.PSObject.Properties["OneDrive"] -and $cfg.OneDrive)
-        $sync.SelectedDns        = if ($cfg.PSObject.Properties["Dns"] -and $cfg.Dns) { [string]$cfg.Dns } else { "__KEEP__" }
+        $sync.SelectedOneDrive        = [bool]($cfg.PSObject.Properties["OneDrive"] -and $cfg.OneDrive)
+        $sync.SelectedRemoveEdge      = [bool]($cfg.PSObject.Properties["RemoveEdge"] -and $cfg.RemoveEdge)
+        $sync.SelectedDisableDefender = [bool]($cfg.PSObject.Properties["DisableDefender"] -and $cfg.DisableDefender)
+        $sync.SelectedRemoveXbox      = [bool]($cfg.PSObject.Properties["RemoveXbox"] -and $cfg.RemoveXbox)
+        $sync.SelectedDns             = if ($cfg.PSObject.Properties["Dns"] -and $cfg.Dns) { [string]$cfg.Dns } else { "__KEEP__" }
 
         $hasUi = ($sync.Form -and $sync.Controls)
         if ($hasUi -and $sync.Controls["ChkQueueOneDrive"] -and $cfg.PSObject.Properties["OneDrive"]) {
             $sync.Controls["ChkQueueOneDrive"].IsChecked = $sync.SelectedOneDrive
+        }
+        if ($hasUi -and $sync.Controls["ChkQueueRemoveEdge"] -and $cfg.PSObject.Properties["RemoveEdge"]) {
+            $sync.Controls["ChkQueueRemoveEdge"].IsChecked = $sync.SelectedRemoveEdge
+        }
+        if ($hasUi -and $sync.Controls["ChkQueueDisableDefender"] -and $cfg.PSObject.Properties["DisableDefender"]) {
+            $sync.Controls["ChkQueueDisableDefender"].IsChecked = $sync.SelectedDisableDefender
+        }
+        if ($hasUi -and $sync.Controls["ChkQueueRemoveXbox"] -and $cfg.PSObject.Properties["RemoveXbox"]) {
+            $sync.Controls["ChkQueueRemoveXbox"].IsChecked = $sync.SelectedRemoveXbox
         }
         if ($hasUi -and $sync.Controls["CmbDnsProvider"] -and $sync.DnsItems -and $cfg.PSObject.Properties["Dns"]) {
             for ($di = 0; $di -lt $sync.DnsItems.Count; $di++) {
@@ -1543,6 +1571,160 @@ function Invoke-WinForgeOneDriveUninstall {
         Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "OneDrive removal failed: $($_.Exception.Message)"
         return $false
     }
+}
+
+function Test-WinForgeEdgePresent {
+    <# Checks whether Microsoft Edge browser binaries or Edge Stable AppX package are installed. #>
+    try {
+        foreach ($base in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) {
+            if (-not $base) { continue }
+            $appDir = Join-Path $base "Microsoft\Edge\Application"
+            if ((Test-Path -LiteralPath $appDir) -and (Test-Path -LiteralPath (Join-Path $appDir "msedge.exe"))) {
+                return $true
+            }
+        }
+        if (Initialize-WinForgeAppxModule) {
+            if (Get-AppxPackage -Name "Microsoft.MicrosoftEdge.Stable" -ErrorAction SilentlyContinue) { return $true }
+        }
+    } catch { }
+    return $false
+}
+
+function Invoke-WinForgeEdgeUninstall {
+    <# Removes Microsoft Edge via native setup.exe --force-uninstall (he3als/EdgeRemover pattern) while keeping WebView2 intact. #>
+    if (-not (Test-WinForgeAdmin)) {
+        Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Administrator rights required to uninstall Microsoft Edge cleanly."
+        return $false
+    }
+
+    try {
+        Write-WinForgeLog -Component "Debloat" -Message "Stopping Microsoft Edge processes (preserving WebView2) and unlocking uninstaller..."
+        foreach ($procName in @("msedge", "MicrosoftEdgeUpdate")) {
+            Get-Process -Name $procName -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        }
+
+        Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdateDev" -Name "AllowUninstall" -Value 1 -Type "DWord"
+
+        $setupExe = $null
+        foreach ($base in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) {
+            if (-not $base) { continue }
+            $edgeAppRoot = Join-Path $base "Microsoft\Edge\Application"
+            if (Test-Path -LiteralPath $edgeAppRoot) {
+                $found = Get-ChildItem -LiteralPath $edgeAppRoot -Filter "setup.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+                if ($found) { $setupExe = $found.FullName; break }
+            }
+        }
+
+        if ($setupExe -and (Test-Path -LiteralPath $setupExe)) {
+            Start-Process -FilePath $setupExe -ArgumentList "--uninstall --system-level --verbose-logging --force-uninstall" -Wait -NoNewWindow
+        }
+
+        if (Initialize-WinForgeAppxModule) {
+            Get-AppxPackage -Name "Microsoft.MicrosoftEdge.Stable" -AllUsers -ErrorAction SilentlyContinue | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue
+        }
+
+        # Block automatic re-push via EdgeUpdate policy and remove desktop shortcuts
+        Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Microsoft\EdgeUpdate" -Name "DoNotUpdateToEdgeWithChromium" -Value 1 -Type "DWord"
+        foreach ($lnk in @((Join-Path $env:PUBLIC "Desktop\Microsoft Edge.lnk"), (Join-Path ([Environment]::GetFolderPath("Desktop")) "Microsoft Edge.lnk"))) {
+            if ($lnk -and (Test-Path -LiteralPath $lnk)) { Remove-Item -LiteralPath $lnk -Force -ErrorAction SilentlyContinue }
+        }
+
+        Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Microsoft Edge uninstalled (WebView2 runtime preserved)."
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "Microsoft Edge removal failed: $($_.Exception.Message)"
+        return $false
+    }
+}
+
+function Test-WinForgeDefenderActive {
+    <# Checks whether Windows Defender Antivirus real-time protection or WinDefend service is currently active. #>
+    try {
+        $pol = Get-ItemProperty "HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender" -ErrorAction SilentlyContinue
+        if ($pol -and $pol.DisableAntiSpyware -eq 1) {
+            $rtPol = Get-ItemProperty "HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection" -ErrorAction SilentlyContinue
+            if ($rtPol -and $rtPol.DisableRealtimeMonitoring -eq 1) { return $false }
+        }
+        if (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue) {
+            $st = Get-MpComputerStatus -ErrorAction SilentlyContinue
+            if ($st) { return [bool]$st.RealTimeProtectionEnabled }
+        }
+        $svc = Get-Service -Name "WinDefend" -ErrorAction SilentlyContinue
+        return ($svc -and $svc.Status -eq "Running")
+    } catch { }
+    return $true
+}
+
+function Invoke-WinForgeDisableDefender {
+    <# Disables Windows Defender protection & SmartScreen using documented PowerShell and Group Policy settings. #>
+    if (-not (Test-WinForgeAdmin)) {
+        Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Administrator rights required to configure Windows Defender policies."
+        return $false
+    }
+
+    try {
+        if (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue) {
+            $st = Get-MpComputerStatus -ErrorAction SilentlyContinue
+            if ($st -and $st.IsTamperProtected) {
+                Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Windows Security Tamper Protection is ON. Turn off Tamper Protection in Windows Security settings first if real-time protection stays active."
+            }
+        }
+
+        if (Get-Command Set-MpPreference -ErrorAction SilentlyContinue) {
+            try {
+                Set-MpPreference -DisableRealtimeMonitoring $true -DisableBehaviorMonitoring $true -DisableBlockAtFirstSeen $true -DisableIOAVProtection $true -DisableScriptScanning $true -DisableArchiveScanning $true -ErrorAction Stop
+            } catch {
+                Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Set-MpPreference was partially blocked (Tamper Protection may be active): $($_.Exception.Message)"
+            }
+        }
+
+        Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender" -Name "DisableAntiSpyware" -Value 1 -Type "DWord"
+        $rtKey = "HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection"
+        foreach ($name in @("DisableRealtimeMonitoring", "DisableBehaviorMonitoring", "DisableOnAccessProtection", "DisableScanOnDownload")) {
+            Set-WinForgeRegistryValue -Path $rtKey -Name $name -Value 1 -Type "DWord"
+        }
+        Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender Security Center\Notifications" -Name "DisableNotifications" -Value 1 -Type "DWord"
+        Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\System" -Name "EnableSmartScreen" -Value 0 -Type "DWord"
+
+        Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Windows Defender policies & SmartScreen disable configuration applied."
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "Windows Defender configuration failed: $($_.Exception.Message)"
+        return $false
+    }
+}
+
+function Test-WinForgeXboxPresent {
+    <# Checks whether any Xbox gaming Appx packages are installed. #>
+    param([System.Collections.Generic.HashSet[string]]$InstalledSet = $null)
+    $targets = @("Microsoft.GamingApp", "Microsoft.XboxApp", "Microsoft.XboxGameOverlay", "Microsoft.XboxGamingOverlay", "Microsoft.XboxIdentityProvider", "Microsoft.XboxSpeechToTextOverlay", "Microsoft.Xbox.TCUI")
+    if ($InstalledSet) {
+        foreach ($t in $targets) { if ($InstalledSet.Contains($t)) { return $true } }
+        return $false
+    }
+    try {
+        if (Initialize-WinForgeAppxModule) {
+            foreach ($t in $targets) {
+                if (Get-AppxPackage -Name $t -ErrorAction SilentlyContinue) { return $true }
+            }
+        }
+    } catch { }
+    return $false
+}
+
+function Invoke-WinForgeXboxUninstall {
+    <# Removes Xbox gaming Appx packages and disables Xbox Game Bar / GameDVR. #>
+    $targets = @("Microsoft.GamingApp", "Microsoft.XboxApp", "Microsoft.XboxGameOverlay", "Microsoft.XboxGamingOverlay", "Microsoft.XboxIdentityProvider", "Microsoft.XboxSpeechToTextOverlay", "Microsoft.Xbox.TCUI")
+    $removed = [int](Remove-WinForgeAppxPackages -PackageIds $targets)
+    try {
+        Set-WinForgeRegistryValue -Path "HKCU:\System\GameConfigStore" -Name "GameDVR_Enabled" -Value 0 -Type "DWord"
+        Set-WinForgeRegistryValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR" -Name "AppCaptureEnabled" -Value 0 -Type "DWord"
+        if (Test-WinForgeAdmin) {
+            Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR" -Name "AllowGameDVR" -Value 0 -Type "DWord"
+        }
+    } catch { }
+    Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Xbox apps and Game Bar cleanup finished ($removed package instances removed)."
+    return $true
 }
 
 # === Module: GpuAdvisor.ps1 ===
@@ -3044,8 +3226,10 @@ function Show-WinForgeUI {
     if ($sync.Controls["ChkDebloatSelectedOnly"]) {
         $sync.Controls["ChkDebloatSelectedOnly"].Add_Click({ Update-WinForgeDebloatView })
     }
-    if ($sync.Controls["ChkQueueOneDrive"]) {
-        $sync.Controls["ChkQueueOneDrive"].Add_Click({ Update-WinForgeDebloatSelectionCount })
+    foreach ($topCleanupCtrl in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox")) {
+        if ($sync.Controls[$topCleanupCtrl]) {
+            $sync.Controls[$topCleanupCtrl].Add_Click({ Update-WinForgeDebloatSelectionCount })
+        }
     }
     $sync.Controls["LstDebloat"].AddHandler(
         [System.Windows.Controls.CheckBox]::ClickEvent,
@@ -3074,6 +3258,9 @@ function Show-WinForgeUI {
     $sync.Controls["BtnDebloatClear"].Add_Click({
         $sync.UserOverrodeSelections = $true
         foreach ($d in $sync.DebloatItems) { $d.IsSelected = $false }
+        foreach ($topCtrl in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox")) {
+            if ($sync.Controls[$topCtrl]) { $sync.Controls[$topCtrl].IsChecked = $false }
+        }
         Update-WinForgeDebloatView
     })
     $sync.Controls["BtnDebloatScan"].Add_Click({ Start-WinForgeAutoDebloatScan })
@@ -3359,8 +3546,11 @@ function Update-WinForgeSelectionCounter {
 
 function Update-WinForgeDebloatSelectionCount {
     if (-not $sync.DebloatItems) { return }
-    $odExtra = if ($sync.Controls["ChkQueueOneDrive"] -and $sync.Controls["ChkQueueOneDrive"].IsChecked) { 1 } else { 0 }
-    $count = @($sync.DebloatItems | Where-Object { $_.IsSelected }).Count + $odExtra
+    $topExtra = 0
+    foreach ($ctrlName in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox")) {
+        if ($sync.Controls[$ctrlName] -and $sync.Controls[$ctrlName].IsChecked) { $topExtra++ }
+    }
+    $count = @($sync.DebloatItems | Where-Object { $_.IsSelected }).Count + $topExtra
     Update-WinForgeSelectionCounter -ControlName "TxtDebloatSelectionCount" -Count $count
 }
 
@@ -3370,15 +3560,29 @@ function Update-WinForgeTweakSelectionCount {
     Update-WinForgeSelectionCounter -ControlName "TxtTweakSelectionCount" -Count $count
 }
 
-function Sync-WinForgeOneDriveBadge {
-    if (-not ($sync.Controls["BadgeOneDriveState"] -and $sync.Controls["TxtOneDriveState"])) { return }
-    $hasOd = [bool]$sync.OneDrivePresent
-    $key = if ($hasOd) { "StatusInstalled" } else { "StatusAbsent" }
-    $pal = if ($hasOd) { Get-WinForgeStatusPalette "info" } else { Get-WinForgeStatusPalette "neutral" }
+function Sync-WinForgeCleanupBadge {
+    param(
+        [string]$BadgeName,
+        [string]$TextName,
+        [bool]$IsActive,
+        [string]$ActiveKey = "StatusInstalled",
+        [string]$InactiveKey = "StatusAbsent",
+        [string]$ActiveTone = "info"
+    )
+    if (-not ($sync.Controls[$BadgeName] -and $sync.Controls[$TextName])) { return }
+    $key = if ($IsActive) { $ActiveKey } else { $InactiveKey }
+    $pal = if ($IsActive) { Get-WinForgeStatusPalette $ActiveTone } else { Get-WinForgeStatusPalette "neutral" }
     $bc = [System.Windows.Media.BrushConverter]::new()
-    $sync.Controls["BadgeOneDriveState"].Background = $bc.ConvertFromString($pal.Bg)
-    $sync.Controls["TxtOneDriveState"].Foreground = $bc.ConvertFromString($pal.Fg)
-    $sync.Controls["TxtOneDriveState"].Text = Get-WinForgeText -Key $key
+    $sync.Controls[$BadgeName].Background = $bc.ConvertFromString($pal.Bg)
+    $sync.Controls[$TextName].Foreground = $bc.ConvertFromString($pal.Fg)
+    $sync.Controls[$TextName].Text = Get-WinForgeText -Key $key
+}
+
+function Sync-WinForgeTopCleanupBadges {
+    Sync-WinForgeCleanupBadge -BadgeName "BadgeOneDriveState" -TextName "TxtOneDriveState" -IsActive ([bool]$sync.OneDrivePresent)
+    Sync-WinForgeCleanupBadge -BadgeName "BadgeEdgeState"     -TextName "TxtEdgeState"     -IsActive ([bool]$sync.EdgePresent)
+    Sync-WinForgeCleanupBadge -BadgeName "BadgeDefenderState" -TextName "TxtDefenderState" -IsActive ([bool]$sync.DefenderActive) -ActiveKey "StatusActive" -InactiveKey "StatusDisabled" -ActiveTone "warn"
+    Sync-WinForgeCleanupBadge -BadgeName "BadgeXboxState"     -TextName "TxtXboxState"     -IsActive ([bool]$sync.XboxPresent)
 }
 
 function Update-WinForgeDebloatView {
@@ -3811,7 +4015,7 @@ function Update-WinForgeLocalizedDynamicContent {
         $sync.Controls["TxtAdminBadge"].Text = if ($sync.LastTelemetry.IsAdmin) { Get-WinForgeText -Key "BadgeAdmin" } else { Get-WinForgeText -Key "BadgeStandardUser" }
         $sync.Controls["TelWinget"].Text = if ($sync.LastTelemetry.WingetReady) { Get-WinForgeText -Key "TelWingetReady" } else { Get-WinForgeText -Key "TelWingetMissing" }
     }
-    Sync-WinForgeOneDriveBadge
+    Sync-WinForgeTopCleanupBadges
     if ($sync.Controls["BorderLogContainer"] -and $sync.Controls["BtnToggleLogs"]) {
         $isVis = ($sync.Controls["BorderLogContainer"].Visibility -eq [System.Windows.Visibility]::Visible)
         $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key $(if ($isVis) { "BtnHideLogs" } else { "BtnShowLogs" })
@@ -3888,6 +4092,15 @@ function Update-WinForgeReviewSummary {
     $cleanupLabels = @()
     if ($sync.Controls["ChkQueueOneDrive"] -and $sync.Controls["ChkQueueOneDrive"].IsChecked) {
         $cleanupLabels += "Microsoft OneDrive"
+    }
+    if ($sync.Controls["ChkQueueRemoveEdge"] -and $sync.Controls["ChkQueueRemoveEdge"].IsChecked) {
+        $cleanupLabels += "Microsoft Edge"
+    }
+    if ($sync.Controls["ChkQueueDisableDefender"] -and $sync.Controls["ChkQueueDisableDefender"].IsChecked) {
+        $cleanupLabels += "Windows Defender"
+    }
+    if ($sync.Controls["ChkQueueRemoveXbox"] -and $sync.Controls["ChkQueueRemoveXbox"].IsChecked) {
+        $cleanupLabels += "Xbox & Game Bar"
     }
     $cleanupLabels += @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Name })
     Set-WinForgeReviewCard -CountCtrl "TxtReviewCleanupCount" -ListCtrl "TxtReviewCleanupList" -Labels $cleanupLabels -MaxPreview 6 -NoneText $noneTxt
@@ -4066,12 +4279,16 @@ function Invoke-WinForgeQueuedSetup {
     }
     $debloatIds = @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.PackageId })
     $tweakList = @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Raw })
-    $removeOneDrive = [bool]($sync.Controls["ChkQueueOneDrive"] -and $sync.Controls["ChkQueueOneDrive"].IsChecked)
+    $removeOneDrive  = [bool]($sync.Controls["ChkQueueOneDrive"] -and $sync.Controls["ChkQueueOneDrive"].IsChecked)
+    $removeEdge      = [bool]($sync.Controls["ChkQueueRemoveEdge"] -and $sync.Controls["ChkQueueRemoveEdge"].IsChecked)
+    $disableDefender = [bool]($sync.Controls["ChkQueueDisableDefender"] -and $sync.Controls["ChkQueueDisableDefender"].IsChecked)
+    $removeXbox      = [bool]($sync.Controls["ChkQueueRemoveXbox"] -and $sync.Controls["ChkQueueRemoveXbox"].IsChecked)
     $createRestore = [bool]($sync.Controls["ChkRestorePoint"] -and $sync.Controls["ChkRestorePoint"].IsChecked)
     $dnsSel = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { $sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "__KEEP__" }
 
     $newAppCnt = @($selectedApps | Where-Object { $_.StatusKey -ne "StatusInstalled" }).Count
-    $cleanCnt = $debloatIds.Count + $(if ($removeOneDrive) { 1 } else { 0 })
+    $topCleanCnt = $(if ($removeOneDrive) { 1 } else { 0 }) + $(if ($removeEdge) { 1 } else { 0 }) + $(if ($disableDefender) { 1 } else { 0 }) + $(if ($removeXbox) { 1 } else { 0 })
+    $cleanCnt = $debloatIds.Count + $topCleanCnt
     $tweakCnt = $tweakList.Count + $(if ($dnsSel -and $dnsSel -ne "__KEEP__") { 1 } else { 0 })
     if (($newAppCnt + $gpuWingetIds.Count + $cleanCnt + $tweakCnt) -le 0) { return }
 
@@ -4096,14 +4313,15 @@ function Invoke-WinForgeQueuedSetup {
 
     $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{
         AppIds = $appIds; GpuIds = $gpuWingetIds; DebloatIds = $debloatIds; Tweaks = $tweakList
-        RemoveOneDrive = $removeOneDrive; CreateRestore = $createRestore; DnsMode = $dnsSel
+        RemoveOneDrive = $removeOneDrive; RemoveEdge = $removeEdge; DisableDefender = $disableDefender; RemoveXbox = $removeXbox
+        CreateRestore = $createRestore; DnsMode = $dnsSel
     } -ScriptBlock {
-        param($AppIds, $GpuIds, $DebloatIds, $Tweaks, $RemoveOneDrive, $CreateRestore, $DnsMode)
-        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $twOk = 0; $twFail = 0; $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false
+        param($AppIds, $GpuIds, $DebloatIds, $Tweaks, $RemoveOneDrive, $RemoveEdge, $DisableDefender, $RemoveXbox, $CreateRestore, $DnsMode)
+        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $twOk = 0; $twFail = 0; $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false; $defChanged = $false
         $null = Set-WinForgeSleepPrevention -Enable $true
         try {
 
-        $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 })
+        $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 }) + $(if ($RemoveEdge) { 1 } else { 0 }) + $(if ($DisableDefender) { 1 } else { 0 }) + $(if ($RemoveXbox) { 1 } else { 0 })
         $progCur = 0
 
         if ($CreateRestore) {
@@ -4141,6 +4359,21 @@ function Invoke-WinForgeQueuedSetup {
             $progCur++
             Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "OneDrive"
             if (Invoke-WinForgeOneDriveUninstall) { $debCount++ } else { $otherFail++ }
+        }
+        if ($RemoveEdge -and -not $sync.CancelSetupRequested) {
+            $progCur++
+            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Microsoft Edge"
+            if (Invoke-WinForgeEdgeUninstall) { $debCount++ } else { $otherFail++ }
+        }
+        if ($DisableDefender -and -not $sync.CancelSetupRequested) {
+            $progCur++
+            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Windows Defender"
+            if (Invoke-WinForgeDisableDefender) { $defChanged = $true } else { $otherFail++ }
+        }
+        if ($RemoveXbox -and -not $sync.CancelSetupRequested) {
+            $progCur++
+            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Xbox & Game Bar"
+            if (Invoke-WinForgeXboxUninstall) { $debCount++ } else { $otherFail++ }
         }
 
         $needOnline = (($GpuIds -and $GpuIds.Count -gt 0) -or ($AppIds -and $AppIds.Count -gt 0))
@@ -4186,7 +4419,7 @@ function Invoke-WinForgeQueuedSetup {
             }
         }
 
-        if (-not $sync.CancelSetupRequested -and ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged)) {
+        if (-not $sync.CancelSetupRequested -and ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $defChanged)) {
             Invoke-WinForgeAutoShellRefresh -Tweaks $Tweaks
         } else {
             Send-WinForgeShellSettingChange
@@ -4207,7 +4440,7 @@ function Invoke-WinForgeQueuedSetup {
             DebloatRemoved = $debCount
             OfflineSkipped = $offlineSkip
             Cancelled      = $wasCancelled
-            NeedReboot     = ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $wingetReboot)
+            NeedReboot     = ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $wingetReboot -or $defChanged)
         }
         } finally {
             $null = Set-WinForgeSleepPrevention -Enable $false
@@ -6536,7 +6769,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Restart Windows now to finish applying changes?",
     "MsgConfirmRevertTweaks": "Revert {0} selected system tweak(s) back to Windows defaults?",
     "DnsTestingBadge": "Testing DNS ({0}/{1})...",
-    "DnsBestBadge": "Recommended: {0} ({1} ms)"
+    "DnsBestBadge": "Recommended: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Remove Microsoft Edge (keeps WebView2)",
+    "ChkQueueDisableDefender": "Disable Windows Defender & SmartScreen",
+    "ChkQueueRemoveXbox": "Remove all Xbox apps & Game Bar",
+    "StatusActive": "Active",
+    "StatusDisabled": "Disabled"
   },
   "tr-TR": {
     "_meta": {
@@ -6702,7 +6940,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Değişikliklerin tamamlanması için Windows şimdi yeniden başlatılsın mı?",
     "MsgConfirmRevertTweaks": "Seçili {0} sistem ayarı Windows varsayılanlarına döndürülsün mü?",
     "DnsTestingBadge": "DNS Ölçülüyor ({0}/{1})...",
-    "DnsBestBadge": "Önerilen: {0} ({1} ms)"
+    "DnsBestBadge": "Önerilen: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge'i Kaldır (WebView2 korunur)",
+    "ChkQueueDisableDefender": "Windows Defender ve SmartScreen'i Kapat",
+    "ChkQueueRemoveXbox": "Tüm Xbox uygulamalarını ve Game Bar'ı kaldır",
+    "StatusActive": "Aktif",
+    "StatusDisabled": "Kapalı"
   },
   "de-DE": {
     "_meta": {
@@ -6868,7 +7111,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Windows jetzt neu starten, um die Änderungen abzuschließen?",
     "MsgConfirmRevertTweaks": "{0} ausgewählte Systemeinstellung(en) auf Standard zurücksetzen?",
     "DnsTestingBadge": "DNS-Test ({0}/{1})...",
-    "DnsBestBadge": "Empfohlen: {0} ({1} ms)"
+    "DnsBestBadge": "Empfohlen: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge entfernen (WebView2 bleibt)",
+    "ChkQueueDisableDefender": "Windows Defender & SmartScreen deaktivieren",
+    "ChkQueueRemoveXbox": "Alle Xbox-Apps & Game Bar entfernen",
+    "StatusActive": "Aktiv",
+    "StatusDisabled": "Deaktiviert"
   },
   "fr-FR": {
     "_meta": {
@@ -7034,7 +7282,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Redémarrer Windows maintenant pour finaliser les modifications ?",
     "MsgConfirmRevertTweaks": "Rétablir {0} paramètre(s) système par défaut ?",
     "DnsTestingBadge": "Test DNS ({0}/{1})...",
-    "DnsBestBadge": "Recommandé : {0} ({1} ms)"
+    "DnsBestBadge": "Recommandé : {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Supprimer Microsoft Edge (conserve WebView2)",
+    "ChkQueueDisableDefender": "Désactiver Windows Defender et SmartScreen",
+    "ChkQueueRemoveXbox": "Supprimer toutes les apps Xbox et Game Bar",
+    "StatusActive": "Actif",
+    "StatusDisabled": "Désactivé"
   },
   "es-ES": {
     "_meta": {
@@ -7200,7 +7453,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "¿Reiniciar Windows ahora para completar los cambios?",
     "MsgConfirmRevertTweaks": "¿Revertir {0} ajuste(s) del sistema a los valores predeterminados?",
     "DnsTestingBadge": "Probando DNS ({0}/{1})...",
-    "DnsBestBadge": "Recomendado: {0} ({1} ms)"
+    "DnsBestBadge": "Recomendado: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Eliminar Microsoft Edge (conserva WebView2)",
+    "ChkQueueDisableDefender": "Desactivar Windows Defender y SmartScreen",
+    "ChkQueueRemoveXbox": "Eliminar todas las apps de Xbox y Game Bar",
+    "StatusActive": "Activo",
+    "StatusDisabled": "Desactivado"
   },
   "it-IT": {
     "_meta": {
@@ -7366,7 +7624,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Riavviare Windows ora per completare le modifiche?",
     "MsgConfirmRevertTweaks": "Ripristinare {0} impostazione/i di sistema predefinite?",
     "DnsTestingBadge": "Test DNS ({0}/{1})...",
-    "DnsBestBadge": "Consigliato: {0} ({1} ms)"
+    "DnsBestBadge": "Consigliato: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Rimuovi Microsoft Edge (mantiene WebView2)",
+    "ChkQueueDisableDefender": "Disattiva Windows Defender e SmartScreen",
+    "ChkQueueRemoveXbox": "Rimuovi tutte le app Xbox e Game Bar",
+    "StatusActive": "Attivo",
+    "StatusDisabled": "Disattivato"
   },
   "pt-BR": {
     "_meta": {
@@ -7532,7 +7795,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Reiniciar o Windows agora para concluir as alterações?",
     "MsgConfirmRevertTweaks": "Reverter {0} ajuste(s) do sistema para o padrão do Windows?",
     "DnsTestingBadge": "Testando DNS ({0}/{1})...",
-    "DnsBestBadge": "Recomendado: {0} ({1} ms)"
+    "DnsBestBadge": "Recomendado: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Remover Microsoft Edge (mantém WebView2)",
+    "ChkQueueDisableDefender": "Desativar Windows Defender e SmartScreen",
+    "ChkQueueRemoveXbox": "Remover todos os apps Xbox e Game Bar",
+    "StatusActive": "Ativo",
+    "StatusDisabled": "Desativado"
   },
   "pt-PT": {
     "_meta": {
@@ -7698,7 +7966,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Reiniciar o Windows agora para concluir as alterações?",
     "MsgConfirmRevertTweaks": "Reverter {0} definição(ões) do sistema para o padrão?",
     "DnsTestingBadge": "A testar DNS ({0}/{1})...",
-    "DnsBestBadge": "Recomendado: {0} ({1} ms)"
+    "DnsBestBadge": "Recomendado: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Remover Microsoft Edge (mantém WebView2)",
+    "ChkQueueDisableDefender": "Desativar Windows Defender e SmartScreen",
+    "ChkQueueRemoveXbox": "Remover todas as apps Xbox e Game Bar",
+    "StatusActive": "Ativo",
+    "StatusDisabled": "Desativado"
   },
   "ru-RU": {
     "_meta": {
@@ -7864,7 +8137,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Перезагрузить Windows сейчас для завершения изменений?",
     "MsgConfirmRevertTweaks": "Сбросить {0} выбранных настроек системы по умолчанию?",
     "DnsTestingBadge": "Тест DNS ({0}/{1})...",
-    "DnsBestBadge": "Рекомендуем: {0} ({1} мс)"
+    "DnsBestBadge": "Рекомендуем: {0} ({1} мс)",
+    "ChkQueueRemoveEdge": "Удалить Microsoft Edge (сохраняя WebView2)",
+    "ChkQueueDisableDefender": "Отключить Windows Defender и SmartScreen",
+    "ChkQueueRemoveXbox": "Удалить все приложения Xbox и Game Bar",
+    "StatusActive": "Активен",
+    "StatusDisabled": "Отключён"
   },
   "uk-UA": {
     "_meta": {
@@ -8030,7 +8308,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Перезавантажити Windows зараз для завершення змін?",
     "MsgConfirmRevertTweaks": "Скинути {0} вибраних налаштувань до стандартних?",
     "DnsTestingBadge": "Тест DNS ({0}/{1})...",
-    "DnsBestBadge": "Рекомендовано: {0} ({1} мс)"
+    "DnsBestBadge": "Рекомендовано: {0} ({1} мс)",
+    "ChkQueueRemoveEdge": "Видалити Microsoft Edge (зі збереженням WebView2)",
+    "ChkQueueDisableDefender": "Вимкнути Windows Defender і SmartScreen",
+    "ChkQueueRemoveXbox": "Видалити всі програми Xbox і Game Bar",
+    "StatusActive": "Активний",
+    "StatusDisabled": "Вимкнено"
   },
   "pl-PL": {
     "_meta": {
@@ -8196,7 +8479,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Uruchomić ponownie Windows, aby zastosować zmiany?",
     "MsgConfirmRevertTweaks": "Przywrócić {0} wybrane ustawienia systemowe do domyślnych?",
     "DnsTestingBadge": "Test DNS ({0}/{1})...",
-    "DnsBestBadge": "Zalecane: {0} ({1} ms)"
+    "DnsBestBadge": "Zalecane: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Usuń Microsoft Edge (zachowuje WebView2)",
+    "ChkQueueDisableDefender": "Wyłącz Windows Defender i SmartScreen",
+    "ChkQueueRemoveXbox": "Usuń wszystkie aplikacje Xbox i Game Bar",
+    "StatusActive": "Aktywny",
+    "StatusDisabled": "Wyłączony"
   },
   "nl-NL": {
     "_meta": {
@@ -8362,7 +8650,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Windows nu opnieuw opstarten om wijzigingen te voltooien?",
     "MsgConfirmRevertTweaks": "{0} geselecteerde systeeminstelling(en) herstellen?",
     "DnsTestingBadge": "DNS testen ({0}/{1})...",
-    "DnsBestBadge": "Aanbevolen: {0} ({1} ms)"
+    "DnsBestBadge": "Aanbevolen: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge verwijderen (behoudt WebView2)",
+    "ChkQueueDisableDefender": "Windows Defender en SmartScreen uitschakelen",
+    "ChkQueueRemoveXbox": "Alle Xbox-apps en Game Bar verwijderen",
+    "StatusActive": "Actief",
+    "StatusDisabled": "Uitgeschakeld"
   },
   "ja-JP": {
     "_meta": {
@@ -8528,7 +8821,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "変更を完了するために今すぐWindowsを再起動しますか？",
     "MsgConfirmRevertTweaks": "選択した {0} 個のシステム設定を既定に戻しますか？",
     "DnsTestingBadge": "DNS計測中 ({0}/{1})...",
-    "DnsBestBadge": "推奨: {0} ({1} ms)"
+    "DnsBestBadge": "推奨: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge を削除 (WebView2 は維持)",
+    "ChkQueueDisableDefender": "Windows Defender と SmartScreen を無効化",
+    "ChkQueueRemoveXbox": "すべての Xbox アプリと Game Bar を削除",
+    "StatusActive": "有効",
+    "StatusDisabled": "無効"
   },
   "ko-KR": {
     "_meta": {
@@ -8694,7 +8992,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "변경 사항을 완료하려면 지금 Windows를 다시 시작하시겠습니까?",
     "MsgConfirmRevertTweaks": "선택한 {0}개의 시스템 설정을 기본값으로 되돌리시겠습니까?",
     "DnsTestingBadge": "DNS 측정 중 ({0}/{1})...",
-    "DnsBestBadge": "추천: {0} ({1} ms)"
+    "DnsBestBadge": "추천: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge 제거 (WebView2 유지)",
+    "ChkQueueDisableDefender": "Windows Defender 및 SmartScreen 비활성화",
+    "ChkQueueRemoveXbox": "모든 Xbox 앱 및 Game Bar 제거",
+    "StatusActive": "활성",
+    "StatusDisabled": "비활성"
   },
   "zh-CN": {
     "_meta": {
@@ -8860,7 +9163,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "是否立即重启 Windows 以完成更改？",
     "MsgConfirmRevertTweaks": "是否将选定的 {0} 项系统设置恢复为默认值？",
     "DnsTestingBadge": "正在测速 DNS ({0}/{1})...",
-    "DnsBestBadge": "推荐: {0} ({1} ms)"
+    "DnsBestBadge": "推荐: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "移除 Microsoft Edge（保留 WebView2）",
+    "ChkQueueDisableDefender": "禁用 Windows Defender 和 SmartScreen",
+    "ChkQueueRemoveXbox": "移除所有 Xbox 应用和 Game Bar",
+    "StatusActive": "已启用",
+    "StatusDisabled": "已禁用"
   },
   "zh-TW": {
     "_meta": {
@@ -9026,7 +9334,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "是否立即重新啟動 Windows 以完成變更？",
     "MsgConfirmRevertTweaks": "是否將選取的 {0} 項系統設定還原為預設值？",
     "DnsTestingBadge": "正在測試 DNS ({0}/{1})...",
-    "DnsBestBadge": "建議: {0} ({1} ms)"
+    "DnsBestBadge": "建議: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "移除 Microsoft Edge（保留 WebView2）",
+    "ChkQueueDisableDefender": "停用 Windows Defender 與 SmartScreen",
+    "ChkQueueRemoveXbox": "移除所有 Xbox 應用程式與 Game Bar",
+    "StatusActive": "啟用中",
+    "StatusDisabled": "已停用"
   },
   "ar-SA": {
     "_meta": {
@@ -9192,7 +9505,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "هل تريد إعادة تشغيل Windows الآن لإكمال التغييرات؟",
     "MsgConfirmRevertTweaks": "هل تريد إرجاع {0} من إعدادات النظام إلى الوضع الافتراضي؟",
     "DnsTestingBadge": "جارٍ اختبار DNS ({0}/{1})...",
-    "DnsBestBadge": "الموصى به: {0} ({1} ms)"
+    "DnsBestBadge": "الموصى به: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "إزالة Microsoft Edge (مع إبقاء WebView2)",
+    "ChkQueueDisableDefender": "تعطيل Windows Defender و SmartScreen",
+    "ChkQueueRemoveXbox": "إزالة جميع تطبيقات Xbox وشريط الألعاب",
+    "StatusActive": "نشط",
+    "StatusDisabled": "معطل"
   },
   "hi-IN": {
     "_meta": {
@@ -9358,7 +9676,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "बदलाव पूरा करने के लिए अभी Windows पुनः आरंभ करें?",
     "MsgConfirmRevertTweaks": "चयनित {0} सिस्टम सेटिंग्स को डिफ़ॉल्ट पर वापस लाएँ?",
     "DnsTestingBadge": "DNS परीक्षण ({0}/{1})...",
-    "DnsBestBadge": "अनुशंसित: {0} ({1} ms)"
+    "DnsBestBadge": "अनुशंसित: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge हटाएँ (WebView2 सुरक्षित)",
+    "ChkQueueDisableDefender": "Windows Defender और SmartScreen बंद करें",
+    "ChkQueueRemoveXbox": "सभी Xbox ऐप्स और Game Bar हटाएँ",
+    "StatusActive": "सक्रिय",
+    "StatusDisabled": "बंद"
   },
   "id-ID": {
     "_meta": {
@@ -9524,7 +9847,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Mulai ulang Windows sekarang untuk menyelesaikan perubahan?",
     "MsgConfirmRevertTweaks": "Kembalikan {0} pengaturan sistem terpilih ke default?",
     "DnsTestingBadge": "Menguji DNS ({0}/{1})...",
-    "DnsBestBadge": "Disarankan: {0} ({1} ms)"
+    "DnsBestBadge": "Disarankan: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Hapus Microsoft Edge (pertahankan WebView2)",
+    "ChkQueueDisableDefender": "Nonaktifkan Windows Defender & SmartScreen",
+    "ChkQueueRemoveXbox": "Hapus semua aplikasi Xbox & Game Bar",
+    "StatusActive": "Aktif",
+    "StatusDisabled": "Nonaktif"
   },
   "vi-VN": {
     "_meta": {
@@ -9690,7 +10018,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Khởi động lại Windows ngay để hoàn tất thay đổi?",
     "MsgConfirmRevertTweaks": "Hoàn tác {0} tinh chỉnh hệ thống về mặc định?",
     "DnsTestingBadge": "Đang đo DNS ({0}/{1})...",
-    "DnsBestBadge": "Đề xuất: {0} ({1} ms)"
+    "DnsBestBadge": "Đề xuất: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Gỡ Microsoft Edge (giữ WebView2)",
+    "ChkQueueDisableDefender": "Tắt Windows Defender & SmartScreen",
+    "ChkQueueRemoveXbox": "Gỡ toàn bộ ứng dụng Xbox & Game Bar",
+    "StatusActive": "Hoạt động",
+    "StatusDisabled": "Đã tắt"
   },
   "th-TH": {
     "_meta": {
@@ -9856,7 +10189,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "รีสตาร์ท Windows ทันทีเพื่อใช้การเปลี่ยนแปลงให้เสร็จสิ้นหรือไม่?",
     "MsgConfirmRevertTweaks": "คืนค่าการตั้งค่าระบบที่เลือก {0} รายการเป็นค่าเริ่มต้นหรือไม่?",
     "DnsTestingBadge": "กำลังทดสอบ DNS ({0}/{1})...",
-    "DnsBestBadge": "แนะนำ: {0} ({1} ms)"
+    "DnsBestBadge": "แนะนำ: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "ลบ Microsoft Edge (คง WebView2 ไว้)",
+    "ChkQueueDisableDefender": "ปิด Windows Defender และ SmartScreen",
+    "ChkQueueRemoveXbox": "ลบแอป Xbox และ Game Bar ทั้งหมด",
+    "StatusActive": "เปิดอยู่",
+    "StatusDisabled": "ปิดแล้ว"
   },
   "sv-SE": {
     "_meta": {
@@ -10022,7 +10360,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Starta om Windows nu för att slutföra ändringarna?",
     "MsgConfirmRevertTweaks": "Återställ {0} valda systemjusteringar till standard?",
     "DnsTestingBadge": "Testar DNS ({0}/{1})...",
-    "DnsBestBadge": "Rekommenderas: {0} ({1} ms)"
+    "DnsBestBadge": "Rekommenderas: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Ta bort Microsoft Edge (behåller WebView2)",
+    "ChkQueueDisableDefender": "Inaktivera Windows Defender & SmartScreen",
+    "ChkQueueRemoveXbox": "Ta bort alla Xbox-appar och Game Bar",
+    "StatusActive": "Aktiv",
+    "StatusDisabled": "Inaktiverad"
   },
   "nb-NO": {
     "_meta": {
@@ -10188,7 +10531,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Starte Windows på nytt nå for å fullføre endringene?",
     "MsgConfirmRevertTweaks": "Tilbakestille {0} valgte systeminnstillinger til standard?",
     "DnsTestingBadge": "Tester DNS ({0}/{1})...",
-    "DnsBestBadge": "Anbefalt: {0} ({1} ms)"
+    "DnsBestBadge": "Anbefalt: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Fjern Microsoft Edge (beholder WebView2)",
+    "ChkQueueDisableDefender": "Deaktiver Windows Defender og SmartScreen",
+    "ChkQueueRemoveXbox": "Fjern alle Xbox-apper og Game Bar",
+    "StatusActive": "Aktiv",
+    "StatusDisabled": "Deaktivert"
   },
   "da-DK": {
     "_meta": {
@@ -10354,7 +10702,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Genstart Windows nu for at færdiggøre ændringerne?",
     "MsgConfirmRevertTweaks": "Nulstil {0} valgte systemindstillinger til standard?",
     "DnsTestingBadge": "Tester DNS ({0}/{1})...",
-    "DnsBestBadge": "Anbefalet: {0} ({1} ms)"
+    "DnsBestBadge": "Anbefalet: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Fjern Microsoft Edge (beholder WebView2)",
+    "ChkQueueDisableDefender": "Deaktiver Windows Defender og SmartScreen",
+    "ChkQueueRemoveXbox": "Fjern alle Xbox-apps og Game Bar",
+    "StatusActive": "Aktiv",
+    "StatusDisabled": "Deaktiveret"
   },
   "fi-FI": {
     "_meta": {
@@ -10520,7 +10873,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Käynnistetäänkö Windows uudelleen muutosten viimeistelemiseksi?",
     "MsgConfirmRevertTweaks": "Palautetaanko {0} valittua järjestelmäasetusta oletusarvoihin?",
     "DnsTestingBadge": "Testataan DNS ({0}/{1})...",
-    "DnsBestBadge": "Suositeltu: {0} ({1} ms)"
+    "DnsBestBadge": "Suositeltu: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Poista Microsoft Edge (säilyttää WebView2)",
+    "ChkQueueDisableDefender": "Poista Windows Defender ja SmartScreen käytöstä",
+    "ChkQueueRemoveXbox": "Poista kaikki Xbox-sovellukset ja Game Bar",
+    "StatusActive": "Käytössä",
+    "StatusDisabled": "Pois käytöstä"
   },
   "cs-CZ": {
     "_meta": {
@@ -10686,7 +11044,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Restartovat Windows nyní pro dokončení změn?",
     "MsgConfirmRevertTweaks": "Vrátit {0} vybraných nastavení systému na výchozí?",
     "DnsTestingBadge": "Testování DNS ({0}/{1})...",
-    "DnsBestBadge": "Doporučeno: {0} ({1} ms)"
+    "DnsBestBadge": "Doporučeno: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Odebrat Microsoft Edge (ponechá WebView2)",
+    "ChkQueueDisableDefender": "Zakázat Windows Defender a SmartScreen",
+    "ChkQueueRemoveXbox": "Odebrat všechny aplikace Xbox a Game Bar",
+    "StatusActive": "Aktivní",
+    "StatusDisabled": "Zakázáno"
   },
   "sk-SK": {
     "_meta": {
@@ -10852,7 +11215,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Reštartovať Windows teraz na dokončenie zmien?",
     "MsgConfirmRevertTweaks": "Vrátiť {0} vybraných nastavení systému na predvolené?",
     "DnsTestingBadge": "Testovanie DNS ({0}/{1})...",
-    "DnsBestBadge": "Odporúčané: {0} ({1} ms)"
+    "DnsBestBadge": "Odporúčané: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Odstrániť Microsoft Edge (zachová WebView2)",
+    "ChkQueueDisableDefender": "Zakázať Windows Defender a SmartScreen",
+    "ChkQueueRemoveXbox": "Odstrániť všetky aplikácie Xbox a Game Bar",
+    "StatusActive": "Aktívny",
+    "StatusDisabled": "Zakázané"
   },
   "hu-HU": {
     "_meta": {
@@ -11018,7 +11386,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Újraindítja a Windowst a módosítások befejezéséhez?",
     "MsgConfirmRevertTweaks": "Visszaállítja a kijelölt {0} rendszerbeállítást alapértelmezettre?",
     "DnsTestingBadge": "DNS teszt ({0}/{1})...",
-    "DnsBestBadge": "Ajánlott: {0} ({1} ms)"
+    "DnsBestBadge": "Ajánlott: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge eltávolítása (WebView2 marad)",
+    "ChkQueueDisableDefender": "Windows Defender és SmartScreen kikapcsolása",
+    "ChkQueueRemoveXbox": "Összes Xbox alkalmazás és Game Bar törlése",
+    "StatusActive": "Aktív",
+    "StatusDisabled": "Kikapcsolva"
   },
   "ro-RO": {
     "_meta": {
@@ -11184,7 +11557,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Reporniți Windows acum pentru a finaliza modificările?",
     "MsgConfirmRevertTweaks": "Reveniți la valorile implicite pentru {0} setări?",
     "DnsTestingBadge": "Testare DNS ({0}/{1})...",
-    "DnsBestBadge": "Recomandat: {0} ({1} ms)"
+    "DnsBestBadge": "Recomandat: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Elimină Microsoft Edge (păstrează WebView2)",
+    "ChkQueueDisableDefender": "Dezactivează Windows Defender și SmartScreen",
+    "ChkQueueRemoveXbox": "Elimină toate aplicațiile Xbox și Game Bar",
+    "StatusActive": "Activ",
+    "StatusDisabled": "Dezactivat"
   },
   "bg-BG": {
     "_meta": {
@@ -11350,7 +11728,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Рестартиране на Windows сега за завършване на промените?",
     "MsgConfirmRevertTweaks": "Връщане на {0} избрани системни настройки по подразбиране?",
     "DnsTestingBadge": "Тест на DNS ({0}/{1})...",
-    "DnsBestBadge": "Препоръчано: {0} ({1} ms)"
+    "DnsBestBadge": "Препоръчано: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Премахни Microsoft Edge (запазва WebView2)",
+    "ChkQueueDisableDefender": "Изключи Windows Defender и SmartScreen",
+    "ChkQueueRemoveXbox": "Премахни всички Xbox приложения и Game Bar",
+    "StatusActive": "Активен",
+    "StatusDisabled": "Изключен"
   },
   "el-GR": {
     "_meta": {
@@ -11516,7 +11899,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Επανεκκίνηση των Windows τώρα για ολοκλήρωση των αλλαγών;",
     "MsgConfirmRevertTweaks": "Επαναφορά {0} επιλεγμένων ρυθμίσεων συστήματος στα προεπιλεγμένα;",
     "DnsTestingBadge": "Έλεγχος DNS ({0}/{1})...",
-    "DnsBestBadge": "Προτεινόμενο: {0} ({1} ms)"
+    "DnsBestBadge": "Προτεινόμενο: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Αφαίρεση Microsoft Edge (διατηρεί WebView2)",
+    "ChkQueueDisableDefender": "Απενεργοποίηση Windows Defender & SmartScreen",
+    "ChkQueueRemoveXbox": "Αφαίρεση όλων των εφαρμογών Xbox & Game Bar",
+    "StatusActive": "Ενεργό",
+    "StatusDisabled": "Ανενεργό"
   },
   "he-IL": {
     "_meta": {
@@ -11682,7 +12070,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "להפעיל מחדש את Windows כעת להשלמת השינויים?",
     "MsgConfirmRevertTweaks": "להחזיר {0} הגדרות מערכת נבחרות לברירת המחדל?",
     "DnsTestingBadge": "בודק DNS ({0}/{1})...",
-    "DnsBestBadge": "מומלץ: {0} ({1} ms)"
+    "DnsBestBadge": "מומלץ: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "הסר את Microsoft Edge (שומר על WebView2)",
+    "ChkQueueDisableDefender": "השבת את Windows Defender ו-SmartScreen",
+    "ChkQueueRemoveXbox": "הסר את כל אפליקציות Xbox ו-Game Bar",
+    "StatusActive": "פעיל",
+    "StatusDisabled": "מושבת"
   },
   "fa-IR": {
     "_meta": {
@@ -11848,7 +12241,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "ویندوز برای تکمیل تغییرات اکنون راه‌اندازی مجدد شود؟",
     "MsgConfirmRevertTweaks": "{0} تنظیم انتخاب‌شده سیستم به پیش‌فرض برگردانده شود؟",
     "DnsTestingBadge": "آزمایش DNS ({0}/{1})...",
-    "DnsBestBadge": "پیشنهادی: {0} ({1} ms)"
+    "DnsBestBadge": "پیشنهادی: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "حذف Microsoft Edge (با حفظ WebView2)",
+    "ChkQueueDisableDefender": "غیرفعال‌سازی Windows Defender و SmartScreen",
+    "ChkQueueRemoveXbox": "حذف همه برنامه‌های Xbox و Game Bar",
+    "StatusActive": "فعال",
+    "StatusDisabled": "غیرفعال"
   },
   "ms-MY": {
     "_meta": {
@@ -12014,7 +12412,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Mulakan semula Windows sekarang untuk melengkapkan perubahan?",
     "MsgConfirmRevertTweaks": "Pulihkan {0} tetapan sistem dipilih kepada asal?",
     "DnsTestingBadge": "Menguji DNS ({0}/{1})...",
-    "DnsBestBadge": "Disyorkan: {0} ({1} ms)"
+    "DnsBestBadge": "Disyorkan: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Alih keluar Microsoft Edge (kekal WebView2)",
+    "ChkQueueDisableDefender": "Lumpuhkan Windows Defender & SmartScreen",
+    "ChkQueueRemoveXbox": "Buang semua aplikasi Xbox & Game Bar",
+    "StatusActive": "Aktif",
+    "StatusDisabled": "Dilumpuhkan"
   },
   "tl-PH": {
     "_meta": {
@@ -12180,7 +12583,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "I-restart ang Windows ngayon upang makumpleto ang mga pagbabago?",
     "MsgConfirmRevertTweaks": "Ibalik ang {0} napiling tweak ng system sa default?",
     "DnsTestingBadge": "Sinusubukan ang DNS ({0}/{1})...",
-    "DnsBestBadge": "Inirerekomenda: {0} ({1} ms)"
+    "DnsBestBadge": "Inirerekomenda: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Alisin ang Microsoft Edge (panatilihin WebView2)",
+    "ChkQueueDisableDefender": "I-disable ang Windows Defender at SmartScreen",
+    "ChkQueueRemoveXbox": "Alisin lahat ng Xbox apps at Game Bar",
+    "StatusActive": "Aktibo",
+    "StatusDisabled": "Naka-disable"
   },
   "bn-BD": {
     "_meta": {
@@ -12346,7 +12754,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "পরিবর্তন সম্পন্ন করতে এখনই Windows রিস্টার্ট করবেন?",
     "MsgConfirmRevertTweaks": "নির্বাচিত {0}টি সিস্টেম সেটিংস ডিফল্টে ফিরিয়ে নেবেন?",
     "DnsTestingBadge": "DNS পরীক্ষা ({0}/{1})...",
-    "DnsBestBadge": "প্রস্তাবিত: {0} ({1} ms)"
+    "DnsBestBadge": "প্রস্তাবিত: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge সরান (WebView2 থাকবে)",
+    "ChkQueueDisableDefender": "Windows Defender ও SmartScreen বন্ধ করুন",
+    "ChkQueueRemoveXbox": "সব Xbox অ্যাপ ও Game Bar সরান",
+    "StatusActive": "সক্রিয়",
+    "StatusDisabled": "বন্ধ"
   },
   "ur-PK": {
     "_meta": {
@@ -12512,7 +12925,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "تبدیلیاں مکمل کرنے کے لیے ابھی Windows دوبارہ شروع کریں؟",
     "MsgConfirmRevertTweaks": "منتخب {0} سسٹم ترتیبات کو ڈیفالٹ پر واپس لائیں؟",
     "DnsTestingBadge": "DNS ٹیسٹ ({0}/{1})...",
-    "DnsBestBadge": "تجویز کردہ: {0} ({1} ms)"
+    "DnsBestBadge": "تجویز کردہ: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge ہٹائیں (WebView2 برقرار)",
+    "ChkQueueDisableDefender": "Windows Defender اور SmartScreen بند کریں",
+    "ChkQueueRemoveXbox": "تمام Xbox ایپس اور Game Bar ہٹائیں",
+    "StatusActive": "فعال",
+    "StatusDisabled": "غیر فعال"
   },
   "az-Latn-AZ": {
     "_meta": {
@@ -12678,7 +13096,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Dəyişiklikləri tamamlamaq üçün Windows indi yenidən başlasın?",
     "MsgConfirmRevertTweaks": "Seçilmiş {0} sistem ayarı ilkin vəziyyətə qaytarılsın?",
     "DnsTestingBadge": "DNS Ölçülür ({0}/{1})...",
-    "DnsBestBadge": "Tövsiyə: {0} ({1} ms)"
+    "DnsBestBadge": "Tövsiyə: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge-i Sil (WebView2 saxlanır)",
+    "ChkQueueDisableDefender": "Windows Defender və SmartScreen-i Bağla",
+    "ChkQueueRemoveXbox": "Bütün Xbox tətbiqlərini və Game Bar-ı sil",
+    "StatusActive": "Aktiv",
+    "StatusDisabled": "Deaktiv"
   },
   "kk-KZ": {
     "_meta": {
@@ -12844,7 +13267,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Өзгерістерді аяқтау үшін Windows-ты қазір қайта қосу керек пе?",
     "MsgConfirmRevertTweaks": "Таңдалған {0} жүйе баптауын бастапқы күйге қайтару керек пе?",
     "DnsTestingBadge": "DNS тексеру ({0}/{1})...",
-    "DnsBestBadge": "Ұсынылатын: {0} ({1} ms)"
+    "DnsBestBadge": "Ұсынылатын: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge жою (WebView2 сақталады)",
+    "ChkQueueDisableDefender": "Windows Defender және SmartScreen өшіру",
+    "ChkQueueRemoveXbox": "Барлық Xbox қолданбалары мен Game Bar жою",
+    "StatusActive": "Белсенді",
+    "StatusDisabled": "Өшірілген"
   },
   "uz-Latn-UZ": {
     "_meta": {
@@ -13010,7 +13438,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Oʻzgarishlarni yakunlash uchun Windows qayta yuklansinmi?",
     "MsgConfirmRevertTweaks": "Tanlangan {0} tizim sozlamasi asl holiga qaytarilsinmi?",
     "DnsTestingBadge": "DNS tekshirilmoqda ({0}/{1})...",
-    "DnsBestBadge": "Tavsiya: {0} ({1} ms)"
+    "DnsBestBadge": "Tavsiya: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Microsoft Edge-ni oʻchirish (WebView2 qoladi)",
+    "ChkQueueDisableDefender": "Windows Defender va SmartScreen-ni oʻchirish",
+    "ChkQueueRemoveXbox": "Barcha Xbox ilovalari va Game Bar-ni oʻchirish",
+    "StatusActive": "Faol",
+    "StatusDisabled": "Oʻchirilgan"
   },
   "sr-Latn-RS": {
     "_meta": {
@@ -13176,7 +13609,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Restartovati Windows sada radi primene izmena?",
     "MsgConfirmRevertTweaks": "Vratiti {0} izabranih sistemskih postavki na podrazumevano?",
     "DnsTestingBadge": "Testiranje DNS ({0}/{1})...",
-    "DnsBestBadge": "Preporučeno: {0} ({1} ms)"
+    "DnsBestBadge": "Preporučeno: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Ukloni Microsoft Edge (čuva WebView2)",
+    "ChkQueueDisableDefender": "Onemogući Windows Defender i SmartScreen",
+    "ChkQueueRemoveXbox": "Ukloni sve Xbox aplikacije i Game Bar",
+    "StatusActive": "Aktivan",
+    "StatusDisabled": "Onemogućen"
   },
   "hr-HR": {
     "_meta": {
@@ -13342,7 +13780,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Ponovno pokrenuti Windows sada za dovršetak promjena?",
     "MsgConfirmRevertTweaks": "Vratiti {0} odabranih postavki sustava na zadano?",
     "DnsTestingBadge": "Testiranje DNS-a ({0}/{1})...",
-    "DnsBestBadge": "Preporučeno: {0} ({1} ms)"
+    "DnsBestBadge": "Preporučeno: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Ukloni Microsoft Edge (zadržava WebView2)",
+    "ChkQueueDisableDefender": "Onemogući Windows Defender i SmartScreen",
+    "ChkQueueRemoveXbox": "Ukloni sve Xbox aplikacije i Game Bar",
+    "StatusActive": "Aktivan",
+    "StatusDisabled": "Onemogućen"
   },
   "sl-SI": {
     "_meta": {
@@ -13508,7 +13951,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Želite zdaj znova zagnati Windows za dokončanje sprememb?",
     "MsgConfirmRevertTweaks": "Povrniti {0} izbranih sistemskih nastavitev na privzeto?",
     "DnsTestingBadge": "Preizkus DNS ({0}/{1})...",
-    "DnsBestBadge": "Priporočeno: {0} ({1} ms)"
+    "DnsBestBadge": "Priporočeno: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Odstrani Microsoft Edge (ohrani WebView2)",
+    "ChkQueueDisableDefender": "Onemogoči Windows Defender in SmartScreen",
+    "ChkQueueRemoveXbox": "Odstrani vse aplikacije Xbox in Game Bar",
+    "StatusActive": "Aktiven",
+    "StatusDisabled": "Onemogočen"
   },
   "lt-LT": {
     "_meta": {
@@ -13674,7 +14122,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Paleisti Windows iš naujo dabar, kad užbaigtumėte pakeitimus?",
     "MsgConfirmRevertTweaks": "Atkurti {0} pasirinktų sistemos nustatymų į numatytuosius?",
     "DnsTestingBadge": "DNS testas ({0}/{1})...",
-    "DnsBestBadge": "Rekomenduojama: {0} ({1} ms)"
+    "DnsBestBadge": "Rekomenduojama: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Pašalinti Microsoft Edge (išsaugo WebView2)",
+    "ChkQueueDisableDefender": "Išjungti Windows Defender ir SmartScreen",
+    "ChkQueueRemoveXbox": "Pašalinti visas Xbox programas ir Game Bar",
+    "StatusActive": "Aktyvus",
+    "StatusDisabled": "Išjungta"
   },
   "lv-LV": {
     "_meta": {
@@ -13840,7 +14293,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Restartēt Windows tūlīt, lai pabeigtu izmaiņas?",
     "MsgConfirmRevertTweaks": "Atjaunot {0} atlasītos sistēmas iestatījumus uz noklusējumu?",
     "DnsTestingBadge": "DNS tests ({0}/{1})...",
-    "DnsBestBadge": "Ieteicams: {0} ({1} ms)"
+    "DnsBestBadge": "Ieteicams: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Noņemt Microsoft Edge (saglabā WebView2)",
+    "ChkQueueDisableDefender": "Atspējot Windows Defender un SmartScreen",
+    "ChkQueueRemoveXbox": "Noņemt visas Xbox lietotnes un Game Bar",
+    "StatusActive": "Aktīvs",
+    "StatusDisabled": "Atspējots"
   },
   "et-EE": {
     "_meta": {
@@ -14006,7 +14464,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Taaskäivitada Windows kohe muudatuste lõpuleviimiseks?",
     "MsgConfirmRevertTweaks": "Taastada {0} valitud süsteemisätet vaikeväärtusele?",
     "DnsTestingBadge": "DNS-i test ({0}/{1})...",
-    "DnsBestBadge": "Soovitatav: {0} ({1} ms)"
+    "DnsBestBadge": "Soovitatav: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Eemalda Microsoft Edge (säilitab WebView2)",
+    "ChkQueueDisableDefender": "Keela Windows Defender ja SmartScreen",
+    "ChkQueueRemoveXbox": "Eemalda kõik Xboxi rakendused ja Game Bar",
+    "StatusActive": "Aktiivne",
+    "StatusDisabled": "Keelatud"
   },
   "ca-ES": {
     "_meta": {
@@ -14172,7 +14635,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Voleu reiniciar Windows ara per completar els canvis?",
     "MsgConfirmRevertTweaks": "Revertir {0} ajustaments del sistema als valors per defecte?",
     "DnsTestingBadge": "Provant DNS ({0}/{1})...",
-    "DnsBestBadge": "Recomanat: {0} ({1} ms)"
+    "DnsBestBadge": "Recomanat: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Suprimeix Microsoft Edge (manté WebView2)",
+    "ChkQueueDisableDefender": "Desactiva Windows Defender i SmartScreen",
+    "ChkQueueRemoveXbox": "Suprimeix totes les apps Xbox i Game Bar",
+    "StatusActive": "Actiu",
+    "StatusDisabled": "Desactivat"
   },
   "eu-ES": {
     "_meta": {
@@ -14338,7 +14806,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Windows orain berrabiarazi aldaketak amaitzeko?",
     "MsgConfirmRevertTweaks": "Leheneratu hautatutako {0} sistemaren ezarpenak?",
     "DnsTestingBadge": "DNS probatzen ({0}/{1})...",
-    "DnsBestBadge": "Gomendatua: {0} ({1} ms)"
+    "DnsBestBadge": "Gomendatua: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Kendu Microsoft Edge (WebView2 mantentzen du)",
+    "ChkQueueDisableDefender": "Desgaitu Windows Defender eta SmartScreen",
+    "ChkQueueRemoveXbox": "Kendu Xbox aplikazio eta Game Bar guztiak",
+    "StatusActive": "Aktibo",
+    "StatusDisabled": "Desgaituta"
   },
   "gl-ES": {
     "_meta": {
@@ -14504,7 +14977,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Reiniciar Windows agora para completar os cambios?",
     "MsgConfirmRevertTweaks": "Reverter {0} axustes do sistema aos valores predeterminados?",
     "DnsTestingBadge": "Probando DNS ({0}/{1})...",
-    "DnsBestBadge": "Recomendado: {0} ({1} ms)"
+    "DnsBestBadge": "Recomendado: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Eliminar Microsoft Edge (conserva WebView2)",
+    "ChkQueueDisableDefender": "Desactivar Windows Defender e SmartScreen",
+    "ChkQueueRemoveXbox": "Eliminar todas as apps de Xbox e Game Bar",
+    "StatusActive": "Activo",
+    "StatusDisabled": "Desactivado"
   },
   "af-ZA": {
     "_meta": {
@@ -14670,7 +15148,12 @@ $sync.configs.locales = @'
     "MsgConfirmReboot": "Herbegin Windows nou om veranderinge te voltooi?",
     "MsgConfirmRevertTweaks": "Herstel {0} gekose stelselinstellings na verstek?",
     "DnsTestingBadge": "Toets DNS ({0}/{1})...",
-    "DnsBestBadge": "Aanbeveel: {0} ({1} ms)"
+    "DnsBestBadge": "Aanbeveel: {0} ({1} ms)",
+    "ChkQueueRemoveEdge": "Verwyder Microsoft Edge (behou WebView2)",
+    "ChkQueueDisableDefender": "Deaktiveer Windows Defender en SmartScreen",
+    "ChkQueueRemoveXbox": "Verwyder alle Xbox-toepassings en Game Bar",
+    "StatusActive": "Aktief",
+    "StatusDisabled": "Gedeaktiveer"
   }
 }
 
@@ -17516,16 +17999,20 @@ $sync.XamlText = @'
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
-                        <StackPanel Orientation="Horizontal" Background="Transparent">
-                            <Border x:Name="box" Width="17" Height="17" CornerRadius="4"
+                        <Grid Background="Transparent">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border x:Name="box" Grid.Column="0" Width="17" Height="17" CornerRadius="4"
                                     Background="#18181B" BorderBrush="#4C4C58" BorderThickness="1.2"
                                     VerticalAlignment="Center">
                                 <Path x:Name="chk" Data="M 3.5,8.5 L 6.8,11.8 L 13,4.8"
                                       Stroke="#FFFFFF" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                       Visibility="Collapsed"/>
                             </Border>
-                            <ContentPresenter Margin="6,0,0,0" VerticalAlignment="Center"/>
-                        </StackPanel>
+                            <ContentPresenter Grid.Column="1" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="box" Property="Background" Value="#2B7CE9"/>
@@ -18216,21 +18703,62 @@ $sync.XamlText = @'
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
                         <DockPanel Grid.Row="0" Margin="0,0,0,8">
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Border x:Name="BadgeOneDriveState" Background="#26262C" CornerRadius="4" Padding="7,2" Margin="0,0,8,0" VerticalAlignment="Center">
-                                    <TextBlock x:Name="TxtOneDriveState" Text="-" FontSize="11" FontWeight="Medium" Foreground="#A1A1AA"/>
-                                </Border>
-                                <CheckBox x:Name="ChkQueueOneDrive" Tag="loc:ChkQueueOneDrive" Content="Remove &amp; disable Microsoft OneDrive" VerticalAlignment="Center" Margin="0,0,14,0"/>
-                                <TextBlock x:Name="TxtDebloatSelectionCount" Text="0 selected" VerticalAlignment="Center" Foreground="#FBBF24" FontWeight="SemiBold" FontSize="12.5"/>
-                            </StackPanel>
+                            <TextBlock x:Name="TxtDebloatSelectionCount" DockPanel.Dock="Right" Text="0 selected" VerticalAlignment="Center" Foreground="#FBBF24" FontWeight="SemiBold" FontSize="12.5"/>
                             <TextBlock Tag="loc:LblStep3Title" Text="Step 3: Pre-Installed App &amp; AI Cleanup" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                         </DockPanel>
 
-                        <Grid Grid.Row="1" Margin="0,0,0,10">
+                        <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,10">
+                            <Border Background="#18181E" BorderBrush="#2A2A34" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,8,0">
+                                <DockPanel LastChildFill="True">
+                                    <Border x:Name="BadgeOneDriveState" DockPanel.Dock="Right" Background="#26262C" CornerRadius="4" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtOneDriveState" Text="-" FontSize="10.5" FontWeight="Medium" Foreground="#A1A1AA"/>
+                                    </Border>
+                                    <CheckBox x:Name="ChkQueueOneDrive" IsChecked="False" VerticalAlignment="Center">
+                                        <TextBlock Tag="loc:ChkQueueOneDrive" Text="Remove &amp; disable OneDrive" TextWrapping="Wrap" Foreground="#E4E4E7" FontSize="12" FontWeight="Medium"/>
+                                    </CheckBox>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Background="#18181E" BorderBrush="#2A2A34" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,8,0">
+                                <DockPanel LastChildFill="True">
+                                    <Border x:Name="BadgeEdgeState" DockPanel.Dock="Right" Background="#26262C" CornerRadius="4" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtEdgeState" Text="-" FontSize="10.5" FontWeight="Medium" Foreground="#A1A1AA"/>
+                                    </Border>
+                                    <CheckBox x:Name="ChkQueueRemoveEdge" IsChecked="False" VerticalAlignment="Center">
+                                        <TextBlock Tag="loc:ChkQueueRemoveEdge" Text="Uninstall Microsoft Edge" TextWrapping="Wrap" Foreground="#E4E4E7" FontSize="12" FontWeight="Medium"/>
+                                    </CheckBox>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Background="#18181E" BorderBrush="#2A2A34" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,8,0">
+                                <DockPanel LastChildFill="True">
+                                    <Border x:Name="BadgeDefenderState" DockPanel.Dock="Right" Background="#26262C" CornerRadius="4" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtDefenderState" Text="-" FontSize="10.5" FontWeight="Medium" Foreground="#A1A1AA"/>
+                                    </Border>
+                                    <CheckBox x:Name="ChkQueueDisableDefender" IsChecked="False" VerticalAlignment="Center">
+                                        <TextBlock Tag="loc:ChkQueueDisableDefender" Text="Disable Windows Defender" TextWrapping="Wrap" Foreground="#E4E4E7" FontSize="12" FontWeight="Medium"/>
+                                    </CheckBox>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Background="#18181E" BorderBrush="#2A2A34" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0">
+                                <DockPanel LastChildFill="True">
+                                    <Border x:Name="BadgeXboxState" DockPanel.Dock="Right" Background="#26262C" CornerRadius="4" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtXboxState" Text="-" FontSize="10.5" FontWeight="Medium" Foreground="#A1A1AA"/>
+                                    </Border>
+                                    <CheckBox x:Name="ChkQueueRemoveXbox" IsChecked="False" VerticalAlignment="Center">
+                                        <TextBlock Tag="loc:ChkQueueRemoveXbox" Text="Remove Xbox &amp; Game Bar" TextWrapping="Wrap" Foreground="#E4E4E7" FontSize="12" FontWeight="Medium"/>
+                                    </CheckBox>
+                                </DockPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <Grid Grid.Row="2" Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
@@ -18258,7 +18786,7 @@ $sync.XamlText = @'
                             </StackPanel>
                         </Grid>
 
-                        <Border Grid.Row="2" Background="#1A1A1E" BorderBrush="#2C2C33" BorderThickness="1,1,1,0" CornerRadius="6,6,0,0" Padding="12,7">
+                        <Border Grid.Row="3" Background="#1A1A1E" BorderBrush="#2C2C33" BorderThickness="1,1,1,0" CornerRadius="6,6,0,0" Padding="12,7">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="27"/>
@@ -18276,7 +18804,7 @@ $sync.XamlText = @'
                             </Grid>
                         </Border>
 
-                        <ListBox x:Name="LstDebloat" Grid.Row="3" Style="{StaticResource DarkListBox}">
+                        <ListBox x:Name="LstDebloat" Grid.Row="4" Style="{StaticResource DarkListBox}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <Grid>
@@ -18303,7 +18831,7 @@ $sync.XamlText = @'
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <StackPanel x:Name="EmptyDebloatPanel" Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                        <StackPanel x:Name="EmptyDebloatPanel" Grid.Row="4" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
                             <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="#52525B" HorizontalAlignment="Center" Margin="0,0,0,8"/>
                             <TextBlock Tag="loc:LblNoSearchResults" Text="No matching items found." FontSize="13.5" FontWeight="SemiBold" Foreground="#A1A1AA" HorizontalAlignment="Center" Margin="0,0,0,10"/>
                             <Button x:Name="BtnDebloatResetFilters" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetFilters" Content="Reset Filters" HorizontalAlignment="Center"/>
@@ -18639,6 +19167,9 @@ function Invoke-WinForgeHeadlessPlan {
         [string[]]$DebloatIds = @(),
         [bool]$DebloatSafe = $false,
         [bool]$OneDrive = $false,
+        [bool]$RemoveEdge = $false,
+        [bool]$DisableDefender = $false,
+        [bool]$RemoveXbox = $false,
         [string]$Dns = "__KEEP__",
         [switch]$DryRun,
         [switch]$Revert,
@@ -18655,7 +19186,7 @@ function Invoke-WinForgeHeadlessPlan {
         Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Previewing plan without modifying Windows (TweakAction=$tweakAction):"
         Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Apps ($($appList.Count)): $($appList -join ', ')"
         Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Tweaks ($($twList.Count) - $tweakAction): $($twList -join ', ')"
-        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Cleanup Appx ($($targetDebloat.Count)): $($targetDebloat -join ', ') | OneDrive=$OneDrive | DNS=$Dns"
+        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Cleanup Appx ($($targetDebloat.Count)): $($targetDebloat -join ', ') | OneDrive=$OneDrive | Edge=$RemoveEdge | Defender=$DisableDefender | Xbox=$RemoveXbox | DNS=$Dns"
         return
     }
     if (Get-Command Set-WinForgeSleepPrevention -ErrorAction SilentlyContinue) { $null = Set-WinForgeSleepPrevention -Enable $true }
@@ -18682,8 +19213,11 @@ function Invoke-WinForgeHeadlessPlan {
             }
             if ($targetDebloat.Count -gt 0) { $null = Remove-WinForgeAppxPackages -PackageIds $targetDebloat }
             if ($OneDrive) { $null = Invoke-WinForgeOneDriveUninstall }
+            if ($RemoveEdge) { $null = Invoke-WinForgeEdgeUninstall }
+            if ($DisableDefender) { $null = Invoke-WinForgeDisableDefender }
+            if ($RemoveXbox) { $null = Invoke-WinForgeXboxUninstall }
         }
-        if (($appliedTweaks.Count -gt 0 -or $targetDebloat.Count -gt 0) -and (Get-Command Invoke-WinForgeAutoShellRefresh -ErrorAction SilentlyContinue)) {
+        if (($appliedTweaks.Count -gt 0 -or $targetDebloat.Count -gt 0 -or $RemoveEdge -or $DisableDefender -or $RemoveXbox) -and (Get-Command Invoke-WinForgeAutoShellRefresh -ErrorAction SilentlyContinue)) {
             Invoke-WinForgeAutoShellRefresh -Tweaks $appliedTweaks
         }
     } finally {
@@ -18735,8 +19269,11 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert) {
             $sync.CurrentLocale = Resolve-WinForgeLocale -RequestedLocale ([string]$cfgObj.Locale)
         }
         $cfgDns = if ($cfgObj.PSObject.Properties["Dns"] -and $cfgObj.Dns) { [string]$cfgObj.Dns } else { "__KEEP__" }
-        $cfgOd = [bool]($cfgObj.PSObject.Properties["OneDrive"] -and $cfgObj.OneDrive)
-        Invoke-WinForgeHeadlessPlan -Apps ([string[]]$cfgObj.Apps) -Tweaks ([string[]]$cfgObj.Tweaks) -DebloatIds ([string[]]$cfgObj.Debloat) -OneDrive $cfgOd -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint
+        $cfgOd  = [bool]($cfgObj.PSObject.Properties["OneDrive"] -and $cfgObj.OneDrive)
+        $cfgEdge = [bool]($cfgObj.PSObject.Properties["RemoveEdge"] -and $cfgObj.RemoveEdge)
+        $cfgDef  = [bool]($cfgObj.PSObject.Properties["DisableDefender"] -and $cfgObj.DisableDefender)
+        $cfgXbox = [bool]($cfgObj.PSObject.Properties["RemoveXbox"] -and $cfgObj.RemoveXbox)
+        Invoke-WinForgeHeadlessPlan -Apps ([string[]]$cfgObj.Apps) -Tweaks ([string[]]$cfgObj.Tweaks) -DebloatIds ([string[]]$cfgObj.Debloat) -OneDrive $cfgOd -RemoveEdge $cfgEdge -DisableDefender $cfgDef -RemoveXbox $cfgXbox -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint
     }
     Write-WinForgeLog -Level "OK" -Component "Headless" -Message "Headless run completed."
     if ($env:WINFORGE_HEADLESS_CHILD -eq "1" -or $script:WinForgeIsFileProcess) { exit 0 }

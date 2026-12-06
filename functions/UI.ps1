@@ -278,8 +278,10 @@ function Show-WinForgeUI {
     if ($sync.Controls["ChkDebloatSelectedOnly"]) {
         $sync.Controls["ChkDebloatSelectedOnly"].Add_Click({ Update-WinForgeDebloatView })
     }
-    if ($sync.Controls["ChkQueueOneDrive"]) {
-        $sync.Controls["ChkQueueOneDrive"].Add_Click({ Update-WinForgeDebloatSelectionCount })
+    foreach ($topCleanupCtrl in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox")) {
+        if ($sync.Controls[$topCleanupCtrl]) {
+            $sync.Controls[$topCleanupCtrl].Add_Click({ Update-WinForgeDebloatSelectionCount })
+        }
     }
     $sync.Controls["LstDebloat"].AddHandler(
         [System.Windows.Controls.CheckBox]::ClickEvent,
@@ -308,6 +310,9 @@ function Show-WinForgeUI {
     $sync.Controls["BtnDebloatClear"].Add_Click({
         $sync.UserOverrodeSelections = $true
         foreach ($d in $sync.DebloatItems) { $d.IsSelected = $false }
+        foreach ($topCtrl in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox")) {
+            if ($sync.Controls[$topCtrl]) { $sync.Controls[$topCtrl].IsChecked = $false }
+        }
         Update-WinForgeDebloatView
     })
     $sync.Controls["BtnDebloatScan"].Add_Click({ Start-WinForgeAutoDebloatScan })

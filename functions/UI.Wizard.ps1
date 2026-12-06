@@ -359,7 +359,7 @@ function Update-WinForgeLocalizedDynamicContent {
         $sync.Controls["TxtAdminBadge"].Text = if ($sync.LastTelemetry.IsAdmin) { Get-WinForgeText -Key "BadgeAdmin" } else { Get-WinForgeText -Key "BadgeStandardUser" }
         $sync.Controls["TelWinget"].Text = if ($sync.LastTelemetry.WingetReady) { Get-WinForgeText -Key "TelWingetReady" } else { Get-WinForgeText -Key "TelWingetMissing" }
     }
-    Sync-WinForgeOneDriveBadge
+    Sync-WinForgeTopCleanupBadges
     if ($sync.Controls["BorderLogContainer"] -and $sync.Controls["BtnToggleLogs"]) {
         $isVis = ($sync.Controls["BorderLogContainer"].Visibility -eq [System.Windows.Visibility]::Visible)
         $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key $(if ($isVis) { "BtnHideLogs" } else { "BtnShowLogs" })
@@ -436,6 +436,15 @@ function Update-WinForgeReviewSummary {
     $cleanupLabels = @()
     if ($sync.Controls["ChkQueueOneDrive"] -and $sync.Controls["ChkQueueOneDrive"].IsChecked) {
         $cleanupLabels += "Microsoft OneDrive"
+    }
+    if ($sync.Controls["ChkQueueRemoveEdge"] -and $sync.Controls["ChkQueueRemoveEdge"].IsChecked) {
+        $cleanupLabels += "Microsoft Edge"
+    }
+    if ($sync.Controls["ChkQueueDisableDefender"] -and $sync.Controls["ChkQueueDisableDefender"].IsChecked) {
+        $cleanupLabels += "Windows Defender"
+    }
+    if ($sync.Controls["ChkQueueRemoveXbox"] -and $sync.Controls["ChkQueueRemoveXbox"].IsChecked) {
+        $cleanupLabels += "Xbox & Game Bar"
     }
     $cleanupLabels += @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Name })
     Set-WinForgeReviewCard -CountCtrl "TxtReviewCleanupCount" -ListCtrl "TxtReviewCleanupList" -Labels $cleanupLabels -MaxPreview 6 -NoneText $noneTxt
@@ -614,12 +623,16 @@ function Invoke-WinForgeQueuedSetup {
     }
     $debloatIds = @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.PackageId })
     $tweakList = @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Raw })
-    $removeOneDrive = [bool]($sync.Controls["ChkQueueOneDrive"] -and $sync.Controls["ChkQueueOneDrive"].IsChecked)
+    $removeOneDrive  = [bool]($sync.Controls["ChkQueueOneDrive"] -and $sync.Controls["ChkQueueOneDrive"].IsChecked)
+    $removeEdge      = [bool]($sync.Controls["ChkQueueRemoveEdge"] -and $sync.Controls["ChkQueueRemoveEdge"].IsChecked)
+    $disableDefender = [bool]($sync.Controls["ChkQueueDisableDefender"] -and $sync.Controls["ChkQueueDisableDefender"].IsChecked)
+    $removeXbox      = [bool]($sync.Controls["ChkQueueRemoveXbox"] -and $sync.Controls["ChkQueueRemoveXbox"].IsChecked)
     $createRestore = [bool]($sync.Controls["ChkRestorePoint"] -and $sync.Controls["ChkRestorePoint"].IsChecked)
     $dnsSel = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { $sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "__KEEP__" }
 
     $newAppCnt = @($selectedApps | Where-Object { $_.StatusKey -ne "StatusInstalled" }).Count
-    $cleanCnt = $debloatIds.Count + $(if ($removeOneDrive) { 1 } else { 0 })
+    $topCleanCnt = $(if ($removeOneDrive) { 1 } else { 0 }) + $(if ($removeEdge) { 1 } else { 0 }) + $(if ($disableDefender) { 1 } else { 0 }) + $(if ($removeXbox) { 1 } else { 0 })
+    $cleanCnt = $debloatIds.Count + $topCleanCnt
     $tweakCnt = $tweakList.Count + $(if ($dnsSel -and $dnsSel -ne "__KEEP__") { 1 } else { 0 })
     if (($newAppCnt + $gpuWingetIds.Count + $cleanCnt + $tweakCnt) -le 0) { return }
 
@@ -644,14 +657,15 @@ function Invoke-WinForgeQueuedSetup {
 
     $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{
         AppIds = $appIds; GpuIds = $gpuWingetIds; DebloatIds = $debloatIds; Tweaks = $tweakList
-        RemoveOneDrive = $removeOneDrive; CreateRestore = $createRestore; DnsMode = $dnsSel
+        RemoveOneDrive = $removeOneDrive; RemoveEdge = $removeEdge; DisableDefender = $disableDefender; RemoveXbox = $removeXbox
+        CreateRestore = $createRestore; DnsMode = $dnsSel
     } -ScriptBlock {
-        param($AppIds, $GpuIds, $DebloatIds, $Tweaks, $RemoveOneDrive, $CreateRestore, $DnsMode)
-        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $twOk = 0; $twFail = 0; $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false
+        param($AppIds, $GpuIds, $DebloatIds, $Tweaks, $RemoveOneDrive, $RemoveEdge, $DisableDefender, $RemoveXbox, $CreateRestore, $DnsMode)
+        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $twOk = 0; $twFail = 0; $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false; $defChanged = $false
         $null = Set-WinForgeSleepPrevention -Enable $true
         try {
 
-        $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 })
+        $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 }) + $(if ($RemoveEdge) { 1 } else { 0 }) + $(if ($DisableDefender) { 1 } else { 0 }) + $(if ($RemoveXbox) { 1 } else { 0 })
         $progCur = 0
 
         if ($CreateRestore) {
@@ -689,6 +703,21 @@ function Invoke-WinForgeQueuedSetup {
             $progCur++
             Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "OneDrive"
             if (Invoke-WinForgeOneDriveUninstall) { $debCount++ } else { $otherFail++ }
+        }
+        if ($RemoveEdge -and -not $sync.CancelSetupRequested) {
+            $progCur++
+            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Microsoft Edge"
+            if (Invoke-WinForgeEdgeUninstall) { $debCount++ } else { $otherFail++ }
+        }
+        if ($DisableDefender -and -not $sync.CancelSetupRequested) {
+            $progCur++
+            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Windows Defender"
+            if (Invoke-WinForgeDisableDefender) { $defChanged = $true } else { $otherFail++ }
+        }
+        if ($RemoveXbox -and -not $sync.CancelSetupRequested) {
+            $progCur++
+            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Xbox & Game Bar"
+            if (Invoke-WinForgeXboxUninstall) { $debCount++ } else { $otherFail++ }
         }
 
         $needOnline = (($GpuIds -and $GpuIds.Count -gt 0) -or ($AppIds -and $AppIds.Count -gt 0))
@@ -734,7 +763,7 @@ function Invoke-WinForgeQueuedSetup {
             }
         }
 
-        if (-not $sync.CancelSetupRequested -and ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged)) {
+        if (-not $sync.CancelSetupRequested -and ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $defChanged)) {
             Invoke-WinForgeAutoShellRefresh -Tweaks $Tweaks
         } else {
             Send-WinForgeShellSettingChange
@@ -755,7 +784,7 @@ function Invoke-WinForgeQueuedSetup {
             DebloatRemoved = $debCount
             OfflineSkipped = $offlineSkip
             Cancelled      = $wasCancelled
-            NeedReboot     = ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $wingetReboot)
+            NeedReboot     = ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $wingetReboot -or $defChanged)
         }
         } finally {
             $null = Set-WinForgeSleepPrevention -Enable $false

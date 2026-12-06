@@ -372,20 +372,30 @@ function Start-WinForgeAutoAppsScan {
 }
 
 function Start-WinForgeAutoDebloatScan {
-    <# Scans installed Appx packages and OneDrive state in background for Step 3 cleanup. #>
+    <# Scans installed Appx packages and top system cleanup targets in background for Step 3. #>
     param([switch]$SmartSelect)
     Set-WinForgeStepScanning -StepIndex 3 -IsScanning $true
     $doSmart = [bool]$SmartSelect
     $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ DoSmart = $doSmart } -ScriptBlock {
         param([bool]$DoSmart)
-        return @{ Set = (Get-WinForgeInstalledAppxSet); HasOneDrive = (Test-WinForgeOneDrivePresent); Smart = $DoSmart }
+        return @{
+            Set         = (Get-WinForgeInstalledAppxSet)
+            HasOneDrive = (Test-WinForgeOneDrivePresent)
+            HasEdge     = (Test-WinForgeEdgePresent)
+            HasDefender = (Test-WinForgeDefenderActive)
+            HasXbox     = (Test-WinForgeXboxPresent)
+            Smart       = $DoSmart
+        }
     } -OnComplete {
         param($res)
         Set-WinForgeStepScanning -StepIndex 3 -IsScanning $false
         $set = $res.Set
         $sync.InstalledAppxSet = $set
         $sync.OneDrivePresent = [bool]$res.HasOneDrive
-        Sync-WinForgeOneDriveBadge
+        $sync.EdgePresent     = [bool]$res.HasEdge
+        $sync.DefenderActive  = [bool]$res.HasDefender
+        $sync.XboxPresent     = [bool]$res.HasXbox
+        Sync-WinForgeTopCleanupBadges
         $doS = $res.Smart
         $pInfo = Get-WinForgeStatusPalette "info"
         $pW = Get-WinForgeStatusPalette "warn"
