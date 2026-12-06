@@ -168,7 +168,10 @@
     "ChkQueueDisableDefender": "Disable Windows Defender & SmartScreen",
     "ChkQueueRemoveXbox": "Remove all Xbox apps & Game Bar",
     "StatusActive": "Active",
-    "StatusDisabled": "Disabled"
+    "StatusDisabled": "Disabled",
+    "TipDefenderTamper": "Windows Security Tamper Protection is ON. Turn it off in Windows Security first so Defender stays disabled.",
+    "ReviewRunningTitle": "Applying your setup...",
+    "ReviewFailedAppsNote": "Failed apps: {0}"
   },
   "tr-TR": {
     "_meta": {
@@ -339,7 +342,10 @@
     "ChkQueueDisableDefender": "Windows Defender ve SmartScreen'i Kapat",
     "ChkQueueRemoveXbox": "Tüm Xbox uygulamalarını ve Game Bar'ı kaldır",
     "StatusActive": "Aktif",
-    "StatusDisabled": "Kapalı"
+    "StatusDisabled": "Kapalı",
+    "TipDefenderTamper": "Windows Güvenliği Kurcalamaya Karşı Koruma AÇIK. Defender'ın kapalı kalması için önce Windows Güvenliği'nden kapatın.",
+    "ReviewRunningTitle": "Kurulumunuz uygulanıyor...",
+    "ReviewFailedAppsNote": "Başarısız uygulamalar: {0}"
   },
   "de-DE": {
     "_meta": {
@@ -510,7 +516,10 @@
     "ChkQueueDisableDefender": "Windows Defender & SmartScreen deaktivieren",
     "ChkQueueRemoveXbox": "Alle Xbox-Apps & Game Bar entfernen",
     "StatusActive": "Aktiv",
-    "StatusDisabled": "Deaktiviert"
+    "StatusDisabled": "Deaktiviert",
+    "TipDefenderTamper": "Manipulationsschutz in Windows-Sicherheit ist EIN. Schalten Sie ihn dort zuerst aus, damit Defender deaktiviert bleibt.",
+    "ReviewRunningTitle": "Einrichtung wird angewendet...",
+    "ReviewFailedAppsNote": "Fehlgeschlagene Apps: {0}"
   },
   "fr-FR": {
     "_meta": {
@@ -681,7 +690,10 @@
     "ChkQueueDisableDefender": "Désactiver Windows Defender et SmartScreen",
     "ChkQueueRemoveXbox": "Supprimer toutes les apps Xbox et Game Bar",
     "StatusActive": "Actif",
-    "StatusDisabled": "Désactivé"
+    "StatusDisabled": "Désactivé",
+    "TipDefenderTamper": "La protection contre les falsifications est ACTIVÉE dans Sécurité Windows. Désactivez-la d'abord pour garder Defender désactivé.",
+    "ReviewRunningTitle": "Application de votre configuration...",
+    "ReviewFailedAppsNote": "Applications échouées : {0}"
   },
   "es-ES": {
     "_meta": {
@@ -852,7 +864,10 @@
     "ChkQueueDisableDefender": "Desactivar Windows Defender y SmartScreen",
     "ChkQueueRemoveXbox": "Eliminar todas las apps de Xbox y Game Bar",
     "StatusActive": "Activo",
-    "StatusDisabled": "Desactivado"
+    "StatusDisabled": "Desactivado",
+    "TipDefenderTamper": "La protección contra alteraciones está ACTIVADA en Seguridad de Windows. Desactívela primero para mantener Defender desactivado.",
+    "ReviewRunningTitle": "Aplicando su configuración...",
+    "ReviewFailedAppsNote": "Aplicaciones fallidas: {0}"
   },
   "it-IT": {
     "_meta": {
@@ -1023,7 +1038,10 @@
     "ChkQueueDisableDefender": "Disattiva Windows Defender e SmartScreen",
     "ChkQueueRemoveXbox": "Rimuovi tutte le app Xbox e Game Bar",
     "StatusActive": "Attivo",
-    "StatusDisabled": "Disattivato"
+    "StatusDisabled": "Disattivato",
+    "TipDefenderTamper": "La protezione da manomissione è ATTIVA in Sicurezza di Windows. Disattivala prima affinché Defender resti disabilitato.",
+    "ReviewRunningTitle": "Applicazione della configurazione...",
+    "ReviewFailedAppsNote": "App non riuscite: {0}"
   },
   "pt-BR": {
     "_meta": {
@@ -1194,7 +1212,10 @@
     "ChkQueueDisableDefender": "Desativar Windows Defender e SmartScreen",
     "ChkQueueRemoveXbox": "Remover todos os apps Xbox e Game Bar",
     "StatusActive": "Ativo",
-    "StatusDisabled": "Desativado"
+    "StatusDisabled": "Desativado",
+    "TipDefenderTamper": "A Proteção contra Adulteração está ATIVADA na Segurança do Windows. Desative-a primeiro para manter o Defender desativado.",
+    "ReviewRunningTitle": "Aplicando sua configuração...",
+    "ReviewFailedAppsNote": "Apps com falha: {0}"
   },
   "pt-PT": {
     "_meta": {
@@ -1365,7 +1386,10 @@
     "ChkQueueDisableDefender": "Desativar Windows Defender e SmartScreen",
     "ChkQueueRemoveXbox": "Remover todas as apps Xbox e Game Bar",
     "StatusActive": "Ativo",
-    "StatusDisabled": "Desativado"
+    "StatusDisabled": "Desativado",
+    "TipDefenderTamper": "A Proteção contra Adulteração está ATIVADA na Segurança do Windows. Desative-a primeiro para manter o Defender desativado.",
+    "ReviewRunningTitle": "A aplicar a configuração...",
+    "ReviewFailedAppsNote": "Aplicações com falha: {0}"
   },
   "ru-RU": {
     "_meta": {
@@ -1536,7 +1560,10 @@
     "ChkQueueDisableDefender": "Отключить Windows Defender и SmartScreen",
     "ChkQueueRemoveXbox": "Удалить все приложения Xbox и Game Bar",
     "StatusActive": "Активен",
-    "StatusDisabled": "Отключён"
+    "StatusDisabled": "Отключён",
+    "TipDefenderTamper": "Защита от подделки в Безопасности Windows ВКЛЮЧЕНА. Отключите её сначала, чтобы Defender оставался выключенным.",
+    "ReviewRunningTitle": "Применение настроек...",
+    "ReviewFailedAppsNote": "Не удалось установить: {0}"
   },
   "uk-UA": {
     "_meta": {
@@ -1707,7 +1734,10 @@
     "ChkQueueDisableDefender": "Вимкнути Windows Defender і SmartScreen",
     "ChkQueueRemoveXbox": "Видалити всі програми Xbox і Game Bar",
     "StatusActive": "Активний",
-    "StatusDisabled": "Вимкнено"
+    "StatusDisabled": "Вимкнено",
+    "TipDefenderTamper": "Захист від підробки в Безпеці Windows УВІМКНЕНО. Вимкніть його спершу, щоб Defender залишався вимкненим.",
+    "ReviewRunningTitle": "Застосування налаштувань...",
+    "ReviewFailedAppsNote": "Невдалі програми: {0}"
   },
   "pl-PL": {
     "_meta": {
@@ -1878,7 +1908,10 @@
     "ChkQueueDisableDefender": "Wyłącz Windows Defender i SmartScreen",
     "ChkQueueRemoveXbox": "Usuń wszystkie aplikacje Xbox i Game Bar",
     "StatusActive": "Aktywny",
-    "StatusDisabled": "Wyłączony"
+    "StatusDisabled": "Wyłączony",
+    "TipDefenderTamper": "Ochrona przed naruszeniami w Zabezpieczeniach Windows jest WŁĄCZONA. Wyłącz ją najpierw, aby Defender pozostał wyłączony.",
+    "ReviewRunningTitle": "Stosowanie konfiguracji...",
+    "ReviewFailedAppsNote": "Nieudane aplikacje: {0}"
   },
   "nl-NL": {
     "_meta": {
@@ -2049,7 +2082,10 @@
     "ChkQueueDisableDefender": "Windows Defender en SmartScreen uitschakelen",
     "ChkQueueRemoveXbox": "Alle Xbox-apps en Game Bar verwijderen",
     "StatusActive": "Actief",
-    "StatusDisabled": "Uitgeschakeld"
+    "StatusDisabled": "Uitgeschakeld",
+    "TipDefenderTamper": "Manipulatiebeveiliging in Windows-beveiliging staat AAN. Schakel deze eerst uit zodat Defender uitgeschakeld blijft.",
+    "ReviewRunningTitle": "Configuratie wordt toegepast...",
+    "ReviewFailedAppsNote": "Mislukte apps: {0}"
   },
   "ja-JP": {
     "_meta": {
@@ -2220,7 +2256,10 @@
     "ChkQueueDisableDefender": "Windows Defender と SmartScreen を無効化",
     "ChkQueueRemoveXbox": "すべての Xbox アプリと Game Bar を削除",
     "StatusActive": "有効",
-    "StatusDisabled": "無効"
+    "StatusDisabled": "無効",
+    "TipDefenderTamper": "Windows セキュリティの改ざん防止がオンです。Defender を無効のままにするには先にオフにしてください。",
+    "ReviewRunningTitle": "セットアップを適用しています...",
+    "ReviewFailedAppsNote": "失敗したアプリ: {0}"
   },
   "ko-KR": {
     "_meta": {
@@ -2391,7 +2430,10 @@
     "ChkQueueDisableDefender": "Windows Defender 및 SmartScreen 비활성화",
     "ChkQueueRemoveXbox": "모든 Xbox 앱 및 Game Bar 제거",
     "StatusActive": "활성",
-    "StatusDisabled": "비활성"
+    "StatusDisabled": "비활성",
+    "TipDefenderTamper": "Windows 보안의 변조 보호가 켜져 있습니다. Defender를 비활성화 상태로 유지하려면 먼저 끄세요.",
+    "ReviewRunningTitle": "설정을 적용하는 중...",
+    "ReviewFailedAppsNote": "실패한 앱: {0}"
   },
   "zh-CN": {
     "_meta": {
@@ -2562,7 +2604,10 @@
     "ChkQueueDisableDefender": "禁用 Windows Defender 和 SmartScreen",
     "ChkQueueRemoveXbox": "移除所有 Xbox 应用和 Game Bar",
     "StatusActive": "已启用",
-    "StatusDisabled": "已禁用"
+    "StatusDisabled": "已禁用",
+    "TipDefenderTamper": "Windows 安全中心的篡改防护已开启。请先在其中关闭它，以保持 Defender 处于禁用状态。",
+    "ReviewRunningTitle": "正在应用您的配置...",
+    "ReviewFailedAppsNote": "失败的应用：{0}"
   },
   "zh-TW": {
     "_meta": {
@@ -2733,7 +2778,10 @@
     "ChkQueueDisableDefender": "停用 Windows Defender 與 SmartScreen",
     "ChkQueueRemoveXbox": "移除所有 Xbox 應用程式與 Game Bar",
     "StatusActive": "啟用中",
-    "StatusDisabled": "已停用"
+    "StatusDisabled": "已停用",
+    "TipDefenderTamper": "Windows 安全性中的竄改防護已開啟。請先將其關閉，以維持 Defender 停用狀態。",
+    "ReviewRunningTitle": "正在套用您的設定...",
+    "ReviewFailedAppsNote": "失敗的應用程式：{0}"
   },
   "ar-SA": {
     "_meta": {
@@ -2904,7 +2952,10 @@
     "ChkQueueDisableDefender": "تعطيل Windows Defender و SmartScreen",
     "ChkQueueRemoveXbox": "إزالة جميع تطبيقات Xbox وشريط الألعاب",
     "StatusActive": "نشط",
-    "StatusDisabled": "معطل"
+    "StatusDisabled": "معطل",
+    "TipDefenderTamper": "الحماية من التلاعب قيد التشغيل في أمان Windows. أوقف تشغيلها أولاً ليبقى Defender معطلاً.",
+    "ReviewRunningTitle": "جارٍ تطبيق الإعداد...",
+    "ReviewFailedAppsNote": "التطبيقات الفاشلة: {0}"
   },
   "hi-IN": {
     "_meta": {
@@ -3075,7 +3126,10 @@
     "ChkQueueDisableDefender": "Windows Defender और SmartScreen बंद करें",
     "ChkQueueRemoveXbox": "सभी Xbox ऐप्स और Game Bar हटाएँ",
     "StatusActive": "सक्रिय",
-    "StatusDisabled": "बंद"
+    "StatusDisabled": "बंद",
+    "TipDefenderTamper": "Windows सुरक्षा में टैम्पर प्रोटेक्शन चालू है। Defender को बंद रखने के लिए पहले इसे बंद करें।",
+    "ReviewRunningTitle": "आपका सेटअप लागू किया जा रहा है...",
+    "ReviewFailedAppsNote": "विफल ऐप्स: {0}"
   },
   "id-ID": {
     "_meta": {
@@ -3246,7 +3300,10 @@
     "ChkQueueDisableDefender": "Nonaktifkan Windows Defender & SmartScreen",
     "ChkQueueRemoveXbox": "Hapus semua aplikasi Xbox & Game Bar",
     "StatusActive": "Aktif",
-    "StatusDisabled": "Nonaktif"
+    "StatusDisabled": "Nonaktif",
+    "TipDefenderTamper": "Perlindungan Perusakan di Keamanan Windows AKTIF. Matikan dulu di sana agar Defender tetap nonaktif.",
+    "ReviewRunningTitle": "Menerapkan pengaturan Anda...",
+    "ReviewFailedAppsNote": "Aplikasi gagal: {0}"
   },
   "vi-VN": {
     "_meta": {
@@ -3417,7 +3474,10 @@
     "ChkQueueDisableDefender": "Tắt Windows Defender & SmartScreen",
     "ChkQueueRemoveXbox": "Gỡ toàn bộ ứng dụng Xbox & Game Bar",
     "StatusActive": "Hoạt động",
-    "StatusDisabled": "Đã tắt"
+    "StatusDisabled": "Đã tắt",
+    "TipDefenderTamper": "Tính năng Bảo vệ chống giả mạo trong Bảo mật Windows đang BẬT. Hãy tắt trước để giữ Defender luôn tắt.",
+    "ReviewRunningTitle": "Đang áp dụng thiết lập...",
+    "ReviewFailedAppsNote": "Ứng dụng thất bại: {0}"
   },
   "th-TH": {
     "_meta": {
@@ -3588,7 +3648,10 @@
     "ChkQueueDisableDefender": "ปิด Windows Defender และ SmartScreen",
     "ChkQueueRemoveXbox": "ลบแอป Xbox และ Game Bar ทั้งหมด",
     "StatusActive": "เปิดอยู่",
-    "StatusDisabled": "ปิดแล้ว"
+    "StatusDisabled": "ปิดแล้ว",
+    "TipDefenderTamper": "การป้องกันการปลอมแปลงในความปลอดภัยของ Windows เปิดอยู่ โปรดปิดก่อนเพื่อให้ Defender ปิดอยู่",
+    "ReviewRunningTitle": "กำลังนำการตั้งค่าไปใช้...",
+    "ReviewFailedAppsNote": "แอปที่ล้มเหลว: {0}"
   },
   "sv-SE": {
     "_meta": {
@@ -3759,7 +3822,10 @@
     "ChkQueueDisableDefender": "Inaktivera Windows Defender & SmartScreen",
     "ChkQueueRemoveXbox": "Ta bort alla Xbox-appar och Game Bar",
     "StatusActive": "Aktiv",
-    "StatusDisabled": "Inaktiverad"
+    "StatusDisabled": "Inaktiverad",
+    "TipDefenderTamper": "Manipuleringsskydd i Windows-säkerhet är PÅ. Stäng av det först så att Defender förblir inaktiverat.",
+    "ReviewRunningTitle": "Tillämpar din konfiguration...",
+    "ReviewFailedAppsNote": "Misslyckade appar: {0}"
   },
   "nb-NO": {
     "_meta": {
@@ -3930,7 +3996,10 @@
     "ChkQueueDisableDefender": "Deaktiver Windows Defender og SmartScreen",
     "ChkQueueRemoveXbox": "Fjern alle Xbox-apper og Game Bar",
     "StatusActive": "Aktiv",
-    "StatusDisabled": "Deaktivert"
+    "StatusDisabled": "Deaktivert",
+    "TipDefenderTamper": "Manipuleringsbeskyttelse i Windows-sikkerhet er PÅ. Slå den av først slik at Defender forblir deaktivert.",
+    "ReviewRunningTitle": "Bruker oppsettet ditt...",
+    "ReviewFailedAppsNote": "Mislykkede apper: {0}"
   },
   "da-DK": {
     "_meta": {
@@ -4101,7 +4170,10 @@
     "ChkQueueDisableDefender": "Deaktiver Windows Defender og SmartScreen",
     "ChkQueueRemoveXbox": "Fjern alle Xbox-apps og Game Bar",
     "StatusActive": "Aktiv",
-    "StatusDisabled": "Deaktiveret"
+    "StatusDisabled": "Deaktiveret",
+    "TipDefenderTamper": "Manipulationsbeskyttelse i Windows Sikkerhed er TIL. Slå den fra først, så Defender forbliver deaktiveret.",
+    "ReviewRunningTitle": "Anvender din opsætning...",
+    "ReviewFailedAppsNote": "Mislykkede apps: {0}"
   },
   "fi-FI": {
     "_meta": {
@@ -4272,7 +4344,10 @@
     "ChkQueueDisableDefender": "Poista Windows Defender ja SmartScreen käytöstä",
     "ChkQueueRemoveXbox": "Poista kaikki Xbox-sovellukset ja Game Bar",
     "StatusActive": "Käytössä",
-    "StatusDisabled": "Pois käytöstä"
+    "StatusDisabled": "Pois käytöstä",
+    "TipDefenderTamper": "Windowsin suojauksen peukalointisuojaus on PÄÄLLÄ. Poista se ensin käytöstä, jotta Defender pysyy pois päältä.",
+    "ReviewRunningTitle": "Otetaan määrityksiä käyttöön...",
+    "ReviewFailedAppsNote": "Epäonnistuneet sovellukset: {0}"
   },
   "cs-CZ": {
     "_meta": {
@@ -4443,7 +4518,10 @@
     "ChkQueueDisableDefender": "Zakázat Windows Defender a SmartScreen",
     "ChkQueueRemoveXbox": "Odebrat všechny aplikace Xbox a Game Bar",
     "StatusActive": "Aktivní",
-    "StatusDisabled": "Zakázáno"
+    "StatusDisabled": "Zakázáno",
+    "TipDefenderTamper": "Ochrana před neoprávněnou manipulací v Zabezpečení Windows je ZAPNUTÁ. Nejprve ji vypněte, aby Defender zůstal vypnutý.",
+    "ReviewRunningTitle": "Používání nastavení...",
+    "ReviewFailedAppsNote": "Neúspěšné aplikace: {0}"
   },
   "sk-SK": {
     "_meta": {
@@ -4614,7 +4692,10 @@
     "ChkQueueDisableDefender": "Zakázať Windows Defender a SmartScreen",
     "ChkQueueRemoveXbox": "Odstrániť všetky aplikácie Xbox a Game Bar",
     "StatusActive": "Aktívny",
-    "StatusDisabled": "Zakázané"
+    "StatusDisabled": "Zakázané",
+    "TipDefenderTamper": "Ochrana pred neoprávnenou manipuláciou v Zabezpečení Windows je ZAPNUTÁ. Najprv ju vypnite, aby Defender zostal vypnutý.",
+    "ReviewRunningTitle": "Aplikovanie nastavenia...",
+    "ReviewFailedAppsNote": "Neúspěšné aplikácie: {0}"
   },
   "hu-HU": {
     "_meta": {
@@ -4785,7 +4866,10 @@
     "ChkQueueDisableDefender": "Windows Defender és SmartScreen kikapcsolása",
     "ChkQueueRemoveXbox": "Összes Xbox alkalmazás és Game Bar törlése",
     "StatusActive": "Aktív",
-    "StatusDisabled": "Kikapcsolva"
+    "StatusDisabled": "Kikapcsolva",
+    "TipDefenderTamper": "A Windows Biztonság jogosulatlan módosítás elleni védelme BE van kapcsolva. Kapcsolja ki először, hogy a Defender kikapcsolva maradjon.",
+    "ReviewRunningTitle": "Beállítások alkalmazása...",
+    "ReviewFailedAppsNote": "Sikertelen alkalmazások: {0}"
   },
   "ro-RO": {
     "_meta": {
@@ -4956,7 +5040,10 @@
     "ChkQueueDisableDefender": "Dezactivează Windows Defender și SmartScreen",
     "ChkQueueRemoveXbox": "Elimină toate aplicațiile Xbox și Game Bar",
     "StatusActive": "Activ",
-    "StatusDisabled": "Dezactivat"
+    "StatusDisabled": "Dezactivat",
+    "TipDefenderTamper": "Protecția împotriva modificării în Securitate Windows este ACTIVATĂ. Dezactivați-o mai întâi ca Defender să rămână oprit.",
+    "ReviewRunningTitle": "Se aplică configurarea...",
+    "ReviewFailedAppsNote": "Aplicații eșuate: {0}"
   },
   "bg-BG": {
     "_meta": {
@@ -5127,7 +5214,10 @@
     "ChkQueueDisableDefender": "Изключи Windows Defender и SmartScreen",
     "ChkQueueRemoveXbox": "Премахни всички Xbox приложения и Game Bar",
     "StatusActive": "Активен",
-    "StatusDisabled": "Изключен"
+    "StatusDisabled": "Изключен",
+    "TipDefenderTamper": "Защитата от подправяне в Защита в Windows е ВКЛЮЧЕНА. Изключете я първо, за да остане Defender деактивиран.",
+    "ReviewRunningTitle": "Прилагане на настройката...",
+    "ReviewFailedAppsNote": "Неуспешни приложения: {0}"
   },
   "el-GR": {
     "_meta": {
@@ -5298,7 +5388,10 @@
     "ChkQueueDisableDefender": "Απενεργοποίηση Windows Defender & SmartScreen",
     "ChkQueueRemoveXbox": "Αφαίρεση όλων των εφαρμογών Xbox & Game Bar",
     "StatusActive": "Ενεργό",
-    "StatusDisabled": "Ανενεργό"
+    "StatusDisabled": "Ανενεργό",
+    "TipDefenderTamper": "Η Προστασία από παραβίαση στην Ασφάλεια των Windows είναι ΕΝΕΡΓΗ. Απενεργοποιήστε την πρώτα ώστε το Defender να παραμείνει ανενεργό.",
+    "ReviewRunningTitle": "Εφαρμογή της ρύθμισης...",
+    "ReviewFailedAppsNote": "Αποτυχημένες εφαρμογές: {0}"
   },
   "he-IL": {
     "_meta": {
@@ -5469,7 +5562,10 @@
     "ChkQueueDisableDefender": "השבת את Windows Defender ו-SmartScreen",
     "ChkQueueRemoveXbox": "הסר את כל אפליקציות Xbox ו-Game Bar",
     "StatusActive": "פעיל",
-    "StatusDisabled": "מושבת"
+    "StatusDisabled": "מושבת",
+    "TipDefenderTamper": "הגנה מפני שינויים בלתי מורשים באבטחת Windows פועלת. כבה אותה תחילה כדי ש-Defender יישאר מושבת.",
+    "ReviewRunningTitle": "מחיל את ההגדרה שלך...",
+    "ReviewFailedAppsNote": "אפליקציות שנכשלו: {0}"
   },
   "fa-IR": {
     "_meta": {
@@ -5640,7 +5736,10 @@
     "ChkQueueDisableDefender": "غیرفعال‌سازی Windows Defender و SmartScreen",
     "ChkQueueRemoveXbox": "حذف همه برنامه‌های Xbox و Game Bar",
     "StatusActive": "فعال",
-    "StatusDisabled": "غیرفعال"
+    "StatusDisabled": "غیرفعال",
+    "TipDefenderTamper": "محافظت در برابر دستکاری در امنیت ویندوز روشن است. ابتدا آن را خاموش کنید تا Defender غیرفعال بماند.",
+    "ReviewRunningTitle": "در حال اعمال تنظیمات شما...",
+    "ReviewFailedAppsNote": "برنامه‌های ناموفق: {0}"
   },
   "ms-MY": {
     "_meta": {
@@ -5811,7 +5910,10 @@
     "ChkQueueDisableDefender": "Lumpuhkan Windows Defender & SmartScreen",
     "ChkQueueRemoveXbox": "Buang semua aplikasi Xbox & Game Bar",
     "StatusActive": "Aktif",
-    "StatusDisabled": "Dilumpuhkan"
+    "StatusDisabled": "Dilumpuhkan",
+    "TipDefenderTamper": "Perlindungan Gangguan dalam Keselamatan Windows AKTIF. Matikannya dahulu supaya Defender kekal dinyahdayakan.",
+    "ReviewRunningTitle": "Menggunakan persediaan anda...",
+    "ReviewFailedAppsNote": "Aplikasi gagal: {0}"
   },
   "tl-PH": {
     "_meta": {
@@ -5982,7 +6084,10 @@
     "ChkQueueDisableDefender": "I-disable ang Windows Defender at SmartScreen",
     "ChkQueueRemoveXbox": "Alisin lahat ng Xbox apps at Game Bar",
     "StatusActive": "Aktibo",
-    "StatusDisabled": "Naka-disable"
+    "StatusDisabled": "Naka-disable",
+    "TipDefenderTamper": "NAKA-ON ang Tamper Protection sa Windows Security. I-off muna ito upang manatiling naka-disable ang Defender.",
+    "ReviewRunningTitle": "Inilalapat ang iyong setup...",
+    "ReviewFailedAppsNote": "Nabigong mga app: {0}"
   },
   "bn-BD": {
     "_meta": {
@@ -6153,7 +6258,10 @@
     "ChkQueueDisableDefender": "Windows Defender ও SmartScreen বন্ধ করুন",
     "ChkQueueRemoveXbox": "সব Xbox অ্যাপ ও Game Bar সরান",
     "StatusActive": "সক্রিয়",
-    "StatusDisabled": "বন্ধ"
+    "StatusDisabled": "বন্ধ",
+    "TipDefenderTamper": "Windows Security-এ Tamper Protection চালু আছে। Defender বন্ধ রাখতে প্রথমে এটি বন্ধ করুন।",
+    "ReviewRunningTitle": "আপনার সেটআপ প্রয়োগ করা হচ্ছে...",
+    "ReviewFailedAppsNote": "ব্যর্থ অ্যাপসমূহ: {0}"
   },
   "ur-PK": {
     "_meta": {
@@ -6324,7 +6432,10 @@
     "ChkQueueDisableDefender": "Windows Defender اور SmartScreen بند کریں",
     "ChkQueueRemoveXbox": "تمام Xbox ایپس اور Game Bar ہٹائیں",
     "StatusActive": "فعال",
-    "StatusDisabled": "غیر فعال"
+    "StatusDisabled": "غیر فعال",
+    "TipDefenderTamper": "ونڈوز سیکیورٹی میں ٹیمپر پروٹیکشن آن ہے۔ Defender کو بند رکھنے کے لیے پہلے اسے بند کریں۔",
+    "ReviewRunningTitle": "آپ کا سیٹ اپ لاگو کیا جا رہا ہے...",
+    "ReviewFailedAppsNote": "ناکام ایپس: {0}"
   },
   "az-Latn-AZ": {
     "_meta": {
@@ -6495,7 +6606,10 @@
     "ChkQueueDisableDefender": "Windows Defender və SmartScreen-i Bağla",
     "ChkQueueRemoveXbox": "Bütün Xbox tətbiqlərini və Game Bar-ı sil",
     "StatusActive": "Aktiv",
-    "StatusDisabled": "Deaktiv"
+    "StatusDisabled": "Deaktiv",
+    "TipDefenderTamper": "Windows Təhlükəsizliyində Müdaxilədən Qoruma AÇIQDIR. Defender-in bağlı qalması üçün əvvəlcə onu söndürün.",
+    "ReviewRunningTitle": "Quraşdırmanız tətbiq edilir...",
+    "ReviewFailedAppsNote": "Uğursuz tətbiqlər: {0}"
   },
   "kk-KZ": {
     "_meta": {
@@ -6666,7 +6780,10 @@
     "ChkQueueDisableDefender": "Windows Defender және SmartScreen өшіру",
     "ChkQueueRemoveXbox": "Барлық Xbox қолданбалары мен Game Bar жою",
     "StatusActive": "Белсенді",
-    "StatusDisabled": "Өшірілген"
+    "StatusDisabled": "Өшірілген",
+    "TipDefenderTamper": "Windows қауіпсіздігіндегі өзгертуден қорғау ҚОСУЛЫ. Defender өшірулі қалуы үшін алдымен оны өшіріңіз.",
+    "ReviewRunningTitle": "Баптау қолданылуда...",
+    "ReviewFailedAppsNote": "Сәтсіз қолданбалар: {0}"
   },
   "uz-Latn-UZ": {
     "_meta": {
@@ -6837,7 +6954,10 @@
     "ChkQueueDisableDefender": "Windows Defender va SmartScreen-ni oʻchirish",
     "ChkQueueRemoveXbox": "Barcha Xbox ilovalari va Game Bar-ni oʻchirish",
     "StatusActive": "Faol",
-    "StatusDisabled": "Oʻchirilgan"
+    "StatusDisabled": "Oʻchirilgan",
+    "TipDefenderTamper": "Windows Xavfsizligida Buzishdan himoya YOQIQ. Defender o'chiq qolishi uchun avval uni o'chiring.",
+    "ReviewRunningTitle": "Sozlamalaringiz qo'llanmoqda...",
+    "ReviewFailedAppsNote": "Muvaffaqiyatsiz ilovalar: {0}"
   },
   "sr-Latn-RS": {
     "_meta": {
@@ -7008,7 +7128,10 @@
     "ChkQueueDisableDefender": "Onemogući Windows Defender i SmartScreen",
     "ChkQueueRemoveXbox": "Ukloni sve Xbox aplikacije i Game Bar",
     "StatusActive": "Aktivan",
-    "StatusDisabled": "Onemogućen"
+    "StatusDisabled": "Onemogućen",
+    "TipDefenderTamper": "Zaštita od neovlašćenih promena u Windows bezbednosti je UKLJUČENA. Isključite je prvo da bi Defender ostao onemogućen.",
+    "ReviewRunningTitle": "Primenjivanje podešavanja...",
+    "ReviewFailedAppsNote": "Neuspele aplikacije: {0}"
   },
   "hr-HR": {
     "_meta": {
@@ -7179,7 +7302,10 @@
     "ChkQueueDisableDefender": "Onemogući Windows Defender i SmartScreen",
     "ChkQueueRemoveXbox": "Ukloni sve Xbox aplikacije i Game Bar",
     "StatusActive": "Aktivan",
-    "StatusDisabled": "Onemogućen"
+    "StatusDisabled": "Onemogućen",
+    "TipDefenderTamper": "Zaštita od neovlaštenih promjena u Windows sigurnosti je UKLJUČENA. Prvo je isključite kako bi Defender ostao onemogućen.",
+    "ReviewRunningTitle": "Primjena postavki...",
+    "ReviewFailedAppsNote": "Neuspjele aplikacije: {0}"
   },
   "sl-SI": {
     "_meta": {
@@ -7350,7 +7476,10 @@
     "ChkQueueDisableDefender": "Onemogoči Windows Defender in SmartScreen",
     "ChkQueueRemoveXbox": "Odstrani vse aplikacije Xbox in Game Bar",
     "StatusActive": "Aktiven",
-    "StatusDisabled": "Onemogočen"
+    "StatusDisabled": "Onemogočen",
+    "TipDefenderTamper": "Zaščita pred nedovoljenimi posegi v Varnosti Windows je VKLOPLJENA. Najprej jo izklopite, da Defender ostane onemogočen.",
+    "ReviewRunningTitle": "Uveljavljanje nastavitev...",
+    "ReviewFailedAppsNote": "Neuspešne aplikacije: {0}"
   },
   "lt-LT": {
     "_meta": {
@@ -7521,7 +7650,10 @@
     "ChkQueueDisableDefender": "Išjungti Windows Defender ir SmartScreen",
     "ChkQueueRemoveXbox": "Pašalinti visas Xbox programas ir Game Bar",
     "StatusActive": "Aktyvus",
-    "StatusDisabled": "Išjungta"
+    "StatusDisabled": "Išjungta",
+    "TipDefenderTamper": "Apsauga nuo klastojimo „Windows“ saugoje yra ĮJUNGTA. Pirmiausia ją išjunkite, kad „Defender“ liktų išjungtas.",
+    "ReviewRunningTitle": "Taikoma sąranka...",
+    "ReviewFailedAppsNote": "Nepavykusios programos: {0}"
   },
   "lv-LV": {
     "_meta": {
@@ -7692,7 +7824,10 @@
     "ChkQueueDisableDefender": "Atspējot Windows Defender un SmartScreen",
     "ChkQueueRemoveXbox": "Noņemt visas Xbox lietotnes un Game Bar",
     "StatusActive": "Aktīvs",
-    "StatusDisabled": "Atspējots"
+    "StatusDisabled": "Atspējots",
+    "TipDefenderTamper": "Aizsardzība pret viltošanu Windows drošībā ir IESLĒGTA. Vispirms izslēdziet to, lai Defender paliktu atspējots.",
+    "ReviewRunningTitle": "Tiek lietota iestatīšana...",
+    "ReviewFailedAppsNote": "Neizdevušās lietotnes: {0}"
   },
   "et-EE": {
     "_meta": {
@@ -7863,7 +7998,10 @@
     "ChkQueueDisableDefender": "Keela Windows Defender ja SmartScreen",
     "ChkQueueRemoveXbox": "Eemalda kõik Xboxi rakendused ja Game Bar",
     "StatusActive": "Aktiivne",
-    "StatusDisabled": "Keelatud"
+    "StatusDisabled": "Keelatud",
+    "TipDefenderTamper": "Windowsi turvalisuse rikkumiskaitse on SEES. Lülitage see esmalt välja, et Defender püsiks keelatuna.",
+    "ReviewRunningTitle": "Seadistuse rakendamine...",
+    "ReviewFailedAppsNote": "Ebaõnnestunud rakendused: {0}"
   },
   "ca-ES": {
     "_meta": {
@@ -8034,7 +8172,10 @@
     "ChkQueueDisableDefender": "Desactiva Windows Defender i SmartScreen",
     "ChkQueueRemoveXbox": "Suprimeix totes les apps Xbox i Game Bar",
     "StatusActive": "Actiu",
-    "StatusDisabled": "Desactivat"
+    "StatusDisabled": "Desactivat",
+    "TipDefenderTamper": "La protecció contra manipulacions està ACTIVADA a Seguretat de Windows. Desactiveu-la primer perquè Defender continuï desactivat.",
+    "ReviewRunningTitle": "S'està aplicant la configuració...",
+    "ReviewFailedAppsNote": "Aplicacions fallides: {0}"
   },
   "eu-ES": {
     "_meta": {
@@ -8205,7 +8346,10 @@
     "ChkQueueDisableDefender": "Desgaitu Windows Defender eta SmartScreen",
     "ChkQueueRemoveXbox": "Kendu Xbox aplikazio eta Game Bar guztiak",
     "StatusActive": "Aktibo",
-    "StatusDisabled": "Desgaituta"
+    "StatusDisabled": "Desgaituta",
+    "TipDefenderTamper": "Manipulazioaren aurkako babesa AKTIBATUTA dago Windows-en segurtasunean. Desaktibatu lehenik Defender desgaituta mantentzeko.",
+    "ReviewRunningTitle": "Konfigurazioa aplikatzen...",
+    "ReviewFailedAppsNote": "Huts egindako aplikazioak: {0}"
   },
   "gl-ES": {
     "_meta": {
@@ -8376,7 +8520,10 @@
     "ChkQueueDisableDefender": "Desactivar Windows Defender e SmartScreen",
     "ChkQueueRemoveXbox": "Eliminar todas as apps de Xbox e Game Bar",
     "StatusActive": "Activo",
-    "StatusDisabled": "Desactivado"
+    "StatusDisabled": "Desactivado",
+    "TipDefenderTamper": "A protección contra manipulacións está ACTIVADA en Seguridade de Windows. Desactívaa primeiro para manter Defender desactivado.",
+    "ReviewRunningTitle": "Aplicando a configuración...",
+    "ReviewFailedAppsNote": "Aplicacións fallidas: {0}"
   },
   "af-ZA": {
     "_meta": {
@@ -8547,6 +8694,9 @@
     "ChkQueueDisableDefender": "Deaktiveer Windows Defender en SmartScreen",
     "ChkQueueRemoveXbox": "Verwyder alle Xbox-toepassings en Game Bar",
     "StatusActive": "Aktief",
-    "StatusDisabled": "Gedeaktiveer"
+    "StatusDisabled": "Gedeaktiveer",
+    "TipDefenderTamper": "Peuterbeskerming in Windows-sekuriteit is AAN. Skakel dit eers af sodat Defender gedeaktiveer bly.",
+    "ReviewRunningTitle": "Pas jou opstelling toe...",
+    "ReviewFailedAppsNote": "Mislukte toepassings: {0}"
   }
 }

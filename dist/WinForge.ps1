@@ -236,9 +236,9 @@ function Get-WinForgeInstalledWingetIds {
 }
 
 function Test-WinForgeWingetSuccessCode {
-    <# Checks whether Winget exit code represents success, already-installed (0x8A15002B), or reboot-required (3010). #>
+    <# Checks whether Winget exit code represents success, already-installed (0x8A15002B/0x8A150061), or reboot-required (3010/1641). #>
     param([int]$ExitCode)
-    return ($ExitCode -eq 0 -or $ExitCode -eq -1978335189 -or $ExitCode -eq 3010)
+    return ($ExitCode -eq 0 -or $ExitCode -eq -1978335189 -or $ExitCode -eq -1978335135 -or $ExitCode -eq 3010 -or $ExitCode -eq 1641)
 }
 
 function Invoke-WinForgeWingetCommand {
@@ -298,7 +298,14 @@ function Invoke-WinForgeWingetInstallById {
         "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"
     )
     Write-WinForgeLog -Component "Apps" -Message "Installing '$label' via Winget ($($target.PackageId))..."
-    return (Invoke-WinForgeWingetCommand -ArgumentList $args -Label $label)
+    $code = Invoke-WinForgeWingetCommand -ArgumentList $args -Label $label
+    # Retry once automatically on transient network/installer lock failures (skip package-not-found 0x8A150014 and user cancel)
+    if ((-not (Test-WinForgeWingetSuccessCode -ExitCode $code)) -and ($code -ne -1978335212) -and (-not ($sync -and $sync.CancelSetupRequested))) {
+        Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Transient failure installing '$label' (ExitCode: $code). Retrying once..."
+        Start-Sleep -Seconds 2
+        $code = Invoke-WinForgeWingetCommand -ArgumentList $args -Label $label
+    }
+    return $code
 }
 
 function Install-WinForgeApps {
@@ -311,12 +318,12 @@ function Install-WinForgeApps {
 
     if (-not $AppIds -or $AppIds.Count -eq 0) {
         Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "No applications selected."
-        return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = 0 }
+        return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = 0; RebootRequired = $false; FailedNames = @() }
     }
 
     if (-not (Resolve-WinForgeAutoWinget)) {
         Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Cannot install via Winget because winget.exe is unavailable."
-        return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = $AppIds.Count }
+        return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = $AppIds.Count; RebootRequired = $false; FailedNames = @($AppIds) }
     }
 
     Write-WinForgeLog -Component "Apps" -Message "Scanning installed packages to skip existing apps..."
@@ -328,6 +335,7 @@ function Install-WinForgeApps {
     $okCount = 0
     $skipCount = 0
     $failCount = 0
+    $failedNames = @()
     $rebootNeed = $false
     $stepIdx = 0
 
@@ -358,17 +366,18 @@ function Install-WinForgeApps {
 
         $code = Invoke-WinForgeWingetInstallById -RawId $app.WingetId -DisplayName $app.Name
         if (Test-WinForgeWingetSuccessCode -ExitCode $code) {
-            if ($code -eq 3010) { $rebootNeed = $true }
+            if ($code -eq 3010 -or $code -eq 1641) { $rebootNeed = $true }
             Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Completed '$($app.Name)'."
             $okCount++
         } else {
             Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Failed '$($app.Name)' (ExitCode: $code)."
             $failCount++
+            $failedNames += [string]$app.Name
         }
     }
 
     Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Batch complete: $okCount installed, $skipCount skipped (up-to-date), $failCount failed."
-    return [PSCustomObject]@{ Installed = $okCount; Skipped = $skipCount; Failed = $failCount; RebootRequired = $rebootNeed }
+    return [PSCustomObject]@{ Installed = $okCount; Skipped = $skipCount; Failed = $failCount; RebootRequired = $rebootNeed; FailedNames = @($failedNames) }
 }
 
 # === Module: Automation.ps1 ===
@@ -741,22 +750,24 @@ function Start-WinForgeAutoDebloatScan {
     $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ DoSmart = $doSmart } -ScriptBlock {
         param([bool]$DoSmart)
         return @{
-            Set         = (Get-WinForgeInstalledAppxSet)
-            HasOneDrive = (Test-WinForgeOneDrivePresent)
-            HasEdge     = (Test-WinForgeEdgePresent)
-            HasDefender = (Test-WinForgeDefenderActive)
-            HasXbox     = (Test-WinForgeXboxPresent)
-            Smart       = $DoSmart
+            Set            = (Get-WinForgeInstalledAppxSet)
+            HasOneDrive    = (Test-WinForgeOneDrivePresent)
+            HasEdge        = (Test-WinForgeEdgePresent)
+            HasDefender    = (Test-WinForgeDefenderActive)
+            DefenderTamper = (Test-WinForgeDefenderTamperProtected)
+            HasXbox        = (Test-WinForgeXboxPresent)
+            Smart          = $DoSmart
         }
     } -OnComplete {
         param($res)
         Set-WinForgeStepScanning -StepIndex 3 -IsScanning $false
         $set = $res.Set
         $sync.InstalledAppxSet = $set
-        $sync.OneDrivePresent = [bool]$res.HasOneDrive
-        $sync.EdgePresent     = [bool]$res.HasEdge
-        $sync.DefenderActive  = [bool]$res.HasDefender
-        $sync.XboxPresent     = [bool]$res.HasXbox
+        $sync.OneDrivePresent         = [bool]$res.HasOneDrive
+        $sync.EdgePresent             = [bool]$res.HasEdge
+        $sync.DefenderActive          = [bool]$res.HasDefender
+        $sync.DefenderTamperProtected = [bool]$res.DefenderTamper
+        $sync.XboxPresent             = [bool]$res.HasXbox
         Sync-WinForgeTopCleanupBadges
         $doS = $res.Smart
         $pInfo = Get-WinForgeStatusPalette "info"
@@ -914,13 +925,12 @@ function Write-WinForgeLog {
             try {
                 $sync.LogBox.AppendText($line + [Environment]::NewLine)
                 $sync.LogBox.ScrollToEnd()
-                if ($sync.StatusText) { $sync.StatusText.Text = $Message }
             } catch { }
         } else {
             if (-not $sync.PendingLogQueue) {
                 $sync.PendingLogQueue = [System.Collections.Concurrent.ConcurrentQueue[hashtable]]::new()
             }
-            $sync.PendingLogQueue.Enqueue(@{ Line = $line; Message = $Message })
+            $sync.PendingLogQueue.Enqueue(@{ Line = $line })
         }
     }
 }
@@ -1077,6 +1087,23 @@ function Set-WinForgeProgressUiDirect {
     if ($sync.StatusText -and $Label) {
         $sync.StatusText.Text = $Label
     }
+    if ($sync.Controls -and $sync.Controls["PbReviewLive"]) {
+        if ($IsDeterminate) {
+            $safeTotal = [Math]::Max(1, $Total)
+            $safeCur = [Math]::Max(0, [Math]::Min($safeTotal, $Current))
+            $pct = [int][Math]::Round(($safeCur * 100.0) / $safeTotal)
+            $sync.Controls["PbReviewLive"].IsIndeterminate = $false
+            $sync.Controls["PbReviewLive"].Minimum = 0
+            $sync.Controls["PbReviewLive"].Maximum = $safeTotal
+            $sync.Controls["PbReviewLive"].Value = $safeCur
+            if ($sync.Controls["TxtReviewLivePct"]) { $sync.Controls["TxtReviewLivePct"].Text = "$pct%" }
+            if ($sync.Controls["TxtReviewLiveStep"] -and $Label) { $sync.Controls["TxtReviewLiveStep"].Text = $Label }
+        } elseif ($IsBusy) {
+            $sync.Controls["PbReviewLive"].IsIndeterminate = $true
+            if ($sync.Controls["TxtReviewLivePct"]) { $sync.Controls["TxtReviewLivePct"].Text = "" }
+            if ($sync.Controls["TxtReviewLiveStep"] -and $Label) { $sync.Controls["TxtReviewLiveStep"].Text = $Label }
+        }
+    }
 }
 
 function Set-WinForgeBusyState {
@@ -1132,22 +1159,15 @@ function Invoke-WinForgeUiPump {
     <# Drains queued logs, progress updates, DNS benchmark UI refreshes, and completed DNS runspace on the UI thread. #>
     if ($sync.PendingLogQueue) {
         $sb = New-Object System.Text.StringBuilder
-        $lastMsg = ""
         $entry = $null
         while ($sync.PendingLogQueue.TryDequeue([ref]$entry)) {
             if ($entry -and $entry.Line) {
                 $null = $sb.AppendLine([string]$entry.Line)
-                if ($entry.Message) { $lastMsg = [string]$entry.Message }
             }
         }
-        if ($sb.Length -gt 0) {
-            if ($sync.LogBox) {
-                $sync.LogBox.AppendText($sb.ToString())
-                $sync.LogBox.ScrollToEnd()
-            }
-            if ($sync.StatusText -and $lastMsg) {
-                $sync.StatusText.Text = $lastMsg
-            }
+        if ($sb.Length -gt 0 -and $sync.LogBox) {
+            $sync.LogBox.AppendText($sb.ToString())
+            $sync.LogBox.ScrollToEnd()
         }
     }
 
@@ -1722,6 +1742,17 @@ function Test-WinForgeDefenderActive {
         return ($svc -and $svc.Status -eq "Running")
     } catch { }
     return $true
+}
+
+function Test-WinForgeDefenderTamperProtected {
+    <# Returns true when Windows Security Tamper Protection is currently turned ON. #>
+    try {
+        if (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue) {
+            $st = Get-MpComputerStatus -ErrorAction SilentlyContinue
+            if ($st) { return [bool]$st.IsTamperProtected }
+        }
+    } catch { }
+    return $false
 }
 
 function Invoke-WinForgeDisableDefender {
@@ -2511,6 +2542,27 @@ function Invoke-WinForgeTweak {
     }
 }
 
+function Get-WinForgeCurrentDnsSummary {
+    <# Reads active physical adapter IPv4 DNS servers for clear display in Step 4 DNS selector. #>
+    try {
+        $adapters = @(Get-NetAdapter -ErrorAction Stop | Where-Object { $_.Status -eq "Up" -and -not $_.Virtual })
+        if ($adapters.Count -eq 0) { return "" }
+        $ips = New-Object System.Collections.Generic.List[string]
+        foreach ($ad in $adapters) {
+            $cfg = Get-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue
+            if ($cfg -and $cfg.ServerAddresses) {
+                foreach ($addr in $cfg.ServerAddresses) {
+                    if ($addr -and (-not $ips.Contains($addr))) { $ips.Add([string]$addr) }
+                }
+            }
+        }
+        if ($ips.Count -eq 0) { return "DHCP" }
+        return [string]$ips[0]
+    } catch {
+        return ""
+    }
+}
+
 function Invoke-WinForgePhysicalAdaptersDns {
     <# Applies a named DNS profile or resets active physical network adapters back to DHCP. #>
     param(
@@ -2966,9 +3018,19 @@ function Update-WinForgeTelemetry {
 
     if ($Async) {
         $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
-            Get-WinForgeSystemTelemetry
+            return @{
+                Telemetry  = (Get-WinForgeSystemTelemetry)
+                CurrentDns = (Get-WinForgeCurrentDnsSummary)
+            }
         } -OnComplete {
-            param($t)
+            param($res)
+            $t = if ($res -and $res.Telemetry) { $res.Telemetry } else { $res }
+            if ($res -and $res.ContainsKey("CurrentDns")) {
+                $sync.CurrentDnsSummary = [string]$res.CurrentDns
+                if (Get-Command Update-WinForgeDnsBenchmarkUi -ErrorAction SilentlyContinue) {
+                    Update-WinForgeDnsBenchmarkUi
+                }
+            }
             if (-not $t) { return }
             Set-WinForgeTelemetryView -Telemetry $t
             if ((-not $sync.UserOverrodeSelections) -and $sync.SelectedHomeProfile -eq "DeveloperWorkstation" -and (-not $t.HasBattery) -and $sync.TweakItems) {
@@ -3135,12 +3197,15 @@ function Show-WinForgeUI {
             }
         })
     }
-    if ($sync.Controls["BtnCancelSetup"]) {
-        $sync.Controls["BtnCancelSetup"].Add_Click({
-            $sync.CancelSetupRequested = $true
-            $sync.Controls["BtnCancelSetup"].IsEnabled = $false
-            Write-WinForgeLog -Level "WARN" -Component "WinForge" -Message "Cancellation requested; finishing current step..."
-        })
+    $cancelAction = {
+        $sync.CancelSetupRequested = $true
+        foreach ($cBtn in @("BtnCancelSetup", "BtnReviewCancel")) {
+            if ($sync.Controls[$cBtn]) { $sync.Controls[$cBtn].IsEnabled = $false }
+        }
+        Write-WinForgeLog -Level "WARN" -Component "WinForge" -Message "Cancellation requested; finishing current step..."
+    }
+    foreach ($cBtn in @("BtnCancelSetup", "BtnReviewCancel")) {
+        if ($sync.Controls[$cBtn]) { $sync.Controls[$cBtn].Add_Click($cancelAction) }
     }
 
     $sync.UserOverrodeSelections = $false
@@ -3200,6 +3265,22 @@ function Show-WinForgeUI {
         if ($dCtrl) {
             $dCtrl.Tag = $dotIdx
             $dCtrl.Add_MouseLeftButtonUp({
+                param($sender, $e)
+                if ($sender.Tag) { Set-WinForgeWizardStep ([int]$sender.Tag) }
+            })
+        }
+    }
+    $reviewCardSteps = @{
+        "BtnReviewCardApps"    = 1
+        "BtnReviewCardGpu"     = 2
+        "BtnReviewCardCleanup" = 3
+        "BtnReviewCardTweaks"  = 4
+    }
+    foreach ($rcName in $reviewCardSteps.Keys) {
+        $rcBtn = $sync.Controls[$rcName]
+        if ($rcBtn) {
+            $rcBtn.Tag = $reviewCardSteps[$rcName]
+            $rcBtn.Add_Click({
                 param($sender, $e)
                 if ($sender.Tag) { Set-WinForgeWizardStep ([int]$sender.Tag) }
             })
@@ -3414,6 +3495,7 @@ function Show-WinForgeUI {
     $sync.DnsItems = $dnsModels
     $sync.Controls["CmbDnsProvider"].ItemsSource = $dnsModels
     $sync.Controls["CmbDnsProvider"].SelectedIndex = 0
+    $sync.Controls["CmbDnsProvider"].Add_SelectionChanged({ Update-WinForgeDnsBenchmarkUi })
 
     if ($sync.Controls["BtnDnsRecommended"]) {
         $sync.Controls["BtnDnsRecommended"].Add_Click({
@@ -3503,11 +3585,28 @@ function Show-WinForgeUI {
 
     $window.Add_PreviewKeyDown({
         param($sender, $e)
-        if ($e.Key -eq [System.Windows.Input.Key]::F -and (([System.Windows.Input.Keyboard]::Modifiers -band [System.Windows.Input.ModifierKeys]::Control) -eq [System.Windows.Input.ModifierKeys]::Control)) {
+        $mods = [System.Windows.Input.Keyboard]::Modifiers
+        if ($e.Key -eq [System.Windows.Input.Key]::F -and (($mods -band [System.Windows.Input.ModifierKeys]::Control) -eq [System.Windows.Input.ModifierKeys]::Control)) {
             $map = @{ 1 = "TxtAppSearch"; 3 = "TxtDebloatSearch"; 4 = "TxtTweakSearch" }
             $step = [int]$sync.CurrentWizardStep
             if ($map.ContainsKey($step) -and $sync.Controls[$map[$step]]) {
                 $null = $sync.Controls[$map[$step]].Focus()
+                $e.Handled = $true
+            }
+        } elseif ($e.Key -eq [System.Windows.Input.Key]::Escape) {
+            $focused = [System.Windows.Input.Keyboard]::FocusedElement
+            if ($focused -is [System.Windows.Controls.TextBox] -and ($focused.Name -in @("TxtAppSearch", "TxtDebloatSearch", "TxtTweakSearch")) -and -not [string]::IsNullOrEmpty($focused.Text)) {
+                $focused.Text = ""
+                $e.Handled = $true
+            }
+        } elseif (($mods -band [System.Windows.Input.ModifierKeys]::Alt) -eq [System.Windows.Input.ModifierKeys]::Alt) {
+            $cur = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
+            $realKey = if ($e.Key -eq [System.Windows.Input.Key]::System) { $e.SystemKey } else { $e.Key }
+            if ($cur -ge 1 -and $realKey -eq [System.Windows.Input.Key]::Left) {
+                Set-WinForgeWizardStep ([Math]::Max(0, $cur - 1))
+                $e.Handled = $true
+            } elseif ($cur -ge 1 -and $cur -lt 5 -and $realKey -eq [System.Windows.Input.Key]::Right) {
+                Set-WinForgeWizardStep ([Math]::Min(5, $cur + 1))
                 $e.Handled = $true
             }
         }
@@ -3663,6 +3762,12 @@ function Sync-WinForgeTopCleanupBadges {
     Sync-WinForgeCleanupBadge -BadgeName "BadgeEdgeState"     -TextName "TxtEdgeState"     -IsActive ([bool]$sync.EdgePresent)
     Sync-WinForgeCleanupBadge -BadgeName "BadgeDefenderState" -TextName "TxtDefenderState" -IsActive ([bool]$sync.DefenderActive) -ActiveKey "StatusActive" -InactiveKey "StatusDisabled" -ActiveTone "warn"
     Sync-WinForgeCleanupBadge -BadgeName "BadgeXboxState"     -TextName "TxtXboxState"     -IsActive ([bool]$sync.XboxPresent)
+
+    if ($sync.Controls) {
+        $tamperTip = if ($sync.DefenderTamperProtected) { Get-WinForgeText -Key "TipDefenderTamper" } else { $null }
+        if ($sync.Controls["CardDefenderCleanup"]) { $sync.Controls["CardDefenderCleanup"].ToolTip = $tamperTip }
+        if ($sync.Controls["ChkQueueDisableDefender"]) { $sync.Controls["ChkQueueDisableDefender"].ToolTip = $tamperTip }
+    }
 }
 
 function Update-WinForgeDebloatView {
@@ -3671,9 +3776,10 @@ function Update-WinForgeDebloatView {
     $q = (Get-WinForgeSearchFilterState -TextBoxName "TxtDebloatSearch" -HintName "HintDebloatSearch").Search
     $instOnly = [bool]($sync.Controls["ChkDebloatInstalledOnly"] -and $sync.Controls["ChkDebloatInstalledOnly"].IsChecked)
     $selOnly = [bool]($sync.Controls["ChkDebloatSelectedOnly"] -and $sync.Controls["ChkDebloatSelectedOnly"].IsChecked)
+    $hasAppxScan = ($null -ne $sync.InstalledAppxSet)
 
     $filtered = @($sync.DebloatItems | Where-Object {
-        (-not $instOnly -or $_.StatusKey -eq "StatusInstalled") -and
+        (-not $instOnly -or (-not $hasAppxScan) -or $_.StatusKey -eq "StatusInstalled") -and
         (-not $selOnly -or $_.IsSelected) -and
         ([string]::IsNullOrWhiteSpace($q) -or $_.Name -like "*$q*" -or $_.PackageId -like "*$q*" -or $_.Category -like "*$q*" -or $_.CategoryDisplay -like "*$q*" -or $_.DescriptionDisplay -like "*$q*")
     })
@@ -3717,12 +3823,13 @@ function Set-WinForgeStepScanning {
 }
 
 function Update-WinForgeGpuCards {
-    <# Queries local and optional Windows Update GPU driver state asynchronously for Step 2. #>
+    <# Queries local and automatic non-blocking Windows Update GPU driver state for Step 2. #>
     param([switch]$CheckWindowsUpdate)
 
     Set-WinForgeStepScanning -StepIndex 2 -IsScanning $true
     $jobName = Get-WinForgeText -Key "StatusWorking"
-    $null = Start-WinForgeJob -JobName $jobName -Parameters @{ DoWU = [bool]$CheckWindowsUpdate } -ScriptBlock {
+    $doWu = [bool]$CheckWindowsUpdate
+    $null = Start-WinForgeJob -JobName $jobName -Parameters @{ DoWU = $doWu } -ScriptBlock {
         param([bool]$DoWU)
         Get-WinForgeGpuDiagnostics -CheckWindowsUpdate:$DoWU
     } -OnComplete {
@@ -3730,6 +3837,29 @@ function Update-WinForgeGpuCards {
         Set-WinForgeStepScanning -StepIndex 2 -IsScanning $false
         $sync.LastGpuList = @($gpus)
         New-WinForgeLocalizedGpuCards
+        if ((-not $sync.GpuWuAutoChecked) -and $sync.LastGpuList -and $sync.LastGpuList.Count -gt 0) {
+            $sync.GpuWuAutoChecked = $true
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+                if (Test-WinForgeInternetConnection) {
+                    return @(Get-WinForgeWindowsUpdateGpuOffers -TimeoutSeconds 6)
+                }
+                return $null
+            } -OnComplete {
+                param($offers)
+                if ($null -eq $offers -or (-not $sync.LastGpuList)) { return }
+                $offerArr = @($offers | Where-Object { $_ })
+                foreach ($g in $sync.LastGpuList) {
+                    if ($offerArr.Count -gt 0) {
+                        $g.WuKey = "GpuWuFound"
+                        $g.WuArgs = @(($offerArr -join "; "))
+                    } else {
+                        $g.WuKey = "GpuWuNone"
+                        $g.WuArgs = @()
+                    }
+                }
+                New-WinForgeLocalizedGpuCards
+            }
+        }
     }
 }
 
@@ -3807,6 +3937,13 @@ function Set-WinForgeWizardStep {
         }
         if ($clamped -eq 5) {
             Update-WinForgeReviewSummary
+        }
+    }
+    if ($sync.Controls["BtnCancelSetup"]) {
+        $sync.Controls["BtnCancelSetup"].Visibility = if ($sync.IsApplyingSetup -and ($clamped -ne 5)) {
+            [System.Windows.Visibility]::Visible
+        } else {
+            [System.Windows.Visibility]::Collapsed
         }
     }
 }
@@ -3978,6 +4115,12 @@ function New-WinForgeLocalizedGpuCards {
             default            { Get-WinForgeStatusPalette "neutral" }
         }
         $primaryTool = if ($g.PrimaryTool) { $g.PrimaryTool } else { "TechPowerUp.GPU-Z" }
+        $toolShort = switch ($primaryTool) {
+            "TechPowerUp.NVCleanstall"             { "NVCleanstall" }
+            "Intel.IntelDriverAndSupportAssistant" { "Intel DSA" }
+            "TechPowerUp.GPU-Z"                    { "GPU-Z" }
+            default                                { $primaryTool }
+        }
         $cards += [PSCustomObject]@{
             Name              = $g.Name
             VendorTag         = if ($g.VendorId) { "VEN_$($g.VendorId) / DEV_$($g.DeviceId)" } else { $g.VendorName }
@@ -3993,7 +4136,7 @@ function New-WinForgeLocalizedGpuCards {
             StatusBadge       = Get-WinForgeText -Key $g.StatusKey
             BadgeBg           = $pal.Bg; BadgeBorder = $pal.Dot; BadgeDot = $pal.Dot; BadgeFg = $pal.Fg
             LblDriverVer      = $lblVer; LblDriverDate = $lblDate; LblInfVram = $lblInf; LblWinUpdate = $lblWu
-            BtnPortalText     = $btnPortal; BtnToolText = $btnTool; BtnDduText = $btnDdu
+            BtnPortalText     = $btnPortal; BtnToolText = "$btnTool ($toolShort)"; BtnDduText = $btnDdu
         }
     }
     $sync.GpuCardsModel = $cards
@@ -4236,32 +4379,49 @@ function Get-WinForgeDiagnosticSummary {
 }
 
 function Set-WinForgeApplyButtonsEnabled {
-    <# Prevents duplicate setup runs and toggles the inline Cancel button while a job is active. #>
+    <# Prevents duplicate setup runs and toggles live progress / cancel controls while a job is active. #>
     param([bool]$Enabled)
     $sync.IsApplyingSetup = (-not $Enabled)
     if ($Enabled) { $sync.CancelSetupRequested = $false }
     foreach ($btnName in @("BtnApplyAllSetup", "BtnHomeQuickApply")) {
         if ($sync.Controls[$btnName]) { $sync.Controls[$btnName].IsEnabled = $Enabled }
     }
-    if ($sync.Controls["BtnCancelSetup"]) {
-        $sync.Controls["BtnCancelSetup"].Visibility = if ($Enabled) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
-        $sync.Controls["BtnCancelSetup"].IsEnabled = (-not $Enabled)
+    foreach ($cancelName in @("BtnCancelSetup", "BtnReviewCancel")) {
+        if ($sync.Controls[$cancelName]) {
+            if ($cancelName -eq "BtnCancelSetup") {
+                $showFooterCancel = (-not $Enabled) -and ($sync.CurrentWizardStep -ne 5)
+                $sync.Controls[$cancelName].Visibility = if ($showFooterCancel) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+            }
+            $sync.Controls[$cancelName].IsEnabled = (-not $Enabled)
+        }
+    }
+    if ($sync.Controls["BorderReviewRunning"]) {
+        $sync.Controls["BorderReviewRunning"].Visibility = if ($Enabled) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+        if (-not $Enabled) {
+            if ($sync.Controls["PbReviewLive"]) { $sync.Controls["PbReviewLive"].IsIndeterminate = $true; $sync.Controls["PbReviewLive"].Value = 0 }
+            if ($sync.Controls["TxtReviewLivePct"]) { $sync.Controls["TxtReviewLivePct"].Text = "" }
+            if ($sync.Controls["TxtReviewLiveStep"]) { $sync.Controls["TxtReviewLiveStep"].Text = Get-WinForgeText -Key "StatusWorking" }
+        }
     }
 }
 
 function Update-WinForgeDnsBenchmarkUi {
-    <# Refreshes live DNS latency measurements and recommended provider chip in Step 4. #>
-    if (-not $sync -or -not $sync.DnsBenchmark -or -not $sync.DnsItems) { return }
+    <# Refreshes live DNS latency measurements, current DNS label, and recommended provider chip in Step 4. #>
+    if (-not $sync -or -not $sync.DnsItems) { return }
     $bench = $sync.DnsBenchmark
-    $avgByKey = $bench.AvgByKey
-    $famMap = $bench.FamilyMap
-    $winner = [string]$bench.WinnerKey
+    $avgByKey = if ($bench) { $bench.AvgByKey } else { $null }
+    $famMap = if ($bench) { $bench.FamilyMap } else { $null }
+    $winner = if ($bench) { [string]$bench.WinnerKey } else { "" }
     $star = [char]0x2605
+    $check = [char]0x2713
     $dot = [char]0x00B7
 
+    $keepBase = Get-WinForgeText -Key "DnsKeepCurrent"
+    $keepDisplay = if ($sync.CurrentDnsSummary) { "$keepBase  [$($sync.CurrentDnsSummary)]" } else { $keepBase }
     foreach ($dItem in $sync.DnsItems) {
         $rk = [string]$dItem.RawKey
-        if ($rk -eq "__KEEP__" -or $rk -eq "__DHCP__") { continue }
+        if ($rk -eq "__KEEP__") { $dItem.Display = $keepDisplay; continue }
+        if ($rk -eq "__DHCP__") { continue }
         $rootKey = if ($famMap -and $famMap.ContainsKey($rk)) { $famMap[$rk] } else { $rk }
         if ($avgByKey -and $avgByKey.ContainsKey($rootKey)) {
             $ms = $avgByKey[$rootKey]
@@ -4279,14 +4439,27 @@ function Update-WinForgeDnsBenchmarkUi {
         if ($idx -ge 0 -and $idx -lt $cmbDns.Items.Count) { $cmbDns.SelectedIndex = $idx }
     }
 
-    if ($sync.Controls -and $sync.Controls["BtnDnsRecommended"] -and $sync.Controls["TxtDnsRecommendedLabel"]) {
+    if ($bench -and $sync.Controls -and $sync.Controls["BtnDnsRecommended"] -and $sync.Controls["TxtDnsRecommendedLabel"]) {
         if ($winner -and $bench.WinnerAvgMs -gt 0) {
             $bestText = Get-WinForgeText -Key "DnsBestBadge" -FormatArgs @($winner, $bench.WinnerAvgMs)
-            if ($bench.Running -and (-not $bench.Completed)) {
-                $progText = Get-WinForgeText -Key "DnsTestingBadge" -FormatArgs @($bench.RoundsCompleted, $bench.TotalRounds)
-                $sync.Controls["TxtDnsRecommendedLabel"].Text = "$progText  $dot  $bestText"
+            $selDnsKey = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { [string]$sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "" }
+            $isWinnerSel = ($selDnsKey -eq $winner)
+            $bc = [System.Windows.Media.BrushConverter]::new()
+            if ($isWinnerSel) {
+                $sync.Controls["TxtDnsRecommendedLabel"].Text = "$check $bestText"
+                $sync.Controls["TxtDnsRecommendedLabel"].Foreground = $bc.ConvertFromString("#86EFAC")
+                $sync.Controls["BtnDnsRecommended"].Background = $bc.ConvertFromString("#16261D")
+                $sync.Controls["BtnDnsRecommended"].BorderBrush = $bc.ConvertFromString("#235334")
             } else {
-                $sync.Controls["TxtDnsRecommendedLabel"].Text = "$star $bestText"
+                if ($bench.Running -and (-not $bench.Completed)) {
+                    $progText = Get-WinForgeText -Key "DnsTestingBadge" -FormatArgs @($bench.RoundsCompleted, $bench.TotalRounds)
+                    $sync.Controls["TxtDnsRecommendedLabel"].Text = "$progText  $dot  $bestText"
+                } else {
+                    $sync.Controls["TxtDnsRecommendedLabel"].Text = "$star $bestText"
+                }
+                $sync.Controls["TxtDnsRecommendedLabel"].Foreground = $bc.ConvertFromString("#7DD3FC")
+                $sync.Controls["BtnDnsRecommended"].Background = $bc.ConvertFromString("#152436")
+                $sync.Controls["BtnDnsRecommended"].BorderBrush = $bc.ConvertFromString("#264D73")
             }
             $sync.Controls["BtnDnsRecommended"].Visibility = [System.Windows.Visibility]::Visible
             if ($avgByKey -and $avgByKey.Count -gt 0) {
@@ -4398,7 +4571,7 @@ function Invoke-WinForgeQueuedSetup {
         CreateRestore = $createRestore; DnsMode = $dnsSel
     } -ScriptBlock {
         param($AppIds, $GpuIds, $DebloatIds, $Tweaks, $RemoveOneDrive, $RemoveEdge, $DisableDefender, $RemoveXbox, $CreateRestore, $DnsMode)
-        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $twOk = 0; $twFail = 0; $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false; $defChanged = $false
+        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $failedAppNames = @(); $twOk = 0; $twFail = 0; $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false; $defChanged = $false
         $null = Set-WinForgeSleepPrevention -Enable $true
         try {
 
@@ -4481,10 +4654,11 @@ function Invoke-WinForgeQueuedSetup {
                     }
                     $code = Invoke-WinForgeWingetInstallById -RawId $pkg
                     if (Test-WinForgeWingetSuccessCode -ExitCode $code) {
-                        if ($code -eq 3010) { $wingetReboot = $true }
+                        if ($code -eq 3010 -or $code -eq 1641) { $wingetReboot = $true }
                         $appsOk++
                     } else {
                         $appsFail++
+                        $failedAppNames += $norm.PackageId
                     }
                 }
             }
@@ -4495,6 +4669,7 @@ function Invoke-WinForgeQueuedSetup {
                     $appsOk += $appRes.Installed
                     $appsSkip += $appRes.Skipped
                     $appsFail += $appRes.Failed
+                    if ($appRes.FailedNames) { $failedAppNames += @($appRes.FailedNames) }
                     if ($appRes.RebootRequired) { $wingetReboot = $true }
                 }
             }
@@ -4515,6 +4690,7 @@ function Invoke-WinForgeQueuedSetup {
             AppsInstalled  = $appsOk
             AppsSkipped    = $appsSkip
             AppsFailed     = $appsFail
+            FailedAppNames = @($failedAppNames)
             TweaksApplied  = $twOk
             TweaksFailed   = $twFail
             OtherFailed    = $otherFail
@@ -4539,6 +4715,9 @@ function Invoke-WinForgeQueuedSetup {
             $sync.Controls["TxtReviewResultTitle"].Foreground = $bc.ConvertFromString($pal.Fg)
             $sync.Controls["TxtReviewResultTitle"].Text = Get-WinForgeText -Key $(if ($hasWarn) { "ReviewResultTitleWarn" } else { "ReviewResultTitleOk" })
             $body = Get-WinForgeText -Key "ReviewResultBody" -FormatArgs @($res.AppsInstalled, $res.AppsSkipped, $totalFail, $res.TweaksApplied, $res.DebloatRemoved)
+            if ($res.FailedAppNames -and $res.FailedAppNames.Count -gt 0) {
+                $body += "  |  " + (Get-WinForgeText -Key "ReviewFailedAppsNote" -FormatArgs @(($res.FailedAppNames -join ", ")))
+            }
             if ($res.Cancelled) { $body += "  |  " + (Get-WinForgeText -Key "ReviewCancelledNote") }
             if ($res.OfflineSkipped) { $body += "  |  " + (Get-WinForgeText -Key "ReviewOfflineNote") }
             if ($res.NeedReboot) { $body += "  |  " + (Get-WinForgeText -Key "ReviewRebootNote") }
@@ -6855,7 +7034,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Disable Windows Defender & SmartScreen",
     "ChkQueueRemoveXbox": "Remove all Xbox apps & Game Bar",
     "StatusActive": "Active",
-    "StatusDisabled": "Disabled"
+    "StatusDisabled": "Disabled",
+    "TipDefenderTamper": "Windows Security Tamper Protection is ON. Turn it off in Windows Security first so Defender stays disabled.",
+    "ReviewRunningTitle": "Applying your setup...",
+    "ReviewFailedAppsNote": "Failed apps: {0}"
   },
   "tr-TR": {
     "_meta": {
@@ -7026,7 +7208,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Windows Defender ve SmartScreen'i Kapat",
     "ChkQueueRemoveXbox": "Tüm Xbox uygulamalarını ve Game Bar'ı kaldır",
     "StatusActive": "Aktif",
-    "StatusDisabled": "Kapalı"
+    "StatusDisabled": "Kapalı",
+    "TipDefenderTamper": "Windows Güvenliği Kurcalamaya Karşı Koruma AÇIK. Defender'ın kapalı kalması için önce Windows Güvenliği'nden kapatın.",
+    "ReviewRunningTitle": "Kurulumunuz uygulanıyor...",
+    "ReviewFailedAppsNote": "Başarısız uygulamalar: {0}"
   },
   "de-DE": {
     "_meta": {
@@ -7197,7 +7382,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Windows Defender & SmartScreen deaktivieren",
     "ChkQueueRemoveXbox": "Alle Xbox-Apps & Game Bar entfernen",
     "StatusActive": "Aktiv",
-    "StatusDisabled": "Deaktiviert"
+    "StatusDisabled": "Deaktiviert",
+    "TipDefenderTamper": "Manipulationsschutz in Windows-Sicherheit ist EIN. Schalten Sie ihn dort zuerst aus, damit Defender deaktiviert bleibt.",
+    "ReviewRunningTitle": "Einrichtung wird angewendet...",
+    "ReviewFailedAppsNote": "Fehlgeschlagene Apps: {0}"
   },
   "fr-FR": {
     "_meta": {
@@ -7368,7 +7556,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Désactiver Windows Defender et SmartScreen",
     "ChkQueueRemoveXbox": "Supprimer toutes les apps Xbox et Game Bar",
     "StatusActive": "Actif",
-    "StatusDisabled": "Désactivé"
+    "StatusDisabled": "Désactivé",
+    "TipDefenderTamper": "La protection contre les falsifications est ACTIVÉE dans Sécurité Windows. Désactivez-la d'abord pour garder Defender désactivé.",
+    "ReviewRunningTitle": "Application de votre configuration...",
+    "ReviewFailedAppsNote": "Applications échouées : {0}"
   },
   "es-ES": {
     "_meta": {
@@ -7539,7 +7730,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Desactivar Windows Defender y SmartScreen",
     "ChkQueueRemoveXbox": "Eliminar todas las apps de Xbox y Game Bar",
     "StatusActive": "Activo",
-    "StatusDisabled": "Desactivado"
+    "StatusDisabled": "Desactivado",
+    "TipDefenderTamper": "La protección contra alteraciones está ACTIVADA en Seguridad de Windows. Desactívela primero para mantener Defender desactivado.",
+    "ReviewRunningTitle": "Aplicando su configuración...",
+    "ReviewFailedAppsNote": "Aplicaciones fallidas: {0}"
   },
   "it-IT": {
     "_meta": {
@@ -7710,7 +7904,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Disattiva Windows Defender e SmartScreen",
     "ChkQueueRemoveXbox": "Rimuovi tutte le app Xbox e Game Bar",
     "StatusActive": "Attivo",
-    "StatusDisabled": "Disattivato"
+    "StatusDisabled": "Disattivato",
+    "TipDefenderTamper": "La protezione da manomissione è ATTIVA in Sicurezza di Windows. Disattivala prima affinché Defender resti disabilitato.",
+    "ReviewRunningTitle": "Applicazione della configurazione...",
+    "ReviewFailedAppsNote": "App non riuscite: {0}"
   },
   "pt-BR": {
     "_meta": {
@@ -7881,7 +8078,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Desativar Windows Defender e SmartScreen",
     "ChkQueueRemoveXbox": "Remover todos os apps Xbox e Game Bar",
     "StatusActive": "Ativo",
-    "StatusDisabled": "Desativado"
+    "StatusDisabled": "Desativado",
+    "TipDefenderTamper": "A Proteção contra Adulteração está ATIVADA na Segurança do Windows. Desative-a primeiro para manter o Defender desativado.",
+    "ReviewRunningTitle": "Aplicando sua configuração...",
+    "ReviewFailedAppsNote": "Apps com falha: {0}"
   },
   "pt-PT": {
     "_meta": {
@@ -8052,7 +8252,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Desativar Windows Defender e SmartScreen",
     "ChkQueueRemoveXbox": "Remover todas as apps Xbox e Game Bar",
     "StatusActive": "Ativo",
-    "StatusDisabled": "Desativado"
+    "StatusDisabled": "Desativado",
+    "TipDefenderTamper": "A Proteção contra Adulteração está ATIVADA na Segurança do Windows. Desative-a primeiro para manter o Defender desativado.",
+    "ReviewRunningTitle": "A aplicar a configuração...",
+    "ReviewFailedAppsNote": "Aplicações com falha: {0}"
   },
   "ru-RU": {
     "_meta": {
@@ -8223,7 +8426,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Отключить Windows Defender и SmartScreen",
     "ChkQueueRemoveXbox": "Удалить все приложения Xbox и Game Bar",
     "StatusActive": "Активен",
-    "StatusDisabled": "Отключён"
+    "StatusDisabled": "Отключён",
+    "TipDefenderTamper": "Защита от подделки в Безопасности Windows ВКЛЮЧЕНА. Отключите её сначала, чтобы Defender оставался выключенным.",
+    "ReviewRunningTitle": "Применение настроек...",
+    "ReviewFailedAppsNote": "Не удалось установить: {0}"
   },
   "uk-UA": {
     "_meta": {
@@ -8394,7 +8600,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Вимкнути Windows Defender і SmartScreen",
     "ChkQueueRemoveXbox": "Видалити всі програми Xbox і Game Bar",
     "StatusActive": "Активний",
-    "StatusDisabled": "Вимкнено"
+    "StatusDisabled": "Вимкнено",
+    "TipDefenderTamper": "Захист від підробки в Безпеці Windows УВІМКНЕНО. Вимкніть його спершу, щоб Defender залишався вимкненим.",
+    "ReviewRunningTitle": "Застосування налаштувань...",
+    "ReviewFailedAppsNote": "Невдалі програми: {0}"
   },
   "pl-PL": {
     "_meta": {
@@ -8565,7 +8774,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Wyłącz Windows Defender i SmartScreen",
     "ChkQueueRemoveXbox": "Usuń wszystkie aplikacje Xbox i Game Bar",
     "StatusActive": "Aktywny",
-    "StatusDisabled": "Wyłączony"
+    "StatusDisabled": "Wyłączony",
+    "TipDefenderTamper": "Ochrona przed naruszeniami w Zabezpieczeniach Windows jest WŁĄCZONA. Wyłącz ją najpierw, aby Defender pozostał wyłączony.",
+    "ReviewRunningTitle": "Stosowanie konfiguracji...",
+    "ReviewFailedAppsNote": "Nieudane aplikacje: {0}"
   },
   "nl-NL": {
     "_meta": {
@@ -8736,7 +8948,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Windows Defender en SmartScreen uitschakelen",
     "ChkQueueRemoveXbox": "Alle Xbox-apps en Game Bar verwijderen",
     "StatusActive": "Actief",
-    "StatusDisabled": "Uitgeschakeld"
+    "StatusDisabled": "Uitgeschakeld",
+    "TipDefenderTamper": "Manipulatiebeveiliging in Windows-beveiliging staat AAN. Schakel deze eerst uit zodat Defender uitgeschakeld blijft.",
+    "ReviewRunningTitle": "Configuratie wordt toegepast...",
+    "ReviewFailedAppsNote": "Mislukte apps: {0}"
   },
   "ja-JP": {
     "_meta": {
@@ -8907,7 +9122,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Windows Defender と SmartScreen を無効化",
     "ChkQueueRemoveXbox": "すべての Xbox アプリと Game Bar を削除",
     "StatusActive": "有効",
-    "StatusDisabled": "無効"
+    "StatusDisabled": "無効",
+    "TipDefenderTamper": "Windows セキュリティの改ざん防止がオンです。Defender を無効のままにするには先にオフにしてください。",
+    "ReviewRunningTitle": "セットアップを適用しています...",
+    "ReviewFailedAppsNote": "失敗したアプリ: {0}"
   },
   "ko-KR": {
     "_meta": {
@@ -9078,7 +9296,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Windows Defender 및 SmartScreen 비활성화",
     "ChkQueueRemoveXbox": "모든 Xbox 앱 및 Game Bar 제거",
     "StatusActive": "활성",
-    "StatusDisabled": "비활성"
+    "StatusDisabled": "비활성",
+    "TipDefenderTamper": "Windows 보안의 변조 보호가 켜져 있습니다. Defender를 비활성화 상태로 유지하려면 먼저 끄세요.",
+    "ReviewRunningTitle": "설정을 적용하는 중...",
+    "ReviewFailedAppsNote": "실패한 앱: {0}"
   },
   "zh-CN": {
     "_meta": {
@@ -9249,7 +9470,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "禁用 Windows Defender 和 SmartScreen",
     "ChkQueueRemoveXbox": "移除所有 Xbox 应用和 Game Bar",
     "StatusActive": "已启用",
-    "StatusDisabled": "已禁用"
+    "StatusDisabled": "已禁用",
+    "TipDefenderTamper": "Windows 安全中心的篡改防护已开启。请先在其中关闭它，以保持 Defender 处于禁用状态。",
+    "ReviewRunningTitle": "正在应用您的配置...",
+    "ReviewFailedAppsNote": "失败的应用：{0}"
   },
   "zh-TW": {
     "_meta": {
@@ -9420,7 +9644,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "停用 Windows Defender 與 SmartScreen",
     "ChkQueueRemoveXbox": "移除所有 Xbox 應用程式與 Game Bar",
     "StatusActive": "啟用中",
-    "StatusDisabled": "已停用"
+    "StatusDisabled": "已停用",
+    "TipDefenderTamper": "Windows 安全性中的竄改防護已開啟。請先將其關閉，以維持 Defender 停用狀態。",
+    "ReviewRunningTitle": "正在套用您的設定...",
+    "ReviewFailedAppsNote": "失敗的應用程式：{0}"
   },
   "ar-SA": {
     "_meta": {
@@ -9591,7 +9818,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "تعطيل Windows Defender و SmartScreen",
     "ChkQueueRemoveXbox": "إزالة جميع تطبيقات Xbox وشريط الألعاب",
     "StatusActive": "نشط",
-    "StatusDisabled": "معطل"
+    "StatusDisabled": "معطل",
+    "TipDefenderTamper": "الحماية من التلاعب قيد التشغيل في أمان Windows. أوقف تشغيلها أولاً ليبقى Defender معطلاً.",
+    "ReviewRunningTitle": "جارٍ تطبيق الإعداد...",
+    "ReviewFailedAppsNote": "التطبيقات الفاشلة: {0}"
   },
   "hi-IN": {
     "_meta": {
@@ -9762,7 +9992,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Windows Defender और SmartScreen बंद करें",
     "ChkQueueRemoveXbox": "सभी Xbox ऐप्स और Game Bar हटाएँ",
     "StatusActive": "सक्रिय",
-    "StatusDisabled": "बंद"
+    "StatusDisabled": "बंद",
+    "TipDefenderTamper": "Windows सुरक्षा में टैम्पर प्रोटेक्शन चालू है। Defender को बंद रखने के लिए पहले इसे बंद करें।",
+    "ReviewRunningTitle": "आपका सेटअप लागू किया जा रहा है...",
+    "ReviewFailedAppsNote": "विफल ऐप्स: {0}"
   },
   "id-ID": {
     "_meta": {
@@ -9933,7 +10166,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Nonaktifkan Windows Defender & SmartScreen",
     "ChkQueueRemoveXbox": "Hapus semua aplikasi Xbox & Game Bar",
     "StatusActive": "Aktif",
-    "StatusDisabled": "Nonaktif"
+    "StatusDisabled": "Nonaktif",
+    "TipDefenderTamper": "Perlindungan Perusakan di Keamanan Windows AKTIF. Matikan dulu di sana agar Defender tetap nonaktif.",
+    "ReviewRunningTitle": "Menerapkan pengaturan Anda...",
+    "ReviewFailedAppsNote": "Aplikasi gagal: {0}"
   },
   "vi-VN": {
     "_meta": {
@@ -10104,7 +10340,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Tắt Windows Defender & SmartScreen",
     "ChkQueueRemoveXbox": "Gỡ toàn bộ ứng dụng Xbox & Game Bar",
     "StatusActive": "Hoạt động",
-    "StatusDisabled": "Đã tắt"
+    "StatusDisabled": "Đã tắt",
+    "TipDefenderTamper": "Tính năng Bảo vệ chống giả mạo trong Bảo mật Windows đang BẬT. Hãy tắt trước để giữ Defender luôn tắt.",
+    "ReviewRunningTitle": "Đang áp dụng thiết lập...",
+    "ReviewFailedAppsNote": "Ứng dụng thất bại: {0}"
   },
   "th-TH": {
     "_meta": {
@@ -10275,7 +10514,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "ปิด Windows Defender และ SmartScreen",
     "ChkQueueRemoveXbox": "ลบแอป Xbox และ Game Bar ทั้งหมด",
     "StatusActive": "เปิดอยู่",
-    "StatusDisabled": "ปิดแล้ว"
+    "StatusDisabled": "ปิดแล้ว",
+    "TipDefenderTamper": "การป้องกันการปลอมแปลงในความปลอดภัยของ Windows เปิดอยู่ โปรดปิดก่อนเพื่อให้ Defender ปิดอยู่",
+    "ReviewRunningTitle": "กำลังนำการตั้งค่าไปใช้...",
+    "ReviewFailedAppsNote": "แอปที่ล้มเหลว: {0}"
   },
   "sv-SE": {
     "_meta": {
@@ -10446,7 +10688,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Inaktivera Windows Defender & SmartScreen",
     "ChkQueueRemoveXbox": "Ta bort alla Xbox-appar och Game Bar",
     "StatusActive": "Aktiv",
-    "StatusDisabled": "Inaktiverad"
+    "StatusDisabled": "Inaktiverad",
+    "TipDefenderTamper": "Manipuleringsskydd i Windows-säkerhet är PÅ. Stäng av det först så att Defender förblir inaktiverat.",
+    "ReviewRunningTitle": "Tillämpar din konfiguration...",
+    "ReviewFailedAppsNote": "Misslyckade appar: {0}"
   },
   "nb-NO": {
     "_meta": {
@@ -10617,7 +10862,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Deaktiver Windows Defender og SmartScreen",
     "ChkQueueRemoveXbox": "Fjern alle Xbox-apper og Game Bar",
     "StatusActive": "Aktiv",
-    "StatusDisabled": "Deaktivert"
+    "StatusDisabled": "Deaktivert",
+    "TipDefenderTamper": "Manipuleringsbeskyttelse i Windows-sikkerhet er PÅ. Slå den av først slik at Defender forblir deaktivert.",
+    "ReviewRunningTitle": "Bruker oppsettet ditt...",
+    "ReviewFailedAppsNote": "Mislykkede apper: {0}"
   },
   "da-DK": {
     "_meta": {
@@ -10788,7 +11036,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Deaktiver Windows Defender og SmartScreen",
     "ChkQueueRemoveXbox": "Fjern alle Xbox-apps og Game Bar",
     "StatusActive": "Aktiv",
-    "StatusDisabled": "Deaktiveret"
+    "StatusDisabled": "Deaktiveret",
+    "TipDefenderTamper": "Manipulationsbeskyttelse i Windows Sikkerhed er TIL. Slå den fra først, så Defender forbliver deaktiveret.",
+    "ReviewRunningTitle": "Anvender din opsætning...",
+    "ReviewFailedAppsNote": "Mislykkede apps: {0}"
   },
   "fi-FI": {
     "_meta": {
@@ -10959,7 +11210,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Poista Windows Defender ja SmartScreen käytöstä",
     "ChkQueueRemoveXbox": "Poista kaikki Xbox-sovellukset ja Game Bar",
     "StatusActive": "Käytössä",
-    "StatusDisabled": "Pois käytöstä"
+    "StatusDisabled": "Pois käytöstä",
+    "TipDefenderTamper": "Windowsin suojauksen peukalointisuojaus on PÄÄLLÄ. Poista se ensin käytöstä, jotta Defender pysyy pois päältä.",
+    "ReviewRunningTitle": "Otetaan määrityksiä käyttöön...",
+    "ReviewFailedAppsNote": "Epäonnistuneet sovellukset: {0}"
   },
   "cs-CZ": {
     "_meta": {
@@ -11130,7 +11384,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Zakázat Windows Defender a SmartScreen",
     "ChkQueueRemoveXbox": "Odebrat všechny aplikace Xbox a Game Bar",
     "StatusActive": "Aktivní",
-    "StatusDisabled": "Zakázáno"
+    "StatusDisabled": "Zakázáno",
+    "TipDefenderTamper": "Ochrana před neoprávněnou manipulací v Zabezpečení Windows je ZAPNUTÁ. Nejprve ji vypněte, aby Defender zůstal vypnutý.",
+    "ReviewRunningTitle": "Používání nastavení...",
+    "ReviewFailedAppsNote": "Neúspěšné aplikace: {0}"
   },
   "sk-SK": {
     "_meta": {
@@ -11301,7 +11558,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Zakázať Windows Defender a SmartScreen",
     "ChkQueueRemoveXbox": "Odstrániť všetky aplikácie Xbox a Game Bar",
     "StatusActive": "Aktívny",
-    "StatusDisabled": "Zakázané"
+    "StatusDisabled": "Zakázané",
+    "TipDefenderTamper": "Ochrana pred neoprávnenou manipuláciou v Zabezpečení Windows je ZAPNUTÁ. Najprv ju vypnite, aby Defender zostal vypnutý.",
+    "ReviewRunningTitle": "Aplikovanie nastavenia...",
+    "ReviewFailedAppsNote": "Neúspěšné aplikácie: {0}"
   },
   "hu-HU": {
     "_meta": {
@@ -11472,7 +11732,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Windows Defender és SmartScreen kikapcsolása",
     "ChkQueueRemoveXbox": "Összes Xbox alkalmazás és Game Bar törlése",
     "StatusActive": "Aktív",
-    "StatusDisabled": "Kikapcsolva"
+    "StatusDisabled": "Kikapcsolva",
+    "TipDefenderTamper": "A Windows Biztonság jogosulatlan módosítás elleni védelme BE van kapcsolva. Kapcsolja ki először, hogy a Defender kikapcsolva maradjon.",
+    "ReviewRunningTitle": "Beállítások alkalmazása...",
+    "ReviewFailedAppsNote": "Sikertelen alkalmazások: {0}"
   },
   "ro-RO": {
     "_meta": {
@@ -11643,7 +11906,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Dezactivează Windows Defender și SmartScreen",
     "ChkQueueRemoveXbox": "Elimină toate aplicațiile Xbox și Game Bar",
     "StatusActive": "Activ",
-    "StatusDisabled": "Dezactivat"
+    "StatusDisabled": "Dezactivat",
+    "TipDefenderTamper": "Protecția împotriva modificării în Securitate Windows este ACTIVATĂ. Dezactivați-o mai întâi ca Defender să rămână oprit.",
+    "ReviewRunningTitle": "Se aplică configurarea...",
+    "ReviewFailedAppsNote": "Aplicații eșuate: {0}"
   },
   "bg-BG": {
     "_meta": {
@@ -11814,7 +12080,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Изключи Windows Defender и SmartScreen",
     "ChkQueueRemoveXbox": "Премахни всички Xbox приложения и Game Bar",
     "StatusActive": "Активен",
-    "StatusDisabled": "Изключен"
+    "StatusDisabled": "Изключен",
+    "TipDefenderTamper": "Защитата от подправяне в Защита в Windows е ВКЛЮЧЕНА. Изключете я първо, за да остане Defender деактивиран.",
+    "ReviewRunningTitle": "Прилагане на настройката...",
+    "ReviewFailedAppsNote": "Неуспешни приложения: {0}"
   },
   "el-GR": {
     "_meta": {
@@ -11985,7 +12254,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Απενεργοποίηση Windows Defender & SmartScreen",
     "ChkQueueRemoveXbox": "Αφαίρεση όλων των εφαρμογών Xbox & Game Bar",
     "StatusActive": "Ενεργό",
-    "StatusDisabled": "Ανενεργό"
+    "StatusDisabled": "Ανενεργό",
+    "TipDefenderTamper": "Η Προστασία από παραβίαση στην Ασφάλεια των Windows είναι ΕΝΕΡΓΗ. Απενεργοποιήστε την πρώτα ώστε το Defender να παραμείνει ανενεργό.",
+    "ReviewRunningTitle": "Εφαρμογή της ρύθμισης...",
+    "ReviewFailedAppsNote": "Αποτυχημένες εφαρμογές: {0}"
   },
   "he-IL": {
     "_meta": {
@@ -12156,7 +12428,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "השבת את Windows Defender ו-SmartScreen",
     "ChkQueueRemoveXbox": "הסר את כל אפליקציות Xbox ו-Game Bar",
     "StatusActive": "פעיל",
-    "StatusDisabled": "מושבת"
+    "StatusDisabled": "מושבת",
+    "TipDefenderTamper": "הגנה מפני שינויים בלתי מורשים באבטחת Windows פועלת. כבה אותה תחילה כדי ש-Defender יישאר מושבת.",
+    "ReviewRunningTitle": "מחיל את ההגדרה שלך...",
+    "ReviewFailedAppsNote": "אפליקציות שנכשלו: {0}"
   },
   "fa-IR": {
     "_meta": {
@@ -12327,7 +12602,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "غیرفعال‌سازی Windows Defender و SmartScreen",
     "ChkQueueRemoveXbox": "حذف همه برنامه‌های Xbox و Game Bar",
     "StatusActive": "فعال",
-    "StatusDisabled": "غیرفعال"
+    "StatusDisabled": "غیرفعال",
+    "TipDefenderTamper": "محافظت در برابر دستکاری در امنیت ویندوز روشن است. ابتدا آن را خاموش کنید تا Defender غیرفعال بماند.",
+    "ReviewRunningTitle": "در حال اعمال تنظیمات شما...",
+    "ReviewFailedAppsNote": "برنامه‌های ناموفق: {0}"
   },
   "ms-MY": {
     "_meta": {
@@ -12498,7 +12776,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Lumpuhkan Windows Defender & SmartScreen",
     "ChkQueueRemoveXbox": "Buang semua aplikasi Xbox & Game Bar",
     "StatusActive": "Aktif",
-    "StatusDisabled": "Dilumpuhkan"
+    "StatusDisabled": "Dilumpuhkan",
+    "TipDefenderTamper": "Perlindungan Gangguan dalam Keselamatan Windows AKTIF. Matikannya dahulu supaya Defender kekal dinyahdayakan.",
+    "ReviewRunningTitle": "Menggunakan persediaan anda...",
+    "ReviewFailedAppsNote": "Aplikasi gagal: {0}"
   },
   "tl-PH": {
     "_meta": {
@@ -12669,7 +12950,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "I-disable ang Windows Defender at SmartScreen",
     "ChkQueueRemoveXbox": "Alisin lahat ng Xbox apps at Game Bar",
     "StatusActive": "Aktibo",
-    "StatusDisabled": "Naka-disable"
+    "StatusDisabled": "Naka-disable",
+    "TipDefenderTamper": "NAKA-ON ang Tamper Protection sa Windows Security. I-off muna ito upang manatiling naka-disable ang Defender.",
+    "ReviewRunningTitle": "Inilalapat ang iyong setup...",
+    "ReviewFailedAppsNote": "Nabigong mga app: {0}"
   },
   "bn-BD": {
     "_meta": {
@@ -12840,7 +13124,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Windows Defender ও SmartScreen বন্ধ করুন",
     "ChkQueueRemoveXbox": "সব Xbox অ্যাপ ও Game Bar সরান",
     "StatusActive": "সক্রিয়",
-    "StatusDisabled": "বন্ধ"
+    "StatusDisabled": "বন্ধ",
+    "TipDefenderTamper": "Windows Security-এ Tamper Protection চালু আছে। Defender বন্ধ রাখতে প্রথমে এটি বন্ধ করুন।",
+    "ReviewRunningTitle": "আপনার সেটআপ প্রয়োগ করা হচ্ছে...",
+    "ReviewFailedAppsNote": "ব্যর্থ অ্যাপসমূহ: {0}"
   },
   "ur-PK": {
     "_meta": {
@@ -13011,7 +13298,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Windows Defender اور SmartScreen بند کریں",
     "ChkQueueRemoveXbox": "تمام Xbox ایپس اور Game Bar ہٹائیں",
     "StatusActive": "فعال",
-    "StatusDisabled": "غیر فعال"
+    "StatusDisabled": "غیر فعال",
+    "TipDefenderTamper": "ونڈوز سیکیورٹی میں ٹیمپر پروٹیکشن آن ہے۔ Defender کو بند رکھنے کے لیے پہلے اسے بند کریں۔",
+    "ReviewRunningTitle": "آپ کا سیٹ اپ لاگو کیا جا رہا ہے...",
+    "ReviewFailedAppsNote": "ناکام ایپس: {0}"
   },
   "az-Latn-AZ": {
     "_meta": {
@@ -13182,7 +13472,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Windows Defender və SmartScreen-i Bağla",
     "ChkQueueRemoveXbox": "Bütün Xbox tətbiqlərini və Game Bar-ı sil",
     "StatusActive": "Aktiv",
-    "StatusDisabled": "Deaktiv"
+    "StatusDisabled": "Deaktiv",
+    "TipDefenderTamper": "Windows Təhlükəsizliyində Müdaxilədən Qoruma AÇIQDIR. Defender-in bağlı qalması üçün əvvəlcə onu söndürün.",
+    "ReviewRunningTitle": "Quraşdırmanız tətbiq edilir...",
+    "ReviewFailedAppsNote": "Uğursuz tətbiqlər: {0}"
   },
   "kk-KZ": {
     "_meta": {
@@ -13353,7 +13646,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Windows Defender және SmartScreen өшіру",
     "ChkQueueRemoveXbox": "Барлық Xbox қолданбалары мен Game Bar жою",
     "StatusActive": "Белсенді",
-    "StatusDisabled": "Өшірілген"
+    "StatusDisabled": "Өшірілген",
+    "TipDefenderTamper": "Windows қауіпсіздігіндегі өзгертуден қорғау ҚОСУЛЫ. Defender өшірулі қалуы үшін алдымен оны өшіріңіз.",
+    "ReviewRunningTitle": "Баптау қолданылуда...",
+    "ReviewFailedAppsNote": "Сәтсіз қолданбалар: {0}"
   },
   "uz-Latn-UZ": {
     "_meta": {
@@ -13524,7 +13820,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Windows Defender va SmartScreen-ni oʻchirish",
     "ChkQueueRemoveXbox": "Barcha Xbox ilovalari va Game Bar-ni oʻchirish",
     "StatusActive": "Faol",
-    "StatusDisabled": "Oʻchirilgan"
+    "StatusDisabled": "Oʻchirilgan",
+    "TipDefenderTamper": "Windows Xavfsizligida Buzishdan himoya YOQIQ. Defender o'chiq qolishi uchun avval uni o'chiring.",
+    "ReviewRunningTitle": "Sozlamalaringiz qo'llanmoqda...",
+    "ReviewFailedAppsNote": "Muvaffaqiyatsiz ilovalar: {0}"
   },
   "sr-Latn-RS": {
     "_meta": {
@@ -13695,7 +13994,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Onemogući Windows Defender i SmartScreen",
     "ChkQueueRemoveXbox": "Ukloni sve Xbox aplikacije i Game Bar",
     "StatusActive": "Aktivan",
-    "StatusDisabled": "Onemogućen"
+    "StatusDisabled": "Onemogućen",
+    "TipDefenderTamper": "Zaštita od neovlašćenih promena u Windows bezbednosti je UKLJUČENA. Isključite je prvo da bi Defender ostao onemogućen.",
+    "ReviewRunningTitle": "Primenjivanje podešavanja...",
+    "ReviewFailedAppsNote": "Neuspele aplikacije: {0}"
   },
   "hr-HR": {
     "_meta": {
@@ -13866,7 +14168,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Onemogući Windows Defender i SmartScreen",
     "ChkQueueRemoveXbox": "Ukloni sve Xbox aplikacije i Game Bar",
     "StatusActive": "Aktivan",
-    "StatusDisabled": "Onemogućen"
+    "StatusDisabled": "Onemogućen",
+    "TipDefenderTamper": "Zaštita od neovlaštenih promjena u Windows sigurnosti je UKLJUČENA. Prvo je isključite kako bi Defender ostao onemogućen.",
+    "ReviewRunningTitle": "Primjena postavki...",
+    "ReviewFailedAppsNote": "Neuspjele aplikacije: {0}"
   },
   "sl-SI": {
     "_meta": {
@@ -14037,7 +14342,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Onemogoči Windows Defender in SmartScreen",
     "ChkQueueRemoveXbox": "Odstrani vse aplikacije Xbox in Game Bar",
     "StatusActive": "Aktiven",
-    "StatusDisabled": "Onemogočen"
+    "StatusDisabled": "Onemogočen",
+    "TipDefenderTamper": "Zaščita pred nedovoljenimi posegi v Varnosti Windows je VKLOPLJENA. Najprej jo izklopite, da Defender ostane onemogočen.",
+    "ReviewRunningTitle": "Uveljavljanje nastavitev...",
+    "ReviewFailedAppsNote": "Neuspešne aplikacije: {0}"
   },
   "lt-LT": {
     "_meta": {
@@ -14208,7 +14516,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Išjungti Windows Defender ir SmartScreen",
     "ChkQueueRemoveXbox": "Pašalinti visas Xbox programas ir Game Bar",
     "StatusActive": "Aktyvus",
-    "StatusDisabled": "Išjungta"
+    "StatusDisabled": "Išjungta",
+    "TipDefenderTamper": "Apsauga nuo klastojimo „Windows“ saugoje yra ĮJUNGTA. Pirmiausia ją išjunkite, kad „Defender“ liktų išjungtas.",
+    "ReviewRunningTitle": "Taikoma sąranka...",
+    "ReviewFailedAppsNote": "Nepavykusios programos: {0}"
   },
   "lv-LV": {
     "_meta": {
@@ -14379,7 +14690,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Atspējot Windows Defender un SmartScreen",
     "ChkQueueRemoveXbox": "Noņemt visas Xbox lietotnes un Game Bar",
     "StatusActive": "Aktīvs",
-    "StatusDisabled": "Atspējots"
+    "StatusDisabled": "Atspējots",
+    "TipDefenderTamper": "Aizsardzība pret viltošanu Windows drošībā ir IESLĒGTA. Vispirms izslēdziet to, lai Defender paliktu atspējots.",
+    "ReviewRunningTitle": "Tiek lietota iestatīšana...",
+    "ReviewFailedAppsNote": "Neizdevušās lietotnes: {0}"
   },
   "et-EE": {
     "_meta": {
@@ -14550,7 +14864,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Keela Windows Defender ja SmartScreen",
     "ChkQueueRemoveXbox": "Eemalda kõik Xboxi rakendused ja Game Bar",
     "StatusActive": "Aktiivne",
-    "StatusDisabled": "Keelatud"
+    "StatusDisabled": "Keelatud",
+    "TipDefenderTamper": "Windowsi turvalisuse rikkumiskaitse on SEES. Lülitage see esmalt välja, et Defender püsiks keelatuna.",
+    "ReviewRunningTitle": "Seadistuse rakendamine...",
+    "ReviewFailedAppsNote": "Ebaõnnestunud rakendused: {0}"
   },
   "ca-ES": {
     "_meta": {
@@ -14721,7 +15038,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Desactiva Windows Defender i SmartScreen",
     "ChkQueueRemoveXbox": "Suprimeix totes les apps Xbox i Game Bar",
     "StatusActive": "Actiu",
-    "StatusDisabled": "Desactivat"
+    "StatusDisabled": "Desactivat",
+    "TipDefenderTamper": "La protecció contra manipulacions està ACTIVADA a Seguretat de Windows. Desactiveu-la primer perquè Defender continuï desactivat.",
+    "ReviewRunningTitle": "S'està aplicant la configuració...",
+    "ReviewFailedAppsNote": "Aplicacions fallides: {0}"
   },
   "eu-ES": {
     "_meta": {
@@ -14892,7 +15212,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Desgaitu Windows Defender eta SmartScreen",
     "ChkQueueRemoveXbox": "Kendu Xbox aplikazio eta Game Bar guztiak",
     "StatusActive": "Aktibo",
-    "StatusDisabled": "Desgaituta"
+    "StatusDisabled": "Desgaituta",
+    "TipDefenderTamper": "Manipulazioaren aurkako babesa AKTIBATUTA dago Windows-en segurtasunean. Desaktibatu lehenik Defender desgaituta mantentzeko.",
+    "ReviewRunningTitle": "Konfigurazioa aplikatzen...",
+    "ReviewFailedAppsNote": "Huts egindako aplikazioak: {0}"
   },
   "gl-ES": {
     "_meta": {
@@ -15063,7 +15386,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Desactivar Windows Defender e SmartScreen",
     "ChkQueueRemoveXbox": "Eliminar todas as apps de Xbox e Game Bar",
     "StatusActive": "Activo",
-    "StatusDisabled": "Desactivado"
+    "StatusDisabled": "Desactivado",
+    "TipDefenderTamper": "A protección contra manipulacións está ACTIVADA en Seguridade de Windows. Desactívaa primeiro para manter Defender desactivado.",
+    "ReviewRunningTitle": "Aplicando a configuración...",
+    "ReviewFailedAppsNote": "Aplicacións fallidas: {0}"
   },
   "af-ZA": {
     "_meta": {
@@ -15234,7 +15560,10 @@ $sync.configs.locales = @'
     "ChkQueueDisableDefender": "Deaktiveer Windows Defender en SmartScreen",
     "ChkQueueRemoveXbox": "Verwyder alle Xbox-toepassings en Game Bar",
     "StatusActive": "Aktief",
-    "StatusDisabled": "Gedeaktiveer"
+    "StatusDisabled": "Gedeaktiveer",
+    "TipDefenderTamper": "Peuterbeskerming in Windows-sekuriteit is AAN. Skakel dit eers af sodat Defender gedeaktiveer bly.",
+    "ReviewRunningTitle": "Pas jou opstelling toe...",
+    "ReviewFailedAppsNote": "Mislukte toepassings: {0}"
   }
 }
 
@@ -18197,6 +18526,34 @@ $sync.XamlText = @'
             <Setter Property="Padding" Value="12"/>
         </Style>
 
+        <Style x:Key="ReviewCardBtn" TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource BgSurface}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="14"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Top"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#23232A"/>
+                                <Setter TargetName="bd" Property="BorderBrush" Value="#4B4B58"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#1B1B20"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="PrimaryBtn" TargetType="Button">
             <Setter Property="Background" Value="{StaticResource AccentBlue}"/>
             <Setter Property="Foreground" Value="#FFFFFF"/>
@@ -18676,11 +19033,11 @@ $sync.XamlText = @'
                 <TabItem Header="GPU">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
-                            <DockPanel Margin="0,0,0,10">
+                            <DockPanel Margin="0,0,0,8">
                                 <Button x:Name="BtnGpuScanOnline" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnDetectGpu" Content="Re-Scan GPU"/>
                                 <TextBlock Tag="loc:LblStep2Title" Text="Step 2: GPU Driver Diagnostics &amp; Core Runtimes" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                             </DockPanel>
-                            <Border Style="{StaticResource CardBorder}" Padding="12,9" Margin="0,0,0,12">
+                            <Border Style="{StaticResource CardBorder}" Padding="12,8" Margin="0,0,0,8">
                                 <CheckBox x:Name="ChkBlockWuDrivers">
                                     <TextBlock Tag="loc:BtnBlockWuDrivers" Text="Prevent Windows Update from overwriting GPU drivers" Foreground="#E4E4E7" FontSize="12.5"/>
                                 </CheckBox>
@@ -18689,7 +19046,7 @@ $sync.XamlText = @'
                             <ItemsControl x:Name="LstGpus">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Background="#1F1F23" BorderBrush="#2C2C33" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,12">
+                                        <Border Background="#1F1F23" BorderBrush="#2C2C33" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,8">
                                             <Grid>
                                                 <Grid.RowDefinitions>
                                                     <RowDefinition Height="Auto"/>
@@ -18697,7 +19054,7 @@ $sync.XamlText = @'
                                                     <RowDefinition Height="Auto"/>
                                                     <RowDefinition Height="Auto"/>
                                                 </Grid.RowDefinitions>
-                                                <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                                                <DockPanel Grid.Row="0" Margin="0,0,0,8">
                                                     <Border DockPanel.Dock="Right" Background="{Binding BadgeBg}" BorderBrush="{Binding BadgeBorder}" BorderThickness="1" CornerRadius="4" Padding="8,3" VerticalAlignment="Center">
                                                         <StackPanel Orientation="Horizontal">
                                                             <Ellipse Width="6" Height="6" Fill="{Binding BadgeDot}" Margin="0,0,6,0" VerticalAlignment="Center"/>
@@ -18705,13 +19062,13 @@ $sync.XamlText = @'
                                                         </StackPanel>
                                                     </Border>
                                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="17" Foreground="#4CC2FF" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                                        <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#4CC2FF" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding Name}" FontSize="14.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                                                         <TextBlock Text="{Binding VendorTag}" FontSize="11.5" Foreground="#71717A" Margin="10,1,0,0" FontFamily="Consolas" VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                 </DockPanel>
 
-                                                <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,10">
+                                                <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,8">
                                                     <StackPanel Margin="0,0,10,0">
                                                         <TextBlock Text="{Binding LblDriverVer}" FontSize="10" Foreground="#71717A" FontWeight="SemiBold"/>
                                                         <TextBlock Text="{Binding DriverDisplay}" Foreground="#F4F4F5" FontFamily="Consolas" FontWeight="SemiBold" FontSize="12" Margin="0,2,0,0"/>
@@ -18730,12 +19087,12 @@ $sync.XamlText = @'
                                                     </StackPanel>
                                                 </UniformGrid>
 
-                                                <Border Grid.Row="2" Background="#17171A" BorderBrush="#2A2A31" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,10">
-                                                    <TextBlock Text="{Binding Recommendation}" TextWrapping="Wrap" Foreground="#E4E4E7" FontSize="12.5"/>
+                                                <Border Grid.Row="2" Background="#17171A" BorderBrush="#2A2A31" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,0,0,8">
+                                                    <TextBlock Text="{Binding Recommendation}" TextWrapping="Wrap" Foreground="#E4E4E7" FontSize="12"/>
                                                 </Border>
 
                                                 <DockPanel Grid.Row="3">
-                                                    <Button x:Name="BtnGpuPortal" DockPanel.Dock="Left" Tag="{Binding PortalUrl}" Content="{Binding BtnPortalText}" Style="{StaticResource SecondaryBtn}" Margin="0,0,16,0"/>
+                                                    <Button x:Name="BtnGpuPortal" DockPanel.Dock="Left" Tag="{Binding PortalUrl}" Content="{Binding BtnPortalText}" Style="{StaticResource SecondaryBtn}" Height="28" Margin="0,0,16,0"/>
                                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                         <CheckBox IsChecked="{Binding QueuePrimaryTool, Mode=TwoWay}" Content="{Binding BtnToolText}" Foreground="#E4E4E7" Margin="0,0,18,0"/>
                                                         <CheckBox IsChecked="{Binding QueueDdu, Mode=TwoWay}" Content="{Binding BtnDduText}" Foreground="#E4E4E7"/>
@@ -18747,12 +19104,12 @@ $sync.XamlText = @'
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <TextBlock Tag="loc:LblCoreRuntimes" Text="Core Runtimes" FontSize="14.5" FontWeight="SemiBold" Foreground="#E4E4E7" Margin="0,6,0,8"/>
+                            <TextBlock Tag="loc:LblCoreRuntimes" Text="Core Runtimes" FontSize="14" FontWeight="SemiBold" Foreground="#E4E4E7" Margin="0,2,0,6"/>
                             <Border Background="#1F1F23" BorderBrush="#2C2C33" BorderThickness="1" CornerRadius="8">
                                 <ItemsControl x:Name="LstRuntimes">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border BorderBrush="#2A2A31" BorderThickness="0,0,0,1" Padding="14,10">
+                                            <Border BorderBrush="#2A2A31" BorderThickness="0,0,0,1" Padding="12,7">
                                                 <DockPanel>
                                                     <Border DockPanel.Dock="Right" Background="{Binding StatusBg}" CornerRadius="4" Padding="8,2" VerticalAlignment="Center">
                                                         <StackPanel Orientation="Horizontal">
@@ -18762,8 +19119,8 @@ $sync.XamlText = @'
                                                     </Border>
                                                     <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,0,12,0" VerticalAlignment="Center">
                                                         <StackPanel Margin="6,0,0,0">
-                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="#F4F4F5" FontSize="13"/>
-                                                            <TextBlock Text="{Binding RequiredFor}" FontSize="11.5" Foreground="#A1A1AA" Margin="0,1,0,0"/>
+                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="#F4F4F5" FontSize="12.5"/>
+                                                            <TextBlock Text="{Binding RequiredFor}" FontSize="11" Foreground="#A1A1AA" Margin="0,1,0,0"/>
                                                         </StackPanel>
                                                     </CheckBox>
                                                 </DockPanel>
@@ -18815,7 +19172,7 @@ $sync.XamlText = @'
                                 </DockPanel>
                             </Border>
 
-                            <Border Background="#18181E" BorderBrush="#2A2A34" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,8,0">
+                            <Border x:Name="CardDefenderCleanup" Background="#18181E" BorderBrush="#2A2A34" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,8,0">
                                 <DockPanel LastChildFill="True">
                                     <Border x:Name="BadgeDefenderState" DockPanel.Dock="Right" Background="#26262C" CornerRadius="4" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center">
                                         <TextBlock x:Name="TxtDefenderState" Text="-" FontSize="10.5" FontWeight="Medium" Foreground="#A1A1AA"/>
@@ -19017,7 +19374,7 @@ $sync.XamlText = @'
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#4CC2FF" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                     <TextBlock Tag="loc:LblDnsTitle" Text="DNS &amp; Network" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                    <ComboBox x:Name="CmbDnsProvider" Style="{StaticResource DarkComboBox}" Width="260" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                                    <ComboBox x:Name="CmbDnsProvider" Style="{StaticResource DarkComboBox}" Width="345" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
                                     <Button x:Name="BtnDnsRecommended" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" Margin="10,0,0,0" BorderBrush="#264D73" Background="#152436" Visibility="Collapsed">
                                         <TextBlock x:Name="TxtDnsRecommendedLabel" Text="" FontSize="11.5" FontWeight="SemiBold" Foreground="#7DD3FC"/>
                                     </Button>
@@ -19044,57 +19401,69 @@ $sync.XamlText = @'
                             </DockPanel>
 
                             <UniformGrid Columns="2" Margin="0,0,0,12">
-                                <Border Style="{StaticResource CardBorder}" Margin="0,0,6,10" Padding="14">
+                                <Button x:Name="BtnReviewCardApps" Style="{StaticResource ReviewCardBtn}" Margin="0,0,6,10">
                                     <StackPanel>
                                         <DockPanel Margin="0,0,0,6">
-                                            <TextBlock x:Name="TxtReviewAppsCount" DockPanel.Dock="Right" Text="0 queued" FontSize="11.5" FontWeight="SemiBold" Foreground="#4CC2FF"/>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock x:Name="TxtReviewAppsCount" Text="0 queued" FontSize="11.5" FontWeight="SemiBold" Foreground="#4CC2FF" VerticalAlignment="Center"/>
+                                                <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9.5" Foreground="#52525B" Margin="7,1,0,0" VerticalAlignment="Center"/>
+                                            </StackPanel>
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE71D;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#4CC2FF" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                                <TextBlock Tag="loc:ReviewAppsHeader" Text="Applications to Install" FontWeight="SemiBold" FontSize="13.5"/>
+                                                <TextBlock Tag="loc:ReviewAppsHeader" Text="Applications to Install" FontWeight="SemiBold" FontSize="13.5" Foreground="#F4F4F5"/>
                                             </StackPanel>
                                         </DockPanel>
                                         <TextBlock x:Name="TxtReviewAppsList" Text="None selected" Foreground="#A1A1AA" FontSize="12" TextWrapping="Wrap"/>
                                     </StackPanel>
-                                </Border>
+                                </Button>
 
-                                <Border Style="{StaticResource CardBorder}" Margin="6,0,0,10" Padding="14">
+                                <Button x:Name="BtnReviewCardGpu" Style="{StaticResource ReviewCardBtn}" Margin="6,0,0,10">
                                     <StackPanel>
                                         <DockPanel Margin="0,0,0,6">
-                                            <TextBlock x:Name="TxtReviewGpuCount" DockPanel.Dock="Right" Text="0 queued" FontSize="11.5" FontWeight="SemiBold" Foreground="#A78BFA"/>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock x:Name="TxtReviewGpuCount" Text="0 queued" FontSize="11.5" FontWeight="SemiBold" Foreground="#A78BFA" VerticalAlignment="Center"/>
+                                                <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9.5" Foreground="#52525B" Margin="7,1,0,0" VerticalAlignment="Center"/>
+                                            </StackPanel>
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#A78BFA" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                                <TextBlock Tag="loc:ReviewGpuHeader" Text="GPU Tools &amp; Runtimes" FontWeight="SemiBold" FontSize="13.5"/>
+                                                <TextBlock Tag="loc:ReviewGpuHeader" Text="GPU Tools &amp; Runtimes" FontWeight="SemiBold" FontSize="13.5" Foreground="#F4F4F5"/>
                                             </StackPanel>
                                         </DockPanel>
                                         <TextBlock x:Name="TxtReviewGpuList" Text="None selected" Foreground="#A1A1AA" FontSize="12" TextWrapping="Wrap"/>
                                     </StackPanel>
-                                </Border>
+                                </Button>
 
-                                <Border Style="{StaticResource CardBorder}" Margin="0,0,6,0" Padding="14">
+                                <Button x:Name="BtnReviewCardCleanup" Style="{StaticResource ReviewCardBtn}" Margin="0,0,6,0">
                                     <StackPanel>
                                         <DockPanel Margin="0,0,0,6">
-                                            <TextBlock x:Name="TxtReviewCleanupCount" DockPanel.Dock="Right" Text="0 queued" FontSize="11.5" FontWeight="SemiBold" Foreground="#FBBF24"/>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock x:Name="TxtReviewCleanupCount" Text="0 queued" FontSize="11.5" FontWeight="SemiBold" Foreground="#FBBF24" VerticalAlignment="Center"/>
+                                                <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9.5" Foreground="#52525B" Margin="7,1,0,0" VerticalAlignment="Center"/>
+                                            </StackPanel>
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FBBF24" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                                <TextBlock Tag="loc:ReviewCleanupHeader" Text="Apps to Remove" FontWeight="SemiBold" FontSize="13.5"/>
+                                                <TextBlock Tag="loc:ReviewCleanupHeader" Text="Apps to Remove" FontWeight="SemiBold" FontSize="13.5" Foreground="#F4F4F5"/>
                                             </StackPanel>
                                         </DockPanel>
                                         <TextBlock x:Name="TxtReviewCleanupList" Text="None selected" Foreground="#A1A1AA" FontSize="12" TextWrapping="Wrap"/>
                                     </StackPanel>
-                                </Border>
+                                </Button>
 
-                                <Border Style="{StaticResource CardBorder}" Margin="6,0,0,0" Padding="14">
+                                <Button x:Name="BtnReviewCardTweaks" Style="{StaticResource ReviewCardBtn}" Margin="6,0,0,0">
                                     <StackPanel>
                                         <DockPanel Margin="0,0,0,6">
-                                            <TextBlock x:Name="TxtReviewTweaksCount" DockPanel.Dock="Right" Text="0 queued" FontSize="11.5" FontWeight="SemiBold" Foreground="#34D399"/>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock x:Name="TxtReviewTweaksCount" Text="0 queued" FontSize="11.5" FontWeight="SemiBold" Foreground="#34D399" VerticalAlignment="Center"/>
+                                                <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9.5" Foreground="#52525B" Margin="7,1,0,0" VerticalAlignment="Center"/>
+                                            </StackPanel>
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#34D399" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                                <TextBlock Tag="loc:ReviewTweaksHeader" Text="System Tweaks &amp; DNS" FontWeight="SemiBold" FontSize="13.5"/>
+                                                <TextBlock Tag="loc:ReviewTweaksHeader" Text="System Tweaks &amp; DNS" FontWeight="SemiBold" FontSize="13.5" Foreground="#F4F4F5"/>
                                             </StackPanel>
                                         </DockPanel>
                                         <TextBlock x:Name="TxtReviewTweaksList" Text="None selected" Foreground="#A1A1AA" FontSize="12" TextWrapping="Wrap"/>
                                     </StackPanel>
-                                </Border>
+                                </Button>
                             </UniformGrid>
 
                             <Border x:Name="BorderReviewAdminWarn" Background="#2A2013" BorderBrush="#784F16" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,0,0,10" Visibility="Collapsed">
@@ -19111,6 +19480,18 @@ $sync.XamlText = @'
                                         <TextBlock Tag="loc:OptCreateRestorePoint" Text="Create a System Restore Point before making changes (Recommended)" Foreground="#E4E4E7" FontSize="12.5"/>
                                     </CheckBox>
                                 </DockPanel>
+                            </Border>
+
+                            <Border x:Name="BorderReviewRunning" Background="#162130" BorderBrush="#264D73" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,10" Visibility="Collapsed">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,8">
+                                        <Button x:Name="BtnReviewCancel" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="26" Padding="10,0" Margin="10,0,0,0" Tag="loc:BtnCancelSetup" Content="Cancel" Foreground="#FCA5A5" BorderBrush="#7F1D1D"/>
+                                        <TextBlock x:Name="TxtReviewLivePct" DockPanel.Dock="Right" Text="" FontWeight="SemiBold" FontSize="12.5" Foreground="#7DD3FC" VerticalAlignment="Center"/>
+                                        <TextBlock Tag="loc:ReviewRunningTitle" Text="Applying your setup..." FontWeight="SemiBold" FontSize="13.5" Foreground="#E0F2FE" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                    <ProgressBar x:Name="PbReviewLive" Height="6" IsIndeterminate="True" Foreground="#38BDF8" Background="#223044" BorderThickness="0" Margin="0,0,0,6"/>
+                                    <TextBlock x:Name="TxtReviewLiveStep" Text="" FontSize="12" Foreground="#BAE6FD" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
                             </Border>
 
                             <Border x:Name="BorderReviewResult" Background="#16261D" BorderBrush="#235334" BorderThickness="1" CornerRadius="8" Padding="14,10" Visibility="Collapsed">

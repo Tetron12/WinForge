@@ -34,9 +34,9 @@ function Get-WinForgeInstalledWingetIds {
 }
 
 function Test-WinForgeWingetSuccessCode {
-    <# Checks whether Winget exit code represents success, already-installed (0x8A15002B), or reboot-required (3010). #>
+    <# Checks whether Winget exit code represents success, already-installed (0x8A15002B/0x8A150061), or reboot-required (3010/1641). #>
     param([int]$ExitCode)
-    return ($ExitCode -eq 0 -or $ExitCode -eq -1978335189 -or $ExitCode -eq 3010)
+    return ($ExitCode -eq 0 -or $ExitCode -eq -1978335189 -or $ExitCode -eq -1978335135 -or $ExitCode -eq 3010 -or $ExitCode -eq 1641)
 }
 
 function Invoke-WinForgeWingetCommand {
@@ -96,7 +96,14 @@ function Invoke-WinForgeWingetInstallById {
         "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"
     )
     Write-WinForgeLog -Component "Apps" -Message "Installing '$label' via Winget ($($target.PackageId))..."
-    return (Invoke-WinForgeWingetCommand -ArgumentList $args -Label $label)
+    $code = Invoke-WinForgeWingetCommand -ArgumentList $args -Label $label
+    # Retry once automatically on transient network/installer lock failures (skip package-not-found 0x8A150014 and user cancel)
+    if ((-not (Test-WinForgeWingetSuccessCode -ExitCode $code)) -and ($code -ne -1978335212) -and (-not ($sync -and $sync.CancelSetupRequested))) {
+        Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Transient failure installing '$label' (ExitCode: $code). Retrying once..."
+        Start-Sleep -Seconds 2
+        $code = Invoke-WinForgeWingetCommand -ArgumentList $args -Label $label
+    }
+    return $code
 }
 
 function Install-WinForgeApps {
@@ -109,12 +116,12 @@ function Install-WinForgeApps {
 
     if (-not $AppIds -or $AppIds.Count -eq 0) {
         Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "No applications selected."
-        return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = 0 }
+        return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = 0; RebootRequired = $false; FailedNames = @() }
     }
 
     if (-not (Resolve-WinForgeAutoWinget)) {
         Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Cannot install via Winget because winget.exe is unavailable."
-        return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = $AppIds.Count }
+        return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = $AppIds.Count; RebootRequired = $false; FailedNames = @($AppIds) }
     }
 
     Write-WinForgeLog -Component "Apps" -Message "Scanning installed packages to skip existing apps..."
@@ -126,6 +133,7 @@ function Install-WinForgeApps {
     $okCount = 0
     $skipCount = 0
     $failCount = 0
+    $failedNames = @()
     $rebootNeed = $false
     $stepIdx = 0
 
@@ -156,15 +164,16 @@ function Install-WinForgeApps {
 
         $code = Invoke-WinForgeWingetInstallById -RawId $app.WingetId -DisplayName $app.Name
         if (Test-WinForgeWingetSuccessCode -ExitCode $code) {
-            if ($code -eq 3010) { $rebootNeed = $true }
+            if ($code -eq 3010 -or $code -eq 1641) { $rebootNeed = $true }
             Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Completed '$($app.Name)'."
             $okCount++
         } else {
             Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Failed '$($app.Name)' (ExitCode: $code)."
             $failCount++
+            $failedNames += [string]$app.Name
         }
     }
 
     Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Batch complete: $okCount installed, $skipCount skipped (up-to-date), $failCount failed."
-    return [PSCustomObject]@{ Installed = $okCount; Skipped = $skipCount; Failed = $failCount; RebootRequired = $rebootNeed }
+    return [PSCustomObject]@{ Installed = $okCount; Skipped = $skipCount; Failed = $failCount; RebootRequired = $rebootNeed; FailedNames = @($failedNames) }
 }

@@ -121,9 +121,19 @@ function Update-WinForgeTelemetry {
 
     if ($Async) {
         $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
-            Get-WinForgeSystemTelemetry
+            return @{
+                Telemetry  = (Get-WinForgeSystemTelemetry)
+                CurrentDns = (Get-WinForgeCurrentDnsSummary)
+            }
         } -OnComplete {
-            param($t)
+            param($res)
+            $t = if ($res -and $res.Telemetry) { $res.Telemetry } else { $res }
+            if ($res -and $res.ContainsKey("CurrentDns")) {
+                $sync.CurrentDnsSummary = [string]$res.CurrentDns
+                if (Get-Command Update-WinForgeDnsBenchmarkUi -ErrorAction SilentlyContinue) {
+                    Update-WinForgeDnsBenchmarkUi
+                }
+            }
             if (-not $t) { return }
             Set-WinForgeTelemetryView -Telemetry $t
             if ((-not $sync.UserOverrodeSelections) -and $sync.SelectedHomeProfile -eq "DeveloperWorkstation" -and (-not $t.HasBattery) -and $sync.TweakItems) {

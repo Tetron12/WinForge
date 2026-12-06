@@ -73,6 +73,13 @@ function Set-WinForgeWizardStep {
             Update-WinForgeReviewSummary
         }
     }
+    if ($sync.Controls["BtnCancelSetup"]) {
+        $sync.Controls["BtnCancelSetup"].Visibility = if ($sync.IsApplyingSetup -and ($clamped -ne 5)) {
+            [System.Windows.Visibility]::Visible
+        } else {
+            [System.Windows.Visibility]::Collapsed
+        }
+    }
 }
 
 function Set-WinForgePresetSelections {
@@ -242,6 +249,12 @@ function New-WinForgeLocalizedGpuCards {
             default            { Get-WinForgeStatusPalette "neutral" }
         }
         $primaryTool = if ($g.PrimaryTool) { $g.PrimaryTool } else { "TechPowerUp.GPU-Z" }
+        $toolShort = switch ($primaryTool) {
+            "TechPowerUp.NVCleanstall"             { "NVCleanstall" }
+            "Intel.IntelDriverAndSupportAssistant" { "Intel DSA" }
+            "TechPowerUp.GPU-Z"                    { "GPU-Z" }
+            default                                { $primaryTool }
+        }
         $cards += [PSCustomObject]@{
             Name              = $g.Name
             VendorTag         = if ($g.VendorId) { "VEN_$($g.VendorId) / DEV_$($g.DeviceId)" } else { $g.VendorName }
@@ -257,7 +270,7 @@ function New-WinForgeLocalizedGpuCards {
             StatusBadge       = Get-WinForgeText -Key $g.StatusKey
             BadgeBg           = $pal.Bg; BadgeBorder = $pal.Dot; BadgeDot = $pal.Dot; BadgeFg = $pal.Fg
             LblDriverVer      = $lblVer; LblDriverDate = $lblDate; LblInfVram = $lblInf; LblWinUpdate = $lblWu
-            BtnPortalText     = $btnPortal; BtnToolText = $btnTool; BtnDduText = $btnDdu
+            BtnPortalText     = $btnPortal; BtnToolText = "$btnTool ($toolShort)"; BtnDduText = $btnDdu
         }
     }
     $sync.GpuCardsModel = $cards
@@ -500,32 +513,49 @@ function Get-WinForgeDiagnosticSummary {
 }
 
 function Set-WinForgeApplyButtonsEnabled {
-    <# Prevents duplicate setup runs and toggles the inline Cancel button while a job is active. #>
+    <# Prevents duplicate setup runs and toggles live progress / cancel controls while a job is active. #>
     param([bool]$Enabled)
     $sync.IsApplyingSetup = (-not $Enabled)
     if ($Enabled) { $sync.CancelSetupRequested = $false }
     foreach ($btnName in @("BtnApplyAllSetup", "BtnHomeQuickApply")) {
         if ($sync.Controls[$btnName]) { $sync.Controls[$btnName].IsEnabled = $Enabled }
     }
-    if ($sync.Controls["BtnCancelSetup"]) {
-        $sync.Controls["BtnCancelSetup"].Visibility = if ($Enabled) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
-        $sync.Controls["BtnCancelSetup"].IsEnabled = (-not $Enabled)
+    foreach ($cancelName in @("BtnCancelSetup", "BtnReviewCancel")) {
+        if ($sync.Controls[$cancelName]) {
+            if ($cancelName -eq "BtnCancelSetup") {
+                $showFooterCancel = (-not $Enabled) -and ($sync.CurrentWizardStep -ne 5)
+                $sync.Controls[$cancelName].Visibility = if ($showFooterCancel) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+            }
+            $sync.Controls[$cancelName].IsEnabled = (-not $Enabled)
+        }
+    }
+    if ($sync.Controls["BorderReviewRunning"]) {
+        $sync.Controls["BorderReviewRunning"].Visibility = if ($Enabled) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+        if (-not $Enabled) {
+            if ($sync.Controls["PbReviewLive"]) { $sync.Controls["PbReviewLive"].IsIndeterminate = $true; $sync.Controls["PbReviewLive"].Value = 0 }
+            if ($sync.Controls["TxtReviewLivePct"]) { $sync.Controls["TxtReviewLivePct"].Text = "" }
+            if ($sync.Controls["TxtReviewLiveStep"]) { $sync.Controls["TxtReviewLiveStep"].Text = Get-WinForgeText -Key "StatusWorking" }
+        }
     }
 }
 
 function Update-WinForgeDnsBenchmarkUi {
-    <# Refreshes live DNS latency measurements and recommended provider chip in Step 4. #>
-    if (-not $sync -or -not $sync.DnsBenchmark -or -not $sync.DnsItems) { return }
+    <# Refreshes live DNS latency measurements, current DNS label, and recommended provider chip in Step 4. #>
+    if (-not $sync -or -not $sync.DnsItems) { return }
     $bench = $sync.DnsBenchmark
-    $avgByKey = $bench.AvgByKey
-    $famMap = $bench.FamilyMap
-    $winner = [string]$bench.WinnerKey
+    $avgByKey = if ($bench) { $bench.AvgByKey } else { $null }
+    $famMap = if ($bench) { $bench.FamilyMap } else { $null }
+    $winner = if ($bench) { [string]$bench.WinnerKey } else { "" }
     $star = [char]0x2605
+    $check = [char]0x2713
     $dot = [char]0x00B7
 
+    $keepBase = Get-WinForgeText -Key "DnsKeepCurrent"
+    $keepDisplay = if ($sync.CurrentDnsSummary) { "$keepBase  [$($sync.CurrentDnsSummary)]" } else { $keepBase }
     foreach ($dItem in $sync.DnsItems) {
         $rk = [string]$dItem.RawKey
-        if ($rk -eq "__KEEP__" -or $rk -eq "__DHCP__") { continue }
+        if ($rk -eq "__KEEP__") { $dItem.Display = $keepDisplay; continue }
+        if ($rk -eq "__DHCP__") { continue }
         $rootKey = if ($famMap -and $famMap.ContainsKey($rk)) { $famMap[$rk] } else { $rk }
         if ($avgByKey -and $avgByKey.ContainsKey($rootKey)) {
             $ms = $avgByKey[$rootKey]
@@ -543,14 +573,27 @@ function Update-WinForgeDnsBenchmarkUi {
         if ($idx -ge 0 -and $idx -lt $cmbDns.Items.Count) { $cmbDns.SelectedIndex = $idx }
     }
 
-    if ($sync.Controls -and $sync.Controls["BtnDnsRecommended"] -and $sync.Controls["TxtDnsRecommendedLabel"]) {
+    if ($bench -and $sync.Controls -and $sync.Controls["BtnDnsRecommended"] -and $sync.Controls["TxtDnsRecommendedLabel"]) {
         if ($winner -and $bench.WinnerAvgMs -gt 0) {
             $bestText = Get-WinForgeText -Key "DnsBestBadge" -FormatArgs @($winner, $bench.WinnerAvgMs)
-            if ($bench.Running -and (-not $bench.Completed)) {
-                $progText = Get-WinForgeText -Key "DnsTestingBadge" -FormatArgs @($bench.RoundsCompleted, $bench.TotalRounds)
-                $sync.Controls["TxtDnsRecommendedLabel"].Text = "$progText  $dot  $bestText"
+            $selDnsKey = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { [string]$sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "" }
+            $isWinnerSel = ($selDnsKey -eq $winner)
+            $bc = [System.Windows.Media.BrushConverter]::new()
+            if ($isWinnerSel) {
+                $sync.Controls["TxtDnsRecommendedLabel"].Text = "$check $bestText"
+                $sync.Controls["TxtDnsRecommendedLabel"].Foreground = $bc.ConvertFromString("#86EFAC")
+                $sync.Controls["BtnDnsRecommended"].Background = $bc.ConvertFromString("#16261D")
+                $sync.Controls["BtnDnsRecommended"].BorderBrush = $bc.ConvertFromString("#235334")
             } else {
-                $sync.Controls["TxtDnsRecommendedLabel"].Text = "$star $bestText"
+                if ($bench.Running -and (-not $bench.Completed)) {
+                    $progText = Get-WinForgeText -Key "DnsTestingBadge" -FormatArgs @($bench.RoundsCompleted, $bench.TotalRounds)
+                    $sync.Controls["TxtDnsRecommendedLabel"].Text = "$progText  $dot  $bestText"
+                } else {
+                    $sync.Controls["TxtDnsRecommendedLabel"].Text = "$star $bestText"
+                }
+                $sync.Controls["TxtDnsRecommendedLabel"].Foreground = $bc.ConvertFromString("#7DD3FC")
+                $sync.Controls["BtnDnsRecommended"].Background = $bc.ConvertFromString("#152436")
+                $sync.Controls["BtnDnsRecommended"].BorderBrush = $bc.ConvertFromString("#264D73")
             }
             $sync.Controls["BtnDnsRecommended"].Visibility = [System.Windows.Visibility]::Visible
             if ($avgByKey -and $avgByKey.Count -gt 0) {
@@ -662,7 +705,7 @@ function Invoke-WinForgeQueuedSetup {
         CreateRestore = $createRestore; DnsMode = $dnsSel
     } -ScriptBlock {
         param($AppIds, $GpuIds, $DebloatIds, $Tweaks, $RemoveOneDrive, $RemoveEdge, $DisableDefender, $RemoveXbox, $CreateRestore, $DnsMode)
-        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $twOk = 0; $twFail = 0; $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false; $defChanged = $false
+        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $failedAppNames = @(); $twOk = 0; $twFail = 0; $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false; $defChanged = $false
         $null = Set-WinForgeSleepPrevention -Enable $true
         try {
 
@@ -745,10 +788,11 @@ function Invoke-WinForgeQueuedSetup {
                     }
                     $code = Invoke-WinForgeWingetInstallById -RawId $pkg
                     if (Test-WinForgeWingetSuccessCode -ExitCode $code) {
-                        if ($code -eq 3010) { $wingetReboot = $true }
+                        if ($code -eq 3010 -or $code -eq 1641) { $wingetReboot = $true }
                         $appsOk++
                     } else {
                         $appsFail++
+                        $failedAppNames += $norm.PackageId
                     }
                 }
             }
@@ -759,6 +803,7 @@ function Invoke-WinForgeQueuedSetup {
                     $appsOk += $appRes.Installed
                     $appsSkip += $appRes.Skipped
                     $appsFail += $appRes.Failed
+                    if ($appRes.FailedNames) { $failedAppNames += @($appRes.FailedNames) }
                     if ($appRes.RebootRequired) { $wingetReboot = $true }
                 }
             }
@@ -779,6 +824,7 @@ function Invoke-WinForgeQueuedSetup {
             AppsInstalled  = $appsOk
             AppsSkipped    = $appsSkip
             AppsFailed     = $appsFail
+            FailedAppNames = @($failedAppNames)
             TweaksApplied  = $twOk
             TweaksFailed   = $twFail
             OtherFailed    = $otherFail
@@ -803,6 +849,9 @@ function Invoke-WinForgeQueuedSetup {
             $sync.Controls["TxtReviewResultTitle"].Foreground = $bc.ConvertFromString($pal.Fg)
             $sync.Controls["TxtReviewResultTitle"].Text = Get-WinForgeText -Key $(if ($hasWarn) { "ReviewResultTitleWarn" } else { "ReviewResultTitleOk" })
             $body = Get-WinForgeText -Key "ReviewResultBody" -FormatArgs @($res.AppsInstalled, $res.AppsSkipped, $totalFail, $res.TweaksApplied, $res.DebloatRemoved)
+            if ($res.FailedAppNames -and $res.FailedAppNames.Count -gt 0) {
+                $body += "  |  " + (Get-WinForgeText -Key "ReviewFailedAppsNote" -FormatArgs @(($res.FailedAppNames -join ", ")))
+            }
             if ($res.Cancelled) { $body += "  |  " + (Get-WinForgeText -Key "ReviewCancelledNote") }
             if ($res.OfflineSkipped) { $body += "  |  " + (Get-WinForgeText -Key "ReviewOfflineNote") }
             if ($res.NeedReboot) { $body += "  |  " + (Get-WinForgeText -Key "ReviewRebootNote") }

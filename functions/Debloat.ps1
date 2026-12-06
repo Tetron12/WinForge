@@ -218,6 +218,17 @@ function Test-WinForgeDefenderActive {
     return $true
 }
 
+function Test-WinForgeDefenderTamperProtected {
+    <# Returns true when Windows Security Tamper Protection is currently turned ON. #>
+    try {
+        if (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue) {
+            $st = Get-MpComputerStatus -ErrorAction SilentlyContinue
+            if ($st) { return [bool]$st.IsTamperProtected }
+        }
+    } catch { }
+    return $false
+}
+
 function Invoke-WinForgeDisableDefender {
     <# Disables Windows Defender protection & SmartScreen using documented PowerShell and Group Policy settings. #>
     if (-not (Test-WinForgeAdmin)) {

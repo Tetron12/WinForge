@@ -118,12 +118,15 @@ function Show-WinForgeUI {
             }
         })
     }
-    if ($sync.Controls["BtnCancelSetup"]) {
-        $sync.Controls["BtnCancelSetup"].Add_Click({
-            $sync.CancelSetupRequested = $true
-            $sync.Controls["BtnCancelSetup"].IsEnabled = $false
-            Write-WinForgeLog -Level "WARN" -Component "WinForge" -Message "Cancellation requested; finishing current step..."
-        })
+    $cancelAction = {
+        $sync.CancelSetupRequested = $true
+        foreach ($cBtn in @("BtnCancelSetup", "BtnReviewCancel")) {
+            if ($sync.Controls[$cBtn]) { $sync.Controls[$cBtn].IsEnabled = $false }
+        }
+        Write-WinForgeLog -Level "WARN" -Component "WinForge" -Message "Cancellation requested; finishing current step..."
+    }
+    foreach ($cBtn in @("BtnCancelSetup", "BtnReviewCancel")) {
+        if ($sync.Controls[$cBtn]) { $sync.Controls[$cBtn].Add_Click($cancelAction) }
     }
 
     $sync.UserOverrodeSelections = $false
@@ -183,6 +186,22 @@ function Show-WinForgeUI {
         if ($dCtrl) {
             $dCtrl.Tag = $dotIdx
             $dCtrl.Add_MouseLeftButtonUp({
+                param($sender, $e)
+                if ($sender.Tag) { Set-WinForgeWizardStep ([int]$sender.Tag) }
+            })
+        }
+    }
+    $reviewCardSteps = @{
+        "BtnReviewCardApps"    = 1
+        "BtnReviewCardGpu"     = 2
+        "BtnReviewCardCleanup" = 3
+        "BtnReviewCardTweaks"  = 4
+    }
+    foreach ($rcName in $reviewCardSteps.Keys) {
+        $rcBtn = $sync.Controls[$rcName]
+        if ($rcBtn) {
+            $rcBtn.Tag = $reviewCardSteps[$rcName]
+            $rcBtn.Add_Click({
                 param($sender, $e)
                 if ($sender.Tag) { Set-WinForgeWizardStep ([int]$sender.Tag) }
             })
@@ -397,6 +416,7 @@ function Show-WinForgeUI {
     $sync.DnsItems = $dnsModels
     $sync.Controls["CmbDnsProvider"].ItemsSource = $dnsModels
     $sync.Controls["CmbDnsProvider"].SelectedIndex = 0
+    $sync.Controls["CmbDnsProvider"].Add_SelectionChanged({ Update-WinForgeDnsBenchmarkUi })
 
     if ($sync.Controls["BtnDnsRecommended"]) {
         $sync.Controls["BtnDnsRecommended"].Add_Click({
@@ -486,11 +506,28 @@ function Show-WinForgeUI {
 
     $window.Add_PreviewKeyDown({
         param($sender, $e)
-        if ($e.Key -eq [System.Windows.Input.Key]::F -and (([System.Windows.Input.Keyboard]::Modifiers -band [System.Windows.Input.ModifierKeys]::Control) -eq [System.Windows.Input.ModifierKeys]::Control)) {
+        $mods = [System.Windows.Input.Keyboard]::Modifiers
+        if ($e.Key -eq [System.Windows.Input.Key]::F -and (($mods -band [System.Windows.Input.ModifierKeys]::Control) -eq [System.Windows.Input.ModifierKeys]::Control)) {
             $map = @{ 1 = "TxtAppSearch"; 3 = "TxtDebloatSearch"; 4 = "TxtTweakSearch" }
             $step = [int]$sync.CurrentWizardStep
             if ($map.ContainsKey($step) -and $sync.Controls[$map[$step]]) {
                 $null = $sync.Controls[$map[$step]].Focus()
+                $e.Handled = $true
+            }
+        } elseif ($e.Key -eq [System.Windows.Input.Key]::Escape) {
+            $focused = [System.Windows.Input.Keyboard]::FocusedElement
+            if ($focused -is [System.Windows.Controls.TextBox] -and ($focused.Name -in @("TxtAppSearch", "TxtDebloatSearch", "TxtTweakSearch")) -and -not [string]::IsNullOrEmpty($focused.Text)) {
+                $focused.Text = ""
+                $e.Handled = $true
+            }
+        } elseif (($mods -band [System.Windows.Input.ModifierKeys]::Alt) -eq [System.Windows.Input.ModifierKeys]::Alt) {
+            $cur = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
+            $realKey = if ($e.Key -eq [System.Windows.Input.Key]::System) { $e.SystemKey } else { $e.Key }
+            if ($cur -ge 1 -and $realKey -eq [System.Windows.Input.Key]::Left) {
+                Set-WinForgeWizardStep ([Math]::Max(0, $cur - 1))
+                $e.Handled = $true
+            } elseif ($cur -ge 1 -and $cur -lt 5 -and $realKey -eq [System.Windows.Input.Key]::Right) {
+                Set-WinForgeWizardStep ([Math]::Min(5, $cur + 1))
                 $e.Handled = $true
             }
         }

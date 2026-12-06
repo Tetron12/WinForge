@@ -78,13 +78,12 @@ function Write-WinForgeLog {
             try {
                 $sync.LogBox.AppendText($line + [Environment]::NewLine)
                 $sync.LogBox.ScrollToEnd()
-                if ($sync.StatusText) { $sync.StatusText.Text = $Message }
             } catch { }
         } else {
             if (-not $sync.PendingLogQueue) {
                 $sync.PendingLogQueue = [System.Collections.Concurrent.ConcurrentQueue[hashtable]]::new()
             }
-            $sync.PendingLogQueue.Enqueue(@{ Line = $line; Message = $Message })
+            $sync.PendingLogQueue.Enqueue(@{ Line = $line })
         }
     }
 }
@@ -241,6 +240,23 @@ function Set-WinForgeProgressUiDirect {
     if ($sync.StatusText -and $Label) {
         $sync.StatusText.Text = $Label
     }
+    if ($sync.Controls -and $sync.Controls["PbReviewLive"]) {
+        if ($IsDeterminate) {
+            $safeTotal = [Math]::Max(1, $Total)
+            $safeCur = [Math]::Max(0, [Math]::Min($safeTotal, $Current))
+            $pct = [int][Math]::Round(($safeCur * 100.0) / $safeTotal)
+            $sync.Controls["PbReviewLive"].IsIndeterminate = $false
+            $sync.Controls["PbReviewLive"].Minimum = 0
+            $sync.Controls["PbReviewLive"].Maximum = $safeTotal
+            $sync.Controls["PbReviewLive"].Value = $safeCur
+            if ($sync.Controls["TxtReviewLivePct"]) { $sync.Controls["TxtReviewLivePct"].Text = "$pct%" }
+            if ($sync.Controls["TxtReviewLiveStep"] -and $Label) { $sync.Controls["TxtReviewLiveStep"].Text = $Label }
+        } elseif ($IsBusy) {
+            $sync.Controls["PbReviewLive"].IsIndeterminate = $true
+            if ($sync.Controls["TxtReviewLivePct"]) { $sync.Controls["TxtReviewLivePct"].Text = "" }
+            if ($sync.Controls["TxtReviewLiveStep"] -and $Label) { $sync.Controls["TxtReviewLiveStep"].Text = $Label }
+        }
+    }
 }
 
 function Set-WinForgeBusyState {
@@ -296,22 +312,15 @@ function Invoke-WinForgeUiPump {
     <# Drains queued logs, progress updates, DNS benchmark UI refreshes, and completed DNS runspace on the UI thread. #>
     if ($sync.PendingLogQueue) {
         $sb = New-Object System.Text.StringBuilder
-        $lastMsg = ""
         $entry = $null
         while ($sync.PendingLogQueue.TryDequeue([ref]$entry)) {
             if ($entry -and $entry.Line) {
                 $null = $sb.AppendLine([string]$entry.Line)
-                if ($entry.Message) { $lastMsg = [string]$entry.Message }
             }
         }
-        if ($sb.Length -gt 0) {
-            if ($sync.LogBox) {
-                $sync.LogBox.AppendText($sb.ToString())
-                $sync.LogBox.ScrollToEnd()
-            }
-            if ($sync.StatusText -and $lastMsg) {
-                $sync.StatusText.Text = $lastMsg
-            }
+        if ($sb.Length -gt 0 -and $sync.LogBox) {
+            $sync.LogBox.AppendText($sb.ToString())
+            $sync.LogBox.ScrollToEnd()
         }
     }
 

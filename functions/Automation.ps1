@@ -367,22 +367,24 @@ function Start-WinForgeAutoDebloatScan {
     $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ DoSmart = $doSmart } -ScriptBlock {
         param([bool]$DoSmart)
         return @{
-            Set         = (Get-WinForgeInstalledAppxSet)
-            HasOneDrive = (Test-WinForgeOneDrivePresent)
-            HasEdge     = (Test-WinForgeEdgePresent)
-            HasDefender = (Test-WinForgeDefenderActive)
-            HasXbox     = (Test-WinForgeXboxPresent)
-            Smart       = $DoSmart
+            Set            = (Get-WinForgeInstalledAppxSet)
+            HasOneDrive    = (Test-WinForgeOneDrivePresent)
+            HasEdge        = (Test-WinForgeEdgePresent)
+            HasDefender    = (Test-WinForgeDefenderActive)
+            DefenderTamper = (Test-WinForgeDefenderTamperProtected)
+            HasXbox        = (Test-WinForgeXboxPresent)
+            Smart          = $DoSmart
         }
     } -OnComplete {
         param($res)
         Set-WinForgeStepScanning -StepIndex 3 -IsScanning $false
         $set = $res.Set
         $sync.InstalledAppxSet = $set
-        $sync.OneDrivePresent = [bool]$res.HasOneDrive
-        $sync.EdgePresent     = [bool]$res.HasEdge
-        $sync.DefenderActive  = [bool]$res.HasDefender
-        $sync.XboxPresent     = [bool]$res.HasXbox
+        $sync.OneDrivePresent         = [bool]$res.HasOneDrive
+        $sync.EdgePresent             = [bool]$res.HasEdge
+        $sync.DefenderActive          = [bool]$res.HasDefender
+        $sync.DefenderTamperProtected = [bool]$res.DefenderTamper
+        $sync.XboxPresent             = [bool]$res.HasXbox
         Sync-WinForgeTopCleanupBadges
         $doS = $res.Smart
         $pInfo = Get-WinForgeStatusPalette "info"

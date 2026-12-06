@@ -489,5 +489,16 @@ $pumpDrained = ($sync.PendingLogQueue.Count -eq 0) -and (-not $sync.PendingProgr
 $sync.DnsItems = $prevDnsItems
 Assert-True ($noCrossDispatcher -and $uiGuardOk -and $pumpDrained) "Cross-runspace Dispatcher.BeginInvoke/Invoke traps removed; UI pump and Dispatcher UnhandledException guard verified"
 
+# 26. Ease-of-Use UX Upgrades (Clickable Review Cards, Live Step 5 Progress, Winget Codes/Retry, Current DNS, Tamper Probe)
+$wingetCodesOk = (Test-WinForgeWingetSuccessCode -ExitCode 0) -and (Test-WinForgeWingetSuccessCode -ExitCode -1978335189) -and (Test-WinForgeWingetSuccessCode -ExitCode -1978335135) -and (Test-WinForgeWingetSuccessCode -ExitCode 3010) -and (Test-WinForgeWingetSuccessCode -ExitCode 1641) -and (-not (Test-WinForgeWingetSuccessCode -ExitCode -1978335212))
+$appsRetrySrc = Get-Content -LiteralPath (Join-Path $root "functions\Apps.ps1") -Raw
+$appsRetryOk = ($appsRetrySrc -match 'Retrying once') -and ($appsRetrySrc -match 'FailedNames')
+$curDnsOk = ((Get-WinForgeCurrentDnsSummary) -is [string])
+$tamperOk = ((Test-WinForgeDefenderTamperProtected) -is [bool])
+$xamlUxRaw = Get-Content -LiteralPath (Join-Path $root "xaml\MainWindow.xaml") -Raw
+$uxControlsOk = ($xamlUxRaw -match 'x:Name="BtnReviewCardApps"') -and ($xamlUxRaw -match 'x:Name="BtnReviewCardGpu"') -and ($xamlUxRaw -match 'x:Name="BtnReviewCardCleanup"') -and ($xamlUxRaw -match 'x:Name="BtnReviewCardTweaks"') -and ($xamlUxRaw -match 'x:Name="BorderReviewRunning"') -and ($xamlUxRaw -match 'x:Name="PbReviewLive"') -and ($xamlUxRaw -match 'x:Name="CardDefenderCleanup"')
+$statusNoLogOverwrite = ($coreCrashSrc -match 'PendingLogQueue\.Enqueue\(@\{ Line = \$line \}\)')
+Assert-True ($wingetCodesOk -and $appsRetryOk -and $curDnsOk -and $tamperOk -and $uxControlsOk -and $statusNoLogOverwrite) "Clickable Review cards, Step 5 live progress banner, Winget exit codes/retry, current DNS detector, Tamper probe, and localized status bar verified"
+
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

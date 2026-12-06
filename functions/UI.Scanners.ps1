@@ -129,6 +129,12 @@ function Sync-WinForgeTopCleanupBadges {
     Sync-WinForgeCleanupBadge -BadgeName "BadgeEdgeState"     -TextName "TxtEdgeState"     -IsActive ([bool]$sync.EdgePresent)
     Sync-WinForgeCleanupBadge -BadgeName "BadgeDefenderState" -TextName "TxtDefenderState" -IsActive ([bool]$sync.DefenderActive) -ActiveKey "StatusActive" -InactiveKey "StatusDisabled" -ActiveTone "warn"
     Sync-WinForgeCleanupBadge -BadgeName "BadgeXboxState"     -TextName "TxtXboxState"     -IsActive ([bool]$sync.XboxPresent)
+
+    if ($sync.Controls) {
+        $tamperTip = if ($sync.DefenderTamperProtected) { Get-WinForgeText -Key "TipDefenderTamper" } else { $null }
+        if ($sync.Controls["CardDefenderCleanup"]) { $sync.Controls["CardDefenderCleanup"].ToolTip = $tamperTip }
+        if ($sync.Controls["ChkQueueDisableDefender"]) { $sync.Controls["ChkQueueDisableDefender"].ToolTip = $tamperTip }
+    }
 }
 
 function Update-WinForgeDebloatView {
@@ -137,9 +143,10 @@ function Update-WinForgeDebloatView {
     $q = (Get-WinForgeSearchFilterState -TextBoxName "TxtDebloatSearch" -HintName "HintDebloatSearch").Search
     $instOnly = [bool]($sync.Controls["ChkDebloatInstalledOnly"] -and $sync.Controls["ChkDebloatInstalledOnly"].IsChecked)
     $selOnly = [bool]($sync.Controls["ChkDebloatSelectedOnly"] -and $sync.Controls["ChkDebloatSelectedOnly"].IsChecked)
+    $hasAppxScan = ($null -ne $sync.InstalledAppxSet)
 
     $filtered = @($sync.DebloatItems | Where-Object {
-        (-not $instOnly -or $_.StatusKey -eq "StatusInstalled") -and
+        (-not $instOnly -or (-not $hasAppxScan) -or $_.StatusKey -eq "StatusInstalled") -and
         (-not $selOnly -or $_.IsSelected) -and
         ([string]::IsNullOrWhiteSpace($q) -or $_.Name -like "*$q*" -or $_.PackageId -like "*$q*" -or $_.Category -like "*$q*" -or $_.CategoryDisplay -like "*$q*" -or $_.DescriptionDisplay -like "*$q*")
     })
@@ -183,12 +190,13 @@ function Set-WinForgeStepScanning {
 }
 
 function Update-WinForgeGpuCards {
-    <# Queries local and optional Windows Update GPU driver state asynchronously for Step 2. #>
+    <# Queries local and automatic non-blocking Windows Update GPU driver state for Step 2. #>
     param([switch]$CheckWindowsUpdate)
 
     Set-WinForgeStepScanning -StepIndex 2 -IsScanning $true
     $jobName = Get-WinForgeText -Key "StatusWorking"
-    $null = Start-WinForgeJob -JobName $jobName -Parameters @{ DoWU = [bool]$CheckWindowsUpdate } -ScriptBlock {
+    $doWu = [bool]$CheckWindowsUpdate
+    $null = Start-WinForgeJob -JobName $jobName -Parameters @{ DoWU = $doWu } -ScriptBlock {
         param([bool]$DoWU)
         Get-WinForgeGpuDiagnostics -CheckWindowsUpdate:$DoWU
     } -OnComplete {
@@ -196,5 +204,28 @@ function Update-WinForgeGpuCards {
         Set-WinForgeStepScanning -StepIndex 2 -IsScanning $false
         $sync.LastGpuList = @($gpus)
         New-WinForgeLocalizedGpuCards
+        if ((-not $sync.GpuWuAutoChecked) -and $sync.LastGpuList -and $sync.LastGpuList.Count -gt 0) {
+            $sync.GpuWuAutoChecked = $true
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+                if (Test-WinForgeInternetConnection) {
+                    return @(Get-WinForgeWindowsUpdateGpuOffers -TimeoutSeconds 6)
+                }
+                return $null
+            } -OnComplete {
+                param($offers)
+                if ($null -eq $offers -or (-not $sync.LastGpuList)) { return }
+                $offerArr = @($offers | Where-Object { $_ })
+                foreach ($g in $sync.LastGpuList) {
+                    if ($offerArr.Count -gt 0) {
+                        $g.WuKey = "GpuWuFound"
+                        $g.WuArgs = @(($offerArr -join "; "))
+                    } else {
+                        $g.WuKey = "GpuWuNone"
+                        $g.WuArgs = @()
+                    }
+                }
+                New-WinForgeLocalizedGpuCards
+            }
+        }
     }
 }

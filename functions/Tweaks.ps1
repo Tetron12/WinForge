@@ -235,6 +235,27 @@ function Invoke-WinForgeTweak {
     }
 }
 
+function Get-WinForgeCurrentDnsSummary {
+    <# Reads active physical adapter IPv4 DNS servers for clear display in Step 4 DNS selector. #>
+    try {
+        $adapters = @(Get-NetAdapter -ErrorAction Stop | Where-Object { $_.Status -eq "Up" -and -not $_.Virtual })
+        if ($adapters.Count -eq 0) { return "" }
+        $ips = New-Object System.Collections.Generic.List[string]
+        foreach ($ad in $adapters) {
+            $cfg = Get-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue
+            if ($cfg -and $cfg.ServerAddresses) {
+                foreach ($addr in $cfg.ServerAddresses) {
+                    if ($addr -and (-not $ips.Contains($addr))) { $ips.Add([string]$addr) }
+                }
+            }
+        }
+        if ($ips.Count -eq 0) { return "DHCP" }
+        return [string]$ips[0]
+    } catch {
+        return ""
+    }
+}
+
 function Invoke-WinForgePhysicalAdaptersDns {
     <# Applies a named DNS profile or resets active physical network adapters back to DHCP. #>
     param(
