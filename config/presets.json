@@ -1,13 +1,17 @@
 {
   "EssentialFresh": {
     "Name": "Standard",
-    "Description": "Clean everyday apps (7-Zip, VLC, Sumatra PDF, Notepad++, Everything, Bitwarden, PowerToys, ShareX, core runtimes), ad & AI cleanup, and fast Windows defaults.",
+    "Description": "Daily essentials (7-Zip, Everything, WizTree, VLC, K-Lite, ImageGlass, Sumatra PDF, Notepad++, LocalSend, Bitwarden, PowerToys, ShareX, runtimes), ad & AI cleanup, and tuned Windows defaults.",
     "Apps": [
       "7zip",
+      "everything",
+      "wiztree",
       "vlc",
+      "klite",
+      "imageglass",
       "sumatra",
       "notepadplus",
-      "everything",
+      "localsend",
       "bitwarden",
       "powertoys",
       "sharex",
@@ -64,25 +68,32 @@
       "FC_OptimizeMultimediaCPUPriority",
       "FC_KeepUpdatePauseAvailable",
       "FC_NeverRestartWhileSignedn",
-      "FC_DoNotnstallUpdatesEarly"
+      "FC_DoNotnstallUpdatesEarly",
+      "FC_HideOneDrivefromNavigationPane",
+      "FC_DisablePowerThrottling",
+      "FC_HideEdgeTabsinAltTab"
     ],
     "DebloatDefaultSafe": true
   },
   "DeveloperWorkstation": {
     "Name": "Developer",
     "Extends": "EssentialFresh",
-    "Description": "Everything in Standard plus Git, GitHub CLI, VS Code, Terminal, PowerShell 7, Python, Node.js LTS, Docker, Postman, WinMerge & developer tweaks.",
+    "Description": "Everything in Standard plus Git, GitHub CLI, Lazygit, WinMerge, VS Code, Cursor, Terminal, PowerShell 7, Starship, Python, Node.js LTS, Docker, Bruno, gsudo & engineering tweaks.",
     "Apps": [
       "git",
       "githubcli",
+      "lazygit",
+      "winmerge",
       "vscode",
+      "cursor",
       "terminal",
       "powershell",
+      "starship",
       "python3",
       "nodejslts",
       "dockerdesktop",
-      "postman",
-      "winmerge"
+      "bruno",
+      "gsudo"
     ],
     "Tweaks": [
       "FC_EnableLongPaths",
@@ -91,7 +102,11 @@
       "FC_EnableDarkMode",
       "FC_ShowBSODDetails",
       "FC_ShowVerboseStatusMessages",
-      "FC_AlwaysShowAllTraycons"
+      "FC_AlwaysShowAllTraycons",
+      "FC_HideGalleryfromNavigationPane",
+      "FC_DisableEnhancePointerPrecision",
+      "FC_DownloadUpdatesButAskBeforenstalling",
+      "FC_DoNotRestartDevicesAutomatically"
     ],
     "DebloatDefaultSafe": true
   }

@@ -5090,6 +5090,7 @@ $sync.configs.app_icons = @'
   "gpuz": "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",
   "grammarly": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAL9ElEQVRogc2ae3Dc11XHP+f+fvvQrt7P2JZiyZZl2Y6dmITYceu86jQuCYRH45k+eBXoDMwAkxZSaId2h1JoTYZMJjQdGKaBAi1NmQKBTuI6sZ1kGttpjB07SixZsuSXJOu9kna1u7/93cMfK20sa1eWnDTl++fuvb97vueee+73nN9PuF7EYobyeKgkKbXZtL/SOrIJuB1lvao2gdSDluYGyzTokGD61NiTgnPCQJfjykAqYoeYrEgTiymgyzVDlm34M884vHW4wkW3YNmpRm5W1c0oDaBBFBfBAOaK5ytgQXzQLIiHYUiUDlE9IsZ5KRT0eqYzNePEYtmfFAHhr/8oEpj0NvqOfALLLqAZ1fCswct1huYIkQR6xfCq+PKdrJM+TuypBEvcjaUtGns4GKLxRk/tHpBfR2kCDV+H0cWgICmgG/SfA5Zn025/L7HvZa410bnG/8Kjj5Y5gch9Fh4BPo7KKtAg753xzD4rANSCuV0d2oytmNZ7dl/i0CFvsYmLE/jcpytMWD6G8AWs3AGU8d4afjUMaAkqa0C3GklP6N0/e5ZDr6WLTShOIPZItTGB38DwWayuQ3AXW1kQHDG4xlDiBqkIl1AZLqEsFKYkEEREUM2NWwIcVGuBm1110vaeO85w6MhM4XUL/Rb7/TJj3d9E9DOoNpLLKIVXEkPIdaiNlLKhroHW6loayyupiUQpDYYAmPE8RpMJBhKTdI0M0TkyxOD0FDOeh692MSIWkYuO5XEvk3yar/39JFcd7oUEYrFSh4mPqtUvAquLGS9AyA3QVlPH7tZ27l27npbKamojUSLBEEZkXg5VVVJZj5FkgsHpSQ71dvO9jhN0jgyRznqLpRyLcM5RvualQt9m796p4gRiDwcdVu5W5C/x7UZECu63awwrSivYva6dT/3MdjbU30A0EMQUHr4AqsqM59E5OsQ3jx1hX/dpzsfH8axffIKY02L0T3z6n78yO115BiT0wftarZFHsWwrFvNhN8C2Vav5zAfu5rdv28Ha6lpK3MA8rlaVrLV41pK1FjsbJnMERYSA41AfLWXHjS201dYRT6Xon4oXJiEiIOUiEgpS8bp/6Mj4QgKx3ytVnE+i5pPvSID5CDkuH1qzji/d+xF2rVlPRTiCM2uUAumsx1hyhrMToxy90Mer53s53n+RvokxJjMpAsbBMYLjOMgsoZJAgJbqWtrrGugdH6FvYhyrBQPKBW6wypQ++MFj7H/Vm/sRYjHX9eNbreivgi0v5vl7W1r58q4H2VR/AwHj5L2dyGToGRvmpb4e/uOtN+gZHyGVzeJbiwKOCEHHpaWqmt3rNvJz6zayrrae0mAu7IKOQ2N5JY3llThGyBY71ypVwK8FJtL7vWeeOcaePb4LCMHRKptxPoallQKp1TWGrStW8ejO++YZ71tL1+gw//n2Sf7r9Ck6R4ZIeBl8W9iCkWSCjqFBftDZwe62DfzyhpvZUNcAwMvnunnhbBeZ7GJSSA1Ikx9wPs5bh7uBMYdYzAT87Ga1+rugq7jqYAuworScP9h+Fx9ubSfsBvKe7xy5zFdf2c+33vgxveOjpLJZtPD255ZHyfg+g9OT/O/ARXrGRmiurMa3lq8ffYXX+y/gLzJ/zp+olDnCMXv37vMu5fGQTti7QFquNh4g6LrsWruej7RtJBIMAjnPnxkd5ksHnmNf92kS3jUlyzxYVabSKfb3dDKcmGZHU3PO+36RLDQfAjRj2Ull/KgbTpp6T3Q7SuTqkUaEpvJKPrV1Gw2lZcjs4mfHR3nsRwfY132a5DKNvxIZP8uxgQucutxPyl+GilYNq5FbSEqt62d1hQqbUF0Q+0HH5YG2TWy5YVU+7hOZDM+ePsX/dHYs2/OF4FvLTJEzUxSCUbgpkPZXGgttWOopED7loTB3NrfmQ0eBrtEh/r3jBGMziXdt/LuAoDRYRzYZxb8FNHD1CCNCW00dbTV1uCanJtLZLEcv9tE5MrSUw/YThgYVbjdizRaQBbeuEWFtdQ210Wj+t6SX4UBPF0lvUYn+/kBxVVnvKtoMC+PfiLCyrCKvKBUlnprh1NAA2eXG7BVwRGiqqKKpoip/ixe3URmYmqR3fGyhxBCMqDa5QD0FFGfICVATiV5xaSkXJyeYTKfR5TcPZteE+mgZf3rnLh5q30LAWbyeylrLv506xp8f3MfowjNnQOrdWd2zMP87hmgglBdpczvgF1OMS0DAcdi9bgMPtN1EXbSg3JoH31rqIqWE3IK6UkBL3ULGA/iqs9s2622FzKy2uR4I0FJVw0Ptm6mNlhbZxfn1Wq4Xs/iKRctEz/dJehnmko0RYUW0DNdcqw9QGCHH5Y7GZlZVVNA/NVHQa444NJSW5bMe5O6dIje0gkwXJ2B94qkZPOsTcByMMawsr6A8FGY4Mb3sc+Cp5eVzPbw9fBkxC80XoD5Syt8++DAryivyt/74TJJUtmDWs6BDRQlYVS5OxplKp4kEgghQFgqxsa6BcxMFssI14FvL2fFRzo6PFvzfNYa7m1sJzNYKADNehkuTcdIFFar4ivQVLdatKt1jw4wk3zn9kUCI+9dtoCwUWpbxS0EkEOS+1vZ82gYYm0nSMzZSpMDRrBh7clECPWMj9E2M5m/dkOuy48YW2usallz/LgWOCO219dzTso5wICcKVJX+yThdI0NFCIg32yQujngqxfffOsnETDI3BWiprGHXmvVEg+/dLlSXRPnopltoq6nPh8+0l+EHXR0MTE8WOm+KYchA16IEMtbnhZ5Ojlzsy2eCaDDIL23Ywh2NzflL7nohQDQQ5OfXb+IX2jcTvaLeeHtokOfOvE2qSPyL0uG5MrAoAVXlcmKKfzr+GgNTcRTFiNBeV88jO+6eV15eDyKBIPe3tvPZD9zLmqqafFjG0yn+8fhRukaHCze+hKSoHiFihxy5a3tssUWsKiOJBLXRKJsbVhJ0XBxjaKyopLW6jsHpKYaS02Stv+TE6ohQUxLloQ2b+cJdH2Z9XQPOnOL1szx/5m3+7sc/YjRZULIrSKcxztdtuuL8NQnMPfTy9BRrq2pZXVmFY3I90KaKSrauaKQiHCaZyZDI5HRSIaknCAHjUBUu4fbGZn7r1u18+tYdrK2uyxvvWZ83Bvt54vAh3hjsLyLZJYXhv/1g9vv82d7kog3bOfjW8ublAb76yn4qS0q4dWUTQccl6Ljc1LCC5qoafrF9C69fOs+B3i6OD1wknkrlDTAilIfCbKxr4P51G9i5ei0tVdXzGmKe9ekYGuTLB5/n5b6eYveMj6Hb+PIdm6kZB1TMF/9wyVdqwDhsa7yRR3fu4s7mVkqDoXmSIONnSXgeiXSawcQk8VSuoRwNhFhRVk5ZKEQkECLkuvP6pmnP48TgJb7y0g958WwX6aL1sRkH+1fWeN8g9tQ0wLIIzJHYWNfA79y2gwfWb+KG0jICjrtA2+SaWrlHC4IxpuCY0ZkEL/Z08fTxoxy+0LdIk0AyYnjOzern0n/xRNcs98V7/oXgWZ83hwf5yss/5GDvGT6x5Ta2Na2mNlI6T4Q5pniC81VJZNJ0jw7zD8cOs6/7NBcnJ4oXSqqKoRtrnk67l3rhnXyxbAKQ89zA1CTPdr7J65fOc3vjjfzKxq201dbREC2jPBzOpdcr4sSzPtOZNKPJJOcnxtjXfZqDvWfoGh1eQntdzonqY76peJHY4/O2aNkhdDWMCK4xlAfDrK6qpr2ugcaySspDoXwhkrWWeGqG/qk4Z8dygm5sJkna9/Od66LGI5cw/I3F/yaxJ6e46gXHde3AvBU01y4cmUkwlkryxuCl2ZRpcPINYItnfawqVhXVJYhxVcXIeVSfskH7r3z+yclCw941gavJzAmvXBq83u6FpDFyFjVPWGO/y+efjBcb+Z4SeNcQsaDjIhwA/Rd/xj3I3r3TLPLS+/8LgbkX3RdQ+ZYr8t00l86z99ovun+aBHKqw0gKpQ/DC47nf9urDHWk//ixJEv81OD9IjDXYLAIWZAMwmUR3hTlBIZXsshJe/POOHv2LKtWfT8IaO5zG4bEcEGFToHXjO92eCHbT0RHZj+3sfD4sh/+f5XaZyPAC5FLAAAAAElFTkSuQmCC",
   "greenshot": "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAkFBMVEU9PT2K/wCP/wA8Oz07Nz43KD82I0A5MT48OT46ND45Lz83Jj84LD8wAEI2JUA3Kj9lpydLZDWD7gt41BdSdzI1IEB83RRsuCNCTDpqsyU+QDsyEkGA6A50yxtObjRgmypWgi9EUjlJXjZGVjhbjy1wwR5ZiS5BRzpdlCs0GkFNajVnrSYxBEFUfTCH9wNioSiBW0I9AAADoElEQVRYhe1W24KaMBQkCYQEkDtBFERZEcXi/v/fNSHBFoR1S/vY8wjJ5FznjKb9t//27w2hv7quY2QZZP198xBCyE762vskgECYtjYML+rvw8zSTBt7fx4KBtKY4fohjALzm/f4a0YfthtKgGITiVjg4XvJwGUOWewIJL/PAYxjmYvc1XhRnHcwaf/akQoXGBQp2KfSE0joNmXFwfsaQAWOxWubOM0Cw8oUgN2XBZbWNwBgRXcZK+K9RZ7lZJuH/NcgTbespaoogO0JCP/vwl9DhAXB6SSBYEndQ5a19lcA4YYpT0TO3K5g2Y5WCuBzXwjEGs8ClH2cgSUPg6yvPvUMC2mu8u7jKstz5pnW6TSUW1uwdGvuFED6W8bopQevf7Chw4gbnys8bvW029j8NSy7CMa/l92JGchLPHRYnlQPCGFkjRAAzMUH/dC/Fo3j1A1sm5pTSID6Jh8pRp3BPwi3iRswEPru3CSSD5mD5qKyStEIgHcRwu31sEnchfmhQQ5hXtlDhwVkDABviB+A4XaRCIiLiEvo4IE58SBXTRAmSwCKLN2+NWHqTHIQDy33boDJVnhau6OP8HHERwVwpV8DaCipumYynTtM0eBB+57GiD5NlPDa7ikI5PPN/sZE3MiMeGyMrKLjyEMWTjZN94HX0Xno2hnvgUuydiMxxcHX77L41M6KwID7/uys2b6qYbUyBloqgOVJ+NpQo9bIqiYQZp4lB6+tgu7ctmnhk9Wq4FDX171hziYAUfPdePFp5P6HLxOinLv4R/tdaH0FamfmD6kAn5BH86Y6w259Nck/fXmQvuyHbIIZMtO7Z4dZqGvxUpbVznn9Qa8KIL7dRSjtQj4lFc3AD1se6qpXd2hWiNYAsnZ2EjGTq3GQCb6JDMoZcHLstk+M+fCQWfQcnKhxLeyG8VC6iWABl7kSSgSPBKajYeXB3Z3Zv2K5igQsiGwkaHJQb9qnGruxVAGAs6LjNXiZkXDNQwFxEoG5motOMfkJ8LlASXzF/2jOR4tatQR44AlAtJHp9mflnBQZN77RSStDScfneFIOKs0e4q9NVvwgc0SneSIJkHnjfMHy9mRFr30RGYPQqggyjf3pnnbT9bGznj27i19kDnlKPcv+ZKzcv0pnxEs4KNNfQovrvJ5j0McgNnEu/M/tuXrTjheBD772lHr4GjG/F2NDF6E7VP08l2mqldnFILoCuCe9bH+I6dGD/tN1n8t/+XRufwKunjV7blj1uAAAAABJRU5ErkJggg==",
+  "gsudo": "iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAYAAAAeP4ixAAADnUlEQVRoge3aTYjVVRjH8c+9TlkhKWJUJJIUYdALRVNO0sbCiMBdREFEodImkKBoZeQiahO1ycggiN6oRYumF5IirOsoBRZKUG5cKAVDwZBNMaa3xZkbd87//WXqEvOFC/N/zv8+//Ob55znPOf8b6ff7/s/0P2vO9AWS0JGjSUho0bHYweK7rkaL2MC5yx6j6pzCrvGCm46H/tw2eL3pzYrsLtoaN1ltEUM+LlIyKaSjk5hrmFnmnCwDSFPYSVW4fXGXapHL0/IebihwMFh7MZZ/IGH8WY7favEVJ6Qm3FugYMT0fUZQcxkk15VZAZH8oRMlHCyBddFtjnci/01O1aVQzibJ6TM/FiOD7E+ss9iqzD0Fpse2St7BxtLOlqLT3FxZJ/BnThWp3cVmCJbyFW4qIKzK4WFc2Vkn8ZmybnUFmcUCLm1htNr8QkuiOwnBDHTNXwWcURYwzKFlF0IYzbifclsd0wYZjM1/WbRG/zRZkQGbMEbWBbZDwsJYLaB75h/Kt40IauxoeED7sEeIWkMs19IzW2VM7lCJlI6UIfteDbFPomHhInahJM4PrhIE9JkWMU8gSdT7G/h0Ya+p4Yv0oTUnehZPINHUux78FoDv73hi1jIGMYbOE+jg5sy2vY18LtgaxsLuVFyHWjCb3gA2zLab6vpd1ZU/sRb3TKFYlm+wf2yS5Tt2NHA9+lhQxyRNuZHH8/P+0oTcaGwAXtFcq0py1exoe2ITONBfJzRPo63cUXD5xyMDcMRuVyoZOvymbA3SRPRFVJxT3MRfVHGYmFE6kbjL+zCc8KWN+ZSYSjdUdN/zA/4NTYOC6kzP47jPimhnuduYa2osiUoIhENFg6tqhF5TzicSBOxHC/gA+2KIFo/BgwisgLXl3Q0i53Ym9G+Ae9U8FeV1IgMhNyiXCo8KlSv32e0b8OL2l1Uh/kFP6Y1DIZWmfnxqpA+00SswrtClGIRk0I27JT4rBUOM7I4IGStBAMhRRXvIWEl/jOlbRO+E/YgaewQSu4ynJx/ThaZrw6685+iE5OjKbZlQtr9Autyvlt135H3djZXyDWSpx8xmy0cMuvwOZ6WrA5i9mJNwT0D1gilSxpz+Drri2PKpd31wn/+JVyCx4UtcRm2aucE5VvhfDmVMeUXwnHNNkJNSRSKw3S1W7ovJrnvCLuSR52jyE/4KO+GrvCi5vd/pTvVOY0vcbuc+QGdpd+ijBhLQkaNJSGjxt+lPJ/Hi5IxvAAAAABJRU5ErkJggg==",
   "handbrake": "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",
   "helium": "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAPFBMVEUAAAD///+SkpK8vLwAAAAAAAAAAAAAAAAAAAAAAABsbGympqZFRUXKysrd3d309PRUVFQqKirr6+uBgYHr0hm2AAAACnRSTlMB////W+n/viTv8kWl9QAAAS1JREFUWIXtl8GahSAIhVPLblZa9v7vOok2TV00jd18nh0Ev+SpBU2zq+0HWayubxuvT1/e7dV/oP/F6YcGR3h9Psywvz+lX8qWNoAboaMBhobWL2UFVEAFpAHTPaGKAMrq9ZpZtcYRGGASjDF+zY17SnyNFQHMzOkywgopkQlYvqsFpHIngHkZ+/POChIcq8Uv0bh6fcbaxQYtxQEbnLhdw3wXZLhHG+5xtS6a8coIYIIzRx/4K1mKAH4EA02LiVmYAkxnF1hoMAtTAMmPi0tYmARIG6wEC220LA7w3vHfSYoBwUqTsPAB4H+J6E/wDAj+n9/DE2ATN80HYL4/UShgZNni/xWgeLYWFPBOFVABFRAAhKXPqaMvXeS1j7x40ldf8vIN6/+L9XPw6/8P9AJaKwWuMHcAAAAASUVORK5CYII=",
   "heroiclauncher": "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",
@@ -8748,9 +8749,9 @@ $sync.configs.locales = @'
     "TelWingetReady": "Winget Ready",
     "TelWingetMissing": "Winget Missing",
     "PresetEssentialTitle": "Standard",
-    "PresetEssentialDesc": "Clean everyday apps (7-Zip, VLC, Sumatra PDF, Notepad++, Everything, Bitwarden, PowerToys, ShareX, core runtimes), ad & AI cleanup, and fast Windows defaults.",
+    "PresetEssentialDesc": "Daily essentials (7-Zip, Everything, WizTree, VLC, K-Lite, ImageGlass, Sumatra PDF, Notepad++, LocalSend, Bitwarden, PowerToys, ShareX, runtimes), ad & AI cleanup, and tuned Windows defaults.",
     "PresetDevTitle": "Developer",
-    "PresetDevDesc": "Everything in Standard plus Git, GitHub CLI, VS Code, Terminal, PowerShell 7, Python, Node.js LTS, Docker, Postman, WinMerge & developer tweaks.",
+    "PresetDevDesc": "Everything in Standard plus Git, GitHub CLI, Lazygit, WinMerge, VS Code, Cursor, Terminal, PowerShell 7, Starship, Python, Node.js LTS, Docker, Bruno, gsudo & engineering tweaks.",
     "LblPresetMeta": "{0} Apps  ·  {1} Settings  ·  Cleanup",
     "LblAllCategories": "All Categories",
     "LblSelectedCount": "{0} selected",
@@ -8924,9 +8925,9 @@ $sync.configs.locales = @'
     "TelWingetReady": "Winget Hazır",
     "TelWingetMissing": "Winget Eksik",
     "PresetEssentialTitle": "Standart",
-    "PresetEssentialDesc": "Günlük temel uygulamalar (7-Zip, VLC, Sumatra PDF, Notepad++, Everything, Bitwarden, PowerToys, ShareX, temel bileşenler), reklam/AI temizliği ve akıcı Windows ayarları.",
+    "PresetEssentialDesc": "Günlük temel paket (7-Zip, Everything, WizTree, VLC, K-Lite, ImageGlass, Sumatra PDF, Notepad++, LocalSend, Bitwarden, PowerToys, ShareX, runtime), reklam/AI temizliği ve akıcı Windows.",
     "PresetDevTitle": "Developer",
-    "PresetDevDesc": "Standart pakete ek olarak Git, GitHub CLI, VS Code, Terminal, PowerShell 7, Python, Node.js LTS, Docker, Postman, WinMerge ve geliştirici ayarları.",
+    "PresetDevDesc": "Standart pakete ek olarak Git, GitHub CLI, Lazygit, WinMerge, VS Code, Cursor, Terminal, PowerShell 7, Starship, Python, Node.js LTS, Docker, Bruno, gsudo ve geliştirici ayarları.",
     "LblPresetMeta": "{0} Uygulama  ·  {1} Ayar  ·  Temizlik",
     "LblAllCategories": "Tüm Kategoriler",
     "LblSelectedCount": "{0} seçili",
@@ -17522,13 +17523,17 @@ $sync.configs.presets = @'
 {
   "EssentialFresh": {
     "Name": "Standard",
-    "Description": "Clean everyday apps (7-Zip, VLC, Sumatra PDF, Notepad++, Everything, Bitwarden, PowerToys, ShareX, core runtimes), ad & AI cleanup, and fast Windows defaults.",
+    "Description": "Daily essentials (7-Zip, Everything, WizTree, VLC, K-Lite, ImageGlass, Sumatra PDF, Notepad++, LocalSend, Bitwarden, PowerToys, ShareX, runtimes), ad & AI cleanup, and tuned Windows defaults.",
     "Apps": [
       "7zip",
+      "everything",
+      "wiztree",
       "vlc",
+      "klite",
+      "imageglass",
       "sumatra",
       "notepadplus",
-      "everything",
+      "localsend",
       "bitwarden",
       "powertoys",
       "sharex",
@@ -17585,25 +17590,32 @@ $sync.configs.presets = @'
       "FC_OptimizeMultimediaCPUPriority",
       "FC_KeepUpdatePauseAvailable",
       "FC_NeverRestartWhileSignedn",
-      "FC_DoNotnstallUpdatesEarly"
+      "FC_DoNotnstallUpdatesEarly",
+      "FC_HideOneDrivefromNavigationPane",
+      "FC_DisablePowerThrottling",
+      "FC_HideEdgeTabsinAltTab"
     ],
     "DebloatDefaultSafe": true
   },
   "DeveloperWorkstation": {
     "Name": "Developer",
     "Extends": "EssentialFresh",
-    "Description": "Everything in Standard plus Git, GitHub CLI, VS Code, Terminal, PowerShell 7, Python, Node.js LTS, Docker, Postman, WinMerge & developer tweaks.",
+    "Description": "Everything in Standard plus Git, GitHub CLI, Lazygit, WinMerge, VS Code, Cursor, Terminal, PowerShell 7, Starship, Python, Node.js LTS, Docker, Bruno, gsudo & engineering tweaks.",
     "Apps": [
       "git",
       "githubcli",
+      "lazygit",
+      "winmerge",
       "vscode",
+      "cursor",
       "terminal",
       "powershell",
+      "starship",
       "python3",
       "nodejslts",
       "dockerdesktop",
-      "postman",
-      "winmerge"
+      "bruno",
+      "gsudo"
     ],
     "Tweaks": [
       "FC_EnableLongPaths",
@@ -17612,7 +17624,11 @@ $sync.configs.presets = @'
       "FC_EnableDarkMode",
       "FC_ShowBSODDetails",
       "FC_ShowVerboseStatusMessages",
-      "FC_AlwaysShowAllTraycons"
+      "FC_AlwaysShowAllTraycons",
+      "FC_HideGalleryfromNavigationPane",
+      "FC_DisableEnhancePointerPrecision",
+      "FC_DownloadUpdatesButAskBeforenstalling",
+      "FC_DoNotRestartDevicesAutomatically"
     ],
     "DebloatDefaultSafe": true
   }
