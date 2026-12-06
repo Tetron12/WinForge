@@ -137,7 +137,7 @@ try {
         $null = Set-WinForgeLocale -LocaleCode "en-US"
         $enLtr = ($win.FlowDirection -eq [System.Windows.FlowDirection]::LeftToRight)
         $liveLocOk = $locDisplayClean -and ($trStart -eq "Tek Tek Seçerek İlerle") -and $arRtl -and $enLtr
-        $newControlsOk = ($null -ne $sync.Controls["ChkBlockWuDrivers"]) -and ($null -ne $sync.Controls["BorderReviewResult"]) -and ($null -ne $sync.Controls["LstRuntimes"]) -and ($null -ne $sync.Controls["BtnElevateAdmin"]) -and ($null -ne $sync.Controls["BtnReviewSaveCfg"]) -and ($null -ne $sync.Controls["BtnReviewLoadCfg"]) -and ($null -ne $sync.Controls["ChkDebloatInstalledOnly"]) -and ($null -ne $sync.Controls["TxtDebloatSelectionCount"]) -and ($null -ne $sync.Controls["TxtTweakSelectionCount"]) -and ($null -ne $sync.Controls["BtnCopyLogs"]) -and ($null -ne $sync.Controls["BtnClearLogs"]) -and ($null -ne $sync.Controls["BadgeOneDriveState"]) -and ($null -ne $sync.Controls["ChkAppsHideInstalled"]) -and ($null -ne $sync.Controls["ChkAppsSelectedOnly"]) -and ($null -ne $sync.Controls["BtnAppsSelectVisible"]) -and ($null -ne $sync.Controls["BorderReviewAdminWarn"]) -and ($null -ne $sync.Controls["BtnReviewElevate"]) -and ($null -ne $sync.Controls["BtnCancelSetup"])
+        $newControlsOk = ($null -ne $sync.Controls["ChkBlockWuDrivers"]) -and ($null -ne $sync.Controls["BorderReviewResult"]) -and ($null -ne $sync.Controls["LstRuntimes"]) -and ($null -ne $sync.Controls["BtnElevateAdmin"]) -and ($null -ne $sync.Controls["BtnReviewSaveCfg"]) -and ($null -ne $sync.Controls["BtnReviewLoadCfg"]) -and ($null -ne $sync.Controls["ChkDebloatInstalledOnly"]) -and ($null -ne $sync.Controls["ChkDebloatSelectedOnly"]) -and ($null -ne $sync.Controls["BtnDebloatSelectVisible"]) -and ($null -ne $sync.Controls["TxtDebloatSelectionCount"]) -and ($null -ne $sync.Controls["TxtTweakSelectionCount"]) -and ($null -ne $sync.Controls["ChkTweaksSelectedOnly"]) -and ($null -ne $sync.Controls["BtnTweaksSelectVisible"]) -and ($null -ne $sync.Controls["BtnCopyLogs"]) -and ($null -ne $sync.Controls["BtnClearLogs"]) -and ($null -ne $sync.Controls["BadgeOneDriveState"]) -and ($null -ne $sync.Controls["ChkAppsHideInstalled"]) -and ($null -ne $sync.Controls["ChkAppsSelectedOnly"]) -and ($null -ne $sync.Controls["BtnAppsSelectVisible"]) -and ($null -ne $sync.Controls["BorderReviewAdminWarn"]) -and ($null -ne $sync.Controls["BtnReviewElevate"]) -and ($null -ne $sync.Controls["BtnCancelSetup"]) -and (-not [string]::IsNullOrWhiteSpace($sync.Controls["BtnAppsScanInstalled"].ToolTip)) -and (-not [string]::IsNullOrWhiteSpace($sync.Controls["BtnDebloatScan"].ToolTip)) -and (-not [string]::IsNullOrWhiteSpace($sync.Controls["BtnTweaksScan"].ToolTip))
         Set-WinForgeWindowChrome -Window $win
         $dpiFitOk = ($win.MinHeight -le 540) -and ($win.MinWidth -le 880) -and ($win.Width -le [System.Windows.SystemParameters]::WorkArea.Width) -and ($win.Height -le [System.Windows.SystemParameters]::WorkArea.Height)
         $newControlsOk = $newControlsOk -and $dpiFitOk
@@ -202,7 +202,7 @@ Assert-True $jargonFree "UI locale keys (StepCleanupTitle, StepTweaksTitle, LblP
 # 10. Winget MSStore Target Normalization, Telemetry HasBattery, Ultimate Performance & Offline Probe
 $storeTarget = Resolve-WinForgeWingetTarget -RawId "msstore:9NKSQGP7F2NH"
 $plainTarget = Resolve-WinForgeWingetTarget -RawId "7zip.7zip"
-Assert-True (($storeTarget.PackageId -eq "9NKSQGP7F2NH") -and ($storeTarget.SourceArgs -contains "msstore") -and ($plainTarget.PackageId -eq "7zip.7zip") -and ($plainTarget.SourceArgs.Count -eq 0)) "Resolve-WinForgeWingetTarget normalizes msstore: prefix cleanly"
+Assert-True (($storeTarget.PackageId -eq "9NKSQGP7F2NH") -and ($storeTarget.SourceArgs -contains "msstore") -and ($plainTarget.PackageId -eq "7zip.7zip") -and ($plainTarget.SourceArgs -contains "winget")) "Resolve-WinForgeWingetTarget normalizes msstore: and winget --source prefixes cleanly"
 $hasUltPerf = @($sync.configs.tweaks | Where-Object { $_.Id -eq "WinForge_UltimatePerformance" }).Count -eq 1
 Assert-True ($hasUltPerf -and ($sync.configs.tweaks.Count -ge 108)) "Ultimate Performance desktop power plan tweak is registered cleanly ($($sync.configs.tweaks.Count) tweaks)"
 $tel = Get-WinForgeSystemTelemetry
@@ -324,6 +324,26 @@ Assert-True ($hasDotnet9Rt -and $hasWingetWrap -and $hasPs7Restore) "CoreRuntime
 $mainSrc = Get-Content -LiteralPath (Join-Path $root "scripts\main.ps1") -Raw
 $cleanMain = ($mainSrc -notmatch 'WinForge Console active') -and ($mainSrc -notmatch 'Starting WinForge UI on dedicated STA runspace')
 Assert-True $cleanMain "Startup script scripts\main.ps1 omits amateur console banner noise"
+
+# 16. Runtime Sync, Dynamic Home Counts & Extended Headless CLI (-ListPresets / -Revert / -Help)
+$sync.AppItems = @([PSCustomObject]@{ Id = "dotnet8"; WingetId = "Microsoft.DotNet.DesktopRuntime.8"; StatusKey = "StatusAvailable"; IsSelected = $true })
+$sync.RuntimeItems = @([PSCustomObject]@{ Id = "dotnet8"; WingetId = "Microsoft.DotNet.DesktopRuntime.8"; StatusKey = "StatusRecommended"; IsSelected = $false })
+Sync-WinForgeRuntimeSelection -FromApps
+$appToRtOk = $sync.RuntimeItems[0].IsSelected
+$sync.RuntimeItems[0].IsSelected = $false
+Sync-WinForgeRuntimeSelection -FromRuntimes
+$rtToAppOk = (-not $sync.AppItems[0].IsSelected)
+$sync.AppItems = $null
+$sync.RuntimeItems = $null
+Assert-True ($appToRtOk -and $rtToAppOk) "Sync-WinForgeRuntimeSelection synchronizes Step 1 Apps and Step 2 Core Runtimes bi-directionally"
+
+$listOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -ListPresets 2>&1) -join "`n"
+$listOk = ($LASTEXITCODE -eq 0) -and ($listOut -match 'EssentialFresh') -and ($listOut -match 'DeveloperWorkstation')
+$revOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Preset EssentialFresh -Revert -DryRun -NoElevation 2>&1) -join "`n"
+$revOk = ($LASTEXITCODE -eq 0) -and ($revOut -match 'TweakAction=Revert')
+$helpOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Help 2>&1) -join "`n"
+$helpOk = ($LASTEXITCODE -eq 0) -and ($helpOut -match 'WinForge CLI Usage')
+Assert-True ($listOk -and $revOk -and $helpOk) "Compiled dist\WinForge.ps1 supports -ListPresets, -Revert -DryRun, and -Help cleanly"
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

@@ -155,7 +155,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Background scan for this step is still running. Please wait a moment.",
-    "BtnSelectVisible": "Select Visible"
+    "BtnSelectVisible": "Select Visible",
+    "TipRescan": "Re-scan current system status"
   },
   "tr-TR": {
     "_meta": {
@@ -313,7 +314,8 @@
     "ReviewCancelledNote": "İşlem kullanıcı isteğiyle yarıda durduruldu.",
     "ChkAppsSelectedOnly": "Yalnızca seçililer",
     "MsgStepScanningWait": "Bu aşama için arka plan taraması hâlâ devam ediyor. Lütfen bekleyin.",
-    "BtnSelectVisible": "Görünenleri Seç"
+    "BtnSelectVisible": "Görünenleri Seç",
+    "TipRescan": "Mevcut sistem durumunu yeniden tara"
   },
   "de-DE": {
     "_meta": {
@@ -471,7 +473,8 @@
     "ReviewCancelledNote": "Vorgang durch Benutzerabbruch vorzeitig beendet.",
     "ChkAppsSelectedOnly": "Nur ausgewählte",
     "MsgStepScanningWait": "Der Hintergrundscan für diesen Schritt läuft noch. Bitte warten Sie einen Moment.",
-    "BtnSelectVisible": "Sichtbare wählen"
+    "BtnSelectVisible": "Sichtbare wählen",
+    "TipRescan": "Aktuellen Systemstatus neu scannen"
   },
   "fr-FR": {
     "_meta": {
@@ -629,7 +632,8 @@
     "ReviewCancelledNote": "Opération interrompue à la demande de l'utilisateur.",
     "ChkAppsSelectedOnly": "Sélectionnés uniquement",
     "MsgStepScanningWait": "L’analyse en arrière-plan de cette étape est toujours en cours. Veuillez patienter.",
-    "BtnSelectVisible": "Tout cocher"
+    "BtnSelectVisible": "Tout cocher",
+    "TipRescan": "Réanalyser l’état actuel du système"
   },
   "es-ES": {
     "_meta": {
@@ -787,7 +791,8 @@
     "ReviewCancelledNote": "Operación detenida antes de finalizar por cancelación del usuario.",
     "ChkAppsSelectedOnly": "Solo seleccionados",
     "MsgStepScanningWait": "El análisis en segundo plano de este paso sigue en curso. Espere un momento.",
-    "BtnSelectVisible": "Sel. visibles"
+    "BtnSelectVisible": "Sel. visibles",
+    "TipRescan": "Volver a escanear el estado del sistema"
   },
   "it-IT": {
     "_meta": {
@@ -945,7 +950,8 @@
     "ReviewCancelledNote": "Operazione interrotta anticipatamente dall'utente.",
     "ChkAppsSelectedOnly": "Solo selezionati",
     "MsgStepScanningWait": "La scansione in background per questo passaggio è ancora in corso. Attendi un momento.",
-    "BtnSelectVisible": "Selez. visibili"
+    "BtnSelectVisible": "Selez. visibili",
+    "TipRescan": "Ripeti scansione stato sistema"
   },
   "pt-BR": {
     "_meta": {
@@ -1103,7 +1109,8 @@
     "ReviewCancelledNote": "Operação interrompida pelo usuário.",
     "ChkAppsSelectedOnly": "Somente selecionados",
     "MsgStepScanningWait": "A verificação em segundo plano desta etapa ainda está em andamento. Aguarde um momento.",
-    "BtnSelectVisible": "Sel. visíveis"
+    "BtnSelectVisible": "Sel. visíveis",
+    "TipRescan": "Verificar status do sistema novamente"
   },
   "pt-PT": {
     "_meta": {
@@ -1261,7 +1268,8 @@
     "ReviewCancelledNote": "Operação interrompida pelo utilizador.",
     "ChkAppsSelectedOnly": "Apenas selecionados",
     "MsgStepScanningWait": "A verificação em segundo plano deste passo ainda está em curso. Aguarde um momento.",
-    "BtnSelectVisible": "Sel. visíveis"
+    "BtnSelectVisible": "Sel. visíveis",
+    "TipRescan": "Verificar estado do sistema novamente"
   },
   "ru-RU": {
     "_meta": {
@@ -1419,7 +1427,8 @@
     "ReviewCancelledNote": "Операция остановлена пользователем.",
     "ChkAppsSelectedOnly": "Только выбранные",
     "MsgStepScanningWait": "Фоновая проверка для этого шага ещё выполняется. Подождите немного.",
-    "BtnSelectVisible": "Выбрать видимые"
+    "BtnSelectVisible": "Выбрать видимые",
+    "TipRescan": "Повторно проверить состояние системы"
   },
   "uk-UA": {
     "_meta": {
@@ -1577,7 +1586,8 @@
     "ReviewCancelledNote": "Операцію зупинено користувачем.",
     "ChkAppsSelectedOnly": "Лише вибрані",
     "MsgStepScanningWait": "Фонова перевірка для цього кроку ще триває. Будь ласка, зачекайте.",
-    "BtnSelectVisible": "Вибрати видимі"
+    "BtnSelectVisible": "Вибрати видимі",
+    "TipRescan": "Повторно перевірити стан системи"
   },
   "pl-PL": {
     "_meta": {
@@ -1735,7 +1745,8 @@
     "ReviewCancelledNote": "Operacja przerwana przez użytkownika.",
     "ChkAppsSelectedOnly": "Tylko wybrane",
     "MsgStepScanningWait": "Skanowanie w tle dla tego kroku nadal trwa. Proszę chwilę poczekać.",
-    "BtnSelectVisible": "Zaznacz widoczne"
+    "BtnSelectVisible": "Zaznacz widoczne",
+    "TipRescan": "Skanuj ponownie stan systemu"
   },
   "nl-NL": {
     "_meta": {
@@ -1893,7 +1904,8 @@
     "ReviewCancelledNote": "Bewerking voortijdig gestopt door gebruiker.",
     "ChkAppsSelectedOnly": "Alleen geselecteerde",
     "MsgStepScanningWait": "De achtergrondscan voor deze stap loopt nog. Even geduld.",
-    "BtnSelectVisible": "Selecteer zichtbare"
+    "BtnSelectVisible": "Selecteer zichtbare",
+    "TipRescan": "Systeemstatus opnieuw scannen"
   },
   "ja-JP": {
     "_meta": {
@@ -2051,7 +2063,8 @@
     "ReviewCancelledNote": "ユーザーのキャンセルにより処理が中断されました。",
     "ChkAppsSelectedOnly": "選択済みのみ",
     "MsgStepScanningWait": "このステップのバックグラウンドスキャンを実行中です。しばらくお待ちください。",
-    "BtnSelectVisible": "表示項目を選択"
+    "BtnSelectVisible": "表示項目を選択",
+    "TipRescan": "現在のシステム状態を再スキャン"
   },
   "ko-KR": {
     "_meta": {
@@ -2209,7 +2222,8 @@
     "ReviewCancelledNote": "사용자 요청으로 작업이 중지되었습니다.",
     "ChkAppsSelectedOnly": "선택 항목만",
     "MsgStepScanningWait": "이 단계의 백그라운드 검사가 아직 진행 중입니다. 잠시만 기다려 주세요.",
-    "BtnSelectVisible": "표시 항목 선택"
+    "BtnSelectVisible": "표시 항목 선택",
+    "TipRescan": "현재 시스템 상태 다시 검사"
   },
   "zh-CN": {
     "_meta": {
@@ -2367,7 +2381,8 @@
     "ReviewCancelledNote": "操作已被用户提前取消。",
     "ChkAppsSelectedOnly": "仅显示已选",
     "MsgStepScanningWait": "此步骤的后台扫描仍在进行中，请稍候。",
-    "BtnSelectVisible": "全选可见项"
+    "BtnSelectVisible": "全选可见项",
+    "TipRescan": "重新扫描当前系统状态"
   },
   "zh-TW": {
     "_meta": {
@@ -2525,7 +2540,8 @@
     "ReviewCancelledNote": "操作已被使用者提前取消。",
     "ChkAppsSelectedOnly": "僅顯示已選",
     "MsgStepScanningWait": "此步驟的背景掃描仍在進行中，請稍候。",
-    "BtnSelectVisible": "全選可見項目"
+    "BtnSelectVisible": "全選可見項目",
+    "TipRescan": "重新掃描目前系統狀態"
   },
   "ar-SA": {
     "_meta": {
@@ -2683,7 +2699,8 @@
     "ReviewCancelledNote": "تم إيقاف العملية مبكرًا بناءً على طلب المستخدم.",
     "ChkAppsSelectedOnly": "المحددة فقط",
     "MsgStepScanningWait": "لا يزال الفحص في الخلفية لهذه الخطوة قيد التشغيل. يُرجى الانتظار لحظة.",
-    "BtnSelectVisible": "تحديد الظاهر"
+    "BtnSelectVisible": "تحديد الظاهر",
+    "TipRescan": "إعادة فحص حالة النظام الحالية"
   },
   "hi-IN": {
     "_meta": {
@@ -2841,7 +2858,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "इस चरण के लिए बैकग्राउंड स्कैन अभी चल रहा है। कृपया प्रतीक्षा करें।",
-    "BtnSelectVisible": "दिखने वाले चुनें"
+    "BtnSelectVisible": "दिखने वाले चुनें",
+    "TipRescan": "वर्तमान सिस्टम स्थिति फिर से स्कैन करें"
   },
   "id-ID": {
     "_meta": {
@@ -2999,7 +3017,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Pemindaian latar belakang untuk langkah ini masih berjalan. Harap tunggu sebentar.",
-    "BtnSelectVisible": "Pilih Terlihat"
+    "BtnSelectVisible": "Pilih Terlihat",
+    "TipRescan": "Pindai ulang status sistem saat ini"
   },
   "vi-VN": {
     "_meta": {
@@ -3157,7 +3176,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Quá trình quét nền cho bước này vẫn đang chạy. Vui lòng đợi một chút.",
-    "BtnSelectVisible": "Chọn mục hiện"
+    "BtnSelectVisible": "Chọn mục hiện",
+    "TipRescan": "Quét lại trạng thái hệ thống hiện tại"
   },
   "th-TH": {
     "_meta": {
@@ -3315,7 +3335,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "การสแกนพื้นหลังสำหรับขั้นตอนนี้ยังคงทำงานอยู่ กรุณารอสักครู่",
-    "BtnSelectVisible": "เลือกที่แสดง"
+    "BtnSelectVisible": "เลือกที่แสดง",
+    "TipRescan": "สแกนสถานะระบบปัจจุบันอีกครั้ง"
   },
   "sv-SE": {
     "_meta": {
@@ -3473,7 +3494,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Bakgrundsskanningen för det här steget pågår fortfarande. Vänta ett ögonblick.",
-    "BtnSelectVisible": "Välj synliga"
+    "BtnSelectVisible": "Välj synliga",
+    "TipRescan": "Skanna aktuell systemstatus igen"
   },
   "nb-NO": {
     "_meta": {
@@ -3631,7 +3653,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Bakgrunnsskanningen for dette trinnet kjører fortsatt. Vent et øyeblikk.",
-    "BtnSelectVisible": "Velg synlige"
+    "BtnSelectVisible": "Velg synlige",
+    "TipRescan": "Skann gjeldende systemstatus på nytt"
   },
   "da-DK": {
     "_meta": {
@@ -3789,7 +3812,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Baggrundsscanningen for dette trin kører stadig. Vent et øjeblik.",
-    "BtnSelectVisible": "Vælg synlige"
+    "BtnSelectVisible": "Vælg synlige",
+    "TipRescan": "Scan aktuel systemstatus igen"
   },
   "fi-FI": {
     "_meta": {
@@ -3947,7 +3971,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Tämän vaiheen taustaskannaus on vielä käynnissä. Odota hetki.",
-    "BtnSelectVisible": "Valitse näkyvät"
+    "BtnSelectVisible": "Valitse näkyvät",
+    "TipRescan": "Skannaa järjestelmän tila uudelleen"
   },
   "cs-CZ": {
     "_meta": {
@@ -4105,7 +4130,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Kontrola na pozadí pro tento krok stále probíhá. Počkejte prosím chvíli.",
-    "BtnSelectVisible": "Vybrat viditelné"
+    "BtnSelectVisible": "Vybrat viditelné",
+    "TipRescan": "Znovu zkontrolovat stav systému"
   },
   "sk-SK": {
     "_meta": {
@@ -4263,7 +4289,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Kontrola na pozadí pre tento krok stále prebieha. Chvíľu počkajte.",
-    "BtnSelectVisible": "Vybrať viditeľné"
+    "BtnSelectVisible": "Vybrať viditeľné",
+    "TipRescan": "Znova skontrolovať stav systému"
   },
   "hu-HU": {
     "_meta": {
@@ -4421,7 +4448,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Ennek a lépésnek a háttérvizsgálata még folyamatban van. Kérjük, várjon.",
-    "BtnSelectVisible": "Láthatók kijelölése"
+    "BtnSelectVisible": "Láthatók kijelölése",
+    "TipRescan": "Rendszerállapot újbóli ellenőrzése"
   },
   "ro-RO": {
     "_meta": {
@@ -4579,7 +4607,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Scanarea în fundal pentru acest pas este încă în desfășurare. Vă rugăm să așteptați.",
-    "BtnSelectVisible": "Select. vizibile"
+    "BtnSelectVisible": "Select. vizibile",
+    "TipRescan": "Rescanează starea curentă a sistemului"
   },
   "bg-BG": {
     "_meta": {
@@ -4737,7 +4766,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Фоновото сканиране за тази стъпка все още продължава. Моля, изчакайте.",
-    "BtnSelectVisible": "Избери видимите"
+    "BtnSelectVisible": "Избери видимите",
+    "TipRescan": "Повторно сканиране на състоянието на системата"
   },
   "el-GR": {
     "_meta": {
@@ -4895,7 +4925,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Η σάρωση στο παρασκήνιο για αυτό το βήμα εκτελείται ακόμη. Παρακαλώ περιμένετε.",
-    "BtnSelectVisible": "Επιλογή ορατών"
+    "BtnSelectVisible": "Επιλογή ορατών",
+    "TipRescan": "Επανάληψη σάρωσης κατάστασης συστήματος"
   },
   "he-IL": {
     "_meta": {
@@ -5053,7 +5084,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "הסריקה ברקע עבור שלב זה עדיין פועלת. אנא המתן רגע.",
-    "BtnSelectVisible": "בחר גלויים"
+    "BtnSelectVisible": "בחר גלויים",
+    "TipRescan": "סרוק מחדש את מצב המערכת"
   },
   "fa-IR": {
     "_meta": {
@@ -5211,7 +5243,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "اسکن پس‌زمینه برای این مرحله هنوز در حال اجراست. لطفاً کمی صبر کنید.",
-    "BtnSelectVisible": "انتخاب نمایان‌ها"
+    "BtnSelectVisible": "انتخاب نمایان‌ها",
+    "TipRescan": "اسکن مجدد وضعیت فعلی سیستم"
   },
   "ms-MY": {
     "_meta": {
@@ -5369,7 +5402,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Imbasan latar belakang untuk langkah ini masih berjalan. Sila tunggu sebentar.",
-    "BtnSelectVisible": "Pilih Kelihatan"
+    "BtnSelectVisible": "Pilih Kelihatan",
+    "TipRescan": "Imbas semula status sistem semasa"
   },
   "tl-PH": {
     "_meta": {
@@ -5527,7 +5561,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Tumatakbo pa ang background scan para sa hakbang na ito. Maghintay sandali.",
-    "BtnSelectVisible": "Piliin ang Nakikita"
+    "BtnSelectVisible": "Piliin ang Nakikita",
+    "TipRescan": "I-scan muli ang status ng system"
   },
   "bn-BD": {
     "_meta": {
@@ -5685,7 +5720,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "এই ধাপের ব্যাকগ্রাউন্ড স্ক্যান এখনও চলছে। অনুগ্রহ করে একটু অপেক্ষা করুন।",
-    "BtnSelectVisible": "দৃশ্যমান নির্বাচন"
+    "BtnSelectVisible": "দৃশ্যমান নির্বাচন",
+    "TipRescan": "বর্তমান সিস্টেমের অবস্থা আবার স্ক্যান করুন"
   },
   "ur-PK": {
     "_meta": {
@@ -5843,7 +5879,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "اس مرحلے کے لیے بیک گراؤنڈ اسکین ابھی جاری ہے۔ براہ کرم تھوڑا انتظار کریں۔",
-    "BtnSelectVisible": "نظر آنے والے منتخب"
+    "BtnSelectVisible": "نظر آنے والے منتخب",
+    "TipRescan": "موجودہ سسٹم کی صورتحال دوبارہ اسکین کریں"
   },
   "az-Latn-AZ": {
     "_meta": {
@@ -6001,7 +6038,8 @@
     "ReviewCancelledNote": "Əməliyyat istifadəçi tərəfindən yarıda dayandırıldı.",
     "ChkAppsSelectedOnly": "Yalnız seçilənlər",
     "MsgStepScanningWait": "Bu addım üçün arxa plan taraması hələ davam edir. Zəhmət olmasa gözləyin.",
-    "BtnSelectVisible": "Görünənləri seç"
+    "BtnSelectVisible": "Görünənləri seç",
+    "TipRescan": "Mövcud sistem vəziyyətini yenidən skan et"
   },
   "kk-KZ": {
     "_meta": {
@@ -6159,7 +6197,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Бұл қадамға арналған фондық тексеру әлі жалғасуда. Сәл күте тұрыңыз.",
-    "BtnSelectVisible": "Көрінетінін таңдау"
+    "BtnSelectVisible": "Көрінетінін таңдау",
+    "TipRescan": "Жүйенің ағымдағы күйін қайта тексеру"
   },
   "uz-Latn-UZ": {
     "_meta": {
@@ -6317,7 +6356,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Ushbu bosqich uchun fon tekshiruvi hali davom etmoqda. Iltimos, kuting.",
-    "BtnSelectVisible": "Ko‘ringanlarni tanlash"
+    "BtnSelectVisible": "Ko‘ringanlarni tanlash",
+    "TipRescan": "Joriy tizim holatini qayta tekshirish"
   },
   "sr-Latn-RS": {
     "_meta": {
@@ -6475,7 +6515,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Pozadinsko skeniranje za ovaj korak još traje. Sačekajte trenutak.",
-    "BtnSelectVisible": "Izaberi vidljivo"
+    "BtnSelectVisible": "Izaberi vidljivo",
+    "TipRescan": "Ponovo skeniraj stanje sistema"
   },
   "hr-HR": {
     "_meta": {
@@ -6633,7 +6674,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Pozadinsko skeniranje za ovaj korak još traje. Pričekajte trenutak.",
-    "BtnSelectVisible": "Odaberi vidljivo"
+    "BtnSelectVisible": "Odaberi vidljivo",
+    "TipRescan": "Ponovno skeniraj stanje sustava"
   },
   "sl-SI": {
     "_meta": {
@@ -6791,7 +6833,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Preverjanje v ozadju za ta korak še poteka. Počakajte trenutek.",
-    "BtnSelectVisible": "Izberi vidne"
+    "BtnSelectVisible": "Izberi vidne",
+    "TipRescan": "Ponovno preišči stanje sistema"
   },
   "lt-LT": {
     "_meta": {
@@ -6949,7 +6992,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Šio veiksmo foninis nuskaitymas vis dar vyksta. Palaukite.",
-    "BtnSelectVisible": "Žymėti matomus"
+    "BtnSelectVisible": "Žymėti matomus",
+    "TipRescan": "Iš naujo nuskaityti sistemos būseną"
   },
   "lv-LV": {
     "_meta": {
@@ -7107,7 +7151,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Šī soļa fona skenēšana joprojām turpinās. Lūdzu, uzgaidiet.",
-    "BtnSelectVisible": "Atlasīt redzamos"
+    "BtnSelectVisible": "Atlasīt redzamos",
+    "TipRescan": "Atkārtoti skenēt sistēmas statusu"
   },
   "et-EE": {
     "_meta": {
@@ -7265,7 +7310,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Selle sammu taustakontroll veel kestab. Palun oodake.",
-    "BtnSelectVisible": "Vali nähtavad"
+    "BtnSelectVisible": "Vali nähtavad",
+    "TipRescan": "Kontrolli süsteemi olekut uuesti"
   },
   "ca-ES": {
     "_meta": {
@@ -7423,7 +7469,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "L’anàlisi en segon pla d’aquest pas encara s’està executant. Espereu un moment.",
-    "BtnSelectVisible": "Sel. visibles"
+    "BtnSelectVisible": "Sel. visibles",
+    "TipRescan": "Torna a analitzar l’estat del sistema"
   },
   "eu-ES": {
     "_meta": {
@@ -7581,7 +7628,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Urrats honetarako atzeko planoko azterketa martxan dago oraindik. Itxaron une bat.",
-    "BtnSelectVisible": "Hautatu ikusgaiak"
+    "BtnSelectVisible": "Hautatu ikusgaiak",
+    "TipRescan": "Berriz eskaneatu sistemaren egoera"
   },
   "gl-ES": {
     "_meta": {
@@ -7739,7 +7787,8 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "A análise en segundo plano deste paso aínda está en curso. Agarde un momento.",
-    "BtnSelectVisible": "Sel. visibles"
+    "BtnSelectVisible": "Sel. visibles",
+    "TipRescan": "Volver analizar o estado do sistema"
   },
   "af-ZA": {
     "_meta": {
@@ -7897,6 +7946,7 @@
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Agtergrondskandering vir hierdie stap loop nog. Wag asseblief ’n oomblik.",
-    "BtnSelectVisible": "Kies sigbares"
+    "BtnSelectVisible": "Kies sigbares",
+    "TipRescan": "Skandeer huidige stelselstatus weer"
   }
 }

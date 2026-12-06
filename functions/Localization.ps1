@@ -177,15 +177,20 @@ function Set-WinForgeLocale {
             $hash = [System.Runtime.CompilerServices.RuntimeHelpers]::GetHashCode($node)
             if (-not $visited.Add($hash)) { continue }
 
-            if ($node -is [System.Windows.FrameworkElement] -and $node.Tag -is [string] -and $node.Tag.StartsWith("loc:")) {
-                $locKey = $node.Tag.Substring(4)
-                $text = Get-WinForgeText -Key $locKey -LocaleCode $resolved
-                if ($node -is [System.Windows.Controls.ContentControl]) {
-                    $node.Content = $text
-                } elseif ($node -is [System.Windows.Controls.TextBlock]) {
-                    $node.Text = $text
-                } elseif ($node -is [System.Windows.Controls.TextBox]) {
-                    $node.ToolTip = $text
+            if ($node -is [System.Windows.FrameworkElement] -and $node.Tag -is [string]) {
+                if ($node.Tag.StartsWith("loc:")) {
+                    $locKey = $node.Tag.Substring(4)
+                    $text = Get-WinForgeText -Key $locKey -LocaleCode $resolved
+                    if ($node -is [System.Windows.Controls.ContentControl]) {
+                        $node.Content = $text
+                    } elseif ($node -is [System.Windows.Controls.TextBlock]) {
+                        $node.Text = $text
+                    } elseif ($node -is [System.Windows.Controls.TextBox]) {
+                        $node.ToolTip = $text
+                    }
+                } elseif ($node.Tag.StartsWith("tip:")) {
+                    $tipKey = $node.Tag.Substring(4)
+                    $node.ToolTip = Get-WinForgeText -Key $tipKey -LocaleCode $resolved
                 }
             }
 

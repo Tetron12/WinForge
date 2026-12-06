@@ -547,7 +547,7 @@
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
                                 <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,0,6,0"/>
-                                <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Width="32" Padding="0" Margin="0,0,6,0">
+                                <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0" Margin="0,0,6,0">
                                     <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                 </Button>
                                 <Button x:Name="BtnAppsUpgradeAll" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnUpgradeAll" Content="Upgrade All"/>
@@ -739,18 +739,22 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                <Grid Width="230" Margin="0,0,8,0">
-                                    <TextBox x:Name="TxtDebloatSearch" Style="{StaticResource DarkTextBox}" Width="230"/>
+                                <Grid Width="190" Margin="0,0,8,0">
+                                    <TextBox x:Name="TxtDebloatSearch" Style="{StaticResource DarkTextBox}" Width="190"/>
                                     <TextBlock x:Name="HintDebloatSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
                                 </Grid>
-                                <Button x:Name="BtnDebloatScan" Style="{StaticResource SecondaryBtn}" Width="32" Padding="0" Margin="0,0,12,0">
+                                <Button x:Name="BtnDebloatScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0" Margin="0,0,10,0">
                                     <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                 </Button>
-                                <CheckBox x:Name="ChkDebloatInstalledOnly" IsChecked="True" VerticalAlignment="Center">
+                                <CheckBox x:Name="ChkDebloatInstalledOnly" IsChecked="True" VerticalAlignment="Center" Margin="0,0,10,0">
                                     <TextBlock Tag="loc:ChkDebloatInstalledOnly" Text="Installed only" Foreground="#D4D4D8" FontSize="12"/>
+                                </CheckBox>
+                                <CheckBox x:Name="ChkDebloatSelectedOnly" VerticalAlignment="Center">
+                                    <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
                                 </CheckBox>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <Button x:Name="BtnDebloatSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnDebloatRec" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectRecommended" Content="Recommended" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnDebloatClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear"/>
                             </StackPanel>
@@ -826,16 +830,20 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                <Grid Width="215" Margin="0,0,8,0">
-                                    <TextBox x:Name="TxtTweakSearch" Style="{StaticResource DarkTextBox}" Width="215"/>
+                                <Grid Width="180" Margin="0,0,8,0">
+                                    <TextBox x:Name="TxtTweakSearch" Style="{StaticResource DarkTextBox}" Width="180"/>
                                     <TextBlock x:Name="HintTweakSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
                                 </Grid>
-                                <ComboBox x:Name="CmbTweakCategory" Style="{StaticResource DarkComboBox}" Width="180" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                                <ComboBox x:Name="CmbTweakCategory" Style="{StaticResource DarkComboBox}" Width="150" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                                <CheckBox x:Name="ChkTweaksSelectedOnly" VerticalAlignment="Center" Margin="10,0,0,0">
+                                    <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
+                                </CheckBox>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <Button x:Name="BtnTweaksSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,5,0"/>
                                 <Button x:Name="BtnTweaksRec" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectRecommended" Content="Recommended" Margin="0,0,5,0"/>
                                 <Button x:Name="BtnTweaksClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,0,5,0"/>
-                                <Button x:Name="BtnTweaksScan" Style="{StaticResource SecondaryBtn}" Width="32" Padding="0" Margin="0,0,5,0">
+                                <Button x:Name="BtnTweaksScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0" Margin="0,0,5,0">
                                     <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                 </Button>
                                 <Button x:Name="BtnTweaksRevert" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnRevertSelected" Content="Revert Selected"/>

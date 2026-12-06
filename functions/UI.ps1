@@ -222,6 +222,12 @@ function Show-WinForgeUI {
     }
 
     $sync.Controls["BtnGpuScanOnline"].Add_Click({ Refresh-WinForgeGpuCards -CheckWindowsUpdate })
+    if ($sync.Controls["LstRuntimes"]) {
+        $sync.Controls["LstRuntimes"].AddHandler(
+            [System.Windows.Controls.CheckBox]::ClickEvent,
+            [System.Windows.RoutedEventHandler]{ Sync-WinForgeRuntimeSelection -FromRuntimes }
+        )
+    }
     $sync.Controls["LstGpus"].AddHandler(
         [System.Windows.Controls.Primitives.ButtonBase]::ClickEvent,
         [System.Windows.RoutedEventHandler]{
@@ -235,6 +241,9 @@ function Show-WinForgeUI {
     if ($sync.Controls["ChkDebloatInstalledOnly"]) {
         $sync.Controls["ChkDebloatInstalledOnly"].Add_Click({ Update-WinForgeDebloatView })
     }
+    if ($sync.Controls["ChkDebloatSelectedOnly"]) {
+        $sync.Controls["ChkDebloatSelectedOnly"].Add_Click({ Update-WinForgeDebloatView })
+    }
     if ($sync.Controls["ChkQueueOneDrive"]) {
         $sync.Controls["ChkQueueOneDrive"].Add_Click({ Update-WinForgeDebloatSelectionCount })
     }
@@ -242,6 +251,18 @@ function Show-WinForgeUI {
         [System.Windows.Controls.CheckBox]::ClickEvent,
         [System.Windows.RoutedEventHandler]{ Update-WinForgeDebloatSelectionCount }
     )
+    if ($sync.Controls["BtnDebloatSelectVisible"]) {
+        $sync.Controls["BtnDebloatSelectVisible"].Add_Click({
+            $sync.UserOverrodeSelections = $true
+            $visible = $sync.Controls["LstDebloat"].ItemsSource
+            if ($visible) {
+                foreach ($d in $visible) {
+                    if ($d.StatusKey -ne "StatusAbsent") { $d.IsSelected = $true }
+                }
+            }
+            Update-WinForgeDebloatView
+        })
+    }
     $sync.Controls["BtnDebloatRec"].Add_Click({
         $sync.UserOverrodeSelections = $true
         foreach ($d in $sync.DebloatItems) {
@@ -259,6 +280,9 @@ function Show-WinForgeUI {
 
     $sync.Controls["TxtTweakSearch"].Add_TextChanged({ Update-WinForgeTweaksView })
     $sync.Controls["CmbTweakCategory"].Add_SelectionChanged({ Update-WinForgeTweaksView })
+    if ($sync.Controls["ChkTweaksSelectedOnly"]) {
+        $sync.Controls["ChkTweaksSelectedOnly"].Add_Click({ Update-WinForgeTweaksView })
+    }
     $sync.Controls["LstTweaks"].AddHandler(
         [System.Windows.Controls.CheckBox]::ClickEvent,
         [System.Windows.RoutedEventHandler]{
@@ -266,6 +290,19 @@ function Show-WinForgeUI {
             Update-WinForgeTweakSelectionCount
         }
     )
+    if ($sync.Controls["BtnTweaksSelectVisible"]) {
+        $sync.Controls["BtnTweaksSelectVisible"].Add_Click({
+            $sync.UserOverrodeSelections = $true
+            $visible = $sync.Controls["LstTweaks"].ItemsSource
+            if ($visible) {
+                foreach ($t in $visible) {
+                    if ($t.StateKey -ne "StatusApplied") { $t.IsSelected = $true }
+                }
+            }
+            Update-WinForgeTweaksView
+            Sync-WinForgeDriverGuardCheckbox
+        })
+    }
     $sync.Controls["BtnTweaksRec"].Add_Click({
         $sync.UserOverrodeSelections = $true
         foreach ($t in $sync.TweakItems) { $t.IsSelected = ($t.DefaultSelected -and ($t.StateKey -ne "StatusApplied")) }

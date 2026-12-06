@@ -51,9 +51,11 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1
 # Preview planned actions safely without modifying Windows (-DryRun)
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -Headless -Preset DeveloperWorkstation -DryRun
 
-# Apply a setup preset headlessly (EssentialFresh | DeveloperWorkstation) or load a saved profile JSON
+# Apply a setup preset headlessly (EssentialFresh | DeveloperWorkstation), revert tweaks, or list presets
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -Headless -Preset DeveloperWorkstation
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -Headless -Preset EssentialFresh -Revert
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -Headless -Config .\winforge-profile.json
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -ListPresets
 ```
 
 ## Project Structure

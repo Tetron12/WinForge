@@ -46,8 +46,11 @@ function Invoke-WinForgeHeadlessPlan {
         [bool]$DebloatSafe = $false,
         [bool]$OneDrive = $false,
         [string]$Dns = "__KEEP__",
-        [switch]$DryRun
+        [switch]$DryRun,
+        [switch]$Revert,
+        [switch]$SkipRestorePoint
     )
+    $tweakAction = if ($Revert) { "Revert" } else { "Apply" }
     $targetDebloat = @($DebloatIds | Where-Object { $_ })
     if ($targetDebloat.Count -eq 0 -and $DebloatSafe) {
         $targetDebloat = @($sync.configs.appx_debloat | Where-Object { $_.SelectedByDefault } | ForEach-Object { $_.PackageId })
@@ -55,38 +58,69 @@ function Invoke-WinForgeHeadlessPlan {
     if ($DryRun) {
         $appList = @($Apps | Where-Object { $_ })
         $twList = @($Tweaks | Where-Object { $_ })
-        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Previewing plan without modifying Windows:"
+        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Previewing plan without modifying Windows (TweakAction=$tweakAction):"
         Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Apps ($($appList.Count)): $($appList -join ', ')"
-        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Tweaks ($($twList.Count)): $($twList -join ', ')"
+        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Tweaks ($($twList.Count) - $tweakAction): $($twList -join ', ')"
         Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Cleanup Appx ($($targetDebloat.Count)): $($targetDebloat -join ', ') | OneDrive=$OneDrive | DNS=$Dns"
         return
     }
-    if ($Apps -and $Apps.Count -gt 0) { $null = Install-WinForgeApps -AppIds $Apps }
+    if (-not $SkipRestorePoint -and (Test-WinForgeAdmin)) {
+        $null = New-WinForgeRestorePoint
+    }
+    if (-not $Revert -and $Apps -and $Apps.Count -gt 0) { $null = Install-WinForgeApps -AppIds $Apps }
     if ($Tweaks -and $Tweaks.Count -gt 0) {
         foreach ($twId in $Tweaks) {
             $tw = $sync.configs.tweaks | Where-Object { $_.Id -eq $twId } | Select-Object -First 1
-            if ($tw) { $null = Invoke-WinForgeTweak -Tweak $tw -Action "Apply" }
+            if ($tw) { $null = Invoke-WinForgeTweak -Tweak $tw -Action $tweakAction }
         }
     }
-    if ($Dns -eq "__DHCP__") {
-        $null = Invoke-WinForgePhysicalAdaptersDns -Reset
-    } elseif ($Dns -and $Dns -ne "__KEEP__") {
-        $null = Invoke-WinForgePhysicalAdaptersDns -ProviderName $Dns
+    if (-not $Revert) {
+        if ($Dns -eq "__DHCP__") {
+            $null = Invoke-WinForgePhysicalAdaptersDns -Reset
+        } elseif ($Dns -and $Dns -ne "__KEEP__") {
+            $null = Invoke-WinForgePhysicalAdaptersDns -ProviderName $Dns
+        }
+        if ($targetDebloat.Count -gt 0) { $null = Remove-WinForgeAppxPackages -PackageIds $targetDebloat }
+        if ($OneDrive) { $null = Invoke-WinForgeOneDriveUninstall }
     }
-    if ($targetDebloat.Count -gt 0) { $null = Remove-WinForgeAppxPackages -PackageIds $targetDebloat }
-    if ($OneDrive) { $null = Invoke-WinForgeOneDriveUninstall }
+}
+
+if ($Help) {
+    Write-Host @"
+WinForge CLI Usage:
+  .\WinForge.ps1                                              Launch WPF Wizard GUI
+  .\WinForge.ps1 -ListPresets                                 List built-in setup presets
+  .\WinForge.ps1 -Headless -Preset DeveloperWorkstation         Apply Developer preset headlessly
+  .\WinForge.ps1 -Headless -Preset EssentialFresh -DryRun     Preview Standard preset safely
+  .\WinForge.ps1 -Headless -Preset EssentialFresh -Revert     Revert tweaks in a preset
+  .\WinForge.ps1 -Headless -Config .\profile.json             Apply custom JSON profile
+  Flags: -Locale <code> | -SkipRestorePoint | -NoElevation | -Help
+"@
+    if ($env:WINFORGE_HEADLESS_CHILD -eq "1" -or $script:WinForgeIsFileProcess) { exit 0 }
+    return
+}
+
+if ($ListPresets) {
+    foreach ($pk in @("EssentialFresh", "DeveloperWorkstation")) {
+        $pr = Resolve-WinForgePreset -PresetKey $pk
+        if ($pr) {
+            Write-Host ("{0,-22} Apps: {1,3}  Tweaks: {2,3}  CleanupSafe: {3}" -f $pk, $pr.Apps.Count, $pr.Tweaks.Count, [bool]$pr.DebloatDefaultSafe)
+        }
+    }
+    if ($env:WINFORGE_HEADLESS_CHILD -eq "1" -or $script:WinForgeIsFileProcess) { exit 0 }
+    return
 }
 
 # Headless CLI Execution Mode
-if ($Headless -or $Preset -or $Config -or $DryRun) {
+if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert) {
     $sync.CurrentLocale = Resolve-WinForgeLocale -RequestedLocale $Locale
-    Write-WinForgeLog -Component "Headless" -Message "Starting headless WinForge execution (Locale: $($sync.CurrentLocale), DryRun: $([bool]$DryRun))..."
+    Write-WinForgeLog -Component "Headless" -Message "Starting headless WinForge execution (Locale: $($sync.CurrentLocale), DryRun: $([bool]$DryRun), Revert: $([bool]$Revert))..."
 
-    $targetPreset = if ($Preset) { $Preset } elseif ($DryRun -and -not $Config) { "EssentialFresh" } else { "" }
+    $targetPreset = if ($Preset) { $Preset } elseif (($DryRun -or $Revert) -and -not $Config) { "EssentialFresh" } else { "" }
     if ($targetPreset) {
         $pObj = Resolve-WinForgePreset -PresetKey $targetPreset
         if (-not $pObj) { throw "Unknown preset '$targetPreset'." }
-        Invoke-WinForgeHeadlessPlan -Apps ([string[]]$pObj.Apps) -Tweaks ([string[]]$pObj.Tweaks) -DebloatSafe ([bool]$pObj.DebloatDefaultSafe) -DryRun:$DryRun
+        Invoke-WinForgeHeadlessPlan -Apps ([string[]]$pObj.Apps) -Tweaks ([string[]]$pObj.Tweaks) -DebloatSafe ([bool]$pObj.DebloatDefaultSafe) -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint
     }
 
     if ($Config) {
@@ -96,7 +130,7 @@ if ($Headless -or $Preset -or $Config -or $DryRun) {
         }
         $cfgDns = if ($cfgObj.PSObject.Properties["Dns"] -and $cfgObj.Dns) { [string]$cfgObj.Dns } else { "__KEEP__" }
         $cfgOd = [bool]($cfgObj.PSObject.Properties["OneDrive"] -and $cfgObj.OneDrive)
-        Invoke-WinForgeHeadlessPlan -Apps ([string[]]$cfgObj.Apps) -Tweaks ([string[]]$cfgObj.Tweaks) -DebloatIds ([string[]]$cfgObj.Debloat) -OneDrive $cfgOd -Dns $cfgDns -DryRun:$DryRun
+        Invoke-WinForgeHeadlessPlan -Apps ([string[]]$cfgObj.Apps) -Tweaks ([string[]]$cfgObj.Tweaks) -DebloatIds ([string[]]$cfgObj.Debloat) -OneDrive $cfgOd -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint
     }
     Write-WinForgeLog -Level "OK" -Component "Headless" -Message "Headless run completed."
     if ($env:WINFORGE_HEADLESS_CHILD -eq "1" -or $script:WinForgeIsFileProcess) { exit 0 }

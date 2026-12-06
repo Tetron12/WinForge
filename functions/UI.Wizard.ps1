@@ -90,6 +90,7 @@ function Apply-WinForgePresetSelections {
         foreach ($a in $sync.AppItems) {
             $a.IsSelected = (($preset.Apps -contains $a.Id) -and ($a.StatusKey -ne "StatusInstalled"))
         }
+        Sync-WinForgeRuntimeSelection -FromApps
         Update-WinForgeAppsView
     }
     if ($sync.TweakItems) {
@@ -129,12 +130,20 @@ function Build-WinForgeHomeProfiles {
         if (-not $v) { continue }
         $m = $metaMap[$k]
         $isSel = ($sync.SelectedHomeProfile -eq $k)
+        $appCnt = $v.Apps.Count
+        if ($sync.AppItems -and (-not ($sync.StepScanning -and $sync.StepScanning[1]))) {
+            $appCnt = @($sync.AppItems | Where-Object { ($v.Apps -contains $_.Id) -and ($_.StatusKey -ne "StatusInstalled") }).Count
+        }
+        $twCnt = $v.Tweaks.Count
+        if ($sync.TweakItems -and (-not ($sync.StepScanning -and $sync.StepScanning[4]))) {
+            $twCnt = @($sync.TweakItems | Where-Object { ($v.Tweaks -contains $_.Id) -and ($_.StateKey -ne "StatusApplied") }).Count
+        }
         $models += [PSCustomObject]@{
             Key           = $k
             Name          = Get-WinForgeText -Key $m.Keys[0]
             Description   = Get-WinForgeText -Key $m.Keys[1]
             RoleBadge     = Get-WinForgeText -Key $m.Keys[2]
-            Summary       = Get-WinForgeText -Key "LblPresetMeta" -FormatArgs @($v.Apps.Count, $v.Tweaks.Count)
+            Summary       = Get-WinForgeText -Key "LblPresetMeta" -FormatArgs @($appCnt, $twCnt)
             IconGlyph     = [string]$m.Icon
             AccentColor   = $m.Accent
             BadgeBg       = $m.Bg

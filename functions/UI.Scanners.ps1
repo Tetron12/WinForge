@@ -116,11 +116,14 @@ function Sync-WinForgeOneDriveBadge {
 
 function Update-WinForgeDebloatView {
     if (-not $sync.DebloatItems) { return }
+    if (-not ($sync.Controls -and $sync.Controls["LstDebloat"])) { return }
     $q = (Get-WinForgeSearchFilterState -TextBoxName "TxtDebloatSearch" -HintName "HintDebloatSearch").Search
     $instOnly = [bool]($sync.Controls["ChkDebloatInstalledOnly"] -and $sync.Controls["ChkDebloatInstalledOnly"].IsChecked)
+    $selOnly = [bool]($sync.Controls["ChkDebloatSelectedOnly"] -and $sync.Controls["ChkDebloatSelectedOnly"].IsChecked)
 
     $filtered = @($sync.DebloatItems | Where-Object {
         (-not $instOnly -or $_.StatusKey -eq "StatusInstalled") -and
+        (-not $selOnly -or $_.IsSelected) -and
         ([string]::IsNullOrWhiteSpace($q) -or $_.Name -like "*$q*" -or $_.PackageId -like "*$q*" -or $_.Category -like "*$q*" -or $_.CategoryDisplay -like "*$q*" -or $_.DescriptionDisplay -like "*$q*")
     })
     $sync.Controls["LstDebloat"].ItemsSource = $filtered
@@ -129,10 +132,13 @@ function Update-WinForgeDebloatView {
 
 function Update-WinForgeTweaksView {
     if (-not $sync.TweakItems) { return }
+    if (-not ($sync.Controls -and $sync.Controls["LstTweaks"])) { return }
     $st = Get-WinForgeSearchFilterState -TextBoxName "TxtTweakSearch" -HintName "HintTweakSearch" -ComboName "CmbTweakCategory"
     $q = $st.Search; $ck = $st.CategoryKey
+    $selOnly = [bool]($sync.Controls["ChkTweaksSelectedOnly"] -and $sync.Controls["ChkTweaksSelectedOnly"].IsChecked)
 
     $filtered = @($sync.TweakItems | Where-Object {
+        (-not $selOnly -or $_.IsSelected) -and
         ($ck -eq "__ALL__" -or $_.Category -eq $ck) -and
         ([string]::IsNullOrWhiteSpace($q) -or $_.Title -like "*$q*" -or $_.Description -like "*$q*")
     })
@@ -220,6 +226,8 @@ function Start-WinForgeAutoAppsScan {
             }
             if ($sync.Controls["LstRuntimes"]) { $sync.Controls["LstRuntimes"].Items.Refresh() }
         }
+        Sync-WinForgeRuntimeSelection -FromApps
+        Build-WinForgeHomeProfiles
         if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
         Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Auto-detected $($installedSet.Count) installed Winget packages."
     }
@@ -307,6 +315,7 @@ function Start-WinForgeAutoTweaksScan {
             Update-WinForgeTweaksView
             Sync-WinForgeDriverGuardCheckbox
         }
+        Build-WinForgeHomeProfiles
         if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
         Write-WinForgeLog -Level "OK" -Component "Tweaks" -Message "Auto-scanned $($sync.TweakItems.Count) registry tweaks ($appliedCount already applied)."
     }

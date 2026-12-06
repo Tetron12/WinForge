@@ -12,7 +12,11 @@ param(
     [string]$Locale = "",
     [switch]$NoElevation,
     [switch]$Headless,
-    [switch]$DryRun
+    [switch]$DryRun,
+    [switch]$Revert,
+    [switch]$SkipRestorePoint,
+    [switch]$ListPresets,
+    [switch]$Help
 )
 
 function Test-WinForgeOwnsFileProcess {
@@ -106,7 +110,7 @@ if (`$launch.ScriptPath -and (Test-Path -LiteralPath `$launch.ScriptPath)) {
 }
 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $NoElevation -and -not $isAdmin -and $PSCommandPath) {
+if (-not $Help -and -not $ListPresets -and -not $NoElevation -and -not $isAdmin -and $PSCommandPath) {
     $elevParams = @{}
     foreach ($p in $PSBoundParameters.GetEnumerator()) {
         $elevParams[$p.Key] = if ($p.Value -is [switch]) { [bool]$p.Value } else { $p.Value }

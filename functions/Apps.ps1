@@ -12,7 +12,7 @@ function Resolve-WinForgeWingetTarget {
         $storeId = $Matches[1].Trim()
         return [PSCustomObject]@{ PackageId = $storeId; SourceArgs = @("--source", "msstore"); LookupId = $storeId }
     }
-    return [PSCustomObject]@{ PackageId = $trimmed; SourceArgs = @(); LookupId = $trimmed }
+    return [PSCustomObject]@{ PackageId = $trimmed; SourceArgs = @("--source", "winget"); LookupId = $trimmed }
 }
 
 function Get-WinForgeInstalledWingetIds {

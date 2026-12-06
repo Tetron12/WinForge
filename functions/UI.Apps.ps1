@@ -145,6 +145,35 @@ function Initialize-WinForgeAppsCatalog {
     $sync.AppCatItems = Build-WinForgeCategoryFilterList -RawCategories $appCats
 }
 
+function Sync-WinForgeRuntimeSelection {
+    <# Keeps shared runtime checkboxes (VC++, .NET) synchronized between Step 1 Apps and Step 2 Core Runtimes. #>
+    param([switch]$FromApps, [switch]$FromRuntimes)
+
+    if (-not ($sync.AppItems -and $sync.RuntimeItems)) { return }
+    $rtByWid = @{}
+    foreach ($r in $sync.RuntimeItems) {
+        if ($r.WingetId) { $rtByWid[$r.WingetId] = $r }
+    }
+    if ($FromApps) {
+        foreach ($a in $sync.AppItems) {
+            if ($a.WingetId -and $rtByWid.ContainsKey($a.WingetId)) {
+                $r = $rtByWid[$a.WingetId]
+                $r.IsSelected = ([bool]$a.IsSelected -and ($r.StatusKey -ne "StatusInstalled"))
+            }
+        }
+        if ($sync.Controls -and $sync.Controls["LstRuntimes"]) { $sync.Controls["LstRuntimes"].Items.Refresh() }
+    } elseif ($FromRuntimes) {
+        $sync.UserTouchedApps = $true
+        foreach ($a in $sync.AppItems) {
+            if ($a.WingetId -and $rtByWid.ContainsKey($a.WingetId)) {
+                $r = $rtByWid[$a.WingetId]
+                $a.IsSelected = ([bool]$r.IsSelected -and ($a.StatusKey -ne "StatusInstalled"))
+            }
+        }
+        Update-WinForgeAppsView
+    }
+}
+
 function Update-WinForgeAppSelectionCount {
     if (-not $sync.AppItems -or -not $sync.Controls) { return }
     $count = @($sync.AppItems | Where-Object { $_.IsSelected }).Count
@@ -187,11 +216,13 @@ function Register-WinForgeAppsEvents {
         [System.Windows.Controls.CheckBox]::ClickEvent,
         [System.Windows.RoutedEventHandler]{
             $sync.UserTouchedApps = $true
+            Sync-WinForgeRuntimeSelection -FromApps
             Update-WinForgeAppSelectionCount
         }
     )
     Register-WinForgeListRowDoubleClick -ListName "LstApps" -OnChanged {
         $sync.UserTouchedApps = $true
+        Sync-WinForgeRuntimeSelection -FromApps
         Update-WinForgeAppSelectionCount
     }
 
@@ -204,12 +235,14 @@ function Register-WinForgeAppsEvents {
                     if ($item.StatusKey -ne "StatusInstalled") { $item.IsSelected = $true }
                 }
             }
+            Sync-WinForgeRuntimeSelection -FromApps
             Update-WinForgeAppsView
         })
     }
     $sync.Controls["BtnAppsClear"].Add_Click({
         $sync.UserTouchedApps = $true
         foreach ($item in $sync.AppItems) { $item.IsSelected = $false }
+        Sync-WinForgeRuntimeSelection -FromApps
         Update-WinForgeAppsView
     })
     $sync.Controls["BtnAppsScanInstalled"].Add_Click({ Start-WinForgeAutoAppsScan })

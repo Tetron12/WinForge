@@ -12,7 +12,11 @@ param(
     [string]$Locale = "",
     [switch]$NoElevation,
     [switch]$Headless,
-    [switch]$DryRun
+    [switch]$DryRun,
+    [switch]$Revert,
+    [switch]$SkipRestorePoint,
+    [switch]$ListPresets,
+    [switch]$Help
 )
 
 function Test-WinForgeOwnsFileProcess {
@@ -106,7 +110,7 @@ if (`$launch.ScriptPath -and (Test-Path -LiteralPath `$launch.ScriptPath)) {
 }
 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $NoElevation -and -not $isAdmin -and $PSCommandPath) {
+if (-not $Help -and -not $ListPresets -and -not $NoElevation -and -not $isAdmin -and $PSCommandPath) {
     $elevParams = @{}
     foreach ($p in $PSBoundParameters.GetEnumerator()) {
         $elevParams[$p.Key] = if ($p.Value -is [switch]) { [bool]$p.Value } else { $p.Value }
@@ -177,7 +181,7 @@ function Resolve-WinForgeWingetTarget {
         $storeId = $Matches[1].Trim()
         return [PSCustomObject]@{ PackageId = $storeId; SourceArgs = @("--source", "msstore"); LookupId = $storeId }
     }
-    return [PSCustomObject]@{ PackageId = $trimmed; SourceArgs = @(); LookupId = $trimmed }
+    return [PSCustomObject]@{ PackageId = $trimmed; SourceArgs = @("--source", "winget"); LookupId = $trimmed }
 }
 
 function Get-WinForgeInstalledWingetIds {
@@ -1337,15 +1341,20 @@ function Set-WinForgeLocale {
             $hash = [System.Runtime.CompilerServices.RuntimeHelpers]::GetHashCode($node)
             if (-not $visited.Add($hash)) { continue }
 
-            if ($node -is [System.Windows.FrameworkElement] -and $node.Tag -is [string] -and $node.Tag.StartsWith("loc:")) {
-                $locKey = $node.Tag.Substring(4)
-                $text = Get-WinForgeText -Key $locKey -LocaleCode $resolved
-                if ($node -is [System.Windows.Controls.ContentControl]) {
-                    $node.Content = $text
-                } elseif ($node -is [System.Windows.Controls.TextBlock]) {
-                    $node.Text = $text
-                } elseif ($node -is [System.Windows.Controls.TextBox]) {
-                    $node.ToolTip = $text
+            if ($node -is [System.Windows.FrameworkElement] -and $node.Tag -is [string]) {
+                if ($node.Tag.StartsWith("loc:")) {
+                    $locKey = $node.Tag.Substring(4)
+                    $text = Get-WinForgeText -Key $locKey -LocaleCode $resolved
+                    if ($node -is [System.Windows.Controls.ContentControl]) {
+                        $node.Content = $text
+                    } elseif ($node -is [System.Windows.Controls.TextBlock]) {
+                        $node.Text = $text
+                    } elseif ($node -is [System.Windows.Controls.TextBox]) {
+                        $node.ToolTip = $text
+                    }
+                } elseif ($node.Tag.StartsWith("tip:")) {
+                    $tipKey = $node.Tag.Substring(4)
+                    $node.ToolTip = Get-WinForgeText -Key $tipKey -LocaleCode $resolved
                 }
             }
 
@@ -1866,6 +1875,35 @@ function Initialize-WinForgeAppsCatalog {
     $sync.AppCatItems = Build-WinForgeCategoryFilterList -RawCategories $appCats
 }
 
+function Sync-WinForgeRuntimeSelection {
+    <# Keeps shared runtime checkboxes (VC++, .NET) synchronized between Step 1 Apps and Step 2 Core Runtimes. #>
+    param([switch]$FromApps, [switch]$FromRuntimes)
+
+    if (-not ($sync.AppItems -and $sync.RuntimeItems)) { return }
+    $rtByWid = @{}
+    foreach ($r in $sync.RuntimeItems) {
+        if ($r.WingetId) { $rtByWid[$r.WingetId] = $r }
+    }
+    if ($FromApps) {
+        foreach ($a in $sync.AppItems) {
+            if ($a.WingetId -and $rtByWid.ContainsKey($a.WingetId)) {
+                $r = $rtByWid[$a.WingetId]
+                $r.IsSelected = ([bool]$a.IsSelected -and ($r.StatusKey -ne "StatusInstalled"))
+            }
+        }
+        if ($sync.Controls -and $sync.Controls["LstRuntimes"]) { $sync.Controls["LstRuntimes"].Items.Refresh() }
+    } elseif ($FromRuntimes) {
+        $sync.UserTouchedApps = $true
+        foreach ($a in $sync.AppItems) {
+            if ($a.WingetId -and $rtByWid.ContainsKey($a.WingetId)) {
+                $r = $rtByWid[$a.WingetId]
+                $a.IsSelected = ([bool]$r.IsSelected -and ($a.StatusKey -ne "StatusInstalled"))
+            }
+        }
+        Update-WinForgeAppsView
+    }
+}
+
 function Update-WinForgeAppSelectionCount {
     if (-not $sync.AppItems -or -not $sync.Controls) { return }
     $count = @($sync.AppItems | Where-Object { $_.IsSelected }).Count
@@ -1908,11 +1946,13 @@ function Register-WinForgeAppsEvents {
         [System.Windows.Controls.CheckBox]::ClickEvent,
         [System.Windows.RoutedEventHandler]{
             $sync.UserTouchedApps = $true
+            Sync-WinForgeRuntimeSelection -FromApps
             Update-WinForgeAppSelectionCount
         }
     )
     Register-WinForgeListRowDoubleClick -ListName "LstApps" -OnChanged {
         $sync.UserTouchedApps = $true
+        Sync-WinForgeRuntimeSelection -FromApps
         Update-WinForgeAppSelectionCount
     }
 
@@ -1925,12 +1965,14 @@ function Register-WinForgeAppsEvents {
                     if ($item.StatusKey -ne "StatusInstalled") { $item.IsSelected = $true }
                 }
             }
+            Sync-WinForgeRuntimeSelection -FromApps
             Update-WinForgeAppsView
         })
     }
     $sync.Controls["BtnAppsClear"].Add_Click({
         $sync.UserTouchedApps = $true
         foreach ($item in $sync.AppItems) { $item.IsSelected = $false }
+        Sync-WinForgeRuntimeSelection -FromApps
         Update-WinForgeAppsView
     })
     $sync.Controls["BtnAppsScanInstalled"].Add_Click({ Start-WinForgeAutoAppsScan })
@@ -2333,6 +2375,12 @@ function Show-WinForgeUI {
     }
 
     $sync.Controls["BtnGpuScanOnline"].Add_Click({ Refresh-WinForgeGpuCards -CheckWindowsUpdate })
+    if ($sync.Controls["LstRuntimes"]) {
+        $sync.Controls["LstRuntimes"].AddHandler(
+            [System.Windows.Controls.CheckBox]::ClickEvent,
+            [System.Windows.RoutedEventHandler]{ Sync-WinForgeRuntimeSelection -FromRuntimes }
+        )
+    }
     $sync.Controls["LstGpus"].AddHandler(
         [System.Windows.Controls.Primitives.ButtonBase]::ClickEvent,
         [System.Windows.RoutedEventHandler]{
@@ -2346,6 +2394,9 @@ function Show-WinForgeUI {
     if ($sync.Controls["ChkDebloatInstalledOnly"]) {
         $sync.Controls["ChkDebloatInstalledOnly"].Add_Click({ Update-WinForgeDebloatView })
     }
+    if ($sync.Controls["ChkDebloatSelectedOnly"]) {
+        $sync.Controls["ChkDebloatSelectedOnly"].Add_Click({ Update-WinForgeDebloatView })
+    }
     if ($sync.Controls["ChkQueueOneDrive"]) {
         $sync.Controls["ChkQueueOneDrive"].Add_Click({ Update-WinForgeDebloatSelectionCount })
     }
@@ -2353,6 +2404,18 @@ function Show-WinForgeUI {
         [System.Windows.Controls.CheckBox]::ClickEvent,
         [System.Windows.RoutedEventHandler]{ Update-WinForgeDebloatSelectionCount }
     )
+    if ($sync.Controls["BtnDebloatSelectVisible"]) {
+        $sync.Controls["BtnDebloatSelectVisible"].Add_Click({
+            $sync.UserOverrodeSelections = $true
+            $visible = $sync.Controls["LstDebloat"].ItemsSource
+            if ($visible) {
+                foreach ($d in $visible) {
+                    if ($d.StatusKey -ne "StatusAbsent") { $d.IsSelected = $true }
+                }
+            }
+            Update-WinForgeDebloatView
+        })
+    }
     $sync.Controls["BtnDebloatRec"].Add_Click({
         $sync.UserOverrodeSelections = $true
         foreach ($d in $sync.DebloatItems) {
@@ -2370,6 +2433,9 @@ function Show-WinForgeUI {
 
     $sync.Controls["TxtTweakSearch"].Add_TextChanged({ Update-WinForgeTweaksView })
     $sync.Controls["CmbTweakCategory"].Add_SelectionChanged({ Update-WinForgeTweaksView })
+    if ($sync.Controls["ChkTweaksSelectedOnly"]) {
+        $sync.Controls["ChkTweaksSelectedOnly"].Add_Click({ Update-WinForgeTweaksView })
+    }
     $sync.Controls["LstTweaks"].AddHandler(
         [System.Windows.Controls.CheckBox]::ClickEvent,
         [System.Windows.RoutedEventHandler]{
@@ -2377,6 +2443,19 @@ function Show-WinForgeUI {
             Update-WinForgeTweakSelectionCount
         }
     )
+    if ($sync.Controls["BtnTweaksSelectVisible"]) {
+        $sync.Controls["BtnTweaksSelectVisible"].Add_Click({
+            $sync.UserOverrodeSelections = $true
+            $visible = $sync.Controls["LstTweaks"].ItemsSource
+            if ($visible) {
+                foreach ($t in $visible) {
+                    if ($t.StateKey -ne "StatusApplied") { $t.IsSelected = $true }
+                }
+            }
+            Update-WinForgeTweaksView
+            Sync-WinForgeDriverGuardCheckbox
+        })
+    }
     $sync.Controls["BtnTweaksRec"].Add_Click({
         $sync.UserOverrodeSelections = $true
         foreach ($t in $sync.TweakItems) { $t.IsSelected = ($t.DefaultSelected -and ($t.StateKey -ne "StatusApplied")) }
@@ -2628,11 +2707,14 @@ function Sync-WinForgeOneDriveBadge {
 
 function Update-WinForgeDebloatView {
     if (-not $sync.DebloatItems) { return }
+    if (-not ($sync.Controls -and $sync.Controls["LstDebloat"])) { return }
     $q = (Get-WinForgeSearchFilterState -TextBoxName "TxtDebloatSearch" -HintName "HintDebloatSearch").Search
     $instOnly = [bool]($sync.Controls["ChkDebloatInstalledOnly"] -and $sync.Controls["ChkDebloatInstalledOnly"].IsChecked)
+    $selOnly = [bool]($sync.Controls["ChkDebloatSelectedOnly"] -and $sync.Controls["ChkDebloatSelectedOnly"].IsChecked)
 
     $filtered = @($sync.DebloatItems | Where-Object {
         (-not $instOnly -or $_.StatusKey -eq "StatusInstalled") -and
+        (-not $selOnly -or $_.IsSelected) -and
         ([string]::IsNullOrWhiteSpace($q) -or $_.Name -like "*$q*" -or $_.PackageId -like "*$q*" -or $_.Category -like "*$q*" -or $_.CategoryDisplay -like "*$q*" -or $_.DescriptionDisplay -like "*$q*")
     })
     $sync.Controls["LstDebloat"].ItemsSource = $filtered
@@ -2641,10 +2723,13 @@ function Update-WinForgeDebloatView {
 
 function Update-WinForgeTweaksView {
     if (-not $sync.TweakItems) { return }
+    if (-not ($sync.Controls -and $sync.Controls["LstTweaks"])) { return }
     $st = Get-WinForgeSearchFilterState -TextBoxName "TxtTweakSearch" -HintName "HintTweakSearch" -ComboName "CmbTweakCategory"
     $q = $st.Search; $ck = $st.CategoryKey
+    $selOnly = [bool]($sync.Controls["ChkTweaksSelectedOnly"] -and $sync.Controls["ChkTweaksSelectedOnly"].IsChecked)
 
     $filtered = @($sync.TweakItems | Where-Object {
+        (-not $selOnly -or $_.IsSelected) -and
         ($ck -eq "__ALL__" -or $_.Category -eq $ck) -and
         ([string]::IsNullOrWhiteSpace($q) -or $_.Title -like "*$q*" -or $_.Description -like "*$q*")
     })
@@ -2732,6 +2817,8 @@ function Start-WinForgeAutoAppsScan {
             }
             if ($sync.Controls["LstRuntimes"]) { $sync.Controls["LstRuntimes"].Items.Refresh() }
         }
+        Sync-WinForgeRuntimeSelection -FromApps
+        Build-WinForgeHomeProfiles
         if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
         Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Auto-detected $($installedSet.Count) installed Winget packages."
     }
@@ -2819,6 +2906,7 @@ function Start-WinForgeAutoTweaksScan {
             Update-WinForgeTweaksView
             Sync-WinForgeDriverGuardCheckbox
         }
+        Build-WinForgeHomeProfiles
         if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
         Write-WinForgeLog -Level "OK" -Component "Tweaks" -Message "Auto-scanned $($sync.TweakItems.Count) registry tweaks ($appliedCount already applied)."
     }
@@ -2933,6 +3021,7 @@ function Apply-WinForgePresetSelections {
         foreach ($a in $sync.AppItems) {
             $a.IsSelected = (($preset.Apps -contains $a.Id) -and ($a.StatusKey -ne "StatusInstalled"))
         }
+        Sync-WinForgeRuntimeSelection -FromApps
         Update-WinForgeAppsView
     }
     if ($sync.TweakItems) {
@@ -2972,12 +3061,20 @@ function Build-WinForgeHomeProfiles {
         if (-not $v) { continue }
         $m = $metaMap[$k]
         $isSel = ($sync.SelectedHomeProfile -eq $k)
+        $appCnt = $v.Apps.Count
+        if ($sync.AppItems -and (-not ($sync.StepScanning -and $sync.StepScanning[1]))) {
+            $appCnt = @($sync.AppItems | Where-Object { ($v.Apps -contains $_.Id) -and ($_.StatusKey -ne "StatusInstalled") }).Count
+        }
+        $twCnt = $v.Tweaks.Count
+        if ($sync.TweakItems -and (-not ($sync.StepScanning -and $sync.StepScanning[4]))) {
+            $twCnt = @($sync.TweakItems | Where-Object { ($v.Tweaks -contains $_.Id) -and ($_.StateKey -ne "StatusApplied") }).Count
+        }
         $models += [PSCustomObject]@{
             Key           = $k
             Name          = Get-WinForgeText -Key $m.Keys[0]
             Description   = Get-WinForgeText -Key $m.Keys[1]
             RoleBadge     = Get-WinForgeText -Key $m.Keys[2]
-            Summary       = Get-WinForgeText -Key "LblPresetMeta" -FormatArgs @($v.Apps.Count, $v.Tweaks.Count)
+            Summary       = Get-WinForgeText -Key "LblPresetMeta" -FormatArgs @($appCnt, $twCnt)
             IconGlyph     = [string]$m.Icon
             AccentColor   = $m.Accent
             BadgeBg       = $m.Bg
@@ -5775,7 +5872,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Background scan for this step is still running. Please wait a moment.",
-    "BtnSelectVisible": "Select Visible"
+    "BtnSelectVisible": "Select Visible",
+    "TipRescan": "Re-scan current system status"
   },
   "tr-TR": {
     "_meta": {
@@ -5933,7 +6031,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "İşlem kullanıcı isteğiyle yarıda durduruldu.",
     "ChkAppsSelectedOnly": "Yalnızca seçililer",
     "MsgStepScanningWait": "Bu aşama için arka plan taraması hâlâ devam ediyor. Lütfen bekleyin.",
-    "BtnSelectVisible": "Görünenleri Seç"
+    "BtnSelectVisible": "Görünenleri Seç",
+    "TipRescan": "Mevcut sistem durumunu yeniden tara"
   },
   "de-DE": {
     "_meta": {
@@ -6091,7 +6190,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Vorgang durch Benutzerabbruch vorzeitig beendet.",
     "ChkAppsSelectedOnly": "Nur ausgewählte",
     "MsgStepScanningWait": "Der Hintergrundscan für diesen Schritt läuft noch. Bitte warten Sie einen Moment.",
-    "BtnSelectVisible": "Sichtbare wählen"
+    "BtnSelectVisible": "Sichtbare wählen",
+    "TipRescan": "Aktuellen Systemstatus neu scannen"
   },
   "fr-FR": {
     "_meta": {
@@ -6249,7 +6349,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Opération interrompue à la demande de l'utilisateur.",
     "ChkAppsSelectedOnly": "Sélectionnés uniquement",
     "MsgStepScanningWait": "L’analyse en arrière-plan de cette étape est toujours en cours. Veuillez patienter.",
-    "BtnSelectVisible": "Tout cocher"
+    "BtnSelectVisible": "Tout cocher",
+    "TipRescan": "Réanalyser l’état actuel du système"
   },
   "es-ES": {
     "_meta": {
@@ -6407,7 +6508,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operación detenida antes de finalizar por cancelación del usuario.",
     "ChkAppsSelectedOnly": "Solo seleccionados",
     "MsgStepScanningWait": "El análisis en segundo plano de este paso sigue en curso. Espere un momento.",
-    "BtnSelectVisible": "Sel. visibles"
+    "BtnSelectVisible": "Sel. visibles",
+    "TipRescan": "Volver a escanear el estado del sistema"
   },
   "it-IT": {
     "_meta": {
@@ -6565,7 +6667,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operazione interrotta anticipatamente dall'utente.",
     "ChkAppsSelectedOnly": "Solo selezionati",
     "MsgStepScanningWait": "La scansione in background per questo passaggio è ancora in corso. Attendi un momento.",
-    "BtnSelectVisible": "Selez. visibili"
+    "BtnSelectVisible": "Selez. visibili",
+    "TipRescan": "Ripeti scansione stato sistema"
   },
   "pt-BR": {
     "_meta": {
@@ -6723,7 +6826,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operação interrompida pelo usuário.",
     "ChkAppsSelectedOnly": "Somente selecionados",
     "MsgStepScanningWait": "A verificação em segundo plano desta etapa ainda está em andamento. Aguarde um momento.",
-    "BtnSelectVisible": "Sel. visíveis"
+    "BtnSelectVisible": "Sel. visíveis",
+    "TipRescan": "Verificar status do sistema novamente"
   },
   "pt-PT": {
     "_meta": {
@@ -6881,7 +6985,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operação interrompida pelo utilizador.",
     "ChkAppsSelectedOnly": "Apenas selecionados",
     "MsgStepScanningWait": "A verificação em segundo plano deste passo ainda está em curso. Aguarde um momento.",
-    "BtnSelectVisible": "Sel. visíveis"
+    "BtnSelectVisible": "Sel. visíveis",
+    "TipRescan": "Verificar estado do sistema novamente"
   },
   "ru-RU": {
     "_meta": {
@@ -7039,7 +7144,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Операция остановлена пользователем.",
     "ChkAppsSelectedOnly": "Только выбранные",
     "MsgStepScanningWait": "Фоновая проверка для этого шага ещё выполняется. Подождите немного.",
-    "BtnSelectVisible": "Выбрать видимые"
+    "BtnSelectVisible": "Выбрать видимые",
+    "TipRescan": "Повторно проверить состояние системы"
   },
   "uk-UA": {
     "_meta": {
@@ -7197,7 +7303,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Операцію зупинено користувачем.",
     "ChkAppsSelectedOnly": "Лише вибрані",
     "MsgStepScanningWait": "Фонова перевірка для цього кроку ще триває. Будь ласка, зачекайте.",
-    "BtnSelectVisible": "Вибрати видимі"
+    "BtnSelectVisible": "Вибрати видимі",
+    "TipRescan": "Повторно перевірити стан системи"
   },
   "pl-PL": {
     "_meta": {
@@ -7355,7 +7462,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operacja przerwana przez użytkownika.",
     "ChkAppsSelectedOnly": "Tylko wybrane",
     "MsgStepScanningWait": "Skanowanie w tle dla tego kroku nadal trwa. Proszę chwilę poczekać.",
-    "BtnSelectVisible": "Zaznacz widoczne"
+    "BtnSelectVisible": "Zaznacz widoczne",
+    "TipRescan": "Skanuj ponownie stan systemu"
   },
   "nl-NL": {
     "_meta": {
@@ -7513,7 +7621,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Bewerking voortijdig gestopt door gebruiker.",
     "ChkAppsSelectedOnly": "Alleen geselecteerde",
     "MsgStepScanningWait": "De achtergrondscan voor deze stap loopt nog. Even geduld.",
-    "BtnSelectVisible": "Selecteer zichtbare"
+    "BtnSelectVisible": "Selecteer zichtbare",
+    "TipRescan": "Systeemstatus opnieuw scannen"
   },
   "ja-JP": {
     "_meta": {
@@ -7671,7 +7780,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "ユーザーのキャンセルにより処理が中断されました。",
     "ChkAppsSelectedOnly": "選択済みのみ",
     "MsgStepScanningWait": "このステップのバックグラウンドスキャンを実行中です。しばらくお待ちください。",
-    "BtnSelectVisible": "表示項目を選択"
+    "BtnSelectVisible": "表示項目を選択",
+    "TipRescan": "現在のシステム状態を再スキャン"
   },
   "ko-KR": {
     "_meta": {
@@ -7829,7 +7939,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "사용자 요청으로 작업이 중지되었습니다.",
     "ChkAppsSelectedOnly": "선택 항목만",
     "MsgStepScanningWait": "이 단계의 백그라운드 검사가 아직 진행 중입니다. 잠시만 기다려 주세요.",
-    "BtnSelectVisible": "표시 항목 선택"
+    "BtnSelectVisible": "표시 항목 선택",
+    "TipRescan": "현재 시스템 상태 다시 검사"
   },
   "zh-CN": {
     "_meta": {
@@ -7987,7 +8098,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "操作已被用户提前取消。",
     "ChkAppsSelectedOnly": "仅显示已选",
     "MsgStepScanningWait": "此步骤的后台扫描仍在进行中，请稍候。",
-    "BtnSelectVisible": "全选可见项"
+    "BtnSelectVisible": "全选可见项",
+    "TipRescan": "重新扫描当前系统状态"
   },
   "zh-TW": {
     "_meta": {
@@ -8145,7 +8257,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "操作已被使用者提前取消。",
     "ChkAppsSelectedOnly": "僅顯示已選",
     "MsgStepScanningWait": "此步驟的背景掃描仍在進行中，請稍候。",
-    "BtnSelectVisible": "全選可見項目"
+    "BtnSelectVisible": "全選可見項目",
+    "TipRescan": "重新掃描目前系統狀態"
   },
   "ar-SA": {
     "_meta": {
@@ -8303,7 +8416,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "تم إيقاف العملية مبكرًا بناءً على طلب المستخدم.",
     "ChkAppsSelectedOnly": "المحددة فقط",
     "MsgStepScanningWait": "لا يزال الفحص في الخلفية لهذه الخطوة قيد التشغيل. يُرجى الانتظار لحظة.",
-    "BtnSelectVisible": "تحديد الظاهر"
+    "BtnSelectVisible": "تحديد الظاهر",
+    "TipRescan": "إعادة فحص حالة النظام الحالية"
   },
   "hi-IN": {
     "_meta": {
@@ -8461,7 +8575,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "इस चरण के लिए बैकग्राउंड स्कैन अभी चल रहा है। कृपया प्रतीक्षा करें।",
-    "BtnSelectVisible": "दिखने वाले चुनें"
+    "BtnSelectVisible": "दिखने वाले चुनें",
+    "TipRescan": "वर्तमान सिस्टम स्थिति फिर से स्कैन करें"
   },
   "id-ID": {
     "_meta": {
@@ -8619,7 +8734,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Pemindaian latar belakang untuk langkah ini masih berjalan. Harap tunggu sebentar.",
-    "BtnSelectVisible": "Pilih Terlihat"
+    "BtnSelectVisible": "Pilih Terlihat",
+    "TipRescan": "Pindai ulang status sistem saat ini"
   },
   "vi-VN": {
     "_meta": {
@@ -8777,7 +8893,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Quá trình quét nền cho bước này vẫn đang chạy. Vui lòng đợi một chút.",
-    "BtnSelectVisible": "Chọn mục hiện"
+    "BtnSelectVisible": "Chọn mục hiện",
+    "TipRescan": "Quét lại trạng thái hệ thống hiện tại"
   },
   "th-TH": {
     "_meta": {
@@ -8935,7 +9052,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "การสแกนพื้นหลังสำหรับขั้นตอนนี้ยังคงทำงานอยู่ กรุณารอสักครู่",
-    "BtnSelectVisible": "เลือกที่แสดง"
+    "BtnSelectVisible": "เลือกที่แสดง",
+    "TipRescan": "สแกนสถานะระบบปัจจุบันอีกครั้ง"
   },
   "sv-SE": {
     "_meta": {
@@ -9093,7 +9211,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Bakgrundsskanningen för det här steget pågår fortfarande. Vänta ett ögonblick.",
-    "BtnSelectVisible": "Välj synliga"
+    "BtnSelectVisible": "Välj synliga",
+    "TipRescan": "Skanna aktuell systemstatus igen"
   },
   "nb-NO": {
     "_meta": {
@@ -9251,7 +9370,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Bakgrunnsskanningen for dette trinnet kjører fortsatt. Vent et øyeblikk.",
-    "BtnSelectVisible": "Velg synlige"
+    "BtnSelectVisible": "Velg synlige",
+    "TipRescan": "Skann gjeldende systemstatus på nytt"
   },
   "da-DK": {
     "_meta": {
@@ -9409,7 +9529,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Baggrundsscanningen for dette trin kører stadig. Vent et øjeblik.",
-    "BtnSelectVisible": "Vælg synlige"
+    "BtnSelectVisible": "Vælg synlige",
+    "TipRescan": "Scan aktuel systemstatus igen"
   },
   "fi-FI": {
     "_meta": {
@@ -9567,7 +9688,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Tämän vaiheen taustaskannaus on vielä käynnissä. Odota hetki.",
-    "BtnSelectVisible": "Valitse näkyvät"
+    "BtnSelectVisible": "Valitse näkyvät",
+    "TipRescan": "Skannaa järjestelmän tila uudelleen"
   },
   "cs-CZ": {
     "_meta": {
@@ -9725,7 +9847,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Kontrola na pozadí pro tento krok stále probíhá. Počkejte prosím chvíli.",
-    "BtnSelectVisible": "Vybrat viditelné"
+    "BtnSelectVisible": "Vybrat viditelné",
+    "TipRescan": "Znovu zkontrolovat stav systému"
   },
   "sk-SK": {
     "_meta": {
@@ -9883,7 +10006,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Kontrola na pozadí pre tento krok stále prebieha. Chvíľu počkajte.",
-    "BtnSelectVisible": "Vybrať viditeľné"
+    "BtnSelectVisible": "Vybrať viditeľné",
+    "TipRescan": "Znova skontrolovať stav systému"
   },
   "hu-HU": {
     "_meta": {
@@ -10041,7 +10165,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Ennek a lépésnek a háttérvizsgálata még folyamatban van. Kérjük, várjon.",
-    "BtnSelectVisible": "Láthatók kijelölése"
+    "BtnSelectVisible": "Láthatók kijelölése",
+    "TipRescan": "Rendszerállapot újbóli ellenőrzése"
   },
   "ro-RO": {
     "_meta": {
@@ -10199,7 +10324,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Scanarea în fundal pentru acest pas este încă în desfășurare. Vă rugăm să așteptați.",
-    "BtnSelectVisible": "Select. vizibile"
+    "BtnSelectVisible": "Select. vizibile",
+    "TipRescan": "Rescanează starea curentă a sistemului"
   },
   "bg-BG": {
     "_meta": {
@@ -10357,7 +10483,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Фоновото сканиране за тази стъпка все още продължава. Моля, изчакайте.",
-    "BtnSelectVisible": "Избери видимите"
+    "BtnSelectVisible": "Избери видимите",
+    "TipRescan": "Повторно сканиране на състоянието на системата"
   },
   "el-GR": {
     "_meta": {
@@ -10515,7 +10642,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Η σάρωση στο παρασκήνιο για αυτό το βήμα εκτελείται ακόμη. Παρακαλώ περιμένετε.",
-    "BtnSelectVisible": "Επιλογή ορατών"
+    "BtnSelectVisible": "Επιλογή ορατών",
+    "TipRescan": "Επανάληψη σάρωσης κατάστασης συστήματος"
   },
   "he-IL": {
     "_meta": {
@@ -10673,7 +10801,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "הסריקה ברקע עבור שלב זה עדיין פועלת. אנא המתן רגע.",
-    "BtnSelectVisible": "בחר גלויים"
+    "BtnSelectVisible": "בחר גלויים",
+    "TipRescan": "סרוק מחדש את מצב המערכת"
   },
   "fa-IR": {
     "_meta": {
@@ -10831,7 +10960,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "اسکن پس‌زمینه برای این مرحله هنوز در حال اجراست. لطفاً کمی صبر کنید.",
-    "BtnSelectVisible": "انتخاب نمایان‌ها"
+    "BtnSelectVisible": "انتخاب نمایان‌ها",
+    "TipRescan": "اسکن مجدد وضعیت فعلی سیستم"
   },
   "ms-MY": {
     "_meta": {
@@ -10989,7 +11119,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Imbasan latar belakang untuk langkah ini masih berjalan. Sila tunggu sebentar.",
-    "BtnSelectVisible": "Pilih Kelihatan"
+    "BtnSelectVisible": "Pilih Kelihatan",
+    "TipRescan": "Imbas semula status sistem semasa"
   },
   "tl-PH": {
     "_meta": {
@@ -11147,7 +11278,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Tumatakbo pa ang background scan para sa hakbang na ito. Maghintay sandali.",
-    "BtnSelectVisible": "Piliin ang Nakikita"
+    "BtnSelectVisible": "Piliin ang Nakikita",
+    "TipRescan": "I-scan muli ang status ng system"
   },
   "bn-BD": {
     "_meta": {
@@ -11305,7 +11437,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "এই ধাপের ব্যাকগ্রাউন্ড স্ক্যান এখনও চলছে। অনুগ্রহ করে একটু অপেক্ষা করুন।",
-    "BtnSelectVisible": "দৃশ্যমান নির্বাচন"
+    "BtnSelectVisible": "দৃশ্যমান নির্বাচন",
+    "TipRescan": "বর্তমান সিস্টেমের অবস্থা আবার স্ক্যান করুন"
   },
   "ur-PK": {
     "_meta": {
@@ -11463,7 +11596,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "اس مرحلے کے لیے بیک گراؤنڈ اسکین ابھی جاری ہے۔ براہ کرم تھوڑا انتظار کریں۔",
-    "BtnSelectVisible": "نظر آنے والے منتخب"
+    "BtnSelectVisible": "نظر آنے والے منتخب",
+    "TipRescan": "موجودہ سسٹم کی صورتحال دوبارہ اسکین کریں"
   },
   "az-Latn-AZ": {
     "_meta": {
@@ -11621,7 +11755,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Əməliyyat istifadəçi tərəfindən yarıda dayandırıldı.",
     "ChkAppsSelectedOnly": "Yalnız seçilənlər",
     "MsgStepScanningWait": "Bu addım üçün arxa plan taraması hələ davam edir. Zəhmət olmasa gözləyin.",
-    "BtnSelectVisible": "Görünənləri seç"
+    "BtnSelectVisible": "Görünənləri seç",
+    "TipRescan": "Mövcud sistem vəziyyətini yenidən skan et"
   },
   "kk-KZ": {
     "_meta": {
@@ -11779,7 +11914,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Бұл қадамға арналған фондық тексеру әлі жалғасуда. Сәл күте тұрыңыз.",
-    "BtnSelectVisible": "Көрінетінін таңдау"
+    "BtnSelectVisible": "Көрінетінін таңдау",
+    "TipRescan": "Жүйенің ағымдағы күйін қайта тексеру"
   },
   "uz-Latn-UZ": {
     "_meta": {
@@ -11937,7 +12073,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Ushbu bosqich uchun fon tekshiruvi hali davom etmoqda. Iltimos, kuting.",
-    "BtnSelectVisible": "Ko‘ringanlarni tanlash"
+    "BtnSelectVisible": "Ko‘ringanlarni tanlash",
+    "TipRescan": "Joriy tizim holatini qayta tekshirish"
   },
   "sr-Latn-RS": {
     "_meta": {
@@ -12095,7 +12232,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Pozadinsko skeniranje za ovaj korak još traje. Sačekajte trenutak.",
-    "BtnSelectVisible": "Izaberi vidljivo"
+    "BtnSelectVisible": "Izaberi vidljivo",
+    "TipRescan": "Ponovo skeniraj stanje sistema"
   },
   "hr-HR": {
     "_meta": {
@@ -12253,7 +12391,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Pozadinsko skeniranje za ovaj korak još traje. Pričekajte trenutak.",
-    "BtnSelectVisible": "Odaberi vidljivo"
+    "BtnSelectVisible": "Odaberi vidljivo",
+    "TipRescan": "Ponovno skeniraj stanje sustava"
   },
   "sl-SI": {
     "_meta": {
@@ -12411,7 +12550,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Preverjanje v ozadju za ta korak še poteka. Počakajte trenutek.",
-    "BtnSelectVisible": "Izberi vidne"
+    "BtnSelectVisible": "Izberi vidne",
+    "TipRescan": "Ponovno preišči stanje sistema"
   },
   "lt-LT": {
     "_meta": {
@@ -12569,7 +12709,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Šio veiksmo foninis nuskaitymas vis dar vyksta. Palaukite.",
-    "BtnSelectVisible": "Žymėti matomus"
+    "BtnSelectVisible": "Žymėti matomus",
+    "TipRescan": "Iš naujo nuskaityti sistemos būseną"
   },
   "lv-LV": {
     "_meta": {
@@ -12727,7 +12868,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Šī soļa fona skenēšana joprojām turpinās. Lūdzu, uzgaidiet.",
-    "BtnSelectVisible": "Atlasīt redzamos"
+    "BtnSelectVisible": "Atlasīt redzamos",
+    "TipRescan": "Atkārtoti skenēt sistēmas statusu"
   },
   "et-EE": {
     "_meta": {
@@ -12885,7 +13027,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Selle sammu taustakontroll veel kestab. Palun oodake.",
-    "BtnSelectVisible": "Vali nähtavad"
+    "BtnSelectVisible": "Vali nähtavad",
+    "TipRescan": "Kontrolli süsteemi olekut uuesti"
   },
   "ca-ES": {
     "_meta": {
@@ -13043,7 +13186,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "L’anàlisi en segon pla d’aquest pas encara s’està executant. Espereu un moment.",
-    "BtnSelectVisible": "Sel. visibles"
+    "BtnSelectVisible": "Sel. visibles",
+    "TipRescan": "Torna a analitzar l’estat del sistema"
   },
   "eu-ES": {
     "_meta": {
@@ -13201,7 +13345,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Urrats honetarako atzeko planoko azterketa martxan dago oraindik. Itxaron une bat.",
-    "BtnSelectVisible": "Hautatu ikusgaiak"
+    "BtnSelectVisible": "Hautatu ikusgaiak",
+    "TipRescan": "Berriz eskaneatu sistemaren egoera"
   },
   "gl-ES": {
     "_meta": {
@@ -13359,7 +13504,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "A análise en segundo plano deste paso aínda está en curso. Agarde un momento.",
-    "BtnSelectVisible": "Sel. visibles"
+    "BtnSelectVisible": "Sel. visibles",
+    "TipRescan": "Volver analizar o estado do sistema"
   },
   "af-ZA": {
     "_meta": {
@@ -13517,7 +13663,8 @@ $sync.configs.locales = @'
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Agtergrondskandering vir hierdie stap loop nog. Wag asseblief ’n oomblik.",
-    "BtnSelectVisible": "Kies sigbares"
+    "BtnSelectVisible": "Kies sigbares",
+    "TipRescan": "Skandeer huidige stelselstatus weer"
   }
 }
 
@@ -16855,7 +17002,7 @@ $sync.XamlText = @'
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
                                 <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,0,6,0"/>
-                                <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Width="32" Padding="0" Margin="0,0,6,0">
+                                <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0" Margin="0,0,6,0">
                                     <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                 </Button>
                                 <Button x:Name="BtnAppsUpgradeAll" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnUpgradeAll" Content="Upgrade All"/>
@@ -17047,18 +17194,22 @@ $sync.XamlText = @'
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                <Grid Width="230" Margin="0,0,8,0">
-                                    <TextBox x:Name="TxtDebloatSearch" Style="{StaticResource DarkTextBox}" Width="230"/>
+                                <Grid Width="190" Margin="0,0,8,0">
+                                    <TextBox x:Name="TxtDebloatSearch" Style="{StaticResource DarkTextBox}" Width="190"/>
                                     <TextBlock x:Name="HintDebloatSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
                                 </Grid>
-                                <Button x:Name="BtnDebloatScan" Style="{StaticResource SecondaryBtn}" Width="32" Padding="0" Margin="0,0,12,0">
+                                <Button x:Name="BtnDebloatScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0" Margin="0,0,10,0">
                                     <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                 </Button>
-                                <CheckBox x:Name="ChkDebloatInstalledOnly" IsChecked="True" VerticalAlignment="Center">
+                                <CheckBox x:Name="ChkDebloatInstalledOnly" IsChecked="True" VerticalAlignment="Center" Margin="0,0,10,0">
                                     <TextBlock Tag="loc:ChkDebloatInstalledOnly" Text="Installed only" Foreground="#D4D4D8" FontSize="12"/>
+                                </CheckBox>
+                                <CheckBox x:Name="ChkDebloatSelectedOnly" VerticalAlignment="Center">
+                                    <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
                                 </CheckBox>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <Button x:Name="BtnDebloatSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnDebloatRec" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectRecommended" Content="Recommended" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnDebloatClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear"/>
                             </StackPanel>
@@ -17134,16 +17285,20 @@ $sync.XamlText = @'
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                <Grid Width="215" Margin="0,0,8,0">
-                                    <TextBox x:Name="TxtTweakSearch" Style="{StaticResource DarkTextBox}" Width="215"/>
+                                <Grid Width="180" Margin="0,0,8,0">
+                                    <TextBox x:Name="TxtTweakSearch" Style="{StaticResource DarkTextBox}" Width="180"/>
                                     <TextBlock x:Name="HintTweakSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
                                 </Grid>
-                                <ComboBox x:Name="CmbTweakCategory" Style="{StaticResource DarkComboBox}" Width="180" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                                <ComboBox x:Name="CmbTweakCategory" Style="{StaticResource DarkComboBox}" Width="150" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                                <CheckBox x:Name="ChkTweaksSelectedOnly" VerticalAlignment="Center" Margin="10,0,0,0">
+                                    <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
+                                </CheckBox>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <Button x:Name="BtnTweaksSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,5,0"/>
                                 <Button x:Name="BtnTweaksRec" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectRecommended" Content="Recommended" Margin="0,0,5,0"/>
                                 <Button x:Name="BtnTweaksClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,0,5,0"/>
-                                <Button x:Name="BtnTweaksScan" Style="{StaticResource SecondaryBtn}" Width="32" Padding="0" Margin="0,0,5,0">
+                                <Button x:Name="BtnTweaksScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0" Margin="0,0,5,0">
                                     <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                 </Button>
                                 <Button x:Name="BtnTweaksRevert" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnRevertSelected" Content="Revert Selected"/>
@@ -17429,8 +17584,11 @@ function Invoke-WinForgeHeadlessPlan {
         [bool]$DebloatSafe = $false,
         [bool]$OneDrive = $false,
         [string]$Dns = "__KEEP__",
-        [switch]$DryRun
+        [switch]$DryRun,
+        [switch]$Revert,
+        [switch]$SkipRestorePoint
     )
+    $tweakAction = if ($Revert) { "Revert" } else { "Apply" }
     $targetDebloat = @($DebloatIds | Where-Object { $_ })
     if ($targetDebloat.Count -eq 0 -and $DebloatSafe) {
         $targetDebloat = @($sync.configs.appx_debloat | Where-Object { $_.SelectedByDefault } | ForEach-Object { $_.PackageId })
@@ -17438,38 +17596,69 @@ function Invoke-WinForgeHeadlessPlan {
     if ($DryRun) {
         $appList = @($Apps | Where-Object { $_ })
         $twList = @($Tweaks | Where-Object { $_ })
-        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Previewing plan without modifying Windows:"
+        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Previewing plan without modifying Windows (TweakAction=$tweakAction):"
         Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Apps ($($appList.Count)): $($appList -join ', ')"
-        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Tweaks ($($twList.Count)): $($twList -join ', ')"
+        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Tweaks ($($twList.Count) - $tweakAction): $($twList -join ', ')"
         Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Cleanup Appx ($($targetDebloat.Count)): $($targetDebloat -join ', ') | OneDrive=$OneDrive | DNS=$Dns"
         return
     }
-    if ($Apps -and $Apps.Count -gt 0) { $null = Install-WinForgeApps -AppIds $Apps }
+    if (-not $SkipRestorePoint -and (Test-WinForgeAdmin)) {
+        $null = New-WinForgeRestorePoint
+    }
+    if (-not $Revert -and $Apps -and $Apps.Count -gt 0) { $null = Install-WinForgeApps -AppIds $Apps }
     if ($Tweaks -and $Tweaks.Count -gt 0) {
         foreach ($twId in $Tweaks) {
             $tw = $sync.configs.tweaks | Where-Object { $_.Id -eq $twId } | Select-Object -First 1
-            if ($tw) { $null = Invoke-WinForgeTweak -Tweak $tw -Action "Apply" }
+            if ($tw) { $null = Invoke-WinForgeTweak -Tweak $tw -Action $tweakAction }
         }
     }
-    if ($Dns -eq "__DHCP__") {
-        $null = Invoke-WinForgePhysicalAdaptersDns -Reset
-    } elseif ($Dns -and $Dns -ne "__KEEP__") {
-        $null = Invoke-WinForgePhysicalAdaptersDns -ProviderName $Dns
+    if (-not $Revert) {
+        if ($Dns -eq "__DHCP__") {
+            $null = Invoke-WinForgePhysicalAdaptersDns -Reset
+        } elseif ($Dns -and $Dns -ne "__KEEP__") {
+            $null = Invoke-WinForgePhysicalAdaptersDns -ProviderName $Dns
+        }
+        if ($targetDebloat.Count -gt 0) { $null = Remove-WinForgeAppxPackages -PackageIds $targetDebloat }
+        if ($OneDrive) { $null = Invoke-WinForgeOneDriveUninstall }
     }
-    if ($targetDebloat.Count -gt 0) { $null = Remove-WinForgeAppxPackages -PackageIds $targetDebloat }
-    if ($OneDrive) { $null = Invoke-WinForgeOneDriveUninstall }
+}
+
+if ($Help) {
+    Write-Host @"
+WinForge CLI Usage:
+  .\WinForge.ps1                                              Launch WPF Wizard GUI
+  .\WinForge.ps1 -ListPresets                                 List built-in setup presets
+  .\WinForge.ps1 -Headless -Preset DeveloperWorkstation         Apply Developer preset headlessly
+  .\WinForge.ps1 -Headless -Preset EssentialFresh -DryRun     Preview Standard preset safely
+  .\WinForge.ps1 -Headless -Preset EssentialFresh -Revert     Revert tweaks in a preset
+  .\WinForge.ps1 -Headless -Config .\profile.json             Apply custom JSON profile
+  Flags: -Locale <code> | -SkipRestorePoint | -NoElevation | -Help
+"@
+    if ($env:WINFORGE_HEADLESS_CHILD -eq "1" -or $script:WinForgeIsFileProcess) { exit 0 }
+    return
+}
+
+if ($ListPresets) {
+    foreach ($pk in @("EssentialFresh", "DeveloperWorkstation")) {
+        $pr = Resolve-WinForgePreset -PresetKey $pk
+        if ($pr) {
+            Write-Host ("{0,-22} Apps: {1,3}  Tweaks: {2,3}  CleanupSafe: {3}" -f $pk, $pr.Apps.Count, $pr.Tweaks.Count, [bool]$pr.DebloatDefaultSafe)
+        }
+    }
+    if ($env:WINFORGE_HEADLESS_CHILD -eq "1" -or $script:WinForgeIsFileProcess) { exit 0 }
+    return
 }
 
 # Headless CLI Execution Mode
-if ($Headless -or $Preset -or $Config -or $DryRun) {
+if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert) {
     $sync.CurrentLocale = Resolve-WinForgeLocale -RequestedLocale $Locale
-    Write-WinForgeLog -Component "Headless" -Message "Starting headless WinForge execution (Locale: $($sync.CurrentLocale), DryRun: $([bool]$DryRun))..."
+    Write-WinForgeLog -Component "Headless" -Message "Starting headless WinForge execution (Locale: $($sync.CurrentLocale), DryRun: $([bool]$DryRun), Revert: $([bool]$Revert))..."
 
-    $targetPreset = if ($Preset) { $Preset } elseif ($DryRun -and -not $Config) { "EssentialFresh" } else { "" }
+    $targetPreset = if ($Preset) { $Preset } elseif (($DryRun -or $Revert) -and -not $Config) { "EssentialFresh" } else { "" }
     if ($targetPreset) {
         $pObj = Resolve-WinForgePreset -PresetKey $targetPreset
         if (-not $pObj) { throw "Unknown preset '$targetPreset'." }
-        Invoke-WinForgeHeadlessPlan -Apps ([string[]]$pObj.Apps) -Tweaks ([string[]]$pObj.Tweaks) -DebloatSafe ([bool]$pObj.DebloatDefaultSafe) -DryRun:$DryRun
+        Invoke-WinForgeHeadlessPlan -Apps ([string[]]$pObj.Apps) -Tweaks ([string[]]$pObj.Tweaks) -DebloatSafe ([bool]$pObj.DebloatDefaultSafe) -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint
     }
 
     if ($Config) {
@@ -17479,7 +17668,7 @@ if ($Headless -or $Preset -or $Config -or $DryRun) {
         }
         $cfgDns = if ($cfgObj.PSObject.Properties["Dns"] -and $cfgObj.Dns) { [string]$cfgObj.Dns } else { "__KEEP__" }
         $cfgOd = [bool]($cfgObj.PSObject.Properties["OneDrive"] -and $cfgObj.OneDrive)
-        Invoke-WinForgeHeadlessPlan -Apps ([string[]]$cfgObj.Apps) -Tweaks ([string[]]$cfgObj.Tweaks) -DebloatIds ([string[]]$cfgObj.Debloat) -OneDrive $cfgOd -Dns $cfgDns -DryRun:$DryRun
+        Invoke-WinForgeHeadlessPlan -Apps ([string[]]$cfgObj.Apps) -Tweaks ([string[]]$cfgObj.Tweaks) -DebloatIds ([string[]]$cfgObj.Debloat) -OneDrive $cfgOd -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint
     }
     Write-WinForgeLog -Level "OK" -Component "Headless" -Message "Headless run completed."
     if ($env:WINFORGE_HEADLESS_CHILD -eq "1" -or $script:WinForgeIsFileProcess) { exit 0 }
