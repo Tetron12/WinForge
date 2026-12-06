@@ -60,7 +60,8 @@ $mainRaw = [System.IO.File]::ReadAllText((Join-Path $root "scripts\main.ps1"), [
 $null = $sb.AppendLine($mainRaw)
 
 $outFile = Join-Path $distDir "WinForge.ps1"
-[System.IO.File]::WriteAllText($outFile, $sb.ToString(), [System.Text.UTF8Encoding]::new($true))
+$normalizedOutput = $sb.ToString() -replace "`r`n", "`n"
+[System.IO.File]::WriteAllText($outFile, $normalizedOutput, [System.Text.UTF8Encoding]::new($true))
 
 $sizeKB = [math]::Round((Get-Item $outFile).Length / 1KB, 1)
 Write-Host "Compiled standalone WinForge.ps1 ($sizeKB KB) -> $outFile"
