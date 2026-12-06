@@ -159,7 +159,7 @@ function Invoke-WinForgeTweak {
     $scriptCheckList = if ($Action -eq "Apply") { $Tweak.ApplyScript } else { $Tweak.UndoScript }
     if (-not $needsAdmin -and $scriptCheckList) {
         $joined = ($scriptCheckList -join "`n")
-        if ($joined -match 'Set-MpPreference|Set-Service|Disable-WindowsOptionalFeature|Disable-NetAdapterBinding|powercfg|\x27Machine\x27|Remove-AppxPackage\s+-AllUsers') {
+        if ($joined -match 'Set-MpPreference|Set-Service|Disable-WindowsOptionalFeature|Disable-NetAdapterBinding|powercfg|\x27Machine\x27|Remove-AppxPackage\s+-AllUsers|\bsc(?:\.exe)?\s+(?:config|stop|delete)|\bbcdedit(?:\.exe)?\b|\bschtasks(?:\.exe)?\b|\breg(?:\.exe)?\s+(?:add|delete)\s+HK(?:LM|CR)|\bDISM(?:\.exe)?\b') {
             $needsAdmin = $true
         }
     }

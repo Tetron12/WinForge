@@ -147,6 +147,8 @@ function Get-WinForgeCategoryText {
         "Communications"             = "Cat_Communications"
         "Pro Tools"                  = "Cat_ProTools"
         "Microsoft Tools"            = "Cat_MicrosoftTools"
+        "Developer Tools"            = "Cat_DeveloperTools"
+        "Microsoft Ecosystem"        = "Cat_MicrosoftEcosystem"
     }
 
     if ($catMap.ContainsKey($RawCategory)) {

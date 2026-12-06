@@ -111,6 +111,13 @@ function Show-WinForgeUI {
             if ($sync.LogBox) { $sync.LogBox.Clear() }
         })
     }
+    if ($sync.Controls["BtnOpenLogFile"]) {
+        $sync.Controls["BtnOpenLogFile"].Add_Click({
+            if ($sync.LogFile -and (Test-Path -LiteralPath $sync.LogFile)) {
+                try { Start-Process -FilePath "notepad.exe" -ArgumentList @($sync.LogFile) } catch { }
+            }
+        })
+    }
     if ($sync.Controls["BtnCancelSetup"]) {
         $sync.Controls["BtnCancelSetup"].Add_Click({
             $sync.CancelSetupRequested = $true

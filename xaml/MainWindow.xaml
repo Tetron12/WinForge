@@ -1068,6 +1068,7 @@
                         <DockPanel Background="#16161A" Margin="0,0,0,2" LastChildFill="False">
                             <Button x:Name="BtnClearLogs" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="22" Padding="8,0" Margin="4,3,4,3" FontSize="11" Tag="loc:BtnClearLogs" Content="Clear"/>
                             <Button x:Name="BtnCopyLogs" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="22" Padding="8,0" Margin="4,3,0,3" FontSize="11" Tag="loc:BtnCopyLogs" Content="Copy"/>
+                            <Button x:Name="BtnOpenLogFile" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="22" Padding="8,0" Margin="4,3,0,3" FontSize="11" Tag="loc:BtnOpenLogFile" Content="Open Log File"/>
                         </DockPanel>
                         <TextBox x:Name="LogBox" Height="110" BorderThickness="0"
                                  IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"

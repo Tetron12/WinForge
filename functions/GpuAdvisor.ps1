@@ -11,6 +11,50 @@ function Convert-WinForgeNvidiaVersion {
     return $WindowsDriverVersion
 }
 
+function Get-WinForgeGpuVramMB {
+    <# Reads 64-bit GPU VRAM (qwMemorySize) when present, bypassing the 4 GB Win32_VideoController cap. #>
+    param(
+        [string]$VendorId,
+        [string]$DeviceId,
+        [string]$AdapterName,
+        $FallbackBytes = 0
+    )
+
+    try {
+        $classRoot = "HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
+        if (Test-Path -LiteralPath $classRoot) {
+            foreach ($sub in (Get-ChildItem -LiteralPath $classRoot -ErrorAction SilentlyContinue)) {
+                if ($sub.PSChildName -notmatch '^\d{4}$') { continue }
+                $props = Get-ItemProperty -LiteralPath $sub.PSPath -ErrorAction SilentlyContinue
+                if (-not $props) { continue }
+                $matchDev = ($VendorId -and $DeviceId -and ([string]$props.MatchingDeviceId -match "VEN_$VendorId.*DEV_$DeviceId"))
+                $matchName = ($AdapterName -and ([string]$props.DriverDesc -eq $AdapterName))
+                if (-not ($matchDev -or $matchName)) { continue }
+
+                $qw = $props.'HardwareInformation.qwMemorySize'
+                if ($null -ne $qw) {
+                    $bytes = [uint64]0
+                    if ($qw -is [byte[]] -and $qw.Length -ge 8) {
+                        $bytes = [BitConverter]::ToUInt64($qw, 0)
+                    } elseif ($qw -is [byte[]] -and $qw.Length -eq 4) {
+                        $bytes = [uint64][BitConverter]::ToUInt32($qw, 0)
+                    } else {
+                        $bytes = [uint64]$qw
+                    }
+                    if ($bytes -gt 0) {
+                        return [math]::Round($bytes / 1MB, 0)
+                    }
+                }
+            }
+        }
+    } catch { }
+
+    if ($FallbackBytes -and [uint64]$FallbackBytes -gt 0) {
+        return [math]::Round([uint64]$FallbackBytes / 1MB, 0)
+    }
+    return 0
+}
+
 function Get-WinForgeWindowsUpdateGpuOffers {
     param([int]$TimeoutSeconds = 8)
     $offers = @()
@@ -92,10 +136,7 @@ function Get-WinForgeGpuDiagnostics {
             $dateText = $driverDate.ToString("yyyy-MM-dd")
         }
 
-        $vramMB = 0
-        if ($ctrl.AdapterRAM -and $ctrl.AdapterRAM -gt 0) {
-            $vramMB = [math]::Round([uint64]$ctrl.AdapterRAM / 1MB, 0)
-        }
+        $vramMB = Get-WinForgeGpuVramMB -VendorId $venId -DeviceId $devId -AdapterName $name -FallbackBytes $ctrl.AdapterRAM
 
         $vendorName = "Display"
         $friendlyVer = $rawVer

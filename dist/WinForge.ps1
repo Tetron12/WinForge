@@ -1007,6 +1007,50 @@ function Convert-WinForgeNvidiaVersion {
     return $WindowsDriverVersion
 }
 
+function Get-WinForgeGpuVramMB {
+    <# Reads 64-bit GPU VRAM (qwMemorySize) when present, bypassing the 4 GB Win32_VideoController cap. #>
+    param(
+        [string]$VendorId,
+        [string]$DeviceId,
+        [string]$AdapterName,
+        $FallbackBytes = 0
+    )
+
+    try {
+        $classRoot = "HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
+        if (Test-Path -LiteralPath $classRoot) {
+            foreach ($sub in (Get-ChildItem -LiteralPath $classRoot -ErrorAction SilentlyContinue)) {
+                if ($sub.PSChildName -notmatch '^\d{4}$') { continue }
+                $props = Get-ItemProperty -LiteralPath $sub.PSPath -ErrorAction SilentlyContinue
+                if (-not $props) { continue }
+                $matchDev = ($VendorId -and $DeviceId -and ([string]$props.MatchingDeviceId -match "VEN_$VendorId.*DEV_$DeviceId"))
+                $matchName = ($AdapterName -and ([string]$props.DriverDesc -eq $AdapterName))
+                if (-not ($matchDev -or $matchName)) { continue }
+
+                $qw = $props.'HardwareInformation.qwMemorySize'
+                if ($null -ne $qw) {
+                    $bytes = [uint64]0
+                    if ($qw -is [byte[]] -and $qw.Length -ge 8) {
+                        $bytes = [BitConverter]::ToUInt64($qw, 0)
+                    } elseif ($qw -is [byte[]] -and $qw.Length -eq 4) {
+                        $bytes = [uint64][BitConverter]::ToUInt32($qw, 0)
+                    } else {
+                        $bytes = [uint64]$qw
+                    }
+                    if ($bytes -gt 0) {
+                        return [math]::Round($bytes / 1MB, 0)
+                    }
+                }
+            }
+        }
+    } catch { }
+
+    if ($FallbackBytes -and [uint64]$FallbackBytes -gt 0) {
+        return [math]::Round([uint64]$FallbackBytes / 1MB, 0)
+    }
+    return 0
+}
+
 function Get-WinForgeWindowsUpdateGpuOffers {
     param([int]$TimeoutSeconds = 8)
     $offers = @()
@@ -1088,10 +1132,7 @@ function Get-WinForgeGpuDiagnostics {
             $dateText = $driverDate.ToString("yyyy-MM-dd")
         }
 
-        $vramMB = 0
-        if ($ctrl.AdapterRAM -and $ctrl.AdapterRAM -gt 0) {
-            $vramMB = [math]::Round([uint64]$ctrl.AdapterRAM / 1MB, 0)
-        }
+        $vramMB = Get-WinForgeGpuVramMB -VendorId $venId -DeviceId $devId -AdapterName $name -FallbackBytes $ctrl.AdapterRAM
 
         $vendorName = "Display"
         $friendlyVer = $rawVer
@@ -1354,6 +1395,8 @@ function Get-WinForgeCategoryText {
         "Communications"             = "Cat_Communications"
         "Pro Tools"                  = "Cat_ProTools"
         "Microsoft Tools"            = "Cat_MicrosoftTools"
+        "Developer Tools"            = "Cat_DeveloperTools"
+        "Microsoft Ecosystem"        = "Cat_MicrosoftEcosystem"
     }
 
     if ($catMap.ContainsKey($RawCategory)) {
@@ -1598,7 +1641,7 @@ function Invoke-WinForgeTweak {
     $scriptCheckList = if ($Action -eq "Apply") { $Tweak.ApplyScript } else { $Tweak.UndoScript }
     if (-not $needsAdmin -and $scriptCheckList) {
         $joined = ($scriptCheckList -join "`n")
-        if ($joined -match 'Set-MpPreference|Set-Service|Disable-WindowsOptionalFeature|Disable-NetAdapterBinding|powercfg|\x27Machine\x27|Remove-AppxPackage\s+-AllUsers') {
+        if ($joined -match 'Set-MpPreference|Set-Service|Disable-WindowsOptionalFeature|Disable-NetAdapterBinding|powercfg|\x27Machine\x27|Remove-AppxPackage\s+-AllUsers|\bsc(?:\.exe)?\s+(?:config|stop|delete)|\bbcdedit(?:\.exe)?\b|\bschtasks(?:\.exe)?\b|\breg(?:\.exe)?\s+(?:add|delete)\s+HK(?:LM|CR)|\bDISM(?:\.exe)?\b') {
             $needsAdmin = $true
         }
     }
@@ -2318,6 +2361,13 @@ function Show-WinForgeUI {
     if ($sync.Controls["BtnClearLogs"]) {
         $sync.Controls["BtnClearLogs"].Add_Click({
             if ($sync.LogBox) { $sync.LogBox.Clear() }
+        })
+    }
+    if ($sync.Controls["BtnOpenLogFile"]) {
+        $sync.Controls["BtnOpenLogFile"].Add_Click({
+            if ($sync.LogFile -and (Test-Path -LiteralPath $sync.LogFile)) {
+                try { Start-Process -FilePath "notepad.exe" -ArgumentList @($sync.LogFile) } catch { }
+            }
         })
     }
     if ($sync.Controls["BtnCancelSetup"]) {
@@ -5929,7 +5979,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Background scan for this step is still running. Please wait a moment.",
     "BtnSelectVisible": "Select Visible",
-    "TipRescan": "Re-scan current system status"
+    "TipRescan": "Re-scan current system status",
+    "BtnOpenLogFile": "Open Log File",
+    "Cat_DeveloperTools": "Developer Tools",
+    "Cat_MicrosoftEcosystem": "Microsoft Ecosystem"
   },
   "tr-TR": {
     "_meta": {
@@ -6088,7 +6141,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Yalnızca seçililer",
     "MsgStepScanningWait": "Bu aşama için arka plan taraması hâlâ devam ediyor. Lütfen bekleyin.",
     "BtnSelectVisible": "Görünenleri Seç",
-    "TipRescan": "Mevcut sistem durumunu yeniden tara"
+    "TipRescan": "Mevcut sistem durumunu yeniden tara",
+    "BtnOpenLogFile": "Log Dosyasını Aç",
+    "Cat_DeveloperTools": "Geliştirici Araçları",
+    "Cat_MicrosoftEcosystem": "Microsoft Ekosistemi"
   },
   "de-DE": {
     "_meta": {
@@ -6247,7 +6303,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Nur ausgewählte",
     "MsgStepScanningWait": "Der Hintergrundscan für diesen Schritt läuft noch. Bitte warten Sie einen Moment.",
     "BtnSelectVisible": "Sichtbare wählen",
-    "TipRescan": "Aktuellen Systemstatus neu scannen"
+    "TipRescan": "Aktuellen Systemstatus neu scannen",
+    "BtnOpenLogFile": "Logdatei öffnen",
+    "Cat_DeveloperTools": "Entwicklertools",
+    "Cat_MicrosoftEcosystem": "Microsoft-Ökosystem"
   },
   "fr-FR": {
     "_meta": {
@@ -6406,7 +6465,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Sélectionnés uniquement",
     "MsgStepScanningWait": "L’analyse en arrière-plan de cette étape est toujours en cours. Veuillez patienter.",
     "BtnSelectVisible": "Tout cocher",
-    "TipRescan": "Réanalyser l’état actuel du système"
+    "TipRescan": "Réanalyser l’état actuel du système",
+    "BtnOpenLogFile": "Ouvrir le journal",
+    "Cat_DeveloperTools": "Outils de développement",
+    "Cat_MicrosoftEcosystem": "Écosystème Microsoft"
   },
   "es-ES": {
     "_meta": {
@@ -6565,7 +6627,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Solo seleccionados",
     "MsgStepScanningWait": "El análisis en segundo plano de este paso sigue en curso. Espere un momento.",
     "BtnSelectVisible": "Sel. visibles",
-    "TipRescan": "Volver a escanear el estado del sistema"
+    "TipRescan": "Volver a escanear el estado del sistema",
+    "BtnOpenLogFile": "Abrir registro",
+    "Cat_DeveloperTools": "Herramientas dev",
+    "Cat_MicrosoftEcosystem": "Ecosistema Microsoft"
   },
   "it-IT": {
     "_meta": {
@@ -6724,7 +6789,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Solo selezionati",
     "MsgStepScanningWait": "La scansione in background per questo passaggio è ancora in corso. Attendi un momento.",
     "BtnSelectVisible": "Selez. visibili",
-    "TipRescan": "Ripeti scansione stato sistema"
+    "TipRescan": "Ripeti scansione stato sistema",
+    "BtnOpenLogFile": "Apri file log",
+    "Cat_DeveloperTools": "Strumenti sviluppo",
+    "Cat_MicrosoftEcosystem": "Ecosistema Microsoft"
   },
   "pt-BR": {
     "_meta": {
@@ -6883,7 +6951,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Somente selecionados",
     "MsgStepScanningWait": "A verificação em segundo plano desta etapa ainda está em andamento. Aguarde um momento.",
     "BtnSelectVisible": "Sel. visíveis",
-    "TipRescan": "Verificar status do sistema novamente"
+    "TipRescan": "Verificar status do sistema novamente",
+    "BtnOpenLogFile": "Abrir arquivo de log",
+    "Cat_DeveloperTools": "Ferramentas Dev",
+    "Cat_MicrosoftEcosystem": "Ecossistema Microsoft"
   },
   "pt-PT": {
     "_meta": {
@@ -7042,7 +7113,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Apenas selecionados",
     "MsgStepScanningWait": "A verificação em segundo plano deste passo ainda está em curso. Aguarde um momento.",
     "BtnSelectVisible": "Sel. visíveis",
-    "TipRescan": "Verificar estado do sistema novamente"
+    "TipRescan": "Verificar estado do sistema novamente",
+    "BtnOpenLogFile": "Abrir ficheiro de log",
+    "Cat_DeveloperTools": "Ferramentas Dev",
+    "Cat_MicrosoftEcosystem": "Ecossistema Microsoft"
   },
   "ru-RU": {
     "_meta": {
@@ -7201,7 +7275,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Только выбранные",
     "MsgStepScanningWait": "Фоновая проверка для этого шага ещё выполняется. Подождите немного.",
     "BtnSelectVisible": "Выбрать видимые",
-    "TipRescan": "Повторно проверить состояние системы"
+    "TipRescan": "Повторно проверить состояние системы",
+    "BtnOpenLogFile": "Открыть лог",
+    "Cat_DeveloperTools": "Для разработчиков",
+    "Cat_MicrosoftEcosystem": "Экосистема Microsoft"
   },
   "uk-UA": {
     "_meta": {
@@ -7360,7 +7437,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Лише вибрані",
     "MsgStepScanningWait": "Фонова перевірка для цього кроку ще триває. Будь ласка, зачекайте.",
     "BtnSelectVisible": "Вибрати видимі",
-    "TipRescan": "Повторно перевірити стан системи"
+    "TipRescan": "Повторно перевірити стан системи",
+    "BtnOpenLogFile": "Відкрити лог",
+    "Cat_DeveloperTools": "Для розробників",
+    "Cat_MicrosoftEcosystem": "Екосистема Microsoft"
   },
   "pl-PL": {
     "_meta": {
@@ -7519,7 +7599,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Tylko wybrane",
     "MsgStepScanningWait": "Skanowanie w tle dla tego kroku nadal trwa. Proszę chwilę poczekać.",
     "BtnSelectVisible": "Zaznacz widoczne",
-    "TipRescan": "Skanuj ponownie stan systemu"
+    "TipRescan": "Skanuj ponownie stan systemu",
+    "BtnOpenLogFile": "Otwórz plik logu",
+    "Cat_DeveloperTools": "Narzędzia dev",
+    "Cat_MicrosoftEcosystem": "Ekosystem Microsoft"
   },
   "nl-NL": {
     "_meta": {
@@ -7678,7 +7761,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Alleen geselecteerde",
     "MsgStepScanningWait": "De achtergrondscan voor deze stap loopt nog. Even geduld.",
     "BtnSelectVisible": "Selecteer zichtbare",
-    "TipRescan": "Systeemstatus opnieuw scannen"
+    "TipRescan": "Systeemstatus opnieuw scannen",
+    "BtnOpenLogFile": "Logbestand openen",
+    "Cat_DeveloperTools": "Ontwikkelaarstools",
+    "Cat_MicrosoftEcosystem": "Microsoft-ecosysteem"
   },
   "ja-JP": {
     "_meta": {
@@ -7837,7 +7923,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "選択済みのみ",
     "MsgStepScanningWait": "このステップのバックグラウンドスキャンを実行中です。しばらくお待ちください。",
     "BtnSelectVisible": "表示項目を選択",
-    "TipRescan": "現在のシステム状態を再スキャン"
+    "TipRescan": "現在のシステム状態を再スキャン",
+    "BtnOpenLogFile": "ログファイルを開く",
+    "Cat_DeveloperTools": "開発ツール",
+    "Cat_MicrosoftEcosystem": "Microsoft エコシステム"
   },
   "ko-KR": {
     "_meta": {
@@ -7996,7 +8085,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "선택 항목만",
     "MsgStepScanningWait": "이 단계의 백그라운드 검사가 아직 진행 중입니다. 잠시만 기다려 주세요.",
     "BtnSelectVisible": "표시 항목 선택",
-    "TipRescan": "현재 시스템 상태 다시 검사"
+    "TipRescan": "현재 시스템 상태 다시 검사",
+    "BtnOpenLogFile": "로그 파일 열기",
+    "Cat_DeveloperTools": "개발자 도구",
+    "Cat_MicrosoftEcosystem": "Microsoft 생태계"
   },
   "zh-CN": {
     "_meta": {
@@ -8155,7 +8247,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "仅显示已选",
     "MsgStepScanningWait": "此步骤的后台扫描仍在进行中，请稍候。",
     "BtnSelectVisible": "全选可见项",
-    "TipRescan": "重新扫描当前系统状态"
+    "TipRescan": "重新扫描当前系统状态",
+    "BtnOpenLogFile": "打开日志文件",
+    "Cat_DeveloperTools": "开发工具",
+    "Cat_MicrosoftEcosystem": "Microsoft 生态"
   },
   "zh-TW": {
     "_meta": {
@@ -8314,7 +8409,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "僅顯示已選",
     "MsgStepScanningWait": "此步驟的背景掃描仍在進行中，請稍候。",
     "BtnSelectVisible": "全選可見項目",
-    "TipRescan": "重新掃描目前系統狀態"
+    "TipRescan": "重新掃描目前系統狀態",
+    "BtnOpenLogFile": "開啟記錄檔",
+    "Cat_DeveloperTools": "開發工具",
+    "Cat_MicrosoftEcosystem": "Microsoft 生態系"
   },
   "ar-SA": {
     "_meta": {
@@ -8473,7 +8571,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "المحددة فقط",
     "MsgStepScanningWait": "لا يزال الفحص في الخلفية لهذه الخطوة قيد التشغيل. يُرجى الانتظار لحظة.",
     "BtnSelectVisible": "تحديد الظاهر",
-    "TipRescan": "إعادة فحص حالة النظام الحالية"
+    "TipRescan": "إعادة فحص حالة النظام الحالية",
+    "BtnOpenLogFile": "فتح ملف السجل",
+    "Cat_DeveloperTools": "أدوات المطورين",
+    "Cat_MicrosoftEcosystem": "منظومة Microsoft"
   },
   "hi-IN": {
     "_meta": {
@@ -8632,7 +8733,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "इस चरण के लिए बैकग्राउंड स्कैन अभी चल रहा है। कृपया प्रतीक्षा करें।",
     "BtnSelectVisible": "दिखने वाले चुनें",
-    "TipRescan": "वर्तमान सिस्टम स्थिति फिर से स्कैन करें"
+    "TipRescan": "वर्तमान सिस्टम स्थिति फिर से स्कैन करें",
+    "BtnOpenLogFile": "लॉग फ़ाइल खोलें",
+    "Cat_DeveloperTools": "डेवलपर टूल्स",
+    "Cat_MicrosoftEcosystem": "Microsoft पारिस्थितिकी"
   },
   "id-ID": {
     "_meta": {
@@ -8791,7 +8895,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Pemindaian latar belakang untuk langkah ini masih berjalan. Harap tunggu sebentar.",
     "BtnSelectVisible": "Pilih Terlihat",
-    "TipRescan": "Pindai ulang status sistem saat ini"
+    "TipRescan": "Pindai ulang status sistem saat ini",
+    "BtnOpenLogFile": "Buka File Log",
+    "Cat_DeveloperTools": "Alat Pengembang",
+    "Cat_MicrosoftEcosystem": "Ekosistem Microsoft"
   },
   "vi-VN": {
     "_meta": {
@@ -8950,7 +9057,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Quá trình quét nền cho bước này vẫn đang chạy. Vui lòng đợi một chút.",
     "BtnSelectVisible": "Chọn mục hiện",
-    "TipRescan": "Quét lại trạng thái hệ thống hiện tại"
+    "TipRescan": "Quét lại trạng thái hệ thống hiện tại",
+    "BtnOpenLogFile": "Mở tệp nhật ký",
+    "Cat_DeveloperTools": "Công cụ lập trình",
+    "Cat_MicrosoftEcosystem": "Hệ sinh thái Microsoft"
   },
   "th-TH": {
     "_meta": {
@@ -9109,7 +9219,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "การสแกนพื้นหลังสำหรับขั้นตอนนี้ยังคงทำงานอยู่ กรุณารอสักครู่",
     "BtnSelectVisible": "เลือกที่แสดง",
-    "TipRescan": "สแกนสถานะระบบปัจจุบันอีกครั้ง"
+    "TipRescan": "สแกนสถานะระบบปัจจุบันอีกครั้ง",
+    "BtnOpenLogFile": "เปิดไฟล์บันทึก",
+    "Cat_DeveloperTools": "เครื่องมือนักพัฒนา",
+    "Cat_MicrosoftEcosystem": "ระบบนิเวศ Microsoft"
   },
   "sv-SE": {
     "_meta": {
@@ -9268,7 +9381,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Bakgrundsskanningen för det här steget pågår fortfarande. Vänta ett ögonblick.",
     "BtnSelectVisible": "Välj synliga",
-    "TipRescan": "Skanna aktuell systemstatus igen"
+    "TipRescan": "Skanna aktuell systemstatus igen",
+    "BtnOpenLogFile": "Öppna loggfil",
+    "Cat_DeveloperTools": "Utvecklarverktyg",
+    "Cat_MicrosoftEcosystem": "Microsofts ekosystem"
   },
   "nb-NO": {
     "_meta": {
@@ -9427,7 +9543,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Bakgrunnsskanningen for dette trinnet kjører fortsatt. Vent et øyeblikk.",
     "BtnSelectVisible": "Velg synlige",
-    "TipRescan": "Skann gjeldende systemstatus på nytt"
+    "TipRescan": "Skann gjeldende systemstatus på nytt",
+    "BtnOpenLogFile": "Åpne loggfil",
+    "Cat_DeveloperTools": "Utviklerverktøy",
+    "Cat_MicrosoftEcosystem": "Microsoft-økosystem"
   },
   "da-DK": {
     "_meta": {
@@ -9586,7 +9705,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Baggrundsscanningen for dette trin kører stadig. Vent et øjeblik.",
     "BtnSelectVisible": "Vælg synlige",
-    "TipRescan": "Scan aktuel systemstatus igen"
+    "TipRescan": "Scan aktuel systemstatus igen",
+    "BtnOpenLogFile": "Åbn logfil",
+    "Cat_DeveloperTools": "Udviklerværktøjer",
+    "Cat_MicrosoftEcosystem": "Microsoft-økosystem"
   },
   "fi-FI": {
     "_meta": {
@@ -9745,7 +9867,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Tämän vaiheen taustaskannaus on vielä käynnissä. Odota hetki.",
     "BtnSelectVisible": "Valitse näkyvät",
-    "TipRescan": "Skannaa järjestelmän tila uudelleen"
+    "TipRescan": "Skannaa järjestelmän tila uudelleen",
+    "BtnOpenLogFile": "Avaa lokitiedosto",
+    "Cat_DeveloperTools": "Kehittäjätyökalut",
+    "Cat_MicrosoftEcosystem": "Microsoft-ekosysteemi"
   },
   "cs-CZ": {
     "_meta": {
@@ -9904,7 +10029,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Kontrola na pozadí pro tento krok stále probíhá. Počkejte prosím chvíli.",
     "BtnSelectVisible": "Vybrat viditelné",
-    "TipRescan": "Znovu zkontrolovat stav systému"
+    "TipRescan": "Znovu zkontrolovat stav systému",
+    "BtnOpenLogFile": "Otevřít soubor protokolu",
+    "Cat_DeveloperTools": "Vývojářské nástroje",
+    "Cat_MicrosoftEcosystem": "Ekosystém Microsoft"
   },
   "sk-SK": {
     "_meta": {
@@ -10063,7 +10191,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Kontrola na pozadí pre tento krok stále prebieha. Chvíľu počkajte.",
     "BtnSelectVisible": "Vybrať viditeľné",
-    "TipRescan": "Znova skontrolovať stav systému"
+    "TipRescan": "Znova skontrolovať stav systému",
+    "BtnOpenLogFile": "Otvoriť súbor denníka",
+    "Cat_DeveloperTools": "Vývojárske nástroje",
+    "Cat_MicrosoftEcosystem": "Ekosystém Microsoft"
   },
   "hu-HU": {
     "_meta": {
@@ -10222,7 +10353,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Ennek a lépésnek a háttérvizsgálata még folyamatban van. Kérjük, várjon.",
     "BtnSelectVisible": "Láthatók kijelölése",
-    "TipRescan": "Rendszerállapot újbóli ellenőrzése"
+    "TipRescan": "Rendszerállapot újbóli ellenőrzése",
+    "BtnOpenLogFile": "Naplófájl megnyitása",
+    "Cat_DeveloperTools": "Fejlesztői eszközök",
+    "Cat_MicrosoftEcosystem": "Microsoft ökoszisztéma"
   },
   "ro-RO": {
     "_meta": {
@@ -10381,7 +10515,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Scanarea în fundal pentru acest pas este încă în desfășurare. Vă rugăm să așteptați.",
     "BtnSelectVisible": "Select. vizibile",
-    "TipRescan": "Rescanează starea curentă a sistemului"
+    "TipRescan": "Rescanează starea curentă a sistemului",
+    "BtnOpenLogFile": "Deschide jurnalul",
+    "Cat_DeveloperTools": "Unelte dezvoltare",
+    "Cat_MicrosoftEcosystem": "Ecosistem Microsoft"
   },
   "bg-BG": {
     "_meta": {
@@ -10540,7 +10677,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Фоновото сканиране за тази стъпка все още продължава. Моля, изчакайте.",
     "BtnSelectVisible": "Избери видимите",
-    "TipRescan": "Повторно сканиране на състоянието на системата"
+    "TipRescan": "Повторно сканиране на състоянието на системата",
+    "BtnOpenLogFile": "Отвори лог файла",
+    "Cat_DeveloperTools": "За разработчици",
+    "Cat_MicrosoftEcosystem": "Екосистема на Microsoft"
   },
   "el-GR": {
     "_meta": {
@@ -10699,7 +10839,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Η σάρωση στο παρασκήνιο για αυτό το βήμα εκτελείται ακόμη. Παρακαλώ περιμένετε.",
     "BtnSelectVisible": "Επιλογή ορατών",
-    "TipRescan": "Επανάληψη σάρωσης κατάστασης συστήματος"
+    "TipRescan": "Επανάληψη σάρωσης κατάστασης συστήματος",
+    "BtnOpenLogFile": "Άνοιγμα αρχείου καταγραφής",
+    "Cat_DeveloperTools": "Εργαλεία προγραμματιστών",
+    "Cat_MicrosoftEcosystem": "Οικοσύστημα Microsoft"
   },
   "he-IL": {
     "_meta": {
@@ -10858,7 +11001,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "הסריקה ברקע עבור שלב זה עדיין פועלת. אנא המתן רגע.",
     "BtnSelectVisible": "בחר גלויים",
-    "TipRescan": "סרוק מחדש את מצב המערכת"
+    "TipRescan": "סרוק מחדש את מצב המערכת",
+    "BtnOpenLogFile": "פתח קובץ יומן",
+    "Cat_DeveloperTools": "כלי מפתחים",
+    "Cat_MicrosoftEcosystem": "מערכת Microsoft"
   },
   "fa-IR": {
     "_meta": {
@@ -11017,7 +11163,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "اسکن پس‌زمینه برای این مرحله هنوز در حال اجراست. لطفاً کمی صبر کنید.",
     "BtnSelectVisible": "انتخاب نمایان‌ها",
-    "TipRescan": "اسکن مجدد وضعیت فعلی سیستم"
+    "TipRescan": "اسکن مجدد وضعیت فعلی سیستم",
+    "BtnOpenLogFile": "باز کردن فایل گزارش",
+    "Cat_DeveloperTools": "ابزارهای توسعه",
+    "Cat_MicrosoftEcosystem": "اکوسیستم مایکروسافت"
   },
   "ms-MY": {
     "_meta": {
@@ -11176,7 +11325,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Imbasan latar belakang untuk langkah ini masih berjalan. Sila tunggu sebentar.",
     "BtnSelectVisible": "Pilih Kelihatan",
-    "TipRescan": "Imbas semula status sistem semasa"
+    "TipRescan": "Imbas semula status sistem semasa",
+    "BtnOpenLogFile": "Buka Fail Log",
+    "Cat_DeveloperTools": "Alat Pembangun",
+    "Cat_MicrosoftEcosystem": "Ekosistem Microsoft"
   },
   "tl-PH": {
     "_meta": {
@@ -11335,7 +11487,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Tumatakbo pa ang background scan para sa hakbang na ito. Maghintay sandali.",
     "BtnSelectVisible": "Piliin ang Nakikita",
-    "TipRescan": "I-scan muli ang status ng system"
+    "TipRescan": "I-scan muli ang status ng system",
+    "BtnOpenLogFile": "Buksan ang Log File",
+    "Cat_DeveloperTools": "Mga Tool ng Dev",
+    "Cat_MicrosoftEcosystem": "Ecosystem ng Microsoft"
   },
   "bn-BD": {
     "_meta": {
@@ -11494,7 +11649,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "এই ধাপের ব্যাকগ্রাউন্ড স্ক্যান এখনও চলছে। অনুগ্রহ করে একটু অপেক্ষা করুন।",
     "BtnSelectVisible": "দৃশ্যমান নির্বাচন",
-    "TipRescan": "বর্তমান সিস্টেমের অবস্থা আবার স্ক্যান করুন"
+    "TipRescan": "বর্তমান সিস্টেমের অবস্থা আবার স্ক্যান করুন",
+    "BtnOpenLogFile": "লগ ফাইল খুলুন",
+    "Cat_DeveloperTools": "ডেভেলপার টুলস",
+    "Cat_MicrosoftEcosystem": "Microsoft ইকোসিস্টেম"
   },
   "ur-PK": {
     "_meta": {
@@ -11653,7 +11811,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "اس مرحلے کے لیے بیک گراؤنڈ اسکین ابھی جاری ہے۔ براہ کرم تھوڑا انتظار کریں۔",
     "BtnSelectVisible": "نظر آنے والے منتخب",
-    "TipRescan": "موجودہ سسٹم کی صورتحال دوبارہ اسکین کریں"
+    "TipRescan": "موجودہ سسٹم کی صورتحال دوبارہ اسکین کریں",
+    "BtnOpenLogFile": "لاگ فائل کھولیں",
+    "Cat_DeveloperTools": "ڈویلپر ٹولز",
+    "Cat_MicrosoftEcosystem": "مائیکروسافٹ ماحولیات"
   },
   "az-Latn-AZ": {
     "_meta": {
@@ -11812,7 +11973,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Yalnız seçilənlər",
     "MsgStepScanningWait": "Bu addım üçün arxa plan taraması hələ davam edir. Zəhmət olmasa gözləyin.",
     "BtnSelectVisible": "Görünənləri seç",
-    "TipRescan": "Mövcud sistem vəziyyətini yenidən skan et"
+    "TipRescan": "Mövcud sistem vəziyyətini yenidən skan et",
+    "BtnOpenLogFile": "Log faylını aç",
+    "Cat_DeveloperTools": "Tərtibatçı alətləri",
+    "Cat_MicrosoftEcosystem": "Microsoft ekosistemi"
   },
   "kk-KZ": {
     "_meta": {
@@ -11971,7 +12135,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Бұл қадамға арналған фондық тексеру әлі жалғасуда. Сәл күте тұрыңыз.",
     "BtnSelectVisible": "Көрінетінін таңдау",
-    "TipRescan": "Жүйенің ағымдағы күйін қайта тексеру"
+    "TipRescan": "Жүйенің ағымдағы күйін қайта тексеру",
+    "BtnOpenLogFile": "Журнал файлын ашу",
+    "Cat_DeveloperTools": "Әзірлеуші құралдары",
+    "Cat_MicrosoftEcosystem": "Microsoft экожүйесі"
   },
   "uz-Latn-UZ": {
     "_meta": {
@@ -12130,7 +12297,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Ushbu bosqich uchun fon tekshiruvi hali davom etmoqda. Iltimos, kuting.",
     "BtnSelectVisible": "Ko‘ringanlarni tanlash",
-    "TipRescan": "Joriy tizim holatini qayta tekshirish"
+    "TipRescan": "Joriy tizim holatini qayta tekshirish",
+    "BtnOpenLogFile": "Jurnal faylini ochish",
+    "Cat_DeveloperTools": "Dasturchi vositalari",
+    "Cat_MicrosoftEcosystem": "Microsoft ekotizimi"
   },
   "sr-Latn-RS": {
     "_meta": {
@@ -12289,7 +12459,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Pozadinsko skeniranje za ovaj korak još traje. Sačekajte trenutak.",
     "BtnSelectVisible": "Izaberi vidljivo",
-    "TipRescan": "Ponovo skeniraj stanje sistema"
+    "TipRescan": "Ponovo skeniraj stanje sistema",
+    "BtnOpenLogFile": "Otvori log datoteku",
+    "Cat_DeveloperTools": "Alati za programere",
+    "Cat_MicrosoftEcosystem": "Microsoft ekosistem"
   },
   "hr-HR": {
     "_meta": {
@@ -12448,7 +12621,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Pozadinsko skeniranje za ovaj korak još traje. Pričekajte trenutak.",
     "BtnSelectVisible": "Odaberi vidljivo",
-    "TipRescan": "Ponovno skeniraj stanje sustava"
+    "TipRescan": "Ponovno skeniraj stanje sustava",
+    "BtnOpenLogFile": "Otvori datoteku zapisa",
+    "Cat_DeveloperTools": "Razvojni alati",
+    "Cat_MicrosoftEcosystem": "Microsoft ekosustav"
   },
   "sl-SI": {
     "_meta": {
@@ -12607,7 +12783,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Preverjanje v ozadju za ta korak še poteka. Počakajte trenutek.",
     "BtnSelectVisible": "Izberi vidne",
-    "TipRescan": "Ponovno preišči stanje sistema"
+    "TipRescan": "Ponovno preišči stanje sistema",
+    "BtnOpenLogFile": "Odpri dnevnik",
+    "Cat_DeveloperTools": "Razvijalska orodja",
+    "Cat_MicrosoftEcosystem": "Microsoftov ekosistem"
   },
   "lt-LT": {
     "_meta": {
@@ -12766,7 +12945,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Šio veiksmo foninis nuskaitymas vis dar vyksta. Palaukite.",
     "BtnSelectVisible": "Žymėti matomus",
-    "TipRescan": "Iš naujo nuskaityti sistemos būseną"
+    "TipRescan": "Iš naujo nuskaityti sistemos būseną",
+    "BtnOpenLogFile": "Atidaryti žurnalo failą",
+    "Cat_DeveloperTools": "Kūrėjų įrankiai",
+    "Cat_MicrosoftEcosystem": "„Microsoft“ ekosistema"
   },
   "lv-LV": {
     "_meta": {
@@ -12925,7 +13107,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Šī soļa fona skenēšana joprojām turpinās. Lūdzu, uzgaidiet.",
     "BtnSelectVisible": "Atlasīt redzamos",
-    "TipRescan": "Atkārtoti skenēt sistēmas statusu"
+    "TipRescan": "Atkārtoti skenēt sistēmas statusu",
+    "BtnOpenLogFile": "Atvērt žurnāla failu",
+    "Cat_DeveloperTools": "Izstrādātāja rīki",
+    "Cat_MicrosoftEcosystem": "Microsoft ekosistēma"
   },
   "et-EE": {
     "_meta": {
@@ -13084,7 +13269,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Selle sammu taustakontroll veel kestab. Palun oodake.",
     "BtnSelectVisible": "Vali nähtavad",
-    "TipRescan": "Kontrolli süsteemi olekut uuesti"
+    "TipRescan": "Kontrolli süsteemi olekut uuesti",
+    "BtnOpenLogFile": "Ava logifail",
+    "Cat_DeveloperTools": "Arendustööriistad",
+    "Cat_MicrosoftEcosystem": "Microsofti ökosüsteem"
   },
   "ca-ES": {
     "_meta": {
@@ -13243,7 +13431,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "L’anàlisi en segon pla d’aquest pas encara s’està executant. Espereu un moment.",
     "BtnSelectVisible": "Sel. visibles",
-    "TipRescan": "Torna a analitzar l’estat del sistema"
+    "TipRescan": "Torna a analitzar l’estat del sistema",
+    "BtnOpenLogFile": "Obre el fitxer de registre",
+    "Cat_DeveloperTools": "Eines de desenvolupament",
+    "Cat_MicrosoftEcosystem": "Ecosistema Microsoft"
   },
   "eu-ES": {
     "_meta": {
@@ -13402,7 +13593,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Urrats honetarako atzeko planoko azterketa martxan dago oraindik. Itxaron une bat.",
     "BtnSelectVisible": "Hautatu ikusgaiak",
-    "TipRescan": "Berriz eskaneatu sistemaren egoera"
+    "TipRescan": "Berriz eskaneatu sistemaren egoera",
+    "BtnOpenLogFile": "Ireki erregistro-fitxategia",
+    "Cat_DeveloperTools": "Garatzaile tresnak",
+    "Cat_MicrosoftEcosystem": "Microsoft ekosistema"
   },
   "gl-ES": {
     "_meta": {
@@ -13561,7 +13755,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "A análise en segundo plano deste paso aínda está en curso. Agarde un momento.",
     "BtnSelectVisible": "Sel. visibles",
-    "TipRescan": "Volver analizar o estado do sistema"
+    "TipRescan": "Volver analizar o estado do sistema",
+    "BtnOpenLogFile": "Abrir ficheiro de rexistro",
+    "Cat_DeveloperTools": "Ferramentas dev",
+    "Cat_MicrosoftEcosystem": "Ecosistema Microsoft"
   },
   "af-ZA": {
     "_meta": {
@@ -13720,7 +13917,10 @@ $sync.configs.locales = @'
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Agtergrondskandering vir hierdie stap loop nog. Wag asseblief ’n oomblik.",
     "BtnSelectVisible": "Kies sigbares",
-    "TipRescan": "Skandeer huidige stelselstatus weer"
+    "TipRescan": "Skandeer huidige stelselstatus weer",
+    "BtnOpenLogFile": "Maak loglêer oop",
+    "Cat_DeveloperTools": "Ontwikkelaarnutsmiddels",
+    "Cat_MicrosoftEcosystem": "Microsoft-ekosisteem"
   }
 }
 
@@ -17579,6 +17779,7 @@ $sync.XamlText = @'
                         <DockPanel Background="#16161A" Margin="0,0,0,2" LastChildFill="False">
                             <Button x:Name="BtnClearLogs" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="22" Padding="8,0" Margin="4,3,4,3" FontSize="11" Tag="loc:BtnClearLogs" Content="Clear"/>
                             <Button x:Name="BtnCopyLogs" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="22" Padding="8,0" Margin="4,3,0,3" FontSize="11" Tag="loc:BtnCopyLogs" Content="Copy"/>
+                            <Button x:Name="BtnOpenLogFile" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="22" Padding="8,0" Margin="4,3,0,3" FontSize="11" Tag="loc:BtnOpenLogFile" Content="Open Log File"/>
                         </DockPanel>
                         <TextBox x:Name="LogBox" Height="110" BorderThickness="0"
                                  IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
