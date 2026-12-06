@@ -138,7 +138,7 @@ try {
         $null = Set-WinForgeLocale -LocaleCode "en-US"
         $enLtr = ($win.FlowDirection -eq [System.Windows.FlowDirection]::LeftToRight)
         $liveLocOk = $locDisplayClean -and ($trStart -eq "Tek Tek Seçerek İlerle") -and $arRtl -and $enLtr
-        $newControlsOk = ($null -ne $sync.Controls["ChkBlockWuDrivers"]) -and ($null -ne $sync.Controls["BorderReviewResult"]) -and ($null -ne $sync.Controls["LstRuntimes"]) -and ($null -ne $sync.Controls["BtnElevateAdmin"]) -and ($null -ne $sync.Controls["BtnReviewSaveCfg"]) -and ($null -ne $sync.Controls["BtnReviewLoadCfg"]) -and ($null -ne $sync.Controls["BtnReviewCopySummary"]) -and ($null -ne $sync.Controls["ChkDebloatInstalledOnly"]) -and ($null -ne $sync.Controls["ChkDebloatSelectedOnly"]) -and ($null -ne $sync.Controls["BtnDebloatSelectVisible"]) -and ($null -ne $sync.Controls["TxtDebloatSelectionCount"]) -and ($null -ne $sync.Controls["TxtTweakSelectionCount"]) -and ($null -ne $sync.Controls["ChkTweaksSelectedOnly"]) -and ($null -ne $sync.Controls["BtnTweaksSelectVisible"]) -and ($null -ne $sync.Controls["BtnCopyLogs"]) -and ($null -ne $sync.Controls["BtnClearLogs"]) -and ($null -ne $sync.Controls["BtnOpenLogFile"]) -and ($null -ne $sync.Controls["BadgeOneDriveState"]) -and ($null -ne $sync.Controls["ChkAppsHideInstalled"]) -and ($null -ne $sync.Controls["ChkAppsSelectedOnly"]) -and ($null -ne $sync.Controls["BtnAppsSelectVisible"]) -and ($null -ne $sync.Controls["BorderReviewAdminWarn"]) -and ($null -ne $sync.Controls["BtnReviewElevate"]) -and ($null -ne $sync.Controls["BtnCancelSetup"]) -and (-not [string]::IsNullOrWhiteSpace($sync.Controls["BtnAppsScanInstalled"].ToolTip)) -and (-not [string]::IsNullOrWhiteSpace($sync.Controls["BtnDebloatScan"].ToolTip)) -and (-not [string]::IsNullOrWhiteSpace($sync.Controls["BtnTweaksScan"].ToolTip))
+        $newControlsOk = ($null -ne $sync.Controls["ChkBlockWuDrivers"]) -and ($null -ne $sync.Controls["BorderReviewResult"]) -and ($null -ne $sync.Controls["LstRuntimes"]) -and ($null -ne $sync.Controls["BtnElevateAdmin"]) -and ($null -ne $sync.Controls["BtnReviewSaveCfg"]) -and ($null -ne $sync.Controls["BtnReviewLoadCfg"]) -and ($null -ne $sync.Controls["BtnReviewCopySummary"]) -and ($null -ne $sync.Controls["ChkDebloatInstalledOnly"]) -and ($null -ne $sync.Controls["ChkDebloatSelectedOnly"]) -and ($null -ne $sync.Controls["BtnDebloatSelectVisible"]) -and ($null -ne $sync.Controls["TxtDebloatSelectionCount"]) -and ($null -ne $sync.Controls["TxtTweakSelectionCount"]) -and ($null -ne $sync.Controls["ChkTweaksSelectedOnly"]) -and ($null -ne $sync.Controls["BtnTweaksSelectVisible"]) -and ($null -ne $sync.Controls["BtnCopyLogs"]) -and ($null -ne $sync.Controls["BtnClearLogs"]) -and ($null -ne $sync.Controls["BtnOpenLogFile"]) -and ($null -ne $sync.Controls["BadgeOneDriveState"]) -and ($null -ne $sync.Controls["ChkAppsHideInstalled"]) -and ($null -ne $sync.Controls["ChkAppsSelectedOnly"]) -and ($null -ne $sync.Controls["BtnAppsSelectVisible"]) -and ($null -ne $sync.Controls["BorderReviewAdminWarn"]) -and ($null -ne $sync.Controls["BtnReviewElevate"]) -and ($null -ne $sync.Controls["BtnCancelSetup"]) -and ($null -ne $sync.Controls["BtnAppSearchClear"]) -and ($null -ne $sync.Controls["EmptyAppsPanel"]) -and ($null -ne $sync.Controls["BtnAppsResetFilters"]) -and ($null -ne $sync.Controls["BtnDebloatSearchClear"]) -and ($null -ne $sync.Controls["EmptyDebloatPanel"]) -and ($null -ne $sync.Controls["BtnDebloatResetFilters"]) -and ($null -ne $sync.Controls["BtnTweakSearchClear"]) -and ($null -ne $sync.Controls["EmptyTweaksPanel"]) -and ($null -ne $sync.Controls["BtnTweaksResetFilters"]) -and ($null -ne $sync.Controls["BtnDnsRecommended"]) -and ($null -ne $sync.Controls["BtnRebootNow"]) -and (-not [string]::IsNullOrWhiteSpace($sync.Controls["BtnAppsScanInstalled"].ToolTip)) -and (-not [string]::IsNullOrWhiteSpace($sync.Controls["BtnDebloatScan"].ToolTip)) -and (-not [string]::IsNullOrWhiteSpace($sync.Controls["BtnTweaksScan"].ToolTip))
         Set-WinForgeWindowChrome -Window $win
         $dpiFitOk = ($win.MinHeight -le 540) -and ($win.MinWidth -le 880) -and ($win.Width -le [System.Windows.SystemParameters]::WorkArea.Width) -and ($win.Height -le [System.Windows.SystemParameters]::WorkArea.Height)
         $newControlsOk = $newControlsOk -and $dpiFitOk
@@ -171,17 +171,19 @@ Assert-True ($states.Count -eq 15) "Registry tweak live state scanner inspected 
 # 8. Config Export/Import Roundtrip
 $tmpCfg = Join-Path $env:TEMP "WinForge\roundtrip_test.json"
 $sync.CurrentLocale = "de-DE"
+$sync.SelectedHomeProfile = "DeveloperWorkstation"
 $sync.SelectedAppIds = @("7zip", "git")
 $sync.SelectedTweakIds = @("FC_ShowFileExtensions")
 $sync.SelectedDebloatIds = @("Clipchamp.Clipchamp")
 $sync.SelectedOneDrive = $true
 $sync.SelectedDns = "Cloudflare"
 $expOk = Export-WinForgeConfig -FilePath $tmpCfg
+$sync.SelectedHomeProfile = "EssentialFresh"
 $sync.SelectedAppIds = @()
 $sync.SelectedOneDrive = $false
 $sync.SelectedDns = "__KEEP__"
 $impOk = Import-WinForgeConfig -FilePath $tmpCfg
-Assert-True ($expOk -and $impOk -and ($sync.SelectedAppIds -contains "7zip") -and ($sync.SelectedDebloatIds -contains "Clipchamp.Clipchamp") -and $sync.SelectedOneDrive -and ($sync.SelectedDns -eq "Cloudflare") -and ($sync.CurrentLocale -eq "de-DE")) "Config Export/Import roundtrip preserved apps, cleanup, OneDrive, DNS, and locale"
+Assert-True ($expOk -and $impOk -and ($sync.SelectedHomeProfile -eq "DeveloperWorkstation") -and ($sync.SelectedAppIds -contains "7zip") -and ($sync.SelectedDebloatIds -contains "Clipchamp.Clipchamp") -and $sync.SelectedOneDrive -and ($sync.SelectedDns -eq "Cloudflare") -and ($sync.CurrentLocale -eq "de-DE")) "Config Export/Import roundtrip preserved profile, apps, cleanup, OneDrive, DNS, and locale"
 Remove-Item -LiteralPath $tmpCfg -Force -ErrorAction SilentlyContinue
 
 # 9. Category Localization & Jargon-Free Term Verification
@@ -409,6 +411,32 @@ $autoFnsOk = ($null -ne (Get-Command Start-WinForgeAutoStartup -ErrorAction Sile
 $expReqTrue = Test-WinForgeExplorerRestartRequired -Tweaks @([PSCustomObject]@{ Category = "Explorer" })
 $expReqFalse = Test-WinForgeExplorerRestartRequired -Tweaks @([PSCustomObject]@{ Category = "Privacy" })
 Assert-True ($autoFnsOk -and $expReqTrue -and (-not $expReqFalse)) "Centralized Automation.ps1 hub and automatic Explorer restart detector verified"
+
+# 23. Automatic 5-Provider DNS Benchmark & Persistent Locale Preferences
+$dnsRoots = @(Get-WinForgeDnsRootProviders)
+$dnsProbe = Invoke-WinForgeDnsBenchmarkRound -Providers $dnsRoots -TimeoutMs 600
+$null = Start-WinForgeAutoDnsBenchmark -DurationSeconds 1 -IntervalSeconds 1
+$waitBench = 0
+while ($sync.DnsBenchmark.Running -and $waitBench -lt 40) {
+    Start-Sleep -Milliseconds 100
+    $waitBench++
+}
+$sync.CancelDnsBenchmark = $true
+if ($sync.DnsBenchmarkTask) {
+    try { $sync.DnsBenchmarkTask.PowerShell.Stop(); $sync.DnsBenchmarkTask.PowerShell.Dispose() } catch { }
+    try { $sync.DnsBenchmarkTask.Runspace.Close(); $sync.DnsBenchmarkTask.Runspace.Dispose() } catch { }
+    $sync.DnsBenchmarkTask = $null
+}
+$benchDone = ($dnsRoots.Count -eq 5) -and ($dnsProbe.Count -eq 5) -and $sync.DnsBenchmark.Completed -and ($sync.DnsBenchmark.RoundsCompleted -ge 1)
+
+$prefPath = Get-WinForgeUserSettingsPath
+$hadPref = Test-Path -LiteralPath $prefPath
+$prevPrefRaw = if ($hadPref) { Get-Content -LiteralPath $prefPath -Raw -Encoding UTF8 } else { $null }
+$prefSaved = Save-WinForgeAutoPreferences -PreferredLocale "ja-JP"
+$prefRead = Get-WinForgeAutoPreferences
+if ($hadPref) { [System.IO.File]::WriteAllText($prefPath, $prevPrefRaw, [System.Text.UTF8Encoding]::new($false)) }
+else { Remove-Item -LiteralPath $prefPath -Force -ErrorAction SilentlyContinue }
+Assert-True ($benchDone -and $prefSaved -and ($prefRead.PreferredLocale -eq "ja-JP")) "Automatic 5-provider DNS benchmark and persistent locale preferences verified"
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

@@ -74,7 +74,12 @@ function Show-WinForgeUI {
 
     $locales = Get-WinForgeAvailableLocales
     $sync.Controls["CmbLocale"].ItemsSource = $locales
-    $detected = Resolve-WinForgeLocale -RequestedLocale $sync.RequestedLocale
+    $effectiveReqLocale = $sync.RequestedLocale
+    if ([string]::IsNullOrWhiteSpace($effectiveReqLocale)) {
+        $savedPrefs = Get-WinForgeAutoPreferences
+        if ($savedPrefs -and $savedPrefs.PreferredLocale) { $effectiveReqLocale = [string]$savedPrefs.PreferredLocale }
+    }
+    $detected = Resolve-WinForgeLocale -RequestedLocale $effectiveReqLocale
     $sync.CurrentLocale = $detected
     $sync.Controls["CmbLocale"].SelectedValue = $detected
 
@@ -82,6 +87,7 @@ function Show-WinForgeUI {
         $sel = [string]$sync.Controls["CmbLocale"].SelectedValue
         if ($sel) {
             $null = Set-WinForgeLocale -LocaleCode $sel
+            $null = Save-WinForgeAutoPreferences -PreferredLocale $sel
             $sync.StatusText.Text = Get-WinForgeText -Key "StatusReady"
         }
     })
@@ -213,6 +219,14 @@ function Show-WinForgeUI {
             }
         })
     }
+    if ($sync.Controls["BtnRebootNow"]) {
+        $sync.Controls["BtnRebootNow"].Add_Click({
+            $msg = Get-WinForgeText -Key "MsgConfirmReboot"
+            if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -eq [System.Windows.MessageBoxResult]::Yes) {
+                Restart-Computer -Force
+            }
+        })
+    }
     if ($sync.Controls["BtnReviewLoadCfg"]) {
         $sync.Controls["BtnReviewLoadCfg"].Add_Click({
             $dlg = New-Object System.Windows.Forms.OpenFileDialog
@@ -250,6 +264,20 @@ function Show-WinForgeUI {
     )
 
     $sync.Controls["TxtDebloatSearch"].Add_TextChanged({ Update-WinForgeDebloatView })
+    if ($sync.Controls["BtnDebloatSearchClear"]) {
+        $sync.Controls["BtnDebloatSearchClear"].Add_Click({
+            $sync.Controls["TxtDebloatSearch"].Text = ""
+            Update-WinForgeDebloatView
+        })
+    }
+    if ($sync.Controls["BtnDebloatResetFilters"]) {
+        $sync.Controls["BtnDebloatResetFilters"].Add_Click({
+            $sync.Controls["TxtDebloatSearch"].Text = ""
+            if ($sync.Controls["ChkDebloatInstalledOnly"]) { $sync.Controls["ChkDebloatInstalledOnly"].IsChecked = $false }
+            if ($sync.Controls["ChkDebloatSelectedOnly"]) { $sync.Controls["ChkDebloatSelectedOnly"].IsChecked = $false }
+            Update-WinForgeDebloatView
+        })
+    }
     if ($sync.Controls["ChkDebloatInstalledOnly"]) {
         $sync.Controls["ChkDebloatInstalledOnly"].Add_Click({ Update-WinForgeDebloatView })
     }
@@ -291,6 +319,20 @@ function Show-WinForgeUI {
     $sync.Controls["BtnDebloatScan"].Add_Click({ Start-WinForgeAutoDebloatScan })
 
     $sync.Controls["TxtTweakSearch"].Add_TextChanged({ Update-WinForgeTweaksView })
+    if ($sync.Controls["BtnTweakSearchClear"]) {
+        $sync.Controls["BtnTweakSearchClear"].Add_Click({
+            $sync.Controls["TxtTweakSearch"].Text = ""
+            Update-WinForgeTweaksView
+        })
+    }
+    if ($sync.Controls["BtnTweaksResetFilters"]) {
+        $sync.Controls["BtnTweaksResetFilters"].Add_Click({
+            $sync.Controls["TxtTweakSearch"].Text = ""
+            $sync.Controls["CmbTweakCategory"].SelectedIndex = 0
+            if ($sync.Controls["ChkTweaksSelectedOnly"]) { $sync.Controls["ChkTweaksSelectedOnly"].IsChecked = $false }
+            Update-WinForgeTweaksView
+        })
+    }
     $sync.Controls["CmbTweakCategory"].Add_SelectionChanged({ Update-WinForgeTweaksView })
     if ($sync.Controls["ChkTweaksSelectedOnly"]) {
         $sync.Controls["ChkTweaksSelectedOnly"].Add_Click({ Update-WinForgeTweaksView })
@@ -330,9 +372,20 @@ function Show-WinForgeUI {
     $sync.Controls["BtnTweaksScan"].Add_Click({ Start-WinForgeAutoTweaksScan })
     $sync.Controls["BtnTweaksRevert"].Add_Click({
         $selected = @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Raw })
+        if ($selected.Count -eq 0) { return }
+        $revMsg = Get-WinForgeText -Key "MsgConfirmRevertTweaks" -FormatArgs @($selected.Count)
+        if ([System.Windows.MessageBox]::Show($window, $revMsg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) {
+            return
+        }
         $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ List = $selected } -ScriptBlock {
             param($List)
-            foreach ($tw in $List) { $null = Invoke-WinForgeTweak -Tweak $tw -Action "Revert" }
+            $tot = $List.Count
+            $cur = 0
+            foreach ($tw in $List) {
+                $cur++
+                Set-WinForgeProgress -Current $cur -Total $tot -Message $tw.Title
+                $null = Invoke-WinForgeTweak -Tweak $tw -Action "Revert"
+            }
             Invoke-WinForgeAutoShellRefresh -Tweaks $List
         } -OnComplete { Start-WinForgeAutoTweaksScan }
     })
@@ -346,6 +399,18 @@ function Show-WinForgeUI {
     $sync.Controls["CmbDnsProvider"].ItemsSource = $dnsModels
     $sync.Controls["CmbDnsProvider"].SelectedIndex = 0
 
+    if ($sync.Controls["BtnDnsRecommended"]) {
+        $sync.Controls["BtnDnsRecommended"].Add_Click({
+            if ($sync.DnsBenchmark -and $sync.DnsBenchmark.WinnerKey -and $sync.DnsItems) {
+                for ($di = 0; $di -lt $sync.DnsItems.Count; $di++) {
+                    if ($sync.DnsItems[$di].RawKey -eq $sync.DnsBenchmark.WinnerKey) {
+                        $sync.Controls["CmbDnsProvider"].SelectedIndex = $di
+                        break
+                    }
+                }
+            }
+        })
+    }
     $sync.Controls["BtnResetDns"].Add_Click({
         $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock { Invoke-WinForgePhysicalAdaptersDns -Reset }
     })

@@ -146,6 +146,12 @@ function Update-WinForgeAppsView {
         ([string]::IsNullOrWhiteSpace($q) -or $_.Name -like "*$q*" -or $_.WingetId -like "*$q*" -or $_.Description -like "*$q*")
     })
     $sync.Controls["LstApps"].ItemsSource = $filtered
+    if ($sync.Controls["BtnAppSearchClear"]) {
+        $sync.Controls["BtnAppSearchClear"].Visibility = if ([string]::IsNullOrEmpty($q)) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+    }
+    if ($sync.Controls["EmptyAppsPanel"]) {
+        $sync.Controls["EmptyAppsPanel"].Visibility = if ($filtered.Count -eq 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
     Update-WinForgeAppSelectionCount
 }
 
@@ -154,6 +160,21 @@ function Register-WinForgeAppsEvents {
     $sync.Controls["CmbAppCategory"].ItemsSource = $sync.AppCatItems
     $sync.Controls["CmbAppCategory"].SelectedIndex = 0
     $sync.Controls["TxtAppSearch"].Add_TextChanged({ Update-WinForgeAppsView })
+    if ($sync.Controls["BtnAppSearchClear"]) {
+        $sync.Controls["BtnAppSearchClear"].Add_Click({
+            $sync.Controls["TxtAppSearch"].Text = ""
+            Update-WinForgeAppsView
+        })
+    }
+    if ($sync.Controls["BtnAppsResetFilters"]) {
+        $sync.Controls["BtnAppsResetFilters"].Add_Click({
+            $sync.Controls["TxtAppSearch"].Text = ""
+            $sync.Controls["CmbAppCategory"].SelectedIndex = 0
+            if ($sync.Controls["ChkAppsHideInstalled"]) { $sync.Controls["ChkAppsHideInstalled"].IsChecked = $false }
+            if ($sync.Controls["ChkAppsSelectedOnly"]) { $sync.Controls["ChkAppsSelectedOnly"].IsChecked = $false }
+            Update-WinForgeAppsView
+        })
+    }
     $sync.Controls["CmbAppCategory"].Add_SelectionChanged({ Update-WinForgeAppsView })
 
     foreach ($chkName in @("ChkAppsHideInstalled", "ChkAppsSelectedOnly")) {
@@ -197,6 +218,10 @@ function Register-WinForgeAppsEvents {
     })
     $sync.Controls["BtnAppsScanInstalled"].Add_Click({ Start-WinForgeAutoAppsScan })
     $sync.Controls["BtnAppsUpgradeAll"].Add_Click({
+        $upMsg = Get-WinForgeText -Key "MsgConfirmUpgradeAll"
+        if ($sync.Form -and ([System.Windows.MessageBox]::Show($sync.Form, $upMsg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes)) {
+            return
+        }
         $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
             Invoke-WinForgeUpgradeAll
         } -OnComplete { Start-WinForgeAutoAppsScan }

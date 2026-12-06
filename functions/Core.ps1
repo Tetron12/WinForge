@@ -273,6 +273,12 @@ function Set-WinForgeProgress {
 
 function Close-WinForgeRunspacePool {
     try {
+        $sync.CancelDnsBenchmark = $true
+        if ($sync.DnsBenchmarkTask) {
+            try { $sync.DnsBenchmarkTask.PowerShell.Stop(); $sync.DnsBenchmarkTask.PowerShell.Dispose() } catch { }
+            try { $sync.DnsBenchmarkTask.Runspace.Close(); $sync.DnsBenchmarkTask.Runspace.Dispose() } catch { }
+            $sync.DnsBenchmarkTask = $null
+        }
         if ($sync.JobTimer) { $sync.JobTimer.Stop() }
         if ($sync.ActiveJobs) {
             foreach ($j in @($sync.ActiveJobs)) {
@@ -455,14 +461,23 @@ function Export-WinForgeConfig {
         } else {
             "__KEEP__"
         }
+        $gpuToolOut = $false
+        $gpuDduOut = $false
+        if ($sync.GpuCardsModel) {
+            $gpuToolOut = @($sync.GpuCardsModel | Where-Object { $_.QueuePrimaryTool }).Count -gt 0
+            $gpuDduOut = @($sync.GpuCardsModel | Where-Object { $_.QueueDdu }).Count -gt 0
+        }
         $payload = [ordered]@{
-            ExportedAt = (Get-Date).ToString("o")
-            Locale     = $sync.CurrentLocale
-            Apps       = $appsOut
-            Tweaks     = $tweaksOut
-            Debloat    = $debloatOut
-            OneDrive   = $oneDriveOut
-            Dns        = $dnsOut
+            ExportedAt     = (Get-Date).ToString("o")
+            Locale         = $sync.CurrentLocale
+            Profile        = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
+            Apps           = $appsOut
+            Tweaks         = $tweaksOut
+            Debloat        = $debloatOut
+            OneDrive       = $oneDriveOut
+            Dns            = $dnsOut
+            GpuPrimaryTool = $gpuToolOut
+            GpuDdu         = $gpuDduOut
         }
         $json = $payload | ConvertTo-Json -Depth 6
         [System.IO.File]::WriteAllText($FilePath, $json, [System.Text.UTF8Encoding]::new($false))
@@ -529,6 +544,17 @@ function Import-WinForgeConfig {
                 foreach ($d in $sync.DebloatItems) { $d.IsSelected = $debSet.Contains($d.PackageId) }
                 Update-WinForgeDebloatView
             }
+        }
+        if ($cfg.PSObject.Properties["Profile"] -and $cfg.Profile -in @("EssentialFresh", "DeveloperWorkstation")) {
+            $sync.SelectedHomeProfile = [string]$cfg.Profile
+            if (Get-Command New-WinForgeHomeProfiles -ErrorAction SilentlyContinue) { New-WinForgeHomeProfiles }
+        }
+        if ($sync.GpuCardsModel -and ($cfg.PSObject.Properties["GpuPrimaryTool"] -or $cfg.PSObject.Properties["GpuDdu"])) {
+            foreach ($gc in $sync.GpuCardsModel) {
+                if ($cfg.PSObject.Properties["GpuPrimaryTool"]) { $gc.QueuePrimaryTool = [bool]$cfg.GpuPrimaryTool }
+                if ($cfg.PSObject.Properties["GpuDdu"]) { $gc.QueueDdu = [bool]$cfg.GpuDdu }
+            }
+            if ($hasUi -and $sync.Controls["LstGpus"]) { $sync.Controls["LstGpus"].Items.Refresh() }
         }
         if ($cfg.Locale -and $sync.configs.locales.PSObject.Properties.Name -contains $cfg.Locale) {
             $locRes = Set-WinForgeLocale -LocaleCode $cfg.Locale

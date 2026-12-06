@@ -373,7 +373,7 @@ function Install-WinForgeApps {
 }
 
 function Invoke-WinForgeUpgradeAll {
-    if (-not (Test-WinForgeWinget)) {
+    if (-not (Resolve-WinForgeAutoWinget)) {
         Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Winget is not available."
         return $false
     }
@@ -384,15 +384,259 @@ function Invoke-WinForgeUpgradeAll {
 }
 
 # === Module: Automation.ps1 ===
-# WinForge Automation Hub - Centralized Startup Scanners, Self-Healing & Post-Action Pipelines
+# WinForge Automation Hub - Centralized Startup Scanners, Preferences, Self-Healing & DNS Benchmark
+
+function Get-WinForgeUserSettingsPath {
+    <# Returns the persistent per-user preferences file path under LocalAppData. #>
+    return (Join-Path $env:LOCALAPPDATA "WinForge\settings.json")
+}
+
+function Get-WinForgeAutoPreferences {
+    <# Loads automatically persisted user preferences such as preferred display locale. #>
+    try {
+        $p = Get-WinForgeUserSettingsPath
+        if (Test-Path -LiteralPath $p) {
+            return ([System.IO.File]::ReadAllText($p, [System.Text.Encoding]::UTF8) | ConvertFrom-Json)
+        }
+    } catch { }
+    return $null
+}
+
+function Save-WinForgeAutoPreferences {
+    <# Automatically persists user preferences across sessions. #>
+    param([string]$PreferredLocale = "")
+    try {
+        $p = Get-WinForgeUserSettingsPath
+        $dir = Split-Path -Parent $p
+        if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+        $existing = Get-WinForgeAutoPreferences
+        $locOut = if (-not [string]::IsNullOrWhiteSpace($PreferredLocale)) {
+            $PreferredLocale
+        } elseif ($existing -and $existing.PreferredLocale) {
+            [string]$existing.PreferredLocale
+        } elseif ($sync -and $sync.CurrentLocale) {
+            [string]$sync.CurrentLocale
+        } else {
+            ""
+        }
+        $payload = [ordered]@{ PreferredLocale = $locOut }
+        [System.IO.File]::WriteAllText($p, ($payload | ConvertTo-Json), [System.Text.UTF8Encoding]::new($false))
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+function Get-WinForgeDnsRootProviders {
+    <# Returns the 5 distinct root DNS resolver providers and their family mappings from dns.json. #>
+    $preferredKeys = @("Cloudflare", "Google", "Quad9", "Open_DNS", "AdGuard_Ads_Trackers")
+    $roots = @()
+    if (-not ($sync -and $sync.configs -and $sync.configs.dns)) { return $roots }
+
+    $dnsProps = $sync.configs.dns.PSObject.Properties
+    foreach ($rk in $preferredKeys) {
+        $prop = $dnsProps[$rk]
+        if ($prop -and $prop.Value -and $prop.Value.Primary) {
+            $prefix = ($rk -split '_')[0]
+            $family = @($dnsProps.Name | Where-Object { $_ -eq $rk -or $_ -like "$prefix*" })
+            $roots += [PSCustomObject]@{
+                Key    = $rk
+                Ip     = [string]$prop.Value.Primary
+                Family = $family
+            }
+        }
+    }
+    return $roots
+}
+
+function Invoke-WinForgeDnsBenchmarkRound {
+    <# Probes all 5 root DNS providers concurrently via UDP/53 (with TCP/443 fallback) and returns latency map. #>
+    param(
+        [object[]]$Providers = @(),
+        [int]$TimeoutMs = 900
+    )
+
+    if (-not $Providers -or $Providers.Count -eq 0) { $Providers = @(Get-WinForgeDnsRootProviders) }
+    $scores = @{}
+    if (-not $Providers -or $Providers.Count -eq 0) { return $scores }
+
+    [byte[]]$query = 0xAB,0xCD,0x01,0x00,0x00,0x01,0x00,0x00,0x00,0x00,0x00,0x00,
+                     0x07,0x65,0x78,0x61,0x6D,0x70,0x6C,0x65,0x03,0x63,0x6F,0x6D,0x00,
+                     0x00,0x01,0x00,0x01
+
+    $pending = @()
+    foreach ($p in $Providers) {
+        try {
+            $u = New-Object System.Net.Sockets.UdpClient
+            $u.Client.ReceiveTimeout = $TimeoutMs
+            $u.Client.SendTimeout = $TimeoutMs
+            $ep = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Parse($p.Ip), 53)
+            $sw = [System.Diagnostics.Stopwatch]::StartNew()
+            $null = $u.Send($query, $query.Length, $ep)
+            $ar = $u.BeginReceive($null, $null)
+            $pending += @{ Key = $p.Key; Ip = $p.Ip; Client = $u; Async = $ar; Watch = $sw }
+        } catch {
+            if ($u) { $u.Close() }
+            $scores[$p.Key] = -1
+        }
+    }
+
+    $deadline = [DateTime]::UtcNow.AddMilliseconds($TimeoutMs)
+    foreach ($c in $pending) {
+        $ms = -1
+        $rem = [int][Math]::Max(1, ($deadline - [DateTime]::UtcNow).TotalMilliseconds)
+        try {
+            if ($c.Async.AsyncWaitHandle.WaitOne($rem)) {
+                $epOut = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, 0)
+                $resp = $c.Client.EndReceive($c.Async, [ref]$epOut)
+                $c.Watch.Stop()
+                if ($resp -and $resp.Length -ge 12) {
+                    $ms = [math]::Round($c.Watch.Elapsed.TotalMilliseconds, 1)
+                }
+            }
+        } catch { }
+        finally {
+            try { $c.Client.Close() } catch { }
+        }
+        if ($ms -lt 0) {
+            # TCP/443 fallback when upstream UDP/53 is blocked by firewall
+            $tcp = $null
+            try {
+                $tcp = New-Object System.Net.Sockets.TcpClient
+                $sw2 = [System.Diagnostics.Stopwatch]::StartNew()
+                $ar2 = $tcp.BeginConnect($c.Ip, 443, $null, $null)
+                if ($ar2.AsyncWaitHandle.WaitOne(700)) {
+                    $tcp.EndConnect($ar2)
+                    $sw2.Stop()
+                    $ms = [math]::Round($sw2.Elapsed.TotalMilliseconds, 1)
+                }
+            } catch { }
+            finally { if ($tcp) { $tcp.Close() } }
+        }
+        $scores[$c.Key] = $ms
+    }
+
+    return $scores
+}
+
+function Start-WinForgeAutoDnsBenchmark {
+    <# Continuously measures all 5 DNS resolvers over 2 minutes in the background and recommends the fastest one. #>
+    param(
+        [int]$DurationSeconds = 120,
+        [int]$IntervalSeconds = 10
+    )
+
+    $roots = @(Get-WinForgeDnsRootProviders)
+    if ($roots.Count -eq 0) { return $null }
+
+    $totalRounds = [Math]::Max(1, [int][Math]::Floor($DurationSeconds / [Math]::Max(1, $IntervalSeconds)))
+    $sync.CancelDnsBenchmark = $false
+    $sync.DnsBenchmark = [Hashtable]::Synchronized(@{
+        Running         = $true
+        Completed       = $false
+        RoundsCompleted = 0
+        TotalRounds     = $totalRounds
+        WinnerKey       = ""
+        WinnerAvgMs     = 0.0
+        AvgByKey        = @{}
+        FamilyMap       = @{}
+    })
+    foreach ($r in $roots) {
+        foreach ($fk in $r.Family) { $sync.DnsBenchmark.FamilyMap[$fk] = $r.Key }
+    }
+
+    $rs = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace()
+    $rs.ApartmentState = "MTA"
+    $rs.ThreadOptions = "ReuseThread"
+    $rs.Open()
+    $rs.SessionStateProxy.SetVariable("sync", $sync)
+
+    $ps = [System.Management.Automation.PowerShell]::Create()
+    $ps.Runspace = $rs
+    $probeDef = "function Invoke-WinForgeDnsBenchmarkRound { ${function:Invoke-WinForgeDnsBenchmarkRound} }"
+
+    $null = $ps.AddScript({
+        param($ProbeDef, $RootList, $Rounds, $WaitSec)
+        . ([scriptblock]::Create($ProbeDef))
+        $sums = @{}
+        $cnts = @{}
+        foreach ($r in $RootList) { $sums[$r.Key] = 0.0; $cnts[$r.Key] = 0 }
+
+        for ($round = 1; $round -le $Rounds; $round++) {
+            if ($sync.CancelDnsBenchmark) { break }
+            $res = Invoke-WinForgeDnsBenchmarkRound -Providers $RootList -TimeoutMs 900
+            $avgMap = @{}
+            $bestKey = ""
+            $bestMs = [double]::MaxValue
+
+            foreach ($r in $RootList) {
+                $val = [double]$res[$r.Key]
+                if ($val -gt 0) {
+                    $sums[$r.Key] += $val
+                    $cnts[$r.Key]++
+                }
+                if ($cnts[$r.Key] -gt 0) {
+                    $avg = [math]::Round(($sums[$r.Key] / $cnts[$r.Key]), 1)
+                    $avgMap[$r.Key] = $avg
+                    if ($avg -lt $bestMs) {
+                        $bestMs = $avg
+                        $bestKey = $r.Key
+                    }
+                }
+            }
+
+            $sync.DnsBenchmark.RoundsCompleted = $round
+            $sync.DnsBenchmark.AvgByKey = $avgMap
+            if ($bestKey) {
+                $sync.DnsBenchmark.WinnerKey = $bestKey
+                $sync.DnsBenchmark.WinnerAvgMs = $bestMs
+            }
+
+            if ($sync.Form -and (-not $sync.CancelDnsBenchmark)) {
+                try {
+                    $null = $sync.Form.Dispatcher.BeginInvoke([Action]{
+                        if (Get-Command Update-WinForgeDnsBenchmarkUi -ErrorAction SilentlyContinue) {
+                            Update-WinForgeDnsBenchmarkUi
+                        }
+                    })
+                } catch { }
+            }
+
+            if ($round -lt $Rounds -and (-not $sync.CancelDnsBenchmark)) {
+                $ticks = [int]($WaitSec * 4)
+                for ($t = 0; $t -lt $ticks; $t++) {
+                    if ($sync.CancelDnsBenchmark) { break }
+                    Start-Sleep -Milliseconds 250
+                }
+            }
+        }
+
+        $sync.DnsBenchmark.Running = $false
+        $sync.DnsBenchmark.Completed = $true
+        if ($sync.Form -and (-not $sync.CancelDnsBenchmark)) {
+            try {
+                $null = $sync.Form.Dispatcher.BeginInvoke([Action]{
+                    if (Get-Command Update-WinForgeDnsBenchmarkUi -ErrorAction SilentlyContinue) {
+                        Update-WinForgeDnsBenchmarkUi
+                    }
+                })
+            } catch { }
+        }
+    }).AddArgument($probeDef).AddArgument($roots).AddArgument($totalRounds).AddArgument($IntervalSeconds)
+
+    $handle = $ps.BeginInvoke()
+    $sync.DnsBenchmarkTask = @{ PowerShell = $ps; Handle = $handle; Runspace = $rs }
+    return $sync.DnsBenchmarkTask
+}
 
 function Start-WinForgeAutoStartup {
-    <# Launches all automatic startup telemetry, GPU diagnostics, and catalog scanners once the UI renders. #>
+    <# Launches all automatic startup telemetry, GPU diagnostics, catalog scanners, and 2-minute DNS benchmark. #>
     Update-WinForgeTelemetry -Async
     Update-WinForgeGpuCards
     Start-WinForgeAutoTweaksScan -SmartSelect
     Start-WinForgeAutoDebloatScan -SmartSelect
     Start-WinForgeAutoAppsScan -SmartSelect
+    $null = Start-WinForgeAutoDnsBenchmark -DurationSeconds 120 -IntervalSeconds 10
 }
 
 function Resolve-WinForgeAutoWinget {
@@ -884,6 +1128,12 @@ function Set-WinForgeProgress {
 
 function Close-WinForgeRunspacePool {
     try {
+        $sync.CancelDnsBenchmark = $true
+        if ($sync.DnsBenchmarkTask) {
+            try { $sync.DnsBenchmarkTask.PowerShell.Stop(); $sync.DnsBenchmarkTask.PowerShell.Dispose() } catch { }
+            try { $sync.DnsBenchmarkTask.Runspace.Close(); $sync.DnsBenchmarkTask.Runspace.Dispose() } catch { }
+            $sync.DnsBenchmarkTask = $null
+        }
         if ($sync.JobTimer) { $sync.JobTimer.Stop() }
         if ($sync.ActiveJobs) {
             foreach ($j in @($sync.ActiveJobs)) {
@@ -1066,14 +1316,23 @@ function Export-WinForgeConfig {
         } else {
             "__KEEP__"
         }
+        $gpuToolOut = $false
+        $gpuDduOut = $false
+        if ($sync.GpuCardsModel) {
+            $gpuToolOut = @($sync.GpuCardsModel | Where-Object { $_.QueuePrimaryTool }).Count -gt 0
+            $gpuDduOut = @($sync.GpuCardsModel | Where-Object { $_.QueueDdu }).Count -gt 0
+        }
         $payload = [ordered]@{
-            ExportedAt = (Get-Date).ToString("o")
-            Locale     = $sync.CurrentLocale
-            Apps       = $appsOut
-            Tweaks     = $tweaksOut
-            Debloat    = $debloatOut
-            OneDrive   = $oneDriveOut
-            Dns        = $dnsOut
+            ExportedAt     = (Get-Date).ToString("o")
+            Locale         = $sync.CurrentLocale
+            Profile        = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
+            Apps           = $appsOut
+            Tweaks         = $tweaksOut
+            Debloat        = $debloatOut
+            OneDrive       = $oneDriveOut
+            Dns            = $dnsOut
+            GpuPrimaryTool = $gpuToolOut
+            GpuDdu         = $gpuDduOut
         }
         $json = $payload | ConvertTo-Json -Depth 6
         [System.IO.File]::WriteAllText($FilePath, $json, [System.Text.UTF8Encoding]::new($false))
@@ -1140,6 +1399,17 @@ function Import-WinForgeConfig {
                 foreach ($d in $sync.DebloatItems) { $d.IsSelected = $debSet.Contains($d.PackageId) }
                 Update-WinForgeDebloatView
             }
+        }
+        if ($cfg.PSObject.Properties["Profile"] -and $cfg.Profile -in @("EssentialFresh", "DeveloperWorkstation")) {
+            $sync.SelectedHomeProfile = [string]$cfg.Profile
+            if (Get-Command New-WinForgeHomeProfiles -ErrorAction SilentlyContinue) { New-WinForgeHomeProfiles }
+        }
+        if ($sync.GpuCardsModel -and ($cfg.PSObject.Properties["GpuPrimaryTool"] -or $cfg.PSObject.Properties["GpuDdu"])) {
+            foreach ($gc in $sync.GpuCardsModel) {
+                if ($cfg.PSObject.Properties["GpuPrimaryTool"]) { $gc.QueuePrimaryTool = [bool]$cfg.GpuPrimaryTool }
+                if ($cfg.PSObject.Properties["GpuDdu"]) { $gc.QueueDdu = [bool]$cfg.GpuDdu }
+            }
+            if ($hasUi -and $sync.Controls["LstGpus"]) { $sync.Controls["LstGpus"].Items.Refresh() }
         }
         if ($cfg.Locale -and $sync.configs.locales.PSObject.Properties.Name -contains $cfg.Locale) {
             $locRes = Set-WinForgeLocale -LocaleCode $cfg.Locale
@@ -2270,6 +2540,12 @@ function Update-WinForgeAppsView {
         ([string]::IsNullOrWhiteSpace($q) -or $_.Name -like "*$q*" -or $_.WingetId -like "*$q*" -or $_.Description -like "*$q*")
     })
     $sync.Controls["LstApps"].ItemsSource = $filtered
+    if ($sync.Controls["BtnAppSearchClear"]) {
+        $sync.Controls["BtnAppSearchClear"].Visibility = if ([string]::IsNullOrEmpty($q)) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+    }
+    if ($sync.Controls["EmptyAppsPanel"]) {
+        $sync.Controls["EmptyAppsPanel"].Visibility = if ($filtered.Count -eq 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
     Update-WinForgeAppSelectionCount
 }
 
@@ -2278,6 +2554,21 @@ function Register-WinForgeAppsEvents {
     $sync.Controls["CmbAppCategory"].ItemsSource = $sync.AppCatItems
     $sync.Controls["CmbAppCategory"].SelectedIndex = 0
     $sync.Controls["TxtAppSearch"].Add_TextChanged({ Update-WinForgeAppsView })
+    if ($sync.Controls["BtnAppSearchClear"]) {
+        $sync.Controls["BtnAppSearchClear"].Add_Click({
+            $sync.Controls["TxtAppSearch"].Text = ""
+            Update-WinForgeAppsView
+        })
+    }
+    if ($sync.Controls["BtnAppsResetFilters"]) {
+        $sync.Controls["BtnAppsResetFilters"].Add_Click({
+            $sync.Controls["TxtAppSearch"].Text = ""
+            $sync.Controls["CmbAppCategory"].SelectedIndex = 0
+            if ($sync.Controls["ChkAppsHideInstalled"]) { $sync.Controls["ChkAppsHideInstalled"].IsChecked = $false }
+            if ($sync.Controls["ChkAppsSelectedOnly"]) { $sync.Controls["ChkAppsSelectedOnly"].IsChecked = $false }
+            Update-WinForgeAppsView
+        })
+    }
     $sync.Controls["CmbAppCategory"].Add_SelectionChanged({ Update-WinForgeAppsView })
 
     foreach ($chkName in @("ChkAppsHideInstalled", "ChkAppsSelectedOnly")) {
@@ -2321,6 +2612,10 @@ function Register-WinForgeAppsEvents {
     })
     $sync.Controls["BtnAppsScanInstalled"].Add_Click({ Start-WinForgeAutoAppsScan })
     $sync.Controls["BtnAppsUpgradeAll"].Add_Click({
+        $upMsg = Get-WinForgeText -Key "MsgConfirmUpgradeAll"
+        if ($sync.Form -and ([System.Windows.MessageBox]::Show($sync.Form, $upMsg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes)) {
+            return
+        }
         $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
             Invoke-WinForgeUpgradeAll
         } -OnComplete { Start-WinForgeAutoAppsScan }
@@ -2571,7 +2866,12 @@ function Show-WinForgeUI {
 
     $locales = Get-WinForgeAvailableLocales
     $sync.Controls["CmbLocale"].ItemsSource = $locales
-    $detected = Resolve-WinForgeLocale -RequestedLocale $sync.RequestedLocale
+    $effectiveReqLocale = $sync.RequestedLocale
+    if ([string]::IsNullOrWhiteSpace($effectiveReqLocale)) {
+        $savedPrefs = Get-WinForgeAutoPreferences
+        if ($savedPrefs -and $savedPrefs.PreferredLocale) { $effectiveReqLocale = [string]$savedPrefs.PreferredLocale }
+    }
+    $detected = Resolve-WinForgeLocale -RequestedLocale $effectiveReqLocale
     $sync.CurrentLocale = $detected
     $sync.Controls["CmbLocale"].SelectedValue = $detected
 
@@ -2579,6 +2879,7 @@ function Show-WinForgeUI {
         $sel = [string]$sync.Controls["CmbLocale"].SelectedValue
         if ($sel) {
             $null = Set-WinForgeLocale -LocaleCode $sel
+            $null = Save-WinForgeAutoPreferences -PreferredLocale $sel
             $sync.StatusText.Text = Get-WinForgeText -Key "StatusReady"
         }
     })
@@ -2710,6 +3011,14 @@ function Show-WinForgeUI {
             }
         })
     }
+    if ($sync.Controls["BtnRebootNow"]) {
+        $sync.Controls["BtnRebootNow"].Add_Click({
+            $msg = Get-WinForgeText -Key "MsgConfirmReboot"
+            if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -eq [System.Windows.MessageBoxResult]::Yes) {
+                Restart-Computer -Force
+            }
+        })
+    }
     if ($sync.Controls["BtnReviewLoadCfg"]) {
         $sync.Controls["BtnReviewLoadCfg"].Add_Click({
             $dlg = New-Object System.Windows.Forms.OpenFileDialog
@@ -2747,6 +3056,20 @@ function Show-WinForgeUI {
     )
 
     $sync.Controls["TxtDebloatSearch"].Add_TextChanged({ Update-WinForgeDebloatView })
+    if ($sync.Controls["BtnDebloatSearchClear"]) {
+        $sync.Controls["BtnDebloatSearchClear"].Add_Click({
+            $sync.Controls["TxtDebloatSearch"].Text = ""
+            Update-WinForgeDebloatView
+        })
+    }
+    if ($sync.Controls["BtnDebloatResetFilters"]) {
+        $sync.Controls["BtnDebloatResetFilters"].Add_Click({
+            $sync.Controls["TxtDebloatSearch"].Text = ""
+            if ($sync.Controls["ChkDebloatInstalledOnly"]) { $sync.Controls["ChkDebloatInstalledOnly"].IsChecked = $false }
+            if ($sync.Controls["ChkDebloatSelectedOnly"]) { $sync.Controls["ChkDebloatSelectedOnly"].IsChecked = $false }
+            Update-WinForgeDebloatView
+        })
+    }
     if ($sync.Controls["ChkDebloatInstalledOnly"]) {
         $sync.Controls["ChkDebloatInstalledOnly"].Add_Click({ Update-WinForgeDebloatView })
     }
@@ -2788,6 +3111,20 @@ function Show-WinForgeUI {
     $sync.Controls["BtnDebloatScan"].Add_Click({ Start-WinForgeAutoDebloatScan })
 
     $sync.Controls["TxtTweakSearch"].Add_TextChanged({ Update-WinForgeTweaksView })
+    if ($sync.Controls["BtnTweakSearchClear"]) {
+        $sync.Controls["BtnTweakSearchClear"].Add_Click({
+            $sync.Controls["TxtTweakSearch"].Text = ""
+            Update-WinForgeTweaksView
+        })
+    }
+    if ($sync.Controls["BtnTweaksResetFilters"]) {
+        $sync.Controls["BtnTweaksResetFilters"].Add_Click({
+            $sync.Controls["TxtTweakSearch"].Text = ""
+            $sync.Controls["CmbTweakCategory"].SelectedIndex = 0
+            if ($sync.Controls["ChkTweaksSelectedOnly"]) { $sync.Controls["ChkTweaksSelectedOnly"].IsChecked = $false }
+            Update-WinForgeTweaksView
+        })
+    }
     $sync.Controls["CmbTweakCategory"].Add_SelectionChanged({ Update-WinForgeTweaksView })
     if ($sync.Controls["ChkTweaksSelectedOnly"]) {
         $sync.Controls["ChkTweaksSelectedOnly"].Add_Click({ Update-WinForgeTweaksView })
@@ -2827,9 +3164,20 @@ function Show-WinForgeUI {
     $sync.Controls["BtnTweaksScan"].Add_Click({ Start-WinForgeAutoTweaksScan })
     $sync.Controls["BtnTweaksRevert"].Add_Click({
         $selected = @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Raw })
+        if ($selected.Count -eq 0) { return }
+        $revMsg = Get-WinForgeText -Key "MsgConfirmRevertTweaks" -FormatArgs @($selected.Count)
+        if ([System.Windows.MessageBox]::Show($window, $revMsg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) {
+            return
+        }
         $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ List = $selected } -ScriptBlock {
             param($List)
-            foreach ($tw in $List) { $null = Invoke-WinForgeTweak -Tweak $tw -Action "Revert" }
+            $tot = $List.Count
+            $cur = 0
+            foreach ($tw in $List) {
+                $cur++
+                Set-WinForgeProgress -Current $cur -Total $tot -Message $tw.Title
+                $null = Invoke-WinForgeTweak -Tweak $tw -Action "Revert"
+            }
             Invoke-WinForgeAutoShellRefresh -Tweaks $List
         } -OnComplete { Start-WinForgeAutoTweaksScan }
     })
@@ -2843,6 +3191,18 @@ function Show-WinForgeUI {
     $sync.Controls["CmbDnsProvider"].ItemsSource = $dnsModels
     $sync.Controls["CmbDnsProvider"].SelectedIndex = 0
 
+    if ($sync.Controls["BtnDnsRecommended"]) {
+        $sync.Controls["BtnDnsRecommended"].Add_Click({
+            if ($sync.DnsBenchmark -and $sync.DnsBenchmark.WinnerKey -and $sync.DnsItems) {
+                for ($di = 0; $di -lt $sync.DnsItems.Count; $di++) {
+                    if ($sync.DnsItems[$di].RawKey -eq $sync.DnsBenchmark.WinnerKey) {
+                        $sync.Controls["CmbDnsProvider"].SelectedIndex = $di
+                        break
+                    }
+                }
+            }
+        })
+    }
     $sync.Controls["BtnResetDns"].Add_Click({
         $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock { Invoke-WinForgePhysicalAdaptersDns -Reset }
     })
@@ -3060,6 +3420,12 @@ function Update-WinForgeDebloatView {
         ([string]::IsNullOrWhiteSpace($q) -or $_.Name -like "*$q*" -or $_.PackageId -like "*$q*" -or $_.Category -like "*$q*" -or $_.CategoryDisplay -like "*$q*" -or $_.DescriptionDisplay -like "*$q*")
     })
     $sync.Controls["LstDebloat"].ItemsSource = $filtered
+    if ($sync.Controls["BtnDebloatSearchClear"]) {
+        $sync.Controls["BtnDebloatSearchClear"].Visibility = if ([string]::IsNullOrEmpty($q)) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+    }
+    if ($sync.Controls["EmptyDebloatPanel"]) {
+        $sync.Controls["EmptyDebloatPanel"].Visibility = if ($filtered.Count -eq 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
     Update-WinForgeDebloatSelectionCount
 }
 
@@ -3076,6 +3442,12 @@ function Update-WinForgeTweaksView {
         ([string]::IsNullOrWhiteSpace($q) -or $_.Title -like "*$q*" -or $_.Description -like "*$q*")
     })
     $sync.Controls["LstTweaks"].ItemsSource = $filtered
+    if ($sync.Controls["BtnTweakSearchClear"]) {
+        $sync.Controls["BtnTweakSearchClear"].Visibility = if ([string]::IsNullOrEmpty($q)) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+    }
+    if ($sync.Controls["EmptyTweaksPanel"]) {
+        $sync.Controls["EmptyTweaksPanel"].Visibility = if ($filtered.Count -eq 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
     Update-WinForgeTweakSelectionCount
 }
 
@@ -3298,10 +3670,10 @@ function New-WinForgeHomeProfiles {
         if ($isSel) { $selectedModel = $cardModel }
     }
 
-    if ($sync.Controls["HomeProfileItems"]) {
+    if ($sync.Controls -and $sync.Controls["HomeProfileItems"]) {
         $sync.Controls["HomeProfileItems"].ItemsSource = $models
     }
-    if ($selectedModel -and $sync.Controls["TxtHomeSelectedMeta"]) {
+    if ($selectedModel -and $sync.Controls -and $sync.Controls["TxtHomeSelectedMeta"]) {
         $sync.Controls["TxtHomeSelectedMeta"].Text = "$($selectedModel.Name)  -  $($selectedModel.Summary)"
         if ($sync.Controls["DotHomeSelected"]) {
             $sync.Controls["DotHomeSelected"].Fill = ([System.Windows.Media.BrushConverter]::new()).ConvertFromString($selectedModel.AccentColor)
@@ -3430,6 +3802,7 @@ function Update-WinForgeLocalizedDynamicContent {
         }
         $sync.Controls["CmbDnsProvider"].Items.Refresh()
         $sync.Controls["CmbDnsProvider"].SelectedIndex = $selIdx
+        Update-WinForgeDnsBenchmarkUi
     }
 
     Update-WinForgeCategoryComboDisplay -ComboName "CmbAppCategory" -CatItems $sync.AppCatItems
@@ -3609,6 +3982,49 @@ function Set-WinForgeApplyButtonsEnabled {
     }
 }
 
+function Update-WinForgeDnsBenchmarkUi {
+    <# Refreshes live DNS latency measurements and recommended provider chip in Step 4. #>
+    if (-not $sync -or -not $sync.DnsBenchmark -or -not $sync.DnsItems) { return }
+    $bench = $sync.DnsBenchmark
+    $avgByKey = $bench.AvgByKey
+    $famMap = $bench.FamilyMap
+    $winner = [string]$bench.WinnerKey
+    $star = [char]0x2605
+    $dot = [char]0x00B7
+
+    foreach ($dItem in $sync.DnsItems) {
+        $rk = [string]$dItem.RawKey
+        if ($rk -eq "__KEEP__" -or $rk -eq "__DHCP__") { continue }
+        $rootKey = if ($famMap -and $famMap.ContainsKey($rk)) { $famMap[$rk] } else { $rk }
+        if ($avgByKey -and $avgByKey.ContainsKey($rootKey)) {
+            $ms = $avgByKey[$rootKey]
+            $badge = if ($rk -eq $winner) { " $star" } else { "" }
+            $dItem.Display = "$rk  $dot  $ms ms$badge"
+        } else {
+            $dItem.Display = $rk
+        }
+    }
+
+    if ($sync.Controls -and $sync.Controls["CmbDnsProvider"]) {
+        $idx = $sync.Controls["CmbDnsProvider"].SelectedIndex
+        $sync.Controls["CmbDnsProvider"].Items.Refresh()
+        if ($idx -ge 0) { $sync.Controls["CmbDnsProvider"].SelectedIndex = $idx }
+    }
+
+    if ($sync.Controls -and $sync.Controls["BtnDnsRecommended"] -and $sync.Controls["TxtDnsRecommendedLabel"]) {
+        if ($winner -and $bench.WinnerAvgMs -gt 0) {
+            $bestText = Get-WinForgeText -Key "DnsBestBadge" -FormatArgs @($winner, $bench.WinnerAvgMs)
+            if ($bench.Running -and (-not $bench.Completed)) {
+                $progText = Get-WinForgeText -Key "DnsTestingBadge" -FormatArgs @($bench.RoundsCompleted, $bench.TotalRounds)
+                $sync.Controls["TxtDnsRecommendedLabel"].Text = "$progText  $dot  $bestText"
+            } else {
+                $sync.Controls["TxtDnsRecommendedLabel"].Text = "$star $bestText"
+            }
+            $sync.Controls["BtnDnsRecommended"].Visibility = [System.Windows.Visibility]::Visible
+        }
+    }
+}
+
 function Confirm-WinForgeHomeQuickApply {
     <# Prompts with exact profile counts before overwriting current wizard selections. #>
     param([Parameter(Mandatory = $true)][string]$ProfileKey)
@@ -3620,6 +4036,14 @@ function Confirm-WinForgeHomeQuickApply {
         $newApps = @($sync.AppItems | Where-Object { ($preset.Apps -contains $_.Id) -and ($_.StatusKey -ne "StatusInstalled") }).Count
     } else {
         $newApps = $preset.Apps.Count
+    }
+    $selAppObjs = if ($sync.AppItems) { @($sync.AppItems | Where-Object { ($preset.Apps -contains $_.Id) -and ($_.StatusKey -ne "StatusInstalled") }) } else { @() }
+    $gpuRtCnt = @(Get-WinForgeQueuedRuntimeItems -SelectedApps $selAppObjs).Count
+    if ($sync.GpuCardsModel) {
+        foreach ($gc in $sync.GpuCardsModel) {
+            if ($gc.QueuePrimaryTool -and $gc.PrimaryToolId) { $gpuRtCnt++ }
+            if ($gc.QueueDdu) { $gpuRtCnt++ }
+        }
     }
     $cleanCnt = if ($sync.DebloatItems) {
         @($sync.DebloatItems | Where-Object {
@@ -3635,9 +4059,9 @@ function Confirm-WinForgeHomeQuickApply {
         }).Count
     } else { $preset.Tweaks.Count }
 
-    if (($newApps + $cleanCnt + $twCnt) -le 0) { return $false }
+    if (($newApps + $gpuRtCnt + $cleanCnt + $twCnt) -le 0) { return $false }
     if (-not $sync.Form) { return $true }
-    $msg = Get-WinForgeText -Key "MsgConfirmApply" -FormatArgs @($newApps, 0, $cleanCnt, $twCnt)
+    $msg = Get-WinForgeText -Key "MsgConfirmApply" -FormatArgs @($newApps, $gpuRtCnt, $cleanCnt, $twCnt)
     return ([System.Windows.MessageBox]::Show($sync.Form, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -eq [System.Windows.MessageBoxResult]::Yes)
 }
 
@@ -3818,6 +4242,9 @@ function Invoke-WinForgeQueuedSetup {
             if ($res.OfflineSkipped) { $body += "  |  " + (Get-WinForgeText -Key "ReviewOfflineNote") }
             if ($res.NeedReboot) { $body += "  |  " + (Get-WinForgeText -Key "ReviewRebootNote") }
             $sync.Controls["TxtReviewResultDetail"].Text = $body
+            if ($sync.Controls["BtnRebootNow"]) {
+                $sync.Controls["BtnRebootNow"].Visibility = if ($res.NeedReboot) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+            }
             $sync.Controls["BorderReviewResult"].Visibility = [System.Windows.Visibility]::Visible
 
             if ($totalFail -gt 0) {
@@ -6116,7 +6543,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Open Log File",
     "Cat_DeveloperTools": "Developer Tools",
     "Cat_MicrosoftEcosystem": "Microsoft Ecosystem",
-    "BtnCopySummary": "Copy Summary"
+    "BtnCopySummary": "Copy Summary",
+    "BtnResetFilters": "Reset Filters",
+    "LblNoSearchResults": "No matching items found.",
+    "BtnRebootNow": "Restart Now",
+    "MsgConfirmReboot": "Restart Windows now to finish applying changes?",
+    "MsgConfirmUpgradeAll": "Upgrade all installed applications via Winget?",
+    "MsgConfirmRevertTweaks": "Revert {0} selected system tweak(s) back to Windows defaults?",
+    "DnsTestingBadge": "Testing DNS ({0}/{1})...",
+    "DnsBestBadge": "Recommended: {0} ({1} ms)"
   },
   "tr-TR": {
     "_meta": {
@@ -6276,7 +6711,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Log Dosyasını Aç",
     "Cat_DeveloperTools": "Geliştirici Araçları",
     "Cat_MicrosoftEcosystem": "Microsoft Ekosistemi",
-    "BtnCopySummary": "Özeti Kopyala"
+    "BtnCopySummary": "Özeti Kopyala",
+    "BtnResetFilters": "Filtreleri Sıfırla",
+    "LblNoSearchResults": "Eşleşen öğe bulunamadı.",
+    "BtnRebootNow": "Şimdi Yeniden Başlat",
+    "MsgConfirmReboot": "Değişikliklerin tamamlanması için Windows şimdi yeniden başlatılsın mı?",
+    "MsgConfirmUpgradeAll": "Kurulu tüm uygulamalar Winget ile güncellensin mi?",
+    "MsgConfirmRevertTweaks": "Seçili {0} sistem ayarı Windows varsayılanlarına döndürülsün mü?",
+    "DnsTestingBadge": "DNS Ölçülüyor ({0}/{1})...",
+    "DnsBestBadge": "Önerilen: {0} ({1} ms)"
   },
   "de-DE": {
     "_meta": {
@@ -6436,7 +6879,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Logdatei öffnen",
     "Cat_DeveloperTools": "Entwicklertools",
     "Cat_MicrosoftEcosystem": "Microsoft-Ökosystem",
-    "BtnCopySummary": "Übersicht kopieren"
+    "BtnCopySummary": "Übersicht kopieren",
+    "BtnResetFilters": "Filter zurücksetzen",
+    "LblNoSearchResults": "Keine passenden Einträge gefunden.",
+    "BtnRebootNow": "Jetzt neu starten",
+    "MsgConfirmReboot": "Windows jetzt neu starten, um die Änderungen abzuschließen?",
+    "MsgConfirmUpgradeAll": "Alle installierten Apps über Winget aktualisieren?",
+    "MsgConfirmRevertTweaks": "{0} ausgewählte Systemeinstellung(en) auf Standard zurücksetzen?",
+    "DnsTestingBadge": "DNS-Test ({0}/{1})...",
+    "DnsBestBadge": "Empfohlen: {0} ({1} ms)"
   },
   "fr-FR": {
     "_meta": {
@@ -6596,7 +7047,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Ouvrir le journal",
     "Cat_DeveloperTools": "Outils de développement",
     "Cat_MicrosoftEcosystem": "Écosystème Microsoft",
-    "BtnCopySummary": "Copier le résumé"
+    "BtnCopySummary": "Copier le résumé",
+    "BtnResetFilters": "Réinitialiser les filtres",
+    "LblNoSearchResults": "Aucun élément correspondant trouvé.",
+    "BtnRebootNow": "Redémarrer",
+    "MsgConfirmReboot": "Redémarrer Windows maintenant pour finaliser les modifications ?",
+    "MsgConfirmUpgradeAll": "Mettre à jour toutes les applications via Winget ?",
+    "MsgConfirmRevertTweaks": "Rétablir {0} paramètre(s) système par défaut ?",
+    "DnsTestingBadge": "Test DNS ({0}/{1})...",
+    "DnsBestBadge": "Recommandé : {0} ({1} ms)"
   },
   "es-ES": {
     "_meta": {
@@ -6756,7 +7215,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Abrir registro",
     "Cat_DeveloperTools": "Herramientas dev",
     "Cat_MicrosoftEcosystem": "Ecosistema Microsoft",
-    "BtnCopySummary": "Copiar resumen"
+    "BtnCopySummary": "Copiar resumen",
+    "BtnResetFilters": "Restablecer filtros",
+    "LblNoSearchResults": "No se encontraron elementos.",
+    "BtnRebootNow": "Reiniciar ahora",
+    "MsgConfirmReboot": "¿Reiniciar Windows ahora para completar los cambios?",
+    "MsgConfirmUpgradeAll": "¿Actualizar todas las aplicaciones instaladas con Winget?",
+    "MsgConfirmRevertTweaks": "¿Revertir {0} ajuste(s) del sistema a los valores predeterminados?",
+    "DnsTestingBadge": "Probando DNS ({0}/{1})...",
+    "DnsBestBadge": "Recomendado: {0} ({1} ms)"
   },
   "it-IT": {
     "_meta": {
@@ -6916,7 +7383,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Apri file log",
     "Cat_DeveloperTools": "Strumenti sviluppo",
     "Cat_MicrosoftEcosystem": "Ecosistema Microsoft",
-    "BtnCopySummary": "Copia riepilogo"
+    "BtnCopySummary": "Copia riepilogo",
+    "BtnResetFilters": "Reimposta filtri",
+    "LblNoSearchResults": "Nessun elemento corrispondente trovato.",
+    "BtnRebootNow": "Riavvia ora",
+    "MsgConfirmReboot": "Riavviare Windows ora per completare le modifiche?",
+    "MsgConfirmUpgradeAll": "Aggiornare tutte le app installate tramite Winget?",
+    "MsgConfirmRevertTweaks": "Ripristinare {0} impostazione/i di sistema predefinite?",
+    "DnsTestingBadge": "Test DNS ({0}/{1})...",
+    "DnsBestBadge": "Consigliato: {0} ({1} ms)"
   },
   "pt-BR": {
     "_meta": {
@@ -7076,7 +7551,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Abrir arquivo de log",
     "Cat_DeveloperTools": "Ferramentas Dev",
     "Cat_MicrosoftEcosystem": "Ecossistema Microsoft",
-    "BtnCopySummary": "Copiar resumo"
+    "BtnCopySummary": "Copiar resumo",
+    "BtnResetFilters": "Redefinir filtros",
+    "LblNoSearchResults": "Nenhum item correspondente encontrado.",
+    "BtnRebootNow": "Reiniciar agora",
+    "MsgConfirmReboot": "Reiniciar o Windows agora para concluir as alterações?",
+    "MsgConfirmUpgradeAll": "Atualizar todos os aplicativos instalados via Winget?",
+    "MsgConfirmRevertTweaks": "Reverter {0} ajuste(s) do sistema para o padrão do Windows?",
+    "DnsTestingBadge": "Testando DNS ({0}/{1})...",
+    "DnsBestBadge": "Recomendado: {0} ({1} ms)"
   },
   "pt-PT": {
     "_meta": {
@@ -7236,7 +7719,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Abrir ficheiro de log",
     "Cat_DeveloperTools": "Ferramentas Dev",
     "Cat_MicrosoftEcosystem": "Ecossistema Microsoft",
-    "BtnCopySummary": "Copiar resumo"
+    "BtnCopySummary": "Copiar resumo",
+    "BtnResetFilters": "Repor filtros",
+    "LblNoSearchResults": "Nenhum item correspondente encontrado.",
+    "BtnRebootNow": "Reiniciar agora",
+    "MsgConfirmReboot": "Reiniciar o Windows agora para concluir as alterações?",
+    "MsgConfirmUpgradeAll": "Atualizar todas as aplicações via Winget?",
+    "MsgConfirmRevertTweaks": "Reverter {0} definição(ões) do sistema para o padrão?",
+    "DnsTestingBadge": "A testar DNS ({0}/{1})...",
+    "DnsBestBadge": "Recomendado: {0} ({1} ms)"
   },
   "ru-RU": {
     "_meta": {
@@ -7396,7 +7887,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Открыть лог",
     "Cat_DeveloperTools": "Для разработчиков",
     "Cat_MicrosoftEcosystem": "Экосистема Microsoft",
-    "BtnCopySummary": "Копировать сводку"
+    "BtnCopySummary": "Копировать сводку",
+    "BtnResetFilters": "Сбросить фильтры",
+    "LblNoSearchResults": "Подходящих элементов не найдено.",
+    "BtnRebootNow": "Перезагрузить",
+    "MsgConfirmReboot": "Перезагрузить Windows сейчас для завершения изменений?",
+    "MsgConfirmUpgradeAll": "Обновить все установленные программы через Winget?",
+    "MsgConfirmRevertTweaks": "Сбросить {0} выбранных настроек системы по умолчанию?",
+    "DnsTestingBadge": "Тест DNS ({0}/{1})...",
+    "DnsBestBadge": "Рекомендуем: {0} ({1} мс)"
   },
   "uk-UA": {
     "_meta": {
@@ -7556,7 +8055,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Відкрити лог",
     "Cat_DeveloperTools": "Для розробників",
     "Cat_MicrosoftEcosystem": "Екосистема Microsoft",
-    "BtnCopySummary": "Копіювати підсумок"
+    "BtnCopySummary": "Копіювати підсумок",
+    "BtnResetFilters": "Скинути фільтри",
+    "LblNoSearchResults": "Нічого не знайдено.",
+    "BtnRebootNow": "Перезавантажити",
+    "MsgConfirmReboot": "Перезавантажити Windows зараз для завершення змін?",
+    "MsgConfirmUpgradeAll": "Оновити всі встановлені програми через Winget?",
+    "MsgConfirmRevertTweaks": "Скинути {0} вибраних налаштувань до стандартних?",
+    "DnsTestingBadge": "Тест DNS ({0}/{1})...",
+    "DnsBestBadge": "Рекомендовано: {0} ({1} мс)"
   },
   "pl-PL": {
     "_meta": {
@@ -7716,7 +8223,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Otwórz plik logu",
     "Cat_DeveloperTools": "Narzędzia dev",
     "Cat_MicrosoftEcosystem": "Ekosystem Microsoft",
-    "BtnCopySummary": "Kopiuj podsumowanie"
+    "BtnCopySummary": "Kopiuj podsumowanie",
+    "BtnResetFilters": "Resetuj filtry",
+    "LblNoSearchResults": "Nie znaleziono pasujących pozycji.",
+    "BtnRebootNow": "Uruchom ponownie",
+    "MsgConfirmReboot": "Uruchomić ponownie Windows, aby zastosować zmiany?",
+    "MsgConfirmUpgradeAll": "Zaktualizować wszystkie zainstalowane aplikacje przez Winget?",
+    "MsgConfirmRevertTweaks": "Przywrócić {0} wybrane ustawienia systemowe do domyślnych?",
+    "DnsTestingBadge": "Test DNS ({0}/{1})...",
+    "DnsBestBadge": "Zalecane: {0} ({1} ms)"
   },
   "nl-NL": {
     "_meta": {
@@ -7876,7 +8391,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Logbestand openen",
     "Cat_DeveloperTools": "Ontwikkelaarstools",
     "Cat_MicrosoftEcosystem": "Microsoft-ecosysteem",
-    "BtnCopySummary": "Samenvatting kopiëren"
+    "BtnCopySummary": "Samenvatting kopiëren",
+    "BtnResetFilters": "Filters resetten",
+    "LblNoSearchResults": "Geen overeenkomende items gevonden.",
+    "BtnRebootNow": "Nu herstarten",
+    "MsgConfirmReboot": "Windows nu opnieuw opstarten om wijzigingen te voltooien?",
+    "MsgConfirmUpgradeAll": "Alle geïnstalleerde apps bijwerken via Winget?",
+    "MsgConfirmRevertTweaks": "{0} geselecteerde systeeminstelling(en) herstellen?",
+    "DnsTestingBadge": "DNS testen ({0}/{1})...",
+    "DnsBestBadge": "Aanbevolen: {0} ({1} ms)"
   },
   "ja-JP": {
     "_meta": {
@@ -8036,7 +8559,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "ログファイルを開く",
     "Cat_DeveloperTools": "開発ツール",
     "Cat_MicrosoftEcosystem": "Microsoft エコシステム",
-    "BtnCopySummary": "概要をコピー"
+    "BtnCopySummary": "概要をコピー",
+    "BtnResetFilters": "フィルターをリセット",
+    "LblNoSearchResults": "一致する項目が見つかりません。",
+    "BtnRebootNow": "今すぐ再起動",
+    "MsgConfirmReboot": "変更を完了するために今すぐWindowsを再起動しますか？",
+    "MsgConfirmUpgradeAll": "Wingetでインストール済みアプリをすべて更新しますか？",
+    "MsgConfirmRevertTweaks": "選択した {0} 個のシステム設定を既定に戻しますか？",
+    "DnsTestingBadge": "DNS計測中 ({0}/{1})...",
+    "DnsBestBadge": "推奨: {0} ({1} ms)"
   },
   "ko-KR": {
     "_meta": {
@@ -8196,7 +8727,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "로그 파일 열기",
     "Cat_DeveloperTools": "개발자 도구",
     "Cat_MicrosoftEcosystem": "Microsoft 생태계",
-    "BtnCopySummary": "요약 복사"
+    "BtnCopySummary": "요약 복사",
+    "BtnResetFilters": "필터 재설정",
+    "LblNoSearchResults": "일치하는 항목이 없습니다.",
+    "BtnRebootNow": "지금 다시 시작",
+    "MsgConfirmReboot": "변경 사항을 완료하려면 지금 Windows를 다시 시작하시겠습니까?",
+    "MsgConfirmUpgradeAll": "Winget으로 설치된 모든 앱을 업그레이드하시겠습니까?",
+    "MsgConfirmRevertTweaks": "선택한 {0}개의 시스템 설정을 기본값으로 되돌리시겠습니까?",
+    "DnsTestingBadge": "DNS 측정 중 ({0}/{1})...",
+    "DnsBestBadge": "추천: {0} ({1} ms)"
   },
   "zh-CN": {
     "_meta": {
@@ -8356,7 +8895,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "打开日志文件",
     "Cat_DeveloperTools": "开发工具",
     "Cat_MicrosoftEcosystem": "Microsoft 生态",
-    "BtnCopySummary": "复制摘要"
+    "BtnCopySummary": "复制摘要",
+    "BtnResetFilters": "重置筛选",
+    "LblNoSearchResults": "未找到匹配项。",
+    "BtnRebootNow": "立即重启",
+    "MsgConfirmReboot": "是否立即重启 Windows 以完成更改？",
+    "MsgConfirmUpgradeAll": "是否通过 Winget 升级所有已安装的应用？",
+    "MsgConfirmRevertTweaks": "是否将选定的 {0} 项系统设置恢复为默认值？",
+    "DnsTestingBadge": "正在测速 DNS ({0}/{1})...",
+    "DnsBestBadge": "推荐: {0} ({1} ms)"
   },
   "zh-TW": {
     "_meta": {
@@ -8516,7 +9063,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "開啟記錄檔",
     "Cat_DeveloperTools": "開發工具",
     "Cat_MicrosoftEcosystem": "Microsoft 生態系",
-    "BtnCopySummary": "複製摘要"
+    "BtnCopySummary": "複製摘要",
+    "BtnResetFilters": "重設篩選",
+    "LblNoSearchResults": "找不到相符項目。",
+    "BtnRebootNow": "立即重新啟動",
+    "MsgConfirmReboot": "是否立即重新啟動 Windows 以完成變更？",
+    "MsgConfirmUpgradeAll": "是否透過 Winget 升級所有已安裝的應用程式？",
+    "MsgConfirmRevertTweaks": "是否將選取的 {0} 項系統設定還原為預設值？",
+    "DnsTestingBadge": "正在測試 DNS ({0}/{1})...",
+    "DnsBestBadge": "建議: {0} ({1} ms)"
   },
   "ar-SA": {
     "_meta": {
@@ -8676,7 +9231,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "فتح ملف السجل",
     "Cat_DeveloperTools": "أدوات المطورين",
     "Cat_MicrosoftEcosystem": "منظومة Microsoft",
-    "BtnCopySummary": "نسخ الملخص"
+    "BtnCopySummary": "نسخ الملخص",
+    "BtnResetFilters": "إعادة تعيين الفلاتر",
+    "LblNoSearchResults": "لم يتم العثور على عناصر مطابقة.",
+    "BtnRebootNow": "إعادة التشغيل الآن",
+    "MsgConfirmReboot": "هل تريد إعادة تشغيل Windows الآن لإكمال التغييرات؟",
+    "MsgConfirmUpgradeAll": "هل تريد تحديث جميع التطبيقات المثبتة عبر Winget؟",
+    "MsgConfirmRevertTweaks": "هل تريد إرجاع {0} من إعدادات النظام إلى الوضع الافتراضي؟",
+    "DnsTestingBadge": "جارٍ اختبار DNS ({0}/{1})...",
+    "DnsBestBadge": "الموصى به: {0} ({1} ms)"
   },
   "hi-IN": {
     "_meta": {
@@ -8836,7 +9399,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "लॉग फ़ाइल खोलें",
     "Cat_DeveloperTools": "डेवलपर टूल्स",
     "Cat_MicrosoftEcosystem": "Microsoft पारिस्थितिकी",
-    "BtnCopySummary": "सारांश कॉपी करें"
+    "BtnCopySummary": "सारांश कॉपी करें",
+    "BtnResetFilters": "फ़िल्टर रीसेट करें",
+    "LblNoSearchResults": "कोई मिलता-जुलता आइटम नहीं मिला।",
+    "BtnRebootNow": "अभी पुनः आरंभ करें",
+    "MsgConfirmReboot": "बदलाव पूरा करने के लिए अभी Windows पुनः आरंभ करें?",
+    "MsgConfirmUpgradeAll": "Winget से सभी इंस्टॉल किए गए ऐप्स अपडेट करें?",
+    "MsgConfirmRevertTweaks": "चयनित {0} सिस्टम सेटिंग्स को डिफ़ॉल्ट पर वापस लाएँ?",
+    "DnsTestingBadge": "DNS परीक्षण ({0}/{1})...",
+    "DnsBestBadge": "अनुशंसित: {0} ({1} ms)"
   },
   "id-ID": {
     "_meta": {
@@ -8996,7 +9567,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Buka File Log",
     "Cat_DeveloperTools": "Alat Pengembang",
     "Cat_MicrosoftEcosystem": "Ekosistem Microsoft",
-    "BtnCopySummary": "Salin Ringkasan"
+    "BtnCopySummary": "Salin Ringkasan",
+    "BtnResetFilters": "Reset Filter",
+    "LblNoSearchResults": "Tidak ada item yang cocok.",
+    "BtnRebootNow": "Mulai Ulang Sekarang",
+    "MsgConfirmReboot": "Mulai ulang Windows sekarang untuk menyelesaikan perubahan?",
+    "MsgConfirmUpgradeAll": "Perbarui semua aplikasi terpasang via Winget?",
+    "MsgConfirmRevertTweaks": "Kembalikan {0} pengaturan sistem terpilih ke default?",
+    "DnsTestingBadge": "Menguji DNS ({0}/{1})...",
+    "DnsBestBadge": "Disarankan: {0} ({1} ms)"
   },
   "vi-VN": {
     "_meta": {
@@ -9156,7 +9735,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Mở tệp nhật ký",
     "Cat_DeveloperTools": "Công cụ lập trình",
     "Cat_MicrosoftEcosystem": "Hệ sinh thái Microsoft",
-    "BtnCopySummary": "Sao chép tóm tắt"
+    "BtnCopySummary": "Sao chép tóm tắt",
+    "BtnResetFilters": "Đặt lại bộ lọc",
+    "LblNoSearchResults": "Không tìm thấy mục phù hợp.",
+    "BtnRebootNow": "Khởi động lại",
+    "MsgConfirmReboot": "Khởi động lại Windows ngay để hoàn tất thay đổi?",
+    "MsgConfirmUpgradeAll": "Nâng cấp tất cả ứng dụng đã cài qua Winget?",
+    "MsgConfirmRevertTweaks": "Hoàn tác {0} tinh chỉnh hệ thống về mặc định?",
+    "DnsTestingBadge": "Đang đo DNS ({0}/{1})...",
+    "DnsBestBadge": "Đề xuất: {0} ({1} ms)"
   },
   "th-TH": {
     "_meta": {
@@ -9316,7 +9903,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "เปิดไฟล์บันทึก",
     "Cat_DeveloperTools": "เครื่องมือนักพัฒนา",
     "Cat_MicrosoftEcosystem": "ระบบนิเวศ Microsoft",
-    "BtnCopySummary": "คัดลอกสรุป"
+    "BtnCopySummary": "คัดลอกสรุป",
+    "BtnResetFilters": "รีเซ็ตตัวกรอง",
+    "LblNoSearchResults": "ไม่พบรายการที่ตรงกัน",
+    "BtnRebootNow": "รีสตาร์ททันที",
+    "MsgConfirmReboot": "รีสตาร์ท Windows ทันทีเพื่อใช้การเปลี่ยนแปลงให้เสร็จสิ้นหรือไม่?",
+    "MsgConfirmUpgradeAll": "อัปเกรดแอปที่ติดตั้งทั้งหมดผ่าน Winget หรือไม่?",
+    "MsgConfirmRevertTweaks": "คืนค่าการตั้งค่าระบบที่เลือก {0} รายการเป็นค่าเริ่มต้นหรือไม่?",
+    "DnsTestingBadge": "กำลังทดสอบ DNS ({0}/{1})...",
+    "DnsBestBadge": "แนะนำ: {0} ({1} ms)"
   },
   "sv-SE": {
     "_meta": {
@@ -9476,7 +10071,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Öppna loggfil",
     "Cat_DeveloperTools": "Utvecklarverktyg",
     "Cat_MicrosoftEcosystem": "Microsofts ekosystem",
-    "BtnCopySummary": "Kopiera sammanfattning"
+    "BtnCopySummary": "Kopiera sammanfattning",
+    "BtnResetFilters": "Återställ filter",
+    "LblNoSearchResults": "Inga matchande objekt hittades.",
+    "BtnRebootNow": "Starta om nu",
+    "MsgConfirmReboot": "Starta om Windows nu för att slutföra ändringarna?",
+    "MsgConfirmUpgradeAll": "Uppgradera alla installerade appar via Winget?",
+    "MsgConfirmRevertTweaks": "Återställ {0} valda systemjusteringar till standard?",
+    "DnsTestingBadge": "Testar DNS ({0}/{1})...",
+    "DnsBestBadge": "Rekommenderas: {0} ({1} ms)"
   },
   "nb-NO": {
     "_meta": {
@@ -9636,7 +10239,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Åpne loggfil",
     "Cat_DeveloperTools": "Utviklerverktøy",
     "Cat_MicrosoftEcosystem": "Microsoft-økosystem",
-    "BtnCopySummary": "Kopier sammendrag"
+    "BtnCopySummary": "Kopier sammendrag",
+    "BtnResetFilters": "Tilbakestill filtre",
+    "LblNoSearchResults": "Ingen samsvarende elementer funnet.",
+    "BtnRebootNow": "Start på nytt nå",
+    "MsgConfirmReboot": "Starte Windows på nytt nå for å fullføre endringene?",
+    "MsgConfirmUpgradeAll": "Oppgradere alle installerte apper via Winget?",
+    "MsgConfirmRevertTweaks": "Tilbakestille {0} valgte systeminnstillinger til standard?",
+    "DnsTestingBadge": "Tester DNS ({0}/{1})...",
+    "DnsBestBadge": "Anbefalt: {0} ({1} ms)"
   },
   "da-DK": {
     "_meta": {
@@ -9796,7 +10407,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Åbn logfil",
     "Cat_DeveloperTools": "Udviklerværktøjer",
     "Cat_MicrosoftEcosystem": "Microsoft-økosystem",
-    "BtnCopySummary": "Kopiér oversigt"
+    "BtnCopySummary": "Kopiér oversigt",
+    "BtnResetFilters": "Nulstil filtre",
+    "LblNoSearchResults": "Ingen matchende elementer fundet.",
+    "BtnRebootNow": "Genstart nu",
+    "MsgConfirmReboot": "Genstart Windows nu for at færdiggøre ændringerne?",
+    "MsgConfirmUpgradeAll": "Opgrader alle installerede apps via Winget?",
+    "MsgConfirmRevertTweaks": "Nulstil {0} valgte systemindstillinger til standard?",
+    "DnsTestingBadge": "Tester DNS ({0}/{1})...",
+    "DnsBestBadge": "Anbefalet: {0} ({1} ms)"
   },
   "fi-FI": {
     "_meta": {
@@ -9956,7 +10575,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Avaa lokitiedosto",
     "Cat_DeveloperTools": "Kehittäjätyökalut",
     "Cat_MicrosoftEcosystem": "Microsoft-ekosysteemi",
-    "BtnCopySummary": "Kopioi yhteenveto"
+    "BtnCopySummary": "Kopioi yhteenveto",
+    "BtnResetFilters": "Nollaa suodattimet",
+    "LblNoSearchResults": "Vastaavia kohteita ei löytynyt.",
+    "BtnRebootNow": "Käynnistä uudelleen",
+    "MsgConfirmReboot": "Käynnistetäänkö Windows uudelleen muutosten viimeistelemiseksi?",
+    "MsgConfirmUpgradeAll": "Päivitetäänkö kaikki asennetut sovellukset Wingetillä?",
+    "MsgConfirmRevertTweaks": "Palautetaanko {0} valittua järjestelmäasetusta oletusarvoihin?",
+    "DnsTestingBadge": "Testataan DNS ({0}/{1})...",
+    "DnsBestBadge": "Suositeltu: {0} ({1} ms)"
   },
   "cs-CZ": {
     "_meta": {
@@ -10116,7 +10743,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Otevřít soubor protokolu",
     "Cat_DeveloperTools": "Vývojářské nástroje",
     "Cat_MicrosoftEcosystem": "Ekosystém Microsoft",
-    "BtnCopySummary": "Kopírovat souhrn"
+    "BtnCopySummary": "Kopírovat souhrn",
+    "BtnResetFilters": "Resetovat filtry",
+    "LblNoSearchResults": "Nebyly nalezeny žádné položky.",
+    "BtnRebootNow": "Restartovat nyní",
+    "MsgConfirmReboot": "Restartovat Windows nyní pro dokončení změn?",
+    "MsgConfirmUpgradeAll": "Aktualizovat všechny nainstalované aplikace přes Winget?",
+    "MsgConfirmRevertTweaks": "Vrátit {0} vybraných nastavení systému na výchozí?",
+    "DnsTestingBadge": "Testování DNS ({0}/{1})...",
+    "DnsBestBadge": "Doporučeno: {0} ({1} ms)"
   },
   "sk-SK": {
     "_meta": {
@@ -10276,7 +10911,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Otvoriť súbor denníka",
     "Cat_DeveloperTools": "Vývojárske nástroje",
     "Cat_MicrosoftEcosystem": "Ekosystém Microsoft",
-    "BtnCopySummary": "Kopírovať súhrn"
+    "BtnCopySummary": "Kopírovať súhrn",
+    "BtnResetFilters": "Resetovať filtre",
+    "LblNoSearchResults": "Nenašli sa žiadne položky.",
+    "BtnRebootNow": "Reštartovať teraz",
+    "MsgConfirmReboot": "Reštartovať Windows teraz na dokončenie zmien?",
+    "MsgConfirmUpgradeAll": "Aktualizovať všetky nainštalované aplikácie cez Winget?",
+    "MsgConfirmRevertTweaks": "Vrátiť {0} vybraných nastavení systému na predvolené?",
+    "DnsTestingBadge": "Testovanie DNS ({0}/{1})...",
+    "DnsBestBadge": "Odporúčané: {0} ({1} ms)"
   },
   "hu-HU": {
     "_meta": {
@@ -10436,7 +11079,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Naplófájl megnyitása",
     "Cat_DeveloperTools": "Fejlesztői eszközök",
     "Cat_MicrosoftEcosystem": "Microsoft ökoszisztéma",
-    "BtnCopySummary": "Összegzés másolása"
+    "BtnCopySummary": "Összegzés másolása",
+    "BtnResetFilters": "Szűrők visszaállítása",
+    "LblNoSearchResults": "Nincs találat.",
+    "BtnRebootNow": "Újraindítás most",
+    "MsgConfirmReboot": "Újraindítja a Windowst a módosítások befejezéséhez?",
+    "MsgConfirmUpgradeAll": "Frissíti az összes telepített alkalmazást Winget segítségével?",
+    "MsgConfirmRevertTweaks": "Visszaállítja a kijelölt {0} rendszerbeállítást alapértelmezettre?",
+    "DnsTestingBadge": "DNS teszt ({0}/{1})...",
+    "DnsBestBadge": "Ajánlott: {0} ({1} ms)"
   },
   "ro-RO": {
     "_meta": {
@@ -10596,7 +11247,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Deschide jurnalul",
     "Cat_DeveloperTools": "Unelte dezvoltare",
     "Cat_MicrosoftEcosystem": "Ecosistem Microsoft",
-    "BtnCopySummary": "Copiază rezumatul"
+    "BtnCopySummary": "Copiază rezumatul",
+    "BtnResetFilters": "Resetează filtrele",
+    "LblNoSearchResults": "Nu s-au găsit elemente.",
+    "BtnRebootNow": "Repornește acum",
+    "MsgConfirmReboot": "Reporniți Windows acum pentru a finaliza modificările?",
+    "MsgConfirmUpgradeAll": "Actualizați toate aplicațiile instalate prin Winget?",
+    "MsgConfirmRevertTweaks": "Reveniți la valorile implicite pentru {0} setări?",
+    "DnsTestingBadge": "Testare DNS ({0}/{1})...",
+    "DnsBestBadge": "Recomandat: {0} ({1} ms)"
   },
   "bg-BG": {
     "_meta": {
@@ -10756,7 +11415,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Отвори лог файла",
     "Cat_DeveloperTools": "За разработчици",
     "Cat_MicrosoftEcosystem": "Екосистема на Microsoft",
-    "BtnCopySummary": "Копирай обобщението"
+    "BtnCopySummary": "Копирай обобщението",
+    "BtnResetFilters": "Нулиране на филтри",
+    "LblNoSearchResults": "Няма намерени елементи.",
+    "BtnRebootNow": "Рестартирай сега",
+    "MsgConfirmReboot": "Рестартиране на Windows сега за завършване на промените?",
+    "MsgConfirmUpgradeAll": "Надграждане на всички инсталирани приложения чрез Winget?",
+    "MsgConfirmRevertTweaks": "Връщане на {0} избрани системни настройки по подразбиране?",
+    "DnsTestingBadge": "Тест на DNS ({0}/{1})...",
+    "DnsBestBadge": "Препоръчано: {0} ({1} ms)"
   },
   "el-GR": {
     "_meta": {
@@ -10916,7 +11583,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Άνοιγμα αρχείου καταγραφής",
     "Cat_DeveloperTools": "Εργαλεία προγραμματιστών",
     "Cat_MicrosoftEcosystem": "Οικοσύστημα Microsoft",
-    "BtnCopySummary": "Αντιγραφή σύνοψης"
+    "BtnCopySummary": "Αντιγραφή σύνοψης",
+    "BtnResetFilters": "Επαναφορά φίλτρων",
+    "LblNoSearchResults": "Δεν βρέθηκαν στοιχεία.",
+    "BtnRebootNow": "Επανεκκίνηση τώρα",
+    "MsgConfirmReboot": "Επανεκκίνηση των Windows τώρα για ολοκλήρωση των αλλαγών;",
+    "MsgConfirmUpgradeAll": "Αναβάθμιση όλων των εφαρμογών μέσω Winget;",
+    "MsgConfirmRevertTweaks": "Επαναφορά {0} επιλεγμένων ρυθμίσεων συστήματος στα προεπιλεγμένα;",
+    "DnsTestingBadge": "Έλεγχος DNS ({0}/{1})...",
+    "DnsBestBadge": "Προτεινόμενο: {0} ({1} ms)"
   },
   "he-IL": {
     "_meta": {
@@ -11076,7 +11751,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "פתח קובץ יומן",
     "Cat_DeveloperTools": "כלי מפתחים",
     "Cat_MicrosoftEcosystem": "מערכת Microsoft",
-    "BtnCopySummary": "העתק סיכום"
+    "BtnCopySummary": "העתק סיכום",
+    "BtnResetFilters": "אפס מסננים",
+    "LblNoSearchResults": "לא נמצאו פריטים תואמים.",
+    "BtnRebootNow": "הפעל מחדש כעת",
+    "MsgConfirmReboot": "להפעיל מחדש את Windows כעת להשלמת השינויים?",
+    "MsgConfirmUpgradeAll": "לשדרג את כל האפליקציות המותקנות דרך Winget?",
+    "MsgConfirmRevertTweaks": "להחזיר {0} הגדרות מערכת נבחרות לברירת המחדל?",
+    "DnsTestingBadge": "בודק DNS ({0}/{1})...",
+    "DnsBestBadge": "מומלץ: {0} ({1} ms)"
   },
   "fa-IR": {
     "_meta": {
@@ -11236,7 +11919,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "باز کردن فایل گزارش",
     "Cat_DeveloperTools": "ابزارهای توسعه",
     "Cat_MicrosoftEcosystem": "اکوسیستم مایکروسافت",
-    "BtnCopySummary": "کپی خلاصه"
+    "BtnCopySummary": "کپی خلاصه",
+    "BtnResetFilters": "بازنشانی فیلترها",
+    "LblNoSearchResults": "مورد مطابقی یافت نشد.",
+    "BtnRebootNow": "راه‌اندازی مجدد",
+    "MsgConfirmReboot": "ویندوز برای تکمیل تغییرات اکنون راه‌اندازی مجدد شود؟",
+    "MsgConfirmUpgradeAll": "همه برنامه‌های نصب‌شده با Winget به‌روزرسانی شوند؟",
+    "MsgConfirmRevertTweaks": "{0} تنظیم انتخاب‌شده سیستم به پیش‌فرض برگردانده شود؟",
+    "DnsTestingBadge": "آزمایش DNS ({0}/{1})...",
+    "DnsBestBadge": "پیشنهادی: {0} ({1} ms)"
   },
   "ms-MY": {
     "_meta": {
@@ -11396,7 +12087,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Buka Fail Log",
     "Cat_DeveloperTools": "Alat Pembangun",
     "Cat_MicrosoftEcosystem": "Ekosistem Microsoft",
-    "BtnCopySummary": "Salin Ringkasan"
+    "BtnCopySummary": "Salin Ringkasan",
+    "BtnResetFilters": "Tetap Semula Penapis",
+    "LblNoSearchResults": "Tiada item sepadan ditemui.",
+    "BtnRebootNow": "Mulakan Semula",
+    "MsgConfirmReboot": "Mulakan semula Windows sekarang untuk melengkapkan perubahan?",
+    "MsgConfirmUpgradeAll": "Naik taraf semua aplikasi terpasang melalui Winget?",
+    "MsgConfirmRevertTweaks": "Pulihkan {0} tetapan sistem dipilih kepada asal?",
+    "DnsTestingBadge": "Menguji DNS ({0}/{1})...",
+    "DnsBestBadge": "Disyorkan: {0} ({1} ms)"
   },
   "tl-PH": {
     "_meta": {
@@ -11556,7 +12255,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Buksan ang Log File",
     "Cat_DeveloperTools": "Mga Tool ng Dev",
     "Cat_MicrosoftEcosystem": "Ecosystem ng Microsoft",
-    "BtnCopySummary": "Kopyahin ang Buod"
+    "BtnCopySummary": "Kopyahin ang Buod",
+    "BtnResetFilters": "I-reset ang Filter",
+    "LblNoSearchResults": "Walang nahanap na item.",
+    "BtnRebootNow": "I-restart Ngayon",
+    "MsgConfirmReboot": "I-restart ang Windows ngayon upang makumpleto ang mga pagbabago?",
+    "MsgConfirmUpgradeAll": "I-upgrade lahat ng naka-install na app gamit ang Winget?",
+    "MsgConfirmRevertTweaks": "Ibalik ang {0} napiling tweak ng system sa default?",
+    "DnsTestingBadge": "Sinusubukan ang DNS ({0}/{1})...",
+    "DnsBestBadge": "Inirerekomenda: {0} ({1} ms)"
   },
   "bn-BD": {
     "_meta": {
@@ -11716,7 +12423,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "লগ ফাইল খুলুন",
     "Cat_DeveloperTools": "ডেভেলপার টুলস",
     "Cat_MicrosoftEcosystem": "Microsoft ইকোসিস্টেম",
-    "BtnCopySummary": "সারাংশ কপি করুন"
+    "BtnCopySummary": "সারাংশ কপি করুন",
+    "BtnResetFilters": "ফিল্টার রিসেট",
+    "LblNoSearchResults": "কোনো মিল পাওয়া যায়নি।",
+    "BtnRebootNow": "এখনই রিস্টার্ট করুন",
+    "MsgConfirmReboot": "পরিবর্তন সম্পন্ন করতে এখনই Windows রিস্টার্ট করবেন?",
+    "MsgConfirmUpgradeAll": "Winget দিয়ে সব ইনস্টল করা অ্যাপ আপগ্রেড করবেন?",
+    "MsgConfirmRevertTweaks": "নির্বাচিত {0}টি সিস্টেম সেটিংস ডিফল্টে ফিরিয়ে নেবেন?",
+    "DnsTestingBadge": "DNS পরীক্ষা ({0}/{1})...",
+    "DnsBestBadge": "প্রস্তাবিত: {0} ({1} ms)"
   },
   "ur-PK": {
     "_meta": {
@@ -11876,7 +12591,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "لاگ فائل کھولیں",
     "Cat_DeveloperTools": "ڈویلپر ٹولز",
     "Cat_MicrosoftEcosystem": "مائیکروسافٹ ماحولیات",
-    "BtnCopySummary": "خلاصہ کاپی کریں"
+    "BtnCopySummary": "خلاصہ کاپی کریں",
+    "BtnResetFilters": "فلٹرز ری سیٹ کریں",
+    "LblNoSearchResults": "کوئی مماثل آئٹم نہیں ملا۔",
+    "BtnRebootNow": "ابھی ری اسٹارٹ کریں",
+    "MsgConfirmReboot": "تبدیلیاں مکمل کرنے کے لیے ابھی Windows دوبارہ شروع کریں؟",
+    "MsgConfirmUpgradeAll": "Winget کے ذریعے تمام انسٹال شدہ ایپس اپ گریڈ کریں؟",
+    "MsgConfirmRevertTweaks": "منتخب {0} سسٹم ترتیبات کو ڈیفالٹ پر واپس لائیں؟",
+    "DnsTestingBadge": "DNS ٹیسٹ ({0}/{1})...",
+    "DnsBestBadge": "تجویز کردہ: {0} ({1} ms)"
   },
   "az-Latn-AZ": {
     "_meta": {
@@ -12036,7 +12759,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Log faylını aç",
     "Cat_DeveloperTools": "Tərtibatçı alətləri",
     "Cat_MicrosoftEcosystem": "Microsoft ekosistemi",
-    "BtnCopySummary": "Xülasəni kopyala"
+    "BtnCopySummary": "Xülasəni kopyala",
+    "BtnResetFilters": "Filtrləri Sıfırla",
+    "LblNoSearchResults": "Uyğun nəticə tapılmadı.",
+    "BtnRebootNow": "İndi Yenidən Başlat",
+    "MsgConfirmReboot": "Dəyişiklikləri tamamlamaq üçün Windows indi yenidən başlasın?",
+    "MsgConfirmUpgradeAll": "Quraşdırılmış bütün tətbiqlər Winget ilə yenilənsin?",
+    "MsgConfirmRevertTweaks": "Seçilmiş {0} sistem ayarı ilkin vəziyyətə qaytarılsın?",
+    "DnsTestingBadge": "DNS Ölçülür ({0}/{1})...",
+    "DnsBestBadge": "Tövsiyə: {0} ({1} ms)"
   },
   "kk-KZ": {
     "_meta": {
@@ -12196,7 +12927,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Журнал файлын ашу",
     "Cat_DeveloperTools": "Әзірлеуші құралдары",
     "Cat_MicrosoftEcosystem": "Microsoft экожүйесі",
-    "BtnCopySummary": "Қорытындыны көшіру"
+    "BtnCopySummary": "Қорытындыны көшіру",
+    "BtnResetFilters": "Сүзгілерді тазалау",
+    "LblNoSearchResults": "Сәйкес элементтер табылмады.",
+    "BtnRebootNow": "Қазір қайта қосу",
+    "MsgConfirmReboot": "Өзгерістерді аяқтау үшін Windows-ты қазір қайта қосу керек пе?",
+    "MsgConfirmUpgradeAll": "Орнатылған барлық қолданбаларды Winget арқылы жаңарту керек пе?",
+    "MsgConfirmRevertTweaks": "Таңдалған {0} жүйе баптауын бастапқы күйге қайтару керек пе?",
+    "DnsTestingBadge": "DNS тексеру ({0}/{1})...",
+    "DnsBestBadge": "Ұсынылатын: {0} ({1} ms)"
   },
   "uz-Latn-UZ": {
     "_meta": {
@@ -12356,7 +13095,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Jurnal faylini ochish",
     "Cat_DeveloperTools": "Dasturchi vositalari",
     "Cat_MicrosoftEcosystem": "Microsoft ekotizimi",
-    "BtnCopySummary": "Xulosani nusxalash"
+    "BtnCopySummary": "Xulosani nusxalash",
+    "BtnResetFilters": "Filtrlarni tiklash",
+    "LblNoSearchResults": "Mos keladigan element topilmadi.",
+    "BtnRebootNow": "Hozir qayta yuklash",
+    "MsgConfirmReboot": "Oʻzgarishlarni yakunlash uchun Windows qayta yuklansinmi?",
+    "MsgConfirmUpgradeAll": "Oʻrnatilgan barcha ilovalar Winget orqali yangilansinmi?",
+    "MsgConfirmRevertTweaks": "Tanlangan {0} tizim sozlamasi asl holiga qaytarilsinmi?",
+    "DnsTestingBadge": "DNS tekshirilmoqda ({0}/{1})...",
+    "DnsBestBadge": "Tavsiya: {0} ({1} ms)"
   },
   "sr-Latn-RS": {
     "_meta": {
@@ -12516,7 +13263,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Otvori log datoteku",
     "Cat_DeveloperTools": "Alati za programere",
     "Cat_MicrosoftEcosystem": "Microsoft ekosistem",
-    "BtnCopySummary": "Kopiraj sažetak"
+    "BtnCopySummary": "Kopiraj sažetak",
+    "BtnResetFilters": "Resetuj filtere",
+    "LblNoSearchResults": "Nema pronađenih stavki.",
+    "BtnRebootNow": "Restartuj sada",
+    "MsgConfirmReboot": "Restartovati Windows sada radi primene izmena?",
+    "MsgConfirmUpgradeAll": "Nadograditi sve instalirane aplikacije putem Winget-a?",
+    "MsgConfirmRevertTweaks": "Vratiti {0} izabranih sistemskih postavki na podrazumevano?",
+    "DnsTestingBadge": "Testiranje DNS ({0}/{1})...",
+    "DnsBestBadge": "Preporučeno: {0} ({1} ms)"
   },
   "hr-HR": {
     "_meta": {
@@ -12676,7 +13431,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Otvori datoteku zapisa",
     "Cat_DeveloperTools": "Razvojni alati",
     "Cat_MicrosoftEcosystem": "Microsoft ekosustav",
-    "BtnCopySummary": "Kopiraj sažetak"
+    "BtnCopySummary": "Kopiraj sažetak",
+    "BtnResetFilters": "Poništi filtre",
+    "LblNoSearchResults": "Nema pronađenih stavki.",
+    "BtnRebootNow": "Ponovno pokreni",
+    "MsgConfirmReboot": "Ponovno pokrenuti Windows sada za dovršetak promjena?",
+    "MsgConfirmUpgradeAll": "Nadograditi sve instalirane aplikacije putem Wingeta?",
+    "MsgConfirmRevertTweaks": "Vratiti {0} odabranih postavki sustava na zadano?",
+    "DnsTestingBadge": "Testiranje DNS-a ({0}/{1})...",
+    "DnsBestBadge": "Preporučeno: {0} ({1} ms)"
   },
   "sl-SI": {
     "_meta": {
@@ -12836,7 +13599,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Odpri dnevnik",
     "Cat_DeveloperTools": "Razvijalska orodja",
     "Cat_MicrosoftEcosystem": "Microsoftov ekosistem",
-    "BtnCopySummary": "Kopiraj povzetek"
+    "BtnCopySummary": "Kopiraj povzetek",
+    "BtnResetFilters": "Ponastavi filtre",
+    "LblNoSearchResults": "Ni ujemajočih se elementov.",
+    "BtnRebootNow": "Znova zaženi zdaj",
+    "MsgConfirmReboot": "Želite zdaj znova zagnati Windows za dokončanje sprememb?",
+    "MsgConfirmUpgradeAll": "Nadgraditi vse nameščene aplikacije prek Wingeta?",
+    "MsgConfirmRevertTweaks": "Povrniti {0} izbranih sistemskih nastavitev na privzeto?",
+    "DnsTestingBadge": "Preizkus DNS ({0}/{1})...",
+    "DnsBestBadge": "Priporočeno: {0} ({1} ms)"
   },
   "lt-LT": {
     "_meta": {
@@ -12996,7 +13767,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Atidaryti žurnalo failą",
     "Cat_DeveloperTools": "Kūrėjų įrankiai",
     "Cat_MicrosoftEcosystem": "„Microsoft“ ekosistema",
-    "BtnCopySummary": "Kopijuoti suvestinę"
+    "BtnCopySummary": "Kopijuoti suvestinę",
+    "BtnResetFilters": "Atkurti filtrus",
+    "LblNoSearchResults": "Atitinkančių elementų nerasta.",
+    "BtnRebootNow": "Paleisti iš naujo",
+    "MsgConfirmReboot": "Paleisti Windows iš naujo dabar, kad užbaigtumėte pakeitimus?",
+    "MsgConfirmUpgradeAll": "Atnaujinti visas įdiegtas programas per Winget?",
+    "MsgConfirmRevertTweaks": "Atkurti {0} pasirinktų sistemos nustatymų į numatytuosius?",
+    "DnsTestingBadge": "DNS testas ({0}/{1})...",
+    "DnsBestBadge": "Rekomenduojama: {0} ({1} ms)"
   },
   "lv-LV": {
     "_meta": {
@@ -13156,7 +13935,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Atvērt žurnāla failu",
     "Cat_DeveloperTools": "Izstrādātāja rīki",
     "Cat_MicrosoftEcosystem": "Microsoft ekosistēma",
-    "BtnCopySummary": "Kopēt kopsavilkumu"
+    "BtnCopySummary": "Kopēt kopsavilkumu",
+    "BtnResetFilters": "Atiestatīt filtrus",
+    "LblNoSearchResults": "Atbilstošs vienums nav atrasts.",
+    "BtnRebootNow": "Restartēt tūlīt",
+    "MsgConfirmReboot": "Restartēt Windows tūlīt, lai pabeigtu izmaiņas?",
+    "MsgConfirmUpgradeAll": "Atjaunināt visas instalētās programmas ar Winget?",
+    "MsgConfirmRevertTweaks": "Atjaunot {0} atlasītos sistēmas iestatījumus uz noklusējumu?",
+    "DnsTestingBadge": "DNS tests ({0}/{1})...",
+    "DnsBestBadge": "Ieteicams: {0} ({1} ms)"
   },
   "et-EE": {
     "_meta": {
@@ -13316,7 +14103,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Ava logifail",
     "Cat_DeveloperTools": "Arendustööriistad",
     "Cat_MicrosoftEcosystem": "Microsofti ökosüsteem",
-    "BtnCopySummary": "Kopeeri kokkuvõte"
+    "BtnCopySummary": "Kopeeri kokkuvõte",
+    "BtnResetFilters": "Lähtesta filtrid",
+    "LblNoSearchResults": "Vastavaid kirjeid ei leitud.",
+    "BtnRebootNow": "Taaskäivita kohe",
+    "MsgConfirmReboot": "Taaskäivitada Windows kohe muudatuste lõpuleviimiseks?",
+    "MsgConfirmUpgradeAll": "Uuendada kõik installitud rakendused Wingeti kaudu?",
+    "MsgConfirmRevertTweaks": "Taastada {0} valitud süsteemisätet vaikeväärtusele?",
+    "DnsTestingBadge": "DNS-i test ({0}/{1})...",
+    "DnsBestBadge": "Soovitatav: {0} ({1} ms)"
   },
   "ca-ES": {
     "_meta": {
@@ -13476,7 +14271,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Obre el fitxer de registre",
     "Cat_DeveloperTools": "Eines de desenvolupament",
     "Cat_MicrosoftEcosystem": "Ecosistema Microsoft",
-    "BtnCopySummary": "Copia el resum"
+    "BtnCopySummary": "Copia el resum",
+    "BtnResetFilters": "Restableix filtres",
+    "LblNoSearchResults": "No s'han trobat elements.",
+    "BtnRebootNow": "Reinicia ara",
+    "MsgConfirmReboot": "Voleu reiniciar Windows ara per completar els canvis?",
+    "MsgConfirmUpgradeAll": "Actualitzar totes les aplicacions instal·lades amb Winget?",
+    "MsgConfirmRevertTweaks": "Revertir {0} ajustaments del sistema als valors per defecte?",
+    "DnsTestingBadge": "Provant DNS ({0}/{1})...",
+    "DnsBestBadge": "Recomanat: {0} ({1} ms)"
   },
   "eu-ES": {
     "_meta": {
@@ -13636,7 +14439,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Ireki erregistro-fitxategia",
     "Cat_DeveloperTools": "Garatzaile tresnak",
     "Cat_MicrosoftEcosystem": "Microsoft ekosistema",
-    "BtnCopySummary": "Kopiatu laburpena"
+    "BtnCopySummary": "Kopiatu laburpena",
+    "BtnResetFilters": "Berrezarri iragazkiak",
+    "LblNoSearchResults": "Ez da elementurik aurkitu.",
+    "BtnRebootNow": "Berrabiarazi orain",
+    "MsgConfirmReboot": "Windows orain berrabiarazi aldaketak amaitzeko?",
+    "MsgConfirmUpgradeAll": "Instalatutako aplikazio guztiak Winget bidez eguneratu?",
+    "MsgConfirmRevertTweaks": "Leheneratu hautatutako {0} sistemaren ezarpenak?",
+    "DnsTestingBadge": "DNS probatzen ({0}/{1})...",
+    "DnsBestBadge": "Gomendatua: {0} ({1} ms)"
   },
   "gl-ES": {
     "_meta": {
@@ -13796,7 +14607,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Abrir ficheiro de rexistro",
     "Cat_DeveloperTools": "Ferramentas dev",
     "Cat_MicrosoftEcosystem": "Ecosistema Microsoft",
-    "BtnCopySummary": "Copiar resumo"
+    "BtnCopySummary": "Copiar resumo",
+    "BtnResetFilters": "Restablecer filtros",
+    "LblNoSearchResults": "Non se atoparon elementos.",
+    "BtnRebootNow": "Reiniciar agora",
+    "MsgConfirmReboot": "Reiniciar Windows agora para completar os cambios?",
+    "MsgConfirmUpgradeAll": "Actualizar todas as aplicacións instaladas con Winget?",
+    "MsgConfirmRevertTweaks": "Reverter {0} axustes do sistema aos valores predeterminados?",
+    "DnsTestingBadge": "Probando DNS ({0}/{1})...",
+    "DnsBestBadge": "Recomendado: {0} ({1} ms)"
   },
   "af-ZA": {
     "_meta": {
@@ -13956,7 +14775,15 @@ $sync.configs.locales = @'
     "BtnOpenLogFile": "Maak loglêer oop",
     "Cat_DeveloperTools": "Ontwikkelaarnutsmiddels",
     "Cat_MicrosoftEcosystem": "Microsoft-ekosisteem",
-    "BtnCopySummary": "Kopieer opsomming"
+    "BtnCopySummary": "Kopieer opsomming",
+    "BtnResetFilters": "Herstel filters",
+    "LblNoSearchResults": "Geen passende items gevind nie.",
+    "BtnRebootNow": "Herbegin nou",
+    "MsgConfirmReboot": "Herbegin Windows nou om veranderinge te voltooi?",
+    "MsgConfirmUpgradeAll": "Gradeer alle geïnstalleerde programme op via Winget?",
+    "MsgConfirmRevertTweaks": "Herstel {0} gekose stelselinstellings na verstek?",
+    "DnsTestingBadge": "Toets DNS ({0}/{1})...",
+    "DnsBestBadge": "Aanbeveel: {0} ({1} ms)"
   }
 }
 
@@ -17312,6 +18139,7 @@ $sync.XamlText = @'
                                 <Grid Width="185" Margin="0,0,8,0">
                                     <TextBox x:Name="TxtAppSearch" Style="{StaticResource DarkTextBox}" Width="185"/>
                                     <TextBlock x:Name="HintAppSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
+                                    <Button x:Name="BtnAppSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
                                 </Grid>
                                 <ComboBox x:Name="CmbAppCategory" Style="{StaticResource DarkComboBox}" Width="148" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
                                 <CheckBox x:Name="ChkAppsHideInstalled" VerticalAlignment="Center" Margin="10,0,0,0">
@@ -17383,6 +18211,11 @@ $sync.XamlText = @'
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
+                        <StackPanel x:Name="EmptyAppsPanel" Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="#52525B" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                            <TextBlock Tag="loc:LblNoSearchResults" Text="No matching items found." FontSize="13.5" FontWeight="SemiBold" Foreground="#A1A1AA" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                            <Button x:Name="BtnAppsResetFilters" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetFilters" Content="Reset Filters" HorizontalAlignment="Center"/>
+                        </StackPanel>
                     </Grid>
                 </TabItem>
 
@@ -17520,6 +18353,7 @@ $sync.XamlText = @'
                                 <Grid Width="190" Margin="0,0,8,0">
                                     <TextBox x:Name="TxtDebloatSearch" Style="{StaticResource DarkTextBox}" Width="190"/>
                                     <TextBlock x:Name="HintDebloatSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
+                                    <Button x:Name="BtnDebloatSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
                                 </Grid>
                                 <Button x:Name="BtnDebloatScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0" Margin="0,0,10,0">
                                     <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
@@ -17583,6 +18417,11 @@ $sync.XamlText = @'
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
+                        <StackPanel x:Name="EmptyDebloatPanel" Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="#52525B" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                            <TextBlock Tag="loc:LblNoSearchResults" Text="No matching items found." FontSize="13.5" FontWeight="SemiBold" Foreground="#A1A1AA" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                            <Button x:Name="BtnDebloatResetFilters" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetFilters" Content="Reset Filters" HorizontalAlignment="Center"/>
+                        </StackPanel>
                     </Grid>
                 </TabItem>
 
@@ -17611,6 +18450,7 @@ $sync.XamlText = @'
                                 <Grid Width="180" Margin="0,0,8,0">
                                     <TextBox x:Name="TxtTweakSearch" Style="{StaticResource DarkTextBox}" Width="180"/>
                                     <TextBlock x:Name="HintTweakSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
+                                    <Button x:Name="BtnTweakSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
                                 </Grid>
                                 <ComboBox x:Name="CmbTweakCategory" Style="{StaticResource DarkComboBox}" Width="150" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
                                 <CheckBox x:Name="ChkTweaksSelectedOnly" VerticalAlignment="Center" Margin="10,0,0,0">
@@ -17669,6 +18509,11 @@ $sync.XamlText = @'
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
+                        <StackPanel x:Name="EmptyTweaksPanel" Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="#52525B" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                            <TextBlock Tag="loc:LblNoSearchResults" Text="No matching items found." FontSize="13.5" FontWeight="SemiBold" Foreground="#A1A1AA" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                            <Button x:Name="BtnTweaksResetFilters" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetFilters" Content="Reset Filters" HorizontalAlignment="Center"/>
+                        </StackPanel>
 
                         <Border Grid.Row="4" Style="{StaticResource CardBorder}" Margin="0,10,0,0" Padding="12,9">
                             <DockPanel>
@@ -17679,6 +18524,9 @@ $sync.XamlText = @'
                                     <TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#4CC2FF" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                     <TextBlock Tag="loc:LblDnsTitle" Text="DNS &amp; Network" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0"/>
                                     <ComboBox x:Name="CmbDnsProvider" Style="{StaticResource DarkComboBox}" Width="260" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                                    <Button x:Name="BtnDnsRecommended" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" Margin="10,0,0,0" BorderBrush="#264D73" Background="#152436" Visibility="Collapsed">
+                                        <TextBlock x:Name="TxtDnsRecommendedLabel" Text="" FontSize="11.5" FontWeight="SemiBold" Foreground="#7DD3FC"/>
+                                    </Button>
                                 </StackPanel>
                             </DockPanel>
                         </Border>
@@ -17772,10 +18620,13 @@ $sync.XamlText = @'
                             </Border>
 
                             <Border x:Name="BorderReviewResult" Background="#16261D" BorderBrush="#235334" BorderThickness="1" CornerRadius="8" Padding="14,10" Visibility="Collapsed">
-                                <StackPanel>
-                                    <TextBlock x:Name="TxtReviewResultTitle" Text="Setup Completed" FontWeight="SemiBold" FontSize="13.5" Foreground="#86EFAC"/>
-                                    <TextBlock x:Name="TxtReviewResultDetail" Text="" FontSize="12" Foreground="#D4D4D8" Margin="0,2,0,0" TextWrapping="Wrap"/>
-                                </StackPanel>
+                                <DockPanel>
+                                    <Button x:Name="BtnRebootNow" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="30" Padding="12,0" Margin="12,0,0,0" Tag="loc:BtnRebootNow" Content="Restart Now" Visibility="Collapsed" VerticalAlignment="Center"/>
+                                    <StackPanel>
+                                        <TextBlock x:Name="TxtReviewResultTitle" Text="Setup Completed" FontWeight="SemiBold" FontSize="13.5" Foreground="#86EFAC"/>
+                                        <TextBlock x:Name="TxtReviewResultDetail" Text="" FontSize="12" Foreground="#D4D4D8" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </DockPanel>
                             </Border>
                         </StackPanel>
                     </ScrollViewer>

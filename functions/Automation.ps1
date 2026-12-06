@@ -1,12 +1,256 @@
-# WinForge Automation Hub - Centralized Startup Scanners, Self-Healing & Post-Action Pipelines
+# WinForge Automation Hub - Centralized Startup Scanners, Preferences, Self-Healing & DNS Benchmark
+
+function Get-WinForgeUserSettingsPath {
+    <# Returns the persistent per-user preferences file path under LocalAppData. #>
+    return (Join-Path $env:LOCALAPPDATA "WinForge\settings.json")
+}
+
+function Get-WinForgeAutoPreferences {
+    <# Loads automatically persisted user preferences such as preferred display locale. #>
+    try {
+        $p = Get-WinForgeUserSettingsPath
+        if (Test-Path -LiteralPath $p) {
+            return ([System.IO.File]::ReadAllText($p, [System.Text.Encoding]::UTF8) | ConvertFrom-Json)
+        }
+    } catch { }
+    return $null
+}
+
+function Save-WinForgeAutoPreferences {
+    <# Automatically persists user preferences across sessions. #>
+    param([string]$PreferredLocale = "")
+    try {
+        $p = Get-WinForgeUserSettingsPath
+        $dir = Split-Path -Parent $p
+        if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+        $existing = Get-WinForgeAutoPreferences
+        $locOut = if (-not [string]::IsNullOrWhiteSpace($PreferredLocale)) {
+            $PreferredLocale
+        } elseif ($existing -and $existing.PreferredLocale) {
+            [string]$existing.PreferredLocale
+        } elseif ($sync -and $sync.CurrentLocale) {
+            [string]$sync.CurrentLocale
+        } else {
+            ""
+        }
+        $payload = [ordered]@{ PreferredLocale = $locOut }
+        [System.IO.File]::WriteAllText($p, ($payload | ConvertTo-Json), [System.Text.UTF8Encoding]::new($false))
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+function Get-WinForgeDnsRootProviders {
+    <# Returns the 5 distinct root DNS resolver providers and their family mappings from dns.json. #>
+    $preferredKeys = @("Cloudflare", "Google", "Quad9", "Open_DNS", "AdGuard_Ads_Trackers")
+    $roots = @()
+    if (-not ($sync -and $sync.configs -and $sync.configs.dns)) { return $roots }
+
+    $dnsProps = $sync.configs.dns.PSObject.Properties
+    foreach ($rk in $preferredKeys) {
+        $prop = $dnsProps[$rk]
+        if ($prop -and $prop.Value -and $prop.Value.Primary) {
+            $prefix = ($rk -split '_')[0]
+            $family = @($dnsProps.Name | Where-Object { $_ -eq $rk -or $_ -like "$prefix*" })
+            $roots += [PSCustomObject]@{
+                Key    = $rk
+                Ip     = [string]$prop.Value.Primary
+                Family = $family
+            }
+        }
+    }
+    return $roots
+}
+
+function Invoke-WinForgeDnsBenchmarkRound {
+    <# Probes all 5 root DNS providers concurrently via UDP/53 (with TCP/443 fallback) and returns latency map. #>
+    param(
+        [object[]]$Providers = @(),
+        [int]$TimeoutMs = 900
+    )
+
+    if (-not $Providers -or $Providers.Count -eq 0) { $Providers = @(Get-WinForgeDnsRootProviders) }
+    $scores = @{}
+    if (-not $Providers -or $Providers.Count -eq 0) { return $scores }
+
+    [byte[]]$query = 0xAB,0xCD,0x01,0x00,0x00,0x01,0x00,0x00,0x00,0x00,0x00,0x00,
+                     0x07,0x65,0x78,0x61,0x6D,0x70,0x6C,0x65,0x03,0x63,0x6F,0x6D,0x00,
+                     0x00,0x01,0x00,0x01
+
+    $pending = @()
+    foreach ($p in $Providers) {
+        try {
+            $u = New-Object System.Net.Sockets.UdpClient
+            $u.Client.ReceiveTimeout = $TimeoutMs
+            $u.Client.SendTimeout = $TimeoutMs
+            $ep = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Parse($p.Ip), 53)
+            $sw = [System.Diagnostics.Stopwatch]::StartNew()
+            $null = $u.Send($query, $query.Length, $ep)
+            $ar = $u.BeginReceive($null, $null)
+            $pending += @{ Key = $p.Key; Ip = $p.Ip; Client = $u; Async = $ar; Watch = $sw }
+        } catch {
+            if ($u) { $u.Close() }
+            $scores[$p.Key] = -1
+        }
+    }
+
+    $deadline = [DateTime]::UtcNow.AddMilliseconds($TimeoutMs)
+    foreach ($c in $pending) {
+        $ms = -1
+        $rem = [int][Math]::Max(1, ($deadline - [DateTime]::UtcNow).TotalMilliseconds)
+        try {
+            if ($c.Async.AsyncWaitHandle.WaitOne($rem)) {
+                $epOut = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, 0)
+                $resp = $c.Client.EndReceive($c.Async, [ref]$epOut)
+                $c.Watch.Stop()
+                if ($resp -and $resp.Length -ge 12) {
+                    $ms = [math]::Round($c.Watch.Elapsed.TotalMilliseconds, 1)
+                }
+            }
+        } catch { }
+        finally {
+            try { $c.Client.Close() } catch { }
+        }
+        if ($ms -lt 0) {
+            # TCP/443 fallback when upstream UDP/53 is blocked by firewall
+            $tcp = $null
+            try {
+                $tcp = New-Object System.Net.Sockets.TcpClient
+                $sw2 = [System.Diagnostics.Stopwatch]::StartNew()
+                $ar2 = $tcp.BeginConnect($c.Ip, 443, $null, $null)
+                if ($ar2.AsyncWaitHandle.WaitOne(700)) {
+                    $tcp.EndConnect($ar2)
+                    $sw2.Stop()
+                    $ms = [math]::Round($sw2.Elapsed.TotalMilliseconds, 1)
+                }
+            } catch { }
+            finally { if ($tcp) { $tcp.Close() } }
+        }
+        $scores[$c.Key] = $ms
+    }
+
+    return $scores
+}
+
+function Start-WinForgeAutoDnsBenchmark {
+    <# Continuously measures all 5 DNS resolvers over 2 minutes in the background and recommends the fastest one. #>
+    param(
+        [int]$DurationSeconds = 120,
+        [int]$IntervalSeconds = 10
+    )
+
+    $roots = @(Get-WinForgeDnsRootProviders)
+    if ($roots.Count -eq 0) { return $null }
+
+    $totalRounds = [Math]::Max(1, [int][Math]::Floor($DurationSeconds / [Math]::Max(1, $IntervalSeconds)))
+    $sync.CancelDnsBenchmark = $false
+    $sync.DnsBenchmark = [Hashtable]::Synchronized(@{
+        Running         = $true
+        Completed       = $false
+        RoundsCompleted = 0
+        TotalRounds     = $totalRounds
+        WinnerKey       = ""
+        WinnerAvgMs     = 0.0
+        AvgByKey        = @{}
+        FamilyMap       = @{}
+    })
+    foreach ($r in $roots) {
+        foreach ($fk in $r.Family) { $sync.DnsBenchmark.FamilyMap[$fk] = $r.Key }
+    }
+
+    $rs = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace()
+    $rs.ApartmentState = "MTA"
+    $rs.ThreadOptions = "ReuseThread"
+    $rs.Open()
+    $rs.SessionStateProxy.SetVariable("sync", $sync)
+
+    $ps = [System.Management.Automation.PowerShell]::Create()
+    $ps.Runspace = $rs
+    $probeDef = "function Invoke-WinForgeDnsBenchmarkRound { ${function:Invoke-WinForgeDnsBenchmarkRound} }"
+
+    $null = $ps.AddScript({
+        param($ProbeDef, $RootList, $Rounds, $WaitSec)
+        . ([scriptblock]::Create($ProbeDef))
+        $sums = @{}
+        $cnts = @{}
+        foreach ($r in $RootList) { $sums[$r.Key] = 0.0; $cnts[$r.Key] = 0 }
+
+        for ($round = 1; $round -le $Rounds; $round++) {
+            if ($sync.CancelDnsBenchmark) { break }
+            $res = Invoke-WinForgeDnsBenchmarkRound -Providers $RootList -TimeoutMs 900
+            $avgMap = @{}
+            $bestKey = ""
+            $bestMs = [double]::MaxValue
+
+            foreach ($r in $RootList) {
+                $val = [double]$res[$r.Key]
+                if ($val -gt 0) {
+                    $sums[$r.Key] += $val
+                    $cnts[$r.Key]++
+                }
+                if ($cnts[$r.Key] -gt 0) {
+                    $avg = [math]::Round(($sums[$r.Key] / $cnts[$r.Key]), 1)
+                    $avgMap[$r.Key] = $avg
+                    if ($avg -lt $bestMs) {
+                        $bestMs = $avg
+                        $bestKey = $r.Key
+                    }
+                }
+            }
+
+            $sync.DnsBenchmark.RoundsCompleted = $round
+            $sync.DnsBenchmark.AvgByKey = $avgMap
+            if ($bestKey) {
+                $sync.DnsBenchmark.WinnerKey = $bestKey
+                $sync.DnsBenchmark.WinnerAvgMs = $bestMs
+            }
+
+            if ($sync.Form -and (-not $sync.CancelDnsBenchmark)) {
+                try {
+                    $null = $sync.Form.Dispatcher.BeginInvoke([Action]{
+                        if (Get-Command Update-WinForgeDnsBenchmarkUi -ErrorAction SilentlyContinue) {
+                            Update-WinForgeDnsBenchmarkUi
+                        }
+                    })
+                } catch { }
+            }
+
+            if ($round -lt $Rounds -and (-not $sync.CancelDnsBenchmark)) {
+                $ticks = [int]($WaitSec * 4)
+                for ($t = 0; $t -lt $ticks; $t++) {
+                    if ($sync.CancelDnsBenchmark) { break }
+                    Start-Sleep -Milliseconds 250
+                }
+            }
+        }
+
+        $sync.DnsBenchmark.Running = $false
+        $sync.DnsBenchmark.Completed = $true
+        if ($sync.Form -and (-not $sync.CancelDnsBenchmark)) {
+            try {
+                $null = $sync.Form.Dispatcher.BeginInvoke([Action]{
+                    if (Get-Command Update-WinForgeDnsBenchmarkUi -ErrorAction SilentlyContinue) {
+                        Update-WinForgeDnsBenchmarkUi
+                    }
+                })
+            } catch { }
+        }
+    }).AddArgument($probeDef).AddArgument($roots).AddArgument($totalRounds).AddArgument($IntervalSeconds)
+
+    $handle = $ps.BeginInvoke()
+    $sync.DnsBenchmarkTask = @{ PowerShell = $ps; Handle = $handle; Runspace = $rs }
+    return $sync.DnsBenchmarkTask
+}
 
 function Start-WinForgeAutoStartup {
-    <# Launches all automatic startup telemetry, GPU diagnostics, and catalog scanners once the UI renders. #>
+    <# Launches all automatic startup telemetry, GPU diagnostics, catalog scanners, and 2-minute DNS benchmark. #>
     Update-WinForgeTelemetry -Async
     Update-WinForgeGpuCards
     Start-WinForgeAutoTweaksScan -SmartSelect
     Start-WinForgeAutoDebloatScan -SmartSelect
     Start-WinForgeAutoAppsScan -SmartSelect
+    $null = Start-WinForgeAutoDnsBenchmark -DurationSeconds 120 -IntervalSeconds 10
 }
 
 function Resolve-WinForgeAutoWinget {

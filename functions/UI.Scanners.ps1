@@ -127,6 +127,12 @@ function Update-WinForgeDebloatView {
         ([string]::IsNullOrWhiteSpace($q) -or $_.Name -like "*$q*" -or $_.PackageId -like "*$q*" -or $_.Category -like "*$q*" -or $_.CategoryDisplay -like "*$q*" -or $_.DescriptionDisplay -like "*$q*")
     })
     $sync.Controls["LstDebloat"].ItemsSource = $filtered
+    if ($sync.Controls["BtnDebloatSearchClear"]) {
+        $sync.Controls["BtnDebloatSearchClear"].Visibility = if ([string]::IsNullOrEmpty($q)) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+    }
+    if ($sync.Controls["EmptyDebloatPanel"]) {
+        $sync.Controls["EmptyDebloatPanel"].Visibility = if ($filtered.Count -eq 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
     Update-WinForgeDebloatSelectionCount
 }
 
@@ -143,6 +149,12 @@ function Update-WinForgeTweaksView {
         ([string]::IsNullOrWhiteSpace($q) -or $_.Title -like "*$q*" -or $_.Description -like "*$q*")
     })
     $sync.Controls["LstTweaks"].ItemsSource = $filtered
+    if ($sync.Controls["BtnTweakSearchClear"]) {
+        $sync.Controls["BtnTweakSearchClear"].Visibility = if ([string]::IsNullOrEmpty($q)) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+    }
+    if ($sync.Controls["EmptyTweaksPanel"]) {
+        $sync.Controls["EmptyTweaksPanel"].Visibility = if ($filtered.Count -eq 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
     Update-WinForgeTweakSelectionCount
 }
 

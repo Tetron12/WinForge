@@ -171,7 +171,7 @@ function Install-WinForgeApps {
 }
 
 function Invoke-WinForgeUpgradeAll {
-    if (-not (Test-WinForgeWinget)) {
+    if (-not (Resolve-WinForgeAutoWinget)) {
         Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Winget is not available."
         return $false
     }

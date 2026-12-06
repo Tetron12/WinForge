@@ -192,10 +192,10 @@ function New-WinForgeHomeProfiles {
         if ($isSel) { $selectedModel = $cardModel }
     }
 
-    if ($sync.Controls["HomeProfileItems"]) {
+    if ($sync.Controls -and $sync.Controls["HomeProfileItems"]) {
         $sync.Controls["HomeProfileItems"].ItemsSource = $models
     }
-    if ($selectedModel -and $sync.Controls["TxtHomeSelectedMeta"]) {
+    if ($selectedModel -and $sync.Controls -and $sync.Controls["TxtHomeSelectedMeta"]) {
         $sync.Controls["TxtHomeSelectedMeta"].Text = "$($selectedModel.Name)  -  $($selectedModel.Summary)"
         if ($sync.Controls["DotHomeSelected"]) {
             $sync.Controls["DotHomeSelected"].Fill = ([System.Windows.Media.BrushConverter]::new()).ConvertFromString($selectedModel.AccentColor)
@@ -324,6 +324,7 @@ function Update-WinForgeLocalizedDynamicContent {
         }
         $sync.Controls["CmbDnsProvider"].Items.Refresh()
         $sync.Controls["CmbDnsProvider"].SelectedIndex = $selIdx
+        Update-WinForgeDnsBenchmarkUi
     }
 
     Update-WinForgeCategoryComboDisplay -ComboName "CmbAppCategory" -CatItems $sync.AppCatItems
@@ -503,6 +504,49 @@ function Set-WinForgeApplyButtonsEnabled {
     }
 }
 
+function Update-WinForgeDnsBenchmarkUi {
+    <# Refreshes live DNS latency measurements and recommended provider chip in Step 4. #>
+    if (-not $sync -or -not $sync.DnsBenchmark -or -not $sync.DnsItems) { return }
+    $bench = $sync.DnsBenchmark
+    $avgByKey = $bench.AvgByKey
+    $famMap = $bench.FamilyMap
+    $winner = [string]$bench.WinnerKey
+    $star = [char]0x2605
+    $dot = [char]0x00B7
+
+    foreach ($dItem in $sync.DnsItems) {
+        $rk = [string]$dItem.RawKey
+        if ($rk -eq "__KEEP__" -or $rk -eq "__DHCP__") { continue }
+        $rootKey = if ($famMap -and $famMap.ContainsKey($rk)) { $famMap[$rk] } else { $rk }
+        if ($avgByKey -and $avgByKey.ContainsKey($rootKey)) {
+            $ms = $avgByKey[$rootKey]
+            $badge = if ($rk -eq $winner) { " $star" } else { "" }
+            $dItem.Display = "$rk  $dot  $ms ms$badge"
+        } else {
+            $dItem.Display = $rk
+        }
+    }
+
+    if ($sync.Controls -and $sync.Controls["CmbDnsProvider"]) {
+        $idx = $sync.Controls["CmbDnsProvider"].SelectedIndex
+        $sync.Controls["CmbDnsProvider"].Items.Refresh()
+        if ($idx -ge 0) { $sync.Controls["CmbDnsProvider"].SelectedIndex = $idx }
+    }
+
+    if ($sync.Controls -and $sync.Controls["BtnDnsRecommended"] -and $sync.Controls["TxtDnsRecommendedLabel"]) {
+        if ($winner -and $bench.WinnerAvgMs -gt 0) {
+            $bestText = Get-WinForgeText -Key "DnsBestBadge" -FormatArgs @($winner, $bench.WinnerAvgMs)
+            if ($bench.Running -and (-not $bench.Completed)) {
+                $progText = Get-WinForgeText -Key "DnsTestingBadge" -FormatArgs @($bench.RoundsCompleted, $bench.TotalRounds)
+                $sync.Controls["TxtDnsRecommendedLabel"].Text = "$progText  $dot  $bestText"
+            } else {
+                $sync.Controls["TxtDnsRecommendedLabel"].Text = "$star $bestText"
+            }
+            $sync.Controls["BtnDnsRecommended"].Visibility = [System.Windows.Visibility]::Visible
+        }
+    }
+}
+
 function Confirm-WinForgeHomeQuickApply {
     <# Prompts with exact profile counts before overwriting current wizard selections. #>
     param([Parameter(Mandatory = $true)][string]$ProfileKey)
@@ -514,6 +558,14 @@ function Confirm-WinForgeHomeQuickApply {
         $newApps = @($sync.AppItems | Where-Object { ($preset.Apps -contains $_.Id) -and ($_.StatusKey -ne "StatusInstalled") }).Count
     } else {
         $newApps = $preset.Apps.Count
+    }
+    $selAppObjs = if ($sync.AppItems) { @($sync.AppItems | Where-Object { ($preset.Apps -contains $_.Id) -and ($_.StatusKey -ne "StatusInstalled") }) } else { @() }
+    $gpuRtCnt = @(Get-WinForgeQueuedRuntimeItems -SelectedApps $selAppObjs).Count
+    if ($sync.GpuCardsModel) {
+        foreach ($gc in $sync.GpuCardsModel) {
+            if ($gc.QueuePrimaryTool -and $gc.PrimaryToolId) { $gpuRtCnt++ }
+            if ($gc.QueueDdu) { $gpuRtCnt++ }
+        }
     }
     $cleanCnt = if ($sync.DebloatItems) {
         @($sync.DebloatItems | Where-Object {
@@ -529,9 +581,9 @@ function Confirm-WinForgeHomeQuickApply {
         }).Count
     } else { $preset.Tweaks.Count }
 
-    if (($newApps + $cleanCnt + $twCnt) -le 0) { return $false }
+    if (($newApps + $gpuRtCnt + $cleanCnt + $twCnt) -le 0) { return $false }
     if (-not $sync.Form) { return $true }
-    $msg = Get-WinForgeText -Key "MsgConfirmApply" -FormatArgs @($newApps, 0, $cleanCnt, $twCnt)
+    $msg = Get-WinForgeText -Key "MsgConfirmApply" -FormatArgs @($newApps, $gpuRtCnt, $cleanCnt, $twCnt)
     return ([System.Windows.MessageBox]::Show($sync.Form, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -eq [System.Windows.MessageBoxResult]::Yes)
 }
 
@@ -712,6 +764,9 @@ function Invoke-WinForgeQueuedSetup {
             if ($res.OfflineSkipped) { $body += "  |  " + (Get-WinForgeText -Key "ReviewOfflineNote") }
             if ($res.NeedReboot) { $body += "  |  " + (Get-WinForgeText -Key "ReviewRebootNote") }
             $sync.Controls["TxtReviewResultDetail"].Text = $body
+            if ($sync.Controls["BtnRebootNow"]) {
+                $sync.Controls["BtnRebootNow"].Visibility = if ($res.NeedReboot) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+            }
             $sync.Controls["BorderReviewResult"].Visibility = [System.Windows.Visibility]::Visible
 
             if ($totalFail -gt 0) {
