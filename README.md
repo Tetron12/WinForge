@@ -85,8 +85,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\WinForge.Tests.p
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tests\WinForge.Tests.ps1
 ```
 
-## Contributing, Security & License
+## Security & License
 
-- See [CONTRIBUTING.md](CONTRIBUTING.md) for development conventions and pull request checks.
 - See [SECURITY.md](SECURITY.md) for script verification (`Get-FileHash`) and vulnerability reporting.
 - Licensed under the [MIT License](LICENSE).
