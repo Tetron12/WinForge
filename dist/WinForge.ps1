@@ -17146,7 +17146,7 @@ $sync.XamlText = @'
         </Style>
     </Window.Resources>
 
-    <Grid>
+    <Grid Background="{StaticResource BgRoot}">
         <Grid.RowDefinitions>
             <RowDefinition Height="60"/>
             <RowDefinition Height="*"/>

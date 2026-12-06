@@ -17,10 +17,9 @@
 
 ## Preview
 
-<p align="center">
-  <img src="assets/preview_home.png" alt="WinForge Home Role Selector" width="49%" />
-  <img src="assets/preview_apps.png" alt="WinForge Step 1 Applications" width="49%" />
-</p>
+![WinForge Home Role Selector](assets/preview_home.png)
+
+![WinForge Step 1 Applications](assets/preview_apps.png)
 
 ## Capabilities
 
