@@ -74,12 +74,7 @@ function Show-WinForgeUI {
 
     $locales = Get-WinForgeAvailableLocales
     $sync.Controls["CmbLocale"].ItemsSource = $locales
-    $effectiveReqLocale = $sync.RequestedLocale
-    if ([string]::IsNullOrWhiteSpace($effectiveReqLocale)) {
-        $savedPrefs = Get-WinForgeAutoPreferences
-        if ($savedPrefs -and $savedPrefs.PreferredLocale) { $effectiveReqLocale = [string]$savedPrefs.PreferredLocale }
-    }
-    $detected = Resolve-WinForgeLocale -RequestedLocale $effectiveReqLocale
+    $detected = Resolve-WinForgeLocale -RequestedLocale $sync.RequestedLocale
     $sync.CurrentLocale = $detected
     $sync.Controls["CmbLocale"].SelectedValue = $detected
 
@@ -87,7 +82,6 @@ function Show-WinForgeUI {
         $sel = [string]$sync.Controls["CmbLocale"].SelectedValue
         if ($sel) {
             $null = Set-WinForgeLocale -LocaleCode $sel
-            $null = Save-WinForgeAutoPreferences -PreferredLocale $sel
             $sync.StatusText.Text = Get-WinForgeText -Key "StatusReady"
         }
     })

@@ -169,14 +169,3 @@ function Install-WinForgeApps {
     Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Batch complete: $okCount installed, $skipCount skipped (up-to-date), $failCount failed."
     return [PSCustomObject]@{ Installed = $okCount; Skipped = $skipCount; Failed = $failCount; RebootRequired = $rebootNeed }
 }
-
-function Invoke-WinForgeUpgradeAll {
-    if (-not (Resolve-WinForgeAutoWinget)) {
-        Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Winget is not available."
-        return $false
-    }
-    Write-WinForgeLog -Component "Apps" -Message "Upgrading all eligible installed packages via Winget..."
-    $upCode = Invoke-WinForgeWingetCommand -ArgumentList @("upgrade", "--all", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity") -Label "UpgradeAll" -LogSummary
-    Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Winget upgrade finished (ExitCode: $upCode)."
-    return ($upCode -eq 0)
-}

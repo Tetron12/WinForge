@@ -25,29 +25,6 @@ function Invoke-WinForgeWithLogMutex {
     }
 }
 
-function Initialize-WinForgeLogRotation {
-    <# Archives winforge.log to .bak once it exceeds MaxBytes so temp logs stay bounded cleanly. #>
-    param(
-        [string]$LogPath = $(if ($sync) { [string]$sync.LogFile } else { "" }),
-        [long]$MaxBytes = 2097152
-    )
-
-    if ([string]::IsNullOrWhiteSpace($LogPath) -or (-not (Test-Path -LiteralPath $LogPath))) { return $false }
-    try {
-        $info = Get-Item -LiteralPath $LogPath -ErrorAction Stop
-        if ($info.Length -lt $MaxBytes) { return $false }
-        $rotated = Invoke-WinForgeWithLogMutex -Action {
-            $bak = "$LogPath.bak"
-            if (Test-Path -LiteralPath $bak) { Remove-Item -LiteralPath $bak -Force -ErrorAction SilentlyContinue }
-            Move-Item -LiteralPath $LogPath -Destination $bak -Force -ErrorAction Stop
-            return $true
-        }
-        return ($rotated -eq $true)
-    } catch {
-        return $false
-    }
-}
-
 function Write-WinForgeLog {
     param(
         [Parameter(Mandatory = $true)]

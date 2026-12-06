@@ -38,10 +38,6 @@ if (-not $sync.IsCompiled) {
     $sync.XamlText = [System.IO.File]::ReadAllText((Join-Path $rootDir "xaml\MainWindow.xaml"), [System.Text.Encoding]::UTF8)
 }
 
-if ($sync.LogFile) {
-    $null = Initialize-WinForgeLogRotation -LogPath $sync.LogFile
-}
-
 function Invoke-WinForgeHeadlessPlan {
     param(
         [string[]]$Apps = @(),

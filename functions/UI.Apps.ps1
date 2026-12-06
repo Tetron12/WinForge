@@ -217,13 +217,4 @@ function Register-WinForgeAppsEvents {
         Update-WinForgeAppsView
     })
     $sync.Controls["BtnAppsScanInstalled"].Add_Click({ Start-WinForgeAutoAppsScan })
-    $sync.Controls["BtnAppsUpgradeAll"].Add_Click({
-        $upMsg = Get-WinForgeText -Key "MsgConfirmUpgradeAll"
-        if ($sync.Form -and ([System.Windows.MessageBox]::Show($sync.Form, $upMsg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes)) {
-            return
-        }
-        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
-            Invoke-WinForgeUpgradeAll
-        } -OnComplete { Start-WinForgeAutoAppsScan }
-    })
 }

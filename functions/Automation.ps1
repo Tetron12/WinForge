@@ -1,45 +1,4 @@
-# WinForge Automation Hub - Centralized Startup Scanners, Preferences, Self-Healing & DNS Benchmark
-
-function Get-WinForgeUserSettingsPath {
-    <# Returns the persistent per-user preferences file path under LocalAppData. #>
-    return (Join-Path $env:LOCALAPPDATA "WinForge\settings.json")
-}
-
-function Get-WinForgeAutoPreferences {
-    <# Loads automatically persisted user preferences such as preferred display locale. #>
-    try {
-        $p = Get-WinForgeUserSettingsPath
-        if (Test-Path -LiteralPath $p) {
-            return ([System.IO.File]::ReadAllText($p, [System.Text.Encoding]::UTF8) | ConvertFrom-Json)
-        }
-    } catch { }
-    return $null
-}
-
-function Save-WinForgeAutoPreferences {
-    <# Automatically persists user preferences across sessions. #>
-    param([string]$PreferredLocale = "")
-    try {
-        $p = Get-WinForgeUserSettingsPath
-        $dir = Split-Path -Parent $p
-        if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
-        $existing = Get-WinForgeAutoPreferences
-        $locOut = if (-not [string]::IsNullOrWhiteSpace($PreferredLocale)) {
-            $PreferredLocale
-        } elseif ($existing -and $existing.PreferredLocale) {
-            [string]$existing.PreferredLocale
-        } elseif ($sync -and $sync.CurrentLocale) {
-            [string]$sync.CurrentLocale
-        } else {
-            ""
-        }
-        $payload = [ordered]@{ PreferredLocale = $locOut }
-        [System.IO.File]::WriteAllText($p, ($payload | ConvertTo-Json), [System.Text.UTF8Encoding]::new($false))
-        return $true
-    } catch {
-        return $false
-    }
-}
+# WinForge Automation Hub - Centralized Startup Scanners, Self-Healing & DNS Benchmark
 
 function Get-WinForgeDnsRootProviders {
     <# Returns the 5 distinct root DNS resolver providers and their family mappings from dns.json. #>

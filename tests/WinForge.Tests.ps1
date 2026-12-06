@@ -118,7 +118,7 @@ try {
             }
         }
         $tabCountOk = ($sync.Controls["MainTabs"].Items.Count -eq 6)
-        $cleanHeaderOk = (-not $sync.Controls.ContainsKey("BtnRestorePoint")) -and (-not $sync.Controls.ContainsKey("BtnExportCfg")) -and (-not $sync.Controls.ContainsKey("BtnImportCfg")) -and (-not $sync.Controls.ContainsKey("TxtCultureCode")) -and ($null -ne $sync.Controls["CmbLocale"]) -and (-not $sync.Controls.ContainsKey("BtnBundleEssential")) -and (-not $sync.Controls.ContainsKey("BtnBundleDev")) -and (-not $sync.Controls.ContainsKey("BtnOvRepairWinget")) -and (-not $sync.Controls.ContainsKey("BtnOvRestartExplorer")) -and (-not $sync.Controls.ContainsKey("BtnRestartExplorer")) -and (-not $sync.Controls.ContainsKey("ChkRestartExplorer"))
+        $cleanHeaderOk = (-not $sync.Controls.ContainsKey("BtnRestorePoint")) -and (-not $sync.Controls.ContainsKey("BtnExportCfg")) -and (-not $sync.Controls.ContainsKey("BtnImportCfg")) -and (-not $sync.Controls.ContainsKey("TxtCultureCode")) -and ($null -ne $sync.Controls["CmbLocale"]) -and (-not $sync.Controls.ContainsKey("BtnBundleEssential")) -and (-not $sync.Controls.ContainsKey("BtnBundleDev")) -and (-not $sync.Controls.ContainsKey("BtnOvRepairWinget")) -and (-not $sync.Controls.ContainsKey("BtnOvRestartExplorer")) -and (-not $sync.Controls.ContainsKey("BtnRestartExplorer")) -and (-not $sync.Controls.ContainsKey("ChkRestartExplorer")) -and (-not $sync.Controls.ContainsKey("BtnAppsUpgradeAll"))
         New-WinForgeHomeProfiles
         $hpItems = @($sync.Controls["HomeProfileItems"].ItemsSource)
         $twoProfilesOk = ($hpItems.Count -eq 2) -and ($hpItems[0].PreviewIcons.Count -ge 5) -and ($hpItems[1].PreviewIcons.Count -ge 5) -and ($null -ne $sync.Controls["TxtHomeSelectedMeta"])
@@ -386,14 +386,12 @@ $helpParamOk = $helpObj -and $helpObj.parameters -and $helpObj.parameters.parame
 $helpExOk = $helpObj -and $helpObj.examples -and (@($helpObj.examples.example).Count -ge 3)
 Assert-True (($unapprovedFns.Count -eq 0) -and $helpParamOk -and $helpExOk) "All PowerShell functions use official Get-Verb names and dist\WinForge.ps1 exposes full Get-Help metadata (unapproved: $($unapprovedFns -join ','))"
 
-# 20. Log Rotation & Diagnostic Clipboard Summary
-$tmpRotLog = Join-Path $env:TEMP "WinForge\rot_test.log"
-Set-Content -LiteralPath $tmpRotLog -Value ("X" * 2048) -Encoding UTF8
-$rotDone = Initialize-WinForgeLogRotation -LogPath $tmpRotLog -MaxBytes 1024
-$rotOk = $rotDone -and (-not (Test-Path -LiteralPath $tmpRotLog)) -and (Test-Path -LiteralPath "$tmpRotLog.bak")
-Remove-Item -LiteralPath $tmpRotLog, "$tmpRotLog.bak" -Force -ErrorAction SilentlyContinue
+# 20. Diagnostic Clipboard Summary & Zero Persistent Footprint
 $sumText = Get-WinForgeDiagnosticSummary
-Assert-True ($rotOk -and ($sumText -match 'WinForge Summary') -and ($sumText -match 'Profile:')) "Log rotation archives oversized logs to .bak and Get-WinForgeDiagnosticSummary formats clean summary"
+$uiSrc = Get-Content -LiteralPath (Join-Path $root "functions\UI.ps1") -Raw
+$autoFileSrc = Get-Content -LiteralPath (Join-Path $root "functions\Automation.ps1") -Raw
+$zeroPersist = ($uiSrc -notmatch 'LOCALAPPDATA') -and ($autoFileSrc -notmatch 'LOCALAPPDATA')
+Assert-True ($zeroPersist -and ($sumText -match 'WinForge Summary') -and ($sumText -match 'Profile:')) "Diagnostic summary formats cleanly with zero LocalAppData persistence"
 
 # 21. Mutex Helper, Headless Revert Elevation & Shell Broadcast, Clean GPU Output
 $mutexRes = Invoke-WinForgeWithLogMutex -Action { return "mutex_ok" }
@@ -412,7 +410,7 @@ $expReqTrue = Test-WinForgeExplorerRestartRequired -Tweaks @([PSCustomObject]@{ 
 $expReqFalse = Test-WinForgeExplorerRestartRequired -Tweaks @([PSCustomObject]@{ Category = "Privacy" })
 Assert-True ($autoFnsOk -and $expReqTrue -and (-not $expReqFalse)) "Centralized Automation.ps1 hub and automatic Explorer restart detector verified"
 
-# 23. Automatic 5-Provider DNS Benchmark & Persistent Locale Preferences
+# 23. Automatic 5-Provider DNS Benchmark
 $dnsRoots = @(Get-WinForgeDnsRootProviders)
 $dnsProbe = Invoke-WinForgeDnsBenchmarkRound -Providers $dnsRoots -TimeoutMs 600
 $null = Start-WinForgeAutoDnsBenchmark -DurationSeconds 1 -IntervalSeconds 1
@@ -428,15 +426,7 @@ if ($sync.DnsBenchmarkTask) {
     $sync.DnsBenchmarkTask = $null
 }
 $benchDone = ($dnsRoots.Count -eq 5) -and ($dnsProbe.Count -eq 5) -and $sync.DnsBenchmark.Completed -and ($sync.DnsBenchmark.RoundsCompleted -ge 1)
-
-$prefPath = Get-WinForgeUserSettingsPath
-$hadPref = Test-Path -LiteralPath $prefPath
-$prevPrefRaw = if ($hadPref) { Get-Content -LiteralPath $prefPath -Raw -Encoding UTF8 } else { $null }
-$prefSaved = Save-WinForgeAutoPreferences -PreferredLocale "ja-JP"
-$prefRead = Get-WinForgeAutoPreferences
-if ($hadPref) { [System.IO.File]::WriteAllText($prefPath, $prevPrefRaw, [System.Text.UTF8Encoding]::new($false)) }
-else { Remove-Item -LiteralPath $prefPath -Force -ErrorAction SilentlyContinue }
-Assert-True ($benchDone -and $prefSaved -and ($prefRead.PreferredLocale -eq "ja-JP")) "Automatic 5-provider DNS benchmark and persistent locale preferences verified"
+Assert-True $benchDone "Automatic 5-provider DNS benchmark runs concurrently and completes cleanly"
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

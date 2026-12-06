@@ -372,60 +372,8 @@ function Install-WinForgeApps {
     return [PSCustomObject]@{ Installed = $okCount; Skipped = $skipCount; Failed = $failCount; RebootRequired = $rebootNeed }
 }
 
-function Invoke-WinForgeUpgradeAll {
-    if (-not (Resolve-WinForgeAutoWinget)) {
-        Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Winget is not available."
-        return $false
-    }
-    Write-WinForgeLog -Component "Apps" -Message "Upgrading all eligible installed packages via Winget..."
-    $upCode = Invoke-WinForgeWingetCommand -ArgumentList @("upgrade", "--all", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity") -Label "UpgradeAll" -LogSummary
-    Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Winget upgrade finished (ExitCode: $upCode)."
-    return ($upCode -eq 0)
-}
-
 # === Module: Automation.ps1 ===
-# WinForge Automation Hub - Centralized Startup Scanners, Preferences, Self-Healing & DNS Benchmark
-
-function Get-WinForgeUserSettingsPath {
-    <# Returns the persistent per-user preferences file path under LocalAppData. #>
-    return (Join-Path $env:LOCALAPPDATA "WinForge\settings.json")
-}
-
-function Get-WinForgeAutoPreferences {
-    <# Loads automatically persisted user preferences such as preferred display locale. #>
-    try {
-        $p = Get-WinForgeUserSettingsPath
-        if (Test-Path -LiteralPath $p) {
-            return ([System.IO.File]::ReadAllText($p, [System.Text.Encoding]::UTF8) | ConvertFrom-Json)
-        }
-    } catch { }
-    return $null
-}
-
-function Save-WinForgeAutoPreferences {
-    <# Automatically persists user preferences across sessions. #>
-    param([string]$PreferredLocale = "")
-    try {
-        $p = Get-WinForgeUserSettingsPath
-        $dir = Split-Path -Parent $p
-        if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
-        $existing = Get-WinForgeAutoPreferences
-        $locOut = if (-not [string]::IsNullOrWhiteSpace($PreferredLocale)) {
-            $PreferredLocale
-        } elseif ($existing -and $existing.PreferredLocale) {
-            [string]$existing.PreferredLocale
-        } elseif ($sync -and $sync.CurrentLocale) {
-            [string]$sync.CurrentLocale
-        } else {
-            ""
-        }
-        $payload = [ordered]@{ PreferredLocale = $locOut }
-        [System.IO.File]::WriteAllText($p, ($payload | ConvertTo-Json), [System.Text.UTF8Encoding]::new($false))
-        return $true
-    } catch {
-        return $false
-    }
-}
+# WinForge Automation Hub - Centralized Startup Scanners, Self-Healing & DNS Benchmark
 
 function Get-WinForgeDnsRootProviders {
     <# Returns the 5 distinct root DNS resolver providers and their family mappings from dns.json. #>
@@ -877,29 +825,6 @@ function Invoke-WinForgeWithLogMutex {
             }
             $mutex.Dispose()
         }
-    }
-}
-
-function Initialize-WinForgeLogRotation {
-    <# Archives winforge.log to .bak once it exceeds MaxBytes so temp logs stay bounded cleanly. #>
-    param(
-        [string]$LogPath = $(if ($sync) { [string]$sync.LogFile } else { "" }),
-        [long]$MaxBytes = 2097152
-    )
-
-    if ([string]::IsNullOrWhiteSpace($LogPath) -or (-not (Test-Path -LiteralPath $LogPath))) { return $false }
-    try {
-        $info = Get-Item -LiteralPath $LogPath -ErrorAction Stop
-        if ($info.Length -lt $MaxBytes) { return $false }
-        $rotated = Invoke-WinForgeWithLogMutex -Action {
-            $bak = "$LogPath.bak"
-            if (Test-Path -LiteralPath $bak) { Remove-Item -LiteralPath $bak -Force -ErrorAction SilentlyContinue }
-            Move-Item -LiteralPath $LogPath -Destination $bak -Force -ErrorAction Stop
-            return $true
-        }
-        return ($rotated -eq $true)
-    } catch {
-        return $false
     }
 }
 
@@ -2611,15 +2536,6 @@ function Register-WinForgeAppsEvents {
         Update-WinForgeAppsView
     })
     $sync.Controls["BtnAppsScanInstalled"].Add_Click({ Start-WinForgeAutoAppsScan })
-    $sync.Controls["BtnAppsUpgradeAll"].Add_Click({
-        $upMsg = Get-WinForgeText -Key "MsgConfirmUpgradeAll"
-        if ($sync.Form -and ([System.Windows.MessageBox]::Show($sync.Form, $upMsg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes)) {
-            return
-        }
-        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
-            Invoke-WinForgeUpgradeAll
-        } -OnComplete { Start-WinForgeAutoAppsScan }
-    })
 }
 
 # === Module: UI.Chrome.ps1 ===
@@ -2866,12 +2782,7 @@ function Show-WinForgeUI {
 
     $locales = Get-WinForgeAvailableLocales
     $sync.Controls["CmbLocale"].ItemsSource = $locales
-    $effectiveReqLocale = $sync.RequestedLocale
-    if ([string]::IsNullOrWhiteSpace($effectiveReqLocale)) {
-        $savedPrefs = Get-WinForgeAutoPreferences
-        if ($savedPrefs -and $savedPrefs.PreferredLocale) { $effectiveReqLocale = [string]$savedPrefs.PreferredLocale }
-    }
-    $detected = Resolve-WinForgeLocale -RequestedLocale $effectiveReqLocale
+    $detected = Resolve-WinForgeLocale -RequestedLocale $sync.RequestedLocale
     $sync.CurrentLocale = $detected
     $sync.Controls["CmbLocale"].SelectedValue = $detected
 
@@ -2879,7 +2790,6 @@ function Show-WinForgeUI {
         $sel = [string]$sync.Controls["CmbLocale"].SelectedValue
         if ($sel) {
             $null = Set-WinForgeLocale -LocaleCode $sel
-            $null = Save-WinForgeAutoPreferences -PreferredLocale $sel
             $sync.StatusText.Text = Get-WinForgeText -Key "StatusReady"
         }
     })
@@ -6396,7 +6306,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Revert Selected",
     "BtnClearSelection": "Clear",
     "BtnSelectRecommended": "Recommended",
-    "BtnUpgradeAll": "Upgrade All",
     "BtnDetectGpu": "Re-Scan GPU",
     "BtnOpenDriverPortal": "Driver Portal",
     "BtnResetDns": "Reset DHCP",
@@ -6548,7 +6457,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "No matching items found.",
     "BtnRebootNow": "Restart Now",
     "MsgConfirmReboot": "Restart Windows now to finish applying changes?",
-    "MsgConfirmUpgradeAll": "Upgrade all installed applications via Winget?",
     "MsgConfirmRevertTweaks": "Revert {0} selected system tweak(s) back to Windows defaults?",
     "DnsTestingBadge": "Testing DNS ({0}/{1})...",
     "DnsBestBadge": "Recommended: {0} ({1} ms)"
@@ -6564,7 +6472,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Varsayılana Döndür",
     "BtnClearSelection": "Temizle",
     "BtnSelectRecommended": "Önerilenler",
-    "BtnUpgradeAll": "Tümünü Güncelle",
     "BtnDetectGpu": "GPU Yeniden Tara",
     "BtnOpenDriverPortal": "Resmi Sürücü Sitesi",
     "BtnResetDns": "DHCP Sıfırla",
@@ -6716,7 +6623,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Eşleşen öğe bulunamadı.",
     "BtnRebootNow": "Şimdi Yeniden Başlat",
     "MsgConfirmReboot": "Değişikliklerin tamamlanması için Windows şimdi yeniden başlatılsın mı?",
-    "MsgConfirmUpgradeAll": "Kurulu tüm uygulamalar Winget ile güncellensin mi?",
     "MsgConfirmRevertTweaks": "Seçili {0} sistem ayarı Windows varsayılanlarına döndürülsün mü?",
     "DnsTestingBadge": "DNS Ölçülüyor ({0}/{1})...",
     "DnsBestBadge": "Önerilen: {0} ({1} ms)"
@@ -6732,7 +6638,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Zurücksetzen",
     "BtnClearSelection": "Leeren",
     "BtnSelectRecommended": "Empfohlen",
-    "BtnUpgradeAll": "Alle aktualisieren",
     "BtnDetectGpu": "GPU neu scannen",
     "BtnOpenDriverPortal": "Treiberportal",
     "BtnResetDns": "DHCP zurücksetzen",
@@ -6884,7 +6789,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Keine passenden Einträge gefunden.",
     "BtnRebootNow": "Jetzt neu starten",
     "MsgConfirmReboot": "Windows jetzt neu starten, um die Änderungen abzuschließen?",
-    "MsgConfirmUpgradeAll": "Alle installierten Apps über Winget aktualisieren?",
     "MsgConfirmRevertTweaks": "{0} ausgewählte Systemeinstellung(en) auf Standard zurücksetzen?",
     "DnsTestingBadge": "DNS-Test ({0}/{1})...",
     "DnsBestBadge": "Empfohlen: {0} ({1} ms)"
@@ -6900,7 +6804,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Rétablir",
     "BtnClearSelection": "Effacer",
     "BtnSelectRecommended": "Recommandé",
-    "BtnUpgradeAll": "Tout mettre à jour",
     "BtnDetectGpu": "Réanalyser le GPU",
     "BtnOpenDriverPortal": "Portail pilotes",
     "BtnResetDns": "Réinitialiser DHCP",
@@ -7052,7 +6955,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Aucun élément correspondant trouvé.",
     "BtnRebootNow": "Redémarrer",
     "MsgConfirmReboot": "Redémarrer Windows maintenant pour finaliser les modifications ?",
-    "MsgConfirmUpgradeAll": "Mettre à jour toutes les applications via Winget ?",
     "MsgConfirmRevertTweaks": "Rétablir {0} paramètre(s) système par défaut ?",
     "DnsTestingBadge": "Test DNS ({0}/{1})...",
     "DnsBestBadge": "Recommandé : {0} ({1} ms)"
@@ -7068,7 +6970,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Revertir selección",
     "BtnClearSelection": "Limpiar",
     "BtnSelectRecommended": "Recomendado",
-    "BtnUpgradeAll": "Actualizar todo",
     "BtnDetectGpu": "Reescanear GPU",
     "BtnOpenDriverPortal": "Portal de drivers",
     "BtnResetDns": "Restablecer DHCP",
@@ -7220,7 +7121,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "No se encontraron elementos.",
     "BtnRebootNow": "Reiniciar ahora",
     "MsgConfirmReboot": "¿Reiniciar Windows ahora para completar los cambios?",
-    "MsgConfirmUpgradeAll": "¿Actualizar todas las aplicaciones instaladas con Winget?",
     "MsgConfirmRevertTweaks": "¿Revertir {0} ajuste(s) del sistema a los valores predeterminados?",
     "DnsTestingBadge": "Probando DNS ({0}/{1})...",
     "DnsBestBadge": "Recomendado: {0} ({1} ms)"
@@ -7236,7 +7136,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Ripristina",
     "BtnClearSelection": "Cancella",
     "BtnSelectRecommended": "Consigliati",
-    "BtnUpgradeAll": "Aggiorna tutto",
     "BtnDetectGpu": "Riscansiona GPU",
     "BtnOpenDriverPortal": "Portale driver",
     "BtnResetDns": "Ripristina DHCP",
@@ -7388,7 +7287,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Nessun elemento corrispondente trovato.",
     "BtnRebootNow": "Riavvia ora",
     "MsgConfirmReboot": "Riavviare Windows ora per completare le modifiche?",
-    "MsgConfirmUpgradeAll": "Aggiornare tutte le app installate tramite Winget?",
     "MsgConfirmRevertTweaks": "Ripristinare {0} impostazione/i di sistema predefinite?",
     "DnsTestingBadge": "Test DNS ({0}/{1})...",
     "DnsBestBadge": "Consigliato: {0} ({1} ms)"
@@ -7404,7 +7302,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Reverter Seleção",
     "BtnClearSelection": "Limpar",
     "BtnSelectRecommended": "Recomendado",
-    "BtnUpgradeAll": "Atualizar Tudo",
     "BtnDetectGpu": "Reescanear GPU",
     "BtnOpenDriverPortal": "Portal de Drivers",
     "BtnResetDns": "Redefinir DHCP",
@@ -7556,7 +7453,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Nenhum item correspondente encontrado.",
     "BtnRebootNow": "Reiniciar agora",
     "MsgConfirmReboot": "Reiniciar o Windows agora para concluir as alterações?",
-    "MsgConfirmUpgradeAll": "Atualizar todos os aplicativos instalados via Winget?",
     "MsgConfirmRevertTweaks": "Reverter {0} ajuste(s) do sistema para o padrão do Windows?",
     "DnsTestingBadge": "Testando DNS ({0}/{1})...",
     "DnsBestBadge": "Recomendado: {0} ({1} ms)"
@@ -7572,7 +7468,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Reverter Seleção",
     "BtnClearSelection": "Limpar",
     "BtnSelectRecommended": "Recomendado",
-    "BtnUpgradeAll": "Atualizar Tudo",
     "BtnDetectGpu": "Reanalisar GPU",
     "BtnOpenDriverPortal": "Portal de Drivers",
     "BtnResetDns": "Repor DHCP",
@@ -7724,7 +7619,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Nenhum item correspondente encontrado.",
     "BtnRebootNow": "Reiniciar agora",
     "MsgConfirmReboot": "Reiniciar o Windows agora para concluir as alterações?",
-    "MsgConfirmUpgradeAll": "Atualizar todas as aplicações via Winget?",
     "MsgConfirmRevertTweaks": "Reverter {0} definição(ões) do sistema para o padrão?",
     "DnsTestingBadge": "A testar DNS ({0}/{1})...",
     "DnsBestBadge": "Recomendado: {0} ({1} ms)"
@@ -7740,7 +7634,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Сбросить",
     "BtnClearSelection": "Очистить",
     "BtnSelectRecommended": "Рекомендуемые",
-    "BtnUpgradeAll": "Обновить все",
     "BtnDetectGpu": "Пересканировать GPU",
     "BtnOpenDriverPortal": "Портал драйверов",
     "BtnResetDns": "Сброс DHCP",
@@ -7892,7 +7785,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Подходящих элементов не найдено.",
     "BtnRebootNow": "Перезагрузить",
     "MsgConfirmReboot": "Перезагрузить Windows сейчас для завершения изменений?",
-    "MsgConfirmUpgradeAll": "Обновить все установленные программы через Winget?",
     "MsgConfirmRevertTweaks": "Сбросить {0} выбранных настроек системы по умолчанию?",
     "DnsTestingBadge": "Тест DNS ({0}/{1})...",
     "DnsBestBadge": "Рекомендуем: {0} ({1} мс)"
@@ -7908,7 +7800,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Відновити",
     "BtnClearSelection": "Очистити",
     "BtnSelectRecommended": "Рекомендовані",
-    "BtnUpgradeAll": "Оновити все",
     "BtnDetectGpu": "Пересканувати GPU",
     "BtnOpenDriverPortal": "Портал драйверів",
     "BtnResetDns": "Скинути DHCP",
@@ -8060,7 +7951,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Нічого не знайдено.",
     "BtnRebootNow": "Перезавантажити",
     "MsgConfirmReboot": "Перезавантажити Windows зараз для завершення змін?",
-    "MsgConfirmUpgradeAll": "Оновити всі встановлені програми через Winget?",
     "MsgConfirmRevertTweaks": "Скинути {0} вибраних налаштувань до стандартних?",
     "DnsTestingBadge": "Тест DNS ({0}/{1})...",
     "DnsBestBadge": "Рекомендовано: {0} ({1} мс)"
@@ -8076,7 +7966,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Przywróć",
     "BtnClearSelection": "Wyczyść",
     "BtnSelectRecommended": "Zalecane",
-    "BtnUpgradeAll": "Aktualizuj wszystko",
     "BtnDetectGpu": "Skanuj GPU ponownie",
     "BtnOpenDriverPortal": "Portal sterowników",
     "BtnResetDns": "Resetuj DHCP",
@@ -8228,7 +8117,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Nie znaleziono pasujących pozycji.",
     "BtnRebootNow": "Uruchom ponownie",
     "MsgConfirmReboot": "Uruchomić ponownie Windows, aby zastosować zmiany?",
-    "MsgConfirmUpgradeAll": "Zaktualizować wszystkie zainstalowane aplikacje przez Winget?",
     "MsgConfirmRevertTweaks": "Przywrócić {0} wybrane ustawienia systemowe do domyślnych?",
     "DnsTestingBadge": "Test DNS ({0}/{1})...",
     "DnsBestBadge": "Zalecane: {0} ({1} ms)"
@@ -8244,7 +8132,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Terugzetten",
     "BtnClearSelection": "Wissen",
     "BtnSelectRecommended": "Aanbevolen",
-    "BtnUpgradeAll": "Alles bijwerken",
     "BtnDetectGpu": "GPU opnieuw scannen",
     "BtnOpenDriverPortal": "Driverportaal",
     "BtnResetDns": "DHCP resetten",
@@ -8396,7 +8283,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Geen overeenkomende items gevonden.",
     "BtnRebootNow": "Nu herstarten",
     "MsgConfirmReboot": "Windows nu opnieuw opstarten om wijzigingen te voltooien?",
-    "MsgConfirmUpgradeAll": "Alle geïnstalleerde apps bijwerken via Winget?",
     "MsgConfirmRevertTweaks": "{0} geselecteerde systeeminstelling(en) herstellen?",
     "DnsTestingBadge": "DNS testen ({0}/{1})...",
     "DnsBestBadge": "Aanbevolen: {0} ({1} ms)"
@@ -8412,7 +8298,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "元に戻す",
     "BtnClearSelection": "クリア",
     "BtnSelectRecommended": "推奨",
-    "BtnUpgradeAll": "すべて更新",
     "BtnDetectGpu": "GPU再スキャン",
     "BtnOpenDriverPortal": "公式ドライバー",
     "BtnResetDns": "DHCPリセット",
@@ -8564,7 +8449,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "一致する項目が見つかりません。",
     "BtnRebootNow": "今すぐ再起動",
     "MsgConfirmReboot": "変更を完了するために今すぐWindowsを再起動しますか？",
-    "MsgConfirmUpgradeAll": "Wingetでインストール済みアプリをすべて更新しますか？",
     "MsgConfirmRevertTweaks": "選択した {0} 個のシステム設定を既定に戻しますか？",
     "DnsTestingBadge": "DNS計測中 ({0}/{1})...",
     "DnsBestBadge": "推奨: {0} ({1} ms)"
@@ -8580,7 +8464,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "기본값으로 되돌리기",
     "BtnClearSelection": "지우기",
     "BtnSelectRecommended": "권장",
-    "BtnUpgradeAll": "모두 업데이트",
     "BtnDetectGpu": "GPU 다시 스캔",
     "BtnOpenDriverPortal": "공식 드라이버 포털",
     "BtnResetDns": "DHCP 초기화",
@@ -8732,7 +8615,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "일치하는 항목이 없습니다.",
     "BtnRebootNow": "지금 다시 시작",
     "MsgConfirmReboot": "변경 사항을 완료하려면 지금 Windows를 다시 시작하시겠습니까?",
-    "MsgConfirmUpgradeAll": "Winget으로 설치된 모든 앱을 업그레이드하시겠습니까?",
     "MsgConfirmRevertTweaks": "선택한 {0}개의 시스템 설정을 기본값으로 되돌리시겠습니까?",
     "DnsTestingBadge": "DNS 측정 중 ({0}/{1})...",
     "DnsBestBadge": "추천: {0} ({1} ms)"
@@ -8748,7 +8630,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "恢复默认",
     "BtnClearSelection": "清除",
     "BtnSelectRecommended": "推荐选择",
-    "BtnUpgradeAll": "全部更新",
     "BtnDetectGpu": "重新检测 GPU",
     "BtnOpenDriverPortal": "官方驱动页面",
     "BtnResetDns": "重置 DHCP",
@@ -8900,7 +8781,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "未找到匹配项。",
     "BtnRebootNow": "立即重启",
     "MsgConfirmReboot": "是否立即重启 Windows 以完成更改？",
-    "MsgConfirmUpgradeAll": "是否通过 Winget 升级所有已安装的应用？",
     "MsgConfirmRevertTweaks": "是否将选定的 {0} 项系统设置恢复为默认值？",
     "DnsTestingBadge": "正在测速 DNS ({0}/{1})...",
     "DnsBestBadge": "推荐: {0} ({1} ms)"
@@ -8916,7 +8796,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "還原預設",
     "BtnClearSelection": "清除",
     "BtnSelectRecommended": "推薦項目",
-    "BtnUpgradeAll": "全部更新",
     "BtnDetectGpu": "重新掃描 GPU",
     "BtnOpenDriverPortal": "官方驅動入口",
     "BtnResetDns": "重設 DHCP",
@@ -9068,7 +8947,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "找不到相符項目。",
     "BtnRebootNow": "立即重新啟動",
     "MsgConfirmReboot": "是否立即重新啟動 Windows 以完成變更？",
-    "MsgConfirmUpgradeAll": "是否透過 Winget 升級所有已安裝的應用程式？",
     "MsgConfirmRevertTweaks": "是否將選取的 {0} 項系統設定還原為預設值？",
     "DnsTestingBadge": "正在測試 DNS ({0}/{1})...",
     "DnsBestBadge": "建議: {0} ({1} ms)"
@@ -9084,7 +8962,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "استرجاع الافتراضي",
     "BtnClearSelection": "مسح",
     "BtnSelectRecommended": "الموصى به",
-    "BtnUpgradeAll": "تحديث الكل",
     "BtnDetectGpu": "إعادة فحص GPU",
     "BtnOpenDriverPortal": "بوابة التعريفات",
     "BtnResetDns": "إعادة DHCP",
@@ -9236,7 +9113,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "لم يتم العثور على عناصر مطابقة.",
     "BtnRebootNow": "إعادة التشغيل الآن",
     "MsgConfirmReboot": "هل تريد إعادة تشغيل Windows الآن لإكمال التغييرات؟",
-    "MsgConfirmUpgradeAll": "هل تريد تحديث جميع التطبيقات المثبتة عبر Winget؟",
     "MsgConfirmRevertTweaks": "هل تريد إرجاع {0} من إعدادات النظام إلى الوضع الافتراضي؟",
     "DnsTestingBadge": "جارٍ اختبار DNS ({0}/{1})...",
     "DnsBestBadge": "الموصى به: {0} ({1} ms)"
@@ -9252,7 +9128,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "डिफ़ॉल्ट पर वापस जाएं",
     "BtnClearSelection": "साफ़ करें",
     "BtnSelectRecommended": "अनुशंसित",
-    "BtnUpgradeAll": "सभी अपडेट करें",
     "BtnDetectGpu": "GPU पुनः स्कैन",
     "BtnOpenDriverPortal": "आधिकारिक ड्राइवर पोर्टल",
     "BtnResetDns": "DHCP रीसेट करें",
@@ -9404,7 +9279,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "कोई मिलता-जुलता आइटम नहीं मिला।",
     "BtnRebootNow": "अभी पुनः आरंभ करें",
     "MsgConfirmReboot": "बदलाव पूरा करने के लिए अभी Windows पुनः आरंभ करें?",
-    "MsgConfirmUpgradeAll": "Winget से सभी इंस्टॉल किए गए ऐप्स अपडेट करें?",
     "MsgConfirmRevertTweaks": "चयनित {0} सिस्टम सेटिंग्स को डिफ़ॉल्ट पर वापस लाएँ?",
     "DnsTestingBadge": "DNS परीक्षण ({0}/{1})...",
     "DnsBestBadge": "अनुशंसित: {0} ({1} ms)"
@@ -9420,7 +9294,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Kembalikan",
     "BtnClearSelection": "Bersihkan",
     "BtnSelectRecommended": "Direkomendasikan",
-    "BtnUpgradeAll": "Perbarui Semua",
     "BtnDetectGpu": "Pindai Ulang GPU",
     "BtnOpenDriverPortal": "Portal Driver",
     "BtnResetDns": "Reset DHCP",
@@ -9572,7 +9445,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Tidak ada item yang cocok.",
     "BtnRebootNow": "Mulai Ulang Sekarang",
     "MsgConfirmReboot": "Mulai ulang Windows sekarang untuk menyelesaikan perubahan?",
-    "MsgConfirmUpgradeAll": "Perbarui semua aplikasi terpasang via Winget?",
     "MsgConfirmRevertTweaks": "Kembalikan {0} pengaturan sistem terpilih ke default?",
     "DnsTestingBadge": "Menguji DNS ({0}/{1})...",
     "DnsBestBadge": "Disarankan: {0} ({1} ms)"
@@ -9588,7 +9460,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Khôi phục mặc định",
     "BtnClearSelection": "Xóa chọn",
     "BtnSelectRecommended": "Khuyên dùng",
-    "BtnUpgradeAll": "Cập nhật tất cả",
     "BtnDetectGpu": "Quét lại GPU",
     "BtnOpenDriverPortal": "Trang tải Driver",
     "BtnResetDns": "Đặt lại DHCP",
@@ -9740,7 +9611,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Không tìm thấy mục phù hợp.",
     "BtnRebootNow": "Khởi động lại",
     "MsgConfirmReboot": "Khởi động lại Windows ngay để hoàn tất thay đổi?",
-    "MsgConfirmUpgradeAll": "Nâng cấp tất cả ứng dụng đã cài qua Winget?",
     "MsgConfirmRevertTweaks": "Hoàn tác {0} tinh chỉnh hệ thống về mặc định?",
     "DnsTestingBadge": "Đang đo DNS ({0}/{1})...",
     "DnsBestBadge": "Đề xuất: {0} ({1} ms)"
@@ -9756,7 +9626,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "คืนค่าเริ่มต้น",
     "BtnClearSelection": "ล้าง",
     "BtnSelectRecommended": "แนะนำ",
-    "BtnUpgradeAll": "อัปเดตทั้งหมด",
     "BtnDetectGpu": "สแกน GPU ใหม่",
     "BtnOpenDriverPortal": "พอร์ทัลไดรเวอร์",
     "BtnResetDns": "รีเซ็ต DHCP",
@@ -9908,7 +9777,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "ไม่พบรายการที่ตรงกัน",
     "BtnRebootNow": "รีสตาร์ททันที",
     "MsgConfirmReboot": "รีสตาร์ท Windows ทันทีเพื่อใช้การเปลี่ยนแปลงให้เสร็จสิ้นหรือไม่?",
-    "MsgConfirmUpgradeAll": "อัปเกรดแอปที่ติดตั้งทั้งหมดผ่าน Winget หรือไม่?",
     "MsgConfirmRevertTweaks": "คืนค่าการตั้งค่าระบบที่เลือก {0} รายการเป็นค่าเริ่มต้นหรือไม่?",
     "DnsTestingBadge": "กำลังทดสอบ DNS ({0}/{1})...",
     "DnsBestBadge": "แนะนำ: {0} ({1} ms)"
@@ -9924,7 +9792,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Återställ",
     "BtnClearSelection": "Rensa",
     "BtnSelectRecommended": "Rekommenderad",
-    "BtnUpgradeAll": "Uppdatera alla",
     "BtnDetectGpu": "Skanna om GPU",
     "BtnOpenDriverPortal": "Drivrutinsportal",
     "BtnResetDns": "Återställ DHCP",
@@ -10076,7 +9943,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Inga matchande objekt hittades.",
     "BtnRebootNow": "Starta om nu",
     "MsgConfirmReboot": "Starta om Windows nu för att slutföra ändringarna?",
-    "MsgConfirmUpgradeAll": "Uppgradera alla installerade appar via Winget?",
     "MsgConfirmRevertTweaks": "Återställ {0} valda systemjusteringar till standard?",
     "DnsTestingBadge": "Testar DNS ({0}/{1})...",
     "DnsBestBadge": "Rekommenderas: {0} ({1} ms)"
@@ -10092,7 +9958,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Tilbakestill",
     "BtnClearSelection": "Tøm",
     "BtnSelectRecommended": "Anbefalt",
-    "BtnUpgradeAll": "Oppdater alle",
     "BtnDetectGpu": "Skann GPU på nytt",
     "BtnOpenDriverPortal": "Driverportal",
     "BtnResetDns": "Tilbakestill DHCP",
@@ -10244,7 +10109,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Ingen samsvarende elementer funnet.",
     "BtnRebootNow": "Start på nytt nå",
     "MsgConfirmReboot": "Starte Windows på nytt nå for å fullføre endringene?",
-    "MsgConfirmUpgradeAll": "Oppgradere alle installerte apper via Winget?",
     "MsgConfirmRevertTweaks": "Tilbakestille {0} valgte systeminnstillinger til standard?",
     "DnsTestingBadge": "Tester DNS ({0}/{1})...",
     "DnsBestBadge": "Anbefalt: {0} ({1} ms)"
@@ -10260,7 +10124,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Nulstil",
     "BtnClearSelection": "Ryd",
     "BtnSelectRecommended": "Anbefalet",
-    "BtnUpgradeAll": "Opdater alle",
     "BtnDetectGpu": "Scan GPU igen",
     "BtnOpenDriverPortal": "Driverportal",
     "BtnResetDns": "Nulstil DHCP",
@@ -10412,7 +10275,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Ingen matchende elementer fundet.",
     "BtnRebootNow": "Genstart nu",
     "MsgConfirmReboot": "Genstart Windows nu for at færdiggøre ændringerne?",
-    "MsgConfirmUpgradeAll": "Opgrader alle installerede apps via Winget?",
     "MsgConfirmRevertTweaks": "Nulstil {0} valgte systemindstillinger til standard?",
     "DnsTestingBadge": "Tester DNS ({0}/{1})...",
     "DnsBestBadge": "Anbefalet: {0} ({1} ms)"
@@ -10428,7 +10290,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Palauta",
     "BtnClearSelection": "Tyhjennä",
     "BtnSelectRecommended": "Suositellut",
-    "BtnUpgradeAll": "Päivitä kaikki",
     "BtnDetectGpu": "Skannaa GPU uudelleen",
     "BtnOpenDriverPortal": "Ajuriportaali",
     "BtnResetDns": "Palauta DHCP",
@@ -10580,7 +10441,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Vastaavia kohteita ei löytynyt.",
     "BtnRebootNow": "Käynnistä uudelleen",
     "MsgConfirmReboot": "Käynnistetäänkö Windows uudelleen muutosten viimeistelemiseksi?",
-    "MsgConfirmUpgradeAll": "Päivitetäänkö kaikki asennetut sovellukset Wingetillä?",
     "MsgConfirmRevertTweaks": "Palautetaanko {0} valittua järjestelmäasetusta oletusarvoihin?",
     "DnsTestingBadge": "Testataan DNS ({0}/{1})...",
     "DnsBestBadge": "Suositeltu: {0} ({1} ms)"
@@ -10596,7 +10456,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Obnovit výchozí",
     "BtnClearSelection": "Vymazat",
     "BtnSelectRecommended": "Doporučené",
-    "BtnUpgradeAll": "Aktualizovat vše",
     "BtnDetectGpu": "Znovu skenovat GPU",
     "BtnOpenDriverPortal": "Portál ovladačů",
     "BtnResetDns": "Resetovat DHCP",
@@ -10748,7 +10607,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Nebyly nalezeny žádné položky.",
     "BtnRebootNow": "Restartovat nyní",
     "MsgConfirmReboot": "Restartovat Windows nyní pro dokončení změn?",
-    "MsgConfirmUpgradeAll": "Aktualizovat všechny nainstalované aplikace přes Winget?",
     "MsgConfirmRevertTweaks": "Vrátit {0} vybraných nastavení systému na výchozí?",
     "DnsTestingBadge": "Testování DNS ({0}/{1})...",
     "DnsBestBadge": "Doporučeno: {0} ({1} ms)"
@@ -10764,7 +10622,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Obnoviť predvolené",
     "BtnClearSelection": "Vymazať",
     "BtnSelectRecommended": "Odporúčané",
-    "BtnUpgradeAll": "Aktualizovať všetko",
     "BtnDetectGpu": "Znova skenovať GPU",
     "BtnOpenDriverPortal": "Portál ovládačov",
     "BtnResetDns": "Resetovať DHCP",
@@ -10916,7 +10773,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Nenašli sa žiadne položky.",
     "BtnRebootNow": "Reštartovať teraz",
     "MsgConfirmReboot": "Reštartovať Windows teraz na dokončenie zmien?",
-    "MsgConfirmUpgradeAll": "Aktualizovať všetky nainštalované aplikácie cez Winget?",
     "MsgConfirmRevertTweaks": "Vrátiť {0} vybraných nastavení systému na predvolené?",
     "DnsTestingBadge": "Testovanie DNS ({0}/{1})...",
     "DnsBestBadge": "Odporúčané: {0} ({1} ms)"
@@ -10932,7 +10788,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Visszaállítás",
     "BtnClearSelection": "Törlés",
     "BtnSelectRecommended": "Ajánlott",
-    "BtnUpgradeAll": "Összes frissítése",
     "BtnDetectGpu": "GPU újraolvasása",
     "BtnOpenDriverPortal": "Illesztőportál",
     "BtnResetDns": "DHCP alaphelyzet",
@@ -11084,7 +10939,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Nincs találat.",
     "BtnRebootNow": "Újraindítás most",
     "MsgConfirmReboot": "Újraindítja a Windowst a módosítások befejezéséhez?",
-    "MsgConfirmUpgradeAll": "Frissíti az összes telepített alkalmazást Winget segítségével?",
     "MsgConfirmRevertTweaks": "Visszaállítja a kijelölt {0} rendszerbeállítást alapértelmezettre?",
     "DnsTestingBadge": "DNS teszt ({0}/{1})...",
     "DnsBestBadge": "Ajánlott: {0} ({1} ms)"
@@ -11100,7 +10954,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Revino la implicit",
     "BtnClearSelection": "Șterge",
     "BtnSelectRecommended": "Recomandat",
-    "BtnUpgradeAll": "Actualizează tot",
     "BtnDetectGpu": "Rescanează GPU",
     "BtnOpenDriverPortal": "Portal drivere",
     "BtnResetDns": "Resetează DHCP",
@@ -11252,7 +11105,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Nu s-au găsit elemente.",
     "BtnRebootNow": "Repornește acum",
     "MsgConfirmReboot": "Reporniți Windows acum pentru a finaliza modificările?",
-    "MsgConfirmUpgradeAll": "Actualizați toate aplicațiile instalate prin Winget?",
     "MsgConfirmRevertTweaks": "Reveniți la valorile implicite pentru {0} setări?",
     "DnsTestingBadge": "Testare DNS ({0}/{1})...",
     "DnsBestBadge": "Recomandat: {0} ({1} ms)"
@@ -11268,7 +11120,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Върни по подразбиране",
     "BtnClearSelection": "Изчисти",
     "BtnSelectRecommended": "Препоръчани",
-    "BtnUpgradeAll": "Обнови всички",
     "BtnDetectGpu": "Сканирай GPU отново",
     "BtnOpenDriverPortal": "Портал за драйвери",
     "BtnResetDns": "Нулирай DHCP",
@@ -11420,7 +11271,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Няма намерени елементи.",
     "BtnRebootNow": "Рестартирай сега",
     "MsgConfirmReboot": "Рестартиране на Windows сега за завършване на промените?",
-    "MsgConfirmUpgradeAll": "Надграждане на всички инсталирани приложения чрез Winget?",
     "MsgConfirmRevertTweaks": "Връщане на {0} избрани системни настройки по подразбиране?",
     "DnsTestingBadge": "Тест на DNS ({0}/{1})...",
     "DnsBestBadge": "Препоръчано: {0} ({1} ms)"
@@ -11436,7 +11286,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Επαναφορά",
     "BtnClearSelection": "Εκκαθάριση",
     "BtnSelectRecommended": "Προτεινόμενα",
-    "BtnUpgradeAll": "Ενημέρωση όλων",
     "BtnDetectGpu": "Επανασάρωση GPU",
     "BtnOpenDriverPortal": "Πύλη drivers",
     "BtnResetDns": "Επαναφορά DHCP",
@@ -11588,7 +11437,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Δεν βρέθηκαν στοιχεία.",
     "BtnRebootNow": "Επανεκκίνηση τώρα",
     "MsgConfirmReboot": "Επανεκκίνηση των Windows τώρα για ολοκλήρωση των αλλαγών;",
-    "MsgConfirmUpgradeAll": "Αναβάθμιση όλων των εφαρμογών μέσω Winget;",
     "MsgConfirmRevertTweaks": "Επαναφορά {0} επιλεγμένων ρυθμίσεων συστήματος στα προεπιλεγμένα;",
     "DnsTestingBadge": "Έλεγχος DNS ({0}/{1})...",
     "DnsBestBadge": "Προτεινόμενο: {0} ({1} ms)"
@@ -11604,7 +11452,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "שחזר ברירת מחדל",
     "BtnClearSelection": "נקה",
     "BtnSelectRecommended": "מומלץ",
-    "BtnUpgradeAll": "עדכן הכל",
     "BtnDetectGpu": "סרוק GPU מחדש",
     "BtnOpenDriverPortal": "פורטל דרייברים",
     "BtnResetDns": "אפס DHCP",
@@ -11756,7 +11603,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "לא נמצאו פריטים תואמים.",
     "BtnRebootNow": "הפעל מחדש כעת",
     "MsgConfirmReboot": "להפעיל מחדש את Windows כעת להשלמת השינויים?",
-    "MsgConfirmUpgradeAll": "לשדרג את כל האפליקציות המותקנות דרך Winget?",
     "MsgConfirmRevertTweaks": "להחזיר {0} הגדרות מערכת נבחרות לברירת המחדל?",
     "DnsTestingBadge": "בודק DNS ({0}/{1})...",
     "DnsBestBadge": "מומלץ: {0} ({1} ms)"
@@ -11772,7 +11618,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "بازگردانی پیش‌فرض",
     "BtnClearSelection": "پاک کردن",
     "BtnSelectRecommended": "پیشنهادی",
-    "BtnUpgradeAll": "به‌روزرسانی همه",
     "BtnDetectGpu": "اسکن مجدد GPU",
     "BtnOpenDriverPortal": "سایت رسمی درایور",
     "BtnResetDns": "بازنشانی DHCP",
@@ -11924,7 +11769,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "مورد مطابقی یافت نشد.",
     "BtnRebootNow": "راه‌اندازی مجدد",
     "MsgConfirmReboot": "ویندوز برای تکمیل تغییرات اکنون راه‌اندازی مجدد شود؟",
-    "MsgConfirmUpgradeAll": "همه برنامه‌های نصب‌شده با Winget به‌روزرسانی شوند؟",
     "MsgConfirmRevertTweaks": "{0} تنظیم انتخاب‌شده سیستم به پیش‌فرض برگردانده شود؟",
     "DnsTestingBadge": "آزمایش DNS ({0}/{1})...",
     "DnsBestBadge": "پیشنهادی: {0} ({1} ms)"
@@ -11940,7 +11784,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Pulihkan Lalai",
     "BtnClearSelection": "Kosongkan",
     "BtnSelectRecommended": "Disyorkan",
-    "BtnUpgradeAll": "Kemas Kini Semua",
     "BtnDetectGpu": "Imbas Semula GPU",
     "BtnOpenDriverPortal": "Portal Pemacu",
     "BtnResetDns": "Tetap Semula DHCP",
@@ -12092,7 +11935,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Tiada item sepadan ditemui.",
     "BtnRebootNow": "Mulakan Semula",
     "MsgConfirmReboot": "Mulakan semula Windows sekarang untuk melengkapkan perubahan?",
-    "MsgConfirmUpgradeAll": "Naik taraf semua aplikasi terpasang melalui Winget?",
     "MsgConfirmRevertTweaks": "Pulihkan {0} tetapan sistem dipilih kepada asal?",
     "DnsTestingBadge": "Menguji DNS ({0}/{1})...",
     "DnsBestBadge": "Disyorkan: {0} ({1} ms)"
@@ -12108,7 +11950,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Ibalik sa Default",
     "BtnClearSelection": "I-clear",
     "BtnSelectRecommended": "Inirerekomenda",
-    "BtnUpgradeAll": "I-update Lahat",
     "BtnDetectGpu": "I-scan Muli ang GPU",
     "BtnOpenDriverPortal": "Driver Portal",
     "BtnResetDns": "I-reset ang DHCP",
@@ -12260,7 +12101,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Walang nahanap na item.",
     "BtnRebootNow": "I-restart Ngayon",
     "MsgConfirmReboot": "I-restart ang Windows ngayon upang makumpleto ang mga pagbabago?",
-    "MsgConfirmUpgradeAll": "I-upgrade lahat ng naka-install na app gamit ang Winget?",
     "MsgConfirmRevertTweaks": "Ibalik ang {0} napiling tweak ng system sa default?",
     "DnsTestingBadge": "Sinusubukan ang DNS ({0}/{1})...",
     "DnsBestBadge": "Inirerekomenda: {0} ({1} ms)"
@@ -12276,7 +12116,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "পূর্বাবস্থায় ফেরান",
     "BtnClearSelection": "মুছুন",
     "BtnSelectRecommended": "প্রস্তাবিত",
-    "BtnUpgradeAll": "সব আপডেট করুন",
     "BtnDetectGpu": "GPU পুনরায় স্ক্যান",
     "BtnOpenDriverPortal": "অফিসিয়াল ড্রাইভার",
     "BtnResetDns": "DHCP রিসেট",
@@ -12428,7 +12267,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "কোনো মিল পাওয়া যায়নি।",
     "BtnRebootNow": "এখনই রিস্টার্ট করুন",
     "MsgConfirmReboot": "পরিবর্তন সম্পন্ন করতে এখনই Windows রিস্টার্ট করবেন?",
-    "MsgConfirmUpgradeAll": "Winget দিয়ে সব ইনস্টল করা অ্যাপ আপগ্রেড করবেন?",
     "MsgConfirmRevertTweaks": "নির্বাচিত {0}টি সিস্টেম সেটিংস ডিফল্টে ফিরিয়ে নেবেন?",
     "DnsTestingBadge": "DNS পরীক্ষা ({0}/{1})...",
     "DnsBestBadge": "প্রস্তাবিত: {0} ({1} ms)"
@@ -12444,7 +12282,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "ڈیفالٹ پر واپس",
     "BtnClearSelection": "صاف کریں",
     "BtnSelectRecommended": "تجویز کردہ",
-    "BtnUpgradeAll": "سب اپڈیٹ کریں",
     "BtnDetectGpu": "GPU دوبارہ اسکین",
     "BtnOpenDriverPortal": "ڈرائیور پورٹل",
     "BtnResetDns": "DHCP ری سیٹ",
@@ -12596,7 +12433,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "کوئی مماثل آئٹم نہیں ملا۔",
     "BtnRebootNow": "ابھی ری اسٹارٹ کریں",
     "MsgConfirmReboot": "تبدیلیاں مکمل کرنے کے لیے ابھی Windows دوبارہ شروع کریں؟",
-    "MsgConfirmUpgradeAll": "Winget کے ذریعے تمام انسٹال شدہ ایپس اپ گریڈ کریں؟",
     "MsgConfirmRevertTweaks": "منتخب {0} سسٹم ترتیبات کو ڈیفالٹ پر واپس لائیں؟",
     "DnsTestingBadge": "DNS ٹیسٹ ({0}/{1})...",
     "DnsBestBadge": "تجویز کردہ: {0} ({1} ms)"
@@ -12612,7 +12448,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Sıfırla",
     "BtnClearSelection": "Təmizlə",
     "BtnSelectRecommended": "Tövsiyə edilən",
-    "BtnUpgradeAll": "Hamısını Yenilə",
     "BtnDetectGpu": "GPU Yenidən Skan",
     "BtnOpenDriverPortal": "Rəsmi Sürücü Portalı",
     "BtnResetDns": "DHCP Sıfırla",
@@ -12764,7 +12599,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Uyğun nəticə tapılmadı.",
     "BtnRebootNow": "İndi Yenidən Başlat",
     "MsgConfirmReboot": "Dəyişiklikləri tamamlamaq üçün Windows indi yenidən başlasın?",
-    "MsgConfirmUpgradeAll": "Quraşdırılmış bütün tətbiqlər Winget ilə yenilənsin?",
     "MsgConfirmRevertTweaks": "Seçilmiş {0} sistem ayarı ilkin vəziyyətə qaytarılsın?",
     "DnsTestingBadge": "DNS Ölçülür ({0}/{1})...",
     "DnsBestBadge": "Tövsiyə: {0} ({1} ms)"
@@ -12780,7 +12614,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Қалпына келтіру",
     "BtnClearSelection": "Тазарту",
     "BtnSelectRecommended": "Ұсынылған",
-    "BtnUpgradeAll": "Барлығын жаңарту",
     "BtnDetectGpu": "GPU қайта сканерлеу",
     "BtnOpenDriverPortal": "Драйвер порталы",
     "BtnResetDns": "DHCP қалпына келтіру",
@@ -12932,7 +12765,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Сәйкес элементтер табылмады.",
     "BtnRebootNow": "Қазір қайта қосу",
     "MsgConfirmReboot": "Өзгерістерді аяқтау үшін Windows-ты қазір қайта қосу керек пе?",
-    "MsgConfirmUpgradeAll": "Орнатылған барлық қолданбаларды Winget арқылы жаңарту керек пе?",
     "MsgConfirmRevertTweaks": "Таңдалған {0} жүйе баптауын бастапқы күйге қайтару керек пе?",
     "DnsTestingBadge": "DNS тексеру ({0}/{1})...",
     "DnsBestBadge": "Ұсынылатын: {0} ({1} ms)"
@@ -12948,7 +12780,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Asliga qaytarish",
     "BtnClearSelection": "Tozalash",
     "BtnSelectRecommended": "Tavsiya etilgan",
-    "BtnUpgradeAll": "Hammasini yangilash",
     "BtnDetectGpu": "GPU qayta skanerlash",
     "BtnOpenDriverPortal": "Rasmiy drayver portali",
     "BtnResetDns": "DHCP tiklash",
@@ -13100,7 +12931,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Mos keladigan element topilmadi.",
     "BtnRebootNow": "Hozir qayta yuklash",
     "MsgConfirmReboot": "Oʻzgarishlarni yakunlash uchun Windows qayta yuklansinmi?",
-    "MsgConfirmUpgradeAll": "Oʻrnatilgan barcha ilovalar Winget orqali yangilansinmi?",
     "MsgConfirmRevertTweaks": "Tanlangan {0} tizim sozlamasi asl holiga qaytarilsinmi?",
     "DnsTestingBadge": "DNS tekshirilmoqda ({0}/{1})...",
     "DnsBestBadge": "Tavsiya: {0} ({1} ms)"
@@ -13116,7 +12946,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Vrati podrazumevano",
     "BtnClearSelection": "Obriši",
     "BtnSelectRecommended": "Preporučeno",
-    "BtnUpgradeAll": "Ažuriraj sve",
     "BtnDetectGpu": "Ponovo skeniraj GPU",
     "BtnOpenDriverPortal": "Portal drajvera",
     "BtnResetDns": "Resetuj DHCP",
@@ -13268,7 +13097,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Nema pronađenih stavki.",
     "BtnRebootNow": "Restartuj sada",
     "MsgConfirmReboot": "Restartovati Windows sada radi primene izmena?",
-    "MsgConfirmUpgradeAll": "Nadograditi sve instalirane aplikacije putem Winget-a?",
     "MsgConfirmRevertTweaks": "Vratiti {0} izabranih sistemskih postavki na podrazumevano?",
     "DnsTestingBadge": "Testiranje DNS ({0}/{1})...",
     "DnsBestBadge": "Preporučeno: {0} ({1} ms)"
@@ -13284,7 +13112,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Vrati zadano",
     "BtnClearSelection": "Očisti",
     "BtnSelectRecommended": "Preporučeno",
-    "BtnUpgradeAll": "Ažuriraj sve",
     "BtnDetectGpu": "Ponovno skeniraj GPU",
     "BtnOpenDriverPortal": "Portal upravljačkih programa",
     "BtnResetDns": "Resetiraj DHCP",
@@ -13436,7 +13263,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Nema pronađenih stavki.",
     "BtnRebootNow": "Ponovno pokreni",
     "MsgConfirmReboot": "Ponovno pokrenuti Windows sada za dovršetak promjena?",
-    "MsgConfirmUpgradeAll": "Nadograditi sve instalirane aplikacije putem Wingeta?",
     "MsgConfirmRevertTweaks": "Vratiti {0} odabranih postavki sustava na zadano?",
     "DnsTestingBadge": "Testiranje DNS-a ({0}/{1})...",
     "DnsBestBadge": "Preporučeno: {0} ({1} ms)"
@@ -13452,7 +13278,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Povrni privzeto",
     "BtnClearSelection": "Počisti",
     "BtnSelectRecommended": "Priporočeno",
-    "BtnUpgradeAll": "Posodobi vse",
     "BtnDetectGpu": "Znova preglej GPU",
     "BtnOpenDriverPortal": "Portal gonilnikov",
     "BtnResetDns": "Ponastavi DHCP",
@@ -13604,7 +13429,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Ni ujemajočih se elementov.",
     "BtnRebootNow": "Znova zaženi zdaj",
     "MsgConfirmReboot": "Želite zdaj znova zagnati Windows za dokončanje sprememb?",
-    "MsgConfirmUpgradeAll": "Nadgraditi vse nameščene aplikacije prek Wingeta?",
     "MsgConfirmRevertTweaks": "Povrniti {0} izbranih sistemskih nastavitev na privzeto?",
     "DnsTestingBadge": "Preizkus DNS ({0}/{1})...",
     "DnsBestBadge": "Priporočeno: {0} ({1} ms)"
@@ -13620,7 +13444,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Atstatyti",
     "BtnClearSelection": "Išvalyti",
     "BtnSelectRecommended": "Rekomenduojama",
-    "BtnUpgradeAll": "Atnaujinti viską",
     "BtnDetectGpu": "Iš naujo nuskaityti GPU",
     "BtnOpenDriverPortal": "Tvarkyklių portalas",
     "BtnResetDns": "Atstatyti DHCP",
@@ -13772,7 +13595,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Atitinkančių elementų nerasta.",
     "BtnRebootNow": "Paleisti iš naujo",
     "MsgConfirmReboot": "Paleisti Windows iš naujo dabar, kad užbaigtumėte pakeitimus?",
-    "MsgConfirmUpgradeAll": "Atnaujinti visas įdiegtas programas per Winget?",
     "MsgConfirmRevertTweaks": "Atkurti {0} pasirinktų sistemos nustatymų į numatytuosius?",
     "DnsTestingBadge": "DNS testas ({0}/{1})...",
     "DnsBestBadge": "Rekomenduojama: {0} ({1} ms)"
@@ -13788,7 +13610,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Atiestatīt",
     "BtnClearSelection": "Notīrīt",
     "BtnSelectRecommended": "Ieteicams",
-    "BtnUpgradeAll": "Atjaunināt visu",
     "BtnDetectGpu": "Atkārtoti skenēt GPU",
     "BtnOpenDriverPortal": "Draiveru portāls",
     "BtnResetDns": "Atiestatīt DHCP",
@@ -13940,7 +13761,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Atbilstošs vienums nav atrasts.",
     "BtnRebootNow": "Restartēt tūlīt",
     "MsgConfirmReboot": "Restartēt Windows tūlīt, lai pabeigtu izmaiņas?",
-    "MsgConfirmUpgradeAll": "Atjaunināt visas instalētās programmas ar Winget?",
     "MsgConfirmRevertTweaks": "Atjaunot {0} atlasītos sistēmas iestatījumus uz noklusējumu?",
     "DnsTestingBadge": "DNS tests ({0}/{1})...",
     "DnsBestBadge": "Ieteicams: {0} ({1} ms)"
@@ -13956,7 +13776,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Taasta vaikeväärtus",
     "BtnClearSelection": "Tühjenda",
     "BtnSelectRecommended": "Soovitatav",
-    "BtnUpgradeAll": "Uuenda kõik",
     "BtnDetectGpu": "Skanni GPU uuesti",
     "BtnOpenDriverPortal": "Draiverite portaal",
     "BtnResetDns": "Lähtesta DHCP",
@@ -14108,7 +13927,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Vastavaid kirjeid ei leitud.",
     "BtnRebootNow": "Taaskäivita kohe",
     "MsgConfirmReboot": "Taaskäivitada Windows kohe muudatuste lõpuleviimiseks?",
-    "MsgConfirmUpgradeAll": "Uuendada kõik installitud rakendused Wingeti kaudu?",
     "MsgConfirmRevertTweaks": "Taastada {0} valitud süsteemisätet vaikeväärtusele?",
     "DnsTestingBadge": "DNS-i test ({0}/{1})...",
     "DnsBestBadge": "Soovitatav: {0} ({1} ms)"
@@ -14124,7 +13942,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Reverteix",
     "BtnClearSelection": "Neteja",
     "BtnSelectRecommended": "Recomanat",
-    "BtnUpgradeAll": "Actualitza-ho tot",
     "BtnDetectGpu": "Torna a escanejar GPU",
     "BtnOpenDriverPortal": "Portal de controladors",
     "BtnResetDns": "Reinicia DHCP",
@@ -14276,7 +14093,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "No s'han trobat elements.",
     "BtnRebootNow": "Reinicia ara",
     "MsgConfirmReboot": "Voleu reiniciar Windows ara per completar els canvis?",
-    "MsgConfirmUpgradeAll": "Actualitzar totes les aplicacions instal·lades amb Winget?",
     "MsgConfirmRevertTweaks": "Revertir {0} ajustaments del sistema als valors per defecte?",
     "DnsTestingBadge": "Provant DNS ({0}/{1})...",
     "DnsBestBadge": "Recomanat: {0} ({1} ms)"
@@ -14292,7 +14108,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Leheneratu",
     "BtnClearSelection": "Garbitu",
     "BtnSelectRecommended": "Gomendatua",
-    "BtnUpgradeAll": "Eguneratu dena",
     "BtnDetectGpu": "Berreskaneatu GPU",
     "BtnOpenDriverPortal": "Kontrolatzaile ataria",
     "BtnResetDns": "Berrezarri DHCP",
@@ -14444,7 +14259,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Ez da elementurik aurkitu.",
     "BtnRebootNow": "Berrabiarazi orain",
     "MsgConfirmReboot": "Windows orain berrabiarazi aldaketak amaitzeko?",
-    "MsgConfirmUpgradeAll": "Instalatutako aplikazio guztiak Winget bidez eguneratu?",
     "MsgConfirmRevertTweaks": "Leheneratu hautatutako {0} sistemaren ezarpenak?",
     "DnsTestingBadge": "DNS probatzen ({0}/{1})...",
     "DnsBestBadge": "Gomendatua: {0} ({1} ms)"
@@ -14460,7 +14274,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Reverter",
     "BtnClearSelection": "Limpar",
     "BtnSelectRecommended": "Recomendado",
-    "BtnUpgradeAll": "Actualizar todo",
     "BtnDetectGpu": "Reescanear GPU",
     "BtnOpenDriverPortal": "Portal de drivers",
     "BtnResetDns": "Restablecer DHCP",
@@ -14612,7 +14425,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Non se atoparon elementos.",
     "BtnRebootNow": "Reiniciar agora",
     "MsgConfirmReboot": "Reiniciar Windows agora para completar os cambios?",
-    "MsgConfirmUpgradeAll": "Actualizar todas as aplicacións instaladas con Winget?",
     "MsgConfirmRevertTweaks": "Reverter {0} axustes do sistema aos valores predeterminados?",
     "DnsTestingBadge": "Probando DNS ({0}/{1})...",
     "DnsBestBadge": "Recomendado: {0} ({1} ms)"
@@ -14628,7 +14440,6 @@ $sync.configs.locales = @'
     "BtnRevertSelected": "Stel terug",
     "BtnClearSelection": "Maak skoon",
     "BtnSelectRecommended": "Aanbeveel",
-    "BtnUpgradeAll": "Dateer alles op",
     "BtnDetectGpu": "Herskandeer GPU",
     "BtnOpenDriverPortal": "Bestuurderportaal",
     "BtnResetDns": "Stel DHCP terug",
@@ -14780,7 +14591,6 @@ $sync.configs.locales = @'
     "LblNoSearchResults": "Geen passende items gevind nie.",
     "BtnRebootNow": "Herbegin nou",
     "MsgConfirmReboot": "Herbegin Windows nou om veranderinge te voltooi?",
-    "MsgConfirmUpgradeAll": "Gradeer alle geïnstalleerde programme op via Winget?",
     "MsgConfirmRevertTweaks": "Herstel {0} gekose stelselinstellings na verstek?",
     "DnsTestingBadge": "Toets DNS ({0}/{1})...",
     "DnsBestBadge": "Aanbeveel: {0} ({1} ms)"
@@ -18152,10 +17962,9 @@ $sync.XamlText = @'
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
                                 <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,0,6,0"/>
-                                <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0" Margin="0,0,6,0">
+                                <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0">
                                     <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                 </Button>
-                                <Button x:Name="BtnAppsUpgradeAll" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnUpgradeAll" Content="Upgrade All"/>
                             </StackPanel>
                         </Grid>
 
@@ -18744,10 +18553,6 @@ if (-not $sync.IsCompiled) {
     $sync.configs.assets = [pscustomobject]$assetsObj
 
     $sync.XamlText = [System.IO.File]::ReadAllText((Join-Path $rootDir "xaml\MainWindow.xaml"), [System.Text.Encoding]::UTF8)
-}
-
-if ($sync.LogFile) {
-    $null = Initialize-WinForgeLogRotation -LogPath $sync.LogFile
 }
 
 function Invoke-WinForgeHeadlessPlan {
