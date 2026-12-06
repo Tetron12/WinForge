@@ -400,10 +400,16 @@
 
                 <!-- STEP 0: HOME SCREEN (Win11Debloat-style Profile & Mode Selection) -->
                 <TabItem Header="Home">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <StackPanel MaxWidth="980" HorizontalAlignment="Stretch" VerticalAlignment="Top">
-                            <!-- Compact System Readiness Telemetry Bar -->
-                            <Border Style="{StaticResource CardBorder}" Padding="0" Margin="0,0,0,18">
+                    <Grid MaxWidth="980" HorizontalAlignment="Stretch">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+                            <StackPanel HorizontalAlignment="Stretch" VerticalAlignment="Top">
+                                <!-- Compact System Readiness Telemetry Bar -->
+                                <Border Style="{StaticResource CardBorder}" Padding="0" Margin="0,0,0,14">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="1.05*"/>
@@ -455,11 +461,11 @@
                             </Border>
 
                             <!-- Home Mode Heading + Clean Home Language Selector -->
-                            <DockPanel Margin="0,0,0,16">
+                            <DockPanel Margin="0,0,0,12">
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
                                     <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#A1A1AA" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                     <TextBlock Tag="loc:HeaderLanguage" Text="Language" FontSize="12.5" Foreground="#A1A1AA" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <ComboBox x:Name="CmbLocale" Style="{StaticResource DarkComboBox}" Width="175" SelectedValuePath="Code" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                                    <ComboBox x:Name="CmbLocale" Style="{StaticResource DarkComboBox}" Width="175" SelectedValuePath="Code" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
                                 </StackPanel>
                                 <StackPanel>
                                     <TextBlock Tag="loc:HomeWelcomeTitle" Text="How would you like to set up this PC?" FontSize="20" FontWeight="SemiBold" Foreground="#FFFFFF"/>
@@ -468,7 +474,7 @@
                             </DockPanel>
 
                             <!-- Side-by-Side Profile Comparison Cards -->
-                            <ItemsControl x:Name="HomeProfileItems" Margin="-6,0,-6,18">
+                            <ItemsControl x:Name="HomeProfileItems" Margin="-6,0,-6,12">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <UniformGrid Columns="2"/>
@@ -476,7 +482,7 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Tag="{Binding Key}" Margin="6,0" Cursor="Hand" FocusVisualStyle="{x:Null}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                                        <Button Tag="{Binding Key}" AutomationProperties.AutomationId="{Binding AutomationId}" AutomationProperties.Name="{Binding Name}" Margin="6,0" Cursor="Hand" FocusVisualStyle="{x:Null}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
                                             <Button.Template>
                                                 <ControlTemplate TargetType="Button">
                                                     <Border x:Name="cardBd" Background="{Binding CardBg}" BorderBrush="{Binding CardBorder}" BorderThickness="1.3" CornerRadius="10" Padding="0">
@@ -545,32 +551,33 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
 
-                            <!-- Clean Home Action Footer Bar -->
-                            <Border Style="{StaticResource CardBorder}" Padding="16,12">
-                                <DockPanel>
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button x:Name="BtnHomeQuickApply" Style="{StaticResource SecondaryBtn}" Margin="0,0,10,0" Height="36" Padding="16,0">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="#4CC2FF"/>
-                                                <TextBlock Tag="loc:BtnHomeQuickApply" Text="Quick Apply" VerticalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Button>
-                                        <Button x:Name="BtnHomeStartWizard" Style="{StaticResource PrimaryBtn}" Height="36" Padding="20,0">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Tag="loc:BtnHomeStepByStep" Text="Continue" VerticalAlignment="Center"/>
-                                                <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="8,1,0,0" VerticalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Button>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Ellipse x:Name="DotHomeSelected" Width="8" Height="8" Fill="#4CC2FF" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                        <TextBlock x:Name="TxtHomeSelectedMeta" Text="" FontSize="12.5" FontWeight="Medium" Foreground="#D4D4D8" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
-                        </StackPanel>
-                    </ScrollViewer>
+                        <!-- Pinned Home Action Footer Bar (Always visible even at 900x600) -->
+                        <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="16,11" Margin="0,10,0,0">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="BtnHomeQuickApply" Style="{StaticResource SecondaryBtn}" Margin="0,0,10,0" Height="36" Padding="16,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="#4CC2FF"/>
+                                            <TextBlock Tag="loc:BtnHomeQuickApply" Text="Quick Apply" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="BtnHomeStartWizard" Style="{StaticResource PrimaryBtn}" Height="36" Padding="20,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Tag="loc:BtnHomeStepByStep" Text="Continue" VerticalAlignment="Center"/>
+                                            <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="8,1,0,0" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse x:Name="DotHomeSelected" Width="8" Height="8" Fill="#4CC2FF" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtHomeSelectedMeta" Text="" FontSize="12.5" FontWeight="Medium" Foreground="#D4D4D8" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
                 </TabItem>
 
                 <!-- STEP 1: APPS (3-COLUMN CARD GRID) -->
@@ -587,33 +594,29 @@
                             <TextBlock Tag="loc:LblStep1Title" Text="Step 1: Select Applications to Install" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                         </DockPanel>
 
-                        <Grid Grid.Row="1" Margin="0,0,0,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                <Grid Width="185" Margin="0,0,8,0">
-                                    <TextBox x:Name="TxtAppSearch" Style="{StaticResource DarkTextBox}" Width="185"/>
-                                    <TextBlock x:Name="HintAppSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
-                                    <Button x:Name="BtnAppSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
-                                </Grid>
-                                <ComboBox x:Name="CmbAppCategory" Style="{StaticResource DarkComboBox}" Width="148" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
-                                <CheckBox x:Name="ChkAppsHideInstalled" VerticalAlignment="Center" Margin="10,0,0,0">
-                                    <TextBlock Tag="loc:ChkAppsHideInstalled" Text="Hide installed" Foreground="#D4D4D8" FontSize="12"/>
-                                </CheckBox>
-                                <CheckBox x:Name="ChkAppsSelectedOnly" VerticalAlignment="Center" Margin="10,0,0,0">
-                                    <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
-                                </CheckBox>
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <DockPanel Grid.Row="1" Margin="0,0,0,8" LastChildFill="True">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,4">
                                 <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0">
                                     <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                 </Button>
                             </StackPanel>
-                        </Grid>
+                            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Grid Width="185" Margin="0,0,8,4">
+                                    <TextBox x:Name="TxtAppSearch" Style="{StaticResource DarkTextBox}" Width="185"/>
+                                    <TextBlock x:Name="HintAppSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
+                                    <Button x:Name="BtnAppSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
+                                </Grid>
+                                <ComboBox x:Name="CmbAppCategory" Style="{StaticResource DarkComboBox}" Width="148" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,4,4"/>
+                                <CheckBox x:Name="ChkAppsHideInstalled" VerticalAlignment="Center" Margin="6,0,0,4">
+                                    <TextBlock Tag="loc:ChkAppsHideInstalled" Text="Hide installed" Foreground="#D4D4D8" FontSize="12"/>
+                                </CheckBox>
+                                <CheckBox x:Name="ChkAppsSelectedOnly" VerticalAlignment="Center" Margin="10,0,0,4">
+                                    <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
+                                </CheckBox>
+                            </WrapPanel>
+                        </DockPanel>
 
                         <ListBox x:Name="LstApps" Grid.Row="2" Style="{StaticResource CardGridListBox}">
                             <ListBox.ItemTemplate>
@@ -842,33 +845,29 @@
                             </DockPanel>
                         </Border>
 
-                        <Grid Grid.Row="3" Margin="0,0,0,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                <Grid Width="190" Margin="0,0,8,0">
-                                    <TextBox x:Name="TxtDebloatSearch" Style="{StaticResource DarkTextBox}" Width="190"/>
-                                    <TextBlock x:Name="HintDebloatSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
-                                    <Button x:Name="BtnDebloatSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
-                                </Grid>
-                                <Button x:Name="BtnDebloatScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0" Margin="0,0,10,0">
-                                    <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                                </Button>
-                                <CheckBox x:Name="ChkDebloatInstalledOnly" IsChecked="True" VerticalAlignment="Center" Margin="0,0,10,0">
-                                    <TextBlock Tag="loc:ChkDebloatInstalledOnly" Text="Installed only" Foreground="#D4D4D8" FontSize="12"/>
-                                </CheckBox>
-                                <CheckBox x:Name="ChkDebloatSelectedOnly" VerticalAlignment="Center">
-                                    <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
-                                </CheckBox>
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <DockPanel Grid.Row="3" Margin="0,0,0,8" LastChildFill="True">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,4">
                                 <Button x:Name="BtnDebloatSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnDebloatRec" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectRecommended" Content="Recommended" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnDebloatClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear"/>
                             </StackPanel>
-                        </Grid>
+                            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Grid Width="190" Margin="0,0,8,4">
+                                    <TextBox x:Name="TxtDebloatSearch" Style="{StaticResource DarkTextBox}" Width="190"/>
+                                    <TextBlock x:Name="HintDebloatSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
+                                    <Button x:Name="BtnDebloatSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
+                                </Grid>
+                                <Button x:Name="BtnDebloatScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0" Margin="0,0,10,4">
+                                    <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                </Button>
+                                <CheckBox x:Name="ChkDebloatInstalledOnly" IsChecked="True" VerticalAlignment="Center" Margin="0,0,10,4">
+                                    <TextBlock Tag="loc:ChkDebloatInstalledOnly" Text="Installed only" Foreground="#D4D4D8" FontSize="12"/>
+                                </CheckBox>
+                                <CheckBox x:Name="ChkDebloatSelectedOnly" VerticalAlignment="Center" Margin="0,0,4,4">
+                                    <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
+                                </CheckBox>
+                            </WrapPanel>
+                        </DockPanel>
 
                         <ListBox x:Name="LstDebloat" Grid.Row="4" Style="{StaticResource CardGridListBox}">
                             <ListBox.ItemTemplate>
@@ -934,23 +933,8 @@
                             <TextBlock Tag="loc:LblStep4Title" Text="Step 4: System Tweaks &amp; DNS Configuration" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                         </DockPanel>
 
-                        <Grid Grid.Row="1" Margin="0,0,0,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                <Grid Width="180" Margin="0,0,8,0">
-                                    <TextBox x:Name="TxtTweakSearch" Style="{StaticResource DarkTextBox}" Width="180"/>
-                                    <TextBlock x:Name="HintTweakSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
-                                    <Button x:Name="BtnTweakSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
-                                </Grid>
-                                <ComboBox x:Name="CmbTweakCategory" Style="{StaticResource DarkComboBox}" Width="150" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
-                                <CheckBox x:Name="ChkTweaksSelectedOnly" VerticalAlignment="Center" Margin="10,0,0,0">
-                                    <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
-                                </CheckBox>
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <DockPanel Grid.Row="1" Margin="0,0,0,8" LastChildFill="True">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,4">
                                 <Button x:Name="BtnTweaksSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,5,0"/>
                                 <Button x:Name="BtnTweaksRec" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectRecommended" Content="Recommended" Margin="0,0,5,0"/>
                                 <Button x:Name="BtnTweaksClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,0,5,0"/>
@@ -959,7 +943,18 @@
                                 </Button>
                                 <Button x:Name="BtnTweaksRevert" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnRevertSelected" Content="Revert Selected"/>
                             </StackPanel>
-                        </Grid>
+                            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Grid Width="170" Margin="0,0,8,4">
+                                    <TextBox x:Name="TxtTweakSearch" Style="{StaticResource DarkTextBox}" Width="170"/>
+                                    <TextBlock x:Name="HintTweakSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
+                                    <Button x:Name="BtnTweakSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
+                                </Grid>
+                                <ComboBox x:Name="CmbTweakCategory" Style="{StaticResource DarkComboBox}" Width="145" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,4,4"/>
+                                <CheckBox x:Name="ChkTweaksSelectedOnly" VerticalAlignment="Center" Margin="6,0,0,4">
+                                    <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
+                                </CheckBox>
+                            </WrapPanel>
+                        </DockPanel>
 
                         <ListBox x:Name="LstTweaks" Grid.Row="2" Style="{StaticResource CardGridListBox}">
                             <ListBox.ItemTemplate>
@@ -1012,7 +1007,7 @@
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#4CC2FF" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                     <TextBlock Tag="loc:LblDnsTitle" Text="DNS &amp; Network" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                    <ComboBox x:Name="CmbDnsProvider" Style="{StaticResource DarkComboBox}" Width="345" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                                    <ComboBox x:Name="CmbDnsProvider" Style="{StaticResource DarkComboBox}" Width="345" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
                                     <Button x:Name="BtnDnsRecommended" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" Margin="10,0,0,0" BorderBrush="#264D73" Background="#152436" Visibility="Collapsed">
                                         <TextBlock x:Name="TxtDnsRecommendedLabel" Text="" FontSize="11.5" FontWeight="SemiBold" Foreground="#7DD3FC"/>
                                     </Button>

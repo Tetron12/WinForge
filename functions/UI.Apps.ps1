@@ -145,7 +145,12 @@ function Update-WinForgeAppsView {
         ($ck -eq "__ALL__" -or $_.Category -eq $ck) -and
         ([string]::IsNullOrWhiteSpace($q) -or $_.Name -like "*$q*" -or $_.WingetId -like "*$q*" -or $_.Description -like "*$q*")
     })
-    $sync.Controls["LstApps"].ItemsSource = $filtered
+    $sync.UpdatingListViews = $true
+    try {
+        $sync.Controls["LstApps"].ItemsSource = $filtered
+    } finally {
+        $sync.UpdatingListViews = $false
+    }
     if ($sync.Controls["BtnAppSearchClear"]) {
         $sync.Controls["BtnAppSearchClear"].Visibility = if ([string]::IsNullOrEmpty($q)) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
     }
@@ -178,28 +183,22 @@ function Register-WinForgeAppsEvents {
     $sync.Controls["CmbAppCategory"].Add_SelectionChanged({ Update-WinForgeAppsView })
 
     foreach ($chkName in @("ChkAppsHideInstalled", "ChkAppsSelectedOnly")) {
-        if ($sync.Controls[$chkName]) {
-            $sync.Controls[$chkName].Add_Click({ Update-WinForgeAppsView })
-        }
+        Register-WinForgeCheckBoxChanged -ControlName $chkName -Handler { Update-WinForgeAppsView }
     }
 
-    $sync.Controls["LstApps"].AddHandler(
-        [System.Windows.Controls.CheckBox]::ClickEvent,
-        [System.Windows.RoutedEventHandler]{
-            $sync.UserTouchedApps = $true
-            Sync-WinForgeRuntimeSelection -FromApps
-            Update-WinForgeAppSelectionCount
-        }
-    )
-    Register-WinForgeCardClick -ListName "LstApps" -OnChanged {
+    $onAppCardChanged = {
         $sync.UserTouchedApps = $true
+        $sync.UserOverrodeSelections = $true
         Sync-WinForgeRuntimeSelection -FromApps
         Update-WinForgeAppSelectionCount
     }
+    Register-WinForgeListCheckHandler -ListName "LstApps" -OnChanged $onAppCardChanged
+    Register-WinForgeCardClick -ListName "LstApps" -OnChanged $onAppCardChanged
 
     if ($sync.Controls["BtnAppsSelectVisible"]) {
         $sync.Controls["BtnAppsSelectVisible"].Add_Click({
             $sync.UserTouchedApps = $true
+            $sync.UserOverrodeSelections = $true
             $visible = $sync.Controls["LstApps"].ItemsSource
             if ($visible) {
                 foreach ($item in $visible) {
@@ -212,6 +211,7 @@ function Register-WinForgeAppsEvents {
     }
     $sync.Controls["BtnAppsClear"].Add_Click({
         $sync.UserTouchedApps = $true
+        $sync.UserOverrodeSelections = $true
         foreach ($item in $sync.AppItems) { $item.IsSelected = $false }
         Sync-WinForgeRuntimeSelection -FromApps
         Update-WinForgeAppsView

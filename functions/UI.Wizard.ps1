@@ -1,20 +1,14 @@
 # WinForge UI Wizard & Orchestration - Step Navigation, Home Profiles, Localization Sync, Review & Apply
 
 function Test-WinForgeStepReady {
-    <# Returns whether a wizard step's background scan has finished (Home is always ready; Step 2 includes Apps/Runtime scan; Step 5 waits for Steps 1..4). #>
+    <# Allows Steps 0..4 to open immediately for browsing while Step 5 waits for active catalog scans to settle. #>
     param([int]$StepIndex)
 
-    if (-not $sync.StepScanning -or $StepIndex -le 0) { return $true }
-    if ($StepIndex -ge 5) {
-        foreach ($k in @(1, 2, 3, 4)) {
-            if ($sync.StepScanning[$k]) { return $false }
-        }
-        return $true
+    if (-not $sync.StepScanning -or $StepIndex -lt 5) { return $true }
+    foreach ($k in @(1, 2, 3, 4)) {
+        if ($sync.StepScanning[$k]) { return $false }
     }
-    if ($StepIndex -eq 2) {
-        return (-not ([bool]$sync.StepScanning[2] -or [bool]$sync.StepScanning[1]))
-    }
-    return (-not [bool]$sync.StepScanning[$StepIndex])
+    return $true
 }
 
 function Set-WinForgeWizardStep {
@@ -28,6 +22,7 @@ function Set-WinForgeWizardStep {
         return
     }
     $sync.CurrentWizardStep = $clamped
+    if (-not $sync.Controls) { return }
 
     if ($sync.Controls["MainTabs"]) {
         $sync.Controls["MainTabs"].SelectedIndex = $clamped
@@ -176,6 +171,7 @@ function New-WinForgeHomeProfiles {
         $extraCnt = [Math]::Max(0, $v.Apps.Count - $previewIcons.Count)
 
         $cardModel = [PSCustomObject]@{
+            AutomationId    = "HomeProfile_$k"
             Key             = $k
             Name            = Get-WinForgeText -Key $m.Keys[0]
             Description     = Get-WinForgeText -Key $m.Keys[1]
@@ -216,8 +212,16 @@ function Select-WinForgeHomeProfile {
         [switch]$InitialSync
     )
     $sync.SelectedHomeProfile = $ProfileKey
-    New-WinForgeHomeProfiles
-    Set-WinForgePresetSelections -ProfileKey $ProfileKey -InitialSync:$InitialSync
+    $sync.LastAppliedProfileKey = $ProfileKey
+    if ($InitialSync -or ($sync.StepScanning -and ($sync.StepScanning.Values -contains $true))) {
+        $sync.UserOverrodeSelections = $false
+        $sync.UserTouchedApps = $false
+        New-WinForgeHomeProfiles
+        Set-WinForgePresetSelections -ProfileKey $ProfileKey -InitialSync
+    } else {
+        New-WinForgeHomeProfiles
+        Set-WinForgePresetSelections -ProfileKey $ProfileKey
+    }
 }
 
 function New-WinForgeLocalizedGpuCards {
@@ -282,8 +286,13 @@ function Sync-WinForgeDriverGuardCheckbox {
     if (-not $chk -or -not $sync.TweakItems) { return }
     $tw = $sync.TweakItems | Where-Object { $_.Id -eq "FC_DoNotncludeDriversinUpdates" } | Select-Object -First 1
     if ($tw) {
-        $chk.IsChecked = ($tw.IsSelected -or $tw.StateKey -eq "StatusApplied")
-        $chk.IsEnabled = ($tw.StateKey -ne "StatusApplied")
+        $sync.UpdatingDriverGuard = $true
+        try {
+            $chk.IsChecked = ($tw.IsSelected -or $tw.StateKey -eq "StatusApplied")
+            $chk.IsEnabled = ($tw.StateKey -ne "StatusApplied")
+        } finally {
+            $sync.UpdatingDriverGuard = $false
+        }
     }
 }
 

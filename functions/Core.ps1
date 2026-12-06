@@ -349,26 +349,25 @@ function Close-WinForgeRunspacePool {
     try {
         $sync.CancelDnsBenchmark = $true
         $sync.DnsBenchmarkUiDirty = $false
-        if ($sync.DnsBenchmarkTask) {
-            try { $sync.DnsBenchmarkTask.PowerShell.Stop(); $sync.DnsBenchmarkTask.PowerShell.Dispose() } catch { }
-            try { $sync.DnsBenchmarkTask.Runspace.Close(); $sync.DnsBenchmarkTask.Runspace.Dispose() } catch { }
-            $sync.DnsBenchmarkTask = $null
-        }
         if ($sync.JobTimer) { $sync.JobTimer.Stop() }
         $sync.PendingProgressState = $null
         if ($sync.PendingLogQueue) {
             $discard = $null
             while ($sync.PendingLogQueue.TryDequeue([ref]$discard)) { }
         }
+        if ($sync.DnsBenchmarkTask) {
+            try { $null = $sync.DnsBenchmarkTask.PowerShell.BeginStop($null, $null) } catch { }
+            try { $null = $sync.DnsBenchmarkTask.Runspace.BeginClose($null, $null) } catch { }
+            $sync.DnsBenchmarkTask = $null
+        }
         if ($sync.ActiveJobs) {
             foreach ($j in @($sync.ActiveJobs)) {
-                try { $j.PowerShell.Stop(); $j.PowerShell.Dispose() } catch { }
+                try { $null = $j.PowerShell.BeginStop($null, $null) } catch { }
             }
             $sync.ActiveJobs.Clear()
         }
         if ($sync.RunspacePool) {
-            $sync.RunspacePool.Close()
-            $sync.RunspacePool.Dispose()
+            try { $null = $sync.RunspacePool.BeginClose($null, $null) } catch { }
             $sync.RunspacePool = $null
         }
     } catch { }

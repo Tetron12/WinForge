@@ -315,8 +315,10 @@ $sync.StepScanning = @{ 1 = $true; 2 = $false; 3 = $false; 4 = $false }
 $sync.CurrentWizardStep = 0
 $sync.StatusText = [PSCustomObject]@{ Text = "" }
 Set-WinForgeWizardStep 1
+$browseImmediateOk = ($sync.CurrentWizardStep -eq 1)
+Set-WinForgeWizardStep 5
 $waitMsg = Get-WinForgeText -Key "MsgStepScanningWait"
-$guardOk = (Test-WinForgeStepReady -StepIndex 0) -and (-not (Test-WinForgeStepReady -StepIndex 1)) -and (-not (Test-WinForgeStepReady -StepIndex 2)) -and (-not (Test-WinForgeStepReady -StepIndex 5)) -and ($sync.CurrentWizardStep -eq 0) -and ($sync.StatusText.Text -eq $waitMsg)
+$guardOk = $browseImmediateOk -and (Test-WinForgeStepReady -StepIndex 0) -and (Test-WinForgeStepReady -StepIndex 1) -and (Test-WinForgeStepReady -StepIndex 2) -and (-not (Test-WinForgeStepReady -StepIndex 5)) -and ($sync.CurrentWizardStep -eq 1) -and ($sync.StatusText.Text -eq $waitMsg)
 $sync.StepScanning = $null
 $sync.StatusText = $null
 Assert-True ($hasSmartApps -and $hasAsyncTel -and $guardOk) "Async telemetry (-Async), SmartSelect apps scan (-SmartSelect), and StepScanning wizard guard (including Step 2 runtime sync) work cleanly"
@@ -520,6 +522,20 @@ $hasPostCleanFn = ($null -ne (Get-Command Invoke-WinForgePostCacheCleanup -Error
 $iexHelpOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -Command "`$code = [System.IO.File]::ReadAllText('$distScript', [System.Text.Encoding]::UTF8); `$sb = [scriptblock]::Create(`$code); & `$sb -Help -NoElevation" 2>&1) -join "`n"
 $iexRunOk = ($LASTEXITCODE -eq 0) -and ($iexHelpOut -match 'WinForge CLI Usage')
 Assert-True ($iexElevOk -and $dropOk -and $cfgV2Ok -and $cacheDryOk -and $hasPostCleanFn -and $iexRunOk) "In-memory iex UAC elevation, step restore, Retry Failed, Tamper Security shortcut, JSON drag-drop, and post-setup cache cleanup verified"
+
+# 28. Live UIA & Visual Audit Regression Guards
+$uiLiveSrc      = Get-Content -LiteralPath (Join-Path $root "functions\UI.ps1") -Raw
+$appsUiLiveSrc  = Get-Content -LiteralPath (Join-Path $root "functions\UI.Apps.ps1") -Raw
+$scannersSrc    = Get-Content -LiteralPath (Join-Path $root "functions\UI.Scanners.ps1") -Raw
+$wizLiveSrc     = Get-Content -LiteralPath (Join-Path $root "functions\UI.Wizard.ps1") -Raw
+$copyMsgOk = ($uiLiveSrc -match 'MsgSummaryCopied') -and (-not ($uiLiveSrc -match 'BtnReviewCopySummary[\s\S]{0,220}MsgLogsCopied'))
+$chkHandlerOk = ($uiLiveSrc -match 'Register-WinForgeCheckBoxChanged') -and ($uiLiveSrc -match 'Register-WinForgeListCheckHandler') -and ($appsUiLiveSrc -match 'Register-WinForgeCheckBoxChanged') -and ($appsUiLiveSrc -match 'Register-WinForgeListCheckHandler') -and ($scannersSrc -match 'CheckedEvent') -and ($scannersSrc -match 'UncheckedEvent')
+$toStrItem = (New-WinForgeCategoryFilterList -RawCategories ([System.Collections.Generic.HashSet[string]]::new([string[]]@("Browsers"))))[1]
+$toStrOk = ($toStrItem.ToString() -eq $toStrItem.Display) -and ($xamlUxRaw -match 'TextSearch\.TextPath="Display"')
+$responsiveUiOk = ($xamlUxRaw -match 'Pinned Home Action Footer Bar') -and ($xamlUxRaw -match '<WrapPanel')
+$stepBrowseOk = ($wizLiveSrc -match '\$StepIndex -lt 5') -and (Test-WinForgeStepReady -StepIndex 1) -and ($appsRetrySrc -match 'WingetId')
+$fastCloseOk = ($coreCrashSrc -match 'BeginStop') -and ($coreCrashSrc -match 'BeginClose')
+Assert-True ($copyMsgOk -and $chkHandlerOk -and $toStrOk -and $responsiveUiOk -and $stepBrowseOk -and $fastCloseOk) "Live audit guards: MsgSummaryCopied, Checked/Unchecked handlers, Combo Display ToString, responsive 900x600 layout, instant Step 1..4 browse, and fast RunspacePool close verified"
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

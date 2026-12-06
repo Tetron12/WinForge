@@ -357,7 +357,12 @@ function Install-WinForgeApps {
     $installedSet = Get-WinForgeInstalledWingetIds
 
     $catalog = @{}
-    foreach ($a in $sync.configs.applications) { $catalog[$a.Id] = $a }
+    foreach ($a in $sync.configs.applications) {
+        $catalog[$a.Id] = $a
+        if ($a.WingetId -and -not $catalog.ContainsKey($a.WingetId)) {
+            $catalog[$a.WingetId] = $a
+        }
+    }
 
     $okCount = 0
     $skipCount = 0
@@ -636,9 +641,10 @@ function Start-WinForgeAutoStartup {
 }
 
 function Resolve-WinForgeAutoWinget {
-    <# Ensures Winget is operational and sources are refreshed once per session, repairing automatically when missing. #>
+    <# Ensures Winget is operational, refreshing sources once when not skipped so installed scans stay fast. #>
+    param([switch]$SkipSourceUpdate)
     if (Test-WinForgeWinget) {
-        if ($sync -and (-not $sync.WingetSourceUpdated)) {
+        if ((-not $SkipSourceUpdate) -and $sync -and (-not $sync.WingetSourceUpdated)) {
             $sync.WingetSourceUpdated = $true
             try {
                 if (Test-WinForgeInternetConnection) {
@@ -1225,26 +1231,25 @@ function Close-WinForgeRunspacePool {
     try {
         $sync.CancelDnsBenchmark = $true
         $sync.DnsBenchmarkUiDirty = $false
-        if ($sync.DnsBenchmarkTask) {
-            try { $sync.DnsBenchmarkTask.PowerShell.Stop(); $sync.DnsBenchmarkTask.PowerShell.Dispose() } catch { }
-            try { $sync.DnsBenchmarkTask.Runspace.Close(); $sync.DnsBenchmarkTask.Runspace.Dispose() } catch { }
-            $sync.DnsBenchmarkTask = $null
-        }
         if ($sync.JobTimer) { $sync.JobTimer.Stop() }
         $sync.PendingProgressState = $null
         if ($sync.PendingLogQueue) {
             $discard = $null
             while ($sync.PendingLogQueue.TryDequeue([ref]$discard)) { }
         }
+        if ($sync.DnsBenchmarkTask) {
+            try { $null = $sync.DnsBenchmarkTask.PowerShell.BeginStop($null, $null) } catch { }
+            try { $null = $sync.DnsBenchmarkTask.Runspace.BeginClose($null, $null) } catch { }
+            $sync.DnsBenchmarkTask = $null
+        }
         if ($sync.ActiveJobs) {
             foreach ($j in @($sync.ActiveJobs)) {
-                try { $j.PowerShell.Stop(); $j.PowerShell.Dispose() } catch { }
+                try { $null = $j.PowerShell.BeginStop($null, $null) } catch { }
             }
             $sync.ActiveJobs.Clear()
         }
         if ($sync.RunspacePool) {
-            $sync.RunspacePool.Close()
-            $sync.RunspacePool.Dispose()
+            try { $null = $sync.RunspacePool.BeginClose($null, $null) } catch { }
             $sync.RunspacePool = $null
         }
     } catch { }
@@ -2899,7 +2904,12 @@ function Update-WinForgeAppsView {
         ($ck -eq "__ALL__" -or $_.Category -eq $ck) -and
         ([string]::IsNullOrWhiteSpace($q) -or $_.Name -like "*$q*" -or $_.WingetId -like "*$q*" -or $_.Description -like "*$q*")
     })
-    $sync.Controls["LstApps"].ItemsSource = $filtered
+    $sync.UpdatingListViews = $true
+    try {
+        $sync.Controls["LstApps"].ItemsSource = $filtered
+    } finally {
+        $sync.UpdatingListViews = $false
+    }
     if ($sync.Controls["BtnAppSearchClear"]) {
         $sync.Controls["BtnAppSearchClear"].Visibility = if ([string]::IsNullOrEmpty($q)) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
     }
@@ -2932,28 +2942,22 @@ function Register-WinForgeAppsEvents {
     $sync.Controls["CmbAppCategory"].Add_SelectionChanged({ Update-WinForgeAppsView })
 
     foreach ($chkName in @("ChkAppsHideInstalled", "ChkAppsSelectedOnly")) {
-        if ($sync.Controls[$chkName]) {
-            $sync.Controls[$chkName].Add_Click({ Update-WinForgeAppsView })
-        }
+        Register-WinForgeCheckBoxChanged -ControlName $chkName -Handler { Update-WinForgeAppsView }
     }
 
-    $sync.Controls["LstApps"].AddHandler(
-        [System.Windows.Controls.CheckBox]::ClickEvent,
-        [System.Windows.RoutedEventHandler]{
-            $sync.UserTouchedApps = $true
-            Sync-WinForgeRuntimeSelection -FromApps
-            Update-WinForgeAppSelectionCount
-        }
-    )
-    Register-WinForgeCardClick -ListName "LstApps" -OnChanged {
+    $onAppCardChanged = {
         $sync.UserTouchedApps = $true
+        $sync.UserOverrodeSelections = $true
         Sync-WinForgeRuntimeSelection -FromApps
         Update-WinForgeAppSelectionCount
     }
+    Register-WinForgeListCheckHandler -ListName "LstApps" -OnChanged $onAppCardChanged
+    Register-WinForgeCardClick -ListName "LstApps" -OnChanged $onAppCardChanged
 
     if ($sync.Controls["BtnAppsSelectVisible"]) {
         $sync.Controls["BtnAppsSelectVisible"].Add_Click({
             $sync.UserTouchedApps = $true
+            $sync.UserOverrodeSelections = $true
             $visible = $sync.Controls["LstApps"].ItemsSource
             if ($visible) {
                 foreach ($item in $visible) {
@@ -2966,6 +2970,7 @@ function Register-WinForgeAppsEvents {
     }
     $sync.Controls["BtnAppsClear"].Add_Click({
         $sync.UserTouchedApps = $true
+        $sync.UserOverrodeSelections = $true
         foreach ($item in $sync.AppItems) { $item.IsSelected = $false }
         Sync-WinForgeRuntimeSelection -FromApps
         Update-WinForgeAppsView
@@ -3344,22 +3349,29 @@ function Show-WinForgeUI {
     )
 
     $sync.Controls["BtnHomeStartWizard"].Add_Click({
-        if (-not (Test-WinForgeStepReady -StepIndex 1)) {
-            if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
-            return
-        }
         $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
-        Set-WinForgePresetSelections -ProfileKey $prof
+        if ((-not $sync.UserOverrodeSelections) -and ($sync.LastAppliedProfileKey -ne $prof)) {
+            Set-WinForgePresetSelections -ProfileKey $prof
+        }
         Set-WinForgeWizardStep 1
     })
     $sync.Controls["BtnHomeQuickApply"].Add_Click({
+        $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
         if (-not (Test-WinForgeStepReady -StepIndex 5)) {
-            if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
+            if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
+                if ((-not $sync.UserOverrodeSelections) -and ($sync.LastAppliedProfileKey -ne $prof)) {
+                    Set-WinForgePresetSelections -ProfileKey $prof
+                }
+                $sync.PendingStepJump = 5
+                $sync.PendingQuickApply = $true
+                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
+            }
             return
         }
-        $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
         if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
-            Set-WinForgePresetSelections -ProfileKey $prof
+            if ((-not $sync.UserOverrodeSelections) -and ($sync.LastAppliedProfileKey -ne $prof)) {
+                Set-WinForgePresetSelections -ProfileKey $prof
+            }
             Set-WinForgeWizardStep 5
             Invoke-WinForgeQueuedSetup -SkipConfirm
         }
@@ -3411,7 +3423,7 @@ function Show-WinForgeUI {
         $sync.Controls["BtnReviewCopySummary"].Add_Click({
             try {
                 [System.Windows.Clipboard]::SetText((Get-WinForgeDiagnosticSummary))
-                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgLogsCopied" }
+                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgSummaryCopied" }
             } catch { }
         })
     }
@@ -3440,10 +3452,8 @@ function Show-WinForgeUI {
             }
         })
     }
-    if ($sync.Controls["ChkPostCleanup"]) {
-        $sync.Controls["ChkPostCleanup"].Add_Click({
-            if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
-        })
+    Register-WinForgeCheckBoxChanged -ControlName "ChkPostCleanup" -Handler {
+        if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
     }
     if ($sync.Controls["BtnReviewLoadCfg"]) {
         $sync.Controls["BtnReviewLoadCfg"].Add_Click({
@@ -3454,23 +3464,20 @@ function Show-WinForgeUI {
             }
         })
     }
-    if ($sync.Controls["ChkBlockWuDrivers"]) {
-        $sync.Controls["ChkBlockWuDrivers"].Add_Click({
-            $sync.UserOverrodeSelections = $true
-            $tw = $sync.TweakItems | Where-Object { $_.Id -eq "FC_DoNotncludeDriversinUpdates" } | Select-Object -First 1
-            if ($tw) {
-                $tw.IsSelected = [bool]$sync.Controls["ChkBlockWuDrivers"].IsChecked
-                Update-WinForgeTweaksView
-            }
-        })
+    Register-WinForgeCheckBoxChanged -ControlName "ChkBlockWuDrivers" -Handler {
+        if ($sync.UpdatingDriverGuard) { return }
+        $sync.UserOverrodeSelections = $true
+        $tw = $sync.TweakItems | Where-Object { $_.Id -eq "FC_DoNotncludeDriversinUpdates" } | Select-Object -First 1
+        if ($tw) {
+            $tw.IsSelected = [bool]$sync.Controls["ChkBlockWuDrivers"].IsChecked
+            Update-WinForgeTweaksView
+        }
     }
 
     $sync.Controls["BtnGpuScanOnline"].Add_Click({ Update-WinForgeGpuCards -CheckWindowsUpdate })
-    if ($sync.Controls["LstRuntimes"]) {
-        $sync.Controls["LstRuntimes"].AddHandler(
-            [System.Windows.Controls.CheckBox]::ClickEvent,
-            [System.Windows.RoutedEventHandler]{ Sync-WinForgeRuntimeSelection -FromRuntimes }
-        )
+    Register-WinForgeListCheckHandler -ListName "LstRuntimes" -OnChanged {
+        $sync.UserOverrodeSelections = $true
+        Sync-WinForgeRuntimeSelection -FromRuntimes
     }
     $sync.Controls["LstGpus"].AddHandler(
         [System.Windows.Controls.Primitives.ButtonBase]::ClickEvent,
@@ -3496,18 +3503,13 @@ function Show-WinForgeUI {
             Update-WinForgeDebloatView
         })
     }
-    if ($sync.Controls["ChkDebloatInstalledOnly"]) {
-        $sync.Controls["ChkDebloatInstalledOnly"].Add_Click({ Update-WinForgeDebloatView })
-    }
-    if ($sync.Controls["ChkDebloatSelectedOnly"]) {
-        $sync.Controls["ChkDebloatSelectedOnly"].Add_Click({ Update-WinForgeDebloatView })
-    }
+    Register-WinForgeCheckBoxChanged -ControlName "ChkDebloatInstalledOnly" -Handler { Update-WinForgeDebloatView }
+    Register-WinForgeCheckBoxChanged -ControlName "ChkDebloatSelectedOnly" -Handler { Update-WinForgeDebloatView }
     foreach ($topCleanupCtrl in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox")) {
-        if ($sync.Controls[$topCleanupCtrl]) {
-            $sync.Controls[$topCleanupCtrl].Add_Click({
-                Update-WinForgeDebloatSelectionCount
-                Sync-WinForgeDefenderTamperBanner
-            })
+        Register-WinForgeCheckBoxChanged -ControlName $topCleanupCtrl -Handler {
+            $sync.UserOverrodeSelections = $true
+            Update-WinForgeDebloatSelectionCount
+            Sync-WinForgeDefenderTamperBanner
         }
     }
     if ($sync.Controls["BtnOpenSecurity"]) {
@@ -3517,10 +3519,10 @@ function Show-WinForgeUI {
             }
         })
     }
-    $sync.Controls["LstDebloat"].AddHandler(
-        [System.Windows.Controls.CheckBox]::ClickEvent,
-        [System.Windows.RoutedEventHandler]{ Update-WinForgeDebloatSelectionCount }
-    )
+    Register-WinForgeListCheckHandler -ListName "LstDebloat" -OnChanged {
+        $sync.UserOverrodeSelections = $true
+        Update-WinForgeDebloatSelectionCount
+    }
     if ($sync.Controls["BtnDebloatSelectVisible"]) {
         $sync.Controls["BtnDebloatSelectVisible"].Add_Click({
             $sync.UserOverrodeSelections = $true
@@ -3567,16 +3569,12 @@ function Show-WinForgeUI {
         })
     }
     $sync.Controls["CmbTweakCategory"].Add_SelectionChanged({ Update-WinForgeTweaksView })
-    if ($sync.Controls["ChkTweaksSelectedOnly"]) {
-        $sync.Controls["ChkTweaksSelectedOnly"].Add_Click({ Update-WinForgeTweaksView })
+    Register-WinForgeCheckBoxChanged -ControlName "ChkTweaksSelectedOnly" -Handler { Update-WinForgeTweaksView }
+    Register-WinForgeListCheckHandler -ListName "LstTweaks" -OnChanged {
+        $sync.UserOverrodeSelections = $true
+        Sync-WinForgeDriverGuardCheckbox
+        Update-WinForgeTweakSelectionCount
     }
-    $sync.Controls["LstTweaks"].AddHandler(
-        [System.Windows.Controls.CheckBox]::ClickEvent,
-        [System.Windows.RoutedEventHandler]{
-            Sync-WinForgeDriverGuardCheckbox
-            Update-WinForgeTweakSelectionCount
-        }
-    )
     if ($sync.Controls["BtnTweaksSelectVisible"]) {
         $sync.Controls["BtnTweaksSelectVisible"].Add_Click({
             $sync.UserOverrodeSelections = $true
@@ -3623,11 +3621,11 @@ function Show-WinForgeUI {
         } -OnComplete { Start-WinForgeAutoTweaksScan }
     })
 
-    $dnsModels = @([PSCustomObject]@{ RawKey = "__KEEP__"; Display = (Get-WinForgeText -Key "DnsKeepCurrent") })
+    $dnsModels = @(Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "__KEEP__"; Display = (Get-WinForgeText -Key "DnsKeepCurrent") }))
     foreach ($dn in $sync.configs.dns.PSObject.Properties.Name) {
-        $dnsModels += [PSCustomObject]@{ RawKey = $dn; Display = $dn }
+        $dnsModels += Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = $dn; Display = $dn })
     }
-    $dnsModels += [PSCustomObject]@{ RawKey = "__DHCP__"; Display = (Get-WinForgeText -Key "DnsResetDhcp") }
+    $dnsModels += Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "__DHCP__"; Display = (Get-WinForgeText -Key "DnsResetDhcp") })
     $sync.DnsItems = $dnsModels
     $sync.Controls["CmbDnsProvider"].ItemsSource = $dnsModels
     $sync.Controls["CmbDnsProvider"].SelectedIndex = 0
@@ -3675,8 +3673,13 @@ function Show-WinForgeUI {
         foreach ($d in $done) { $sync.ActiveJobs.Remove($d) }
         if ($null -ne $sync.PendingStepJump -and (Test-WinForgeStepReady -StepIndex ([int]$sync.PendingStepJump))) {
             $targetJump = [int]$sync.PendingStepJump
+            $runQuick = [bool]$sync.PendingQuickApply
             $sync.PendingStepJump = $null
+            $sync.PendingQuickApply = $false
             Set-WinForgeWizardStep $targetJump
+            if ($runQuick -and $targetJump -eq 5) {
+                Invoke-WinForgeQueuedSetup -SkipConfirm
+            }
         }
         if ($sync.ActiveJobs.Count -eq 0) {
             if ($sync.StepScanning) {
@@ -3800,11 +3803,49 @@ function Show-WinForgeUI {
 # === Module: UI.Scanners.ps1 ===
 # WinForge UI Scanners & Catalog Views - Model Builders, Filters & Concurrent Auto-Scanners
 
+function Set-WinForgeDisplayToString {
+    <# Attaches a clean Display-backed ToString() method so WPF ComboBoxes & UIA expose localized labels instead of PSObject strings. #>
+    param([Parameter(Mandatory = $true)][psobject]$Item)
+    $Item | Add-Member -MemberType ScriptMethod -Name ToString -Value { return [string]$this.Display } -Force
+    return $Item
+}
+
+function Register-WinForgeCheckBoxChanged {
+    <# Attaches a handler to both Checked and Unchecked events so mouse clicks, keyboard Space, and UIA TogglePattern all trigger reliably. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$ControlName,
+        [Parameter(Mandatory = $true)][scriptblock]$Handler
+    )
+    $cb = $sync.Controls[$ControlName]
+    if (-not $cb) { return }
+    $cb.Add_Checked($Handler)
+    $cb.Add_Unchecked($Handler)
+}
+
+function Register-WinForgeListCheckHandler {
+    <# Attaches Checked and Unchecked routed events to a card ListBox, suppressing virtualization noise during ItemsSource refreshes. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$ListName,
+        [Parameter(Mandatory = $true)][scriptblock]$OnChanged
+    )
+    $lb = $sync.Controls[$ListName]
+    if (-not $lb) { return }
+    $routed = [System.Windows.RoutedEventHandler]{
+        param($sender, $e)
+        if ($sync.UpdatingListViews) { return }
+        if ($e.OriginalSource -is [System.Windows.Controls.CheckBox] -and $e.OriginalSource.IsLoaded) {
+            & $OnChanged
+        }
+    }.GetNewClosure()
+    $lb.AddHandler([System.Windows.Controls.Primitives.ToggleButton]::CheckedEvent, $routed)
+    $lb.AddHandler([System.Windows.Controls.Primitives.ToggleButton]::UncheckedEvent, $routed)
+}
+
 function New-WinForgeCategoryFilterList {
     param([System.Collections.Generic.HashSet[string]]$RawCategories)
-    $list = @([PSCustomObject]@{ RawKey = "__ALL__"; Display = (Get-WinForgeText -Key "LblAllCategories") })
+    $list = @(Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "__ALL__"; Display = (Get-WinForgeText -Key "LblAllCategories") }))
     foreach ($c in ($RawCategories | Sort-Object)) {
-        $list += [PSCustomObject]@{ RawKey = $c; Display = (Get-WinForgeCategoryText -RawCategory $c) }
+        $list += Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = $c; Display = (Get-WinForgeCategoryText -RawCategory $c) })
     }
     return $list
 }
@@ -3961,7 +4002,12 @@ function Update-WinForgeDebloatView {
         (-not $selOnly -or $_.IsSelected) -and
         ([string]::IsNullOrWhiteSpace($q) -or $_.Name -like "*$q*" -or $_.PackageId -like "*$q*" -or $_.Category -like "*$q*" -or $_.CategoryDisplay -like "*$q*" -or $_.DescriptionDisplay -like "*$q*")
     })
-    $sync.Controls["LstDebloat"].ItemsSource = $filtered
+    $sync.UpdatingListViews = $true
+    try {
+        $sync.Controls["LstDebloat"].ItemsSource = $filtered
+    } finally {
+        $sync.UpdatingListViews = $false
+    }
     if ($sync.Controls["BtnDebloatSearchClear"]) {
         $sync.Controls["BtnDebloatSearchClear"].Visibility = if ([string]::IsNullOrEmpty($q)) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
     }
@@ -3983,7 +4029,12 @@ function Update-WinForgeTweaksView {
         ($ck -eq "__ALL__" -or $_.Category -eq $ck) -and
         ([string]::IsNullOrWhiteSpace($q) -or $_.Title -like "*$q*" -or $_.Description -like "*$q*")
     })
-    $sync.Controls["LstTweaks"].ItemsSource = $filtered
+    $sync.UpdatingListViews = $true
+    try {
+        $sync.Controls["LstTweaks"].ItemsSource = $filtered
+    } finally {
+        $sync.UpdatingListViews = $false
+    }
     if ($sync.Controls["BtnTweakSearchClear"]) {
         $sync.Controls["BtnTweakSearchClear"].Visibility = if ([string]::IsNullOrEmpty($q)) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
     }
@@ -4045,20 +4096,14 @@ function Update-WinForgeGpuCards {
 # WinForge UI Wizard & Orchestration - Step Navigation, Home Profiles, Localization Sync, Review & Apply
 
 function Test-WinForgeStepReady {
-    <# Returns whether a wizard step's background scan has finished (Home is always ready; Step 2 includes Apps/Runtime scan; Step 5 waits for Steps 1..4). #>
+    <# Allows Steps 0..4 to open immediately for browsing while Step 5 waits for active catalog scans to settle. #>
     param([int]$StepIndex)
 
-    if (-not $sync.StepScanning -or $StepIndex -le 0) { return $true }
-    if ($StepIndex -ge 5) {
-        foreach ($k in @(1, 2, 3, 4)) {
-            if ($sync.StepScanning[$k]) { return $false }
-        }
-        return $true
+    if (-not $sync.StepScanning -or $StepIndex -lt 5) { return $true }
+    foreach ($k in @(1, 2, 3, 4)) {
+        if ($sync.StepScanning[$k]) { return $false }
     }
-    if ($StepIndex -eq 2) {
-        return (-not ([bool]$sync.StepScanning[2] -or [bool]$sync.StepScanning[1]))
-    }
-    return (-not [bool]$sync.StepScanning[$StepIndex])
+    return $true
 }
 
 function Set-WinForgeWizardStep {
@@ -4072,6 +4117,7 @@ function Set-WinForgeWizardStep {
         return
     }
     $sync.CurrentWizardStep = $clamped
+    if (-not $sync.Controls) { return }
 
     if ($sync.Controls["MainTabs"]) {
         $sync.Controls["MainTabs"].SelectedIndex = $clamped
@@ -4220,6 +4266,7 @@ function New-WinForgeHomeProfiles {
         $extraCnt = [Math]::Max(0, $v.Apps.Count - $previewIcons.Count)
 
         $cardModel = [PSCustomObject]@{
+            AutomationId    = "HomeProfile_$k"
             Key             = $k
             Name            = Get-WinForgeText -Key $m.Keys[0]
             Description     = Get-WinForgeText -Key $m.Keys[1]
@@ -4260,8 +4307,16 @@ function Select-WinForgeHomeProfile {
         [switch]$InitialSync
     )
     $sync.SelectedHomeProfile = $ProfileKey
-    New-WinForgeHomeProfiles
-    Set-WinForgePresetSelections -ProfileKey $ProfileKey -InitialSync:$InitialSync
+    $sync.LastAppliedProfileKey = $ProfileKey
+    if ($InitialSync -or ($sync.StepScanning -and ($sync.StepScanning.Values -contains $true))) {
+        $sync.UserOverrodeSelections = $false
+        $sync.UserTouchedApps = $false
+        New-WinForgeHomeProfiles
+        Set-WinForgePresetSelections -ProfileKey $ProfileKey -InitialSync
+    } else {
+        New-WinForgeHomeProfiles
+        Set-WinForgePresetSelections -ProfileKey $ProfileKey
+    }
 }
 
 function New-WinForgeLocalizedGpuCards {
@@ -4326,8 +4381,13 @@ function Sync-WinForgeDriverGuardCheckbox {
     if (-not $chk -or -not $sync.TweakItems) { return }
     $tw = $sync.TweakItems | Where-Object { $_.Id -eq "FC_DoNotncludeDriversinUpdates" } | Select-Object -First 1
     if ($tw) {
-        $chk.IsChecked = ($tw.IsSelected -or $tw.StateKey -eq "StatusApplied")
-        $chk.IsEnabled = ($tw.StateKey -ne "StatusApplied")
+        $sync.UpdatingDriverGuard = $true
+        try {
+            $chk.IsChecked = ($tw.IsSelected -or $tw.StateKey -eq "StatusApplied")
+            $chk.IsEnabled = ($tw.StateKey -ne "StatusApplied")
+        } finally {
+            $sync.UpdatingDriverGuard = $false
+        }
     }
 }
 
@@ -7120,6 +7180,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Summary copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Background scan for this step is still running. Please wait a moment.",
@@ -7293,6 +7354,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Arka planda kurulum işlemleri devam ediyor. WinForge'u kapatmak istediğinizden emin misiniz?",
     "BtnCancelSetup": "İptal Et",
     "MsgLogsCopied": "Kayıtlar panoya kopyalandı.",
+    "MsgSummaryCopied": "Özet panoya kopyalandı.",
     "ReviewCancelledNote": "İşlem kullanıcı isteğiyle yarıda durduruldu.",
     "ChkAppsSelectedOnly": "Yalnızca seçililer",
     "MsgStepScanningWait": "Bu aşama için arka plan taraması hâlâ devam ediyor. Lütfen bekleyin.",
@@ -7466,6 +7528,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Im Hintergrund laufen noch Installationsaufgaben. WinForge wirklich schließen?",
     "BtnCancelSetup": "Abbrechen",
     "MsgLogsCopied": "Protokolle in die Zwischenablage kopiert.",
+    "MsgSummaryCopied": "Zusammenfassung in die Zwischenablage kopiert.",
     "ReviewCancelledNote": "Vorgang durch Benutzerabbruch vorzeitig beendet.",
     "ChkAppsSelectedOnly": "Nur ausgewählte",
     "MsgStepScanningWait": "Der Hintergrundscan für diesen Schritt läuft noch. Bitte warten Sie einen Moment.",
@@ -7639,6 +7702,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Des tâches d'installation sont en cours en arrière-plan. Voulez-vous vraiment fermer WinForge ?",
     "BtnCancelSetup": "Annuler",
     "MsgLogsCopied": "Journaux copiés dans le presse-papiers.",
+    "MsgSummaryCopied": "Résumé copié dans le presse-papiers.",
     "ReviewCancelledNote": "Opération interrompue à la demande de l'utilisateur.",
     "ChkAppsSelectedOnly": "Sélectionnés uniquement",
     "MsgStepScanningWait": "L’analyse en arrière-plan de cette étape est toujours en cours. Veuillez patienter.",
@@ -7812,6 +7876,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Hay tareas de configuración ejecutándose en segundo plano. ¿Seguro que desea cerrar WinForge?",
     "BtnCancelSetup": "Cancelar",
     "MsgLogsCopied": "Registros copiados al portapapeles.",
+    "MsgSummaryCopied": "Resumen copiado al portapapeles.",
     "ReviewCancelledNote": "Operación detenida antes de finalizar por cancelación del usuario.",
     "ChkAppsSelectedOnly": "Solo seleccionados",
     "MsgStepScanningWait": "El análisis en segundo plano de este paso sigue en curso. Espere un momento.",
@@ -7985,6 +8050,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Le attività di configurazione sono in esecuzione. Chiudere davvero WinForge?",
     "BtnCancelSetup": "Annulla",
     "MsgLogsCopied": "Log copiati negli appunti.",
+    "MsgSummaryCopied": "Riepilogo copiato negli appunti.",
     "ReviewCancelledNote": "Operazione interrotta anticipatamente dall'utente.",
     "ChkAppsSelectedOnly": "Solo selezionati",
     "MsgStepScanningWait": "La scansione in background per questo passaggio è ancora in corso. Attendi un momento.",
@@ -8158,6 +8224,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "As tarefas de configuração estão em andamento. Deseja realmente fechar o WinForge?",
     "BtnCancelSetup": "Cancelar",
     "MsgLogsCopied": "Logs copiados para a área de transferência.",
+    "MsgSummaryCopied": "Resumo copiado para a área de transferência.",
     "ReviewCancelledNote": "Operação interrompida pelo usuário.",
     "ChkAppsSelectedOnly": "Somente selecionados",
     "MsgStepScanningWait": "A verificação em segundo plano desta etapa ainda está em andamento. Aguarde um momento.",
@@ -8331,6 +8398,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Existem tarefas de configuração em curso. Pretende mesmo fechar o WinForge?",
     "BtnCancelSetup": "Cancelar",
     "MsgLogsCopied": "Registos copiados para a área de transferência.",
+    "MsgSummaryCopied": "Resumo copiado para a área de transferência.",
     "ReviewCancelledNote": "Operação interrompida pelo utilizador.",
     "ChkAppsSelectedOnly": "Apenas selecionados",
     "MsgStepScanningWait": "A verificação em segundo plano deste passo ainda está em curso. Aguarde um momento.",
@@ -8504,6 +8572,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Задачи настройки всё ещё выполняются в фоне. Вы уверены, что хотите закрыть WinForge?",
     "BtnCancelSetup": "Отмена",
     "MsgLogsCopied": "Журнал скопирован в буфер обмена.",
+    "MsgSummaryCopied": "Сводка скопирована в буфер обмена.",
     "ReviewCancelledNote": "Операция остановлена пользователем.",
     "ChkAppsSelectedOnly": "Только выбранные",
     "MsgStepScanningWait": "Фоновая проверка для этого шага ещё выполняется. Подождите немного.",
@@ -8677,6 +8746,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Завдання налаштування ще виконуються у фоні. Ви впевнені, що хочете закрити WinForge?",
     "BtnCancelSetup": "Скасувати",
     "MsgLogsCopied": "Журнал скопійовано до буфера обміну.",
+    "MsgSummaryCopied": "Підсумок скопійовано до буфера обміну.",
     "ReviewCancelledNote": "Операцію зупинено користувачем.",
     "ChkAppsSelectedOnly": "Лише вибрані",
     "MsgStepScanningWait": "Фонова перевірка для цього кроку ще триває. Будь ласка, зачекайте.",
@@ -8850,6 +8920,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Zadania instalacyjne wciąż działają w tle. Czy na pewno chcesz zamknąć WinForge?",
     "BtnCancelSetup": "Anuluj",
     "MsgLogsCopied": "Dzienniki skopiowane do schowka.",
+    "MsgSummaryCopied": "Podsumowanie skopiowano do schowka.",
     "ReviewCancelledNote": "Operacja przerwana przez użytkownika.",
     "ChkAppsSelectedOnly": "Tylko wybrane",
     "MsgStepScanningWait": "Skanowanie w tle dla tego kroku nadal trwa. Proszę chwilę poczekać.",
@@ -9023,6 +9094,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Installatietaken worden nog op de achtergrond uitgevoerd. Weet u zeker dat u WinForge wilt sluiten?",
     "BtnCancelSetup": "Annuleren",
     "MsgLogsCopied": "Logboeken naar klembord gekopieerd.",
+    "MsgSummaryCopied": "Samenvatting gekopieerd naar klembord.",
     "ReviewCancelledNote": "Bewerking voortijdig gestopt door gebruiker.",
     "ChkAppsSelectedOnly": "Alleen geselecteerde",
     "MsgStepScanningWait": "De achtergrondscan voor deze stap loopt nog. Even geduld.",
@@ -9196,6 +9268,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "セットアップ作業がバックグラウンドで実行中です。WinForge を閉じてもよろしいですか？",
     "BtnCancelSetup": "中止",
     "MsgLogsCopied": "ログをクリップボードにコピーしました。",
+    "MsgSummaryCopied": "概要をクリップボードにコピーしました。",
     "ReviewCancelledNote": "ユーザーのキャンセルにより処理が中断されました。",
     "ChkAppsSelectedOnly": "選択済みのみ",
     "MsgStepScanningWait": "このステップのバックグラウンドスキャンを実行中です。しばらくお待ちください。",
@@ -9369,6 +9442,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "백그라운드에서 설정 작업이 아직 실행 중입니다. WinForge를 닫으시겠습니까?",
     "BtnCancelSetup": "취소",
     "MsgLogsCopied": "로그가 클립보드에 복사되었습니다.",
+    "MsgSummaryCopied": "요약이 클립보드에 복사되었습니다.",
     "ReviewCancelledNote": "사용자 요청으로 작업이 중지되었습니다.",
     "ChkAppsSelectedOnly": "선택 항목만",
     "MsgStepScanningWait": "이 단계의 백그라운드 검사가 아직 진행 중입니다. 잠시만 기다려 주세요.",
@@ -9542,6 +9616,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "后台仍有配置任务正在运行。确定要关闭 WinForge 吗？",
     "BtnCancelSetup": "取消",
     "MsgLogsCopied": "日志已复制到剪贴板。",
+    "MsgSummaryCopied": "摘要已复制到剪贴板。",
     "ReviewCancelledNote": "操作已被用户提前取消。",
     "ChkAppsSelectedOnly": "仅显示已选",
     "MsgStepScanningWait": "此步骤的后台扫描仍在进行中，请稍候。",
@@ -9715,6 +9790,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "背景仍有設定工作正在執行。確定要關閉 WinForge 嗎？",
     "BtnCancelSetup": "取消",
     "MsgLogsCopied": "記錄已複製到剪貼簿。",
+    "MsgSummaryCopied": "摘要已複製到剪貼簿。",
     "ReviewCancelledNote": "操作已被使用者提前取消。",
     "ChkAppsSelectedOnly": "僅顯示已選",
     "MsgStepScanningWait": "此步驟的背景掃描仍在進行中，請稍候。",
@@ -9888,6 +9964,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "مهام الإعداد ما زالت قيد التشغيل في الخلفية. هل أنت متأكد من إغلاق WinForge؟",
     "BtnCancelSetup": "إلغاء",
     "MsgLogsCopied": "تم نسخ السجل إلى الحافظة.",
+    "MsgSummaryCopied": "تم نسخ الملخص إلى الحافظة.",
     "ReviewCancelledNote": "تم إيقاف العملية مبكرًا بناءً على طلب المستخدم.",
     "ChkAppsSelectedOnly": "المحددة فقط",
     "MsgStepScanningWait": "لا يزال الفحص في الخلفية لهذه الخطوة قيد التشغيل. يُرجى الانتظار لحظة.",
@@ -10061,6 +10138,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "सारांश क्लिपबोर्ड पर कॉपी हो गया।",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "इस चरण के लिए बैकग्राउंड स्कैन अभी चल रहा है। कृपया प्रतीक्षा करें।",
@@ -10234,6 +10312,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Ringkasan disalin ke papan klip.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Pemindaian latar belakang untuk langkah ini masih berjalan. Harap tunggu sebentar.",
@@ -10407,6 +10486,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Đã sao chép tóm tắt vào khay nhớ tạm.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Quá trình quét nền cho bước này vẫn đang chạy. Vui lòng đợi một chút.",
@@ -10580,6 +10660,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "คัดลอกสรุปไปยังคลิปบอร์ดแล้ว",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "การสแกนพื้นหลังสำหรับขั้นตอนนี้ยังคงทำงานอยู่ กรุณารอสักครู่",
@@ -10753,6 +10834,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Sammanfattning kopierad till urklipp.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Bakgrundsskanningen för det här steget pågår fortfarande. Vänta ett ögonblick.",
@@ -10926,6 +11008,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Sammendrag kopiert til utklippstavlen.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Bakgrunnsskanningen for dette trinnet kjører fortsatt. Vent et øyeblikk.",
@@ -11099,6 +11182,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Oversigt kopieret til udklipsholder.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Baggrundsscanningen for dette trin kører stadig. Vent et øjeblik.",
@@ -11272,6 +11356,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Yhteenveto kopioitu leikepöydälle.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Tämän vaiheen taustaskannaus on vielä käynnissä. Odota hetki.",
@@ -11445,6 +11530,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Souhrn zkopírován do schránky.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Kontrola na pozadí pro tento krok stále probíhá. Počkejte prosím chvíli.",
@@ -11618,6 +11704,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Súhrn skopírovaný do schránky.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Kontrola na pozadí pre tento krok stále prebieha. Chvíľu počkajte.",
@@ -11791,6 +11878,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Összegzés a vágólapra másolva.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Ennek a lépésnek a háttérvizsgálata még folyamatban van. Kérjük, várjon.",
@@ -11964,6 +12052,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Rezumat copiat în clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Scanarea în fundal pentru acest pas este încă în desfășurare. Vă rugăm să așteptați.",
@@ -12137,6 +12226,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Резюмето е копирано в клипборда.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Фоновото сканиране за тази стъпка все още продължава. Моля, изчакайте.",
@@ -12310,6 +12400,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Η σύνοψη αντιγράφηκε στο πρόχειρο.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Η σάρωση στο παρασκήνιο για αυτό το βήμα εκτελείται ακόμη. Παρακαλώ περιμένετε.",
@@ -12483,6 +12574,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "הסיכום הועתק ללוח.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "הסריקה ברקע עבור שלב זה עדיין פועלת. אנא המתן רגע.",
@@ -12656,6 +12748,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "خلاصه در کلیپ‌بورد کپی شد.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "اسکن پس‌زمینه برای این مرحله هنوز در حال اجراست. لطفاً کمی صبر کنید.",
@@ -12829,6 +12922,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Ringkasan disalin ke papan keratan.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Imbasan latar belakang untuk langkah ini masih berjalan. Sila tunggu sebentar.",
@@ -13002,6 +13096,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Nakopya ang buod sa clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Tumatakbo pa ang background scan para sa hakbang na ito. Maghintay sandali.",
@@ -13175,6 +13270,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "সারাংশ ক্লিপবোর্ডে কপি করা হয়েছে।",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "এই ধাপের ব্যাকগ্রাউন্ড স্ক্যান এখনও চলছে। অনুগ্রহ করে একটু অপেক্ষা করুন।",
@@ -13348,6 +13444,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "خلاصہ کلپ بورڈ پر کاپی ہو گیا۔",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "اس مرحلے کے لیے بیک گراؤنڈ اسکین ابھی جاری ہے۔ براہ کرم تھوڑا انتظار کریں۔",
@@ -13521,6 +13618,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Arxa planda quraşdırma əməliyyatları davam edir. WinForge-u bağlamaq istədiyinizə əminsiniz?",
     "BtnCancelSetup": "Ləğv et",
     "MsgLogsCopied": "Jurnal buferə kopyalandı.",
+    "MsgSummaryCopied": "Xülasə mübadilə buferinə kopyalandı.",
     "ReviewCancelledNote": "Əməliyyat istifadəçi tərəfindən yarıda dayandırıldı.",
     "ChkAppsSelectedOnly": "Yalnız seçilənlər",
     "MsgStepScanningWait": "Bu addım üçün arxa plan taraması hələ davam edir. Zəhmət olmasa gözləyin.",
@@ -13694,6 +13792,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Қорытынды алмасу буферіне көшірілді.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Бұл қадамға арналған фондық тексеру әлі жалғасуда. Сәл күте тұрыңыз.",
@@ -13867,6 +13966,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Xulosa vaqtinchalik xotiraga nusxalandi.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Ushbu bosqich uchun fon tekshiruvi hali davom etmoqda. Iltimos, kuting.",
@@ -14040,6 +14140,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Rezime je kopiran u privremenu memoriju.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Pozadinsko skeniranje za ovaj korak još traje. Sačekajte trenutak.",
@@ -14213,6 +14314,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Sažetak je kopiran u međuspremnik.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Pozadinsko skeniranje za ovaj korak još traje. Pričekajte trenutak.",
@@ -14386,6 +14488,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Povzetek je kopiran v odložišče.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Preverjanje v ozadju za ta korak še poteka. Počakajte trenutek.",
@@ -14559,6 +14662,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Santrauka nukopijuota į iškarpinę.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Šio veiksmo foninis nuskaitymas vis dar vyksta. Palaukite.",
@@ -14732,6 +14836,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Kopsavilkums nokopēts starpliktuvē.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Šī soļa fona skenēšana joprojām turpinās. Lūdzu, uzgaidiet.",
@@ -14905,6 +15010,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Kokkuvõte kopeeriti lõikelauale.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Selle sammu taustakontroll veel kestab. Palun oodake.",
@@ -15078,6 +15184,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Resum copiat al porta-retalls.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "L’anàlisi en segon pla d’aquest pas encara s’està executant. Espereu un moment.",
@@ -15251,6 +15358,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Laburpena arbelean kopiatu da.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Urrats honetarako atzeko planoko azterketa martxan dago oraindik. Itxaron une bat.",
@@ -15424,6 +15532,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Resumo copiado ao portapapeis.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "A análise en segundo plano deste paso aínda está en curso. Agarde un momento.",
@@ -15597,6 +15706,7 @@ $sync.configs.locales = @'
     "MsgConfirmCloseBusy": "Setup tasks are currently running in the background. Are you sure you want to close WinForge?",
     "BtnCancelSetup": "Cancel",
     "MsgLogsCopied": "Logs copied to clipboard.",
+    "MsgSummaryCopied": "Opsomming na knipbord gekopieer.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
     "MsgStepScanningWait": "Agtergrondskandering vir hierdie stap loop nog. Wag asseblief ’n oomblik.",
@@ -18814,10 +18924,16 @@ $sync.XamlText = @'
 
                 <!-- STEP 0: HOME SCREEN (Win11Debloat-style Profile & Mode Selection) -->
                 <TabItem Header="Home">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <StackPanel MaxWidth="980" HorizontalAlignment="Stretch" VerticalAlignment="Top">
-                            <!-- Compact System Readiness Telemetry Bar -->
-                            <Border Style="{StaticResource CardBorder}" Padding="0" Margin="0,0,0,18">
+                    <Grid MaxWidth="980" HorizontalAlignment="Stretch">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+                            <StackPanel HorizontalAlignment="Stretch" VerticalAlignment="Top">
+                                <!-- Compact System Readiness Telemetry Bar -->
+                                <Border Style="{StaticResource CardBorder}" Padding="0" Margin="0,0,0,14">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="1.05*"/>
@@ -18869,11 +18985,11 @@ $sync.XamlText = @'
                             </Border>
 
                             <!-- Home Mode Heading + Clean Home Language Selector -->
-                            <DockPanel Margin="0,0,0,16">
+                            <DockPanel Margin="0,0,0,12">
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
                                     <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#A1A1AA" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                     <TextBlock Tag="loc:HeaderLanguage" Text="Language" FontSize="12.5" Foreground="#A1A1AA" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <ComboBox x:Name="CmbLocale" Style="{StaticResource DarkComboBox}" Width="175" SelectedValuePath="Code" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                                    <ComboBox x:Name="CmbLocale" Style="{StaticResource DarkComboBox}" Width="175" SelectedValuePath="Code" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
                                 </StackPanel>
                                 <StackPanel>
                                     <TextBlock Tag="loc:HomeWelcomeTitle" Text="How would you like to set up this PC?" FontSize="20" FontWeight="SemiBold" Foreground="#FFFFFF"/>
@@ -18882,7 +18998,7 @@ $sync.XamlText = @'
                             </DockPanel>
 
                             <!-- Side-by-Side Profile Comparison Cards -->
-                            <ItemsControl x:Name="HomeProfileItems" Margin="-6,0,-6,18">
+                            <ItemsControl x:Name="HomeProfileItems" Margin="-6,0,-6,12">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <UniformGrid Columns="2"/>
@@ -18890,7 +19006,7 @@ $sync.XamlText = @'
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Tag="{Binding Key}" Margin="6,0" Cursor="Hand" FocusVisualStyle="{x:Null}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                                        <Button Tag="{Binding Key}" AutomationProperties.AutomationId="{Binding AutomationId}" AutomationProperties.Name="{Binding Name}" Margin="6,0" Cursor="Hand" FocusVisualStyle="{x:Null}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
                                             <Button.Template>
                                                 <ControlTemplate TargetType="Button">
                                                     <Border x:Name="cardBd" Background="{Binding CardBg}" BorderBrush="{Binding CardBorder}" BorderThickness="1.3" CornerRadius="10" Padding="0">
@@ -18959,32 +19075,33 @@ $sync.XamlText = @'
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
 
-                            <!-- Clean Home Action Footer Bar -->
-                            <Border Style="{StaticResource CardBorder}" Padding="16,12">
-                                <DockPanel>
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button x:Name="BtnHomeQuickApply" Style="{StaticResource SecondaryBtn}" Margin="0,0,10,0" Height="36" Padding="16,0">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="#4CC2FF"/>
-                                                <TextBlock Tag="loc:BtnHomeQuickApply" Text="Quick Apply" VerticalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Button>
-                                        <Button x:Name="BtnHomeStartWizard" Style="{StaticResource PrimaryBtn}" Height="36" Padding="20,0">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Tag="loc:BtnHomeStepByStep" Text="Continue" VerticalAlignment="Center"/>
-                                                <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="8,1,0,0" VerticalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Button>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Ellipse x:Name="DotHomeSelected" Width="8" Height="8" Fill="#4CC2FF" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                        <TextBlock x:Name="TxtHomeSelectedMeta" Text="" FontSize="12.5" FontWeight="Medium" Foreground="#D4D4D8" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
-                        </StackPanel>
-                    </ScrollViewer>
+                        <!-- Pinned Home Action Footer Bar (Always visible even at 900x600) -->
+                        <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="16,11" Margin="0,10,0,0">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="BtnHomeQuickApply" Style="{StaticResource SecondaryBtn}" Margin="0,0,10,0" Height="36" Padding="16,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="#4CC2FF"/>
+                                            <TextBlock Tag="loc:BtnHomeQuickApply" Text="Quick Apply" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="BtnHomeStartWizard" Style="{StaticResource PrimaryBtn}" Height="36" Padding="20,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Tag="loc:BtnHomeStepByStep" Text="Continue" VerticalAlignment="Center"/>
+                                            <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="8,1,0,0" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse x:Name="DotHomeSelected" Width="8" Height="8" Fill="#4CC2FF" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtHomeSelectedMeta" Text="" FontSize="12.5" FontWeight="Medium" Foreground="#D4D4D8" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
                 </TabItem>
 
                 <!-- STEP 1: APPS (3-COLUMN CARD GRID) -->
@@ -19001,33 +19118,29 @@ $sync.XamlText = @'
                             <TextBlock Tag="loc:LblStep1Title" Text="Step 1: Select Applications to Install" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                         </DockPanel>
 
-                        <Grid Grid.Row="1" Margin="0,0,0,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                <Grid Width="185" Margin="0,0,8,0">
-                                    <TextBox x:Name="TxtAppSearch" Style="{StaticResource DarkTextBox}" Width="185"/>
-                                    <TextBlock x:Name="HintAppSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
-                                    <Button x:Name="BtnAppSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
-                                </Grid>
-                                <ComboBox x:Name="CmbAppCategory" Style="{StaticResource DarkComboBox}" Width="148" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
-                                <CheckBox x:Name="ChkAppsHideInstalled" VerticalAlignment="Center" Margin="10,0,0,0">
-                                    <TextBlock Tag="loc:ChkAppsHideInstalled" Text="Hide installed" Foreground="#D4D4D8" FontSize="12"/>
-                                </CheckBox>
-                                <CheckBox x:Name="ChkAppsSelectedOnly" VerticalAlignment="Center" Margin="10,0,0,0">
-                                    <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
-                                </CheckBox>
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <DockPanel Grid.Row="1" Margin="0,0,0,8" LastChildFill="True">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,4">
                                 <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0">
                                     <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                 </Button>
                             </StackPanel>
-                        </Grid>
+                            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Grid Width="185" Margin="0,0,8,4">
+                                    <TextBox x:Name="TxtAppSearch" Style="{StaticResource DarkTextBox}" Width="185"/>
+                                    <TextBlock x:Name="HintAppSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
+                                    <Button x:Name="BtnAppSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
+                                </Grid>
+                                <ComboBox x:Name="CmbAppCategory" Style="{StaticResource DarkComboBox}" Width="148" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,4,4"/>
+                                <CheckBox x:Name="ChkAppsHideInstalled" VerticalAlignment="Center" Margin="6,0,0,4">
+                                    <TextBlock Tag="loc:ChkAppsHideInstalled" Text="Hide installed" Foreground="#D4D4D8" FontSize="12"/>
+                                </CheckBox>
+                                <CheckBox x:Name="ChkAppsSelectedOnly" VerticalAlignment="Center" Margin="10,0,0,4">
+                                    <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
+                                </CheckBox>
+                            </WrapPanel>
+                        </DockPanel>
 
                         <ListBox x:Name="LstApps" Grid.Row="2" Style="{StaticResource CardGridListBox}">
                             <ListBox.ItemTemplate>
@@ -19256,33 +19369,29 @@ $sync.XamlText = @'
                             </DockPanel>
                         </Border>
 
-                        <Grid Grid.Row="3" Margin="0,0,0,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                <Grid Width="190" Margin="0,0,8,0">
-                                    <TextBox x:Name="TxtDebloatSearch" Style="{StaticResource DarkTextBox}" Width="190"/>
-                                    <TextBlock x:Name="HintDebloatSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
-                                    <Button x:Name="BtnDebloatSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
-                                </Grid>
-                                <Button x:Name="BtnDebloatScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0" Margin="0,0,10,0">
-                                    <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                                </Button>
-                                <CheckBox x:Name="ChkDebloatInstalledOnly" IsChecked="True" VerticalAlignment="Center" Margin="0,0,10,0">
-                                    <TextBlock Tag="loc:ChkDebloatInstalledOnly" Text="Installed only" Foreground="#D4D4D8" FontSize="12"/>
-                                </CheckBox>
-                                <CheckBox x:Name="ChkDebloatSelectedOnly" VerticalAlignment="Center">
-                                    <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
-                                </CheckBox>
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <DockPanel Grid.Row="3" Margin="0,0,0,8" LastChildFill="True">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,4">
                                 <Button x:Name="BtnDebloatSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnDebloatRec" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectRecommended" Content="Recommended" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnDebloatClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear"/>
                             </StackPanel>
-                        </Grid>
+                            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Grid Width="190" Margin="0,0,8,4">
+                                    <TextBox x:Name="TxtDebloatSearch" Style="{StaticResource DarkTextBox}" Width="190"/>
+                                    <TextBlock x:Name="HintDebloatSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
+                                    <Button x:Name="BtnDebloatSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
+                                </Grid>
+                                <Button x:Name="BtnDebloatScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0" Margin="0,0,10,4">
+                                    <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                </Button>
+                                <CheckBox x:Name="ChkDebloatInstalledOnly" IsChecked="True" VerticalAlignment="Center" Margin="0,0,10,4">
+                                    <TextBlock Tag="loc:ChkDebloatInstalledOnly" Text="Installed only" Foreground="#D4D4D8" FontSize="12"/>
+                                </CheckBox>
+                                <CheckBox x:Name="ChkDebloatSelectedOnly" VerticalAlignment="Center" Margin="0,0,4,4">
+                                    <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
+                                </CheckBox>
+                            </WrapPanel>
+                        </DockPanel>
 
                         <ListBox x:Name="LstDebloat" Grid.Row="4" Style="{StaticResource CardGridListBox}">
                             <ListBox.ItemTemplate>
@@ -19348,23 +19457,8 @@ $sync.XamlText = @'
                             <TextBlock Tag="loc:LblStep4Title" Text="Step 4: System Tweaks &amp; DNS Configuration" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                         </DockPanel>
 
-                        <Grid Grid.Row="1" Margin="0,0,0,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                <Grid Width="180" Margin="0,0,8,0">
-                                    <TextBox x:Name="TxtTweakSearch" Style="{StaticResource DarkTextBox}" Width="180"/>
-                                    <TextBlock x:Name="HintTweakSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
-                                    <Button x:Name="BtnTweakSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
-                                </Grid>
-                                <ComboBox x:Name="CmbTweakCategory" Style="{StaticResource DarkComboBox}" Width="150" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
-                                <CheckBox x:Name="ChkTweaksSelectedOnly" VerticalAlignment="Center" Margin="10,0,0,0">
-                                    <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
-                                </CheckBox>
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <DockPanel Grid.Row="1" Margin="0,0,0,8" LastChildFill="True">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,4">
                                 <Button x:Name="BtnTweaksSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,5,0"/>
                                 <Button x:Name="BtnTweaksRec" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectRecommended" Content="Recommended" Margin="0,0,5,0"/>
                                 <Button x:Name="BtnTweaksClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,0,5,0"/>
@@ -19373,7 +19467,18 @@ $sync.XamlText = @'
                                 </Button>
                                 <Button x:Name="BtnTweaksRevert" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnRevertSelected" Content="Revert Selected"/>
                             </StackPanel>
-                        </Grid>
+                            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Grid Width="170" Margin="0,0,8,4">
+                                    <TextBox x:Name="TxtTweakSearch" Style="{StaticResource DarkTextBox}" Width="170"/>
+                                    <TextBlock x:Name="HintTweakSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
+                                    <Button x:Name="BtnTweakSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
+                                </Grid>
+                                <ComboBox x:Name="CmbTweakCategory" Style="{StaticResource DarkComboBox}" Width="145" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,4,4"/>
+                                <CheckBox x:Name="ChkTweaksSelectedOnly" VerticalAlignment="Center" Margin="6,0,0,4">
+                                    <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
+                                </CheckBox>
+                            </WrapPanel>
+                        </DockPanel>
 
                         <ListBox x:Name="LstTweaks" Grid.Row="2" Style="{StaticResource CardGridListBox}">
                             <ListBox.ItemTemplate>
@@ -19426,7 +19531,7 @@ $sync.XamlText = @'
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#4CC2FF" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                     <TextBlock Tag="loc:LblDnsTitle" Text="DNS &amp; Network" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                    <ComboBox x:Name="CmbDnsProvider" Style="{StaticResource DarkComboBox}" Width="345" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                                    <ComboBox x:Name="CmbDnsProvider" Style="{StaticResource DarkComboBox}" Width="345" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
                                     <Button x:Name="BtnDnsRecommended" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" Margin="10,0,0,0" BorderBrush="#264D73" Background="#152436" Visibility="Collapsed">
                                         <TextBlock x:Name="TxtDnsRecommendedLabel" Text="" FontSize="11.5" FontWeight="SemiBold" Foreground="#7DD3FC"/>
                                     </Button>

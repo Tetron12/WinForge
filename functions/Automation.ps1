@@ -224,9 +224,10 @@ function Start-WinForgeAutoStartup {
 }
 
 function Resolve-WinForgeAutoWinget {
-    <# Ensures Winget is operational and sources are refreshed once per session, repairing automatically when missing. #>
+    <# Ensures Winget is operational, refreshing sources once when not skipped so installed scans stay fast. #>
+    param([switch]$SkipSourceUpdate)
     if (Test-WinForgeWinget) {
-        if ($sync -and (-not $sync.WingetSourceUpdated)) {
+        if ((-not $SkipSourceUpdate) -and $sync -and (-not $sync.WingetSourceUpdated)) {
             $sync.WingetSourceUpdated = $true
             try {
                 if (Test-WinForgeInternetConnection) {

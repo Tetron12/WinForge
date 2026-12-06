@@ -1,10 +1,48 @@
 # WinForge UI Scanners & Catalog Views - Model Builders, Filters & Concurrent Auto-Scanners
 
+function Set-WinForgeDisplayToString {
+    <# Attaches a clean Display-backed ToString() method so WPF ComboBoxes & UIA expose localized labels instead of PSObject strings. #>
+    param([Parameter(Mandatory = $true)][psobject]$Item)
+    $Item | Add-Member -MemberType ScriptMethod -Name ToString -Value { return [string]$this.Display } -Force
+    return $Item
+}
+
+function Register-WinForgeCheckBoxChanged {
+    <# Attaches a handler to both Checked and Unchecked events so mouse clicks, keyboard Space, and UIA TogglePattern all trigger reliably. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$ControlName,
+        [Parameter(Mandatory = $true)][scriptblock]$Handler
+    )
+    $cb = $sync.Controls[$ControlName]
+    if (-not $cb) { return }
+    $cb.Add_Checked($Handler)
+    $cb.Add_Unchecked($Handler)
+}
+
+function Register-WinForgeListCheckHandler {
+    <# Attaches Checked and Unchecked routed events to a card ListBox, suppressing virtualization noise during ItemsSource refreshes. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$ListName,
+        [Parameter(Mandatory = $true)][scriptblock]$OnChanged
+    )
+    $lb = $sync.Controls[$ListName]
+    if (-not $lb) { return }
+    $routed = [System.Windows.RoutedEventHandler]{
+        param($sender, $e)
+        if ($sync.UpdatingListViews) { return }
+        if ($e.OriginalSource -is [System.Windows.Controls.CheckBox] -and $e.OriginalSource.IsLoaded) {
+            & $OnChanged
+        }
+    }.GetNewClosure()
+    $lb.AddHandler([System.Windows.Controls.Primitives.ToggleButton]::CheckedEvent, $routed)
+    $lb.AddHandler([System.Windows.Controls.Primitives.ToggleButton]::UncheckedEvent, $routed)
+}
+
 function New-WinForgeCategoryFilterList {
     param([System.Collections.Generic.HashSet[string]]$RawCategories)
-    $list = @([PSCustomObject]@{ RawKey = "__ALL__"; Display = (Get-WinForgeText -Key "LblAllCategories") })
+    $list = @(Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "__ALL__"; Display = (Get-WinForgeText -Key "LblAllCategories") }))
     foreach ($c in ($RawCategories | Sort-Object)) {
-        $list += [PSCustomObject]@{ RawKey = $c; Display = (Get-WinForgeCategoryText -RawCategory $c) }
+        $list += Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = $c; Display = (Get-WinForgeCategoryText -RawCategory $c) })
     }
     return $list
 }
@@ -161,7 +199,12 @@ function Update-WinForgeDebloatView {
         (-not $selOnly -or $_.IsSelected) -and
         ([string]::IsNullOrWhiteSpace($q) -or $_.Name -like "*$q*" -or $_.PackageId -like "*$q*" -or $_.Category -like "*$q*" -or $_.CategoryDisplay -like "*$q*" -or $_.DescriptionDisplay -like "*$q*")
     })
-    $sync.Controls["LstDebloat"].ItemsSource = $filtered
+    $sync.UpdatingListViews = $true
+    try {
+        $sync.Controls["LstDebloat"].ItemsSource = $filtered
+    } finally {
+        $sync.UpdatingListViews = $false
+    }
     if ($sync.Controls["BtnDebloatSearchClear"]) {
         $sync.Controls["BtnDebloatSearchClear"].Visibility = if ([string]::IsNullOrEmpty($q)) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
     }
@@ -183,7 +226,12 @@ function Update-WinForgeTweaksView {
         ($ck -eq "__ALL__" -or $_.Category -eq $ck) -and
         ([string]::IsNullOrWhiteSpace($q) -or $_.Title -like "*$q*" -or $_.Description -like "*$q*")
     })
-    $sync.Controls["LstTweaks"].ItemsSource = $filtered
+    $sync.UpdatingListViews = $true
+    try {
+        $sync.Controls["LstTweaks"].ItemsSource = $filtered
+    } finally {
+        $sync.UpdatingListViews = $false
+    }
     if ($sync.Controls["BtnTweakSearchClear"]) {
         $sync.Controls["BtnTweakSearchClear"].Visibility = if ([string]::IsNullOrEmpty($q)) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
     }

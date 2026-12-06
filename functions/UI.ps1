@@ -171,22 +171,29 @@ function Show-WinForgeUI {
     )
 
     $sync.Controls["BtnHomeStartWizard"].Add_Click({
-        if (-not (Test-WinForgeStepReady -StepIndex 1)) {
-            if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
-            return
-        }
         $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
-        Set-WinForgePresetSelections -ProfileKey $prof
+        if ((-not $sync.UserOverrodeSelections) -and ($sync.LastAppliedProfileKey -ne $prof)) {
+            Set-WinForgePresetSelections -ProfileKey $prof
+        }
         Set-WinForgeWizardStep 1
     })
     $sync.Controls["BtnHomeQuickApply"].Add_Click({
+        $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
         if (-not (Test-WinForgeStepReady -StepIndex 5)) {
-            if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
+            if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
+                if ((-not $sync.UserOverrodeSelections) -and ($sync.LastAppliedProfileKey -ne $prof)) {
+                    Set-WinForgePresetSelections -ProfileKey $prof
+                }
+                $sync.PendingStepJump = 5
+                $sync.PendingQuickApply = $true
+                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
+            }
             return
         }
-        $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
         if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
-            Set-WinForgePresetSelections -ProfileKey $prof
+            if ((-not $sync.UserOverrodeSelections) -and ($sync.LastAppliedProfileKey -ne $prof)) {
+                Set-WinForgePresetSelections -ProfileKey $prof
+            }
             Set-WinForgeWizardStep 5
             Invoke-WinForgeQueuedSetup -SkipConfirm
         }
@@ -238,7 +245,7 @@ function Show-WinForgeUI {
         $sync.Controls["BtnReviewCopySummary"].Add_Click({
             try {
                 [System.Windows.Clipboard]::SetText((Get-WinForgeDiagnosticSummary))
-                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgLogsCopied" }
+                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgSummaryCopied" }
             } catch { }
         })
     }
@@ -267,10 +274,8 @@ function Show-WinForgeUI {
             }
         })
     }
-    if ($sync.Controls["ChkPostCleanup"]) {
-        $sync.Controls["ChkPostCleanup"].Add_Click({
-            if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
-        })
+    Register-WinForgeCheckBoxChanged -ControlName "ChkPostCleanup" -Handler {
+        if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
     }
     if ($sync.Controls["BtnReviewLoadCfg"]) {
         $sync.Controls["BtnReviewLoadCfg"].Add_Click({
@@ -281,23 +286,20 @@ function Show-WinForgeUI {
             }
         })
     }
-    if ($sync.Controls["ChkBlockWuDrivers"]) {
-        $sync.Controls["ChkBlockWuDrivers"].Add_Click({
-            $sync.UserOverrodeSelections = $true
-            $tw = $sync.TweakItems | Where-Object { $_.Id -eq "FC_DoNotncludeDriversinUpdates" } | Select-Object -First 1
-            if ($tw) {
-                $tw.IsSelected = [bool]$sync.Controls["ChkBlockWuDrivers"].IsChecked
-                Update-WinForgeTweaksView
-            }
-        })
+    Register-WinForgeCheckBoxChanged -ControlName "ChkBlockWuDrivers" -Handler {
+        if ($sync.UpdatingDriverGuard) { return }
+        $sync.UserOverrodeSelections = $true
+        $tw = $sync.TweakItems | Where-Object { $_.Id -eq "FC_DoNotncludeDriversinUpdates" } | Select-Object -First 1
+        if ($tw) {
+            $tw.IsSelected = [bool]$sync.Controls["ChkBlockWuDrivers"].IsChecked
+            Update-WinForgeTweaksView
+        }
     }
 
     $sync.Controls["BtnGpuScanOnline"].Add_Click({ Update-WinForgeGpuCards -CheckWindowsUpdate })
-    if ($sync.Controls["LstRuntimes"]) {
-        $sync.Controls["LstRuntimes"].AddHandler(
-            [System.Windows.Controls.CheckBox]::ClickEvent,
-            [System.Windows.RoutedEventHandler]{ Sync-WinForgeRuntimeSelection -FromRuntimes }
-        )
+    Register-WinForgeListCheckHandler -ListName "LstRuntimes" -OnChanged {
+        $sync.UserOverrodeSelections = $true
+        Sync-WinForgeRuntimeSelection -FromRuntimes
     }
     $sync.Controls["LstGpus"].AddHandler(
         [System.Windows.Controls.Primitives.ButtonBase]::ClickEvent,
@@ -323,18 +325,13 @@ function Show-WinForgeUI {
             Update-WinForgeDebloatView
         })
     }
-    if ($sync.Controls["ChkDebloatInstalledOnly"]) {
-        $sync.Controls["ChkDebloatInstalledOnly"].Add_Click({ Update-WinForgeDebloatView })
-    }
-    if ($sync.Controls["ChkDebloatSelectedOnly"]) {
-        $sync.Controls["ChkDebloatSelectedOnly"].Add_Click({ Update-WinForgeDebloatView })
-    }
+    Register-WinForgeCheckBoxChanged -ControlName "ChkDebloatInstalledOnly" -Handler { Update-WinForgeDebloatView }
+    Register-WinForgeCheckBoxChanged -ControlName "ChkDebloatSelectedOnly" -Handler { Update-WinForgeDebloatView }
     foreach ($topCleanupCtrl in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox")) {
-        if ($sync.Controls[$topCleanupCtrl]) {
-            $sync.Controls[$topCleanupCtrl].Add_Click({
-                Update-WinForgeDebloatSelectionCount
-                Sync-WinForgeDefenderTamperBanner
-            })
+        Register-WinForgeCheckBoxChanged -ControlName $topCleanupCtrl -Handler {
+            $sync.UserOverrodeSelections = $true
+            Update-WinForgeDebloatSelectionCount
+            Sync-WinForgeDefenderTamperBanner
         }
     }
     if ($sync.Controls["BtnOpenSecurity"]) {
@@ -344,10 +341,10 @@ function Show-WinForgeUI {
             }
         })
     }
-    $sync.Controls["LstDebloat"].AddHandler(
-        [System.Windows.Controls.CheckBox]::ClickEvent,
-        [System.Windows.RoutedEventHandler]{ Update-WinForgeDebloatSelectionCount }
-    )
+    Register-WinForgeListCheckHandler -ListName "LstDebloat" -OnChanged {
+        $sync.UserOverrodeSelections = $true
+        Update-WinForgeDebloatSelectionCount
+    }
     if ($sync.Controls["BtnDebloatSelectVisible"]) {
         $sync.Controls["BtnDebloatSelectVisible"].Add_Click({
             $sync.UserOverrodeSelections = $true
@@ -394,16 +391,12 @@ function Show-WinForgeUI {
         })
     }
     $sync.Controls["CmbTweakCategory"].Add_SelectionChanged({ Update-WinForgeTweaksView })
-    if ($sync.Controls["ChkTweaksSelectedOnly"]) {
-        $sync.Controls["ChkTweaksSelectedOnly"].Add_Click({ Update-WinForgeTweaksView })
+    Register-WinForgeCheckBoxChanged -ControlName "ChkTweaksSelectedOnly" -Handler { Update-WinForgeTweaksView }
+    Register-WinForgeListCheckHandler -ListName "LstTweaks" -OnChanged {
+        $sync.UserOverrodeSelections = $true
+        Sync-WinForgeDriverGuardCheckbox
+        Update-WinForgeTweakSelectionCount
     }
-    $sync.Controls["LstTweaks"].AddHandler(
-        [System.Windows.Controls.CheckBox]::ClickEvent,
-        [System.Windows.RoutedEventHandler]{
-            Sync-WinForgeDriverGuardCheckbox
-            Update-WinForgeTweakSelectionCount
-        }
-    )
     if ($sync.Controls["BtnTweaksSelectVisible"]) {
         $sync.Controls["BtnTweaksSelectVisible"].Add_Click({
             $sync.UserOverrodeSelections = $true
@@ -450,11 +443,11 @@ function Show-WinForgeUI {
         } -OnComplete { Start-WinForgeAutoTweaksScan }
     })
 
-    $dnsModels = @([PSCustomObject]@{ RawKey = "__KEEP__"; Display = (Get-WinForgeText -Key "DnsKeepCurrent") })
+    $dnsModels = @(Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "__KEEP__"; Display = (Get-WinForgeText -Key "DnsKeepCurrent") }))
     foreach ($dn in $sync.configs.dns.PSObject.Properties.Name) {
-        $dnsModels += [PSCustomObject]@{ RawKey = $dn; Display = $dn }
+        $dnsModels += Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = $dn; Display = $dn })
     }
-    $dnsModels += [PSCustomObject]@{ RawKey = "__DHCP__"; Display = (Get-WinForgeText -Key "DnsResetDhcp") }
+    $dnsModels += Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "__DHCP__"; Display = (Get-WinForgeText -Key "DnsResetDhcp") })
     $sync.DnsItems = $dnsModels
     $sync.Controls["CmbDnsProvider"].ItemsSource = $dnsModels
     $sync.Controls["CmbDnsProvider"].SelectedIndex = 0
@@ -502,8 +495,13 @@ function Show-WinForgeUI {
         foreach ($d in $done) { $sync.ActiveJobs.Remove($d) }
         if ($null -ne $sync.PendingStepJump -and (Test-WinForgeStepReady -StepIndex ([int]$sync.PendingStepJump))) {
             $targetJump = [int]$sync.PendingStepJump
+            $runQuick = [bool]$sync.PendingQuickApply
             $sync.PendingStepJump = $null
+            $sync.PendingQuickApply = $false
             Set-WinForgeWizardStep $targetJump
+            if ($runQuick -and $targetJump -eq 5) {
+                Invoke-WinForgeQueuedSetup -SkipConfirm
+            }
         }
         if ($sync.ActiveJobs.Count -eq 0) {
             if ($sync.StepScanning) {

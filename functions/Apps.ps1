@@ -128,7 +128,12 @@ function Install-WinForgeApps {
     $installedSet = Get-WinForgeInstalledWingetIds
 
     $catalog = @{}
-    foreach ($a in $sync.configs.applications) { $catalog[$a.Id] = $a }
+    foreach ($a in $sync.configs.applications) {
+        $catalog[$a.Id] = $a
+        if ($a.WingetId -and -not $catalog.ContainsKey($a.WingetId)) {
+            $catalog[$a.WingetId] = $a
+        }
+    }
 
     $okCount = 0
     $skipCount = 0
