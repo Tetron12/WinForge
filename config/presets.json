@@ -1,7 +1,7 @@
 {
   "EssentialFresh": {
     "Name": "Standard",
-    "Description": "Daily essentials (7-Zip, Everything, WizTree, VLC, K-Lite, ImageGlass, Sumatra PDF, Notepad++, LocalSend, Bitwarden, PowerToys, ShareX, runtimes), ad & AI cleanup, and tuned Windows defaults.",
+    "Description": "Daily essentials (7-Zip, Everything, WizTree, VLC, K-Lite, ImageGlass, Sumatra PDF, Notepad++, LocalSend, core runtimes), ad & AI cleanup, and tuned Windows defaults.",
     "Apps": [
       "7zip",
       "everything",
@@ -12,9 +12,6 @@
       "sumatra",
       "notepadplus",
       "localsend",
-      "bitwarden",
-      "powertoys",
-      "sharex",
       "vc2015_64",
       "dotnet8"
     ],
@@ -78,7 +75,7 @@
   "DeveloperWorkstation": {
     "Name": "Developer",
     "Extends": "EssentialFresh",
-    "Description": "Everything in Standard plus Git, GitHub CLI, Lazygit, WinMerge, VS Code, Cursor, Terminal, PowerShell 7, Starship, Python, Node.js LTS, Docker, Bruno, gsudo & engineering tweaks.",
+    "Description": "Everything in Standard plus Git, GitHub CLI, Lazygit, WinMerge, VS Code, Cursor, Terminal, PowerShell 7, Clink, Python, Node.js LTS, gsudo & engineering tweaks.",
     "Apps": [
       "git",
       "githubcli",
@@ -88,11 +85,9 @@
       "cursor",
       "terminal",
       "powershell",
-      "starship",
+      "clink",
       "python3",
       "nodejslts",
-      "dockerdesktop",
-      "bruno",
       "gsudo"
     ],
     "Tweaks": [

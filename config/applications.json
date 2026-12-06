@@ -287,13 +287,6 @@
     "WingetId": "AutoHotkey.AutoHotkey"
   },
   {
-    "Id": "bitwarden",
-    "Name": "Bitwarden",
-    "Category": "Utilities",
-    "Description": "Bitwarden is an open-source password management solution. It allows users to store and manage their passwords in a secure and encrypted vault, accessible across multiple devices.",
-    "WingetId": "Bitwarden.Bitwarden"
-  },
-  {
     "Id": "blurautoclicker",
     "Name": "BlurAutoClicker",
     "Category": "Utilities",
@@ -754,6 +747,13 @@
     "Category": "Development",
     "Description": "Anthropic's Claude desktop application for focused AI-assisted work and chat.",
     "WingetId": "Anthropic.Claude"
+  },
+  {
+    "Id": "clink",
+    "Name": "Clink",
+    "Category": "Development",
+    "Description": "Clink combines native Windows cmd.exe speed with GNU Readline editing, powerful history search, syntax highlighting, and Lua scripting.",
+    "WingetId": "chrisant996.Clink"
   },
   {
     "Id": "cmake",
