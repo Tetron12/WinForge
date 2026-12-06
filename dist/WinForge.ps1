@@ -249,8 +249,7 @@ function Invoke-WinForgeWingetCommand {
         [switch]$LogSummary
     )
 
-    $tmpDir = Join-Path $env:TEMP "WinForge"
-    if (-not (Test-Path -LiteralPath $tmpDir)) { New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null }
+    $tmpDir = Get-WinForgeTempDir
     $uid = [Guid]::NewGuid().ToString("N")
     $outPath = Join-Path $tmpDir "winget_out_$uid.txt"
     $errPath = Join-Path $tmpDir "winget_err_$uid.txt"
@@ -801,7 +800,20 @@ function Start-WinForgeAutoTweaksScan {
 }
 
 # === Module: Core.ps1 ===
-# WinForge Core Engine - Logging, Runspaces, Restore Point, Config Export/Import, Telemetry
+# WinForge Core Engine - Logging, Temp Workspace, Runspaces, Restore Point, Config Export/Import, Telemetry
+
+function Get-WinForgeTempDir {
+    <# Ensures and returns the central temporary workspace under %TEMP%\WinForge. #>
+    param([string]$SubFolder = "")
+    $dir = Join-Path $env:TEMP "WinForge"
+    if (-not [string]::IsNullOrWhiteSpace($SubFolder)) {
+        $dir = Join-Path $dir $SubFolder
+    }
+    if (-not (Test-Path -LiteralPath $dir)) {
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    }
+    return $dir
+}
 
 function Invoke-WinForgeWithLogMutex {
     <# Executes a scriptblock while safely holding the cross-thread log mutex. #>
@@ -1164,8 +1176,7 @@ function Repair-WinForgeWinget {
         }
 
         if (-not (Test-WinForgeWinget)) {
-            $tmpDir = Join-Path $env:TEMP "WinForge\winget"
-            New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
+            $tmpDir = Get-WinForgeTempDir -SubFolder "winget"
             $msixPath = Join-Path $tmpDir "Microsoft.DesktopAppInstaller.msixbundle"
             Write-WinForgeLog -Component "Winget" -Message "Downloading latest Microsoft.DesktopAppInstaller release from GitHub..."
             $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/microsoft/winget-cli/releases/latest" -UseBasicParsing -TimeoutSec 20
@@ -2684,12 +2695,16 @@ function Update-WinForgeTelemetry {
 }
 
 function Invoke-WinForgeElevate {
-    <# Relaunches WinForge with UAC elevation using the active locale when started from a script file. #>
+    <# Relaunches WinForge with UAC elevation, passing active selections & locale cleanly via %TEMP%\WinForge. #>
     if (-not $sync.EntryScriptPath -or -not (Test-Path -LiteralPath $sync.EntryScriptPath)) {
         Write-WinForgeLog -Level "WARN" -Component "Elevation" -Message "Restart as Administrator is only available when running from a script file."
         return $false
     }
+    $statePath = Join-Path (Get-WinForgeTempDir) "elevate_state.json"
     try {
+        if (Get-Command Export-WinForgeConfig -ErrorAction SilentlyContinue) {
+            $null = Export-WinForgeConfig -FilePath $statePath
+        }
         $psCmd = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
         $locArg = if ($sync.CurrentLocale) { $sync.CurrentLocale } else { "en-US" }
         $safeScript = $sync.EntryScriptPath -replace "'", "''"
@@ -2700,6 +2715,7 @@ function Invoke-WinForgeElevate {
         if ($sync.Form) { $sync.Form.Close() }
         return $true
     } catch {
+        Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue
         Write-WinForgeLog -Level "WARN" -Component "Elevation" -Message "Elevation cancelled or failed: $($_.Exception.Message)"
         return $false
     }
@@ -3162,7 +3178,13 @@ function Show-WinForgeUI {
             $sync.Controls["CmbTweakCategory"].SelectedIndex = 0
         }
         New-WinForgeLocalizedRuntimes
-        Select-WinForgeHomeProfile -ProfileKey $sync.SelectedHomeProfile -InitialSync
+        $elevState = Join-Path (Get-WinForgeTempDir) "elevate_state.json"
+        if (Test-Path -LiteralPath $elevState) {
+            $null = Import-WinForgeConfig -FilePath $elevState
+            Remove-Item -LiteralPath $elevState -Force -ErrorAction SilentlyContinue
+        } else {
+            Select-WinForgeHomeProfile -ProfileKey $sync.SelectedHomeProfile -InitialSync
+        }
 
         Start-WinForgeAutoStartup
 

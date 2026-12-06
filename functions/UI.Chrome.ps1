@@ -143,12 +143,16 @@ function Update-WinForgeTelemetry {
 }
 
 function Invoke-WinForgeElevate {
-    <# Relaunches WinForge with UAC elevation using the active locale when started from a script file. #>
+    <# Relaunches WinForge with UAC elevation, passing active selections & locale cleanly via %TEMP%\WinForge. #>
     if (-not $sync.EntryScriptPath -or -not (Test-Path -LiteralPath $sync.EntryScriptPath)) {
         Write-WinForgeLog -Level "WARN" -Component "Elevation" -Message "Restart as Administrator is only available when running from a script file."
         return $false
     }
+    $statePath = Join-Path (Get-WinForgeTempDir) "elevate_state.json"
     try {
+        if (Get-Command Export-WinForgeConfig -ErrorAction SilentlyContinue) {
+            $null = Export-WinForgeConfig -FilePath $statePath
+        }
         $psCmd = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
         $locArg = if ($sync.CurrentLocale) { $sync.CurrentLocale } else { "en-US" }
         $safeScript = $sync.EntryScriptPath -replace "'", "''"
@@ -159,6 +163,7 @@ function Invoke-WinForgeElevate {
         if ($sync.Form) { $sync.Form.Close() }
         return $true
     } catch {
+        Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue
         Write-WinForgeLog -Level "WARN" -Component "Elevation" -Message "Elevation cancelled or failed: $($_.Exception.Message)"
         return $false
     }

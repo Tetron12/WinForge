@@ -1,4 +1,17 @@
-# WinForge Core Engine - Logging, Runspaces, Restore Point, Config Export/Import, Telemetry
+# WinForge Core Engine - Logging, Temp Workspace, Runspaces, Restore Point, Config Export/Import, Telemetry
+
+function Get-WinForgeTempDir {
+    <# Ensures and returns the central temporary workspace under %TEMP%\WinForge. #>
+    param([string]$SubFolder = "")
+    $dir = Join-Path $env:TEMP "WinForge"
+    if (-not [string]::IsNullOrWhiteSpace($SubFolder)) {
+        $dir = Join-Path $dir $SubFolder
+    }
+    if (-not (Test-Path -LiteralPath $dir)) {
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    }
+    return $dir
+}
 
 function Invoke-WinForgeWithLogMutex {
     <# Executes a scriptblock while safely holding the cross-thread log mutex. #>
@@ -361,8 +374,7 @@ function Repair-WinForgeWinget {
         }
 
         if (-not (Test-WinForgeWinget)) {
-            $tmpDir = Join-Path $env:TEMP "WinForge\winget"
-            New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
+            $tmpDir = Get-WinForgeTempDir -SubFolder "winget"
             $msixPath = Join-Path $tmpDir "Microsoft.DesktopAppInstaller.msixbundle"
             Write-WinForgeLog -Component "Winget" -Message "Downloading latest Microsoft.DesktopAppInstaller release from GitHub..."
             $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/microsoft/winget-cli/releases/latest" -UseBasicParsing -TimeoutSec 20

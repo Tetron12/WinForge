@@ -47,8 +47,7 @@ function Invoke-WinForgeWingetCommand {
         [switch]$LogSummary
     )
 
-    $tmpDir = Join-Path $env:TEMP "WinForge"
-    if (-not (Test-Path -LiteralPath $tmpDir)) { New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null }
+    $tmpDir = Get-WinForgeTempDir
     $uid = [Guid]::NewGuid().ToString("N")
     $outPath = Join-Path $tmpDir "winget_out_$uid.txt"
     $errPath = Join-Path $tmpDir "winget_err_$uid.txt"

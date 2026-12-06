@@ -454,7 +454,13 @@ function Show-WinForgeUI {
             $sync.Controls["CmbTweakCategory"].SelectedIndex = 0
         }
         New-WinForgeLocalizedRuntimes
-        Select-WinForgeHomeProfile -ProfileKey $sync.SelectedHomeProfile -InitialSync
+        $elevState = Join-Path (Get-WinForgeTempDir) "elevate_state.json"
+        if (Test-Path -LiteralPath $elevState) {
+            $null = Import-WinForgeConfig -FilePath $elevState
+            Remove-Item -LiteralPath $elevState -Force -ErrorAction SilentlyContinue
+        } else {
+            Select-WinForgeHomeProfile -ProfileKey $sync.SelectedHomeProfile -InitialSync
+        }
 
         Start-WinForgeAutoStartup
 

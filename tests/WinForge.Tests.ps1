@@ -386,12 +386,14 @@ $helpParamOk = $helpObj -and $helpObj.parameters -and $helpObj.parameters.parame
 $helpExOk = $helpObj -and $helpObj.examples -and (@($helpObj.examples.example).Count -ge 3)
 Assert-True (($unapprovedFns.Count -eq 0) -and $helpParamOk -and $helpExOk) "All PowerShell functions use official Get-Verb names and dist\WinForge.ps1 exposes full Get-Help metadata (unapproved: $($unapprovedFns -join ','))"
 
-# 20. Diagnostic Clipboard Summary & Zero Persistent Footprint
+# 20. Diagnostic Clipboard Summary, Central %TEMP% Helper & Zero Persistent Footprint
 $sumText = Get-WinForgeDiagnosticSummary
+$tmpWorkspace = Get-WinForgeTempDir
 $uiSrc = Get-Content -LiteralPath (Join-Path $root "functions\UI.ps1") -Raw
+$chromeSrc = Get-Content -LiteralPath (Join-Path $root "functions\UI.Chrome.ps1") -Raw
 $autoFileSrc = Get-Content -LiteralPath (Join-Path $root "functions\Automation.ps1") -Raw
-$zeroPersist = ($uiSrc -notmatch 'LOCALAPPDATA') -and ($autoFileSrc -notmatch 'LOCALAPPDATA')
-Assert-True ($zeroPersist -and ($sumText -match 'WinForge Summary') -and ($sumText -match 'Profile:')) "Diagnostic summary formats cleanly with zero LocalAppData persistence"
+$zeroPersist = ($uiSrc -notmatch 'LOCALAPPDATA') -and ($autoFileSrc -notmatch 'LOCALAPPDATA') -and ($tmpWorkspace -like "*WinForge") -and (Test-Path -LiteralPath $tmpWorkspace) -and ($chromeSrc -match 'elevate_state\.json')
+Assert-True ($zeroPersist -and ($sumText -match 'WinForge Summary') -and ($sumText -match 'Profile:')) "Diagnostic summary, central %TEMP%\WinForge helper, UAC state handoff, and zero LocalAppData persistence verified"
 
 # 21. Mutex Helper, Headless Revert Elevation & Shell Broadcast, Clean GPU Output
 $mutexRes = Invoke-WinForgeWithLogMutex -Action { return "mutex_ok" }
