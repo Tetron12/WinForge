@@ -1,5 +1,32 @@
 # WinForge Core Engine - Logging, Runspaces, Restore Point, Config Export/Import, Telemetry
 
+function Initialize-WinForgeLogRotation {
+    <# Archives winforge.log to .bak once it exceeds MaxBytes so temp logs stay bounded cleanly. #>
+    param(
+        [string]$LogPath = $(if ($sync) { [string]$sync.LogFile } else { "" }),
+        [long]$MaxBytes = 2097152
+    )
+
+    if ([string]::IsNullOrWhiteSpace($LogPath) -or (-not (Test-Path -LiteralPath $LogPath))) { return $false }
+    try {
+        $info = Get-Item -LiteralPath $LogPath -ErrorAction Stop
+        if ($info.Length -lt $MaxBytes) { return $false }
+        $mutex = New-Object System.Threading.Mutex($false, "WinForgeLogMutex")
+        $null = $mutex.WaitOne(1000)
+        try {
+            $bak = "$LogPath.bak"
+            if (Test-Path -LiteralPath $bak) { Remove-Item -LiteralPath $bak -Force -ErrorAction SilentlyContinue }
+            Move-Item -LiteralPath $LogPath -Destination $bak -Force -ErrorAction Stop
+            return $true
+        } finally {
+            $mutex.ReleaseMutex()
+            $mutex.Dispose()
+        }
+    } catch {
+        return $false
+    }
+}
+
 function Write-WinForgeLog {
     param(
         [Parameter(Mandatory = $true)]

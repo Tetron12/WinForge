@@ -389,6 +389,33 @@ function Invoke-WinForgeUpgradeAll {
 # === Module: Core.ps1 ===
 # WinForge Core Engine - Logging, Runspaces, Restore Point, Config Export/Import, Telemetry
 
+function Initialize-WinForgeLogRotation {
+    <# Archives winforge.log to .bak once it exceeds MaxBytes so temp logs stay bounded cleanly. #>
+    param(
+        [string]$LogPath = $(if ($sync) { [string]$sync.LogFile } else { "" }),
+        [long]$MaxBytes = 2097152
+    )
+
+    if ([string]::IsNullOrWhiteSpace($LogPath) -or (-not (Test-Path -LiteralPath $LogPath))) { return $false }
+    try {
+        $info = Get-Item -LiteralPath $LogPath -ErrorAction Stop
+        if ($info.Length -lt $MaxBytes) { return $false }
+        $mutex = New-Object System.Threading.Mutex($false, "WinForgeLogMutex")
+        $null = $mutex.WaitOne(1000)
+        try {
+            $bak = "$LogPath.bak"
+            if (Test-Path -LiteralPath $bak) { Remove-Item -LiteralPath $bak -Force -ErrorAction SilentlyContinue }
+            Move-Item -LiteralPath $LogPath -Destination $bak -Force -ErrorAction Stop
+            return $true
+        } finally {
+            $mutex.ReleaseMutex()
+            $mutex.Dispose()
+        }
+    } catch {
+        return $false
+    }
+}
+
 function Write-WinForgeLog {
     param(
         [Parameter(Mandatory = $true)]
@@ -2480,6 +2507,14 @@ function Show-WinForgeUI {
     if ($sync.Controls["BtnReviewElevate"]) {
         $sync.Controls["BtnReviewElevate"].Add_Click({ $null = Invoke-WinForgeElevate })
     }
+    if ($sync.Controls["BtnReviewCopySummary"]) {
+        $sync.Controls["BtnReviewCopySummary"].Add_Click({
+            try {
+                [System.Windows.Clipboard]::SetText((Get-WinForgeDiagnosticSummary))
+                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgLogsCopied" }
+            } catch { }
+        })
+    }
     if ($sync.Controls["BtnReviewSaveCfg"]) {
         $sync.Controls["BtnReviewSaveCfg"].Add_Click({
             $dlg = New-Object System.Windows.Forms.SaveFileDialog
@@ -3492,6 +3527,33 @@ function Update-WinForgeReviewSummary {
             $sync.Controls["BtnReviewElevate"].Visibility = if ($canElev) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
         }
     }
+}
+
+function Get-WinForgeDiagnosticSummary {
+    <# Builds a concise system hardware, profile, and queued-action summary for clipboard export. #>
+    $tel = if ($sync.LastTelemetry) { $sync.LastTelemetry } else { Get-WinForgeSystemTelemetry }
+    $osText = if ($tel) { "$($tel.OSCaption) ($($tel.OSBuild))" } else { "Windows" }
+    $cpuText = if ($tel) { $tel.CPUName } else { "Unknown CPU" }
+    $ramText = if ($tel) { "$($tel.RAMTotalGB) GB" } else { "-" }
+    $psText = if ($tel) { "PS $($tel.PSVersion)" } else { "PS $($PSVersionTable.PSVersion)" }
+    $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "Custom" }
+
+    $apps = @($sync.AppItems | Where-Object { $_.IsSelected -and $_.StatusKey -ne "StatusInstalled" } | ForEach-Object { $_.Name })
+    $deb = @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Name })
+    $tw = @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Title })
+
+    $lines = @(
+        "=== WinForge Summary ===",
+        "System : $osText | $cpuText | RAM: $ramText | $psText",
+        "Profile: $prof | Locale: $($sync.CurrentLocale)",
+        "Apps ($($apps.Count)): $(if ($apps.Count -gt 0) { $apps -join ', ' } else { 'None' })",
+        "Cleanup ($($deb.Count)): $(if ($deb.Count -gt 0) { $deb -join ', ' } else { 'None' })",
+        "Tweaks ($($tw.Count)): $(if ($tw.Count -gt 0) { $tw -join ', ' } else { 'None' })"
+    )
+    if ($sync.Controls -and $sync.Controls["TxtReviewResultDetail"] -and $sync.Controls["BorderReviewResult"] -and $sync.Controls["BorderReviewResult"].Visibility -eq [System.Windows.Visibility]::Visible) {
+        $lines += "Result : $($sync.Controls['TxtReviewResultDetail'].Text)"
+    }
+    return ($lines -join [Environment]::NewLine)
 }
 
 function Set-WinForgeApplyButtonsEnabled {
@@ -6015,7 +6077,8 @@ $sync.configs.locales = @'
     "TipRescan": "Re-scan current system status",
     "BtnOpenLogFile": "Open Log File",
     "Cat_DeveloperTools": "Developer Tools",
-    "Cat_MicrosoftEcosystem": "Microsoft Ecosystem"
+    "Cat_MicrosoftEcosystem": "Microsoft Ecosystem",
+    "BtnCopySummary": "Copy Summary"
   },
   "tr-TR": {
     "_meta": {
@@ -6177,7 +6240,8 @@ $sync.configs.locales = @'
     "TipRescan": "Mevcut sistem durumunu yeniden tara",
     "BtnOpenLogFile": "Log Dosyasını Aç",
     "Cat_DeveloperTools": "Geliştirici Araçları",
-    "Cat_MicrosoftEcosystem": "Microsoft Ekosistemi"
+    "Cat_MicrosoftEcosystem": "Microsoft Ekosistemi",
+    "BtnCopySummary": "Özeti Kopyala"
   },
   "de-DE": {
     "_meta": {
@@ -6339,7 +6403,8 @@ $sync.configs.locales = @'
     "TipRescan": "Aktuellen Systemstatus neu scannen",
     "BtnOpenLogFile": "Logdatei öffnen",
     "Cat_DeveloperTools": "Entwicklertools",
-    "Cat_MicrosoftEcosystem": "Microsoft-Ökosystem"
+    "Cat_MicrosoftEcosystem": "Microsoft-Ökosystem",
+    "BtnCopySummary": "Übersicht kopieren"
   },
   "fr-FR": {
     "_meta": {
@@ -6501,7 +6566,8 @@ $sync.configs.locales = @'
     "TipRescan": "Réanalyser l’état actuel du système",
     "BtnOpenLogFile": "Ouvrir le journal",
     "Cat_DeveloperTools": "Outils de développement",
-    "Cat_MicrosoftEcosystem": "Écosystème Microsoft"
+    "Cat_MicrosoftEcosystem": "Écosystème Microsoft",
+    "BtnCopySummary": "Copier le résumé"
   },
   "es-ES": {
     "_meta": {
@@ -6663,7 +6729,8 @@ $sync.configs.locales = @'
     "TipRescan": "Volver a escanear el estado del sistema",
     "BtnOpenLogFile": "Abrir registro",
     "Cat_DeveloperTools": "Herramientas dev",
-    "Cat_MicrosoftEcosystem": "Ecosistema Microsoft"
+    "Cat_MicrosoftEcosystem": "Ecosistema Microsoft",
+    "BtnCopySummary": "Copiar resumen"
   },
   "it-IT": {
     "_meta": {
@@ -6825,7 +6892,8 @@ $sync.configs.locales = @'
     "TipRescan": "Ripeti scansione stato sistema",
     "BtnOpenLogFile": "Apri file log",
     "Cat_DeveloperTools": "Strumenti sviluppo",
-    "Cat_MicrosoftEcosystem": "Ecosistema Microsoft"
+    "Cat_MicrosoftEcosystem": "Ecosistema Microsoft",
+    "BtnCopySummary": "Copia riepilogo"
   },
   "pt-BR": {
     "_meta": {
@@ -6987,7 +7055,8 @@ $sync.configs.locales = @'
     "TipRescan": "Verificar status do sistema novamente",
     "BtnOpenLogFile": "Abrir arquivo de log",
     "Cat_DeveloperTools": "Ferramentas Dev",
-    "Cat_MicrosoftEcosystem": "Ecossistema Microsoft"
+    "Cat_MicrosoftEcosystem": "Ecossistema Microsoft",
+    "BtnCopySummary": "Copiar resumo"
   },
   "pt-PT": {
     "_meta": {
@@ -7149,7 +7218,8 @@ $sync.configs.locales = @'
     "TipRescan": "Verificar estado do sistema novamente",
     "BtnOpenLogFile": "Abrir ficheiro de log",
     "Cat_DeveloperTools": "Ferramentas Dev",
-    "Cat_MicrosoftEcosystem": "Ecossistema Microsoft"
+    "Cat_MicrosoftEcosystem": "Ecossistema Microsoft",
+    "BtnCopySummary": "Copiar resumo"
   },
   "ru-RU": {
     "_meta": {
@@ -7311,7 +7381,8 @@ $sync.configs.locales = @'
     "TipRescan": "Повторно проверить состояние системы",
     "BtnOpenLogFile": "Открыть лог",
     "Cat_DeveloperTools": "Для разработчиков",
-    "Cat_MicrosoftEcosystem": "Экосистема Microsoft"
+    "Cat_MicrosoftEcosystem": "Экосистема Microsoft",
+    "BtnCopySummary": "Копировать сводку"
   },
   "uk-UA": {
     "_meta": {
@@ -7473,7 +7544,8 @@ $sync.configs.locales = @'
     "TipRescan": "Повторно перевірити стан системи",
     "BtnOpenLogFile": "Відкрити лог",
     "Cat_DeveloperTools": "Для розробників",
-    "Cat_MicrosoftEcosystem": "Екосистема Microsoft"
+    "Cat_MicrosoftEcosystem": "Екосистема Microsoft",
+    "BtnCopySummary": "Копіювати підсумок"
   },
   "pl-PL": {
     "_meta": {
@@ -7635,7 +7707,8 @@ $sync.configs.locales = @'
     "TipRescan": "Skanuj ponownie stan systemu",
     "BtnOpenLogFile": "Otwórz plik logu",
     "Cat_DeveloperTools": "Narzędzia dev",
-    "Cat_MicrosoftEcosystem": "Ekosystem Microsoft"
+    "Cat_MicrosoftEcosystem": "Ekosystem Microsoft",
+    "BtnCopySummary": "Kopiuj podsumowanie"
   },
   "nl-NL": {
     "_meta": {
@@ -7797,7 +7870,8 @@ $sync.configs.locales = @'
     "TipRescan": "Systeemstatus opnieuw scannen",
     "BtnOpenLogFile": "Logbestand openen",
     "Cat_DeveloperTools": "Ontwikkelaarstools",
-    "Cat_MicrosoftEcosystem": "Microsoft-ecosysteem"
+    "Cat_MicrosoftEcosystem": "Microsoft-ecosysteem",
+    "BtnCopySummary": "Samenvatting kopiëren"
   },
   "ja-JP": {
     "_meta": {
@@ -7959,7 +8033,8 @@ $sync.configs.locales = @'
     "TipRescan": "現在のシステム状態を再スキャン",
     "BtnOpenLogFile": "ログファイルを開く",
     "Cat_DeveloperTools": "開発ツール",
-    "Cat_MicrosoftEcosystem": "Microsoft エコシステム"
+    "Cat_MicrosoftEcosystem": "Microsoft エコシステム",
+    "BtnCopySummary": "概要をコピー"
   },
   "ko-KR": {
     "_meta": {
@@ -8121,7 +8196,8 @@ $sync.configs.locales = @'
     "TipRescan": "현재 시스템 상태 다시 검사",
     "BtnOpenLogFile": "로그 파일 열기",
     "Cat_DeveloperTools": "개발자 도구",
-    "Cat_MicrosoftEcosystem": "Microsoft 생태계"
+    "Cat_MicrosoftEcosystem": "Microsoft 생태계",
+    "BtnCopySummary": "요약 복사"
   },
   "zh-CN": {
     "_meta": {
@@ -8283,7 +8359,8 @@ $sync.configs.locales = @'
     "TipRescan": "重新扫描当前系统状态",
     "BtnOpenLogFile": "打开日志文件",
     "Cat_DeveloperTools": "开发工具",
-    "Cat_MicrosoftEcosystem": "Microsoft 生态"
+    "Cat_MicrosoftEcosystem": "Microsoft 生态",
+    "BtnCopySummary": "复制摘要"
   },
   "zh-TW": {
     "_meta": {
@@ -8445,7 +8522,8 @@ $sync.configs.locales = @'
     "TipRescan": "重新掃描目前系統狀態",
     "BtnOpenLogFile": "開啟記錄檔",
     "Cat_DeveloperTools": "開發工具",
-    "Cat_MicrosoftEcosystem": "Microsoft 生態系"
+    "Cat_MicrosoftEcosystem": "Microsoft 生態系",
+    "BtnCopySummary": "複製摘要"
   },
   "ar-SA": {
     "_meta": {
@@ -8607,7 +8685,8 @@ $sync.configs.locales = @'
     "TipRescan": "إعادة فحص حالة النظام الحالية",
     "BtnOpenLogFile": "فتح ملف السجل",
     "Cat_DeveloperTools": "أدوات المطورين",
-    "Cat_MicrosoftEcosystem": "منظومة Microsoft"
+    "Cat_MicrosoftEcosystem": "منظومة Microsoft",
+    "BtnCopySummary": "نسخ الملخص"
   },
   "hi-IN": {
     "_meta": {
@@ -8769,7 +8848,8 @@ $sync.configs.locales = @'
     "TipRescan": "वर्तमान सिस्टम स्थिति फिर से स्कैन करें",
     "BtnOpenLogFile": "लॉग फ़ाइल खोलें",
     "Cat_DeveloperTools": "डेवलपर टूल्स",
-    "Cat_MicrosoftEcosystem": "Microsoft पारिस्थितिकी"
+    "Cat_MicrosoftEcosystem": "Microsoft पारिस्थितिकी",
+    "BtnCopySummary": "सारांश कॉपी करें"
   },
   "id-ID": {
     "_meta": {
@@ -8931,7 +9011,8 @@ $sync.configs.locales = @'
     "TipRescan": "Pindai ulang status sistem saat ini",
     "BtnOpenLogFile": "Buka File Log",
     "Cat_DeveloperTools": "Alat Pengembang",
-    "Cat_MicrosoftEcosystem": "Ekosistem Microsoft"
+    "Cat_MicrosoftEcosystem": "Ekosistem Microsoft",
+    "BtnCopySummary": "Salin Ringkasan"
   },
   "vi-VN": {
     "_meta": {
@@ -9093,7 +9174,8 @@ $sync.configs.locales = @'
     "TipRescan": "Quét lại trạng thái hệ thống hiện tại",
     "BtnOpenLogFile": "Mở tệp nhật ký",
     "Cat_DeveloperTools": "Công cụ lập trình",
-    "Cat_MicrosoftEcosystem": "Hệ sinh thái Microsoft"
+    "Cat_MicrosoftEcosystem": "Hệ sinh thái Microsoft",
+    "BtnCopySummary": "Sao chép tóm tắt"
   },
   "th-TH": {
     "_meta": {
@@ -9255,7 +9337,8 @@ $sync.configs.locales = @'
     "TipRescan": "สแกนสถานะระบบปัจจุบันอีกครั้ง",
     "BtnOpenLogFile": "เปิดไฟล์บันทึก",
     "Cat_DeveloperTools": "เครื่องมือนักพัฒนา",
-    "Cat_MicrosoftEcosystem": "ระบบนิเวศ Microsoft"
+    "Cat_MicrosoftEcosystem": "ระบบนิเวศ Microsoft",
+    "BtnCopySummary": "คัดลอกสรุป"
   },
   "sv-SE": {
     "_meta": {
@@ -9417,7 +9500,8 @@ $sync.configs.locales = @'
     "TipRescan": "Skanna aktuell systemstatus igen",
     "BtnOpenLogFile": "Öppna loggfil",
     "Cat_DeveloperTools": "Utvecklarverktyg",
-    "Cat_MicrosoftEcosystem": "Microsofts ekosystem"
+    "Cat_MicrosoftEcosystem": "Microsofts ekosystem",
+    "BtnCopySummary": "Kopiera sammanfattning"
   },
   "nb-NO": {
     "_meta": {
@@ -9579,7 +9663,8 @@ $sync.configs.locales = @'
     "TipRescan": "Skann gjeldende systemstatus på nytt",
     "BtnOpenLogFile": "Åpne loggfil",
     "Cat_DeveloperTools": "Utviklerverktøy",
-    "Cat_MicrosoftEcosystem": "Microsoft-økosystem"
+    "Cat_MicrosoftEcosystem": "Microsoft-økosystem",
+    "BtnCopySummary": "Kopier sammendrag"
   },
   "da-DK": {
     "_meta": {
@@ -9741,7 +9826,8 @@ $sync.configs.locales = @'
     "TipRescan": "Scan aktuel systemstatus igen",
     "BtnOpenLogFile": "Åbn logfil",
     "Cat_DeveloperTools": "Udviklerværktøjer",
-    "Cat_MicrosoftEcosystem": "Microsoft-økosystem"
+    "Cat_MicrosoftEcosystem": "Microsoft-økosystem",
+    "BtnCopySummary": "Kopiér oversigt"
   },
   "fi-FI": {
     "_meta": {
@@ -9903,7 +9989,8 @@ $sync.configs.locales = @'
     "TipRescan": "Skannaa järjestelmän tila uudelleen",
     "BtnOpenLogFile": "Avaa lokitiedosto",
     "Cat_DeveloperTools": "Kehittäjätyökalut",
-    "Cat_MicrosoftEcosystem": "Microsoft-ekosysteemi"
+    "Cat_MicrosoftEcosystem": "Microsoft-ekosysteemi",
+    "BtnCopySummary": "Kopioi yhteenveto"
   },
   "cs-CZ": {
     "_meta": {
@@ -10065,7 +10152,8 @@ $sync.configs.locales = @'
     "TipRescan": "Znovu zkontrolovat stav systému",
     "BtnOpenLogFile": "Otevřít soubor protokolu",
     "Cat_DeveloperTools": "Vývojářské nástroje",
-    "Cat_MicrosoftEcosystem": "Ekosystém Microsoft"
+    "Cat_MicrosoftEcosystem": "Ekosystém Microsoft",
+    "BtnCopySummary": "Kopírovat souhrn"
   },
   "sk-SK": {
     "_meta": {
@@ -10227,7 +10315,8 @@ $sync.configs.locales = @'
     "TipRescan": "Znova skontrolovať stav systému",
     "BtnOpenLogFile": "Otvoriť súbor denníka",
     "Cat_DeveloperTools": "Vývojárske nástroje",
-    "Cat_MicrosoftEcosystem": "Ekosystém Microsoft"
+    "Cat_MicrosoftEcosystem": "Ekosystém Microsoft",
+    "BtnCopySummary": "Kopírovať súhrn"
   },
   "hu-HU": {
     "_meta": {
@@ -10389,7 +10478,8 @@ $sync.configs.locales = @'
     "TipRescan": "Rendszerállapot újbóli ellenőrzése",
     "BtnOpenLogFile": "Naplófájl megnyitása",
     "Cat_DeveloperTools": "Fejlesztői eszközök",
-    "Cat_MicrosoftEcosystem": "Microsoft ökoszisztéma"
+    "Cat_MicrosoftEcosystem": "Microsoft ökoszisztéma",
+    "BtnCopySummary": "Összegzés másolása"
   },
   "ro-RO": {
     "_meta": {
@@ -10551,7 +10641,8 @@ $sync.configs.locales = @'
     "TipRescan": "Rescanează starea curentă a sistemului",
     "BtnOpenLogFile": "Deschide jurnalul",
     "Cat_DeveloperTools": "Unelte dezvoltare",
-    "Cat_MicrosoftEcosystem": "Ecosistem Microsoft"
+    "Cat_MicrosoftEcosystem": "Ecosistem Microsoft",
+    "BtnCopySummary": "Copiază rezumatul"
   },
   "bg-BG": {
     "_meta": {
@@ -10713,7 +10804,8 @@ $sync.configs.locales = @'
     "TipRescan": "Повторно сканиране на състоянието на системата",
     "BtnOpenLogFile": "Отвори лог файла",
     "Cat_DeveloperTools": "За разработчици",
-    "Cat_MicrosoftEcosystem": "Екосистема на Microsoft"
+    "Cat_MicrosoftEcosystem": "Екосистема на Microsoft",
+    "BtnCopySummary": "Копирай обобщението"
   },
   "el-GR": {
     "_meta": {
@@ -10875,7 +10967,8 @@ $sync.configs.locales = @'
     "TipRescan": "Επανάληψη σάρωσης κατάστασης συστήματος",
     "BtnOpenLogFile": "Άνοιγμα αρχείου καταγραφής",
     "Cat_DeveloperTools": "Εργαλεία προγραμματιστών",
-    "Cat_MicrosoftEcosystem": "Οικοσύστημα Microsoft"
+    "Cat_MicrosoftEcosystem": "Οικοσύστημα Microsoft",
+    "BtnCopySummary": "Αντιγραφή σύνοψης"
   },
   "he-IL": {
     "_meta": {
@@ -11037,7 +11130,8 @@ $sync.configs.locales = @'
     "TipRescan": "סרוק מחדש את מצב המערכת",
     "BtnOpenLogFile": "פתח קובץ יומן",
     "Cat_DeveloperTools": "כלי מפתחים",
-    "Cat_MicrosoftEcosystem": "מערכת Microsoft"
+    "Cat_MicrosoftEcosystem": "מערכת Microsoft",
+    "BtnCopySummary": "העתק סיכום"
   },
   "fa-IR": {
     "_meta": {
@@ -11199,7 +11293,8 @@ $sync.configs.locales = @'
     "TipRescan": "اسکن مجدد وضعیت فعلی سیستم",
     "BtnOpenLogFile": "باز کردن فایل گزارش",
     "Cat_DeveloperTools": "ابزارهای توسعه",
-    "Cat_MicrosoftEcosystem": "اکوسیستم مایکروسافت"
+    "Cat_MicrosoftEcosystem": "اکوسیستم مایکروسافت",
+    "BtnCopySummary": "کپی خلاصه"
   },
   "ms-MY": {
     "_meta": {
@@ -11361,7 +11456,8 @@ $sync.configs.locales = @'
     "TipRescan": "Imbas semula status sistem semasa",
     "BtnOpenLogFile": "Buka Fail Log",
     "Cat_DeveloperTools": "Alat Pembangun",
-    "Cat_MicrosoftEcosystem": "Ekosistem Microsoft"
+    "Cat_MicrosoftEcosystem": "Ekosistem Microsoft",
+    "BtnCopySummary": "Salin Ringkasan"
   },
   "tl-PH": {
     "_meta": {
@@ -11523,7 +11619,8 @@ $sync.configs.locales = @'
     "TipRescan": "I-scan muli ang status ng system",
     "BtnOpenLogFile": "Buksan ang Log File",
     "Cat_DeveloperTools": "Mga Tool ng Dev",
-    "Cat_MicrosoftEcosystem": "Ecosystem ng Microsoft"
+    "Cat_MicrosoftEcosystem": "Ecosystem ng Microsoft",
+    "BtnCopySummary": "Kopyahin ang Buod"
   },
   "bn-BD": {
     "_meta": {
@@ -11685,7 +11782,8 @@ $sync.configs.locales = @'
     "TipRescan": "বর্তমান সিস্টেমের অবস্থা আবার স্ক্যান করুন",
     "BtnOpenLogFile": "লগ ফাইল খুলুন",
     "Cat_DeveloperTools": "ডেভেলপার টুলস",
-    "Cat_MicrosoftEcosystem": "Microsoft ইকোসিস্টেম"
+    "Cat_MicrosoftEcosystem": "Microsoft ইকোসিস্টেম",
+    "BtnCopySummary": "সারাংশ কপি করুন"
   },
   "ur-PK": {
     "_meta": {
@@ -11847,7 +11945,8 @@ $sync.configs.locales = @'
     "TipRescan": "موجودہ سسٹم کی صورتحال دوبارہ اسکین کریں",
     "BtnOpenLogFile": "لاگ فائل کھولیں",
     "Cat_DeveloperTools": "ڈویلپر ٹولز",
-    "Cat_MicrosoftEcosystem": "مائیکروسافٹ ماحولیات"
+    "Cat_MicrosoftEcosystem": "مائیکروسافٹ ماحولیات",
+    "BtnCopySummary": "خلاصہ کاپی کریں"
   },
   "az-Latn-AZ": {
     "_meta": {
@@ -12009,7 +12108,8 @@ $sync.configs.locales = @'
     "TipRescan": "Mövcud sistem vəziyyətini yenidən skan et",
     "BtnOpenLogFile": "Log faylını aç",
     "Cat_DeveloperTools": "Tərtibatçı alətləri",
-    "Cat_MicrosoftEcosystem": "Microsoft ekosistemi"
+    "Cat_MicrosoftEcosystem": "Microsoft ekosistemi",
+    "BtnCopySummary": "Xülasəni kopyala"
   },
   "kk-KZ": {
     "_meta": {
@@ -12171,7 +12271,8 @@ $sync.configs.locales = @'
     "TipRescan": "Жүйенің ағымдағы күйін қайта тексеру",
     "BtnOpenLogFile": "Журнал файлын ашу",
     "Cat_DeveloperTools": "Әзірлеуші құралдары",
-    "Cat_MicrosoftEcosystem": "Microsoft экожүйесі"
+    "Cat_MicrosoftEcosystem": "Microsoft экожүйесі",
+    "BtnCopySummary": "Қорытындыны көшіру"
   },
   "uz-Latn-UZ": {
     "_meta": {
@@ -12333,7 +12434,8 @@ $sync.configs.locales = @'
     "TipRescan": "Joriy tizim holatini qayta tekshirish",
     "BtnOpenLogFile": "Jurnal faylini ochish",
     "Cat_DeveloperTools": "Dasturchi vositalari",
-    "Cat_MicrosoftEcosystem": "Microsoft ekotizimi"
+    "Cat_MicrosoftEcosystem": "Microsoft ekotizimi",
+    "BtnCopySummary": "Xulosani nusxalash"
   },
   "sr-Latn-RS": {
     "_meta": {
@@ -12495,7 +12597,8 @@ $sync.configs.locales = @'
     "TipRescan": "Ponovo skeniraj stanje sistema",
     "BtnOpenLogFile": "Otvori log datoteku",
     "Cat_DeveloperTools": "Alati za programere",
-    "Cat_MicrosoftEcosystem": "Microsoft ekosistem"
+    "Cat_MicrosoftEcosystem": "Microsoft ekosistem",
+    "BtnCopySummary": "Kopiraj sažetak"
   },
   "hr-HR": {
     "_meta": {
@@ -12657,7 +12760,8 @@ $sync.configs.locales = @'
     "TipRescan": "Ponovno skeniraj stanje sustava",
     "BtnOpenLogFile": "Otvori datoteku zapisa",
     "Cat_DeveloperTools": "Razvojni alati",
-    "Cat_MicrosoftEcosystem": "Microsoft ekosustav"
+    "Cat_MicrosoftEcosystem": "Microsoft ekosustav",
+    "BtnCopySummary": "Kopiraj sažetak"
   },
   "sl-SI": {
     "_meta": {
@@ -12819,7 +12923,8 @@ $sync.configs.locales = @'
     "TipRescan": "Ponovno preišči stanje sistema",
     "BtnOpenLogFile": "Odpri dnevnik",
     "Cat_DeveloperTools": "Razvijalska orodja",
-    "Cat_MicrosoftEcosystem": "Microsoftov ekosistem"
+    "Cat_MicrosoftEcosystem": "Microsoftov ekosistem",
+    "BtnCopySummary": "Kopiraj povzetek"
   },
   "lt-LT": {
     "_meta": {
@@ -12981,7 +13086,8 @@ $sync.configs.locales = @'
     "TipRescan": "Iš naujo nuskaityti sistemos būseną",
     "BtnOpenLogFile": "Atidaryti žurnalo failą",
     "Cat_DeveloperTools": "Kūrėjų įrankiai",
-    "Cat_MicrosoftEcosystem": "„Microsoft“ ekosistema"
+    "Cat_MicrosoftEcosystem": "„Microsoft“ ekosistema",
+    "BtnCopySummary": "Kopijuoti suvestinę"
   },
   "lv-LV": {
     "_meta": {
@@ -13143,7 +13249,8 @@ $sync.configs.locales = @'
     "TipRescan": "Atkārtoti skenēt sistēmas statusu",
     "BtnOpenLogFile": "Atvērt žurnāla failu",
     "Cat_DeveloperTools": "Izstrādātāja rīki",
-    "Cat_MicrosoftEcosystem": "Microsoft ekosistēma"
+    "Cat_MicrosoftEcosystem": "Microsoft ekosistēma",
+    "BtnCopySummary": "Kopēt kopsavilkumu"
   },
   "et-EE": {
     "_meta": {
@@ -13305,7 +13412,8 @@ $sync.configs.locales = @'
     "TipRescan": "Kontrolli süsteemi olekut uuesti",
     "BtnOpenLogFile": "Ava logifail",
     "Cat_DeveloperTools": "Arendustööriistad",
-    "Cat_MicrosoftEcosystem": "Microsofti ökosüsteem"
+    "Cat_MicrosoftEcosystem": "Microsofti ökosüsteem",
+    "BtnCopySummary": "Kopeeri kokkuvõte"
   },
   "ca-ES": {
     "_meta": {
@@ -13467,7 +13575,8 @@ $sync.configs.locales = @'
     "TipRescan": "Torna a analitzar l’estat del sistema",
     "BtnOpenLogFile": "Obre el fitxer de registre",
     "Cat_DeveloperTools": "Eines de desenvolupament",
-    "Cat_MicrosoftEcosystem": "Ecosistema Microsoft"
+    "Cat_MicrosoftEcosystem": "Ecosistema Microsoft",
+    "BtnCopySummary": "Copia el resum"
   },
   "eu-ES": {
     "_meta": {
@@ -13629,7 +13738,8 @@ $sync.configs.locales = @'
     "TipRescan": "Berriz eskaneatu sistemaren egoera",
     "BtnOpenLogFile": "Ireki erregistro-fitxategia",
     "Cat_DeveloperTools": "Garatzaile tresnak",
-    "Cat_MicrosoftEcosystem": "Microsoft ekosistema"
+    "Cat_MicrosoftEcosystem": "Microsoft ekosistema",
+    "BtnCopySummary": "Kopiatu laburpena"
   },
   "gl-ES": {
     "_meta": {
@@ -13791,7 +13901,8 @@ $sync.configs.locales = @'
     "TipRescan": "Volver analizar o estado do sistema",
     "BtnOpenLogFile": "Abrir ficheiro de rexistro",
     "Cat_DeveloperTools": "Ferramentas dev",
-    "Cat_MicrosoftEcosystem": "Ecosistema Microsoft"
+    "Cat_MicrosoftEcosystem": "Ecosistema Microsoft",
+    "BtnCopySummary": "Copiar resumo"
   },
   "af-ZA": {
     "_meta": {
@@ -13953,7 +14064,8 @@ $sync.configs.locales = @'
     "TipRescan": "Skandeer huidige stelselstatus weer",
     "BtnOpenLogFile": "Maak loglêer oop",
     "Cat_DeveloperTools": "Ontwikkelaarnutsmiddels",
-    "Cat_MicrosoftEcosystem": "Microsoft-ekosisteem"
+    "Cat_MicrosoftEcosystem": "Microsoft-ekosisteem",
+    "BtnCopySummary": "Kopieer opsomming"
   }
 }
 
@@ -17658,6 +17770,7 @@ $sync.XamlText = @'
                         <StackPanel MaxWidth="980" HorizontalAlignment="Stretch">
                             <DockPanel Margin="0,0,0,12">
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="BtnReviewCopySummary" Style="{StaticResource SecondaryBtn}" Height="30" Padding="10,0" Tag="loc:BtnCopySummary" Content="Copy Summary" Margin="0,0,6,0"/>
                                     <Button x:Name="BtnReviewLoadCfg" Style="{StaticResource SecondaryBtn}" Height="30" Padding="10,0" Tag="loc:BtnLoadConfig" Content="Load Profile" Margin="0,0,6,0"/>
                                     <Button x:Name="BtnReviewSaveCfg" Style="{StaticResource SecondaryBtn}" Height="30" Padding="10,0" Tag="loc:BtnSaveConfig" Content="Save Profile"/>
                                 </StackPanel>
@@ -17864,6 +17977,10 @@ if (-not $sync.IsCompiled) {
     $sync.configs.assets = [pscustomobject]$assetsObj
 
     $sync.XamlText = [System.IO.File]::ReadAllText((Join-Path $rootDir "xaml\MainWindow.xaml"), [System.Text.Encoding]::UTF8)
+}
+
+if ($sync.LogFile) {
+    $null = Initialize-WinForgeLogRotation -LogPath $sync.LogFile
 }
 
 function Invoke-WinForgeHeadlessPlan {

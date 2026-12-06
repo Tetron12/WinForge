@@ -914,6 +914,7 @@
                         <StackPanel MaxWidth="980" HorizontalAlignment="Stretch">
                             <DockPanel Margin="0,0,0,12">
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="BtnReviewCopySummary" Style="{StaticResource SecondaryBtn}" Height="30" Padding="10,0" Tag="loc:BtnCopySummary" Content="Copy Summary" Margin="0,0,6,0"/>
                                     <Button x:Name="BtnReviewLoadCfg" Style="{StaticResource SecondaryBtn}" Height="30" Padding="10,0" Tag="loc:BtnLoadConfig" Content="Load Profile" Margin="0,0,6,0"/>
                                     <Button x:Name="BtnReviewSaveCfg" Style="{StaticResource SecondaryBtn}" Height="30" Padding="10,0" Tag="loc:BtnSaveConfig" Content="Save Profile"/>
                                 </StackPanel>

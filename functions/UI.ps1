@@ -195,6 +195,14 @@ function Show-WinForgeUI {
     if ($sync.Controls["BtnReviewElevate"]) {
         $sync.Controls["BtnReviewElevate"].Add_Click({ $null = Invoke-WinForgeElevate })
     }
+    if ($sync.Controls["BtnReviewCopySummary"]) {
+        $sync.Controls["BtnReviewCopySummary"].Add_Click({
+            try {
+                [System.Windows.Clipboard]::SetText((Get-WinForgeDiagnosticSummary))
+                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgLogsCopied" }
+            } catch { }
+        })
+    }
     if ($sync.Controls["BtnReviewSaveCfg"]) {
         $sync.Controls["BtnReviewSaveCfg"].Add_Click({
             $dlg = New-Object System.Windows.Forms.SaveFileDialog

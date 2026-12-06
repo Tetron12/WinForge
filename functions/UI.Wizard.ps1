@@ -424,6 +424,33 @@ function Update-WinForgeReviewSummary {
     }
 }
 
+function Get-WinForgeDiagnosticSummary {
+    <# Builds a concise system hardware, profile, and queued-action summary for clipboard export. #>
+    $tel = if ($sync.LastTelemetry) { $sync.LastTelemetry } else { Get-WinForgeSystemTelemetry }
+    $osText = if ($tel) { "$($tel.OSCaption) ($($tel.OSBuild))" } else { "Windows" }
+    $cpuText = if ($tel) { $tel.CPUName } else { "Unknown CPU" }
+    $ramText = if ($tel) { "$($tel.RAMTotalGB) GB" } else { "-" }
+    $psText = if ($tel) { "PS $($tel.PSVersion)" } else { "PS $($PSVersionTable.PSVersion)" }
+    $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "Custom" }
+
+    $apps = @($sync.AppItems | Where-Object { $_.IsSelected -and $_.StatusKey -ne "StatusInstalled" } | ForEach-Object { $_.Name })
+    $deb = @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Name })
+    $tw = @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Title })
+
+    $lines = @(
+        "=== WinForge Summary ===",
+        "System : $osText | $cpuText | RAM: $ramText | $psText",
+        "Profile: $prof | Locale: $($sync.CurrentLocale)",
+        "Apps ($($apps.Count)): $(if ($apps.Count -gt 0) { $apps -join ', ' } else { 'None' })",
+        "Cleanup ($($deb.Count)): $(if ($deb.Count -gt 0) { $deb -join ', ' } else { 'None' })",
+        "Tweaks ($($tw.Count)): $(if ($tw.Count -gt 0) { $tw -join ', ' } else { 'None' })"
+    )
+    if ($sync.Controls -and $sync.Controls["TxtReviewResultDetail"] -and $sync.Controls["BorderReviewResult"] -and $sync.Controls["BorderReviewResult"].Visibility -eq [System.Windows.Visibility]::Visible) {
+        $lines += "Result : $($sync.Controls['TxtReviewResultDetail'].Text)"
+    }
+    return ($lines -join [Environment]::NewLine)
+}
+
 function Set-WinForgeApplyButtonsEnabled {
     <# Prevents duplicate setup runs and toggles the inline Cancel button while a job is active. #>
     param([bool]$Enabled)
