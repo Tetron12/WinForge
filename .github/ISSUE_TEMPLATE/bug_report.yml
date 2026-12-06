@@ -1,0 +1,43 @@
+name: Bug Report
+description: Report an unexpected error, UI glitch, Winget issue, or tweak problem in WinForge.
+title: "[Bug]: "
+labels: [ "bug" ]
+body:
+  - type: markdown
+    attributes:
+      value: Thank you for reporting an issue. Please do not report security vulnerabilities here; use the repository Security tab instead.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Launch WinForge
+        2. Select profile / step ...
+        3. Observe error ...
+    validations:
+      required: true
+  - type: input
+    id: os_version
+    attributes:
+      label: Windows Version & Edition
+      placeholder: e.g. Windows 11 Pro 24H2 / Windows 10 Home 22H2
+    validations:
+      required: true
+  - type: input
+    id: ps_version
+    attributes:
+      label: PowerShell Version
+      placeholder: e.g. Windows PowerShell 5.1 / PowerShell 7.5
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log output
+      description: Paste any relevant lines from %TEMP%\WinForge\winforge.log (remove personal paths if needed).
+      render: text

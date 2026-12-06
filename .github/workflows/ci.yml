@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile standalone WinForge.ps1
+        shell: powershell
+        run: |
+          & .\Compile.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify compiled output is up to date
+        shell: pwsh
+        run: |
+          $dirty = git status --porcelain dist/WinForge.ps1
+          if ($dirty) {
+            Write-Error "dist/WinForge.ps1 is out of date. Run Compile.ps1 and commit the result."
+            exit 1
+          }
+
+      - name: Run test suite on Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          & .\tests\WinForge.Tests.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run test suite on PowerShell 7+
+        shell: pwsh
+        run: |
+          & .\tests\WinForge.Tests.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

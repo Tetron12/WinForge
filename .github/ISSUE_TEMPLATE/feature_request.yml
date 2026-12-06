@@ -1,0 +1,22 @@
+name: Feature Request
+description: Suggest a new application, tweak, cleanup rule, or UI enhancement.
+title: "[Feature]: "
+labels: [ "enhancement" ]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature description
+      description: Describe what you would like added and why it fits WinForge.
+    validations:
+      required: true
+  - type: input
+    id: winget_id
+    attributes:
+      label: Upstream Winget ID or documentation link (if applicable)
+      placeholder: e.g. Publisher.PackageName
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional context
+      description: Any compatibility, rollback, or Windows 10/11 notes.
