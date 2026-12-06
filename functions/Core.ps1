@@ -463,8 +463,12 @@ function Import-WinForgeConfig {
 
         if ($sync.AppItems -or $sync.TweakItems -or $sync.DebloatItems) {
             $sync.UserOverrodeSelections = $true
+            $sync.UserTouchedApps = $true
             if ($sync.AppItems) {
                 foreach ($a in $sync.AppItems) { $a.IsSelected = $appSet.Contains($a.Id) }
+                if (Get-Command Sync-WinForgeRuntimeSelection -ErrorAction SilentlyContinue) {
+                    Sync-WinForgeRuntimeSelection -FromApps
+                }
                 Update-WinForgeAppsView
             }
             if ($sync.TweakItems) {
@@ -476,10 +480,15 @@ function Import-WinForgeConfig {
                 foreach ($d in $sync.DebloatItems) { $d.IsSelected = $debSet.Contains($d.PackageId) }
                 Update-WinForgeDebloatView
             }
-            if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
         }
         if ($cfg.Locale -and $sync.configs.locales.PSObject.Properties.Name -contains $cfg.Locale) {
-            Set-WinForgeLocale -LocaleCode $cfg.Locale
+            $locRes = Set-WinForgeLocale -LocaleCode $cfg.Locale
+            if ($hasUi -and $sync.Controls["CmbLocale"]) {
+                $sync.Controls["CmbLocale"].SelectedValue = $locRes
+            }
+        }
+        if ($hasUi -and $sync.CurrentWizardStep -eq 5 -and (Get-Command Update-WinForgeReviewSummary -ErrorAction SilentlyContinue)) {
+            Update-WinForgeReviewSummary
         }
         Write-WinForgeLog -Level "OK" -Component "Config" -Message "Imported configuration from $FilePath"
         return $true

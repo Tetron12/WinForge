@@ -269,11 +269,24 @@ function Invoke-WinForgePhysicalAdaptersDns {
             } else {
                 $addrs4 = @($dnsCfg.Primary, $dnsCfg.Secondary) | Where-Object { $_ }
                 $addrs6 = @($dnsCfg.Primary6, $dnsCfg.Secondary6) | Where-Object { $_ }
-                $allAddrs = @($addrs4) + @($addrs6)
-                if ($allAddrs.Count -gt 0) {
-                    Set-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -ServerAddresses $allAddrs -ErrorAction SilentlyContinue
-                    if ($dnsCfg.DohTemplate -and (Get-Command Add-DnsClientDohServerAddress -ErrorAction SilentlyContinue)) {
-                        foreach ($dAddr in $allAddrs) {
+                $appliedAddrs = @($addrs4) + @($addrs6)
+                if ($appliedAddrs.Count -gt 0) {
+                    $dnsApplied = $false
+                    try {
+                        Set-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -ServerAddresses $appliedAddrs -ErrorAction Stop
+                        $dnsApplied = $true
+                    } catch {
+                        # Fallback to IPv4-only when IPv6 is disabled on the adapter
+                        if ($addrs4.Count -gt 0) {
+                            try {
+                                Set-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -ServerAddresses $addrs4 -ErrorAction Stop
+                                $appliedAddrs = @($addrs4)
+                                $dnsApplied = $true
+                            } catch { }
+                        }
+                    }
+                    if ($dnsApplied -and $dnsCfg.DohTemplate -and (Get-Command Add-DnsClientDohServerAddress -ErrorAction SilentlyContinue)) {
+                        foreach ($dAddr in $appliedAddrs) {
                             try {
                                 $existingDoh = Get-DnsClientDohServerAddress -ServerAddress $dAddr -ErrorAction SilentlyContinue
                                 if ($existingDoh) {

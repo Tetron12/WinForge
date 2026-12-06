@@ -1,11 +1,33 @@
 # WinForge Debloat & AI Control - Appx Removal, Provisioned Cleanup, OneDrive & Windows AI Purge
 
+function Initialize-WinForgeAppxModule {
+    <# Ensures Windows Appx cmdlets are loaded under both Windows PowerShell 5.1 and PowerShell 7+. #>
+    if (Get-Command Get-AppxPackage -ErrorAction SilentlyContinue) { return $true }
+    if ($PSVersionTable.PSEdition -eq 'Core') {
+        try {
+            Import-Module Appx -UseWindowsPowerShell -WarningAction SilentlyContinue -ErrorAction Stop
+            return ($null -ne (Get-Command Get-AppxPackage -ErrorAction SilentlyContinue))
+        } catch { }
+    }
+    return $false
+}
+
 function Get-WinForgeInstalledAppxSet {
     $set = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     try {
-        Get-AppxPackage -ErrorAction SilentlyContinue | ForEach-Object { $null = $set.Add($_.Name) }
-        if (Test-WinForgeAdmin) {
-            Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | ForEach-Object { $null = $set.Add($_.DisplayName) }
+        if (Initialize-WinForgeAppxModule) {
+            Get-AppxPackage -ErrorAction SilentlyContinue | ForEach-Object { $null = $set.Add($_.Name) }
+            if (Test-WinForgeAdmin) {
+                try {
+                    if (-not (Get-Command Get-AppxProvisionedPackage -ErrorAction SilentlyContinue) -and $PSVersionTable.PSEdition -eq 'Core') {
+                        Import-Module Dism -UseWindowsPowerShell -WarningAction SilentlyContinue -ErrorAction SilentlyContinue
+                    }
+                    Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | ForEach-Object { $null = $set.Add($_.DisplayName) }
+                } catch { }
+            }
+        } elseif ($PSVersionTable.PSEdition -eq 'Core') {
+            $names = & powershell.exe -NoProfile -NonInteractive -Command "Get-AppxPackage -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name" 2>$null
+            foreach ($n in $names) { if (-not [string]::IsNullOrWhiteSpace($n)) { $null = $set.Add($n.Trim()) } }
         }
     } catch { }
     return $set
@@ -23,11 +45,20 @@ function Remove-WinForgeAppxPackages {
     }
 
     $isAdmin = Test-WinForgeAdmin
+    $hasNativeAppx = Initialize-WinForgeAppxModule
     $removed = 0
 
     foreach ($pkgId in $PackageIds) {
         try {
             Write-WinForgeLog -Component "Debloat" -Message "Removing Appx package: $pkgId"
+            if (-not $hasNativeAppx -and $PSVersionTable.PSEdition -eq 'Core') {
+                $safePkg = $pkgId -replace "'", "''"
+                $allFlag = if ($isAdmin) { "-AllUsers" } else { "" }
+                $cmdText = "Get-AppxPackage -Name '$safePkg' $allFlag -ErrorAction SilentlyContinue | Remove-AppxPackage $allFlag -ErrorAction SilentlyContinue"
+                & powershell.exe -NoProfile -NonInteractive -Command $cmdText 2>$null | Out-Null
+                $removed++
+                continue
+            }
             $userPkgs = if ($isAdmin) {
                 Get-AppxPackage -Name $pkgId -AllUsers -ErrorAction SilentlyContinue
             } else {

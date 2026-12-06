@@ -212,7 +212,8 @@ function Invoke-WinForgeWingetCommand {
     <# Runs winget.exe without buffer deadlocks and forwards meaningful output lines into WinForge logging. #>
     param(
         [Parameter(Mandatory = $true)][string[]]$ArgumentList,
-        [string]$Label = "Winget"
+        [string]$Label = "Winget",
+        [switch]$LogSummary
     )
 
     $tmpDir = Join-Path $env:TEMP "WinForge"
@@ -236,10 +237,12 @@ function Invoke-WinForgeWingetCommand {
                 }
             }
         }
-        if ($captured.Count -gt 0 -and (-not (Test-WinForgeWingetSuccessCode -ExitCode $code))) {
+        $isOkCode = Test-WinForgeWingetSuccessCode -ExitCode $code
+        if ($captured.Count -gt 0 -and ($LogSummary -or (-not $isOkCode))) {
+            $lvl = if ($isOkCode) { "INFO" } else { "WARN" }
             $tail = @($captured | Select-Object -Last 4)
             foreach ($line in $tail) {
-                Write-WinForgeLog -Level "WARN" -Component "Winget" -Message "[$Label] $line"
+                Write-WinForgeLog -Level $lvl -Component "Winget" -Message "[$Label] $line"
             }
         }
         return $code
@@ -345,7 +348,7 @@ function Invoke-WinForgeUpgradeAll {
         return $false
     }
     Write-WinForgeLog -Component "Apps" -Message "Upgrading all eligible installed packages via Winget..."
-    $upCode = Invoke-WinForgeWingetCommand -ArgumentList @("upgrade", "--all", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity") -Label "UpgradeAll"
+    $upCode = Invoke-WinForgeWingetCommand -ArgumentList @("upgrade", "--all", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity") -Label "UpgradeAll" -LogSummary
     Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Winget upgrade finished (ExitCode: $upCode)."
     return ($upCode -eq 0)
 }
@@ -816,8 +819,12 @@ function Import-WinForgeConfig {
 
         if ($sync.AppItems -or $sync.TweakItems -or $sync.DebloatItems) {
             $sync.UserOverrodeSelections = $true
+            $sync.UserTouchedApps = $true
             if ($sync.AppItems) {
                 foreach ($a in $sync.AppItems) { $a.IsSelected = $appSet.Contains($a.Id) }
+                if (Get-Command Sync-WinForgeRuntimeSelection -ErrorAction SilentlyContinue) {
+                    Sync-WinForgeRuntimeSelection -FromApps
+                }
                 Update-WinForgeAppsView
             }
             if ($sync.TweakItems) {
@@ -829,10 +836,15 @@ function Import-WinForgeConfig {
                 foreach ($d in $sync.DebloatItems) { $d.IsSelected = $debSet.Contains($d.PackageId) }
                 Update-WinForgeDebloatView
             }
-            if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
         }
         if ($cfg.Locale -and $sync.configs.locales.PSObject.Properties.Name -contains $cfg.Locale) {
-            Set-WinForgeLocale -LocaleCode $cfg.Locale
+            $locRes = Set-WinForgeLocale -LocaleCode $cfg.Locale
+            if ($hasUi -and $sync.Controls["CmbLocale"]) {
+                $sync.Controls["CmbLocale"].SelectedValue = $locRes
+            }
+        }
+        if ($hasUi -and $sync.CurrentWizardStep -eq 5 -and (Get-Command Update-WinForgeReviewSummary -ErrorAction SilentlyContinue)) {
+            Update-WinForgeReviewSummary
         }
         Write-WinForgeLog -Level "OK" -Component "Config" -Message "Imported configuration from $FilePath"
         return $true
@@ -845,12 +857,34 @@ function Import-WinForgeConfig {
 # === Module: Debloat.ps1 ===
 # WinForge Debloat & AI Control - Appx Removal, Provisioned Cleanup, OneDrive & Windows AI Purge
 
+function Initialize-WinForgeAppxModule {
+    <# Ensures Windows Appx cmdlets are loaded under both Windows PowerShell 5.1 and PowerShell 7+. #>
+    if (Get-Command Get-AppxPackage -ErrorAction SilentlyContinue) { return $true }
+    if ($PSVersionTable.PSEdition -eq 'Core') {
+        try {
+            Import-Module Appx -UseWindowsPowerShell -WarningAction SilentlyContinue -ErrorAction Stop
+            return ($null -ne (Get-Command Get-AppxPackage -ErrorAction SilentlyContinue))
+        } catch { }
+    }
+    return $false
+}
+
 function Get-WinForgeInstalledAppxSet {
     $set = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     try {
-        Get-AppxPackage -ErrorAction SilentlyContinue | ForEach-Object { $null = $set.Add($_.Name) }
-        if (Test-WinForgeAdmin) {
-            Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | ForEach-Object { $null = $set.Add($_.DisplayName) }
+        if (Initialize-WinForgeAppxModule) {
+            Get-AppxPackage -ErrorAction SilentlyContinue | ForEach-Object { $null = $set.Add($_.Name) }
+            if (Test-WinForgeAdmin) {
+                try {
+                    if (-not (Get-Command Get-AppxProvisionedPackage -ErrorAction SilentlyContinue) -and $PSVersionTable.PSEdition -eq 'Core') {
+                        Import-Module Dism -UseWindowsPowerShell -WarningAction SilentlyContinue -ErrorAction SilentlyContinue
+                    }
+                    Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | ForEach-Object { $null = $set.Add($_.DisplayName) }
+                } catch { }
+            }
+        } elseif ($PSVersionTable.PSEdition -eq 'Core') {
+            $names = & powershell.exe -NoProfile -NonInteractive -Command "Get-AppxPackage -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name" 2>$null
+            foreach ($n in $names) { if (-not [string]::IsNullOrWhiteSpace($n)) { $null = $set.Add($n.Trim()) } }
         }
     } catch { }
     return $set
@@ -868,11 +902,20 @@ function Remove-WinForgeAppxPackages {
     }
 
     $isAdmin = Test-WinForgeAdmin
+    $hasNativeAppx = Initialize-WinForgeAppxModule
     $removed = 0
 
     foreach ($pkgId in $PackageIds) {
         try {
             Write-WinForgeLog -Component "Debloat" -Message "Removing Appx package: $pkgId"
+            if (-not $hasNativeAppx -and $PSVersionTable.PSEdition -eq 'Core') {
+                $safePkg = $pkgId -replace "'", "''"
+                $allFlag = if ($isAdmin) { "-AllUsers" } else { "" }
+                $cmdText = "Get-AppxPackage -Name '$safePkg' $allFlag -ErrorAction SilentlyContinue | Remove-AppxPackage $allFlag -ErrorAction SilentlyContinue"
+                & powershell.exe -NoProfile -NonInteractive -Command $cmdText 2>$null | Out-Null
+                $removed++
+                continue
+            }
             $userPkgs = if ($isAdmin) {
                 Get-AppxPackage -Name $pkgId -AllUsers -ErrorAction SilentlyContinue
             } else {
@@ -1665,11 +1708,24 @@ function Invoke-WinForgePhysicalAdaptersDns {
             } else {
                 $addrs4 = @($dnsCfg.Primary, $dnsCfg.Secondary) | Where-Object { $_ }
                 $addrs6 = @($dnsCfg.Primary6, $dnsCfg.Secondary6) | Where-Object { $_ }
-                $allAddrs = @($addrs4) + @($addrs6)
-                if ($allAddrs.Count -gt 0) {
-                    Set-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -ServerAddresses $allAddrs -ErrorAction SilentlyContinue
-                    if ($dnsCfg.DohTemplate -and (Get-Command Add-DnsClientDohServerAddress -ErrorAction SilentlyContinue)) {
-                        foreach ($dAddr in $allAddrs) {
+                $appliedAddrs = @($addrs4) + @($addrs6)
+                if ($appliedAddrs.Count -gt 0) {
+                    $dnsApplied = $false
+                    try {
+                        Set-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -ServerAddresses $appliedAddrs -ErrorAction Stop
+                        $dnsApplied = $true
+                    } catch {
+                        # Fallback to IPv4-only when IPv6 is disabled on the adapter
+                        if ($addrs4.Count -gt 0) {
+                            try {
+                                Set-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -ServerAddresses $addrs4 -ErrorAction Stop
+                                $appliedAddrs = @($addrs4)
+                                $dnsApplied = $true
+                            } catch { }
+                        }
+                    }
+                    if ($dnsApplied -and $dnsCfg.DohTemplate -and (Get-Command Add-DnsClientDohServerAddress -ErrorAction SilentlyContinue)) {
+                        foreach ($dAddr in $appliedAddrs) {
                             try {
                                 $existingDoh = Get-DnsClientDohServerAddress -ServerAddress $dAddr -ErrorAction SilentlyContinue
                                 if ($existingDoh) {

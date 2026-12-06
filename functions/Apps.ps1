@@ -43,7 +43,8 @@ function Invoke-WinForgeWingetCommand {
     <# Runs winget.exe without buffer deadlocks and forwards meaningful output lines into WinForge logging. #>
     param(
         [Parameter(Mandatory = $true)][string[]]$ArgumentList,
-        [string]$Label = "Winget"
+        [string]$Label = "Winget",
+        [switch]$LogSummary
     )
 
     $tmpDir = Join-Path $env:TEMP "WinForge"
@@ -67,10 +68,12 @@ function Invoke-WinForgeWingetCommand {
                 }
             }
         }
-        if ($captured.Count -gt 0 -and (-not (Test-WinForgeWingetSuccessCode -ExitCode $code))) {
+        $isOkCode = Test-WinForgeWingetSuccessCode -ExitCode $code
+        if ($captured.Count -gt 0 -and ($LogSummary -or (-not $isOkCode))) {
+            $lvl = if ($isOkCode) { "INFO" } else { "WARN" }
             $tail = @($captured | Select-Object -Last 4)
             foreach ($line in $tail) {
-                Write-WinForgeLog -Level "WARN" -Component "Winget" -Message "[$Label] $line"
+                Write-WinForgeLog -Level $lvl -Component "Winget" -Message "[$Label] $line"
             }
         }
         return $code
@@ -176,7 +179,7 @@ function Invoke-WinForgeUpgradeAll {
         return $false
     }
     Write-WinForgeLog -Component "Apps" -Message "Upgrading all eligible installed packages via Winget..."
-    $upCode = Invoke-WinForgeWingetCommand -ArgumentList @("upgrade", "--all", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity") -Label "UpgradeAll"
+    $upCode = Invoke-WinForgeWingetCommand -ArgumentList @("upgrade", "--all", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity") -Label "UpgradeAll" -LogSummary
     Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Winget upgrade finished (ExitCode: $upCode)."
     return ($upCode -eq 0)
 }

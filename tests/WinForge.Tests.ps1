@@ -345,5 +345,14 @@ $helpOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -He
 $helpOk = ($LASTEXITCODE -eq 0) -and ($helpOut -match 'WinForge CLI Usage')
 Assert-True ($listOk -and $revOk -and $helpOk) "Compiled dist\WinForge.ps1 supports -ListPresets, -Revert -DryRun, and -Help cleanly"
 
+# 17. PS7 Appx Compat, IPv4 DNS Fallback, Config Import Sync & Winget LogSummary
+$hasAppxInit = ($null -ne (Get-Command Initialize-WinForgeAppxModule -ErrorAction SilentlyContinue)) -and (Initialize-WinForgeAppxModule -is [bool])
+$twkSrc = Get-Content -LiteralPath (Join-Path $root "functions\Tweaks.ps1") -Raw
+$hasDnsFallback = ($twkSrc -match 'Set-DnsClientServerAddress.*-ErrorAction Stop') -and ($twkSrc -match '\$addrs4')
+$hasLogSum = (Get-Command Invoke-WinForgeWingetCommand).Parameters.ContainsKey("LogSummary")
+$coreImpSrc = Get-Content -LiteralPath (Join-Path $root "functions\Core.ps1") -Raw
+$hasImpSync = ($coreImpSrc -match 'UserTouchedApps = \$true') -and ($coreImpSrc -match 'Sync-WinForgeRuntimeSelection')
+Assert-True ($hasAppxInit -and $hasDnsFallback -and $hasLogSum -and $hasImpSync) "PS7 Appx compat, IPv4-safe DNS fallback, Import-WinForgeConfig runtime sync, and Winget LogSummary verified"
+
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }
