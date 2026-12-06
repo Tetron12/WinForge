@@ -1,17 +1,14 @@
 {
   "EssentialFresh": {
     "Name": "Standard",
-    "Description": "Daily essentials (7-Zip, Everything, WizTree, VLC, K-Lite, ImageGlass, Sumatra PDF, Notepad++, LocalSend, core runtimes), ad & AI cleanup, and tuned Windows defaults.",
+    "Description": "Daily essentials (7-Zip, Everything, VLC, K-Lite, ImageGlass, Notepad++, core runtimes), ad & AI cleanup, and tuned Windows defaults.",
     "Apps": [
       "7zip",
       "everything",
-      "wiztree",
       "vlc",
       "klite",
       "imageglass",
-      "sumatra",
       "notepadplus",
-      "localsend",
       "vc2015_64",
       "dotnet8"
     ],

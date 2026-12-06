@@ -8749,7 +8749,7 @@ $sync.configs.locales = @'
     "TelWingetReady": "Winget Ready",
     "TelWingetMissing": "Winget Missing",
     "PresetEssentialTitle": "Standard",
-    "PresetEssentialDesc": "Daily essentials (7-Zip, Everything, WizTree, VLC, K-Lite, ImageGlass, Sumatra PDF, Notepad++, LocalSend, core runtimes), ad & AI cleanup, and tuned Windows defaults.",
+    "PresetEssentialDesc": "Daily essentials (7-Zip, Everything, VLC, K-Lite, ImageGlass, Notepad++, core runtimes), ad & AI cleanup, and tuned Windows defaults.",
     "PresetDevTitle": "Developer",
     "PresetDevDesc": "Everything in Standard plus Git, GitHub CLI, Lazygit, WinMerge, VS Code, Cursor, Terminal, PowerShell 7, Clink, Python, Node.js LTS, gsudo & engineering tweaks.",
     "LblPresetMeta": "{0} Apps  ·  {1} Settings  ·  Cleanup",
@@ -8925,7 +8925,7 @@ $sync.configs.locales = @'
     "TelWingetReady": "Winget Hazır",
     "TelWingetMissing": "Winget Eksik",
     "PresetEssentialTitle": "Standart",
-    "PresetEssentialDesc": "Günlük temel paket (7-Zip, Everything, WizTree, VLC, K-Lite, ImageGlass, Sumatra PDF, Notepad++, LocalSend, runtime), reklam/AI temizliği ve akıcı Windows.",
+    "PresetEssentialDesc": "Günlük temel paket (7-Zip, Everything, VLC, K-Lite, ImageGlass, Notepad++, runtime), reklam/AI temizliği ve akıcı Windows.",
     "PresetDevTitle": "Developer",
     "PresetDevDesc": "Standart pakete ek olarak Git, GitHub CLI, Lazygit, WinMerge, VS Code, Cursor, Terminal, PowerShell 7, Clink, Python, Node.js LTS, gsudo ve geliştirici ayarları.",
     "LblPresetMeta": "{0} Uygulama  ·  {1} Ayar  ·  Temizlik",
@@ -17523,17 +17523,14 @@ $sync.configs.presets = @'
 {
   "EssentialFresh": {
     "Name": "Standard",
-    "Description": "Daily essentials (7-Zip, Everything, WizTree, VLC, K-Lite, ImageGlass, Sumatra PDF, Notepad++, LocalSend, core runtimes), ad & AI cleanup, and tuned Windows defaults.",
+    "Description": "Daily essentials (7-Zip, Everything, VLC, K-Lite, ImageGlass, Notepad++, core runtimes), ad & AI cleanup, and tuned Windows defaults.",
     "Apps": [
       "7zip",
       "everything",
-      "wiztree",
       "vlc",
       "klite",
       "imageglass",
-      "sumatra",
       "notepadplus",
-      "localsend",
       "vc2015_64",
       "dotnet8"
     ],
