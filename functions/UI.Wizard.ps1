@@ -536,10 +536,11 @@ function Update-WinForgeDnsBenchmarkUi {
         }
     }
 
-    if ($sync.Controls -and $sync.Controls["CmbDnsProvider"]) {
-        $idx = $sync.Controls["CmbDnsProvider"].SelectedIndex
-        $sync.Controls["CmbDnsProvider"].Items.Refresh()
-        if ($idx -ge 0) { $sync.Controls["CmbDnsProvider"].SelectedIndex = $idx }
+    if ($sync.Controls -and $sync.Controls["CmbDnsProvider"] -and (-not $sync.Controls["CmbDnsProvider"].IsDropDownOpen)) {
+        $cmbDns = $sync.Controls["CmbDnsProvider"]
+        $idx = $cmbDns.SelectedIndex
+        $cmbDns.Items.Refresh()
+        if ($idx -ge 0 -and $idx -lt $cmbDns.Items.Count) { $cmbDns.SelectedIndex = $idx }
     }
 
     if ($sync.Controls -and $sync.Controls["BtnDnsRecommended"] -and $sync.Controls["TxtDnsRecommendedLabel"]) {

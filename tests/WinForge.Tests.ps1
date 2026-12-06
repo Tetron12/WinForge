@@ -71,6 +71,7 @@ if ($supersetOk) {
     foreach ($da in $devP.Apps) { if (-not $validAppIds.Contains($da)) { $supersetOk = $false } }
     foreach ($dt in $devP.Tweaks) { if (-not $validTweakIds.Contains($dt)) { $supersetOk = $false } }
     if (-not (($devP.Apps -contains "python3") -and ($devP.Apps -contains "nodejslts") -and ($devP.Tweaks -contains "FC_EnableLongPaths"))) { $supersetOk = $false }
+    if ($stdP.Apps -contains "firefox") { $supersetOk = $false }
 }
 $stdAntiBloatOk = ($stdP.Tweaks -contains "FC_DisableBingSearchinStartMenu") -and ($stdP.Tweaks -contains "FC_DisableSearchBoxSuggestions") -and ($stdP.Tweaks -contains "FC_DisableCopilotonTaskbar") -and ($stdP.Tweaks -contains "FC_DisableRecall") -and ($stdP.Tweaks -contains "WPFTweaksEdgeDebloat") -and ($stdP.Tweaks.Count -ge 50)
 Assert-True $supersetOk "Developer dynamically extends EssentialFresh via Extends inheritance (Apps: $($devP.Apps.Count), Tweaks: $($devP.Tweaks.Count))"
@@ -470,6 +471,23 @@ $topDryOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -
 $topDryOk = ($LASTEXITCODE -eq 0) -and ($topDryOut -match 'Edge=True') -and ($topDryOut -match 'Defender=True') -and ($topDryOut -match 'Xbox=True')
 Remove-Item -LiteralPath $topCfgPath -Force -ErrorAction SilentlyContinue
 Assert-True ($topCtrlsOk -and $probesOk -and $safetyOk -and $roundtripOk -and $topDryOk) "Step 3 top cleanup cards (Edge/Defender/Xbox/OneDrive) unchecked by default, safe probes, config roundtrip, and DryRun verified"
+
+# 25. Cross-Runspace UI Pump Stability & Firefox Exclusion in Standard Preset
+$autoCrashSrc = Get-Content -LiteralPath (Join-Path $root "functions\Automation.ps1") -Raw
+$coreCrashSrc = Get-Content -LiteralPath (Join-Path $root "functions\Core.ps1") -Raw
+$uiCrashSrc   = Get-Content -LiteralPath (Join-Path $root "functions\UI.ps1") -Raw
+$noCrossDispatcher = ($autoCrashSrc -notmatch 'Dispatcher\.(Begin)?Invoke') -and ($coreCrashSrc -notmatch 'Dispatcher\.(Begin)?Invoke') -and ($coreCrashSrc -match 'ConcurrentQueue') -and ($coreCrashSrc -match 'function Invoke-WinForgeUiPump')
+$uiGuardOk = ($uiCrashSrc -match 'Invoke-WinForgeUiPump') -and ($uiCrashSrc -match 'Add_UnhandledException')
+$sync.PendingLogQueue = [System.Collections.Concurrent.ConcurrentQueue[hashtable]]::new()
+$sync.PendingLogQueue.Enqueue(@{ Line = "[TEST] queued line"; Message = "queued status" })
+$sync.PendingProgressState = @{ IsDeterminate = $true; IsBusy = $true; Current = 2; Total = 4; Label = "[2/4] Step"; Dirty = $true }
+$sync.DnsBenchmarkUiDirty = $true
+$prevDnsItems = $sync.DnsItems
+$sync.DnsItems = $null
+Invoke-WinForgeUiPump
+$pumpDrained = ($sync.PendingLogQueue.Count -eq 0) -and (-not $sync.PendingProgressState.Dirty) -and (-not $sync.DnsBenchmarkUiDirty)
+$sync.DnsItems = $prevDnsItems
+Assert-True ($noCrossDispatcher -and $uiGuardOk -and $pumpDrained) "Cross-runspace Dispatcher.BeginInvoke/Invoke traps removed; UI pump and Dispatcher UnhandledException guard verified"
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

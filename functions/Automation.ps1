@@ -130,70 +130,58 @@ function Start-WinForgeAutoDnsBenchmark {
 
     $null = $ps.AddScript({
         param($ProbeDef, $RootList, $Rounds, $WaitSec)
-        . ([scriptblock]::Create($ProbeDef))
-        $sums = @{}
-        $cnts = @{}
-        foreach ($r in $RootList) { $sums[$r.Key] = 0.0; $cnts[$r.Key] = 0 }
+        try {
+            . ([scriptblock]::Create($ProbeDef))
+            $sums = @{}
+            $cnts = @{}
+            foreach ($r in $RootList) { $sums[$r.Key] = 0.0; $cnts[$r.Key] = 0 }
 
-        for ($round = 1; $round -le $Rounds; $round++) {
-            if ($sync.CancelDnsBenchmark) { break }
-            $res = Invoke-WinForgeDnsBenchmarkRound -Providers $RootList -TimeoutMs 900
-            $avgMap = @{}
-            $bestKey = ""
-            $bestMs = [double]::MaxValue
+            for ($round = 1; $round -le $Rounds; $round++) {
+                if ($sync.CancelDnsBenchmark) { break }
+                $res = Invoke-WinForgeDnsBenchmarkRound -Providers $RootList -TimeoutMs 900
+                $avgMap = @{}
+                $bestKey = ""
+                $bestMs = [double]::MaxValue
 
-            foreach ($r in $RootList) {
-                $val = [double]$res[$r.Key]
-                if ($val -gt 0) {
-                    $sums[$r.Key] += $val
-                    $cnts[$r.Key]++
-                }
-                if ($cnts[$r.Key] -gt 0) {
-                    $avg = [math]::Round(($sums[$r.Key] / $cnts[$r.Key]), 1)
-                    $avgMap[$r.Key] = $avg
-                    if ($avg -lt $bestMs) {
-                        $bestMs = $avg
-                        $bestKey = $r.Key
+                foreach ($r in $RootList) {
+                    $val = [double]$res[$r.Key]
+                    if ($val -gt 0) {
+                        $sums[$r.Key] += $val
+                        $cnts[$r.Key]++
                     }
-                }
-            }
-
-            $sync.DnsBenchmark.RoundsCompleted = $round
-            $sync.DnsBenchmark.AvgByKey = $avgMap
-            if ($bestKey) {
-                $sync.DnsBenchmark.WinnerKey = $bestKey
-                $sync.DnsBenchmark.WinnerAvgMs = $bestMs
-            }
-
-            if ($sync.Form -and (-not $sync.CancelDnsBenchmark)) {
-                try {
-                    $null = $sync.Form.Dispatcher.BeginInvoke([Action]{
-                        if (Get-Command Update-WinForgeDnsBenchmarkUi -ErrorAction SilentlyContinue) {
-                            Update-WinForgeDnsBenchmarkUi
+                    if ($cnts[$r.Key] -gt 0) {
+                        $avg = [math]::Round(($sums[$r.Key] / $cnts[$r.Key]), 1)
+                        $avgMap[$r.Key] = $avg
+                        if ($avg -lt $bestMs) {
+                            $bestMs = $avg
+                            $bestKey = $r.Key
                         }
-                    })
-                } catch { }
-            }
+                    }
+                }
 
-            if ($round -lt $Rounds -and (-not $sync.CancelDnsBenchmark)) {
-                $ticks = [int]($WaitSec * 4)
-                for ($t = 0; $t -lt $ticks; $t++) {
-                    if ($sync.CancelDnsBenchmark) { break }
-                    Start-Sleep -Milliseconds 250
+                $sync.DnsBenchmark.RoundsCompleted = $round
+                $sync.DnsBenchmark.AvgByKey = $avgMap
+                if ($bestKey) {
+                    $sync.DnsBenchmark.WinnerKey = $bestKey
+                    $sync.DnsBenchmark.WinnerAvgMs = $bestMs
+                }
+                if (-not $sync.CancelDnsBenchmark) { $sync.DnsBenchmarkUiDirty = $true }
+
+                if ($round -lt $Rounds -and (-not $sync.CancelDnsBenchmark)) {
+                    $ticks = [int]($WaitSec * 4)
+                    for ($t = 0; $t -lt $ticks; $t++) {
+                        if ($sync.CancelDnsBenchmark) { break }
+                        Start-Sleep -Milliseconds 250
+                    }
                 }
             }
-        }
-
-        $sync.DnsBenchmark.Running = $false
-        $sync.DnsBenchmark.Completed = $true
-        if ($sync.Form -and (-not $sync.CancelDnsBenchmark)) {
-            try {
-                $null = $sync.Form.Dispatcher.BeginInvoke([Action]{
-                    if (Get-Command Update-WinForgeDnsBenchmarkUi -ErrorAction SilentlyContinue) {
-                        Update-WinForgeDnsBenchmarkUi
-                    }
-                })
-            } catch { }
+        } catch {
+        } finally {
+            if ($sync.DnsBenchmark) {
+                $sync.DnsBenchmark.Running = $false
+                $sync.DnsBenchmark.Completed = $true
+            }
+            if (-not $sync.CancelDnsBenchmark) { $sync.DnsBenchmarkUiDirty = $true }
         }
     }).AddArgument($probeDef).AddArgument($roots).AddArgument($totalRounds).AddArgument($IntervalSeconds)
 

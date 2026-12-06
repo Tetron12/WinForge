@@ -415,8 +415,13 @@ function Show-WinForgeUI {
     })
 
     $timer = New-Object System.Windows.Threading.DispatcherTimer
-    $timer.Interval = [TimeSpan]::FromMilliseconds(250)
+    $timer.Interval = [TimeSpan]::FromMilliseconds(120)
     $timer.Add_Tick({
+        try {
+            Invoke-WinForgeUiPump
+        } catch {
+            Write-WinForgeLog -Level "ERROR" -Component "UI" -Message "UI pump error: $($_.Exception.Message)"
+        }
         if (-not $sync.ActiveJobs -or $sync.ActiveJobs.Count -eq 0) { return }
         $done = @()
         foreach ($j in @($sync.ActiveJobs)) {
@@ -498,6 +503,12 @@ function Show-WinForgeUI {
             $ans = [System.Windows.MessageBox]::Show($sender, $closeMsg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
             if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { $e.Cancel = $true }
         }
+    })
+    $window.Dispatcher.Add_UnhandledException({
+        param($sender, $e)
+        $e.Handled = $true
+        $msg = if ($e.Exception) { $e.Exception.Message } else { "Unknown UI error" }
+        Write-WinForgeLog -Level "ERROR" -Component "UI" -Message "Handled UI exception: $msg"
     })
     $window.Add_Closed({ Close-WinForgeRunspacePool })
     $null = $window.ShowDialog()

@@ -504,70 +504,58 @@ function Start-WinForgeAutoDnsBenchmark {
 
     $null = $ps.AddScript({
         param($ProbeDef, $RootList, $Rounds, $WaitSec)
-        . ([scriptblock]::Create($ProbeDef))
-        $sums = @{}
-        $cnts = @{}
-        foreach ($r in $RootList) { $sums[$r.Key] = 0.0; $cnts[$r.Key] = 0 }
+        try {
+            . ([scriptblock]::Create($ProbeDef))
+            $sums = @{}
+            $cnts = @{}
+            foreach ($r in $RootList) { $sums[$r.Key] = 0.0; $cnts[$r.Key] = 0 }
 
-        for ($round = 1; $round -le $Rounds; $round++) {
-            if ($sync.CancelDnsBenchmark) { break }
-            $res = Invoke-WinForgeDnsBenchmarkRound -Providers $RootList -TimeoutMs 900
-            $avgMap = @{}
-            $bestKey = ""
-            $bestMs = [double]::MaxValue
+            for ($round = 1; $round -le $Rounds; $round++) {
+                if ($sync.CancelDnsBenchmark) { break }
+                $res = Invoke-WinForgeDnsBenchmarkRound -Providers $RootList -TimeoutMs 900
+                $avgMap = @{}
+                $bestKey = ""
+                $bestMs = [double]::MaxValue
 
-            foreach ($r in $RootList) {
-                $val = [double]$res[$r.Key]
-                if ($val -gt 0) {
-                    $sums[$r.Key] += $val
-                    $cnts[$r.Key]++
-                }
-                if ($cnts[$r.Key] -gt 0) {
-                    $avg = [math]::Round(($sums[$r.Key] / $cnts[$r.Key]), 1)
-                    $avgMap[$r.Key] = $avg
-                    if ($avg -lt $bestMs) {
-                        $bestMs = $avg
-                        $bestKey = $r.Key
+                foreach ($r in $RootList) {
+                    $val = [double]$res[$r.Key]
+                    if ($val -gt 0) {
+                        $sums[$r.Key] += $val
+                        $cnts[$r.Key]++
                     }
-                }
-            }
-
-            $sync.DnsBenchmark.RoundsCompleted = $round
-            $sync.DnsBenchmark.AvgByKey = $avgMap
-            if ($bestKey) {
-                $sync.DnsBenchmark.WinnerKey = $bestKey
-                $sync.DnsBenchmark.WinnerAvgMs = $bestMs
-            }
-
-            if ($sync.Form -and (-not $sync.CancelDnsBenchmark)) {
-                try {
-                    $null = $sync.Form.Dispatcher.BeginInvoke([Action]{
-                        if (Get-Command Update-WinForgeDnsBenchmarkUi -ErrorAction SilentlyContinue) {
-                            Update-WinForgeDnsBenchmarkUi
+                    if ($cnts[$r.Key] -gt 0) {
+                        $avg = [math]::Round(($sums[$r.Key] / $cnts[$r.Key]), 1)
+                        $avgMap[$r.Key] = $avg
+                        if ($avg -lt $bestMs) {
+                            $bestMs = $avg
+                            $bestKey = $r.Key
                         }
-                    })
-                } catch { }
-            }
+                    }
+                }
 
-            if ($round -lt $Rounds -and (-not $sync.CancelDnsBenchmark)) {
-                $ticks = [int]($WaitSec * 4)
-                for ($t = 0; $t -lt $ticks; $t++) {
-                    if ($sync.CancelDnsBenchmark) { break }
-                    Start-Sleep -Milliseconds 250
+                $sync.DnsBenchmark.RoundsCompleted = $round
+                $sync.DnsBenchmark.AvgByKey = $avgMap
+                if ($bestKey) {
+                    $sync.DnsBenchmark.WinnerKey = $bestKey
+                    $sync.DnsBenchmark.WinnerAvgMs = $bestMs
+                }
+                if (-not $sync.CancelDnsBenchmark) { $sync.DnsBenchmarkUiDirty = $true }
+
+                if ($round -lt $Rounds -and (-not $sync.CancelDnsBenchmark)) {
+                    $ticks = [int]($WaitSec * 4)
+                    for ($t = 0; $t -lt $ticks; $t++) {
+                        if ($sync.CancelDnsBenchmark) { break }
+                        Start-Sleep -Milliseconds 250
+                    }
                 }
             }
-        }
-
-        $sync.DnsBenchmark.Running = $false
-        $sync.DnsBenchmark.Completed = $true
-        if ($sync.Form -and (-not $sync.CancelDnsBenchmark)) {
-            try {
-                $null = $sync.Form.Dispatcher.BeginInvoke([Action]{
-                    if (Get-Command Update-WinForgeDnsBenchmarkUi -ErrorAction SilentlyContinue) {
-                        Update-WinForgeDnsBenchmarkUi
-                    }
-                })
-            } catch { }
+        } catch {
+        } finally {
+            if ($sync.DnsBenchmark) {
+                $sync.DnsBenchmark.Running = $false
+                $sync.DnsBenchmark.Completed = $true
+            }
+            if (-not $sync.CancelDnsBenchmark) { $sync.DnsBenchmarkUiDirty = $true }
         }
     }).AddArgument($probeDef).AddArgument($roots).AddArgument($totalRounds).AddArgument($IntervalSeconds)
 
@@ -922,17 +910,18 @@ function Write-WinForgeLog {
     }
 
     if ($sync -and $sync.Form -and $sync.LogBox) {
-        try {
-            $sync.Form.Dispatcher.Invoke([Action]{
-                if ($sync.LogBox) {
-                    $sync.LogBox.AppendText($line + [Environment]::NewLine)
-                    $sync.LogBox.ScrollToEnd()
-                }
-                if ($sync.StatusText) {
-                    $sync.StatusText.Text = $Message
-                }
-            }, [System.Windows.Threading.DispatcherPriority]::Background)
-        } catch { }
+        if ($sync.Form.Dispatcher.CheckAccess()) {
+            try {
+                $sync.LogBox.AppendText($line + [Environment]::NewLine)
+                $sync.LogBox.ScrollToEnd()
+                if ($sync.StatusText) { $sync.StatusText.Text = $Message }
+            } catch { }
+        } else {
+            if (-not $sync.PendingLogQueue) {
+                $sync.PendingLogQueue = [System.Collections.Concurrent.ConcurrentQueue[hashtable]]::new()
+            }
+            $sync.PendingLogQueue.Enqueue(@{ Line = $line; Message = $Message })
+        }
     }
 }
 
@@ -1058,6 +1047,38 @@ function Start-WinForgeJob {
     return $jobRecord
 }
 
+function Set-WinForgeProgressUiDirect {
+    <# Applies ProgressBar and StatusText changes directly on the owning WPF UI thread. #>
+    param(
+        [bool]$IsDeterminate,
+        [bool]$IsBusy = $false,
+        [int]$Current = 0,
+        [int]$Total = 1,
+        [string]$Label = ""
+    )
+    if ($sync.ProgressBar) {
+        if ($IsDeterminate) {
+            $safeTotal = [Math]::Max(1, $Total)
+            $safeCur = [Math]::Max(0, [Math]::Min($safeTotal, $Current))
+            $sync.ProgressBar.IsIndeterminate = $false
+            $sync.ProgressBar.Minimum = 0
+            $sync.ProgressBar.Maximum = $safeTotal
+            $sync.ProgressBar.Value = $safeCur
+            $sync.ProgressBar.Visibility = "Visible"
+        } elseif ($IsBusy) {
+            $sync.ProgressBar.IsIndeterminate = $true
+            $sync.ProgressBar.Visibility = "Visible"
+        } else {
+            $sync.ProgressBar.IsIndeterminate = $true
+            $sync.ProgressBar.Value = 0
+            $sync.ProgressBar.Visibility = "Collapsed"
+        }
+    }
+    if ($sync.StatusText -and $Label) {
+        $sync.StatusText.Text = $Label
+    }
+}
+
 function Set-WinForgeBusyState {
     param(
         [bool]$IsBusy,
@@ -1065,26 +1086,23 @@ function Set-WinForgeBusyState {
     )
     if (-not $sync.Form) { return }
     try {
-        $sync.Form.Dispatcher.Invoke([Action]{
-            if ($sync.ProgressBar) {
-                if ($IsBusy) {
-                    $sync.ProgressBar.IsIndeterminate = $true
-                    $sync.ProgressBar.Visibility = "Visible"
-                } else {
-                    $sync.ProgressBar.IsIndeterminate = $true
-                    $sync.ProgressBar.Value = 0
-                    $sync.ProgressBar.Visibility = "Collapsed"
-                }
+        if ($sync.Form.Dispatcher.CheckAccess()) {
+            Set-WinForgeProgressUiDirect -IsDeterminate $false -IsBusy $IsBusy -Label $Label
+        } else {
+            $sync.PendingProgressState = @{
+                IsDeterminate = $false
+                IsBusy        = $IsBusy
+                Current       = 0
+                Total         = 1
+                Label         = $Label
+                Dirty         = $true
             }
-            if ($sync.StatusText -and $Label) {
-                $sync.StatusText.Text = $Label
-            }
-        }, [System.Windows.Threading.DispatcherPriority]::Background)
+        }
     } catch { }
 }
 
 function Set-WinForgeProgress {
-    <# Updates determinate ProgressBar percentage and step status text from background workers. #>
+    <# Updates determinate ProgressBar percentage and step status text safely across Runspaces. #>
     param(
         [int]$Current,
         [int]$Total,
@@ -1094,30 +1112,81 @@ function Set-WinForgeProgress {
     try {
         $safeTotal = [Math]::Max(1, $Total)
         $safeCur = [Math]::Max(0, [Math]::Min($safeTotal, $Current))
-        $sync.Form.Dispatcher.Invoke([Action]{
-            if ($sync.ProgressBar) {
-                $sync.ProgressBar.IsIndeterminate = $false
-                $sync.ProgressBar.Minimum = 0
-                $sync.ProgressBar.Maximum = $safeTotal
-                $sync.ProgressBar.Value = $safeCur
-                $sync.ProgressBar.Visibility = "Visible"
+        $lbl = if ($Message) { "[$safeCur/$safeTotal] $Message" } else { "" }
+        if ($sync.Form.Dispatcher.CheckAccess()) {
+            Set-WinForgeProgressUiDirect -IsDeterminate $true -Current $safeCur -Total $safeTotal -Label $lbl
+        } else {
+            $sync.PendingProgressState = @{
+                IsDeterminate = $true
+                IsBusy        = $true
+                Current       = $safeCur
+                Total         = $safeTotal
+                Label         = $lbl
+                Dirty         = $true
             }
-            if ($sync.StatusText -and $Message) {
-                $sync.StatusText.Text = "[$safeCur/$safeTotal] $Message"
-            }
-        }, [System.Windows.Threading.DispatcherPriority]::Background)
+        }
     } catch { }
+}
+
+function Invoke-WinForgeUiPump {
+    <# Drains queued logs, progress updates, DNS benchmark UI refreshes, and completed DNS runspace on the UI thread. #>
+    if ($sync.PendingLogQueue) {
+        $sb = New-Object System.Text.StringBuilder
+        $lastMsg = ""
+        $entry = $null
+        while ($sync.PendingLogQueue.TryDequeue([ref]$entry)) {
+            if ($entry -and $entry.Line) {
+                $null = $sb.AppendLine([string]$entry.Line)
+                if ($entry.Message) { $lastMsg = [string]$entry.Message }
+            }
+        }
+        if ($sb.Length -gt 0) {
+            if ($sync.LogBox) {
+                $sync.LogBox.AppendText($sb.ToString())
+                $sync.LogBox.ScrollToEnd()
+            }
+            if ($sync.StatusText -and $lastMsg) {
+                $sync.StatusText.Text = $lastMsg
+            }
+        }
+    }
+
+    if ($sync.PendingProgressState -and $sync.PendingProgressState.Dirty) {
+        $ps = $sync.PendingProgressState
+        $ps.Dirty = $false
+        Set-WinForgeProgressUiDirect -IsDeterminate ([bool]$ps.IsDeterminate) -IsBusy ([bool]$ps.IsBusy) -Current ([int]$ps.Current) -Total ([int]$ps.Total) -Label ([string]$ps.Label)
+    }
+
+    if ($sync.DnsBenchmarkUiDirty) {
+        $sync.DnsBenchmarkUiDirty = $false
+        if (Get-Command Update-WinForgeDnsBenchmarkUi -ErrorAction SilentlyContinue) {
+            Update-WinForgeDnsBenchmarkUi
+        }
+    }
+
+    if ($sync.DnsBenchmarkTask -and $sync.DnsBenchmark -and $sync.DnsBenchmark.Completed -and $sync.DnsBenchmarkTask.Handle.IsCompleted) {
+        try { $null = $sync.DnsBenchmarkTask.PowerShell.EndInvoke($sync.DnsBenchmarkTask.Handle) } catch { }
+        try { $sync.DnsBenchmarkTask.PowerShell.Dispose() } catch { }
+        try { $sync.DnsBenchmarkTask.Runspace.Close(); $sync.DnsBenchmarkTask.Runspace.Dispose() } catch { }
+        $sync.DnsBenchmarkTask = $null
+    }
 }
 
 function Close-WinForgeRunspacePool {
     try {
         $sync.CancelDnsBenchmark = $true
+        $sync.DnsBenchmarkUiDirty = $false
         if ($sync.DnsBenchmarkTask) {
             try { $sync.DnsBenchmarkTask.PowerShell.Stop(); $sync.DnsBenchmarkTask.PowerShell.Dispose() } catch { }
             try { $sync.DnsBenchmarkTask.Runspace.Close(); $sync.DnsBenchmarkTask.Runspace.Dispose() } catch { }
             $sync.DnsBenchmarkTask = $null
         }
         if ($sync.JobTimer) { $sync.JobTimer.Stop() }
+        $sync.PendingProgressState = $null
+        if ($sync.PendingLogQueue) {
+            $discard = $null
+            while ($sync.PendingLogQueue.TryDequeue([ref]$discard)) { }
+        }
         if ($sync.ActiveJobs) {
             foreach ($j in @($sync.ActiveJobs)) {
                 try { $j.PowerShell.Stop(); $j.PowerShell.Dispose() } catch { }
@@ -3363,8 +3432,13 @@ function Show-WinForgeUI {
     })
 
     $timer = New-Object System.Windows.Threading.DispatcherTimer
-    $timer.Interval = [TimeSpan]::FromMilliseconds(250)
+    $timer.Interval = [TimeSpan]::FromMilliseconds(120)
     $timer.Add_Tick({
+        try {
+            Invoke-WinForgeUiPump
+        } catch {
+            Write-WinForgeLog -Level "ERROR" -Component "UI" -Message "UI pump error: $($_.Exception.Message)"
+        }
         if (-not $sync.ActiveJobs -or $sync.ActiveJobs.Count -eq 0) { return }
         $done = @()
         foreach ($j in @($sync.ActiveJobs)) {
@@ -3446,6 +3520,12 @@ function Show-WinForgeUI {
             $ans = [System.Windows.MessageBox]::Show($sender, $closeMsg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
             if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { $e.Cancel = $true }
         }
+    })
+    $window.Dispatcher.Add_UnhandledException({
+        param($sender, $e)
+        $e.Handled = $true
+        $msg = if ($e.Exception) { $e.Exception.Message } else { "Unknown UI error" }
+        Write-WinForgeLog -Level "ERROR" -Component "UI" -Message "Handled UI exception: $msg"
     })
     $window.Add_Closed({ Close-WinForgeRunspacePool })
     $null = $window.ShowDialog()
@@ -4192,10 +4272,11 @@ function Update-WinForgeDnsBenchmarkUi {
         }
     }
 
-    if ($sync.Controls -and $sync.Controls["CmbDnsProvider"]) {
-        $idx = $sync.Controls["CmbDnsProvider"].SelectedIndex
-        $sync.Controls["CmbDnsProvider"].Items.Refresh()
-        if ($idx -ge 0) { $sync.Controls["CmbDnsProvider"].SelectedIndex = $idx }
+    if ($sync.Controls -and $sync.Controls["CmbDnsProvider"] -and (-not $sync.Controls["CmbDnsProvider"].IsDropDownOpen)) {
+        $cmbDns = $sync.Controls["CmbDnsProvider"]
+        $idx = $cmbDns.SelectedIndex
+        $cmbDns.Items.Refresh()
+        if ($idx -ge 0 -and $idx -lt $cmbDns.Items.Count) { $cmbDns.SelectedIndex = $idx }
     }
 
     if ($sync.Controls -and $sync.Controls["BtnDnsRecommended"] -and $sync.Controls["TxtDnsRecommendedLabel"]) {
@@ -15165,7 +15246,6 @@ $sync.configs.presets = @'
     "Description": "Essential everyday apps plus complete ad, Bing web search, AI, Edge bloat, telemetry cleanup, and comfortable Windows defaults.",
     "Apps": [
       "7zip",
-      "firefox",
       "vlc",
       "notepadplus",
       "everything",

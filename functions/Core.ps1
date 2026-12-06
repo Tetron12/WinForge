@@ -74,17 +74,18 @@ function Write-WinForgeLog {
     }
 
     if ($sync -and $sync.Form -and $sync.LogBox) {
-        try {
-            $sync.Form.Dispatcher.Invoke([Action]{
-                if ($sync.LogBox) {
-                    $sync.LogBox.AppendText($line + [Environment]::NewLine)
-                    $sync.LogBox.ScrollToEnd()
-                }
-                if ($sync.StatusText) {
-                    $sync.StatusText.Text = $Message
-                }
-            }, [System.Windows.Threading.DispatcherPriority]::Background)
-        } catch { }
+        if ($sync.Form.Dispatcher.CheckAccess()) {
+            try {
+                $sync.LogBox.AppendText($line + [Environment]::NewLine)
+                $sync.LogBox.ScrollToEnd()
+                if ($sync.StatusText) { $sync.StatusText.Text = $Message }
+            } catch { }
+        } else {
+            if (-not $sync.PendingLogQueue) {
+                $sync.PendingLogQueue = [System.Collections.Concurrent.ConcurrentQueue[hashtable]]::new()
+            }
+            $sync.PendingLogQueue.Enqueue(@{ Line = $line; Message = $Message })
+        }
     }
 }
 
@@ -210,6 +211,38 @@ function Start-WinForgeJob {
     return $jobRecord
 }
 
+function Set-WinForgeProgressUiDirect {
+    <# Applies ProgressBar and StatusText changes directly on the owning WPF UI thread. #>
+    param(
+        [bool]$IsDeterminate,
+        [bool]$IsBusy = $false,
+        [int]$Current = 0,
+        [int]$Total = 1,
+        [string]$Label = ""
+    )
+    if ($sync.ProgressBar) {
+        if ($IsDeterminate) {
+            $safeTotal = [Math]::Max(1, $Total)
+            $safeCur = [Math]::Max(0, [Math]::Min($safeTotal, $Current))
+            $sync.ProgressBar.IsIndeterminate = $false
+            $sync.ProgressBar.Minimum = 0
+            $sync.ProgressBar.Maximum = $safeTotal
+            $sync.ProgressBar.Value = $safeCur
+            $sync.ProgressBar.Visibility = "Visible"
+        } elseif ($IsBusy) {
+            $sync.ProgressBar.IsIndeterminate = $true
+            $sync.ProgressBar.Visibility = "Visible"
+        } else {
+            $sync.ProgressBar.IsIndeterminate = $true
+            $sync.ProgressBar.Value = 0
+            $sync.ProgressBar.Visibility = "Collapsed"
+        }
+    }
+    if ($sync.StatusText -and $Label) {
+        $sync.StatusText.Text = $Label
+    }
+}
+
 function Set-WinForgeBusyState {
     param(
         [bool]$IsBusy,
@@ -217,26 +250,23 @@ function Set-WinForgeBusyState {
     )
     if (-not $sync.Form) { return }
     try {
-        $sync.Form.Dispatcher.Invoke([Action]{
-            if ($sync.ProgressBar) {
-                if ($IsBusy) {
-                    $sync.ProgressBar.IsIndeterminate = $true
-                    $sync.ProgressBar.Visibility = "Visible"
-                } else {
-                    $sync.ProgressBar.IsIndeterminate = $true
-                    $sync.ProgressBar.Value = 0
-                    $sync.ProgressBar.Visibility = "Collapsed"
-                }
+        if ($sync.Form.Dispatcher.CheckAccess()) {
+            Set-WinForgeProgressUiDirect -IsDeterminate $false -IsBusy $IsBusy -Label $Label
+        } else {
+            $sync.PendingProgressState = @{
+                IsDeterminate = $false
+                IsBusy        = $IsBusy
+                Current       = 0
+                Total         = 1
+                Label         = $Label
+                Dirty         = $true
             }
-            if ($sync.StatusText -and $Label) {
-                $sync.StatusText.Text = $Label
-            }
-        }, [System.Windows.Threading.DispatcherPriority]::Background)
+        }
     } catch { }
 }
 
 function Set-WinForgeProgress {
-    <# Updates determinate ProgressBar percentage and step status text from background workers. #>
+    <# Updates determinate ProgressBar percentage and step status text safely across Runspaces. #>
     param(
         [int]$Current,
         [int]$Total,
@@ -246,30 +276,81 @@ function Set-WinForgeProgress {
     try {
         $safeTotal = [Math]::Max(1, $Total)
         $safeCur = [Math]::Max(0, [Math]::Min($safeTotal, $Current))
-        $sync.Form.Dispatcher.Invoke([Action]{
-            if ($sync.ProgressBar) {
-                $sync.ProgressBar.IsIndeterminate = $false
-                $sync.ProgressBar.Minimum = 0
-                $sync.ProgressBar.Maximum = $safeTotal
-                $sync.ProgressBar.Value = $safeCur
-                $sync.ProgressBar.Visibility = "Visible"
+        $lbl = if ($Message) { "[$safeCur/$safeTotal] $Message" } else { "" }
+        if ($sync.Form.Dispatcher.CheckAccess()) {
+            Set-WinForgeProgressUiDirect -IsDeterminate $true -Current $safeCur -Total $safeTotal -Label $lbl
+        } else {
+            $sync.PendingProgressState = @{
+                IsDeterminate = $true
+                IsBusy        = $true
+                Current       = $safeCur
+                Total         = $safeTotal
+                Label         = $lbl
+                Dirty         = $true
             }
-            if ($sync.StatusText -and $Message) {
-                $sync.StatusText.Text = "[$safeCur/$safeTotal] $Message"
-            }
-        }, [System.Windows.Threading.DispatcherPriority]::Background)
+        }
     } catch { }
+}
+
+function Invoke-WinForgeUiPump {
+    <# Drains queued logs, progress updates, DNS benchmark UI refreshes, and completed DNS runspace on the UI thread. #>
+    if ($sync.PendingLogQueue) {
+        $sb = New-Object System.Text.StringBuilder
+        $lastMsg = ""
+        $entry = $null
+        while ($sync.PendingLogQueue.TryDequeue([ref]$entry)) {
+            if ($entry -and $entry.Line) {
+                $null = $sb.AppendLine([string]$entry.Line)
+                if ($entry.Message) { $lastMsg = [string]$entry.Message }
+            }
+        }
+        if ($sb.Length -gt 0) {
+            if ($sync.LogBox) {
+                $sync.LogBox.AppendText($sb.ToString())
+                $sync.LogBox.ScrollToEnd()
+            }
+            if ($sync.StatusText -and $lastMsg) {
+                $sync.StatusText.Text = $lastMsg
+            }
+        }
+    }
+
+    if ($sync.PendingProgressState -and $sync.PendingProgressState.Dirty) {
+        $ps = $sync.PendingProgressState
+        $ps.Dirty = $false
+        Set-WinForgeProgressUiDirect -IsDeterminate ([bool]$ps.IsDeterminate) -IsBusy ([bool]$ps.IsBusy) -Current ([int]$ps.Current) -Total ([int]$ps.Total) -Label ([string]$ps.Label)
+    }
+
+    if ($sync.DnsBenchmarkUiDirty) {
+        $sync.DnsBenchmarkUiDirty = $false
+        if (Get-Command Update-WinForgeDnsBenchmarkUi -ErrorAction SilentlyContinue) {
+            Update-WinForgeDnsBenchmarkUi
+        }
+    }
+
+    if ($sync.DnsBenchmarkTask -and $sync.DnsBenchmark -and $sync.DnsBenchmark.Completed -and $sync.DnsBenchmarkTask.Handle.IsCompleted) {
+        try { $null = $sync.DnsBenchmarkTask.PowerShell.EndInvoke($sync.DnsBenchmarkTask.Handle) } catch { }
+        try { $sync.DnsBenchmarkTask.PowerShell.Dispose() } catch { }
+        try { $sync.DnsBenchmarkTask.Runspace.Close(); $sync.DnsBenchmarkTask.Runspace.Dispose() } catch { }
+        $sync.DnsBenchmarkTask = $null
+    }
 }
 
 function Close-WinForgeRunspacePool {
     try {
         $sync.CancelDnsBenchmark = $true
+        $sync.DnsBenchmarkUiDirty = $false
         if ($sync.DnsBenchmarkTask) {
             try { $sync.DnsBenchmarkTask.PowerShell.Stop(); $sync.DnsBenchmarkTask.PowerShell.Dispose() } catch { }
             try { $sync.DnsBenchmarkTask.Runspace.Close(); $sync.DnsBenchmarkTask.Runspace.Dispose() } catch { }
             $sync.DnsBenchmarkTask = $null
         }
         if ($sync.JobTimer) { $sync.JobTimer.Stop() }
+        $sync.PendingProgressState = $null
+        if ($sync.PendingLogQueue) {
+            $discard = $null
+            while ($sync.PendingLogQueue.TryDequeue([ref]$discard)) { }
+        }
         if ($sync.ActiveJobs) {
             foreach ($j in @($sync.ActiveJobs)) {
                 try { $j.PowerShell.Stop(); $j.PowerShell.Dispose() } catch { }
