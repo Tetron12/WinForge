@@ -543,6 +543,14 @@ function Update-WinForgeDnsBenchmarkUi {
                 $sync.Controls["TxtDnsRecommendedLabel"].Text = "$star $bestText"
             }
             $sync.Controls["BtnDnsRecommended"].Visibility = [System.Windows.Visibility]::Visible
+            if ($avgByKey -and $avgByKey.Count -gt 0) {
+                $ranked = @($avgByKey.GetEnumerator() | Sort-Object Value)
+                $rankLines = @()
+                for ($ri = 0; $ri -lt $ranked.Count; $ri++) {
+                    $rankLines += "#$($ri + 1) $($ranked[$ri].Key): $($ranked[$ri].Value) ms"
+                }
+                $sync.Controls["BtnDnsRecommended"].ToolTip = ($rankLines -join [Environment]::NewLine)
+            }
         }
     }
 }
@@ -640,6 +648,8 @@ function Invoke-WinForgeQueuedSetup {
     } -ScriptBlock {
         param($AppIds, $GpuIds, $DebloatIds, $Tweaks, $RemoveOneDrive, $CreateRestore, $DnsMode)
         $appsOk = 0; $appsSkip = 0; $appsFail = 0; $twOk = 0; $twFail = 0; $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false
+        $null = Set-WinForgeSleepPrevention -Enable $true
+        try {
 
         $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 })
         $progCur = 0
@@ -746,6 +756,9 @@ function Invoke-WinForgeQueuedSetup {
             OfflineSkipped = $offlineSkip
             Cancelled      = $wasCancelled
             NeedReboot     = ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $wingetReboot)
+        }
+        } finally {
+            $null = Set-WinForgeSleepPrevention -Enable $false
         }
     } -OnComplete {
         param($res)

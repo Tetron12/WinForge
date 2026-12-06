@@ -625,7 +625,7 @@
                                         </StackPanel>
                                         <TextBlock Grid.Column="2" Text="{Binding CategoryDisplay}" Foreground="#A1A1AA" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
                                         <TextBlock Grid.Column="3" Text="{Binding WingetId}" FontFamily="Consolas" FontSize="11.5" Foreground="#7DD3FC" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
-                                        <TextBlock Grid.Column="4" Text="{Binding Description}" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+                                        <TextBlock Grid.Column="4" Text="{Binding Description}" ToolTip="{Binding Description}" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
                                         <Border Grid.Column="5" Background="{Binding StatusBg}" CornerRadius="4" Padding="8,2" HorizontalAlignment="Right" VerticalAlignment="Center">
                                             <StackPanel Orientation="Horizontal">
                                                 <Ellipse Width="6" Height="6" Fill="{Binding StatusDot}" Margin="0,0,6,0" VerticalAlignment="Center"/>
@@ -831,7 +831,7 @@
                                         <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" Foreground="#F4F4F5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
                                         <TextBlock Grid.Column="2" Text="{Binding CategoryDisplay}" Foreground="#A1A1AA" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
                                         <TextBlock Grid.Column="3" Text="{Binding PackageId}" FontFamily="Consolas" FontSize="11.5" Foreground="#7DD3FC" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
-                                        <TextBlock Grid.Column="4" Text="{Binding DescriptionDisplay}" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+                                        <TextBlock Grid.Column="4" Text="{Binding DescriptionDisplay}" ToolTip="{Binding DescriptionDisplay}" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
                                         <Border Grid.Column="5" Background="{Binding StatusBg}" CornerRadius="4" Padding="8,2" HorizontalAlignment="Right" VerticalAlignment="Center">
                                             <StackPanel Orientation="Horizontal">
                                                 <Ellipse Width="6" Height="6" Fill="{Binding StatusDot}" Margin="0,0,6,0" VerticalAlignment="Center"/>
@@ -923,7 +923,7 @@
                                         <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}"/>
                                         <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold" Foreground="#F4F4F5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
                                         <TextBlock Grid.Column="2" Text="{Binding CategoryDisplay}" Foreground="#A1A1AA" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
-                                        <TextBlock Grid.Column="3" Text="{Binding Description}" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+                                        <TextBlock Grid.Column="3" Text="{Binding Description}" ToolTip="{Binding Description}" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
                                         <Border Grid.Column="4" Background="{Binding StateBg}" CornerRadius="4" Padding="8,2" HorizontalAlignment="Right" VerticalAlignment="Center">
                                             <StackPanel Orientation="Horizontal">
                                                 <Ellipse Width="6" Height="6" Fill="{Binding StateDot}" Margin="0,0,6,0" VerticalAlignment="Center"/>

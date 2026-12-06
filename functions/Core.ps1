@@ -377,11 +377,17 @@ function Repair-WinForgeWinget {
             $tmpDir = Get-WinForgeTempDir -SubFolder "winget"
             $msixPath = Join-Path $tmpDir "Microsoft.DesktopAppInstaller.msixbundle"
             Write-WinForgeLog -Component "Winget" -Message "Downloading latest Microsoft.DesktopAppInstaller release from GitHub..."
-            $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/microsoft/winget-cli/releases/latest" -UseBasicParsing -TimeoutSec 20
-            $asset = $rel.assets | Where-Object { $_.name -like "*.msixbundle" } | Select-Object -First 1
-            if ($asset) {
-                Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $msixPath -UseBasicParsing -TimeoutSec 60
-                Add-AppxPackage -Path $msixPath -ErrorAction Stop
+            try {
+                $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/microsoft/winget-cli/releases/latest" -UseBasicParsing -TimeoutSec 20
+                $asset = $rel.assets | Where-Object { $_.name -like "*.msixbundle" } | Select-Object -First 1
+                if ($asset) {
+                    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $msixPath -UseBasicParsing -TimeoutSec 60
+                    Add-AppxPackage -Path $msixPath -ErrorAction Stop
+                }
+            } finally {
+                if (Test-Path -LiteralPath $tmpDir) {
+                    Remove-Item -LiteralPath $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
+                }
             }
         }
 

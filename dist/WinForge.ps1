@@ -576,6 +576,29 @@ function Start-WinForgeAutoDnsBenchmark {
     return $sync.DnsBenchmarkTask
 }
 
+function Set-WinForgeSleepPrevention {
+    <# Keeps Windows awake during long unattended package installs and clears the lock cleanly afterward. #>
+    param([bool]$Enable = $true)
+    try {
+        if (-not ([System.Management.Automation.PSTypeName]'WinForgePowerGuard').Type) {
+            Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class WinForgePowerGuard {
+    [DllImport("kernel32.dll")]
+    public static extern uint SetThreadExecutionState(uint esFlags);
+}
+'@ -ErrorAction SilentlyContinue
+        }
+        # ES_CONTINUOUS = 0x80000000, ES_SYSTEM_REQUIRED = 0x00000001
+        $flags = if ($Enable) { [uint32]2147483649 } else { [uint32]2147483648 }
+        $null = [WinForgePowerGuard]::SetThreadExecutionState($flags)
+        return $true
+    } catch {
+        return $false
+    }
+}
+
 function Start-WinForgeAutoStartup {
     <# Launches all automatic startup telemetry, GPU diagnostics, catalog scanners, and 2-minute DNS benchmark. #>
     Update-WinForgeTelemetry -Async
@@ -587,10 +610,23 @@ function Start-WinForgeAutoStartup {
 }
 
 function Resolve-WinForgeAutoWinget {
-    <# Ensures Winget is operational before package operations, repairing automatically when unavailable. #>
-    if (Test-WinForgeWinget) { return $true }
+    <# Ensures Winget is operational and sources are refreshed once per session, repairing automatically when missing. #>
+    if (Test-WinForgeWinget) {
+        if ($sync -and (-not $sync.WingetSourceUpdated)) {
+            $sync.WingetSourceUpdated = $true
+            try {
+                if (Test-WinForgeInternetConnection) {
+                    & winget.exe source update --disable-interactivity 2>$null | Out-Null
+                }
+            } catch { }
+        }
+        return $true
+    }
     Write-WinForgeLog -Level "WARN" -Component "Automation" -Message "Winget is not ready. Running automatic self-repair..."
-    if (Repair-WinForgeWinget) { return $true }
+    if (Repair-WinForgeWinget) {
+        if ($sync) { $sync.WingetSourceUpdated = $true }
+        return $true
+    }
     Write-WinForgeLog -Level "ERROR" -Component "Automation" -Message "Automatic Winget repair failed; winget.exe remains unavailable."
     return $false
 }
@@ -1179,11 +1215,17 @@ function Repair-WinForgeWinget {
             $tmpDir = Get-WinForgeTempDir -SubFolder "winget"
             $msixPath = Join-Path $tmpDir "Microsoft.DesktopAppInstaller.msixbundle"
             Write-WinForgeLog -Component "Winget" -Message "Downloading latest Microsoft.DesktopAppInstaller release from GitHub..."
-            $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/microsoft/winget-cli/releases/latest" -UseBasicParsing -TimeoutSec 20
-            $asset = $rel.assets | Where-Object { $_.name -like "*.msixbundle" } | Select-Object -First 1
-            if ($asset) {
-                Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $msixPath -UseBasicParsing -TimeoutSec 60
-                Add-AppxPackage -Path $msixPath -ErrorAction Stop
+            try {
+                $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/microsoft/winget-cli/releases/latest" -UseBasicParsing -TimeoutSec 20
+                $asset = $rel.assets | Where-Object { $_.name -like "*.msixbundle" } | Select-Object -First 1
+                if ($asset) {
+                    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $msixPath -UseBasicParsing -TimeoutSec 60
+                    Add-AppxPackage -Path $msixPath -ErrorAction Stop
+                }
+            } finally {
+                if (Test-Path -LiteralPath $tmpDir) {
+                    Remove-Item -LiteralPath $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
+                }
             }
         }
 
@@ -3953,6 +3995,14 @@ function Update-WinForgeDnsBenchmarkUi {
                 $sync.Controls["TxtDnsRecommendedLabel"].Text = "$star $bestText"
             }
             $sync.Controls["BtnDnsRecommended"].Visibility = [System.Windows.Visibility]::Visible
+            if ($avgByKey -and $avgByKey.Count -gt 0) {
+                $ranked = @($avgByKey.GetEnumerator() | Sort-Object Value)
+                $rankLines = @()
+                for ($ri = 0; $ri -lt $ranked.Count; $ri++) {
+                    $rankLines += "#$($ri + 1) $($ranked[$ri].Key): $($ranked[$ri].Value) ms"
+                }
+                $sync.Controls["BtnDnsRecommended"].ToolTip = ($rankLines -join [Environment]::NewLine)
+            }
         }
     }
 }
@@ -4050,6 +4100,8 @@ function Invoke-WinForgeQueuedSetup {
     } -ScriptBlock {
         param($AppIds, $GpuIds, $DebloatIds, $Tweaks, $RemoveOneDrive, $CreateRestore, $DnsMode)
         $appsOk = 0; $appsSkip = 0; $appsFail = 0; $twOk = 0; $twFail = 0; $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false
+        $null = Set-WinForgeSleepPrevention -Enable $true
+        try {
 
         $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 })
         $progCur = 0
@@ -4156,6 +4208,9 @@ function Invoke-WinForgeQueuedSetup {
             OfflineSkipped = $offlineSkip
             Cancelled      = $wasCancelled
             NeedReboot     = ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $wingetReboot)
+        }
+        } finally {
+            $null = Set-WinForgeSleepPrevention -Enable $false
         }
     } -OnComplete {
         param($res)
@@ -18031,7 +18086,7 @@ $sync.XamlText = @'
                                         </StackPanel>
                                         <TextBlock Grid.Column="2" Text="{Binding CategoryDisplay}" Foreground="#A1A1AA" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
                                         <TextBlock Grid.Column="3" Text="{Binding WingetId}" FontFamily="Consolas" FontSize="11.5" Foreground="#7DD3FC" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
-                                        <TextBlock Grid.Column="4" Text="{Binding Description}" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+                                        <TextBlock Grid.Column="4" Text="{Binding Description}" ToolTip="{Binding Description}" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
                                         <Border Grid.Column="5" Background="{Binding StatusBg}" CornerRadius="4" Padding="8,2" HorizontalAlignment="Right" VerticalAlignment="Center">
                                             <StackPanel Orientation="Horizontal">
                                                 <Ellipse Width="6" Height="6" Fill="{Binding StatusDot}" Margin="0,0,6,0" VerticalAlignment="Center"/>
@@ -18237,7 +18292,7 @@ $sync.XamlText = @'
                                         <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" Foreground="#F4F4F5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
                                         <TextBlock Grid.Column="2" Text="{Binding CategoryDisplay}" Foreground="#A1A1AA" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
                                         <TextBlock Grid.Column="3" Text="{Binding PackageId}" FontFamily="Consolas" FontSize="11.5" Foreground="#7DD3FC" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
-                                        <TextBlock Grid.Column="4" Text="{Binding DescriptionDisplay}" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+                                        <TextBlock Grid.Column="4" Text="{Binding DescriptionDisplay}" ToolTip="{Binding DescriptionDisplay}" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
                                         <Border Grid.Column="5" Background="{Binding StatusBg}" CornerRadius="4" Padding="8,2" HorizontalAlignment="Right" VerticalAlignment="Center">
                                             <StackPanel Orientation="Horizontal">
                                                 <Ellipse Width="6" Height="6" Fill="{Binding StatusDot}" Margin="0,0,6,0" VerticalAlignment="Center"/>
@@ -18329,7 +18384,7 @@ $sync.XamlText = @'
                                         <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}"/>
                                         <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold" Foreground="#F4F4F5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
                                         <TextBlock Grid.Column="2" Text="{Binding CategoryDisplay}" Foreground="#A1A1AA" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
-                                        <TextBlock Grid.Column="3" Text="{Binding Description}" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+                                        <TextBlock Grid.Column="3" Text="{Binding Description}" ToolTip="{Binding Description}" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
                                         <Border Grid.Column="4" Background="{Binding StateBg}" CornerRadius="4" Padding="8,2" HorizontalAlignment="Right" VerticalAlignment="Center">
                                             <StackPanel Orientation="Horizontal">
                                                 <Ellipse Width="6" Height="6" Fill="{Binding StateDot}" Margin="0,0,6,0" VerticalAlignment="Center"/>
@@ -18603,31 +18658,36 @@ function Invoke-WinForgeHeadlessPlan {
         Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Cleanup Appx ($($targetDebloat.Count)): $($targetDebloat -join ', ') | OneDrive=$OneDrive | DNS=$Dns"
         return
     }
-    if (-not $SkipRestorePoint -and (Test-WinForgeAdmin)) {
-        $null = New-WinForgeRestorePoint
-    }
-    if (-not $Revert -and $Apps -and $Apps.Count -gt 0) { $null = Install-WinForgeApps -AppIds $Apps }
-    $appliedTweaks = @()
-    if ($Tweaks -and $Tweaks.Count -gt 0) {
-        foreach ($twId in $Tweaks) {
-            $tw = $sync.configs.tweaks | Where-Object { $_.Id -eq $twId } | Select-Object -First 1
-            if ($tw) {
-                $appliedTweaks += $tw
-                $null = Invoke-WinForgeTweak -Tweak $tw -Action $tweakAction
+    if (Get-Command Set-WinForgeSleepPrevention -ErrorAction SilentlyContinue) { $null = Set-WinForgeSleepPrevention -Enable $true }
+    try {
+        if (-not $SkipRestorePoint -and (Test-WinForgeAdmin)) {
+            $null = New-WinForgeRestorePoint
+        }
+        if (-not $Revert -and $Apps -and $Apps.Count -gt 0) { $null = Install-WinForgeApps -AppIds $Apps }
+        $appliedTweaks = @()
+        if ($Tweaks -and $Tweaks.Count -gt 0) {
+            foreach ($twId in $Tweaks) {
+                $tw = $sync.configs.tweaks | Where-Object { $_.Id -eq $twId } | Select-Object -First 1
+                if ($tw) {
+                    $appliedTweaks += $tw
+                    $null = Invoke-WinForgeTweak -Tweak $tw -Action $tweakAction
+                }
             }
         }
-    }
-    if (-not $Revert) {
-        if ($Dns -eq "__DHCP__") {
-            $null = Invoke-WinForgePhysicalAdaptersDns -Reset
-        } elseif ($Dns -and $Dns -ne "__KEEP__") {
-            $null = Invoke-WinForgePhysicalAdaptersDns -ProviderName $Dns
+        if (-not $Revert) {
+            if ($Dns -eq "__DHCP__") {
+                $null = Invoke-WinForgePhysicalAdaptersDns -Reset
+            } elseif ($Dns -and $Dns -ne "__KEEP__") {
+                $null = Invoke-WinForgePhysicalAdaptersDns -ProviderName $Dns
+            }
+            if ($targetDebloat.Count -gt 0) { $null = Remove-WinForgeAppxPackages -PackageIds $targetDebloat }
+            if ($OneDrive) { $null = Invoke-WinForgeOneDriveUninstall }
         }
-        if ($targetDebloat.Count -gt 0) { $null = Remove-WinForgeAppxPackages -PackageIds $targetDebloat }
-        if ($OneDrive) { $null = Invoke-WinForgeOneDriveUninstall }
-    }
-    if (($appliedTweaks.Count -gt 0 -or $targetDebloat.Count -gt 0) -and (Get-Command Invoke-WinForgeAutoShellRefresh -ErrorAction SilentlyContinue)) {
-        Invoke-WinForgeAutoShellRefresh -Tweaks $appliedTweaks
+        if (($appliedTweaks.Count -gt 0 -or $targetDebloat.Count -gt 0) -and (Get-Command Invoke-WinForgeAutoShellRefresh -ErrorAction SilentlyContinue)) {
+            Invoke-WinForgeAutoShellRefresh -Tweaks $appliedTweaks
+        }
+    } finally {
+        if (Get-Command Set-WinForgeSleepPrevention -ErrorAction SilentlyContinue) { $null = Set-WinForgeSleepPrevention -Enable $false }
     }
 }
 

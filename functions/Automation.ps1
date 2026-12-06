@@ -202,6 +202,29 @@ function Start-WinForgeAutoDnsBenchmark {
     return $sync.DnsBenchmarkTask
 }
 
+function Set-WinForgeSleepPrevention {
+    <# Keeps Windows awake during long unattended package installs and clears the lock cleanly afterward. #>
+    param([bool]$Enable = $true)
+    try {
+        if (-not ([System.Management.Automation.PSTypeName]'WinForgePowerGuard').Type) {
+            Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class WinForgePowerGuard {
+    [DllImport("kernel32.dll")]
+    public static extern uint SetThreadExecutionState(uint esFlags);
+}
+'@ -ErrorAction SilentlyContinue
+        }
+        # ES_CONTINUOUS = 0x80000000, ES_SYSTEM_REQUIRED = 0x00000001
+        $flags = if ($Enable) { [uint32]2147483649 } else { [uint32]2147483648 }
+        $null = [WinForgePowerGuard]::SetThreadExecutionState($flags)
+        return $true
+    } catch {
+        return $false
+    }
+}
+
 function Start-WinForgeAutoStartup {
     <# Launches all automatic startup telemetry, GPU diagnostics, catalog scanners, and 2-minute DNS benchmark. #>
     Update-WinForgeTelemetry -Async
@@ -213,10 +236,23 @@ function Start-WinForgeAutoStartup {
 }
 
 function Resolve-WinForgeAutoWinget {
-    <# Ensures Winget is operational before package operations, repairing automatically when unavailable. #>
-    if (Test-WinForgeWinget) { return $true }
+    <# Ensures Winget is operational and sources are refreshed once per session, repairing automatically when missing. #>
+    if (Test-WinForgeWinget) {
+        if ($sync -and (-not $sync.WingetSourceUpdated)) {
+            $sync.WingetSourceUpdated = $true
+            try {
+                if (Test-WinForgeInternetConnection) {
+                    & winget.exe source update --disable-interactivity 2>$null | Out-Null
+                }
+            } catch { }
+        }
+        return $true
+    }
     Write-WinForgeLog -Level "WARN" -Component "Automation" -Message "Winget is not ready. Running automatic self-repair..."
-    if (Repair-WinForgeWinget) { return $true }
+    if (Repair-WinForgeWinget) {
+        if ($sync) { $sync.WingetSourceUpdated = $true }
+        return $true
+    }
     Write-WinForgeLog -Level "ERROR" -Component "Automation" -Message "Automatic Winget repair failed; winget.exe remains unavailable."
     return $false
 }

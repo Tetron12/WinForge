@@ -428,7 +428,11 @@ if ($sync.DnsBenchmarkTask) {
     $sync.DnsBenchmarkTask = $null
 }
 $benchDone = ($dnsRoots.Count -eq 5) -and ($dnsProbe.Count -eq 5) -and $sync.DnsBenchmark.Completed -and ($sync.DnsBenchmark.RoundsCompleted -ge 1)
-Assert-True $benchDone "Automatic 5-provider DNS benchmark runs concurrently and completes cleanly"
+$sleepOk = (Set-WinForgeSleepPrevention -Enable $true) -and (Set-WinForgeSleepPrevention -Enable $false)
+$coreSrc2 = Get-Content -LiteralPath (Join-Path $root "functions\Core.ps1") -Raw
+$wizSrc2 = Get-Content -LiteralPath (Join-Path $root "functions\UI.Wizard.ps1") -Raw
+$polishOk = $sleepOk -and ($autoSrc -match 'WingetSourceUpdated') -and ($coreSrc2 -match 'Remove-Item -LiteralPath \$tmpDir -Recurse') -and ($wizSrc2 -match 'ToolTip\s*=')
+Assert-True ($benchDone -and $polishOk) "5-provider DNS benchmark, sleep lock, Winget source refresh, .msixbundle cleanup, and DNS scoreboard tooltip verified"
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

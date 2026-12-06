@@ -64,31 +64,36 @@ function Invoke-WinForgeHeadlessPlan {
         Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Cleanup Appx ($($targetDebloat.Count)): $($targetDebloat -join ', ') | OneDrive=$OneDrive | DNS=$Dns"
         return
     }
-    if (-not $SkipRestorePoint -and (Test-WinForgeAdmin)) {
-        $null = New-WinForgeRestorePoint
-    }
-    if (-not $Revert -and $Apps -and $Apps.Count -gt 0) { $null = Install-WinForgeApps -AppIds $Apps }
-    $appliedTweaks = @()
-    if ($Tweaks -and $Tweaks.Count -gt 0) {
-        foreach ($twId in $Tweaks) {
-            $tw = $sync.configs.tweaks | Where-Object { $_.Id -eq $twId } | Select-Object -First 1
-            if ($tw) {
-                $appliedTweaks += $tw
-                $null = Invoke-WinForgeTweak -Tweak $tw -Action $tweakAction
+    if (Get-Command Set-WinForgeSleepPrevention -ErrorAction SilentlyContinue) { $null = Set-WinForgeSleepPrevention -Enable $true }
+    try {
+        if (-not $SkipRestorePoint -and (Test-WinForgeAdmin)) {
+            $null = New-WinForgeRestorePoint
+        }
+        if (-not $Revert -and $Apps -and $Apps.Count -gt 0) { $null = Install-WinForgeApps -AppIds $Apps }
+        $appliedTweaks = @()
+        if ($Tweaks -and $Tweaks.Count -gt 0) {
+            foreach ($twId in $Tweaks) {
+                $tw = $sync.configs.tweaks | Where-Object { $_.Id -eq $twId } | Select-Object -First 1
+                if ($tw) {
+                    $appliedTweaks += $tw
+                    $null = Invoke-WinForgeTweak -Tweak $tw -Action $tweakAction
+                }
             }
         }
-    }
-    if (-not $Revert) {
-        if ($Dns -eq "__DHCP__") {
-            $null = Invoke-WinForgePhysicalAdaptersDns -Reset
-        } elseif ($Dns -and $Dns -ne "__KEEP__") {
-            $null = Invoke-WinForgePhysicalAdaptersDns -ProviderName $Dns
+        if (-not $Revert) {
+            if ($Dns -eq "__DHCP__") {
+                $null = Invoke-WinForgePhysicalAdaptersDns -Reset
+            } elseif ($Dns -and $Dns -ne "__KEEP__") {
+                $null = Invoke-WinForgePhysicalAdaptersDns -ProviderName $Dns
+            }
+            if ($targetDebloat.Count -gt 0) { $null = Remove-WinForgeAppxPackages -PackageIds $targetDebloat }
+            if ($OneDrive) { $null = Invoke-WinForgeOneDriveUninstall }
         }
-        if ($targetDebloat.Count -gt 0) { $null = Remove-WinForgeAppxPackages -PackageIds $targetDebloat }
-        if ($OneDrive) { $null = Invoke-WinForgeOneDriveUninstall }
-    }
-    if (($appliedTweaks.Count -gt 0 -or $targetDebloat.Count -gt 0) -and (Get-Command Invoke-WinForgeAutoShellRefresh -ErrorAction SilentlyContinue)) {
-        Invoke-WinForgeAutoShellRefresh -Tweaks $appliedTweaks
+        if (($appliedTweaks.Count -gt 0 -or $targetDebloat.Count -gt 0) -and (Get-Command Invoke-WinForgeAutoShellRefresh -ErrorAction SilentlyContinue)) {
+            Invoke-WinForgeAutoShellRefresh -Tweaks $appliedTweaks
+        }
+    } finally {
+        if (Get-Command Set-WinForgeSleepPrevention -ErrorAction SilentlyContinue) { $null = Set-WinForgeSleepPrevention -Enable $false }
     }
 }
 
