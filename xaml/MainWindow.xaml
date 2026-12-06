@@ -260,37 +260,37 @@
             <TextBlock Text="{Binding Display}" Foreground="#F4F4F5"/>
         </DataTemplate>
 
-        <Style x:Key="CatalogRowStyle" TargetType="ListBoxItem">
+        <Style x:Key="CardGridItem" TargetType="ListBoxItem">
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="Padding" Value="12,7"/>
-            <Setter Property="Background" Value="#1E1E22"/>
-            <Setter Property="BorderBrush" Value="#27272D"/>
-            <Setter Property="BorderThickness" Value="0,0,0,1"/>
-            <Style.Triggers>
-                <Trigger Property="ItemsControl.AlternationIndex" Value="1">
-                    <Setter Property="Background" Value="#202025"/>
-                </Trigger>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#27272E"/>
-                </Trigger>
-            </Style.Triggers>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
-        <Style x:Key="DarkListBox" TargetType="ListBox">
-            <Setter Property="Background" Value="#1E1E22"/>
-            <Setter Property="BorderBrush" Value="#2C2C33"/>
+        <Style x:Key="CardGridListBox" TargetType="ListBox">
+            <Setter Property="Background" Value="#141418"/>
+            <Setter Property="BorderBrush" Value="#27272E"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="AlternationCount" Value="2"/>
+            <Setter Property="Padding" Value="10,10,4,4"/>
             <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
-            <Setter Property="VirtualizingStackPanel.IsVirtualizing" Value="True"/>
-            <Setter Property="ItemContainerStyle" Value="{StaticResource CatalogRowStyle}"/>
-        </Style>
-
-        <Style x:Key="ColHdrText" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="10.5"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="#71717A"/>
-            <Setter Property="Margin" Value="0,0,12,0"/>
+            <Setter Property="ScrollViewer.CanContentScroll" Value="False"/>
+            <Setter Property="VirtualizingStackPanel.IsVirtualizing" Value="False"/>
+            <Setter Property="ItemContainerStyle" Value="{StaticResource CardGridItem}"/>
+            <Setter Property="ItemsPanel">
+                <Setter.Value>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="3" VerticalAlignment="Top"/>
+                    </ItemsPanelTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style x:Key="DarkTextBox" TargetType="TextBox">
@@ -553,12 +553,12 @@
                                         <Button x:Name="BtnHomeQuickApply" Style="{StaticResource SecondaryBtn}" Margin="0,0,10,0" Height="36" Padding="16,0">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="#4CC2FF"/>
-                                                <TextBlock Tag="loc:BtnHomeQuickApply" Text="Quick Apply Profile" VerticalAlignment="Center"/>
+                                                <TextBlock Tag="loc:BtnHomeQuickApply" Text="Quick Apply" VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </Button>
-                                        <Button x:Name="BtnHomeStartWizard" Style="{StaticResource PrimaryBtn}" Height="36" Padding="18,0">
+                                        <Button x:Name="BtnHomeStartWizard" Style="{StaticResource PrimaryBtn}" Height="36" Padding="20,0">
                                             <StackPanel Orientation="Horizontal">
-                                                <TextBlock Tag="loc:BtnHomeStepByStep" Text="Customize Step by Step" VerticalAlignment="Center"/>
+                                                <TextBlock Tag="loc:BtnHomeStepByStep" Text="Continue" VerticalAlignment="Center"/>
                                                 <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="8,1,0,0" VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </Button>
@@ -573,11 +573,10 @@
                     </ScrollViewer>
                 </TabItem>
 
-                <!-- STEP 1: APPS -->
+                <!-- STEP 1: APPS (3-COLUMN CARD GRID) -->
                 <TabItem Header="Apps">
                     <Grid>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
@@ -616,59 +615,53 @@
                             </StackPanel>
                         </Grid>
 
-                        <!-- Column Header Strip -->
-                        <Border Grid.Row="2" Background="#1A1A1E" BorderBrush="#2C2C33" BorderThickness="1,1,1,0" CornerRadius="6,6,0,0" Padding="12,7">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="27"/>
-                                    <ColumnDefinition Width="235"/>
-                                    <ColumnDefinition Width="135"/>
-                                    <ColumnDefinition Width="195"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="105"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="1" Tag="loc:ColName" Text="NAME" Style="{StaticResource ColHdrText}"/>
-                                <TextBlock Grid.Column="2" Tag="loc:ColCategory" Text="CATEGORY" Style="{StaticResource ColHdrText}"/>
-                                <TextBlock Grid.Column="3" Tag="loc:ColPackage" Text="PACKAGE ID" Style="{StaticResource ColHdrText}"/>
-                                <TextBlock Grid.Column="4" Tag="loc:ColDescription" Text="DESCRIPTION" Style="{StaticResource ColHdrText}"/>
-                                <TextBlock Grid.Column="5" Tag="loc:ColStatus" Text="STATUS" Style="{StaticResource ColHdrText}" Margin="0" HorizontalAlignment="Right"/>
-                            </Grid>
-                        </Border>
-
-                        <ListBox x:Name="LstApps" Grid.Row="3" Style="{StaticResource DarkListBox}">
+                        <ListBox x:Name="LstApps" Grid.Row="2" Style="{StaticResource CardGridListBox}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="27"/>
-                                            <ColumnDefinition Width="235"/>
-                                            <ColumnDefinition Width="135"/>
-                                            <ColumnDefinition Width="195"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="105"/>
-                                        </Grid.ColumnDefinitions>
-                                        <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}"/>
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
-                                            <Image Source="{Binding IconImage}" Visibility="{Binding IconImageVisibility}" Width="20" Height="20" Margin="0,0,9,0" VerticalAlignment="Center" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
-                                            <Border Width="20" Height="20" CornerRadius="5" Background="{Binding IconBg}" BorderBrush="{Binding IconBorder}" BorderThickness="1" Margin="0,0,9,0" Visibility="{Binding IconFallbackVisibility}">
-                                                <TextBlock Text="{Binding IconGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{Binding IconFg}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                            </Border>
-                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="#F4F4F5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="194"/>
+                                    <Border x:Name="card" Background="#1C1C22" BorderBrush="#2C2C36" BorderThickness="1" CornerRadius="8" Padding="11,9" Margin="0,0,7,7" Cursor="Hand" ToolTip="{Binding Description}">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,5">
+                                                <Border DockPanel.Dock="Right" Background="{Binding StatusBg}" CornerRadius="4" Padding="7,2" VerticalAlignment="Center" Margin="6,0,0,0">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Ellipse Width="5.5" Height="5.5" Fill="{Binding StatusDot}" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding StatusLabel}" FontSize="10.5" FontWeight="Medium" Foreground="{Binding StatusFg}"/>
+                                                    </StackPanel>
+                                                </Border>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <CheckBox x:Name="chkCard" Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                                    <Image Grid.Column="1" Source="{Binding IconImage}" Visibility="{Binding IconImageVisibility}" Width="20" Height="20" Margin="0,0,8,0" VerticalAlignment="Center" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                    <Border Grid.Column="1" Width="20" Height="20" CornerRadius="5" Background="{Binding IconBg}" BorderBrush="{Binding IconBorder}" BorderThickness="1" Margin="0,0,8,0" Visibility="{Binding IconFallbackVisibility}">
+                                                        <TextBlock Text="{Binding IconGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{Binding IconFg}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <TextBlock Grid.Column="2" Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="#F4F4F5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                </Grid>
+                                            </DockPanel>
+                                            <TextBlock FontSize="11" Margin="24,0,0,4" TextTrimming="CharacterEllipsis">
+                                                <Run Text="{Binding CategoryDisplay}" Foreground="#9CA3AF"/>
+                                                <Run Text=" · " Foreground="#52525B"/>
+                                                <Run Text="{Binding WingetId}" FontFamily="Consolas" Foreground="#7DD3FC"/>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding Description}" Foreground="#A1A1AA" FontSize="11.5" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis" Margin="24,0,0,0"/>
                                         </StackPanel>
-                                        <TextBlock Grid.Column="2" Text="{Binding CategoryDisplay}" Foreground="#A1A1AA" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
-                                        <TextBlock Grid.Column="3" Text="{Binding WingetId}" FontFamily="Consolas" FontSize="11.5" Foreground="#7DD3FC" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
-                                        <TextBlock Grid.Column="4" Text="{Binding Description}" ToolTip="{Binding Description}" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
-                                        <Border Grid.Column="5" Background="{Binding StatusBg}" CornerRadius="4" Padding="8,2" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Ellipse Width="6" Height="6" Fill="{Binding StatusDot}" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                                <TextBlock Text="{Binding StatusLabel}" FontSize="11" FontWeight="Medium" Foreground="{Binding StatusFg}"/>
-                                            </StackPanel>
-                                        </Border>
-                                    </Grid>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsChecked, ElementName=chkCard}" Value="True">
+                                            <Setter TargetName="card" Property="Background" Value="#162233"/>
+                                            <Setter TargetName="card" Property="BorderBrush" Value="#2B7CE9"/>
+                                        </DataTrigger>
+                                        <Trigger SourceName="card" Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="card" Property="BorderBrush" Value="#4B4B5C"/>
+                                        </Trigger>
+                                    </DataTemplate.Triggers>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <StackPanel x:Name="EmptyAppsPanel" Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                        <StackPanel x:Name="EmptyAppsPanel" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
                             <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="#52525B" HorizontalAlignment="Center" Margin="0,0,0,8"/>
                             <TextBlock Tag="loc:LblNoSearchResults" Text="No matching items found." FontSize="13.5" FontWeight="SemiBold" Foreground="#A1A1AA" HorizontalAlignment="Center" Margin="0,0,0,10"/>
                             <Button x:Name="BtnAppsResetFilters" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetFilters" Content="Reset Filters" HorizontalAlignment="Center"/>
@@ -780,11 +773,10 @@
                     </ScrollViewer>
                 </TabItem>
 
-                <!-- STEP 3: APP CLEANUP & AI -->
+                <!-- STEP 3: APP CLEANUP & AI (3-COLUMN CARD GRID) -->
                 <TabItem Header="App Cleanup &amp; AI">
                     <Grid>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
@@ -878,52 +870,48 @@
                             </StackPanel>
                         </Grid>
 
-                        <Border Grid.Row="4" Background="#1A1A1E" BorderBrush="#2C2C33" BorderThickness="1,1,1,0" CornerRadius="6,6,0,0" Padding="12,7">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="27"/>
-                                    <ColumnDefinition Width="195"/>
-                                    <ColumnDefinition Width="165"/>
-                                    <ColumnDefinition Width="245"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="110"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="1" Tag="loc:ColName" Text="NAME" Style="{StaticResource ColHdrText}"/>
-                                <TextBlock Grid.Column="2" Tag="loc:ColCategory" Text="CATEGORY" Style="{StaticResource ColHdrText}"/>
-                                <TextBlock Grid.Column="3" Tag="loc:ColPackage" Text="PACKAGE ID" Style="{StaticResource ColHdrText}"/>
-                                <TextBlock Grid.Column="4" Tag="loc:ColDescription" Text="DESCRIPTION" Style="{StaticResource ColHdrText}"/>
-                                <TextBlock Grid.Column="5" Tag="loc:ColStatus" Text="STATUS" Style="{StaticResource ColHdrText}" Margin="0" HorizontalAlignment="Right"/>
-                            </Grid>
-                        </Border>
-
-                        <ListBox x:Name="LstDebloat" Grid.Row="5" Style="{StaticResource DarkListBox}">
+                        <ListBox x:Name="LstDebloat" Grid.Row="4" Style="{StaticResource CardGridListBox}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="27"/>
-                                            <ColumnDefinition Width="195"/>
-                                            <ColumnDefinition Width="165"/>
-                                            <ColumnDefinition Width="245"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="110"/>
-                                        </Grid.ColumnDefinitions>
-                                        <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" Foreground="#F4F4F5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
-                                        <TextBlock Grid.Column="2" Text="{Binding CategoryDisplay}" Foreground="#A1A1AA" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
-                                        <TextBlock Grid.Column="3" Text="{Binding PackageId}" FontFamily="Consolas" FontSize="11.5" Foreground="#7DD3FC" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
-                                        <TextBlock Grid.Column="4" Text="{Binding DescriptionDisplay}" ToolTip="{Binding DescriptionDisplay}" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
-                                        <Border Grid.Column="5" Background="{Binding StatusBg}" CornerRadius="4" Padding="8,2" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Ellipse Width="6" Height="6" Fill="{Binding StatusDot}" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                                <TextBlock Text="{Binding StatusLabel}" FontSize="11" FontWeight="Medium" Foreground="{Binding StatusFg}"/>
-                                            </StackPanel>
-                                        </Border>
-                                    </Grid>
+                                    <Border x:Name="card" Background="#1C1C22" BorderBrush="#2C2C36" BorderThickness="1" CornerRadius="8" Padding="11,9" Margin="0,0,7,7" Cursor="Hand" ToolTip="{Binding DescriptionDisplay}">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,5">
+                                                <Border DockPanel.Dock="Right" Background="{Binding StatusBg}" CornerRadius="4" Padding="7,2" VerticalAlignment="Center" Margin="6,0,0,0">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Ellipse Width="5.5" Height="5.5" Fill="{Binding StatusDot}" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding StatusLabel}" FontSize="10.5" FontWeight="Medium" Foreground="{Binding StatusFg}"/>
+                                                    </StackPanel>
+                                                </Border>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <CheckBox x:Name="chkCard" Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="#F4F4F5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                </Grid>
+                                            </DockPanel>
+                                            <TextBlock FontSize="11" Margin="24,0,0,4" TextTrimming="CharacterEllipsis">
+                                                <Run Text="{Binding CategoryDisplay}" Foreground="#9CA3AF"/>
+                                                <Run Text=" · " Foreground="#52525B"/>
+                                                <Run Text="{Binding PackageId}" FontFamily="Consolas" Foreground="#7DD3FC"/>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding DescriptionDisplay}" Foreground="#A1A1AA" FontSize="11.5" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis" Margin="24,0,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsChecked, ElementName=chkCard}" Value="True">
+                                            <Setter TargetName="card" Property="Background" Value="#241D14"/>
+                                            <Setter TargetName="card" Property="BorderBrush" Value="#D97706"/>
+                                        </DataTrigger>
+                                        <Trigger SourceName="card" Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="card" Property="BorderBrush" Value="#4B4B5C"/>
+                                        </Trigger>
+                                    </DataTemplate.Triggers>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <StackPanel x:Name="EmptyDebloatPanel" Grid.Row="5" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                        <StackPanel x:Name="EmptyDebloatPanel" Grid.Row="4" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
                             <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="#52525B" HorizontalAlignment="Center" Margin="0,0,0,8"/>
                             <TextBlock Tag="loc:LblNoSearchResults" Text="No matching items found." FontSize="13.5" FontWeight="SemiBold" Foreground="#A1A1AA" HorizontalAlignment="Center" Margin="0,0,0,10"/>
                             <Button x:Name="BtnDebloatResetFilters" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetFilters" Content="Reset Filters" HorizontalAlignment="Center"/>
@@ -931,11 +919,10 @@
                     </Grid>
                 </TabItem>
 
-                <!-- STEP 4: SYSTEM TWEAKS & DNS -->
+                <!-- STEP 4: SYSTEM TWEAKS & DNS (3-COLUMN CARD GRID) -->
                 <TabItem Header="System Tweaks &amp; DNS">
                     <Grid>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
@@ -974,54 +961,50 @@
                             </StackPanel>
                         </Grid>
 
-                        <Border Grid.Row="2" Background="#1A1A1E" BorderBrush="#2C2C33" BorderThickness="1,1,1,0" CornerRadius="6,6,0,0" Padding="12,7">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="27"/>
-                                    <ColumnDefinition Width="275"/>
-                                    <ColumnDefinition Width="125"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="115"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="1" Tag="loc:ColName" Text="NAME" Style="{StaticResource ColHdrText}"/>
-                                <TextBlock Grid.Column="2" Tag="loc:ColCategory" Text="CATEGORY" Style="{StaticResource ColHdrText}"/>
-                                <TextBlock Grid.Column="3" Tag="loc:ColDescription" Text="DESCRIPTION" Style="{StaticResource ColHdrText}"/>
-                                <TextBlock Grid.Column="4" Tag="loc:ColStatus" Text="STATUS" Style="{StaticResource ColHdrText}" Margin="0" HorizontalAlignment="Right"/>
-                            </Grid>
-                        </Border>
-
-                        <ListBox x:Name="LstTweaks" Grid.Row="3" Style="{StaticResource DarkListBox}">
+                        <ListBox x:Name="LstTweaks" Grid.Row="2" Style="{StaticResource CardGridListBox}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="27"/>
-                                            <ColumnDefinition Width="275"/>
-                                            <ColumnDefinition Width="125"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="115"/>
-                                        </Grid.ColumnDefinitions>
-                                        <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold" Foreground="#F4F4F5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
-                                        <TextBlock Grid.Column="2" Text="{Binding CategoryDisplay}" Foreground="#A1A1AA" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
-                                        <TextBlock Grid.Column="3" Text="{Binding Description}" ToolTip="{Binding Description}" Foreground="#9CA3AF" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
-                                        <Border Grid.Column="4" Background="{Binding StateBg}" CornerRadius="4" Padding="8,2" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Ellipse Width="6" Height="6" Fill="{Binding StateDot}" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                                <TextBlock Text="{Binding StateLabel}" FontSize="11" FontWeight="Medium" Foreground="{Binding StateFg}"/>
-                                            </StackPanel>
-                                        </Border>
-                                    </Grid>
+                                    <Border x:Name="card" Background="#1C1C22" BorderBrush="#2C2C36" BorderThickness="1" CornerRadius="8" Padding="11,9" Margin="0,0,7,7" Cursor="Hand" ToolTip="{Binding Description}">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,5">
+                                                <Border DockPanel.Dock="Right" Background="{Binding StateBg}" CornerRadius="4" Padding="7,2" VerticalAlignment="Center" Margin="6,0,0,0">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Ellipse Width="5.5" Height="5.5" Fill="{Binding StateDot}" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding StateLabel}" FontSize="10.5" FontWeight="Medium" Foreground="{Binding StateFg}"/>
+                                                    </StackPanel>
+                                                </Border>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <CheckBox x:Name="chkCard" Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold" FontSize="12.5" Foreground="#F4F4F5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                </Grid>
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding CategoryDisplay}" Foreground="#8E8E98" FontSize="11" Margin="24,0,0,4" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Description}" Foreground="#A1A1AA" FontSize="11.5" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis" Margin="24,0,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsChecked, ElementName=chkCard}" Value="True">
+                                            <Setter TargetName="card" Property="Background" Value="#14231D"/>
+                                            <Setter TargetName="card" Property="BorderBrush" Value="#10B981"/>
+                                        </DataTrigger>
+                                        <Trigger SourceName="card" Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="card" Property="BorderBrush" Value="#4B4B5C"/>
+                                        </Trigger>
+                                    </DataTemplate.Triggers>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <StackPanel x:Name="EmptyTweaksPanel" Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                        <StackPanel x:Name="EmptyTweaksPanel" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
                             <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="#52525B" HorizontalAlignment="Center" Margin="0,0,0,8"/>
                             <TextBlock Tag="loc:LblNoSearchResults" Text="No matching items found." FontSize="13.5" FontWeight="SemiBold" Foreground="#A1A1AA" HorizontalAlignment="Center" Margin="0,0,0,10"/>
                             <Button x:Name="BtnTweaksResetFilters" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetFilters" Content="Reset Filters" HorizontalAlignment="Center"/>
                         </StackPanel>
 
-                        <Border Grid.Row="4" Style="{StaticResource CardBorder}" Margin="0,10,0,0" Padding="12,9">
+                        <Border Grid.Row="3" Style="{StaticResource CardBorder}" Margin="0,10,0,0" Padding="12,9">
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                                     <Button x:Name="BtnResetDns" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetDns" Content="Reset DHCP"/>

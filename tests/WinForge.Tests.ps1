@@ -76,7 +76,7 @@ if ($supersetOk) {
 $stdAntiBloatOk = ($stdP.Tweaks -contains "FC_DisableBingSearchinStartMenu") -and ($stdP.Tweaks -contains "FC_DisableSearchBoxSuggestions") -and ($stdP.Tweaks -contains "FC_DisableCopilotonTaskbar") -and ($stdP.Tweaks -contains "FC_DisableRecall") -and ($stdP.Tweaks -contains "WPFTweaksEdgeDebloat") -and ($stdP.Tweaks.Count -ge 50)
 Assert-True $supersetOk "Developer dynamically extends EssentialFresh via Extends inheritance (Apps: $($devP.Apps.Count), Tweaks: $($devP.Tweaks.Count))"
 Assert-True $stdAntiBloatOk "Standard profile pre-selects all Bing search, AI, Edge bloat, and annoyance tweaks ($($stdP.Tweaks.Count) tweaks)"
-Assert-True ($sync.configs.applications.Count -ge 102 -and -not ($sync.configs.applications.WingetId -contains "Proton.ProtonVPN")) "Curated applications catalog loaded ($($sync.configs.applications.Count) apps, bloat removed)"
+Assert-True ($sync.configs.applications.Count -ge 75 -and -not ($sync.configs.applications.WingetId -contains "Proton.ProtonVPN") -and -not ($sync.configs.applications.Id -contains "gog") -and -not ($sync.configs.applications.Id -contains "wireshark")) "Curated applications catalog loaded ($($sync.configs.applications.Count) apps, bloat and niche apps removed)"
 Assert-True ($sync.configs.tweaks.Count -ge 100) "Tweaks catalog loaded ($($sync.configs.tweaks.Count) tweaks)"
 Assert-True ($sync.configs.appx_debloat.Count -ge 150) "Appx debloat catalog loaded ($($sync.configs.appx_debloat.Count) items)"
 $spacedAppx = @($sync.configs.appx_debloat | Where-Object { $_.Name -cmatch '\s[a-z]{1,2}\s' })
@@ -138,7 +138,7 @@ try {
         $arRtl = ($win.FlowDirection -eq [System.Windows.FlowDirection]::RightToLeft)
         $null = Set-WinForgeLocale -LocaleCode "en-US"
         $enLtr = ($win.FlowDirection -eq [System.Windows.FlowDirection]::LeftToRight)
-        $liveLocOk = $locDisplayClean -and ($trStart -eq "Tek Tek Seçerek İlerle") -and $arRtl -and $enLtr
+        $liveLocOk = $locDisplayClean -and ($trStart -eq "İlerle") -and $arRtl -and $enLtr
         $newControlsOk = ($null -ne $sync.Controls["ChkBlockWuDrivers"]) -and ($null -ne $sync.Controls["BorderReviewResult"]) -and ($null -ne $sync.Controls["LstRuntimes"]) -and ($null -ne $sync.Controls["BtnElevateAdmin"]) -and ($null -ne $sync.Controls["BtnReviewSaveCfg"]) -and ($null -ne $sync.Controls["BtnReviewLoadCfg"]) -and ($null -ne $sync.Controls["BtnReviewCopySummary"]) -and ($null -ne $sync.Controls["ChkDebloatInstalledOnly"]) -and ($null -ne $sync.Controls["ChkDebloatSelectedOnly"]) -and ($null -ne $sync.Controls["BtnDebloatSelectVisible"]) -and ($null -ne $sync.Controls["TxtDebloatSelectionCount"]) -and ($null -ne $sync.Controls["TxtTweakSelectionCount"]) -and ($null -ne $sync.Controls["ChkTweaksSelectedOnly"]) -and ($null -ne $sync.Controls["BtnTweaksSelectVisible"]) -and ($null -ne $sync.Controls["BtnCopyLogs"]) -and ($null -ne $sync.Controls["BtnClearLogs"]) -and ($null -ne $sync.Controls["BtnOpenLogFile"]) -and ($null -ne $sync.Controls["BadgeOneDriveState"]) -and ($null -ne $sync.Controls["ChkAppsHideInstalled"]) -and ($null -ne $sync.Controls["ChkAppsSelectedOnly"]) -and ($null -ne $sync.Controls["BtnAppsSelectVisible"]) -and ($null -ne $sync.Controls["BorderReviewAdminWarn"]) -and ($null -ne $sync.Controls["BtnReviewElevate"]) -and ($null -ne $sync.Controls["BtnCancelSetup"]) -and ($null -ne $sync.Controls["BtnAppSearchClear"]) -and ($null -ne $sync.Controls["EmptyAppsPanel"]) -and ($null -ne $sync.Controls["BtnAppsResetFilters"]) -and ($null -ne $sync.Controls["BtnDebloatSearchClear"]) -and ($null -ne $sync.Controls["EmptyDebloatPanel"]) -and ($null -ne $sync.Controls["BtnDebloatResetFilters"]) -and ($null -ne $sync.Controls["BtnTweakSearchClear"]) -and ($null -ne $sync.Controls["EmptyTweaksPanel"]) -and ($null -ne $sync.Controls["BtnTweaksResetFilters"]) -and ($null -ne $sync.Controls["BtnDnsRecommended"]) -and ($null -ne $sync.Controls["BtnRebootNow"]) -and (-not [string]::IsNullOrWhiteSpace($sync.Controls["BtnAppsScanInstalled"].ToolTip)) -and (-not [string]::IsNullOrWhiteSpace($sync.Controls["BtnDebloatScan"].ToolTip)) -and (-not [string]::IsNullOrWhiteSpace($sync.Controls["BtnTweaksScan"].ToolTip))
         Set-WinForgeWindowChrome -Window $win
         $dpiFitOk = ($win.MinHeight -le 540) -and ($win.MinWidth -le 880) -and ($win.Width -le [System.Windows.SystemParameters]::WorkArea.Width) -and ($win.Height -le [System.Windows.SystemParameters]::WorkArea.Height)
@@ -257,7 +257,7 @@ Remove-Item -LiteralPath $tmpDryCfg -Force -ErrorAction SilentlyContinue
 Assert-True (($cfgExit -eq 0) -and ($cfgOut -match '\[DRY-RUN\]') -and ($cfgOut -match 'Clipchamp\.Clipchamp')) "Compiled dist\WinForge.ps1 -Headless -Config -DryRun processes custom profile JSON (ExitCode: $cfgExit)"
 $confirmTxt = Get-WinForgeText -Key "MsgConfirmApply" -LocaleCode "tr-TR" -FormatArgs @(10, 1, 16, 57)
 $hasSkipConfirm = (Get-Command Invoke-WinForgeQueuedSetup).Parameters.ContainsKey("SkipConfirm")
-Assert-True ($hasSkipConfirm -and ($confirmTxt -match '^10 yeni uygulama')) "Localized apply confirmation dialog and -SkipConfirm parameter verified"
+Assert-True ($hasSkipConfirm -and ($confirmTxt -match '^10 uygulama')) "Localized apply confirmation dialog and -SkipConfirm parameter verified"
 
 # 14. Schema Integrity: Unsigned DWord 4294967295, HKCR Mounting, Ghost Tweaks, Hide Tokens, Winget 3010 & AMD GPU Tool
 $dwordConvOk = $true
@@ -504,7 +504,7 @@ Assert-True ($wingetCodesOk -and $appsRetryOk -and $curDnsOk -and $tamperOk -and
 $startElevSrc = Get-Content -LiteralPath (Join-Path $root "scripts\start.ps1") -Raw
 $chromeElevSrc = Get-Content -LiteralPath (Join-Path $root "functions\UI.Chrome.ps1") -Raw
 $iexElevOk = ($startElevSrc -match 'Resolve-WinForgeElevationScript') -and ($chromeElevSrc -match 'winforge_uac_entry\.ps1')
-$dropOk = ($xamlUxRaw -match 'AllowDrop="True"') -and ($xamlUxRaw -match 'x:Name="BtnRetryFailed"') -and ($xamlUxRaw -match 'x:Name="BorderDefenderTamperWarn"') -and ($xamlUxRaw -match 'x:Name="BtnOpenSecurity"') -and ($xamlUxRaw -match 'x:Name="ChkPostCleanup" IsChecked="False"')
+$dropOk = ($xamlUxRaw -match 'AllowDrop="True"') -and ($xamlUxRaw -match 'x:Name="BtnRetryFailed"') -and ($xamlUxRaw -match 'x:Name="BorderDefenderTamperWarn"') -and ($xamlUxRaw -match 'x:Name="BtnOpenSecurity"') -and ($xamlUxRaw -match 'x:Name="ChkPostCleanup" IsChecked="False"') -and ($xamlUxRaw -match 'UniformGrid Columns="3"') -and ($xamlUxRaw -match 'x:Key="CardGridListBox"')
 $sync.SelectedCleanCache = $true
 $sync.CurrentWizardStep = 5
 $stepCacheCfg = Join-Path (Get-WinForgeTempDir) "ux_v2_test.json"

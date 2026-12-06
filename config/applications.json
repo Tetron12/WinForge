@@ -28,25 +28,11 @@
     "WingetId": "Mozilla.Firefox"
   },
   {
-    "Id": "librewolf",
-    "Name": "LibreWolf",
-    "Category": "Browsers",
-    "Description": "LibreWolf is a privacy-focused web browser based on Firefox, with additional privacy and security enhancements.",
-    "WingetId": "LibreWolf.LibreWolf"
-  },
-  {
     "Id": "vivaldi",
     "Name": "Vivaldi",
     "Category": "Browsers",
     "Description": "Vivaldi is a highly customizable web browser with a focus on user personalization and productivity features.",
     "WingetId": "Vivaldi.Vivaldi"
-  },
-  {
-    "Id": "ZenBrowser",
-    "Name": "Zen Browser",
-    "Category": "Browsers",
-    "Description": "The modern, privacy-focused, performance-driven browser built on Firefox.",
-    "WingetId": "Zen-Team.Zen-Browser"
   },
   {
     "Id": "discord",
@@ -77,13 +63,6 @@
     "WingetId": "Telegram.TelegramDesktop"
   },
   {
-    "Id": "thunderbird",
-    "Name": "Thunderbird",
-    "Category": "Communications",
-    "Description": "Mozilla Thunderbird is a free and open-source email client, news client, and chat client with advanced features.",
-    "WingetId": "Mozilla.Thunderbird"
-  },
-  {
     "Id": "whatsapp",
     "Name": "WhatsApp Desktop",
     "Category": "Communications",
@@ -96,13 +75,6 @@
     "Category": "Communications",
     "Description": "Zoom is a popular video conferencing and web conferencing service for online meetings, webinars, and collaborative projects.",
     "WingetId": "Zoom.Zoom"
-  },
-  {
-    "Id": "java21",
-    "Name": "Amazon Corretto 21 (LTS)",
-    "Category": "Development",
-    "Description": "Amazon Corretto is a no-cost, multiplatform, production-ready distribution of the Open Java Development Kit (OpenJDK).",
-    "WingetId": "Amazon.Corretto.21.JDK"
   },
   {
     "Id": "cursor",
@@ -140,13 +112,6 @@
     "WingetId": "GitHub.GitHubDesktop"
   },
   {
-    "Id": "golang",
-    "Name": "Go",
-    "Category": "Development",
-    "Description": "Go (or Golang) is a statically typed, compiled programming language designed for simplicity, reliability, and efficiency.",
-    "WingetId": "GoLang.Go"
-  },
-  {
     "Id": "jetbrains",
     "Name": "Jetbrains Toolbox",
     "Category": "Development",
@@ -180,13 +145,6 @@
     "Category": "Development",
     "Description": "Python is a versatile programming language used for web development, data analysis, artificial intelligence, and more.",
     "WingetId": "Python.Python.3.14"
-  },
-  {
-    "Id": "rustlang",
-    "Name": "Rust",
-    "Category": "Development",
-    "Description": "Rust is a programming language designed for safety and performance, particularly focused on systems programming.",
-    "WingetId": "Rustlang.Rust.MSVC"
   },
   {
     "Id": "sublimetext",
@@ -238,13 +196,6 @@
     "WingetId": "Obsidian.Obsidian"
   },
   {
-    "Id": "onlyoffice",
-    "Name": "ONLYOFFICE Desktop",
-    "Category": "Document",
-    "Description": "ONLYOFFICE Desktop is a comprehensive office suite for document editing and collaboration.",
-    "WingetId": "ONLYOFFICE.DesktopEditors"
-  },
-  {
     "Id": "pdfgear",
     "Name": "PDFgear",
     "Category": "Document",
@@ -259,20 +210,6 @@
     "WingetId": "SumatraPDF.SumatraPDF"
   },
   {
-    "Id": "battlenet",
-    "Name": "Battle.net",
-    "Category": "Games",
-    "Description": "Battle.net is a launcher for games created and developed by Activision Blizzard",
-    "WingetId": "Blizzard.BattleNet"
-  },
-  {
-    "Id": "eaapp",
-    "Name": "EA App",
-    "Category": "Games",
-    "Description": "EA App is a platform for accessing and playing Electronic Arts games.",
-    "WingetId": "ElectronicArts.EADesktop"
-  },
-  {
     "Id": "epicgames",
     "Name": "Epic Games Launcher",
     "Category": "Games",
@@ -280,25 +217,11 @@
     "WingetId": "EpicGames.EpicGamesLauncher"
   },
   {
-    "Id": "gog",
-    "Name": "GOG Galaxy",
-    "Category": "Games",
-    "Description": "GOG Galaxy is a gaming client that offers DRM-free games, additional content, and more.",
-    "WingetId": "GOG.Galaxy"
-  },
-  {
     "Id": "steam",
     "Name": "Steam",
     "Category": "Games",
     "Description": "Steam is a digital distribution platform for purchasing and playing video games, offering multiplayer gaming, video streaming, and more.",
     "WingetId": "Valve.Steam"
-  },
-  {
-    "Id": "ubisoft",
-    "Name": "Ubisoft Connect",
-    "Category": "Games",
-    "Description": "Ubisoft Connect is Ubisoft's digital distribution and online gaming service, providing access to Ubisoft's games and services.",
-    "WingetId": "Ubisoft.Connect"
   },
   {
     "Id": "dotnet8",
@@ -462,46 +385,11 @@
     "WingetId": "Guru3D.Afterburner"
   },
   {
-    "Id": "putty",
-    "Name": "PuTTY",
-    "Category": "Pro Tools",
-    "Description": "PuTTY is a free and open-source terminal emulator, serial console, and network file transfer application. It supports various network protocols such as SSH, Telnet, and SCP.",
-    "WingetId": "PuTTY.PuTTY"
-  },
-  {
     "Id": "rufus",
     "Name": "Rufus Imager",
     "Category": "Pro Tools",
     "Description": "Rufus is a utility that helps format and create bootable USB drives, such as USB keys or pen drives.",
     "WingetId": "Rufus.Rufus"
-  },
-  {
-    "Id": "ventoy",
-    "Name": "Ventoy",
-    "Category": "Pro Tools",
-    "Description": "Ventoy is an open-source tool for creating bootable USB drives. It supports multiple ISO files on a single USB drive, making it a versatile solution for installing operating systems.",
-    "WingetId": "Ventoy.Ventoy"
-  },
-  {
-    "Id": "winscp",
-    "Name": "WinSCP",
-    "Category": "Pro Tools",
-    "Description": "WinSCP is a popular open-source SFTP, FTP, and SCP client for Windows. It allows secure file transfers between a local and a remote computer.",
-    "WingetId": "WinSCP.WinSCP"
-  },
-  {
-    "Id": "wireshark",
-    "Name": "Wireshark",
-    "Category": "Pro Tools",
-    "Description": "Wireshark is a widely-used open-source network protocol analyzer. It allows users to capture and analyze network traffic in real-time, providing detailed insights into network activities.",
-    "WingetId": "WiresharkFoundation.Wireshark"
-  },
-  {
-    "Id": "1password",
-    "Name": "1Password",
-    "Category": "Utilities",
-    "Description": "1Password is a password manager that allows you to store and manage your passwords securely.",
-    "WingetId": "AgileBits.1Password"
   },
   {
     "Id": "7zip",
@@ -532,13 +420,6 @@
     "WingetId": "Bitwarden.Bitwarden"
   },
   {
-    "Id": "bulkcrapuninstaller",
-    "Name": "Bulk Crap Uninstaller",
-    "Category": "Utilities",
-    "Description": "Bulk Crap Uninstaller is a free and open-source uninstaller utility for Windows. It helps users remove unwanted programs and clean up their system by uninstalling multiple applications at once.",
-    "WingetId": "Klocman.BulkCrapUninstaller"
-  },
-  {
     "Id": "crystaldiskinfo",
     "Name": "Crystal Disk Info",
     "Category": "Utilities",
@@ -551,13 +432,6 @@
     "Category": "Utilities",
     "Description": "Crystal Disk Mark is a disk benchmarking tool that measures the read and write speeds of storage devices. It helps users assess the performance of their hard drives and SSDs.",
     "WingetId": "CrystalDewWorld.CrystalDiskMark"
-  },
-  {
-    "Id": "dropbox",
-    "Name": "Dropbox",
-    "Category": "Utilities",
-    "Description": "Dropbox is a cloud storage client for syncing files, sharing content, and keeping documents available across devices.",
-    "WingetId": "Dropbox.Dropbox"
   },
   {
     "Id": "everything",
@@ -588,20 +462,6 @@
     "WingetId": "LocalSend.LocalSend"
   },
   {
-    "Id": "nanazip",
-    "Name": "NanaZip",
-    "Category": "Utilities",
-    "Description": "NanaZip is a fast and efficient file compression and decompression tool.",
-    "WingetId": "M2Team.NanaZip"
-  },
-  {
-    "Id": "OVirtualBox",
-    "Name": "Oracle VirtualBox",
-    "Category": "Utilities",
-    "Description": "Oracle VirtualBox is a powerful and free open-source virtualization tool for x86 and AMD64/Intel64 architectures.",
-    "WingetId": "Oracle.VirtualBox"
-  },
-  {
     "Id": "qbittorrent",
     "Name": "qBittorrent",
     "Category": "Utilities",
@@ -614,13 +474,6 @@
     "Category": "Utilities",
     "Description": "Revo Uninstaller is an advanced uninstaller tool that helps you remove unwanted software and clean up your system.",
     "WingetId": "RevoUninstaller.RevoUninstaller"
-  },
-  {
-    "Id": "teamviewer",
-    "Name": "TeamViewer",
-    "Category": "Utilities",
-    "Description": "TeamViewer is a popular remote access and support software that allows you to connect to and control remote devices.",
-    "WingetId": "TeamViewer.TeamViewer"
   },
   {
     "Id": "winrar",
@@ -651,13 +504,6 @@
     "Description": "Open-source command-line toolkit for recording, converting, and streaming audio and video."
   },
   {
-    "Id": "kdenlive",
-    "Name": "Kdenlive",
-    "Category": "Multimedia Tools",
-    "WingetId": "KDE.Kdenlive",
-    "Description": "Open-source multi-track non-linear video editor with timeline effects and proxy editing."
-  },
-  {
     "Id": "ytdlp",
     "Name": "yt-dlp",
     "Category": "Multimedia Tools",
@@ -670,13 +516,6 @@
     "Category": "Multimedia Tools",
     "WingetId": "DuongDieuPhap.ImageGlass",
     "Description": "Lightweight open-source image viewer supporting RAW, SVG, WebP, HEIC, and 80+ formats."
-  },
-  {
-    "Id": "greenshot",
-    "Name": "Greenshot",
-    "Category": "Multimedia Tools",
-    "WingetId": "Greenshot.Greenshot",
-    "Description": "Lightweight open-source screenshot capture tool with quick arrow, blur, and box markup."
   },
   {
     "Id": "bleachbit",
@@ -698,19 +537,5 @@
     "Category": "Utilities",
     "WingetId": "QL-Win.QuickLook",
     "Description": "Open-source instant file previewer for Windows Explorer triggered with Spacebar."
-  },
-  {
-    "Id": "fileconverter",
-    "Name": "File Converter",
-    "Category": "Utilities",
-    "WingetId": "AdrienAllard.FileConverter",
-    "Description": "Open-source Explorer context-menu tool to batch convert images, audio, video, and documents."
-  },
-  {
-    "Id": "nilesoftshell",
-    "Name": "Nilesoft Shell",
-    "Category": "Utilities",
-    "WingetId": "Nilesoft.Shell",
-    "Description": "Open-source modern Windows File Explorer context-menu enhancer with compact layout."
   }
 ]

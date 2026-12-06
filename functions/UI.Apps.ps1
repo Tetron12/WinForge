@@ -191,7 +191,7 @@ function Register-WinForgeAppsEvents {
             Update-WinForgeAppSelectionCount
         }
     )
-    Register-WinForgeListRowDoubleClick -ListName "LstApps" -OnChanged {
+    Register-WinForgeCardClick -ListName "LstApps" -OnChanged {
         $sync.UserTouchedApps = $true
         Sync-WinForgeRuntimeSelection -FromApps
         Update-WinForgeAppSelectionCount

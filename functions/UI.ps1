@@ -1,7 +1,24 @@
 # WinForge WPF UI Controller - Window Initialization, Control Binding & Event Dispatch
 
-function Register-WinForgeListRowDoubleClick {
-    <# Toggles item checkbox selection when double-clicking anywhere on a list row outside the checkbox. #>
+function Find-WinForgeVisualChild {
+    <# Searches the WPF visual tree breadth/depth-first for the first child of the requested control type. #>
+    param(
+        [System.Windows.DependencyObject]$Parent,
+        [Type]$TargetType
+    )
+    if (-not $Parent) { return $null }
+    $cnt = [System.Windows.Media.VisualTreeHelper]::GetChildrenCount($Parent)
+    for ($i = 0; $i -lt $cnt; $i++) {
+        $ch = [System.Windows.Media.VisualTreeHelper]::GetChild($Parent, $i)
+        if ($ch -is $TargetType) { return $ch }
+        $sub = Find-WinForgeVisualChild -Parent $ch -TargetType $TargetType
+        if ($sub) { return $sub }
+    }
+    return $null
+}
+
+function Register-WinForgeCardClick {
+    <# Toggles the card CheckBox cleanly when clicking anywhere on a 3-column grid card outside the CheckBox itself. #>
     param(
         [Parameter(Mandatory = $true)][string]$ListName,
         [Parameter(Mandatory = $true)][scriptblock]$OnChanged
@@ -9,18 +26,21 @@ function Register-WinForgeListRowDoubleClick {
     $lb = $sync.Controls[$ListName]
     if (-not $lb) { return }
     $lb.Tag = $OnChanged
-    $lb.Add_MouseDoubleClick({
+    $lb.Add_MouseLeftButtonUp({
         param($sender, $e)
         $cur = $e.OriginalSource
+        $container = $null
         while ($cur -is [System.Windows.DependencyObject]) {
             if ($cur -is [System.Windows.Controls.CheckBox]) { return }
+            if ($cur -is [System.Windows.Controls.ListBoxItem]) { $container = $cur; break }
             $cur = [System.Windows.Media.VisualTreeHelper]::GetParent($cur)
         }
-        $item = $sender.SelectedItem
-        if ($item -and $null -ne $item.PSObject.Properties["IsSelected"]) {
-            $item.IsSelected = (-not [bool]$item.IsSelected)
-            $sender.Items.Refresh()
-            if ($sender.Tag) { & $sender.Tag }
+        if ($container) {
+            $chk = Find-WinForgeVisualChild -Parent $container -TargetType ([System.Windows.Controls.CheckBox])
+            if ($chk) {
+                $chk.IsChecked = (-not [bool]$chk.IsChecked)
+                if ($sender.Tag) { & $sender.Tag }
+            }
         }
     })
 }
@@ -528,8 +548,8 @@ function Show-WinForgeUI {
         Write-WinForgeLog -Level "OK" -Component "WinForge" -Message $initMsg
     })
 
-    Register-WinForgeListRowDoubleClick -ListName "LstDebloat" -OnChanged { Update-WinForgeDebloatSelectionCount }
-    Register-WinForgeListRowDoubleClick -ListName "LstTweaks" -OnChanged {
+    Register-WinForgeCardClick -ListName "LstDebloat" -OnChanged { Update-WinForgeDebloatSelectionCount }
+    Register-WinForgeCardClick -ListName "LstTweaks" -OnChanged {
         Sync-WinForgeDriverGuardCheckbox
         Update-WinForgeTweakSelectionCount
     }

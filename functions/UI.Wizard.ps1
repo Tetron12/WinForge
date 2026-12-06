@@ -321,6 +321,7 @@ function Update-WinForgeCategoryComboDisplay {
         $CatItems[$i].Display = Get-WinForgeCategoryText -RawCategory $CatItems[$i].RawKey
     }
     $sync.Controls[$ComboName].Items.Refresh()
+    $sync.Controls[$ComboName].SelectedIndex = -1
     $sync.Controls[$ComboName].SelectedIndex = $selIdx
 }
 
