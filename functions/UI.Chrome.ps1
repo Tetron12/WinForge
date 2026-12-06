@@ -116,7 +116,7 @@ function Set-WinForgeTelemetryView {
     Set-WinForgeAdminHeaderUi -IsAdmin ([bool]$Telemetry.IsAdmin)
 }
 
-function Refresh-WinForgeTelemetry {
+function Update-WinForgeTelemetry {
     param([switch]$Async)
 
     if ($Async) {

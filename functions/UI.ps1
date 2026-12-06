@@ -70,7 +70,7 @@ function Show-WinForgeUI {
         }
     }
 
-    $sync.RefreshLocalizedLists = { Refresh-WinForgeLocalizedDynamicContent }
+    $sync.RefreshLocalizedLists = { Update-WinForgeLocalizedDynamicContent }
 
     $locales = Get-WinForgeAvailableLocales
     $sync.Controls["CmbLocale"].ItemsSource = $locales
@@ -131,7 +131,7 @@ function Show-WinForgeUI {
     $sync.UserTouchedRestartExplorer = $false
     $sync.SelectedHomeProfile = "EssentialFresh"
     $sync.StepScanning = @{ 1 = $true; 2 = $true; 3 = $true; 4 = $true }
-    Build-WinForgeHomeProfiles
+    New-WinForgeHomeProfiles
     Set-WinForgeWizardStep 0
 
     if ($sync.Controls["TelHost"]) { $sync.Controls["TelHost"].Text = $env:COMPUTERNAME }
@@ -153,7 +153,7 @@ function Show-WinForgeUI {
             return
         }
         $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
-        Apply-WinForgePresetSelections -ProfileKey $prof
+        Set-WinForgePresetSelections -ProfileKey $prof
         Set-WinForgeWizardStep 1
     })
     $sync.Controls["BtnHomeQuickApply"].Add_Click({
@@ -163,7 +163,7 @@ function Show-WinForgeUI {
         }
         $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
         if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
-            Apply-WinForgePresetSelections -ProfileKey $prof
+            Set-WinForgePresetSelections -ProfileKey $prof
             Set-WinForgeWizardStep 5
             Invoke-WinForgeQueuedSetup -SkipConfirm
         }
@@ -228,7 +228,7 @@ function Show-WinForgeUI {
         })
     }
 
-    $sync.Controls["BtnGpuScanOnline"].Add_Click({ Refresh-WinForgeGpuCards -CheckWindowsUpdate })
+    $sync.Controls["BtnGpuScanOnline"].Add_Click({ Update-WinForgeGpuCards -CheckWindowsUpdate })
     if ($sync.Controls["LstRuntimes"]) {
         $sync.Controls["LstRuntimes"].AddHandler(
             [System.Windows.Controls.CheckBox]::ClickEvent,
@@ -350,7 +350,7 @@ function Show-WinForgeUI {
         $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
             Repair-WinForgeWinget
         } -OnComplete {
-            Refresh-WinForgeTelemetry -Async
+            Update-WinForgeTelemetry -Async
             Start-WinForgeAutoAppsScan -SmartSelect
         }
     })
@@ -399,11 +399,11 @@ function Show-WinForgeUI {
             $sync.Controls["CmbTweakCategory"].ItemsSource = $sync.TweakCatItems
             $sync.Controls["CmbTweakCategory"].SelectedIndex = 0
         }
-        Build-WinForgeLocalizedRuntimes
+        New-WinForgeLocalizedRuntimes
         Select-WinForgeHomeProfile -ProfileKey $sync.SelectedHomeProfile -InitialSync
 
-        Refresh-WinForgeTelemetry -Async
-        Refresh-WinForgeGpuCards
+        Update-WinForgeTelemetry -Async
+        Update-WinForgeGpuCards
         Start-WinForgeAutoTweaksScan -SmartSelect
         Start-WinForgeAutoDebloatScan -SmartSelect
         Start-WinForgeAutoAppsScan -SmartSelect

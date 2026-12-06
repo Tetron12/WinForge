@@ -142,7 +142,7 @@ function Initialize-WinForgeAppsCatalog {
     }
 
     $sync.AppItems = $appItems
-    $sync.AppCatItems = Build-WinForgeCategoryFilterList -RawCategories $appCats
+    $sync.AppCatItems = New-WinForgeCategoryFilterList -RawCategories $appCats
 }
 
 function Sync-WinForgeRuntimeSelection {

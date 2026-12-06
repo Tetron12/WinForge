@@ -2,9 +2,42 @@
 .SYNOPSIS
     WinForge - Post-Install Windows Workstation Setup & Optimization Suite
 .DESCRIPTION
-    Unified Windows post-installation workstation setup, batch application installer,
-    GPU driver advisor, app cleanup, system tweaks, and 50-language localized WPF suite.
+    Unified Windows post-installation workstation setup, batch Winget application installer,
+    hardware-aware GPU driver advisor, Appx app cleanup, reversible registry tweaks,
+    DoH DNS configuration, and 50-language localized WPF interface.
+.PARAMETER Config
+    Path to an exported JSON profile file to apply headlessly.
+.PARAMETER Preset
+    Built-in setup profile key to apply headlessly (EssentialFresh or DeveloperWorkstation).
+.PARAMETER Locale
+    Preferred UI/log locale code (for example, en-US, tr-TR, de-DE, ja-JP).
+.PARAMETER NoElevation
+    Skips automatic UAC elevation and runs in the current privilege context.
+.PARAMETER Headless
+    Runs setup actions without launching the graphical WPF wizard.
+.PARAMETER DryRun
+    Previews planned headless actions safely without modifying Windows.
+.PARAMETER Revert
+    Reverts tweaks defined in the target preset or JSON configuration in headless mode.
+.PARAMETER SkipRestorePoint
+    Skips automatic System Restore Point creation during headless execution.
+.PARAMETER ListPresets
+    Lists built-in setup presets with application and tweak counts, then exits.
+.PARAMETER Help
+    Displays concise CLI usage instructions and exits cleanly.
+.EXAMPLE
+    .\WinForge.ps1
+    Launches the interactive WPF setup wizard.
+.EXAMPLE
+    .\WinForge.ps1 -Headless -Preset DeveloperWorkstation -DryRun
+    Previews all Developer preset applications, cleanup targets, and tweaks without changing Windows.
+.EXAMPLE
+    .\WinForge.ps1 -Headless -Config .\winforge-profile.json -SkipRestorePoint
+    Applies a custom exported profile JSON headlessly without creating a restore point.
+.LINK
+    https://github.com/Tetron12/WinForge
 #>
+[CmdletBinding()]
 param(
     [string]$Config = "",
     [ValidateSet("", "EssentialFresh", "DeveloperWorkstation")]

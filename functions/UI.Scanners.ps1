@@ -1,6 +1,6 @@
 # WinForge UI Scanners & Catalog Views - Model Builders, Filters & Concurrent Auto-Scanners
 
-function Build-WinForgeCategoryFilterList {
+function New-WinForgeCategoryFilterList {
     param([System.Collections.Generic.HashSet[string]]$RawCategories)
     $list = @([PSCustomObject]@{ RawKey = "__ALL__"; Display = (Get-WinForgeText -Key "LblAllCategories") })
     foreach ($c in ($RawCategories | Sort-Object)) {
@@ -79,7 +79,7 @@ function Initialize-WinForgeCatalogModels {
         }
     }
     $sync.TweakItems = $tweakItems
-    $sync.TweakCatItems = Build-WinForgeCategoryFilterList -RawCategories $twCats
+    $sync.TweakCatItems = New-WinForgeCategoryFilterList -RawCategories $twCats
 }
 
 function Update-WinForgeSelectionCounter {
@@ -227,7 +227,7 @@ function Start-WinForgeAutoAppsScan {
             if ($sync.Controls["LstRuntimes"]) { $sync.Controls["LstRuntimes"].Items.Refresh() }
         }
         Sync-WinForgeRuntimeSelection -FromApps
-        Build-WinForgeHomeProfiles
+        New-WinForgeHomeProfiles
         if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
         Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Auto-detected $($installedSet.Count) installed Winget packages."
     }
@@ -305,7 +305,7 @@ function Start-WinForgeAutoTweaksScan {
             $t.StateBg = $pal.Bg; $t.StateDot = $pal.Dot; $t.StateFg = $pal.Fg
         }
         if ($doS -and (-not $sync.UserOverrodeSelections) -and $sync.SelectedHomeProfile) {
-            Apply-WinForgePresetSelections -ProfileKey $sync.SelectedHomeProfile -InitialSync
+            Set-WinForgePresetSelections -ProfileKey $sync.SelectedHomeProfile -InitialSync
         } else {
             if ($doS) {
                 foreach ($t in $sync.TweakItems) {
@@ -315,13 +315,13 @@ function Start-WinForgeAutoTweaksScan {
             Update-WinForgeTweaksView
             Sync-WinForgeDriverGuardCheckbox
         }
-        Build-WinForgeHomeProfiles
+        New-WinForgeHomeProfiles
         if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
         Write-WinForgeLog -Level "OK" -Component "Tweaks" -Message "Auto-scanned $($sync.TweakItems.Count) registry tweaks ($appliedCount already applied)."
     }
 }
 
-function Refresh-WinForgeGpuCards {
+function Update-WinForgeGpuCards {
     param([switch]$CheckWindowsUpdate)
 
     Set-WinForgeStepScanning -StepIndex 2 -IsScanning $true
@@ -333,6 +333,6 @@ function Refresh-WinForgeGpuCards {
         param($gpus)
         Set-WinForgeStepScanning -StepIndex 2 -IsScanning $false
         $sync.LastGpuList = @($gpus)
-        Build-WinForgeLocalizedGpuCards
+        New-WinForgeLocalizedGpuCards
     }
 }

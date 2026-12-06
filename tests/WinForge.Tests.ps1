@@ -119,7 +119,7 @@ try {
         }
         $tabCountOk = ($sync.Controls["MainTabs"].Items.Count -eq 6)
         $cleanHeaderOk = (-not $sync.Controls.ContainsKey("BtnRestorePoint")) -and (-not $sync.Controls.ContainsKey("BtnExportCfg")) -and (-not $sync.Controls.ContainsKey("BtnImportCfg")) -and (-not $sync.Controls.ContainsKey("TxtCultureCode")) -and ($null -ne $sync.Controls["CmbLocale"]) -and (-not $sync.Controls.ContainsKey("BtnBundleEssential")) -and (-not $sync.Controls.ContainsKey("BtnBundleDev"))
-        Build-WinForgeHomeProfiles
+        New-WinForgeHomeProfiles
         $twoProfilesOk = ($sync.Controls["HomeProfileItems"].ItemsSource.Count -eq 2)
         $tablessWizardOk = (-not $sync.Controls.ContainsKey("NavOverview")) -and ($null -ne $sync.Controls["WizardNavBar"]) -and ($sync.Controls["WizardNavBar"].Visibility -eq [System.Windows.Visibility]::Collapsed)
         Set-WinForgeWizardStep 1
@@ -232,8 +232,8 @@ $dnsCleanOk = ($dnsEntries.Count -ge 8) -and (@($dnsEntries | Where-Object { $_.
 Assert-True $dnsCleanOk "DNS catalog exposes valid DoH templates across all $($dnsEntries.Count) providers with zero dead fields"
 $hasProgFn = $null -ne (Get-Command Set-WinForgeProgress -ErrorAction SilentlyContinue)
 $sync.UserOverrodeSelections = $false
-Apply-WinForgePresetSelections -ProfileKey "EssentialFresh" -InitialSync
-Assert-True ($hasProgFn -and (-not $sync.UserOverrodeSelections)) "Apply-WinForgePresetSelections -InitialSync preserves startup scanner state and Set-WinForgeProgress is loaded"
+Set-WinForgePresetSelections -ProfileKey "EssentialFresh" -InitialSync
+Assert-True ($hasProgFn -and (-not $sync.UserOverrodeSelections)) "Set-WinForgePresetSelections -InitialSync preserves startup scanner state and Set-WinForgeProgress is loaded"
 $plusSample = "Notepad++  Notepad++.Notepad++  8.7  winget"
 $plusMatched = ($plusSample -match '\s([A-Za-z0-9_+-]+\.[A-Za-z0-9_.+-]+)\s') -and ($Matches[1] -eq "Notepad++.Notepad++")
 Assert-True $plusMatched "Winget parser token regex matches package IDs containing '+' (Notepad++.Notepad++)"
@@ -299,12 +299,12 @@ $sync.AppItems = @(
     [PSCustomObject]@{ Id = "vlc";  Name = "VLC";   StatusKey = "StatusAvailable"; IsSelected = $false }
 )
 $sync.UserTouchedApps = $false
-Apply-WinForgePresetSelections -ProfileKey "EssentialFresh" -InitialSync
-Assert-True ((-not $sync.AppItems[0].IsSelected) -and $sync.AppItems[1].IsSelected) "Apply-WinForgePresetSelections automatically excludes StatusInstalled apps cleanly"
+Set-WinForgePresetSelections -ProfileKey "EssentialFresh" -InitialSync
+Assert-True ((-not $sync.AppItems[0].IsSelected) -and $sync.AppItems[1].IsSelected) "Set-WinForgePresetSelections automatically excludes StatusInstalled apps cleanly"
 $sync.AppItems = $null
 
 $hasSmartApps = (Get-Command Start-WinForgeAutoAppsScan).Parameters.ContainsKey("SmartSelect")
-$hasAsyncTel  = (Get-Command Refresh-WinForgeTelemetry).Parameters.ContainsKey("Async")
+$hasAsyncTel  = (Get-Command Update-WinForgeTelemetry).Parameters.ContainsKey("Async")
 $sync.StepScanning = @{ 1 = $true; 2 = $false; 3 = $false; 4 = $false }
 $sync.CurrentWizardStep = 0
 $sync.StatusText = [PSCustomObject]@{ Text = "" }
@@ -363,6 +363,23 @@ $dupDebloatIds = @($sync.configs.appx_debloat | Group-Object PackageId | Where-O
 $allCats = @($sync.configs.applications.Category) + @($sync.configs.tweaks.Category) + @($sync.configs.appx_debloat.Category) | Select-Object -Unique
 $untranslatedCats = @($allCats | Where-Object { (Get-WinForgeCategoryText -RawCategory $_ -LocaleCode "tr-TR") -eq $_ })
 Assert-True (($vramTestMb -eq 8192) -and ($dupAppIds -eq 0) -and ($dupWingetIds -eq 0) -and ($dupTweakIds -eq 0) -and ($dupDebloatIds -eq 0) -and ($untranslatedCats.Count -eq 0)) "64-bit VRAM calculation (8192 MB), zero duplicate catalog IDs, and 100% category translations verified (untranslated: $($untranslatedCats -join ','))"
+
+# 19. Official PowerShell Approved Verbs (Get-Verb) & Native Get-Help Completeness
+$approvedVerbs = [System.Collections.Generic.HashSet[string]]::new([string[]](Get-Verb).Verb, [StringComparer]::OrdinalIgnoreCase)
+$unapprovedFns = @()
+foreach ($fnPath in (Get-ChildItem -Path (Join-Path $root "functions"), (Join-Path $root "scripts") -Filter "*.ps1")) {
+    $rawSrc = Get-Content -LiteralPath $fnPath.FullName -Raw
+    foreach ($m in ([regex]::Matches($rawSrc, '(?m)^function\s+([A-Za-z0-9_-]+)'))) {
+        $fnName = $m.Groups[1].Value
+        if ($fnName -match '^([A-Za-z0-9]+)-' -and (-not $approvedVerbs.Contains($Matches[1]))) {
+            $unapprovedFns += $fnName
+        }
+    }
+}
+$helpObj = Get-Help $distScript -Full -ErrorAction SilentlyContinue
+$helpParamOk = $helpObj -and $helpObj.parameters -and $helpObj.parameters.parameter -and (@($helpObj.parameters.parameter | Where-Object { $_.description -and $_.description.Text }).Count -ge 10)
+$helpExOk = $helpObj -and $helpObj.examples -and (@($helpObj.examples.example).Count -ge 3)
+Assert-True (($unapprovedFns.Count -eq 0) -and $helpParamOk -and $helpExOk) "All PowerShell functions use official Get-Verb names and dist\WinForge.ps1 exposes full Get-Help metadata (unapproved: $($unapprovedFns -join ','))"
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

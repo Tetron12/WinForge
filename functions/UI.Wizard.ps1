@@ -75,7 +75,7 @@ function Set-WinForgeWizardStep {
     }
 }
 
-function Apply-WinForgePresetSelections {
+function Set-WinForgePresetSelections {
     param(
         [string]$ProfileKey,
         [switch]$InitialSync
@@ -115,7 +115,7 @@ function Apply-WinForgePresetSelections {
     Write-WinForgeLog -Level "OK" -Component "Profile" -Message "Selected profile '$($preset.Name)'."
 }
 
-function Build-WinForgeHomeProfiles {
+function New-WinForgeHomeProfiles {
     $metaMap = [ordered]@{
         "EssentialFresh"       = @{ Keys = @("PresetEssentialTitle", "PresetEssentialDesc", "PresetStandardBadge"); Icon = [char]0xE71D; Accent = "#4CC2FF"; Bg = "#162436"; Border = "#264873" }
         "DeveloperWorkstation" = @{ Keys = @("PresetDevTitle", "PresetDevDesc", "PresetDevBadge");             Icon = [char]0xE943; Accent = "#A78BFA"; Bg = "#221C35"; Border = "#443670" }
@@ -166,11 +166,11 @@ function Select-WinForgeHomeProfile {
         [switch]$InitialSync
     )
     $sync.SelectedHomeProfile = $ProfileKey
-    Build-WinForgeHomeProfiles
-    Apply-WinForgePresetSelections -ProfileKey $ProfileKey -InitialSync:$InitialSync
+    New-WinForgeHomeProfiles
+    Set-WinForgePresetSelections -ProfileKey $ProfileKey -InitialSync:$InitialSync
 }
 
-function Build-WinForgeLocalizedGpuCards {
+function New-WinForgeLocalizedGpuCards {
     if (-not $sync.LastGpuList) { return }
     $prevTools = @{}
     $prevDdu = @{}
@@ -231,7 +231,7 @@ function Sync-WinForgeDriverGuardCheckbox {
     }
 }
 
-function Build-WinForgeLocalizedRuntimes {
+function New-WinForgeLocalizedRuntimes {
     if (-not ($sync.configs.gpu_drivers -and $sync.configs.gpu_drivers.CoreRuntimes)) { return }
     $pWarn = Get-WinForgeStatusPalette "warn"
     if (-not $sync.RuntimeItems) {
@@ -268,10 +268,10 @@ function Update-WinForgeCategoryComboDisplay {
     $sync.Controls[$ComboName].SelectedIndex = $selIdx
 }
 
-function Refresh-WinForgeLocalizedDynamicContent {
-    Build-WinForgeHomeProfiles
-    Build-WinForgeLocalizedGpuCards
-    Build-WinForgeLocalizedRuntimes
+function Update-WinForgeLocalizedDynamicContent {
+    New-WinForgeHomeProfiles
+    New-WinForgeLocalizedGpuCards
+    New-WinForgeLocalizedRuntimes
 
     if ($sync.Controls["CmbDnsProvider"] -and $sync.DnsItems) {
         $selIdx = [Math]::Max(0, $sync.Controls["CmbDnsProvider"].SelectedIndex)

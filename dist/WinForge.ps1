@@ -2,9 +2,42 @@
 .SYNOPSIS
     WinForge - Post-Install Windows Workstation Setup & Optimization Suite
 .DESCRIPTION
-    Unified Windows post-installation workstation setup, batch application installer,
-    GPU driver advisor, app cleanup, system tweaks, and 50-language localized WPF suite.
+    Unified Windows post-installation workstation setup, batch Winget application installer,
+    hardware-aware GPU driver advisor, Appx app cleanup, reversible registry tweaks,
+    DoH DNS configuration, and 50-language localized WPF interface.
+.PARAMETER Config
+    Path to an exported JSON profile file to apply headlessly.
+.PARAMETER Preset
+    Built-in setup profile key to apply headlessly (EssentialFresh or DeveloperWorkstation).
+.PARAMETER Locale
+    Preferred UI/log locale code (for example, en-US, tr-TR, de-DE, ja-JP).
+.PARAMETER NoElevation
+    Skips automatic UAC elevation and runs in the current privilege context.
+.PARAMETER Headless
+    Runs setup actions without launching the graphical WPF wizard.
+.PARAMETER DryRun
+    Previews planned headless actions safely without modifying Windows.
+.PARAMETER Revert
+    Reverts tweaks defined in the target preset or JSON configuration in headless mode.
+.PARAMETER SkipRestorePoint
+    Skips automatic System Restore Point creation during headless execution.
+.PARAMETER ListPresets
+    Lists built-in setup presets with application and tweak counts, then exits.
+.PARAMETER Help
+    Displays concise CLI usage instructions and exits cleanly.
+.EXAMPLE
+    .\WinForge.ps1
+    Launches the interactive WPF setup wizard.
+.EXAMPLE
+    .\WinForge.ps1 -Headless -Preset DeveloperWorkstation -DryRun
+    Previews all Developer preset applications, cleanup targets, and tweaks without changing Windows.
+.EXAMPLE
+    .\WinForge.ps1 -Headless -Config .\winforge-profile.json -SkipRestorePoint
+    Applies a custom exported profile JSON headlessly without creating a restore point.
+.LINK
+    https://github.com/Tetron12/WinForge
 #>
+[CmdletBinding()]
 param(
     [string]$Config = "",
     [ValidateSet("", "EssentialFresh", "DeveloperWorkstation")]
@@ -1971,7 +2004,7 @@ function Initialize-WinForgeAppsCatalog {
     }
 
     $sync.AppItems = $appItems
-    $sync.AppCatItems = Build-WinForgeCategoryFilterList -RawCategories $appCats
+    $sync.AppCatItems = New-WinForgeCategoryFilterList -RawCategories $appCats
 }
 
 function Sync-WinForgeRuntimeSelection {
@@ -2201,7 +2234,7 @@ function Set-WinForgeTelemetryView {
     Set-WinForgeAdminHeaderUi -IsAdmin ([bool]$Telemetry.IsAdmin)
 }
 
-function Refresh-WinForgeTelemetry {
+function Update-WinForgeTelemetry {
     param([switch]$Async)
 
     if ($Async) {
@@ -2322,7 +2355,7 @@ function Show-WinForgeUI {
         }
     }
 
-    $sync.RefreshLocalizedLists = { Refresh-WinForgeLocalizedDynamicContent }
+    $sync.RefreshLocalizedLists = { Update-WinForgeLocalizedDynamicContent }
 
     $locales = Get-WinForgeAvailableLocales
     $sync.Controls["CmbLocale"].ItemsSource = $locales
@@ -2383,7 +2416,7 @@ function Show-WinForgeUI {
     $sync.UserTouchedRestartExplorer = $false
     $sync.SelectedHomeProfile = "EssentialFresh"
     $sync.StepScanning = @{ 1 = $true; 2 = $true; 3 = $true; 4 = $true }
-    Build-WinForgeHomeProfiles
+    New-WinForgeHomeProfiles
     Set-WinForgeWizardStep 0
 
     if ($sync.Controls["TelHost"]) { $sync.Controls["TelHost"].Text = $env:COMPUTERNAME }
@@ -2405,7 +2438,7 @@ function Show-WinForgeUI {
             return
         }
         $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
-        Apply-WinForgePresetSelections -ProfileKey $prof
+        Set-WinForgePresetSelections -ProfileKey $prof
         Set-WinForgeWizardStep 1
     })
     $sync.Controls["BtnHomeQuickApply"].Add_Click({
@@ -2415,7 +2448,7 @@ function Show-WinForgeUI {
         }
         $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
         if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
-            Apply-WinForgePresetSelections -ProfileKey $prof
+            Set-WinForgePresetSelections -ProfileKey $prof
             Set-WinForgeWizardStep 5
             Invoke-WinForgeQueuedSetup -SkipConfirm
         }
@@ -2480,7 +2513,7 @@ function Show-WinForgeUI {
         })
     }
 
-    $sync.Controls["BtnGpuScanOnline"].Add_Click({ Refresh-WinForgeGpuCards -CheckWindowsUpdate })
+    $sync.Controls["BtnGpuScanOnline"].Add_Click({ Update-WinForgeGpuCards -CheckWindowsUpdate })
     if ($sync.Controls["LstRuntimes"]) {
         $sync.Controls["LstRuntimes"].AddHandler(
             [System.Windows.Controls.CheckBox]::ClickEvent,
@@ -2602,7 +2635,7 @@ function Show-WinForgeUI {
         $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
             Repair-WinForgeWinget
         } -OnComplete {
-            Refresh-WinForgeTelemetry -Async
+            Update-WinForgeTelemetry -Async
             Start-WinForgeAutoAppsScan -SmartSelect
         }
     })
@@ -2651,11 +2684,11 @@ function Show-WinForgeUI {
             $sync.Controls["CmbTweakCategory"].ItemsSource = $sync.TweakCatItems
             $sync.Controls["CmbTweakCategory"].SelectedIndex = 0
         }
-        Build-WinForgeLocalizedRuntimes
+        New-WinForgeLocalizedRuntimes
         Select-WinForgeHomeProfile -ProfileKey $sync.SelectedHomeProfile -InitialSync
 
-        Refresh-WinForgeTelemetry -Async
-        Refresh-WinForgeGpuCards
+        Update-WinForgeTelemetry -Async
+        Update-WinForgeGpuCards
         Start-WinForgeAutoTweaksScan -SmartSelect
         Start-WinForgeAutoDebloatScan -SmartSelect
         Start-WinForgeAutoAppsScan -SmartSelect
@@ -2697,7 +2730,7 @@ function Show-WinForgeUI {
 # === Module: UI.Scanners.ps1 ===
 # WinForge UI Scanners & Catalog Views - Model Builders, Filters & Concurrent Auto-Scanners
 
-function Build-WinForgeCategoryFilterList {
+function New-WinForgeCategoryFilterList {
     param([System.Collections.Generic.HashSet[string]]$RawCategories)
     $list = @([PSCustomObject]@{ RawKey = "__ALL__"; Display = (Get-WinForgeText -Key "LblAllCategories") })
     foreach ($c in ($RawCategories | Sort-Object)) {
@@ -2776,7 +2809,7 @@ function Initialize-WinForgeCatalogModels {
         }
     }
     $sync.TweakItems = $tweakItems
-    $sync.TweakCatItems = Build-WinForgeCategoryFilterList -RawCategories $twCats
+    $sync.TweakCatItems = New-WinForgeCategoryFilterList -RawCategories $twCats
 }
 
 function Update-WinForgeSelectionCounter {
@@ -2924,7 +2957,7 @@ function Start-WinForgeAutoAppsScan {
             if ($sync.Controls["LstRuntimes"]) { $sync.Controls["LstRuntimes"].Items.Refresh() }
         }
         Sync-WinForgeRuntimeSelection -FromApps
-        Build-WinForgeHomeProfiles
+        New-WinForgeHomeProfiles
         if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
         Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Auto-detected $($installedSet.Count) installed Winget packages."
     }
@@ -3002,7 +3035,7 @@ function Start-WinForgeAutoTweaksScan {
             $t.StateBg = $pal.Bg; $t.StateDot = $pal.Dot; $t.StateFg = $pal.Fg
         }
         if ($doS -and (-not $sync.UserOverrodeSelections) -and $sync.SelectedHomeProfile) {
-            Apply-WinForgePresetSelections -ProfileKey $sync.SelectedHomeProfile -InitialSync
+            Set-WinForgePresetSelections -ProfileKey $sync.SelectedHomeProfile -InitialSync
         } else {
             if ($doS) {
                 foreach ($t in $sync.TweakItems) {
@@ -3012,13 +3045,13 @@ function Start-WinForgeAutoTweaksScan {
             Update-WinForgeTweaksView
             Sync-WinForgeDriverGuardCheckbox
         }
-        Build-WinForgeHomeProfiles
+        New-WinForgeHomeProfiles
         if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
         Write-WinForgeLog -Level "OK" -Component "Tweaks" -Message "Auto-scanned $($sync.TweakItems.Count) registry tweaks ($appliedCount already applied)."
     }
 }
 
-function Refresh-WinForgeGpuCards {
+function Update-WinForgeGpuCards {
     param([switch]$CheckWindowsUpdate)
 
     Set-WinForgeStepScanning -StepIndex 2 -IsScanning $true
@@ -3030,7 +3063,7 @@ function Refresh-WinForgeGpuCards {
         param($gpus)
         Set-WinForgeStepScanning -StepIndex 2 -IsScanning $false
         $sync.LastGpuList = @($gpus)
-        Build-WinForgeLocalizedGpuCards
+        New-WinForgeLocalizedGpuCards
     }
 }
 
@@ -3112,7 +3145,7 @@ function Set-WinForgeWizardStep {
     }
 }
 
-function Apply-WinForgePresetSelections {
+function Set-WinForgePresetSelections {
     param(
         [string]$ProfileKey,
         [switch]$InitialSync
@@ -3152,7 +3185,7 @@ function Apply-WinForgePresetSelections {
     Write-WinForgeLog -Level "OK" -Component "Profile" -Message "Selected profile '$($preset.Name)'."
 }
 
-function Build-WinForgeHomeProfiles {
+function New-WinForgeHomeProfiles {
     $metaMap = [ordered]@{
         "EssentialFresh"       = @{ Keys = @("PresetEssentialTitle", "PresetEssentialDesc", "PresetStandardBadge"); Icon = [char]0xE71D; Accent = "#4CC2FF"; Bg = "#162436"; Border = "#264873" }
         "DeveloperWorkstation" = @{ Keys = @("PresetDevTitle", "PresetDevDesc", "PresetDevBadge");             Icon = [char]0xE943; Accent = "#A78BFA"; Bg = "#221C35"; Border = "#443670" }
@@ -3203,11 +3236,11 @@ function Select-WinForgeHomeProfile {
         [switch]$InitialSync
     )
     $sync.SelectedHomeProfile = $ProfileKey
-    Build-WinForgeHomeProfiles
-    Apply-WinForgePresetSelections -ProfileKey $ProfileKey -InitialSync:$InitialSync
+    New-WinForgeHomeProfiles
+    Set-WinForgePresetSelections -ProfileKey $ProfileKey -InitialSync:$InitialSync
 }
 
-function Build-WinForgeLocalizedGpuCards {
+function New-WinForgeLocalizedGpuCards {
     if (-not $sync.LastGpuList) { return }
     $prevTools = @{}
     $prevDdu = @{}
@@ -3268,7 +3301,7 @@ function Sync-WinForgeDriverGuardCheckbox {
     }
 }
 
-function Build-WinForgeLocalizedRuntimes {
+function New-WinForgeLocalizedRuntimes {
     if (-not ($sync.configs.gpu_drivers -and $sync.configs.gpu_drivers.CoreRuntimes)) { return }
     $pWarn = Get-WinForgeStatusPalette "warn"
     if (-not $sync.RuntimeItems) {
@@ -3305,10 +3338,10 @@ function Update-WinForgeCategoryComboDisplay {
     $sync.Controls[$ComboName].SelectedIndex = $selIdx
 }
 
-function Refresh-WinForgeLocalizedDynamicContent {
-    Build-WinForgeHomeProfiles
-    Build-WinForgeLocalizedGpuCards
-    Build-WinForgeLocalizedRuntimes
+function Update-WinForgeLocalizedDynamicContent {
+    New-WinForgeHomeProfiles
+    New-WinForgeLocalizedGpuCards
+    New-WinForgeLocalizedRuntimes
 
     if ($sync.Controls["CmbDnsProvider"] -and $sync.DnsItems) {
         $selIdx = [Math]::Max(0, $sync.Controls["CmbDnsProvider"].SelectedIndex)
