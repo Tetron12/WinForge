@@ -149,6 +149,8 @@ function Get-WinForgeCategoryText {
         "Microsoft Tools"            = "Cat_MicrosoftTools"
         "Developer Tools"            = "Cat_DeveloperTools"
         "Microsoft Ecosystem"        = "Cat_MicrosoftEcosystem"
+        "Selfhosted Tools"           = "Cat_SelfhostedTools"
+        "Security"                   = "Cat_Security"
     }
 
     if ($catMap.ContainsKey($RawCategory)) {

@@ -1,15 +1,18 @@
 {
   "EssentialFresh": {
     "Name": "Standard",
-    "Description": "Essential everyday apps plus complete ad, Bing web search, AI, Edge bloat, telemetry cleanup, and comfortable Windows defaults.",
+    "Description": "Clean everyday apps (7-Zip, VLC, Sumatra PDF, Notepad++, Everything, Bitwarden, PowerToys, ShareX, core runtimes), ad & AI cleanup, and fast Windows defaults.",
     "Apps": [
       "7zip",
       "vlc",
+      "sumatra",
       "notepadplus",
       "everything",
       "bitwarden",
       "powertoys",
-      "sumatra"
+      "sharex",
+      "vc2015_64",
+      "dotnet8"
     ],
     "Tweaks": [
       "FC_DisableFileExplorerAds",
@@ -68,16 +71,18 @@
   "DeveloperWorkstation": {
     "Name": "Developer",
     "Extends": "EssentialFresh",
-    "Description": "Everything in Standard plus Python, Node.js, Git, VS Code, Terminal, PowerShell 7, Long Paths, Classic Context Menu & dev tweaks.",
+    "Description": "Everything in Standard plus Git, GitHub CLI, VS Code, Terminal, PowerShell 7, Python, Node.js LTS, Docker, Postman, WinMerge & developer tweaks.",
     "Apps": [
-      "python3",
-      "nodejslts",
       "git",
+      "githubcli",
       "vscode",
       "terminal",
       "powershell",
-      "githubcli",
-      "uv"
+      "python3",
+      "nodejslts",
+      "dockerdesktop",
+      "postman",
+      "winmerge"
     ],
     "Tweaks": [
       "FC_EnableLongPaths",

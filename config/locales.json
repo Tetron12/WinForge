@@ -32,9 +32,9 @@
     "TelWingetReady": "Winget Ready",
     "TelWingetMissing": "Winget Missing",
     "PresetEssentialTitle": "Standard",
-    "PresetEssentialDesc": "Essential apps, ad and telemetry cleanup, AI controls, and recommended Windows defaults.",
+    "PresetEssentialDesc": "Clean everyday apps (7-Zip, VLC, Sumatra PDF, Notepad++, Everything, Bitwarden, PowerToys, ShareX, core runtimes), ad & AI cleanup, and fast Windows defaults.",
     "PresetDevTitle": "Developer",
-    "PresetDevDesc": "Standard plus Python, Node.js, Git, VS Code, Terminal, PowerShell 7, and developer tweaks.",
+    "PresetDevDesc": "Everything in Standard plus Git, GitHub CLI, VS Code, Terminal, PowerShell 7, Python, Node.js LTS, Docker, Postman, WinMerge & developer tweaks.",
     "LblPresetMeta": "{0} Apps  ·  {1} Settings  ·  Cleanup",
     "LblAllCategories": "All Categories",
     "LblSelectedCount": "{0} selected",
@@ -171,7 +171,9 @@
     "BtnRetryFailed": "Retry Failed",
     "BtnOpenSecurity": "Open Windows Security",
     "OptPostCleanCache": "Clean Windows Update & temporary files after setup",
-    "MsgProfileDropped": "Loaded profile: {0}"
+    "MsgProfileDropped": "Loaded profile: {0}",
+    "Cat_SelfhostedTools": "Selfhosted Tools",
+    "Cat_Security": "Security"
   },
   "tr-TR": {
     "_meta": {
@@ -206,9 +208,9 @@
     "TelWingetReady": "Winget Hazır",
     "TelWingetMissing": "Winget Eksik",
     "PresetEssentialTitle": "Standart",
-    "PresetEssentialDesc": "Temel uygulamalar, reklam ve telemetri temizliği, AI kontrolleri ve optimize Windows ayarları.",
+    "PresetEssentialDesc": "Günlük temel uygulamalar (7-Zip, VLC, Sumatra PDF, Notepad++, Everything, Bitwarden, PowerToys, ShareX, temel bileşenler), reklam/AI temizliği ve akıcı Windows ayarları.",
     "PresetDevTitle": "Developer",
-    "PresetDevDesc": "Standart pakete ek olarak Python, Node.js, Git, VS Code, Terminal, PowerShell 7 ve geliştirici ayarları.",
+    "PresetDevDesc": "Standart pakete ek olarak Git, GitHub CLI, VS Code, Terminal, PowerShell 7, Python, Node.js LTS, Docker, Postman, WinMerge ve geliştirici ayarları.",
     "LblPresetMeta": "{0} Uygulama  ·  {1} Ayar  ·  Temizlik",
     "LblAllCategories": "Tüm Kategoriler",
     "LblSelectedCount": "{0} seçili",
@@ -345,7 +347,9 @@
     "BtnRetryFailed": "Başarısızları Tekrar Dene",
     "BtnOpenSecurity": "Windows Güvenliği'ni Aç",
     "OptPostCleanCache": "Kurulumdan sonra Windows Update ve geçici dosya önbelleğini temizle",
-    "MsgProfileDropped": "Profil yüklendi: {0}"
+    "MsgProfileDropped": "Profil yüklendi: {0}",
+    "Cat_SelfhostedTools": "Kendi Sunucun ve Ağ",
+    "Cat_Security": "Güvenlik"
   },
   "de-DE": {
     "_meta": {
@@ -519,7 +523,9 @@
     "BtnRetryFailed": "Fehlgeschlagene wiederholen",
     "BtnOpenSecurity": "Windows-Sicherheit öffnen",
     "OptPostCleanCache": "Windows Update- & temporären Cache nach Setup bereinigen",
-    "MsgProfileDropped": "Profil geladen: {0}"
+    "MsgProfileDropped": "Profil geladen: {0}",
+    "Cat_SelfhostedTools": "Selfhosted-Tools",
+    "Cat_Security": "Sicherheit"
   },
   "fr-FR": {
     "_meta": {
@@ -693,7 +699,9 @@
     "BtnRetryFailed": "Réessayer les échecs",
     "BtnOpenSecurity": "Ouvrir Sécurité Windows",
     "OptPostCleanCache": "Nettoyer le cache Windows Update et les fichiers temporaires",
-    "MsgProfileDropped": "Profil chargé : {0}"
+    "MsgProfileDropped": "Profil chargé : {0}",
+    "Cat_SelfhostedTools": "Outils Auto-hébergés",
+    "Cat_Security": "Sécurité"
   },
   "es-ES": {
     "_meta": {
@@ -867,7 +875,9 @@
     "BtnRetryFailed": "Reintentar fallidos",
     "BtnOpenSecurity": "Abrir Seguridad de Windows",
     "OptPostCleanCache": "Limpiar caché de Windows Update y archivos temporales al finalizar",
-    "MsgProfileDropped": "Perfil cargado: {0}"
+    "MsgProfileDropped": "Perfil cargado: {0}",
+    "Cat_SelfhostedTools": "Herramientas Selfhosted",
+    "Cat_Security": "Seguridad"
   },
   "it-IT": {
     "_meta": {
@@ -1041,7 +1051,9 @@
     "BtnRetryFailed": "Riprova non riuscite",
     "BtnOpenSecurity": "Apri Sicurezza di Windows",
     "OptPostCleanCache": "Pulisci cache di Windows Update e file temporanei dopo l'installazione",
-    "MsgProfileDropped": "Profilo caricato: {0}"
+    "MsgProfileDropped": "Profilo caricato: {0}",
+    "Cat_SelfhostedTools": "Strumenti Selfhosted",
+    "Cat_Security": "Sicurezza"
   },
   "pt-BR": {
     "_meta": {
@@ -1215,7 +1227,9 @@
     "BtnRetryFailed": "Tentar novamente",
     "BtnOpenSecurity": "Abrir Segurança do Windows",
     "OptPostCleanCache": "Limpar cache do Windows Update e arquivos temporários após configurar",
-    "MsgProfileDropped": "Perfil carregado: {0}"
+    "MsgProfileDropped": "Perfil carregado: {0}",
+    "Cat_SelfhostedTools": "Ferramentas Selfhosted",
+    "Cat_Security": "Segurança"
   },
   "pt-PT": {
     "_meta": {
@@ -1389,7 +1403,9 @@
     "BtnRetryFailed": "Tentar novamente",
     "BtnOpenSecurity": "Abrir Segurança do Windows",
     "OptPostCleanCache": "Limpar cache do Windows Update e ficheiros temporários após configurar",
-    "MsgProfileDropped": "Perfil carregado: {0}"
+    "MsgProfileDropped": "Perfil carregado: {0}",
+    "Cat_SelfhostedTools": "Ferramentas Selfhosted",
+    "Cat_Security": "Segurança"
   },
   "ru-RU": {
     "_meta": {
@@ -1563,7 +1579,9 @@
     "BtnRetryFailed": "Повторить неудачные",
     "BtnOpenSecurity": "Открыть Безопасность Windows",
     "OptPostCleanCache": "Очистить кэш Windows Update и временные файлы после настройки",
-    "MsgProfileDropped": "Профиль загружен: {0}"
+    "MsgProfileDropped": "Профиль загружен: {0}",
+    "Cat_SelfhostedTools": "Selfhosted-инструменты",
+    "Cat_Security": "Безопасность"
   },
   "uk-UA": {
     "_meta": {
@@ -1737,7 +1755,9 @@
     "BtnRetryFailed": "Повторити невдалі",
     "BtnOpenSecurity": "Відкрити Безпеку Windows",
     "OptPostCleanCache": "Очистити кеш Windows Update та тимчасові файли після налаштування",
-    "MsgProfileDropped": "Профіль завантажено: {0}"
+    "MsgProfileDropped": "Профіль завантажено: {0}",
+    "Cat_SelfhostedTools": "Selfhosted-інструменти",
+    "Cat_Security": "Безпека"
   },
   "pl-PL": {
     "_meta": {
@@ -1911,7 +1931,9 @@
     "BtnRetryFailed": "Ponów nieudane",
     "BtnOpenSecurity": "Otwórz Zabezpieczenia Windows",
     "OptPostCleanCache": "Wyczyść pamięć podręczną Windows Update i pliki tymczasowe po instalacji",
-    "MsgProfileDropped": "Wczytano profil: {0}"
+    "MsgProfileDropped": "Wczytano profil: {0}",
+    "Cat_SelfhostedTools": "Narzędzia Selfhosted",
+    "Cat_Security": "Bezpieczeństwo"
   },
   "nl-NL": {
     "_meta": {
@@ -2085,7 +2107,9 @@
     "BtnRetryFailed": "Mislukte opnieuw proberen",
     "BtnOpenSecurity": "Windows-beveiliging openen",
     "OptPostCleanCache": "Windows Update- en tijdelijke cache opschonen na installatie",
-    "MsgProfileDropped": "Profiel geladen: {0}"
+    "MsgProfileDropped": "Profiel geladen: {0}",
+    "Cat_SelfhostedTools": "Selfhosted-hulpprogramma’s",
+    "Cat_Security": "Beveiliging"
   },
   "ja-JP": {
     "_meta": {
@@ -2259,7 +2283,9 @@
     "BtnRetryFailed": "失敗した項目を再試行",
     "BtnOpenSecurity": "Windows セキュリティを開く",
     "OptPostCleanCache": "セットアップ後に Windows Update と一時キャッシュを削除する",
-    "MsgProfileDropped": "プロファイルを読み込みました: {0}"
+    "MsgProfileDropped": "プロファイルを読み込みました: {0}",
+    "Cat_SelfhostedTools": "セルフホストツール",
+    "Cat_Security": "セキュリティ"
   },
   "ko-KR": {
     "_meta": {
@@ -2433,7 +2459,9 @@
     "BtnRetryFailed": "실패한 항목 재시도",
     "BtnOpenSecurity": "Windows 보안 열기",
     "OptPostCleanCache": "설치 후 Windows Update 및 임시 파일 캐시 정리",
-    "MsgProfileDropped": "프로필 로드됨: {0}"
+    "MsgProfileDropped": "프로필 로드됨: {0}",
+    "Cat_SelfhostedTools": "셀프호스트 도구",
+    "Cat_Security": "보안"
   },
   "zh-CN": {
     "_meta": {
@@ -2607,7 +2635,9 @@
     "BtnRetryFailed": "重试失败项",
     "BtnOpenSecurity": "打开 Windows 安全中心",
     "OptPostCleanCache": "安装后清理 Windows 更新和临时文件缓存",
-    "MsgProfileDropped": "已加载配置文件：{0}"
+    "MsgProfileDropped": "已加载配置文件：{0}",
+    "Cat_SelfhostedTools": "自托管工具",
+    "Cat_Security": "安全防护"
   },
   "zh-TW": {
     "_meta": {
@@ -2781,7 +2811,9 @@
     "BtnRetryFailed": "重試失敗項目",
     "BtnOpenSecurity": "開啟 Windows 安全性",
     "OptPostCleanCache": "設定完成後清理 Windows Update 與暫存檔快取",
-    "MsgProfileDropped": "已載入設定檔：{0}"
+    "MsgProfileDropped": "已載入設定檔：{0}",
+    "Cat_SelfhostedTools": "自架工具",
+    "Cat_Security": "安全性"
   },
   "ar-SA": {
     "_meta": {
@@ -2955,7 +2987,9 @@
     "BtnRetryFailed": "إعادة محاولة الفاشلة",
     "BtnOpenSecurity": "فتح أمان Windows",
     "OptPostCleanCache": "تنظيف ذاكرة Windows Update والملفات المؤقتة بعد الإعداد",
-    "MsgProfileDropped": "تم تحميل الملف الشخصي: {0}"
+    "MsgProfileDropped": "تم تحميل الملف الشخصي: {0}",
+    "Cat_SelfhostedTools": "أدوات الاستضافة الذاتية",
+    "Cat_Security": "الأمان"
   },
   "hi-IN": {
     "_meta": {
@@ -3129,7 +3163,9 @@
     "BtnRetryFailed": "विफल फिर से आज़माएँ",
     "BtnOpenSecurity": "Windows सुरक्षा खोलें",
     "OptPostCleanCache": "सेटअप के बाद Windows Update और अस्थायी कैश साफ़ करें",
-    "MsgProfileDropped": "प्रोफ़ाइल लोड हुई: {0}"
+    "MsgProfileDropped": "प्रोफ़ाइल लोड हुई: {0}",
+    "Cat_SelfhostedTools": "सेल्फहोस्टेड टूल्स",
+    "Cat_Security": "सुरक्षा"
   },
   "id-ID": {
     "_meta": {
@@ -3303,7 +3339,9 @@
     "BtnRetryFailed": "Coba Lagi yang Gagal",
     "BtnOpenSecurity": "Buka Keamanan Windows",
     "OptPostCleanCache": "Bersihkan cache Windows Update & file sementara setelah pemasangan",
-    "MsgProfileDropped": "Profil dimuat: {0}"
+    "MsgProfileDropped": "Profil dimuat: {0}",
+    "Cat_SelfhostedTools": "Alat Selfhosted",
+    "Cat_Security": "Keamanan"
   },
   "vi-VN": {
     "_meta": {
@@ -3477,7 +3515,9 @@
     "BtnRetryFailed": "Thử lại mục lỗi",
     "BtnOpenSecurity": "Mở Bảo mật Windows",
     "OptPostCleanCache": "Dọn bộ nhớ đệm Windows Update & tệp tạm sau khi thiết lập",
-    "MsgProfileDropped": "Đã tải hồ sơ: {0}"
+    "MsgProfileDropped": "Đã tải hồ sơ: {0}",
+    "Cat_SelfhostedTools": "Công cụ Tự lưu trữ",
+    "Cat_Security": "Bảo mật"
   },
   "th-TH": {
     "_meta": {
@@ -3651,7 +3691,9 @@
     "BtnRetryFailed": "ลองรายการที่ล้มเหลวอีกครั้ง",
     "BtnOpenSecurity": "เปิดความปลอดภัยของ Windows",
     "OptPostCleanCache": "ล้างแคช Windows Update และไฟล์ชั่วคราวหลังติดตั้ง",
-    "MsgProfileDropped": "โหลดโปรไฟล์แล้ว: {0}"
+    "MsgProfileDropped": "โหลดโปรไฟล์แล้ว: {0}",
+    "Cat_SelfhostedTools": "เครื่องมือโฮสต์เอง",
+    "Cat_Security": "ความปลอดภัย"
   },
   "sv-SE": {
     "_meta": {
@@ -3825,7 +3867,9 @@
     "BtnRetryFailed": "Försök igen",
     "BtnOpenSecurity": "Öppna Windows-säkerhet",
     "OptPostCleanCache": "Rensa Windows Update- och temporär cache efter installation",
-    "MsgProfileDropped": "Profil inläst: {0}"
+    "MsgProfileDropped": "Profil inläst: {0}",
+    "Cat_SelfhostedTools": "Självhostade verktyg",
+    "Cat_Security": "Säkerhet"
   },
   "nb-NO": {
     "_meta": {
@@ -3999,7 +4043,9 @@
     "BtnRetryFailed": "Prøv feilede på nytt",
     "BtnOpenSecurity": "Åpne Windows-sikkerhet",
     "OptPostCleanCache": "Tøm Windows Update- og midlertidig hurtigbuffer etter oppsett",
-    "MsgProfileDropped": "Profil lastet: {0}"
+    "MsgProfileDropped": "Profil lastet: {0}",
+    "Cat_SelfhostedTools": "Selvhostede verktøy",
+    "Cat_Security": "Sikkerhet"
   },
   "da-DK": {
     "_meta": {
@@ -4173,7 +4219,9 @@
     "BtnRetryFailed": "Prøv mislykkede igen",
     "BtnOpenSecurity": "Åbn Windows Sikkerhed",
     "OptPostCleanCache": "Ryd Windows Update- og midlertidig cache efter opsætning",
-    "MsgProfileDropped": "Profil indlæst: {0}"
+    "MsgProfileDropped": "Profil indlæst: {0}",
+    "Cat_SelfhostedTools": "Selvhostede værktøjer",
+    "Cat_Security": "Sikkerhed"
   },
   "fi-FI": {
     "_meta": {
@@ -4347,7 +4395,9 @@
     "BtnRetryFailed": "Yritä uudelleen",
     "BtnOpenSecurity": "Avaa Windowsin suojaus",
     "OptPostCleanCache": "Tyhjennä Windows Update- ja väliaikaistiedostojen välimuisti",
-    "MsgProfileDropped": "Profiili ladattu: {0}"
+    "MsgProfileDropped": "Profiili ladattu: {0}",
+    "Cat_SelfhostedTools": "Itseisännöidyt työkalut",
+    "Cat_Security": "Tietoturva"
   },
   "cs-CZ": {
     "_meta": {
@@ -4521,7 +4571,9 @@
     "BtnRetryFailed": "Opakovat neúspěšné",
     "BtnOpenSecurity": "Otevřít Zabezpečení Windows",
     "OptPostCleanCache": "Vyčistit mezipaměť Windows Update a dočasné soubory po nastavení",
-    "MsgProfileDropped": "Profil načten: {0}"
+    "MsgProfileDropped": "Profil načten: {0}",
+    "Cat_SelfhostedTools": "Selfhosted nástroje",
+    "Cat_Security": "Zabezpečení"
   },
   "sk-SK": {
     "_meta": {
@@ -4695,7 +4747,9 @@
     "BtnRetryFailed": "Opakovať neúspešné",
     "BtnOpenSecurity": "Otvoriť Zabezpečenie Windows",
     "OptPostCleanCache": "Vyčistiť vyrovnávaciu pamäť Windows Update a dočasné súbory",
-    "MsgProfileDropped": "Profil načítaný: {0}"
+    "MsgProfileDropped": "Profil načítaný: {0}",
+    "Cat_SelfhostedTools": "Selfhosted nástroje",
+    "Cat_Security": "Zabezpečenie"
   },
   "hu-HU": {
     "_meta": {
@@ -4869,7 +4923,9 @@
     "BtnRetryFailed": "Sikertelenek újrapróbálása",
     "BtnOpenSecurity": "Windows Biztonság megnyitása",
     "OptPostCleanCache": "Windows Update és ideiglenes gyorsítótár tisztítása beállítás után",
-    "MsgProfileDropped": "Profil betöltve: {0}"
+    "MsgProfileDropped": "Profil betöltve: {0}",
+    "Cat_SelfhostedTools": "Önhoszting eszközök",
+    "Cat_Security": "Biztonság"
   },
   "ro-RO": {
     "_meta": {
@@ -5043,7 +5099,9 @@
     "BtnRetryFailed": "Reîncearcă eșuatele",
     "BtnOpenSecurity": "Deschide Securitate Windows",
     "OptPostCleanCache": "Curăță memoria cache Windows Update și fișierele temporare după configurare",
-    "MsgProfileDropped": "Profil încărcat: {0}"
+    "MsgProfileDropped": "Profil încărcat: {0}",
+    "Cat_SelfhostedTools": "Instrumente Selfhosted",
+    "Cat_Security": "Securitate"
   },
   "bg-BG": {
     "_meta": {
@@ -5217,7 +5275,9 @@
     "BtnRetryFailed": "Повтори неуспешните",
     "BtnOpenSecurity": "Отвори Защита в Windows",
     "OptPostCleanCache": "Почисти кеша на Windows Update и временните файлове след настройката",
-    "MsgProfileDropped": "Зареден профил: {0}"
+    "MsgProfileDropped": "Зареден профил: {0}",
+    "Cat_SelfhostedTools": "Selfhosted инструменти",
+    "Cat_Security": "Сигурност"
   },
   "el-GR": {
     "_meta": {
@@ -5391,7 +5451,9 @@
     "BtnRetryFailed": "Επανάληψη αποτυχημένων",
     "BtnOpenSecurity": "Άνοιγμα Ασφάλειας Windows",
     "OptPostCleanCache": "Καθαρισμός προσωρινής μνήμης Windows Update μετά τη ρύθμιση",
-    "MsgProfileDropped": "Φορτώθηκε το προφίλ: {0}"
+    "MsgProfileDropped": "Φορτώθηκε το προφίλ: {0}",
+    "Cat_SelfhostedTools": "Εργαλεία Selfhosted",
+    "Cat_Security": "Ασφάλεια"
   },
   "he-IL": {
     "_meta": {
@@ -5565,7 +5627,9 @@
     "BtnRetryFailed": "נסה שוב שנכשלו",
     "BtnOpenSecurity": "פתח את אבטחת Windows",
     "OptPostCleanCache": "נקה מטמון Windows Update וקבצים זמניים לאחר ההתקנה",
-    "MsgProfileDropped": "הפרופיל נטען: {0}"
+    "MsgProfileDropped": "הפרופיל נטען: {0}",
+    "Cat_SelfhostedTools": "כלי אירוח עצמי",
+    "Cat_Security": "אבטחה"
   },
   "fa-IR": {
     "_meta": {
@@ -5739,7 +5803,9 @@
     "BtnRetryFailed": "تلاش مجدد موارد ناموفق",
     "BtnOpenSecurity": "باز کردن امنیت ویندوز",
     "OptPostCleanCache": "پاک‌سازی حافظه نهان Windows Update و فایل‌های موقت پس از نصب",
-    "MsgProfileDropped": "نمایه بارگذاری شد: {0}"
+    "MsgProfileDropped": "نمایه بارگذاری شد: {0}",
+    "Cat_SelfhostedTools": "ابزارهای میزبانی شخصی",
+    "Cat_Security": "امنیت"
   },
   "ms-MY": {
     "_meta": {
@@ -5913,7 +5979,9 @@
     "BtnRetryFailed": "Cuba Semula yang Gagal",
     "BtnOpenSecurity": "Buka Keselamatan Windows",
     "OptPostCleanCache": "Bersihkan cache Windows Update & fail sementara selepas persediaan",
-    "MsgProfileDropped": "Profil dimuatkan: {0}"
+    "MsgProfileDropped": "Profil dimuatkan: {0}",
+    "Cat_SelfhostedTools": "Alat Hos Sendiri",
+    "Cat_Security": "Keselamatan"
   },
   "tl-PH": {
     "_meta": {
@@ -6087,7 +6155,9 @@
     "BtnRetryFailed": "Subukan Muli ang Nabigo",
     "BtnOpenSecurity": "Buksan ang Windows Security",
     "OptPostCleanCache": "Linisin ang cache ng Windows Update at pansamantalang file pagkatapos",
-    "MsgProfileDropped": "Na-load ang profile: {0}"
+    "MsgProfileDropped": "Na-load ang profile: {0}",
+    "Cat_SelfhostedTools": "Mga Tool na Selfhosted",
+    "Cat_Security": "Seguridad"
   },
   "bn-BD": {
     "_meta": {
@@ -6261,7 +6331,9 @@
     "BtnRetryFailed": "ব্যর্থগুলো আবার চেষ্টা করুন",
     "BtnOpenSecurity": "Windows Security খুলুন",
     "OptPostCleanCache": "সেটআপের পর Windows Update ও অস্থায়ী ক্যাশ পরিষ্কার করুন",
-    "MsgProfileDropped": "প্রোফাইল লোড হয়েছে: {0}"
+    "MsgProfileDropped": "প্রোফাইল লোড হয়েছে: {0}",
+    "Cat_SelfhostedTools": "সেলফ-হোস্টেড টুলস",
+    "Cat_Security": "নিরাপত্তা"
   },
   "ur-PK": {
     "_meta": {
@@ -6435,7 +6507,9 @@
     "BtnRetryFailed": "ناکام دوبارہ آزمائیں",
     "BtnOpenSecurity": "ونڈوز سیکیورٹی کھولیں",
     "OptPostCleanCache": "سیٹ اپ کے بعد Windows Update اور عارضی کیش صاف کریں",
-    "MsgProfileDropped": "پروفائل لوڈ ہو گیا: {0}"
+    "MsgProfileDropped": "پروفائل لوڈ ہو گیا: {0}",
+    "Cat_SelfhostedTools": "سیلف ہوسٹڈ ٹولز",
+    "Cat_Security": "سیکیورٹی"
   },
   "az-Latn-AZ": {
     "_meta": {
@@ -6609,7 +6683,9 @@
     "BtnRetryFailed": "Uğursuzları Yenidən Sına",
     "BtnOpenSecurity": "Windows Təhlükəsizliyini Aç",
     "OptPostCleanCache": "Quraşdırmadan sonra Windows Update və müvəqqəti keşini təmizlə",
-    "MsgProfileDropped": "Profil yükləndi: {0}"
+    "MsgProfileDropped": "Profil yükləndi: {0}",
+    "Cat_SelfhostedTools": "Özünə Xidmət Alətləri",
+    "Cat_Security": "Təhlükəsizlik"
   },
   "kk-KZ": {
     "_meta": {
@@ -6783,7 +6859,9 @@
     "BtnRetryFailed": "Сәтсіздерді қайталау",
     "BtnOpenSecurity": "Windows қауіпсіздігін ашу",
     "OptPostCleanCache": "Баптаудан кейін Windows Update және уақытша кэшті тазарту",
-    "MsgProfileDropped": "Профиль жүктелді: {0}"
+    "MsgProfileDropped": "Профиль жүктелді: {0}",
+    "Cat_SelfhostedTools": "Өзіндік хостинг құралдары",
+    "Cat_Security": "Қауіпсіздік"
   },
   "uz-Latn-UZ": {
     "_meta": {
@@ -6957,7 +7035,9 @@
     "BtnRetryFailed": "Muvaffaqiyatsizlarni qayta urinish",
     "BtnOpenSecurity": "Windows Xavfsizligini ochish",
     "OptPostCleanCache": "O'rnatishdan so'ng Windows Update va vaqtinchalik keshni tozalash",
-    "MsgProfileDropped": "Profil yuklandi: {0}"
+    "MsgProfileDropped": "Profil yuklandi: {0}",
+    "Cat_SelfhostedTools": "Selfhosted Vositalar",
+    "Cat_Security": "Xavfsizlik"
   },
   "sr-Latn-RS": {
     "_meta": {
@@ -7131,7 +7211,9 @@
     "BtnRetryFailed": "Ponovi neuspele",
     "BtnOpenSecurity": "Otvori Windows bezbednost",
     "OptPostCleanCache": "Očisti keš Windows Update-a i privremene datoteke nakon podešavanja",
-    "MsgProfileDropped": "Učitan profil: {0}"
+    "MsgProfileDropped": "Učitan profil: {0}",
+    "Cat_SelfhostedTools": "Selfhosted alati",
+    "Cat_Security": "Bezbednost"
   },
   "hr-HR": {
     "_meta": {
@@ -7305,7 +7387,9 @@
     "BtnRetryFailed": "Ponovno pokušaj neuspjele",
     "BtnOpenSecurity": "Otvori Windows sigurnost",
     "OptPostCleanCache": "Očisti predmemoriju Windows Updatea i privremene datoteke nakon postavljanja",
-    "MsgProfileDropped": "Učitan profil: {0}"
+    "MsgProfileDropped": "Učitan profil: {0}",
+    "Cat_SelfhostedTools": "Selfhosted alati",
+    "Cat_Security": "Sigurnost"
   },
   "sl-SI": {
     "_meta": {
@@ -7479,7 +7563,9 @@
     "BtnRetryFailed": "Ponovi neuspele",
     "BtnOpenSecurity": "Odpri Varnost Windows",
     "OptPostCleanCache": "Počisti predpomnilnik Windows Update in začasne datoteke po namestitvi",
-    "MsgProfileDropped": "Naložen profil: {0}"
+    "MsgProfileDropped": "Naložen profil: {0}",
+    "Cat_SelfhostedTools": "Selfhosted orodja",
+    "Cat_Security": "Varnost"
   },
   "lt-LT": {
     "_meta": {
@@ -7653,7 +7739,9 @@
     "BtnRetryFailed": "Bandyti dar kartą",
     "BtnOpenSecurity": "Atidaryti „Windows“ saugą",
     "OptPostCleanCache": "Po sąrankos išvalyti „Windows Update“ ir laikinuosius failus",
-    "MsgProfileDropped": "Įkeltas profilis: {0}"
+    "MsgProfileDropped": "Įkeltas profilis: {0}",
+    "Cat_SelfhostedTools": "Selfhosted įrankiai",
+    "Cat_Security": "Saugumas"
   },
   "lv-LV": {
     "_meta": {
@@ -7827,7 +7915,9 @@
     "BtnRetryFailed": "Atkārtot neizdevušos",
     "BtnOpenSecurity": "Atvērt Windows drošību",
     "OptPostCleanCache": "Pēc iestatīšanas notīrīt Windows Update un pagaidu kešatmiņu",
-    "MsgProfileDropped": "Ielādēts profils: {0}"
+    "MsgProfileDropped": "Ielādēts profils: {0}",
+    "Cat_SelfhostedTools": "Pašmitinātie rīki",
+    "Cat_Security": "Drošība"
   },
   "et-EE": {
     "_meta": {
@@ -8001,7 +8091,9 @@
     "BtnRetryFailed": "Proovi uuesti",
     "BtnOpenSecurity": "Ava Windowsi turvalisus",
     "OptPostCleanCache": "Puhasta pärast seadistust Windows Update'i ja ajutine vahemälu",
-    "MsgProfileDropped": "Profiil laaditud: {0}"
+    "MsgProfileDropped": "Profiil laaditud: {0}",
+    "Cat_SelfhostedTools": "Isemajutatud tööriistad",
+    "Cat_Security": "Turvalisus"
   },
   "ca-ES": {
     "_meta": {
@@ -8175,7 +8267,9 @@
     "BtnRetryFailed": "Torna a intentar",
     "BtnOpenSecurity": "Obre Seguretat de Windows",
     "OptPostCleanCache": "Neteja la memòria cau de Windows Update i fitxers temporals en acabar",
-    "MsgProfileDropped": "Perfil carregat: {0}"
+    "MsgProfileDropped": "Perfil carregat: {0}",
+    "Cat_SelfhostedTools": "Eines Selfhosted",
+    "Cat_Security": "Seguretat"
   },
   "eu-ES": {
     "_meta": {
@@ -8349,7 +8443,9 @@
     "BtnRetryFailed": "Saiatu berriro",
     "BtnOpenSecurity": "Ireki Windows-en segurtasuna",
     "OptPostCleanCache": "Garbitu Windows Update-ren eta aldi baterako fitxategien cachea",
-    "MsgProfileDropped": "Profila kargatu da: {0}"
+    "MsgProfileDropped": "Profila kargatu da: {0}",
+    "Cat_SelfhostedTools": "Selfhosted tresnak",
+    "Cat_Security": "Segurtasuna"
   },
   "gl-ES": {
     "_meta": {
@@ -8523,7 +8619,9 @@
     "BtnRetryFailed": "Reintentar fallidos",
     "BtnOpenSecurity": "Abrir Seguridade de Windows",
     "OptPostCleanCache": "Limpar a caché de Windows Update e ficheiros temporais ao rematar",
-    "MsgProfileDropped": "Perfil cargado: {0}"
+    "MsgProfileDropped": "Perfil cargado: {0}",
+    "Cat_SelfhostedTools": "Ferramentas Selfhosted",
+    "Cat_Security": "Seguridade"
   },
   "af-ZA": {
     "_meta": {
@@ -8697,6 +8795,8 @@
     "BtnRetryFailed": "Probeer misluktes weer",
     "BtnOpenSecurity": "Maak Windows-sekuriteit oop",
     "OptPostCleanCache": "Maak Windows Update- en tydelike kas ná opstelling skoon",
-    "MsgProfileDropped": "Profiel gelaai: {0}"
+    "MsgProfileDropped": "Profiel gelaai: {0}",
+    "Cat_SelfhostedTools": "Selfhosted-nutsgoed",
+    "Cat_Security": "Sekuriteit"
   }
 }

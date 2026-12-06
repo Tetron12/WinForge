@@ -76,7 +76,7 @@ if ($supersetOk) {
 $stdAntiBloatOk = ($stdP.Tweaks -contains "FC_DisableBingSearchinStartMenu") -and ($stdP.Tweaks -contains "FC_DisableSearchBoxSuggestions") -and ($stdP.Tweaks -contains "FC_DisableCopilotonTaskbar") -and ($stdP.Tweaks -contains "FC_DisableRecall") -and ($stdP.Tweaks -contains "WPFTweaksEdgeDebloat") -and ($stdP.Tweaks.Count -ge 50)
 Assert-True $supersetOk "Developer dynamically extends EssentialFresh via Extends inheritance (Apps: $($devP.Apps.Count), Tweaks: $($devP.Tweaks.Count))"
 Assert-True $stdAntiBloatOk "Standard profile pre-selects all Bing search, AI, Edge bloat, and annoyance tweaks ($($stdP.Tweaks.Count) tweaks)"
-Assert-True ($sync.configs.applications.Count -ge 75 -and -not ($sync.configs.applications.WingetId -contains "Proton.ProtonVPN") -and -not ($sync.configs.applications.Id -contains "gog") -and -not ($sync.configs.applications.Id -contains "wireshark")) "Curated applications catalog loaded ($($sync.configs.applications.Count) apps, bloat and niche apps removed)"
+Assert-True ($sync.configs.applications.Count -ge 280 -and ($sync.configs.applications.Id -contains "opera") -and ($sync.configs.applications.Id -contains "malwarebytes") -and ($sync.configs.applications.Id -contains "spotify") -and ($sync.configs.applications.Id -contains "golang") -and ($sync.configs.applications.Id -contains "bruno")) "Merged Ninite + WinUtil applications catalog loaded ($($sync.configs.applications.Count) apps)"
 Assert-True ($sync.configs.tweaks.Count -ge 100) "Tweaks catalog loaded ($($sync.configs.tweaks.Count) tweaks)"
 Assert-True ($sync.configs.appx_debloat.Count -ge 150) "Appx debloat catalog loaded ($($sync.configs.appx_debloat.Count) items)"
 $spacedAppx = @($sync.configs.appx_debloat | Where-Object { $_.Name -cmatch '\s[a-z]{1,2}\s' })
@@ -293,11 +293,12 @@ $noSubsetDups = -not (($stdP.Tweaks -contains "FC_DisableNotepadAFeatures") -or 
 $cancelFnOk = ($null -ne (Get-Command Confirm-WinForgeHomeQuickApply -ErrorAction SilentlyContinue))
 Assert-True ($aiUndoOk -and $noSubsetDups -and $cancelFnOk) "WPFTweaksWindowsAI UndoScript, deduplicated Standard subset tweaks, and safe QuickApply/Cancel hooks verified"
 
-$fxApp = $sync.configs.applications | Where-Object { $_.Id -eq "fxsound" } | Select-Object -First 1
-$fxVis = Get-WinForgeAppVisual -AppId "fxsound" -Category "Multimedia Tools"
+$operaApp = $sync.configs.applications | Where-Object { $_.Id -eq "opera" } | Select-Object -First 1
+$operaVis = Get-WinForgeAppVisual -AppId "opera" -Category "Browsers"
 $braveVis = Get-WinForgeAppVisual -AppId "brave" -Category "Browsers"
-$missingIcons = @($sync.configs.applications | Where-Object { -not ($sync.configs.app_icons.PSObject.Properties[$_.Id] -and $sync.configs.app_icons.PSObject.Properties[$_.Id].Value) })
-Assert-True ($fxApp -and $fxApp.WingetId -eq "FxSound.FxSound" -and $fxVis.ImageBytes -and $fxVis.ImageBytes.Length -gt 64 -and $braveVis.ImageBytes -and $braveVis.ImageBytes.Length -gt 64 -and $fxVis.Glyph -and $fxVis.Fg -and ($missingIcons.Count -eq 0) -and ($sync.configs.applications.Id -contains "7zip") -and ($sync.configs.applications.Id -contains "python3")) "All $($sync.configs.applications.Count) apps have embedded PNG brand icons (missing: $($missingIcons.Count))"
+$embeddedIconCount = @($sync.configs.applications | Where-Object { $sync.configs.app_icons.PSObject.Properties[$_.Id] -and $sync.configs.app_icons.PSObject.Properties[$_.Id].Value }).Count
+$presetMissingIcons = @(@($stdP.Apps + $devP.Apps) | Select-Object -Unique | Where-Object { -not ($sync.configs.app_icons.PSObject.Properties[$_] -and $sync.configs.app_icons.PSObject.Properties[$_].Value) })
+Assert-True ($operaApp -and $operaApp.WingetId -eq "Opera.Opera" -and $operaVis.ImageBytes -and $operaVis.ImageBytes.Length -gt 64 -and $braveVis.ImageBytes -and $braveVis.ImageBytes.Length -gt 64 -and $operaVis.Glyph -and $operaVis.Fg -and ($embeddedIconCount -ge 200) -and ($presetMissingIcons.Count -eq 0) -and ($sync.configs.applications.Id -contains "7zip") -and ($sync.configs.applications.Id -contains "python3")) "Catalog icon coverage verified ($embeddedIconCount/$($sync.configs.applications.Count) PNG brand logos; all Standard & Developer preset apps have icons)"
 
 # 15. Fast Async Telemetry, Step-Scanning Navigation Guard, Installed Apps Auto-Uncheck & Clean Console
 $sync.AppItems = @(

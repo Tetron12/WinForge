@@ -39,6 +39,8 @@ function Get-WinForgeAppVisual {
         "Microsoft Tools"  = @{ Code = 0xE90F; Pal = "cyan" }
         "Multimedia Tools" = @{ Code = 0xE714; Pal = "violet" }
         "Pro Tools"        = @{ Code = 0xE968; Pal = "amber" }
+        "Selfhosted Tools" = @{ Code = 0xE753; Pal = "cyan" }
+        "Security"         = @{ Code = 0xE72E; Pal = "amber" }
         "Utilities"        = @{ Code = 0xE71D; Pal = "slate" }
     }
 
