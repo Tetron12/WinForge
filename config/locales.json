@@ -154,7 +154,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Background scan for this step is still running. Please wait a moment."
+    "MsgStepScanningWait": "Background scan for this step is still running. Please wait a moment.",
+    "BtnSelectVisible": "Select Visible"
   },
   "tr-TR": {
     "_meta": {
@@ -311,7 +312,8 @@
     "MsgLogsCopied": "Kayıtlar panoya kopyalandı.",
     "ReviewCancelledNote": "İşlem kullanıcı isteğiyle yarıda durduruldu.",
     "ChkAppsSelectedOnly": "Yalnızca seçililer",
-    "MsgStepScanningWait": "Bu aşama için arka plan taraması hâlâ devam ediyor. Lütfen bekleyin."
+    "MsgStepScanningWait": "Bu aşama için arka plan taraması hâlâ devam ediyor. Lütfen bekleyin.",
+    "BtnSelectVisible": "Görünenleri Seç"
   },
   "de-DE": {
     "_meta": {
@@ -468,7 +470,8 @@
     "MsgLogsCopied": "Protokolle in die Zwischenablage kopiert.",
     "ReviewCancelledNote": "Vorgang durch Benutzerabbruch vorzeitig beendet.",
     "ChkAppsSelectedOnly": "Nur ausgewählte",
-    "MsgStepScanningWait": "Der Hintergrundscan für diesen Schritt läuft noch. Bitte warten Sie einen Moment."
+    "MsgStepScanningWait": "Der Hintergrundscan für diesen Schritt läuft noch. Bitte warten Sie einen Moment.",
+    "BtnSelectVisible": "Sichtbare wählen"
   },
   "fr-FR": {
     "_meta": {
@@ -625,7 +628,8 @@
     "MsgLogsCopied": "Journaux copiés dans le presse-papiers.",
     "ReviewCancelledNote": "Opération interrompue à la demande de l'utilisateur.",
     "ChkAppsSelectedOnly": "Sélectionnés uniquement",
-    "MsgStepScanningWait": "L’analyse en arrière-plan de cette étape est toujours en cours. Veuillez patienter."
+    "MsgStepScanningWait": "L’analyse en arrière-plan de cette étape est toujours en cours. Veuillez patienter.",
+    "BtnSelectVisible": "Tout cocher"
   },
   "es-ES": {
     "_meta": {
@@ -782,7 +786,8 @@
     "MsgLogsCopied": "Registros copiados al portapapeles.",
     "ReviewCancelledNote": "Operación detenida antes de finalizar por cancelación del usuario.",
     "ChkAppsSelectedOnly": "Solo seleccionados",
-    "MsgStepScanningWait": "El análisis en segundo plano de este paso sigue en curso. Espere un momento."
+    "MsgStepScanningWait": "El análisis en segundo plano de este paso sigue en curso. Espere un momento.",
+    "BtnSelectVisible": "Sel. visibles"
   },
   "it-IT": {
     "_meta": {
@@ -939,7 +944,8 @@
     "MsgLogsCopied": "Log copiati negli appunti.",
     "ReviewCancelledNote": "Operazione interrotta anticipatamente dall'utente.",
     "ChkAppsSelectedOnly": "Solo selezionati",
-    "MsgStepScanningWait": "La scansione in background per questo passaggio è ancora in corso. Attendi un momento."
+    "MsgStepScanningWait": "La scansione in background per questo passaggio è ancora in corso. Attendi un momento.",
+    "BtnSelectVisible": "Selez. visibili"
   },
   "pt-BR": {
     "_meta": {
@@ -1096,7 +1102,8 @@
     "MsgLogsCopied": "Logs copiados para a área de transferência.",
     "ReviewCancelledNote": "Operação interrompida pelo usuário.",
     "ChkAppsSelectedOnly": "Somente selecionados",
-    "MsgStepScanningWait": "A verificação em segundo plano desta etapa ainda está em andamento. Aguarde um momento."
+    "MsgStepScanningWait": "A verificação em segundo plano desta etapa ainda está em andamento. Aguarde um momento.",
+    "BtnSelectVisible": "Sel. visíveis"
   },
   "pt-PT": {
     "_meta": {
@@ -1253,7 +1260,8 @@
     "MsgLogsCopied": "Registos copiados para a área de transferência.",
     "ReviewCancelledNote": "Operação interrompida pelo utilizador.",
     "ChkAppsSelectedOnly": "Apenas selecionados",
-    "MsgStepScanningWait": "A verificação em segundo plano deste passo ainda está em curso. Aguarde um momento."
+    "MsgStepScanningWait": "A verificação em segundo plano deste passo ainda está em curso. Aguarde um momento.",
+    "BtnSelectVisible": "Sel. visíveis"
   },
   "ru-RU": {
     "_meta": {
@@ -1410,7 +1418,8 @@
     "MsgLogsCopied": "Журнал скопирован в буфер обмена.",
     "ReviewCancelledNote": "Операция остановлена пользователем.",
     "ChkAppsSelectedOnly": "Только выбранные",
-    "MsgStepScanningWait": "Фоновая проверка для этого шага ещё выполняется. Подождите немного."
+    "MsgStepScanningWait": "Фоновая проверка для этого шага ещё выполняется. Подождите немного.",
+    "BtnSelectVisible": "Выбрать видимые"
   },
   "uk-UA": {
     "_meta": {
@@ -1567,7 +1576,8 @@
     "MsgLogsCopied": "Журнал скопійовано до буфера обміну.",
     "ReviewCancelledNote": "Операцію зупинено користувачем.",
     "ChkAppsSelectedOnly": "Лише вибрані",
-    "MsgStepScanningWait": "Фонова перевірка для цього кроку ще триває. Будь ласка, зачекайте."
+    "MsgStepScanningWait": "Фонова перевірка для цього кроку ще триває. Будь ласка, зачекайте.",
+    "BtnSelectVisible": "Вибрати видимі"
   },
   "pl-PL": {
     "_meta": {
@@ -1724,7 +1734,8 @@
     "MsgLogsCopied": "Dzienniki skopiowane do schowka.",
     "ReviewCancelledNote": "Operacja przerwana przez użytkownika.",
     "ChkAppsSelectedOnly": "Tylko wybrane",
-    "MsgStepScanningWait": "Skanowanie w tle dla tego kroku nadal trwa. Proszę chwilę poczekać."
+    "MsgStepScanningWait": "Skanowanie w tle dla tego kroku nadal trwa. Proszę chwilę poczekać.",
+    "BtnSelectVisible": "Zaznacz widoczne"
   },
   "nl-NL": {
     "_meta": {
@@ -1881,7 +1892,8 @@
     "MsgLogsCopied": "Logboeken naar klembord gekopieerd.",
     "ReviewCancelledNote": "Bewerking voortijdig gestopt door gebruiker.",
     "ChkAppsSelectedOnly": "Alleen geselecteerde",
-    "MsgStepScanningWait": "De achtergrondscan voor deze stap loopt nog. Even geduld."
+    "MsgStepScanningWait": "De achtergrondscan voor deze stap loopt nog. Even geduld.",
+    "BtnSelectVisible": "Selecteer zichtbare"
   },
   "ja-JP": {
     "_meta": {
@@ -2038,7 +2050,8 @@
     "MsgLogsCopied": "ログをクリップボードにコピーしました。",
     "ReviewCancelledNote": "ユーザーのキャンセルにより処理が中断されました。",
     "ChkAppsSelectedOnly": "選択済みのみ",
-    "MsgStepScanningWait": "このステップのバックグラウンドスキャンを実行中です。しばらくお待ちください。"
+    "MsgStepScanningWait": "このステップのバックグラウンドスキャンを実行中です。しばらくお待ちください。",
+    "BtnSelectVisible": "表示項目を選択"
   },
   "ko-KR": {
     "_meta": {
@@ -2195,7 +2208,8 @@
     "MsgLogsCopied": "로그가 클립보드에 복사되었습니다.",
     "ReviewCancelledNote": "사용자 요청으로 작업이 중지되었습니다.",
     "ChkAppsSelectedOnly": "선택 항목만",
-    "MsgStepScanningWait": "이 단계의 백그라운드 검사가 아직 진행 중입니다. 잠시만 기다려 주세요."
+    "MsgStepScanningWait": "이 단계의 백그라운드 검사가 아직 진행 중입니다. 잠시만 기다려 주세요.",
+    "BtnSelectVisible": "표시 항목 선택"
   },
   "zh-CN": {
     "_meta": {
@@ -2352,7 +2366,8 @@
     "MsgLogsCopied": "日志已复制到剪贴板。",
     "ReviewCancelledNote": "操作已被用户提前取消。",
     "ChkAppsSelectedOnly": "仅显示已选",
-    "MsgStepScanningWait": "此步骤的后台扫描仍在进行中，请稍候。"
+    "MsgStepScanningWait": "此步骤的后台扫描仍在进行中，请稍候。",
+    "BtnSelectVisible": "全选可见项"
   },
   "zh-TW": {
     "_meta": {
@@ -2509,7 +2524,8 @@
     "MsgLogsCopied": "記錄已複製到剪貼簿。",
     "ReviewCancelledNote": "操作已被使用者提前取消。",
     "ChkAppsSelectedOnly": "僅顯示已選",
-    "MsgStepScanningWait": "此步驟的背景掃描仍在進行中，請稍候。"
+    "MsgStepScanningWait": "此步驟的背景掃描仍在進行中，請稍候。",
+    "BtnSelectVisible": "全選可見項目"
   },
   "ar-SA": {
     "_meta": {
@@ -2666,7 +2682,8 @@
     "MsgLogsCopied": "تم نسخ السجل إلى الحافظة.",
     "ReviewCancelledNote": "تم إيقاف العملية مبكرًا بناءً على طلب المستخدم.",
     "ChkAppsSelectedOnly": "المحددة فقط",
-    "MsgStepScanningWait": "لا يزال الفحص في الخلفية لهذه الخطوة قيد التشغيل. يُرجى الانتظار لحظة."
+    "MsgStepScanningWait": "لا يزال الفحص في الخلفية لهذه الخطوة قيد التشغيل. يُرجى الانتظار لحظة.",
+    "BtnSelectVisible": "تحديد الظاهر"
   },
   "hi-IN": {
     "_meta": {
@@ -2823,7 +2840,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "इस चरण के लिए बैकग्राउंड स्कैन अभी चल रहा है। कृपया प्रतीक्षा करें।"
+    "MsgStepScanningWait": "इस चरण के लिए बैकग्राउंड स्कैन अभी चल रहा है। कृपया प्रतीक्षा करें।",
+    "BtnSelectVisible": "दिखने वाले चुनें"
   },
   "id-ID": {
     "_meta": {
@@ -2980,7 +2998,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Pemindaian latar belakang untuk langkah ini masih berjalan. Harap tunggu sebentar."
+    "MsgStepScanningWait": "Pemindaian latar belakang untuk langkah ini masih berjalan. Harap tunggu sebentar.",
+    "BtnSelectVisible": "Pilih Terlihat"
   },
   "vi-VN": {
     "_meta": {
@@ -3137,7 +3156,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Quá trình quét nền cho bước này vẫn đang chạy. Vui lòng đợi một chút."
+    "MsgStepScanningWait": "Quá trình quét nền cho bước này vẫn đang chạy. Vui lòng đợi một chút.",
+    "BtnSelectVisible": "Chọn mục hiện"
   },
   "th-TH": {
     "_meta": {
@@ -3294,7 +3314,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "การสแกนพื้นหลังสำหรับขั้นตอนนี้ยังคงทำงานอยู่ กรุณารอสักครู่"
+    "MsgStepScanningWait": "การสแกนพื้นหลังสำหรับขั้นตอนนี้ยังคงทำงานอยู่ กรุณารอสักครู่",
+    "BtnSelectVisible": "เลือกที่แสดง"
   },
   "sv-SE": {
     "_meta": {
@@ -3451,7 +3472,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Bakgrundsskanningen för det här steget pågår fortfarande. Vänta ett ögonblick."
+    "MsgStepScanningWait": "Bakgrundsskanningen för det här steget pågår fortfarande. Vänta ett ögonblick.",
+    "BtnSelectVisible": "Välj synliga"
   },
   "nb-NO": {
     "_meta": {
@@ -3608,7 +3630,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Bakgrunnsskanningen for dette trinnet kjører fortsatt. Vent et øyeblikk."
+    "MsgStepScanningWait": "Bakgrunnsskanningen for dette trinnet kjører fortsatt. Vent et øyeblikk.",
+    "BtnSelectVisible": "Velg synlige"
   },
   "da-DK": {
     "_meta": {
@@ -3765,7 +3788,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Baggrundsscanningen for dette trin kører stadig. Vent et øjeblik."
+    "MsgStepScanningWait": "Baggrundsscanningen for dette trin kører stadig. Vent et øjeblik.",
+    "BtnSelectVisible": "Vælg synlige"
   },
   "fi-FI": {
     "_meta": {
@@ -3922,7 +3946,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Tämän vaiheen taustaskannaus on vielä käynnissä. Odota hetki."
+    "MsgStepScanningWait": "Tämän vaiheen taustaskannaus on vielä käynnissä. Odota hetki.",
+    "BtnSelectVisible": "Valitse näkyvät"
   },
   "cs-CZ": {
     "_meta": {
@@ -4079,7 +4104,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Kontrola na pozadí pro tento krok stále probíhá. Počkejte prosím chvíli."
+    "MsgStepScanningWait": "Kontrola na pozadí pro tento krok stále probíhá. Počkejte prosím chvíli.",
+    "BtnSelectVisible": "Vybrat viditelné"
   },
   "sk-SK": {
     "_meta": {
@@ -4236,7 +4262,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Kontrola na pozadí pre tento krok stále prebieha. Chvíľu počkajte."
+    "MsgStepScanningWait": "Kontrola na pozadí pre tento krok stále prebieha. Chvíľu počkajte.",
+    "BtnSelectVisible": "Vybrať viditeľné"
   },
   "hu-HU": {
     "_meta": {
@@ -4393,7 +4420,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Ennek a lépésnek a háttérvizsgálata még folyamatban van. Kérjük, várjon."
+    "MsgStepScanningWait": "Ennek a lépésnek a háttérvizsgálata még folyamatban van. Kérjük, várjon.",
+    "BtnSelectVisible": "Láthatók kijelölése"
   },
   "ro-RO": {
     "_meta": {
@@ -4550,7 +4578,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Scanarea în fundal pentru acest pas este încă în desfășurare. Vă rugăm să așteptați."
+    "MsgStepScanningWait": "Scanarea în fundal pentru acest pas este încă în desfășurare. Vă rugăm să așteptați.",
+    "BtnSelectVisible": "Select. vizibile"
   },
   "bg-BG": {
     "_meta": {
@@ -4707,7 +4736,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Фоновото сканиране за тази стъпка все още продължава. Моля, изчакайте."
+    "MsgStepScanningWait": "Фоновото сканиране за тази стъпка все още продължава. Моля, изчакайте.",
+    "BtnSelectVisible": "Избери видимите"
   },
   "el-GR": {
     "_meta": {
@@ -4864,7 +4894,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Η σάρωση στο παρασκήνιο για αυτό το βήμα εκτελείται ακόμη. Παρακαλώ περιμένετε."
+    "MsgStepScanningWait": "Η σάρωση στο παρασκήνιο για αυτό το βήμα εκτελείται ακόμη. Παρακαλώ περιμένετε.",
+    "BtnSelectVisible": "Επιλογή ορατών"
   },
   "he-IL": {
     "_meta": {
@@ -5021,7 +5052,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "הסריקה ברקע עבור שלב זה עדיין פועלת. אנא המתן רגע."
+    "MsgStepScanningWait": "הסריקה ברקע עבור שלב זה עדיין פועלת. אנא המתן רגע.",
+    "BtnSelectVisible": "בחר גלויים"
   },
   "fa-IR": {
     "_meta": {
@@ -5178,7 +5210,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "اسکن پس‌زمینه برای این مرحله هنوز در حال اجراست. لطفاً کمی صبر کنید."
+    "MsgStepScanningWait": "اسکن پس‌زمینه برای این مرحله هنوز در حال اجراست. لطفاً کمی صبر کنید.",
+    "BtnSelectVisible": "انتخاب نمایان‌ها"
   },
   "ms-MY": {
     "_meta": {
@@ -5335,7 +5368,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Imbasan latar belakang untuk langkah ini masih berjalan. Sila tunggu sebentar."
+    "MsgStepScanningWait": "Imbasan latar belakang untuk langkah ini masih berjalan. Sila tunggu sebentar.",
+    "BtnSelectVisible": "Pilih Kelihatan"
   },
   "tl-PH": {
     "_meta": {
@@ -5492,7 +5526,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Tumatakbo pa ang background scan para sa hakbang na ito. Maghintay sandali."
+    "MsgStepScanningWait": "Tumatakbo pa ang background scan para sa hakbang na ito. Maghintay sandali.",
+    "BtnSelectVisible": "Piliin ang Nakikita"
   },
   "bn-BD": {
     "_meta": {
@@ -5649,7 +5684,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "এই ধাপের ব্যাকগ্রাউন্ড স্ক্যান এখনও চলছে। অনুগ্রহ করে একটু অপেক্ষা করুন।"
+    "MsgStepScanningWait": "এই ধাপের ব্যাকগ্রাউন্ড স্ক্যান এখনও চলছে। অনুগ্রহ করে একটু অপেক্ষা করুন।",
+    "BtnSelectVisible": "দৃশ্যমান নির্বাচন"
   },
   "ur-PK": {
     "_meta": {
@@ -5806,7 +5842,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "اس مرحلے کے لیے بیک گراؤنڈ اسکین ابھی جاری ہے۔ براہ کرم تھوڑا انتظار کریں۔"
+    "MsgStepScanningWait": "اس مرحلے کے لیے بیک گراؤنڈ اسکین ابھی جاری ہے۔ براہ کرم تھوڑا انتظار کریں۔",
+    "BtnSelectVisible": "نظر آنے والے منتخب"
   },
   "az-Latn-AZ": {
     "_meta": {
@@ -5963,7 +6000,8 @@
     "MsgLogsCopied": "Jurnal buferə kopyalandı.",
     "ReviewCancelledNote": "Əməliyyat istifadəçi tərəfindən yarıda dayandırıldı.",
     "ChkAppsSelectedOnly": "Yalnız seçilənlər",
-    "MsgStepScanningWait": "Bu addım üçün arxa plan taraması hələ davam edir. Zəhmət olmasa gözləyin."
+    "MsgStepScanningWait": "Bu addım üçün arxa plan taraması hələ davam edir. Zəhmət olmasa gözləyin.",
+    "BtnSelectVisible": "Görünənləri seç"
   },
   "kk-KZ": {
     "_meta": {
@@ -6120,7 +6158,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Бұл қадамға арналған фондық тексеру әлі жалғасуда. Сәл күте тұрыңыз."
+    "MsgStepScanningWait": "Бұл қадамға арналған фондық тексеру әлі жалғасуда. Сәл күте тұрыңыз.",
+    "BtnSelectVisible": "Көрінетінін таңдау"
   },
   "uz-Latn-UZ": {
     "_meta": {
@@ -6277,7 +6316,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Ushbu bosqich uchun fon tekshiruvi hali davom etmoqda. Iltimos, kuting."
+    "MsgStepScanningWait": "Ushbu bosqich uchun fon tekshiruvi hali davom etmoqda. Iltimos, kuting.",
+    "BtnSelectVisible": "Ko‘ringanlarni tanlash"
   },
   "sr-Latn-RS": {
     "_meta": {
@@ -6434,7 +6474,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Pozadinsko skeniranje za ovaj korak još traje. Sačekajte trenutak."
+    "MsgStepScanningWait": "Pozadinsko skeniranje za ovaj korak još traje. Sačekajte trenutak.",
+    "BtnSelectVisible": "Izaberi vidljivo"
   },
   "hr-HR": {
     "_meta": {
@@ -6591,7 +6632,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Pozadinsko skeniranje za ovaj korak još traje. Pričekajte trenutak."
+    "MsgStepScanningWait": "Pozadinsko skeniranje za ovaj korak još traje. Pričekajte trenutak.",
+    "BtnSelectVisible": "Odaberi vidljivo"
   },
   "sl-SI": {
     "_meta": {
@@ -6748,7 +6790,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Preverjanje v ozadju za ta korak še poteka. Počakajte trenutek."
+    "MsgStepScanningWait": "Preverjanje v ozadju za ta korak še poteka. Počakajte trenutek.",
+    "BtnSelectVisible": "Izberi vidne"
   },
   "lt-LT": {
     "_meta": {
@@ -6905,7 +6948,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Šio veiksmo foninis nuskaitymas vis dar vyksta. Palaukite."
+    "MsgStepScanningWait": "Šio veiksmo foninis nuskaitymas vis dar vyksta. Palaukite.",
+    "BtnSelectVisible": "Žymėti matomus"
   },
   "lv-LV": {
     "_meta": {
@@ -7062,7 +7106,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Šī soļa fona skenēšana joprojām turpinās. Lūdzu, uzgaidiet."
+    "MsgStepScanningWait": "Šī soļa fona skenēšana joprojām turpinās. Lūdzu, uzgaidiet.",
+    "BtnSelectVisible": "Atlasīt redzamos"
   },
   "et-EE": {
     "_meta": {
@@ -7219,7 +7264,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Selle sammu taustakontroll veel kestab. Palun oodake."
+    "MsgStepScanningWait": "Selle sammu taustakontroll veel kestab. Palun oodake.",
+    "BtnSelectVisible": "Vali nähtavad"
   },
   "ca-ES": {
     "_meta": {
@@ -7376,7 +7422,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "L’anàlisi en segon pla d’aquest pas encara s’està executant. Espereu un moment."
+    "MsgStepScanningWait": "L’anàlisi en segon pla d’aquest pas encara s’està executant. Espereu un moment.",
+    "BtnSelectVisible": "Sel. visibles"
   },
   "eu-ES": {
     "_meta": {
@@ -7533,7 +7580,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Urrats honetarako atzeko planoko azterketa martxan dago oraindik. Itxaron une bat."
+    "MsgStepScanningWait": "Urrats honetarako atzeko planoko azterketa martxan dago oraindik. Itxaron une bat.",
+    "BtnSelectVisible": "Hautatu ikusgaiak"
   },
   "gl-ES": {
     "_meta": {
@@ -7690,7 +7738,8 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "A análise en segundo plano deste paso aínda está en curso. Agarde un momento."
+    "MsgStepScanningWait": "A análise en segundo plano deste paso aínda está en curso. Agarde un momento.",
+    "BtnSelectVisible": "Sel. visibles"
   },
   "af-ZA": {
     "_meta": {
@@ -7847,6 +7896,7 @@
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Agtergrondskandering vir hierdie stap loop nog. Wag asseblief ’n oomblik."
+    "MsgStepScanningWait": "Agtergrondskandering vir hierdie stap loop nog. Wag asseblief ’n oomblik.",
+    "BtnSelectVisible": "Kies sigbares"
   }
 }

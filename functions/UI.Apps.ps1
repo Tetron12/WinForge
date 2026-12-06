@@ -195,6 +195,18 @@ function Register-WinForgeAppsEvents {
         Update-WinForgeAppSelectionCount
     }
 
+    if ($sync.Controls["BtnAppsSelectVisible"]) {
+        $sync.Controls["BtnAppsSelectVisible"].Add_Click({
+            $sync.UserTouchedApps = $true
+            $visible = $sync.Controls["LstApps"].ItemsSource
+            if ($visible) {
+                foreach ($item in $visible) {
+                    if ($item.StatusKey -ne "StatusInstalled") { $item.IsSelected = $true }
+                }
+            }
+            Update-WinForgeAppsView
+        })
+    }
     $sync.Controls["BtnAppsClear"].Add_Click({
         $sync.UserTouchedApps = $true
         foreach ($item in $sync.AppItems) { $item.IsSelected = $false }

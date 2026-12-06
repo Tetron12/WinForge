@@ -137,7 +137,7 @@ try {
         $null = Set-WinForgeLocale -LocaleCode "en-US"
         $enLtr = ($win.FlowDirection -eq [System.Windows.FlowDirection]::LeftToRight)
         $liveLocOk = $locDisplayClean -and ($trStart -eq "Tek Tek Seçerek İlerle") -and $arRtl -and $enLtr
-        $newControlsOk = ($null -ne $sync.Controls["ChkBlockWuDrivers"]) -and ($null -ne $sync.Controls["BorderReviewResult"]) -and ($null -ne $sync.Controls["LstRuntimes"]) -and ($null -ne $sync.Controls["BtnElevateAdmin"]) -and ($null -ne $sync.Controls["BtnReviewSaveCfg"]) -and ($null -ne $sync.Controls["BtnReviewLoadCfg"]) -and ($null -ne $sync.Controls["ChkDebloatInstalledOnly"]) -and ($null -ne $sync.Controls["TxtDebloatSelectionCount"]) -and ($null -ne $sync.Controls["TxtTweakSelectionCount"]) -and ($null -ne $sync.Controls["BtnCopyLogs"]) -and ($null -ne $sync.Controls["BtnClearLogs"]) -and ($null -ne $sync.Controls["BadgeOneDriveState"]) -and ($null -ne $sync.Controls["ChkAppsHideInstalled"]) -and ($null -ne $sync.Controls["ChkAppsSelectedOnly"]) -and ($null -ne $sync.Controls["BorderReviewAdminWarn"]) -and ($null -ne $sync.Controls["BtnReviewElevate"]) -and ($null -ne $sync.Controls["BtnCancelSetup"])
+        $newControlsOk = ($null -ne $sync.Controls["ChkBlockWuDrivers"]) -and ($null -ne $sync.Controls["BorderReviewResult"]) -and ($null -ne $sync.Controls["LstRuntimes"]) -and ($null -ne $sync.Controls["BtnElevateAdmin"]) -and ($null -ne $sync.Controls["BtnReviewSaveCfg"]) -and ($null -ne $sync.Controls["BtnReviewLoadCfg"]) -and ($null -ne $sync.Controls["ChkDebloatInstalledOnly"]) -and ($null -ne $sync.Controls["TxtDebloatSelectionCount"]) -and ($null -ne $sync.Controls["TxtTweakSelectionCount"]) -and ($null -ne $sync.Controls["BtnCopyLogs"]) -and ($null -ne $sync.Controls["BtnClearLogs"]) -and ($null -ne $sync.Controls["BadgeOneDriveState"]) -and ($null -ne $sync.Controls["ChkAppsHideInstalled"]) -and ($null -ne $sync.Controls["ChkAppsSelectedOnly"]) -and ($null -ne $sync.Controls["BtnAppsSelectVisible"]) -and ($null -ne $sync.Controls["BorderReviewAdminWarn"]) -and ($null -ne $sync.Controls["BtnReviewElevate"]) -and ($null -ne $sync.Controls["BtnCancelSetup"])
         Set-WinForgeWindowChrome -Window $win
         $dpiFitOk = ($win.MinHeight -le 540) -and ($win.MinWidth -le 880) -and ($win.Width -le [System.Windows.SystemParameters]::WorkArea.Width) -and ($win.Height -le [System.Windows.SystemParameters]::WorkArea.Height)
         $newControlsOk = $newControlsOk -and $dpiFitOk
@@ -310,10 +310,16 @@ $sync.CurrentWizardStep = 0
 $sync.StatusText = [PSCustomObject]@{ Text = "" }
 Set-WinForgeWizardStep 1
 $waitMsg = Get-WinForgeText -Key "MsgStepScanningWait"
-$guardOk = (Test-WinForgeStepReady -StepIndex 0) -and (-not (Test-WinForgeStepReady -StepIndex 1)) -and (-not (Test-WinForgeStepReady -StepIndex 5)) -and ($sync.CurrentWizardStep -eq 0) -and ($sync.StatusText.Text -eq $waitMsg)
+$guardOk = (Test-WinForgeStepReady -StepIndex 0) -and (-not (Test-WinForgeStepReady -StepIndex 1)) -and (-not (Test-WinForgeStepReady -StepIndex 2)) -and (-not (Test-WinForgeStepReady -StepIndex 5)) -and ($sync.CurrentWizardStep -eq 0) -and ($sync.StatusText.Text -eq $waitMsg)
 $sync.StepScanning = $null
 $sync.StatusText = $null
-Assert-True ($hasSmartApps -and $hasAsyncTel -and $guardOk) "Async telemetry (-Async), SmartSelect apps scan (-SmartSelect), and StepScanning wizard guard work cleanly"
+Assert-True ($hasSmartApps -and $hasAsyncTel -and $guardOk) "Async telemetry (-Async), SmartSelect apps scan (-SmartSelect), and StepScanning wizard guard (including Step 2 runtime sync) work cleanly"
+
+$hasDotnet9Rt = ($sync.configs.gpu_drivers.CoreRuntimes.Id -contains "dotnet9")
+$hasWingetWrap = ($null -ne (Get-Command Invoke-WinForgeWingetCommand -ErrorAction SilentlyContinue))
+$coreSrc = Get-Content -LiteralPath (Join-Path $root "functions\Core.ps1") -Raw
+$hasPs7Restore = ($coreSrc -match 'Invoke-CimMethod' -and $coreSrc -match 'CreateRestorePoint')
+Assert-True ($hasDotnet9Rt -and $hasWingetWrap -and $hasPs7Restore) "CoreRuntimes includes .NET 9, Winget commands capture logs cleanly, and New-WinForgeRestorePoint supports PS 7+ CIM fallback"
 
 $mainSrc = Get-Content -LiteralPath (Join-Path $root "scripts\main.ps1") -Raw
 $cleanMain = ($mainSrc -notmatch 'WinForge Console active') -and ($mainSrc -notmatch 'Starting WinForge UI on dedicated STA runspace')

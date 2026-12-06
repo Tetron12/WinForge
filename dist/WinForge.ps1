@@ -204,6 +204,46 @@ function Test-WinForgeWingetSuccessCode {
     return ($ExitCode -eq 0 -or $ExitCode -eq -1978335189 -or $ExitCode -eq 3010)
 }
 
+function Invoke-WinForgeWingetCommand {
+    <# Runs winget.exe without buffer deadlocks and forwards meaningful output lines into WinForge logging. #>
+    param(
+        [Parameter(Mandatory = $true)][string[]]$ArgumentList,
+        [string]$Label = "Winget"
+    )
+
+    $tmpDir = Join-Path $env:TEMP "WinForge"
+    if (-not (Test-Path -LiteralPath $tmpDir)) { New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null }
+    $uid = [Guid]::NewGuid().ToString("N")
+    $outPath = Join-Path $tmpDir "winget_out_$uid.txt"
+    $errPath = Join-Path $tmpDir "winget_err_$uid.txt"
+
+    try {
+        $proc = Start-Process -FilePath "winget.exe" -ArgumentList $ArgumentList -Wait -PassThru -NoNewWindow -RedirectStandardOutput $outPath -RedirectStandardError $errPath
+        $code = [int]$proc.ExitCode
+        $captured = @()
+        foreach ($p in @($outPath, $errPath)) {
+            if (Test-Path -LiteralPath $p) {
+                $raw = [System.IO.File]::ReadAllText($p, [System.Text.Encoding]::UTF8)
+                foreach ($seg in ($raw -split "[\r\n]+")) {
+                    $clean = $seg.Trim()
+                    if ([string]::IsNullOrWhiteSpace($clean)) { continue }
+                    if ($clean -match '^[-\\|/]+$' -or $clean -match '^\s*\d+(\.\d+)?\s*(KB|MB|GB|B)\s*/\s*\d+' -or $clean -match '^\s*\d+%\s*$') { continue }
+                    $captured += $clean
+                }
+            }
+        }
+        if ($captured.Count -gt 0 -and (-not (Test-WinForgeWingetSuccessCode -ExitCode $code))) {
+            $tail = @($captured | Select-Object -Last 4)
+            foreach ($line in $tail) {
+                Write-WinForgeLog -Level "WARN" -Component "Winget" -Message "[$Label] $line"
+            }
+        }
+        return $code
+    } finally {
+        Remove-Item -LiteralPath $outPath, $errPath -Force -ErrorAction SilentlyContinue
+    }
+}
+
 function Invoke-WinForgeWingetInstallById {
     <# Installs a single normalized Winget ID (handling msstore: sources cleanly). Returns Winget exit code. #>
     param(
@@ -219,8 +259,7 @@ function Invoke-WinForgeWingetInstallById {
         "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"
     )
     Write-WinForgeLog -Component "Apps" -Message "Installing '$label' via Winget ($($target.PackageId))..."
-    $proc = Start-Process -FilePath "winget.exe" -ArgumentList $args -Wait -PassThru -NoNewWindow
-    return [int]$proc.ExitCode
+    return (Invoke-WinForgeWingetCommand -ArgumentList $args -Label $label)
 }
 
 function Install-WinForgeApps {
@@ -302,9 +341,9 @@ function Invoke-WinForgeUpgradeAll {
         return $false
     }
     Write-WinForgeLog -Component "Apps" -Message "Upgrading all eligible installed packages via Winget..."
-    $proc = Start-Process -FilePath "winget.exe" -ArgumentList @("upgrade", "--all", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity") -Wait -PassThru -NoNewWindow
-    Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Winget upgrade finished (ExitCode: $($proc.ExitCode))."
-    return ($proc.ExitCode -eq 0)
+    $upCode = Invoke-WinForgeWingetCommand -ArgumentList @("upgrade", "--all", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity") -Label "UpgradeAll"
+    Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Winget upgrade finished (ExitCode: $upCode)."
+    return ($upCode -eq 0)
 }
 
 # === Module: Core.ps1 ===
@@ -562,12 +601,33 @@ function New-WinForgeRestorePoint {
 
     try {
         Write-WinForgeLog -Component "RestorePoint" -Message "Enabling System Restore on system drive and creating checkpoint..."
-        Enable-ComputerRestore -Drive "$env:SystemDrive\" -ErrorAction SilentlyContinue
-        # Bypass 24-hour frequency cap if user explicitly requested a restore point
         if (Test-Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore") {
             Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore" -Name "SystemRestorePointCreationFrequency" -Value 0 -Type "DWord"
         }
-        Checkpoint-Computer -Description $Description -RestorePointType "MODIFY_SETTINGS" -ErrorAction Stop
+
+        if (Get-Command Checkpoint-Computer -ErrorAction SilentlyContinue) {
+            Enable-ComputerRestore -Drive "$env:SystemDrive\" -ErrorAction SilentlyContinue
+            Checkpoint-Computer -Description $Description -RestorePointType "MODIFY_SETTINGS" -ErrorAction Stop
+        } else {
+            # PowerShell 7+ lacks Checkpoint-Computer; invoke native WMI SystemRestore directly first
+            $cimOk = $false
+            try {
+                $cimRes = Invoke-CimMethod -Namespace "root\default" -ClassName "SystemRestore" -MethodName "CreateRestorePoint" -Arguments @{
+                    Description      = $Description
+                    RestorePointType = [uint32]12
+                    EventType        = [uint32]100
+                } -ErrorAction Stop
+                if ($cimRes -and [uint32]$cimRes.ReturnValue -eq 0) { $cimOk = $true }
+            } catch { }
+            if (-not $cimOk) {
+                $safeDesc = $Description -replace "'", "''"
+                $psArgs = @("-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", "Enable-ComputerRestore -Drive '$env:SystemDrive\' -ErrorAction SilentlyContinue; Checkpoint-Computer -Description '$safeDesc' -RestorePointType 'MODIFY_SETTINGS' -ErrorAction Stop")
+                $rpProc = Start-Process -FilePath "powershell.exe" -ArgumentList $psArgs -Wait -PassThru -NoNewWindow
+                if ($rpProc.ExitCode -ne 0) {
+                    throw "Windows PowerShell checkpoint exited with code $($rpProc.ExitCode)."
+                }
+            }
+        }
         Write-WinForgeLog -Level "OK" -Component "RestorePoint" -Message "Restore point created: $Description"
         return $true
     } catch {
@@ -1856,6 +1916,18 @@ function Register-WinForgeAppsEvents {
         Update-WinForgeAppSelectionCount
     }
 
+    if ($sync.Controls["BtnAppsSelectVisible"]) {
+        $sync.Controls["BtnAppsSelectVisible"].Add_Click({
+            $sync.UserTouchedApps = $true
+            $visible = $sync.Controls["LstApps"].ItemsSource
+            if ($visible) {
+                foreach ($item in $visible) {
+                    if ($item.StatusKey -ne "StatusInstalled") { $item.IsSelected = $true }
+                }
+            }
+            Update-WinForgeAppsView
+        })
+    }
     $sync.Controls["BtnAppsClear"].Add_Click({
         $sync.UserTouchedApps = $true
         foreach ($item in $sync.AppItems) { $item.IsSelected = $false }
@@ -2772,7 +2844,7 @@ function Refresh-WinForgeGpuCards {
 # WinForge UI Wizard & Orchestration - Step Navigation, Home Profiles, Localization Sync, Review & Apply
 
 function Test-WinForgeStepReady {
-    <# Returns whether a wizard step's background scan has finished (Home is always ready; Step 5 waits for Steps 1..4). #>
+    <# Returns whether a wizard step's background scan has finished (Home is always ready; Step 2 includes Apps/Runtime scan; Step 5 waits for Steps 1..4). #>
     param([int]$StepIndex)
 
     if (-not $sync.StepScanning -or $StepIndex -le 0) { return $true }
@@ -2781,6 +2853,9 @@ function Test-WinForgeStepReady {
             if ($sync.StepScanning[$k]) { return $false }
         }
         return $true
+    }
+    if ($StepIndex -eq 2) {
+        return (-not ([bool]$sync.StepScanning[2] -or [bool]$sync.StepScanning[1]))
     }
     return (-not [bool]$sync.StepScanning[$StepIndex])
 }
@@ -5531,9 +5606,16 @@ $sync.configs.gpu_drivers = @'
       "Name": ".NET 8.0 Desktop Runtime",
       "WingetId": "Microsoft.DotNet.DesktopRuntime.8",
       "RequiredFor": "Modern WPF/WinUI desktop utilities"
+    },
+    {
+      "Id": "dotnet9",
+      "Name": ".NET 9.0 Desktop Runtime",
+      "WingetId": "Microsoft.DotNet.DesktopRuntime.9",
+      "RequiredFor": "Latest .NET 9 WPF and Windows desktop applications"
     }
   ]
 }
+
 '@ | ConvertFrom-Json
 $sync.configs.locales = @'
 {
@@ -5692,7 +5774,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Background scan for this step is still running. Please wait a moment."
+    "MsgStepScanningWait": "Background scan for this step is still running. Please wait a moment.",
+    "BtnSelectVisible": "Select Visible"
   },
   "tr-TR": {
     "_meta": {
@@ -5849,7 +5932,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Kayıtlar panoya kopyalandı.",
     "ReviewCancelledNote": "İşlem kullanıcı isteğiyle yarıda durduruldu.",
     "ChkAppsSelectedOnly": "Yalnızca seçililer",
-    "MsgStepScanningWait": "Bu aşama için arka plan taraması hâlâ devam ediyor. Lütfen bekleyin."
+    "MsgStepScanningWait": "Bu aşama için arka plan taraması hâlâ devam ediyor. Lütfen bekleyin.",
+    "BtnSelectVisible": "Görünenleri Seç"
   },
   "de-DE": {
     "_meta": {
@@ -6006,7 +6090,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Protokolle in die Zwischenablage kopiert.",
     "ReviewCancelledNote": "Vorgang durch Benutzerabbruch vorzeitig beendet.",
     "ChkAppsSelectedOnly": "Nur ausgewählte",
-    "MsgStepScanningWait": "Der Hintergrundscan für diesen Schritt läuft noch. Bitte warten Sie einen Moment."
+    "MsgStepScanningWait": "Der Hintergrundscan für diesen Schritt läuft noch. Bitte warten Sie einen Moment.",
+    "BtnSelectVisible": "Sichtbare wählen"
   },
   "fr-FR": {
     "_meta": {
@@ -6163,7 +6248,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Journaux copiés dans le presse-papiers.",
     "ReviewCancelledNote": "Opération interrompue à la demande de l'utilisateur.",
     "ChkAppsSelectedOnly": "Sélectionnés uniquement",
-    "MsgStepScanningWait": "L’analyse en arrière-plan de cette étape est toujours en cours. Veuillez patienter."
+    "MsgStepScanningWait": "L’analyse en arrière-plan de cette étape est toujours en cours. Veuillez patienter.",
+    "BtnSelectVisible": "Tout cocher"
   },
   "es-ES": {
     "_meta": {
@@ -6320,7 +6406,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Registros copiados al portapapeles.",
     "ReviewCancelledNote": "Operación detenida antes de finalizar por cancelación del usuario.",
     "ChkAppsSelectedOnly": "Solo seleccionados",
-    "MsgStepScanningWait": "El análisis en segundo plano de este paso sigue en curso. Espere un momento."
+    "MsgStepScanningWait": "El análisis en segundo plano de este paso sigue en curso. Espere un momento.",
+    "BtnSelectVisible": "Sel. visibles"
   },
   "it-IT": {
     "_meta": {
@@ -6477,7 +6564,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Log copiati negli appunti.",
     "ReviewCancelledNote": "Operazione interrotta anticipatamente dall'utente.",
     "ChkAppsSelectedOnly": "Solo selezionati",
-    "MsgStepScanningWait": "La scansione in background per questo passaggio è ancora in corso. Attendi un momento."
+    "MsgStepScanningWait": "La scansione in background per questo passaggio è ancora in corso. Attendi un momento.",
+    "BtnSelectVisible": "Selez. visibili"
   },
   "pt-BR": {
     "_meta": {
@@ -6634,7 +6722,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copiados para a área de transferência.",
     "ReviewCancelledNote": "Operação interrompida pelo usuário.",
     "ChkAppsSelectedOnly": "Somente selecionados",
-    "MsgStepScanningWait": "A verificação em segundo plano desta etapa ainda está em andamento. Aguarde um momento."
+    "MsgStepScanningWait": "A verificação em segundo plano desta etapa ainda está em andamento. Aguarde um momento.",
+    "BtnSelectVisible": "Sel. visíveis"
   },
   "pt-PT": {
     "_meta": {
@@ -6791,7 +6880,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Registos copiados para a área de transferência.",
     "ReviewCancelledNote": "Operação interrompida pelo utilizador.",
     "ChkAppsSelectedOnly": "Apenas selecionados",
-    "MsgStepScanningWait": "A verificação em segundo plano deste passo ainda está em curso. Aguarde um momento."
+    "MsgStepScanningWait": "A verificação em segundo plano deste passo ainda está em curso. Aguarde um momento.",
+    "BtnSelectVisible": "Sel. visíveis"
   },
   "ru-RU": {
     "_meta": {
@@ -6948,7 +7038,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Журнал скопирован в буфер обмена.",
     "ReviewCancelledNote": "Операция остановлена пользователем.",
     "ChkAppsSelectedOnly": "Только выбранные",
-    "MsgStepScanningWait": "Фоновая проверка для этого шага ещё выполняется. Подождите немного."
+    "MsgStepScanningWait": "Фоновая проверка для этого шага ещё выполняется. Подождите немного.",
+    "BtnSelectVisible": "Выбрать видимые"
   },
   "uk-UA": {
     "_meta": {
@@ -7105,7 +7196,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Журнал скопійовано до буфера обміну.",
     "ReviewCancelledNote": "Операцію зупинено користувачем.",
     "ChkAppsSelectedOnly": "Лише вибрані",
-    "MsgStepScanningWait": "Фонова перевірка для цього кроку ще триває. Будь ласка, зачекайте."
+    "MsgStepScanningWait": "Фонова перевірка для цього кроку ще триває. Будь ласка, зачекайте.",
+    "BtnSelectVisible": "Вибрати видимі"
   },
   "pl-PL": {
     "_meta": {
@@ -7262,7 +7354,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Dzienniki skopiowane do schowka.",
     "ReviewCancelledNote": "Operacja przerwana przez użytkownika.",
     "ChkAppsSelectedOnly": "Tylko wybrane",
-    "MsgStepScanningWait": "Skanowanie w tle dla tego kroku nadal trwa. Proszę chwilę poczekać."
+    "MsgStepScanningWait": "Skanowanie w tle dla tego kroku nadal trwa. Proszę chwilę poczekać.",
+    "BtnSelectVisible": "Zaznacz widoczne"
   },
   "nl-NL": {
     "_meta": {
@@ -7419,7 +7512,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logboeken naar klembord gekopieerd.",
     "ReviewCancelledNote": "Bewerking voortijdig gestopt door gebruiker.",
     "ChkAppsSelectedOnly": "Alleen geselecteerde",
-    "MsgStepScanningWait": "De achtergrondscan voor deze stap loopt nog. Even geduld."
+    "MsgStepScanningWait": "De achtergrondscan voor deze stap loopt nog. Even geduld.",
+    "BtnSelectVisible": "Selecteer zichtbare"
   },
   "ja-JP": {
     "_meta": {
@@ -7576,7 +7670,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "ログをクリップボードにコピーしました。",
     "ReviewCancelledNote": "ユーザーのキャンセルにより処理が中断されました。",
     "ChkAppsSelectedOnly": "選択済みのみ",
-    "MsgStepScanningWait": "このステップのバックグラウンドスキャンを実行中です。しばらくお待ちください。"
+    "MsgStepScanningWait": "このステップのバックグラウンドスキャンを実行中です。しばらくお待ちください。",
+    "BtnSelectVisible": "表示項目を選択"
   },
   "ko-KR": {
     "_meta": {
@@ -7733,7 +7828,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "로그가 클립보드에 복사되었습니다.",
     "ReviewCancelledNote": "사용자 요청으로 작업이 중지되었습니다.",
     "ChkAppsSelectedOnly": "선택 항목만",
-    "MsgStepScanningWait": "이 단계의 백그라운드 검사가 아직 진행 중입니다. 잠시만 기다려 주세요."
+    "MsgStepScanningWait": "이 단계의 백그라운드 검사가 아직 진행 중입니다. 잠시만 기다려 주세요.",
+    "BtnSelectVisible": "표시 항목 선택"
   },
   "zh-CN": {
     "_meta": {
@@ -7890,7 +7986,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "日志已复制到剪贴板。",
     "ReviewCancelledNote": "操作已被用户提前取消。",
     "ChkAppsSelectedOnly": "仅显示已选",
-    "MsgStepScanningWait": "此步骤的后台扫描仍在进行中，请稍候。"
+    "MsgStepScanningWait": "此步骤的后台扫描仍在进行中，请稍候。",
+    "BtnSelectVisible": "全选可见项"
   },
   "zh-TW": {
     "_meta": {
@@ -8047,7 +8144,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "記錄已複製到剪貼簿。",
     "ReviewCancelledNote": "操作已被使用者提前取消。",
     "ChkAppsSelectedOnly": "僅顯示已選",
-    "MsgStepScanningWait": "此步驟的背景掃描仍在進行中，請稍候。"
+    "MsgStepScanningWait": "此步驟的背景掃描仍在進行中，請稍候。",
+    "BtnSelectVisible": "全選可見項目"
   },
   "ar-SA": {
     "_meta": {
@@ -8204,7 +8302,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "تم نسخ السجل إلى الحافظة.",
     "ReviewCancelledNote": "تم إيقاف العملية مبكرًا بناءً على طلب المستخدم.",
     "ChkAppsSelectedOnly": "المحددة فقط",
-    "MsgStepScanningWait": "لا يزال الفحص في الخلفية لهذه الخطوة قيد التشغيل. يُرجى الانتظار لحظة."
+    "MsgStepScanningWait": "لا يزال الفحص في الخلفية لهذه الخطوة قيد التشغيل. يُرجى الانتظار لحظة.",
+    "BtnSelectVisible": "تحديد الظاهر"
   },
   "hi-IN": {
     "_meta": {
@@ -8361,7 +8460,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "इस चरण के लिए बैकग्राउंड स्कैन अभी चल रहा है। कृपया प्रतीक्षा करें।"
+    "MsgStepScanningWait": "इस चरण के लिए बैकग्राउंड स्कैन अभी चल रहा है। कृपया प्रतीक्षा करें।",
+    "BtnSelectVisible": "दिखने वाले चुनें"
   },
   "id-ID": {
     "_meta": {
@@ -8518,7 +8618,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Pemindaian latar belakang untuk langkah ini masih berjalan. Harap tunggu sebentar."
+    "MsgStepScanningWait": "Pemindaian latar belakang untuk langkah ini masih berjalan. Harap tunggu sebentar.",
+    "BtnSelectVisible": "Pilih Terlihat"
   },
   "vi-VN": {
     "_meta": {
@@ -8675,7 +8776,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Quá trình quét nền cho bước này vẫn đang chạy. Vui lòng đợi một chút."
+    "MsgStepScanningWait": "Quá trình quét nền cho bước này vẫn đang chạy. Vui lòng đợi một chút.",
+    "BtnSelectVisible": "Chọn mục hiện"
   },
   "th-TH": {
     "_meta": {
@@ -8832,7 +8934,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "การสแกนพื้นหลังสำหรับขั้นตอนนี้ยังคงทำงานอยู่ กรุณารอสักครู่"
+    "MsgStepScanningWait": "การสแกนพื้นหลังสำหรับขั้นตอนนี้ยังคงทำงานอยู่ กรุณารอสักครู่",
+    "BtnSelectVisible": "เลือกที่แสดง"
   },
   "sv-SE": {
     "_meta": {
@@ -8989,7 +9092,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Bakgrundsskanningen för det här steget pågår fortfarande. Vänta ett ögonblick."
+    "MsgStepScanningWait": "Bakgrundsskanningen för det här steget pågår fortfarande. Vänta ett ögonblick.",
+    "BtnSelectVisible": "Välj synliga"
   },
   "nb-NO": {
     "_meta": {
@@ -9146,7 +9250,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Bakgrunnsskanningen for dette trinnet kjører fortsatt. Vent et øyeblikk."
+    "MsgStepScanningWait": "Bakgrunnsskanningen for dette trinnet kjører fortsatt. Vent et øyeblikk.",
+    "BtnSelectVisible": "Velg synlige"
   },
   "da-DK": {
     "_meta": {
@@ -9303,7 +9408,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Baggrundsscanningen for dette trin kører stadig. Vent et øjeblik."
+    "MsgStepScanningWait": "Baggrundsscanningen for dette trin kører stadig. Vent et øjeblik.",
+    "BtnSelectVisible": "Vælg synlige"
   },
   "fi-FI": {
     "_meta": {
@@ -9460,7 +9566,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Tämän vaiheen taustaskannaus on vielä käynnissä. Odota hetki."
+    "MsgStepScanningWait": "Tämän vaiheen taustaskannaus on vielä käynnissä. Odota hetki.",
+    "BtnSelectVisible": "Valitse näkyvät"
   },
   "cs-CZ": {
     "_meta": {
@@ -9617,7 +9724,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Kontrola na pozadí pro tento krok stále probíhá. Počkejte prosím chvíli."
+    "MsgStepScanningWait": "Kontrola na pozadí pro tento krok stále probíhá. Počkejte prosím chvíli.",
+    "BtnSelectVisible": "Vybrat viditelné"
   },
   "sk-SK": {
     "_meta": {
@@ -9774,7 +9882,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Kontrola na pozadí pre tento krok stále prebieha. Chvíľu počkajte."
+    "MsgStepScanningWait": "Kontrola na pozadí pre tento krok stále prebieha. Chvíľu počkajte.",
+    "BtnSelectVisible": "Vybrať viditeľné"
   },
   "hu-HU": {
     "_meta": {
@@ -9931,7 +10040,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Ennek a lépésnek a háttérvizsgálata még folyamatban van. Kérjük, várjon."
+    "MsgStepScanningWait": "Ennek a lépésnek a háttérvizsgálata még folyamatban van. Kérjük, várjon.",
+    "BtnSelectVisible": "Láthatók kijelölése"
   },
   "ro-RO": {
     "_meta": {
@@ -10088,7 +10198,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Scanarea în fundal pentru acest pas este încă în desfășurare. Vă rugăm să așteptați."
+    "MsgStepScanningWait": "Scanarea în fundal pentru acest pas este încă în desfășurare. Vă rugăm să așteptați.",
+    "BtnSelectVisible": "Select. vizibile"
   },
   "bg-BG": {
     "_meta": {
@@ -10245,7 +10356,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Фоновото сканиране за тази стъпка все още продължава. Моля, изчакайте."
+    "MsgStepScanningWait": "Фоновото сканиране за тази стъпка все още продължава. Моля, изчакайте.",
+    "BtnSelectVisible": "Избери видимите"
   },
   "el-GR": {
     "_meta": {
@@ -10402,7 +10514,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Η σάρωση στο παρασκήνιο για αυτό το βήμα εκτελείται ακόμη. Παρακαλώ περιμένετε."
+    "MsgStepScanningWait": "Η σάρωση στο παρασκήνιο για αυτό το βήμα εκτελείται ακόμη. Παρακαλώ περιμένετε.",
+    "BtnSelectVisible": "Επιλογή ορατών"
   },
   "he-IL": {
     "_meta": {
@@ -10559,7 +10672,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "הסריקה ברקע עבור שלב זה עדיין פועלת. אנא המתן רגע."
+    "MsgStepScanningWait": "הסריקה ברקע עבור שלב זה עדיין פועלת. אנא המתן רגע.",
+    "BtnSelectVisible": "בחר גלויים"
   },
   "fa-IR": {
     "_meta": {
@@ -10716,7 +10830,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "اسکن پس‌زمینه برای این مرحله هنوز در حال اجراست. لطفاً کمی صبر کنید."
+    "MsgStepScanningWait": "اسکن پس‌زمینه برای این مرحله هنوز در حال اجراست. لطفاً کمی صبر کنید.",
+    "BtnSelectVisible": "انتخاب نمایان‌ها"
   },
   "ms-MY": {
     "_meta": {
@@ -10873,7 +10988,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Imbasan latar belakang untuk langkah ini masih berjalan. Sila tunggu sebentar."
+    "MsgStepScanningWait": "Imbasan latar belakang untuk langkah ini masih berjalan. Sila tunggu sebentar.",
+    "BtnSelectVisible": "Pilih Kelihatan"
   },
   "tl-PH": {
     "_meta": {
@@ -11030,7 +11146,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Tumatakbo pa ang background scan para sa hakbang na ito. Maghintay sandali."
+    "MsgStepScanningWait": "Tumatakbo pa ang background scan para sa hakbang na ito. Maghintay sandali.",
+    "BtnSelectVisible": "Piliin ang Nakikita"
   },
   "bn-BD": {
     "_meta": {
@@ -11187,7 +11304,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "এই ধাপের ব্যাকগ্রাউন্ড স্ক্যান এখনও চলছে। অনুগ্রহ করে একটু অপেক্ষা করুন।"
+    "MsgStepScanningWait": "এই ধাপের ব্যাকগ্রাউন্ড স্ক্যান এখনও চলছে। অনুগ্রহ করে একটু অপেক্ষা করুন।",
+    "BtnSelectVisible": "দৃশ্যমান নির্বাচন"
   },
   "ur-PK": {
     "_meta": {
@@ -11344,7 +11462,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "اس مرحلے کے لیے بیک گراؤنڈ اسکین ابھی جاری ہے۔ براہ کرم تھوڑا انتظار کریں۔"
+    "MsgStepScanningWait": "اس مرحلے کے لیے بیک گراؤنڈ اسکین ابھی جاری ہے۔ براہ کرم تھوڑا انتظار کریں۔",
+    "BtnSelectVisible": "نظر آنے والے منتخب"
   },
   "az-Latn-AZ": {
     "_meta": {
@@ -11501,7 +11620,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Jurnal buferə kopyalandı.",
     "ReviewCancelledNote": "Əməliyyat istifadəçi tərəfindən yarıda dayandırıldı.",
     "ChkAppsSelectedOnly": "Yalnız seçilənlər",
-    "MsgStepScanningWait": "Bu addım üçün arxa plan taraması hələ davam edir. Zəhmət olmasa gözləyin."
+    "MsgStepScanningWait": "Bu addım üçün arxa plan taraması hələ davam edir. Zəhmət olmasa gözləyin.",
+    "BtnSelectVisible": "Görünənləri seç"
   },
   "kk-KZ": {
     "_meta": {
@@ -11658,7 +11778,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Бұл қадамға арналған фондық тексеру әлі жалғасуда. Сәл күте тұрыңыз."
+    "MsgStepScanningWait": "Бұл қадамға арналған фондық тексеру әлі жалғасуда. Сәл күте тұрыңыз.",
+    "BtnSelectVisible": "Көрінетінін таңдау"
   },
   "uz-Latn-UZ": {
     "_meta": {
@@ -11815,7 +11936,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Ushbu bosqich uchun fon tekshiruvi hali davom etmoqda. Iltimos, kuting."
+    "MsgStepScanningWait": "Ushbu bosqich uchun fon tekshiruvi hali davom etmoqda. Iltimos, kuting.",
+    "BtnSelectVisible": "Ko‘ringanlarni tanlash"
   },
   "sr-Latn-RS": {
     "_meta": {
@@ -11972,7 +12094,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Pozadinsko skeniranje za ovaj korak još traje. Sačekajte trenutak."
+    "MsgStepScanningWait": "Pozadinsko skeniranje za ovaj korak još traje. Sačekajte trenutak.",
+    "BtnSelectVisible": "Izaberi vidljivo"
   },
   "hr-HR": {
     "_meta": {
@@ -12129,7 +12252,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Pozadinsko skeniranje za ovaj korak još traje. Pričekajte trenutak."
+    "MsgStepScanningWait": "Pozadinsko skeniranje za ovaj korak još traje. Pričekajte trenutak.",
+    "BtnSelectVisible": "Odaberi vidljivo"
   },
   "sl-SI": {
     "_meta": {
@@ -12286,7 +12410,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Preverjanje v ozadju za ta korak še poteka. Počakajte trenutek."
+    "MsgStepScanningWait": "Preverjanje v ozadju za ta korak še poteka. Počakajte trenutek.",
+    "BtnSelectVisible": "Izberi vidne"
   },
   "lt-LT": {
     "_meta": {
@@ -12443,7 +12568,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Šio veiksmo foninis nuskaitymas vis dar vyksta. Palaukite."
+    "MsgStepScanningWait": "Šio veiksmo foninis nuskaitymas vis dar vyksta. Palaukite.",
+    "BtnSelectVisible": "Žymėti matomus"
   },
   "lv-LV": {
     "_meta": {
@@ -12600,7 +12726,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Šī soļa fona skenēšana joprojām turpinās. Lūdzu, uzgaidiet."
+    "MsgStepScanningWait": "Šī soļa fona skenēšana joprojām turpinās. Lūdzu, uzgaidiet.",
+    "BtnSelectVisible": "Atlasīt redzamos"
   },
   "et-EE": {
     "_meta": {
@@ -12757,7 +12884,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Selle sammu taustakontroll veel kestab. Palun oodake."
+    "MsgStepScanningWait": "Selle sammu taustakontroll veel kestab. Palun oodake.",
+    "BtnSelectVisible": "Vali nähtavad"
   },
   "ca-ES": {
     "_meta": {
@@ -12914,7 +13042,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "L’anàlisi en segon pla d’aquest pas encara s’està executant. Espereu un moment."
+    "MsgStepScanningWait": "L’anàlisi en segon pla d’aquest pas encara s’està executant. Espereu un moment.",
+    "BtnSelectVisible": "Sel. visibles"
   },
   "eu-ES": {
     "_meta": {
@@ -13071,7 +13200,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Urrats honetarako atzeko planoko azterketa martxan dago oraindik. Itxaron une bat."
+    "MsgStepScanningWait": "Urrats honetarako atzeko planoko azterketa martxan dago oraindik. Itxaron une bat.",
+    "BtnSelectVisible": "Hautatu ikusgaiak"
   },
   "gl-ES": {
     "_meta": {
@@ -13228,7 +13358,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "A análise en segundo plano deste paso aínda está en curso. Agarde un momento."
+    "MsgStepScanningWait": "A análise en segundo plano deste paso aínda está en curso. Agarde un momento.",
+    "BtnSelectVisible": "Sel. visibles"
   },
   "af-ZA": {
     "_meta": {
@@ -13385,7 +13516,8 @@ $sync.configs.locales = @'
     "MsgLogsCopied": "Logs copied to clipboard.",
     "ReviewCancelledNote": "Operation stopped early by user cancellation.",
     "ChkAppsSelectedOnly": "Selected only",
-    "MsgStepScanningWait": "Agtergrondskandering vir hierdie stap loop nog. Wag asseblief ’n oomblik."
+    "MsgStepScanningWait": "Agtergrondskandering vir hierdie stap loop nog. Wag asseblief ’n oomblik.",
+    "BtnSelectVisible": "Kies sigbares"
   }
 }
 
@@ -16708,19 +16840,20 @@ $sync.XamlText = @'
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                <Grid Width="210" Margin="0,0,8,0">
-                                    <TextBox x:Name="TxtAppSearch" Style="{StaticResource DarkTextBox}" Width="210"/>
+                                <Grid Width="185" Margin="0,0,8,0">
+                                    <TextBox x:Name="TxtAppSearch" Style="{StaticResource DarkTextBox}" Width="185"/>
                                     <TextBlock x:Name="HintAppSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
                                 </Grid>
-                                <ComboBox x:Name="CmbAppCategory" Style="{StaticResource DarkComboBox}" Width="165" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
-                                <CheckBox x:Name="ChkAppsHideInstalled" VerticalAlignment="Center" Margin="12,0,0,0">
+                                <ComboBox x:Name="CmbAppCategory" Style="{StaticResource DarkComboBox}" Width="148" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                                <CheckBox x:Name="ChkAppsHideInstalled" VerticalAlignment="Center" Margin="10,0,0,0">
                                     <TextBlock Tag="loc:ChkAppsHideInstalled" Text="Hide installed" Foreground="#D4D4D8" FontSize="12"/>
                                 </CheckBox>
-                                <CheckBox x:Name="ChkAppsSelectedOnly" VerticalAlignment="Center" Margin="12,0,0,0">
+                                <CheckBox x:Name="ChkAppsSelectedOnly" VerticalAlignment="Center" Margin="10,0,0,0">
                                     <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
                                 </CheckBox>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Width="32" Padding="0" Margin="0,0,6,0">
                                     <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>

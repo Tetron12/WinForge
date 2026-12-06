@@ -252,12 +252,33 @@ function New-WinForgeRestorePoint {
 
     try {
         Write-WinForgeLog -Component "RestorePoint" -Message "Enabling System Restore on system drive and creating checkpoint..."
-        Enable-ComputerRestore -Drive "$env:SystemDrive\" -ErrorAction SilentlyContinue
-        # Bypass 24-hour frequency cap if user explicitly requested a restore point
         if (Test-Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore") {
             Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore" -Name "SystemRestorePointCreationFrequency" -Value 0 -Type "DWord"
         }
-        Checkpoint-Computer -Description $Description -RestorePointType "MODIFY_SETTINGS" -ErrorAction Stop
+
+        if (Get-Command Checkpoint-Computer -ErrorAction SilentlyContinue) {
+            Enable-ComputerRestore -Drive "$env:SystemDrive\" -ErrorAction SilentlyContinue
+            Checkpoint-Computer -Description $Description -RestorePointType "MODIFY_SETTINGS" -ErrorAction Stop
+        } else {
+            # PowerShell 7+ lacks Checkpoint-Computer; invoke native WMI SystemRestore directly first
+            $cimOk = $false
+            try {
+                $cimRes = Invoke-CimMethod -Namespace "root\default" -ClassName "SystemRestore" -MethodName "CreateRestorePoint" -Arguments @{
+                    Description      = $Description
+                    RestorePointType = [uint32]12
+                    EventType        = [uint32]100
+                } -ErrorAction Stop
+                if ($cimRes -and [uint32]$cimRes.ReturnValue -eq 0) { $cimOk = $true }
+            } catch { }
+            if (-not $cimOk) {
+                $safeDesc = $Description -replace "'", "''"
+                $psArgs = @("-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", "Enable-ComputerRestore -Drive '$env:SystemDrive\' -ErrorAction SilentlyContinue; Checkpoint-Computer -Description '$safeDesc' -RestorePointType 'MODIFY_SETTINGS' -ErrorAction Stop")
+                $rpProc = Start-Process -FilePath "powershell.exe" -ArgumentList $psArgs -Wait -PassThru -NoNewWindow
+                if ($rpProc.ExitCode -ne 0) {
+                    throw "Windows PowerShell checkpoint exited with code $($rpProc.ExitCode)."
+                }
+            }
+        }
         Write-WinForgeLog -Level "OK" -Component "RestorePoint" -Message "Restore point created: $Description"
         return $true
     } catch {

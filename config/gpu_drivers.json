@@ -23,6 +23,12 @@
       "Name": ".NET 8.0 Desktop Runtime",
       "WingetId": "Microsoft.DotNet.DesktopRuntime.8",
       "RequiredFor": "Modern WPF/WinUI desktop utilities"
+    },
+    {
+      "Id": "dotnet9",
+      "Name": ".NET 9.0 Desktop Runtime",
+      "WingetId": "Microsoft.DotNet.DesktopRuntime.9",
+      "RequiredFor": "Latest .NET 9 WPF and Windows desktop applications"
     }
   ]
 }

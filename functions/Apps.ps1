@@ -39,6 +39,46 @@ function Test-WinForgeWingetSuccessCode {
     return ($ExitCode -eq 0 -or $ExitCode -eq -1978335189 -or $ExitCode -eq 3010)
 }
 
+function Invoke-WinForgeWingetCommand {
+    <# Runs winget.exe without buffer deadlocks and forwards meaningful output lines into WinForge logging. #>
+    param(
+        [Parameter(Mandatory = $true)][string[]]$ArgumentList,
+        [string]$Label = "Winget"
+    )
+
+    $tmpDir = Join-Path $env:TEMP "WinForge"
+    if (-not (Test-Path -LiteralPath $tmpDir)) { New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null }
+    $uid = [Guid]::NewGuid().ToString("N")
+    $outPath = Join-Path $tmpDir "winget_out_$uid.txt"
+    $errPath = Join-Path $tmpDir "winget_err_$uid.txt"
+
+    try {
+        $proc = Start-Process -FilePath "winget.exe" -ArgumentList $ArgumentList -Wait -PassThru -NoNewWindow -RedirectStandardOutput $outPath -RedirectStandardError $errPath
+        $code = [int]$proc.ExitCode
+        $captured = @()
+        foreach ($p in @($outPath, $errPath)) {
+            if (Test-Path -LiteralPath $p) {
+                $raw = [System.IO.File]::ReadAllText($p, [System.Text.Encoding]::UTF8)
+                foreach ($seg in ($raw -split "[\r\n]+")) {
+                    $clean = $seg.Trim()
+                    if ([string]::IsNullOrWhiteSpace($clean)) { continue }
+                    if ($clean -match '^[-\\|/]+$' -or $clean -match '^\s*\d+(\.\d+)?\s*(KB|MB|GB|B)\s*/\s*\d+' -or $clean -match '^\s*\d+%\s*$') { continue }
+                    $captured += $clean
+                }
+            }
+        }
+        if ($captured.Count -gt 0 -and (-not (Test-WinForgeWingetSuccessCode -ExitCode $code))) {
+            $tail = @($captured | Select-Object -Last 4)
+            foreach ($line in $tail) {
+                Write-WinForgeLog -Level "WARN" -Component "Winget" -Message "[$Label] $line"
+            }
+        }
+        return $code
+    } finally {
+        Remove-Item -LiteralPath $outPath, $errPath -Force -ErrorAction SilentlyContinue
+    }
+}
+
 function Invoke-WinForgeWingetInstallById {
     <# Installs a single normalized Winget ID (handling msstore: sources cleanly). Returns Winget exit code. #>
     param(
@@ -54,8 +94,7 @@ function Invoke-WinForgeWingetInstallById {
         "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"
     )
     Write-WinForgeLog -Component "Apps" -Message "Installing '$label' via Winget ($($target.PackageId))..."
-    $proc = Start-Process -FilePath "winget.exe" -ArgumentList $args -Wait -PassThru -NoNewWindow
-    return [int]$proc.ExitCode
+    return (Invoke-WinForgeWingetCommand -ArgumentList $args -Label $label)
 }
 
 function Install-WinForgeApps {
@@ -137,7 +176,7 @@ function Invoke-WinForgeUpgradeAll {
         return $false
     }
     Write-WinForgeLog -Component "Apps" -Message "Upgrading all eligible installed packages via Winget..."
-    $proc = Start-Process -FilePath "winget.exe" -ArgumentList @("upgrade", "--all", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity") -Wait -PassThru -NoNewWindow
-    Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Winget upgrade finished (ExitCode: $($proc.ExitCode))."
-    return ($proc.ExitCode -eq 0)
+    $upCode = Invoke-WinForgeWingetCommand -ArgumentList @("upgrade", "--all", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity") -Label "UpgradeAll"
+    Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Winget upgrade finished (ExitCode: $upCode)."
+    return ($upCode -eq 0)
 }

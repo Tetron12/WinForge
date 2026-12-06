@@ -15,6 +15,13 @@
 
 **WinForge** brings automated post-install workstation provisioning, curated Winget package deployment, hardware-aware GPU driver diagnostics, pre-installed app cleanup, and reversible system tweaks together in a single self-contained PowerShell + WPF script ([`dist/WinForge.ps1`](dist/WinForge.ps1)).
 
+## Preview
+
+<p align="center">
+  <img src="assets/preview_home.png" alt="WinForge Home Role Selector" width="49%" />
+  <img src="assets/preview_apps.png" alt="WinForge Step 1 Applications" width="49%" />
+</p>
+
 ## Capabilities
 
 - **Home Role Selector & Guided Step-by-Step Wizard**: Opens directly onto a fast role selector with **Standard** and **Developer** profiles (where **Developer** dynamically extends **Standard** with Python, Node.js, Git, VS Code, Terminal, PowerShell 7, GitHub CLI, `uv`, and engineering tweaks). Apply a profile immediately or step through **Apps -> GPU & Runtimes -> App Cleanup & AI -> System Tweaks & DNS -> Review & Apply**.

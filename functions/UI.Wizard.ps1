@@ -1,7 +1,7 @@
 # WinForge UI Wizard & Orchestration - Step Navigation, Home Profiles, Localization Sync, Review & Apply
 
 function Test-WinForgeStepReady {
-    <# Returns whether a wizard step's background scan has finished (Home is always ready; Step 5 waits for Steps 1..4). #>
+    <# Returns whether a wizard step's background scan has finished (Home is always ready; Step 2 includes Apps/Runtime scan; Step 5 waits for Steps 1..4). #>
     param([int]$StepIndex)
 
     if (-not $sync.StepScanning -or $StepIndex -le 0) { return $true }
@@ -10,6 +10,9 @@ function Test-WinForgeStepReady {
             if ($sync.StepScanning[$k]) { return $false }
         }
         return $true
+    }
+    if ($StepIndex -eq 2) {
+        return (-not ([bool]$sync.StepScanning[2] -or [bool]$sync.StepScanning[1]))
     }
     return (-not [bool]$sync.StepScanning[$StepIndex])
 }
