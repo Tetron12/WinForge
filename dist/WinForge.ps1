@@ -19158,37 +19158,32 @@ $sync.XamlText = @'
                         </Border>
 
                         <ListBox x:Name="LstApps" Grid.Row="3" Style="{StaticResource CardGridListBox}">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="7" VerticalAlignment="Top"/>
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Border x:Name="card" Background="#1C1C22" BorderBrush="#2C2C36" BorderThickness="1" CornerRadius="8" Padding="11,9" Margin="0,0,7,7" Cursor="Hand" ToolTip="{Binding Description}">
+                                    <Border x:Name="card" Background="#1C1C22" BorderBrush="#2C2C36" BorderThickness="1" CornerRadius="7" Padding="8,7" Margin="0,0,5,5" Cursor="Hand" ToolTip="{Binding Description}">
                                         <StackPanel>
                                             <DockPanel Margin="0,0,0,5">
-                                                <Border DockPanel.Dock="Right" Background="{Binding StatusBg}" CornerRadius="4" Padding="7,2" VerticalAlignment="Center" Margin="6,0,0,0">
+                                                <Border DockPanel.Dock="Right" Background="{Binding StatusBg}" CornerRadius="4" Padding="5,1" VerticalAlignment="Center" Margin="4,0,0,0">
                                                     <StackPanel Orientation="Horizontal">
-                                                        <Ellipse Width="5.5" Height="5.5" Fill="{Binding StatusDot}" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                                        <TextBlock Text="{Binding StatusLabel}" FontSize="10.5" FontWeight="Medium" Foreground="{Binding StatusFg}"/>
+                                                        <Ellipse Width="5" Height="5" Fill="{Binding StatusDot}" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding StatusLabel}" FontSize="9.5" FontWeight="Medium" Foreground="{Binding StatusFg}" MaxWidth="74" TextTrimming="CharacterEllipsis"/>
                                                     </StackPanel>
                                                 </Border>
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <CheckBox x:Name="chkCard" Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                                    <Image Grid.Column="1" Source="{Binding IconImage}" Visibility="{Binding IconImageVisibility}" Width="20" Height="20" Margin="0,0,8,0" VerticalAlignment="Center" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
-                                                    <Border Grid.Column="1" Width="20" Height="20" CornerRadius="5" Background="{Binding IconBg}" BorderBrush="{Binding IconBorder}" BorderThickness="1" Margin="0,0,8,0" Visibility="{Binding IconFallbackVisibility}">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <CheckBox x:Name="chkCard" IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                    <Image Source="{Binding IconImage}" Visibility="{Binding IconImageVisibility}" Width="20" Height="20" VerticalAlignment="Center" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                    <Border Width="20" Height="20" CornerRadius="5" Background="{Binding IconBg}" BorderBrush="{Binding IconBorder}" BorderThickness="1" Visibility="{Binding IconFallbackVisibility}">
                                                         <TextBlock Text="{Binding IconGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{Binding IconFg}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
-                                                    <TextBlock Grid.Column="2" Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="#F4F4F5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                                </Grid>
+                                                </StackPanel>
                                             </DockPanel>
-                                            <TextBlock FontSize="11" Margin="24,0,0,4" TextTrimming="CharacterEllipsis">
-                                                <Run Text="{Binding CategoryDisplay}" Foreground="#9CA3AF"/>
-                                                <Run Text=" · " Foreground="#52525B"/>
-                                                <Run Text="{Binding WingetId}" FontFamily="Consolas" Foreground="#7DD3FC"/>
-                                            </TextBlock>
-                                            <TextBlock Text="{Binding Description}" Foreground="#A1A1AA" FontSize="11.5" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis" Margin="24,0,0,0"/>
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12" Foreground="#F4F4F5" TextTrimming="CharacterEllipsis" Margin="0,0,0,2"/>
+                                            <TextBlock Text="{Binding Description}" Foreground="#9CA3AF" FontSize="10" TextWrapping="Wrap" MaxHeight="28" TextTrimming="CharacterEllipsis"/>
                                         </StackPanel>
                                     </Border>
                                     <DataTemplate.Triggers>
