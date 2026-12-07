@@ -66,35 +66,40 @@ function Invoke-WinForgeHeadlessPlan {
         Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Apps ($($appList.Count)): $($appList -join ', ')"
         Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Tweaks ($($twList.Count) - $tweakAction): $($twList -join ', ')"
         Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Cleanup Appx ($($targetDebloat.Count)): $($targetDebloat -join ', ') | OneDrive=$OneDrive | Edge=$RemoveEdge | Defender=$DisableDefender | Xbox=$RemoveXbox | Cache=$CleanCache | DNS=$Dns"
-        return
+        return $true
     }
     if (Get-Command Set-WinForgeSleepPrevention -ErrorAction SilentlyContinue) { $null = Set-WinForgeSleepPrevention -Enable $true }
+    $hadFailure = $false
     try {
         if (-not $SkipRestorePoint -and (Test-WinForgeAdmin)) {
             $null = New-WinForgeRestorePoint
         }
-        if (-not $Revert -and $Apps -and $Apps.Count -gt 0) { $null = Install-WinForgeApps -AppIds $Apps }
+        if (-not $Revert -and $Apps -and $Apps.Count -gt 0) {
+            $appRes = Install-WinForgeApps -AppIds $Apps
+            if ($appRes -and $appRes.Failed -gt 0) { $hadFailure = $true }
+        }
         $appliedTweaks = @()
         if ($Tweaks -and $Tweaks.Count -gt 0) {
             foreach ($twId in $Tweaks) {
                 $tw = $sync.configs.tweaks | Where-Object { $_.Id -eq $twId } | Select-Object -First 1
                 if ($tw) {
                     $appliedTweaks += $tw
-                    $null = Invoke-WinForgeTweak -Tweak $tw -Action $tweakAction
+                    $twOk = Invoke-WinForgeTweak -Tweak $tw -Action $tweakAction
+                    if (-not $twOk) { $hadFailure = $true }
                 }
             }
         }
         if (-not $Revert) {
             if ($Dns -eq "__DHCP__") {
-                $null = Invoke-WinForgePhysicalAdaptersDns -Reset
+                if (-not (Invoke-WinForgePhysicalAdaptersDns -Reset)) { $hadFailure = $true }
             } elseif ($Dns -and $Dns -ne "__KEEP__") {
-                $null = Invoke-WinForgePhysicalAdaptersDns -ProviderName $Dns
+                if (-not (Invoke-WinForgePhysicalAdaptersDns -ProviderName $Dns)) { $hadFailure = $true }
             }
             if ($targetDebloat.Count -gt 0) { $null = Remove-WinForgeAppxPackages -PackageIds $targetDebloat }
-            if ($OneDrive) { $null = Invoke-WinForgeOneDriveUninstall }
-            if ($RemoveEdge) { $null = Invoke-WinForgeEdgeUninstall }
-            if ($DisableDefender) { $null = Invoke-WinForgeDisableDefender }
-            if ($RemoveXbox) { $null = Invoke-WinForgeXboxUninstall }
+            if ($OneDrive) { if (-not (Invoke-WinForgeOneDriveUninstall)) { $hadFailure = $true } }
+            if ($RemoveEdge) { if (-not (Invoke-WinForgeEdgeUninstall)) { $hadFailure = $true } }
+            if ($DisableDefender) { if (-not (Invoke-WinForgeDisableDefender)) { $hadFailure = $true } }
+            if ($RemoveXbox) { if (-not (Invoke-WinForgeXboxUninstall)) { $hadFailure = $true } }
         }
         if (-not $Revert -and $CleanCache -and (Get-Command Invoke-WinForgePostCacheCleanup -ErrorAction SilentlyContinue)) {
             $null = Invoke-WinForgePostCacheCleanup
@@ -105,6 +110,7 @@ function Invoke-WinForgeHeadlessPlan {
     } finally {
         if (Get-Command Set-WinForgeSleepPrevention -ErrorAction SilentlyContinue) { $null = Set-WinForgeSleepPrevention -Enable $false }
     }
+    return (-not $hadFailure)
 }
 
 if ($Help) {
@@ -138,11 +144,14 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert) {
     $sync.CurrentLocale = Resolve-WinForgeLocale -RequestedLocale $Locale
     Write-WinForgeLog -Component "Headless" -Message "Starting headless WinForge execution (Locale: $($sync.CurrentLocale), DryRun: $([bool]$DryRun), Revert: $([bool]$Revert))..."
 
+    $headlessOk = $true
     $targetPreset = if ($Preset) { $Preset } elseif (($DryRun -or $Revert) -and -not $Config) { "EssentialFresh" } else { "" }
     if ($targetPreset) {
         $pObj = Resolve-WinForgePreset -PresetKey $targetPreset
         if (-not $pObj) { throw "Unknown preset '$targetPreset'." }
-        Invoke-WinForgeHeadlessPlan -Apps ([string[]]$pObj.Apps) -Tweaks ([string[]]$pObj.Tweaks) -DebloatSafe ([bool]$pObj.DebloatDefaultSafe) -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint
+        if (-not (Invoke-WinForgeHeadlessPlan -Apps ([string[]]$pObj.Apps) -Tweaks ([string[]]$pObj.Tweaks) -DebloatSafe ([bool]$pObj.DebloatDefaultSafe) -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
+            $headlessOk = $false
+        }
     }
 
     if ($Config) {
@@ -156,7 +165,15 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert) {
         $cfgDef  = [bool]($cfgObj.PSObject.Properties["DisableDefender"] -and $cfgObj.DisableDefender)
         $cfgXbox  = [bool]($cfgObj.PSObject.Properties["RemoveXbox"] -and $cfgObj.RemoveXbox)
         $cfgCache = [bool]($cfgObj.PSObject.Properties["CleanCache"] -and $cfgObj.CleanCache)
-        Invoke-WinForgeHeadlessPlan -Apps ([string[]]$cfgObj.Apps) -Tweaks ([string[]]$cfgObj.Tweaks) -DebloatIds ([string[]]$cfgObj.Debloat) -OneDrive $cfgOd -RemoveEdge $cfgEdge -DisableDefender $cfgDef -RemoveXbox $cfgXbox -CleanCache $cfgCache -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint
+        if (-not (Invoke-WinForgeHeadlessPlan -Apps ([string[]]$cfgObj.Apps) -Tweaks ([string[]]$cfgObj.Tweaks) -DebloatIds ([string[]]$cfgObj.Debloat) -OneDrive $cfgOd -RemoveEdge $cfgEdge -DisableDefender $cfgDef -RemoveXbox $cfgXbox -CleanCache $cfgCache -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
+            $headlessOk = $false
+        }
+    }
+    if (-not $headlessOk) {
+        Write-WinForgeLog -Level "ERROR" -Component "Headless" -Message "Headless run finished with one or more errors."
+        $global:LASTEXITCODE = 1
+        if ($env:WINFORGE_HEADLESS_CHILD -eq "1" -or $script:WinForgeIsFileProcess) { exit 1 }
+        return 1
     }
     Write-WinForgeLog -Level "OK" -Component "Headless" -Message "Headless run completed."
     if ($env:WINFORGE_HEADLESS_CHILD -eq "1" -or $script:WinForgeIsFileProcess) { exit 0 }

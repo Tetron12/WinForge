@@ -75,6 +75,8 @@ function Initialize-WinForgeCatalogModels {
         if ($d.Description -match '^(?:Windows built-in or pre-installed package|Pre-installed Windows app) \((.+)\)\.$') {
             $rawPreId = $Matches[1]
             $descDisplay = Get-WinForgeText -Key "DescPreinstalledApp" -FormatArgs @($rawPreId)
+        } else {
+            $descDisplay = Get-WinForgeCatalogLocalizedField -Kind "Debloat" -Id $d.PackageId -Field "Description" -DefaultText $d.Description
         }
         $debItems += [PSCustomObject]@{
             PackageId          = $d.PackageId
@@ -186,8 +188,94 @@ function Sync-WinForgeTopCleanupBadges {
         $tamperTip = if ($sync.DefenderTamperProtected) { Get-WinForgeText -Key "TipDefenderTamper" } else { $null }
         if ($sync.Controls["CardDefenderCleanup"]) { $sync.Controls["CardDefenderCleanup"].ToolTip = $tamperTip }
         if ($sync.Controls["ChkQueueDisableDefender"]) { $sync.Controls["ChkQueueDisableDefender"].ToolTip = $tamperTip }
+        if ($sync.Controls["BtnRestoreDefender"]) {
+            $sync.Controls["BtnRestoreDefender"].Visibility = if (-not [bool]$sync.DefenderActive) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        }
     }
     Sync-WinForgeDefenderTamperBanner
+}
+
+function Sync-WinForgeStep3TabsUi {
+    <# Switches Step 3 between Pre-Installed Apps debloat grid and Windows Startup Manager view. #>
+    if (-not $sync -or -not $sync.Controls) { return }
+    $mode = if ($sync.Step3ActiveTab -eq "Startup") { "Startup" } else { "Appx" }
+    $isStartup = ($mode -eq "Startup")
+
+    if ($sync.Controls["PanelStep3Appx"]) {
+        $sync.Controls["PanelStep3Appx"].Visibility = if ($isStartup) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+    }
+    if ($sync.Controls["PanelStep3Startup"]) {
+        $sync.Controls["PanelStep3Startup"].Visibility = if ($isStartup) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
+
+    $appxCnt = if ($sync.DebloatItems) { $sync.DebloatItems.Count } else { 0 }
+    $stCnt = if ($sync.StartupItems) { $sync.StartupItems.Count } else { 0 }
+    $bc = [System.Windows.Media.BrushConverter]::new()
+    if ($sync.Controls["BtnStep3TabAppx"]) {
+        $sync.Controls["BtnStep3TabAppx"].Content = Get-WinForgeText -Key "BtnStep3AppxTab" -FormatArgs @($appxCnt)
+        $sync.Controls["BtnStep3TabAppx"].Background = $bc.ConvertFromString($(if (-not $isStartup) { "#1E293B" } else { "#1B1B20" }))
+        $sync.Controls["BtnStep3TabAppx"].BorderBrush = $bc.ConvertFromString($(if (-not $isStartup) { "#38BDF8" } else { "#303039" }))
+        $sync.Controls["BtnStep3TabAppx"].Foreground = $bc.ConvertFromString($(if (-not $isStartup) { "#F4F4F5" } else { "#A1A1AA" }))
+    }
+    if ($sync.Controls["BtnStep3TabStartup"]) {
+        $sync.Controls["BtnStep3TabStartup"].Content = Get-WinForgeText -Key "BtnStep3StartupTab" -FormatArgs @($stCnt)
+        $sync.Controls["BtnStep3TabStartup"].Background = $bc.ConvertFromString($(if ($isStartup) { "#1E293B" } else { "#1B1B20" }))
+        $sync.Controls["BtnStep3TabStartup"].BorderBrush = $bc.ConvertFromString($(if ($isStartup) { "#38BDF8" } else { "#303039" }))
+        $sync.Controls["BtnStep3TabStartup"].Foreground = $bc.ConvertFromString($(if ($isStartup) { "#F4F4F5" } else { "#A1A1AA" }))
+    }
+}
+
+function Update-WinForgeStartupView {
+    <# Filters and binds Windows Startup Manager cards into LstStartup. #>
+    if (-not $sync -or -not ($sync.Controls -and $sync.Controls["LstStartup"])) { return }
+    $rawItems = if ($sync.StartupItems) { @($sync.StartupItems) } else { @() }
+    $pOk = Get-WinForgeStatusPalette "positive"
+    $pNeu = Get-WinForgeStatusPalette "neutral"
+    $lblDisable = Get-WinForgeText -Key "BtnStartupDisable"
+    $lblEnable  = Get-WinForgeText -Key "BtnStartupEnable"
+    $lblEnabled = Get-WinForgeText -Key "StatusEnabled"
+    $lblDisabled = Get-WinForgeText -Key "StatusDisabled"
+
+    $st = Get-WinForgeSearchFilterState -TextBoxName "TxtStartupSearch" -HintName "HintStartupSearch"
+    $q = $st.Search
+    $models = @()
+    foreach ($it in $rawItems) {
+        if (-not [string]::IsNullOrWhiteSpace($q) -and ($it.Name -notlike "*$q*") -and ($it.Command -notlike "*$q*") -and ($it.ScopeLabel -notlike "*$q*")) {
+            continue
+        }
+        $pal = if ($it.IsEnabled) { $pOk } else { $pNeu }
+        $models += [PSCustomObject]@{
+            Id          = $it.Id
+            Name        = $it.Name
+            Command     = $it.Command
+            ScopeLabel  = $it.ScopeLabel
+            IsEnabled   = [bool]$it.IsEnabled
+            StatusLabel = if ($it.IsEnabled) { $lblEnabled } else { $lblDisabled }
+            StatusBg    = $pal.Bg; StatusDot = $pal.Dot; StatusFg = $pal.Fg
+            ActionLabel = if ($it.IsEnabled) { $lblDisable } else { $lblEnable }
+            Raw         = $it
+        }
+    }
+    $sync.Controls["LstStartup"].ItemsSource = $models
+    if ($sync.Controls["BtnStartupSearchClear"]) {
+        $sync.Controls["BtnStartupSearchClear"].Visibility = if ([string]::IsNullOrEmpty($q)) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+    }
+    if ($sync.Controls["EmptyStartupPanel"]) {
+        $sync.Controls["EmptyStartupPanel"].Visibility = if ($models.Count -eq 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
+    Sync-WinForgeStep3TabsUi
+}
+
+function Start-WinForgeAutoStartupScan {
+    <# Scans Windows Run startup entries asynchronously for the Step 3 Startup Manager tab. #>
+    if (-not (Get-Command Get-WinForgeStartupItems -ErrorAction SilentlyContinue)) { return }
+    $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+        return @(Get-WinForgeStartupItems)
+    } -OnComplete {
+        param($items)
+        $sync.StartupItems = @($items)
+        Update-WinForgeStartupView
+    }
 }
 
 function Update-WinForgeDebloatView {

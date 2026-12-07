@@ -90,7 +90,7 @@ function Set-WinForgePresetSelections {
 
     if ($sync.AppItems -and (-not ($InitialSync -and $sync.UserTouchedApps))) {
         foreach ($a in $sync.AppItems) {
-            $a.IsSelected = (($preset.Apps -contains $a.Id) -and ($a.StatusKey -ne "StatusInstalled"))
+            $a.IsSelected = (($preset.Apps -contains $a.Id) -and (-not (Test-WinForgeAppInstalled $a)))
         }
         Sync-WinForgeRuntimeSelection -FromApps
         Update-WinForgeAppsView
@@ -145,7 +145,7 @@ function New-WinForgeHomeProfiles {
         $isSel = ($sync.SelectedHomeProfile -eq $k)
         $appCnt = $v.Apps.Count
         if ($sync.AppItems -and (-not ($sync.StepScanning -and $sync.StepScanning[1]))) {
-            $appCnt = @($sync.AppItems | Where-Object { ($v.Apps -contains $_.Id) -and ($_.StatusKey -ne "StatusInstalled") }).Count
+            $appCnt = @($sync.AppItems | Where-Object { ($v.Apps -contains $_.Id) -and (-not (Test-WinForgeAppInstalled $_)) }).Count
         }
         $twCnt = $v.Tweaks.Count
         if ($sync.TweakItems -and (-not ($sync.StepScanning -and $sync.StepScanning[4]))) {
@@ -259,6 +259,11 @@ function New-WinForgeLocalizedGpuCards {
             "TechPowerUp.GPU-Z"                    { "GPU-Z" }
             default                                { $primaryTool }
         }
+        $btnToolLabel = if ($primaryTool -eq "TechPowerUp.GPU-Z") {
+            Get-WinForgeText -Key "BtnInstallGpuDiag"
+        } else {
+            "$btnTool ($toolShort)"
+        }
         $cards += [PSCustomObject]@{
             Name              = $g.Name
             VendorTag         = if ($g.VendorId) { "VEN_$($g.VendorId) / DEV_$($g.DeviceId)" } else { $g.VendorName }
@@ -274,7 +279,7 @@ function New-WinForgeLocalizedGpuCards {
             StatusBadge       = Get-WinForgeText -Key $g.StatusKey
             BadgeBg           = $pal.Bg; BadgeBorder = $pal.Dot; BadgeDot = $pal.Dot; BadgeFg = $pal.Fg
             LblDriverVer      = $lblVer; LblDriverDate = $lblDate; LblInfVram = $lblInf; LblWinUpdate = $lblWu
-            BtnPortalText     = $btnPortal; BtnToolText = "$btnTool ($toolShort)"; BtnDduText = $btnDdu
+            BtnPortalText     = $btnPortal; BtnToolText = $btnToolLabel; BtnDduText = $btnDdu
         }
     }
     $sync.GpuCardsModel = $cards
@@ -369,6 +374,8 @@ function Update-WinForgeLocalizedDynamicContent {
             $d.CategoryDisplay = Get-WinForgeCategoryText -RawCategory $d.Category
             if ($d.RawPreinstalledId) {
                 $d.DescriptionDisplay = Get-WinForgeText -Key "DescPreinstalledApp" -FormatArgs @($d.RawPreinstalledId)
+            } else {
+                $d.DescriptionDisplay = Get-WinForgeCatalogLocalizedField -Kind "Debloat" -Id $d.PackageId -Field "Description" -DefaultText $d.Description
             }
         }
         Update-WinForgeDebloatView
@@ -388,6 +395,8 @@ function Update-WinForgeLocalizedDynamicContent {
         $sync.Controls["TelWinget"].Text = if ($sync.LastTelemetry.WingetReady) { Get-WinForgeText -Key "TelWingetReady" } else { Get-WinForgeText -Key "TelWingetMissing" }
     }
     Sync-WinForgeTopCleanupBadges
+    if (Get-Command Sync-WinForgeStep3TabsUi -ErrorAction SilentlyContinue) { Sync-WinForgeStep3TabsUi }
+    if (Get-Command Update-WinForgeStartupView -ErrorAction SilentlyContinue) { Update-WinForgeStartupView }
     if ($sync.Controls["BorderLogContainer"] -and $sync.Controls["BtnToggleLogs"]) {
         $isVis = ($sync.Controls["BorderLogContainer"].Visibility -eq [System.Windows.Visibility]::Visible)
         $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key $(if ($isVis) { "BtnHideLogs" } else { "BtnShowLogs" })
@@ -441,7 +450,7 @@ function Update-WinForgeReviewSummary {
     $noneTxt = Get-WinForgeText -Key "LblNoneQueued"
 
     $selApps = @($sync.AppItems | Where-Object { $_.IsSelected })
-    $newApps = @($selApps | Where-Object { $_.StatusKey -ne "StatusInstalled" })
+    $newApps = @($selApps | Where-Object { -not (Test-WinForgeAppInstalled $_) })
     $existingAppsCount = $selApps.Count - $newApps.Count
     $appLabels = @($selApps | ForEach-Object { $_.Name })
     Set-WinForgeReviewCard -CountCtrl "TxtReviewAppsCount" -ListCtrl "TxtReviewAppsList" -Labels $appLabels -MaxPreview 8 -NoneText $noneTxt
@@ -511,7 +520,7 @@ function Get-WinForgeDiagnosticSummary {
     $psText = if ($tel) { "PS $($tel.PSVersion)" } else { "PS $($PSVersionTable.PSVersion)" }
     $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "Custom" }
 
-    $apps = @($sync.AppItems | Where-Object { $_.IsSelected -and $_.StatusKey -ne "StatusInstalled" } | ForEach-Object { $_.Name })
+    $apps = @($sync.AppItems | Where-Object { $_.IsSelected -and (-not (Test-WinForgeAppInstalled $_)) } | ForEach-Object { $_.Name })
     $deb = @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Name })
     $tw = @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Title })
 
@@ -534,7 +543,7 @@ function Set-WinForgeApplyButtonsEnabled {
     param([bool]$Enabled)
     $sync.IsApplyingSetup = (-not $Enabled)
     if ($Enabled) { $sync.CancelSetupRequested = $false }
-    foreach ($btnName in @("BtnApplyAllSetup", "BtnHomeQuickApply")) {
+    foreach ($btnName in @("BtnApplyAllSetup", "BtnHomeQuickApply", "BtnAppsUpgradeAll", "BtnAppsUpgradeSelected")) {
         if ($sync.Controls[$btnName]) { $sync.Controls[$btnName].IsEnabled = $Enabled }
     }
     foreach ($cancelName in @("BtnCancelSetup", "BtnReviewCancel")) {
@@ -651,11 +660,11 @@ function Confirm-WinForgeHomeQuickApply {
 
     $newApps = 0
     if ($sync.AppItems) {
-        $newApps = @($sync.AppItems | Where-Object { ($preset.Apps -contains $_.Id) -and ($_.StatusKey -ne "StatusInstalled") }).Count
+        $newApps = @($sync.AppItems | Where-Object { ($preset.Apps -contains $_.Id) -and (-not (Test-WinForgeAppInstalled $_)) }).Count
     } else {
         $newApps = $preset.Apps.Count
     }
-    $selAppObjs = if ($sync.AppItems) { @($sync.AppItems | Where-Object { ($preset.Apps -contains $_.Id) -and ($_.StatusKey -ne "StatusInstalled") }) } else { @() }
+    $selAppObjs = if ($sync.AppItems) { @($sync.AppItems | Where-Object { ($preset.Apps -contains $_.Id) -and (-not (Test-WinForgeAppInstalled $_)) }) } else { @() }
     $gpuRtCnt = @(Get-WinForgeQueuedRuntimeItems -SelectedApps $selAppObjs).Count
     if ($sync.GpuCardsModel) {
         foreach ($gc in $sync.GpuCardsModel) {
@@ -706,7 +715,7 @@ function Invoke-WinForgeQueuedSetup {
         if ($sync.GpuCardsModel) {
             foreach ($g in $sync.GpuCardsModel) {
                 if ($g.QueuePrimaryTool -and $g.PrimaryToolId -and ($gpuWingetIds -notcontains $g.PrimaryToolId)) { $gpuWingetIds += $g.PrimaryToolId }
-                if ($g.QueueDdu -and ($gpuWingetIds -notcontains "Guru3D.DisplayDriverUninstaller")) { $gpuWingetIds += "Guru3D.DisplayDriverUninstaller" }
+                if ($g.QueueDdu -and ($gpuWingetIds -notcontains "Wagnardsoft.DisplayDriverUninstaller")) { $gpuWingetIds += "Wagnardsoft.DisplayDriverUninstaller" }
             }
         }
         foreach ($r in (Get-WinForgeQueuedRuntimeItems -SelectedApps $selectedApps)) {
@@ -722,7 +731,7 @@ function Invoke-WinForgeQueuedSetup {
         $createRestore = [bool]($sync.Controls["ChkRestorePoint"] -and $sync.Controls["ChkRestorePoint"].IsChecked)
         $dnsSel = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { $sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "__KEEP__" }
 
-        $newAppCnt = @($selectedApps | Where-Object { $_.StatusKey -ne "StatusInstalled" }).Count
+        $newAppCnt = @($selectedApps | Where-Object { -not (Test-WinForgeAppInstalled $_) }).Count
         $topCleanCnt = $(if ($removeOneDrive) { 1 } else { 0 }) + $(if ($removeEdge) { 1 } else { 0 }) + $(if ($disableDefender) { 1 } else { 0 }) + $(if ($removeXbox) { 1 } else { 0 }) + $(if ($cleanCache) { 1 } else { 0 })
         $cleanCnt = $debloatIds.Count + $topCleanCnt
         $tweakCnt = $tweakList.Count + $(if ($dnsSel -and $dnsSel -ne "__KEEP__") { 1 } else { 0 })

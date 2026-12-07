@@ -555,5 +555,51 @@ $newControlsOk = ($xamlUxRaw -match 'x:Name="BtnAppsUpgradeAll"') -and ($xamlUxR
 $newFnsOk = ($appsRetrySrc -match 'proc\.Kill\(\)') -and ($null -ne (Get-Command Sync-WinForgeEnvironmentPath -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Invoke-WinForgePostAppConfig -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Get-WinForgeUpgradableWingetIds -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Update-WinForgeInstalledApps -ErrorAction SilentlyContinue))
 Assert-True ($minBuildOk -and $trOverlayOk -and $newControlsOk -and $newFnsOk) "Win10/11 MinBuild filtering, AppX tr-TR localization, Cancel process kill, Upgrade All, DNS Re-test/DoH badge, Step 5 detailed report, and Turkish catalog verified"
 
+# 30. 100% PNG Icons, Full Custom Turkish App + Appx Translations & DDU Winget ID Fix
+$missingPngs = @($sync.configs.applications | Where-Object { -not $sync.configs.app_icons.PSObject.Properties[$_.Id] })
+$tplTrApps = @($sync.configs.applications | Where-Object {
+    $ep = $sync.configs.catalog_tr.Apps.PSObject.Properties[$_.Id]
+    (-not $ep) -or (-not $ep.Value.Description) -or ($ep.Value.Description -match ':')
+})
+$sync.CurrentLocale = "tr-TR"
+Initialize-WinForgeCatalogModels
+$trCopilot = ($sync.DebloatItems | Where-Object { $_.PackageId -eq "Microsoft.Copilot" } | Select-Object -First 1).DescriptionDisplay
+$trAppxAllOk = (@($sync.configs.catalog_tr.Debloat.PSObject.Properties).Count -ge 34) -and ($trCopilot -notmatch 'Launches the Microsoft AI companion') -and (-not [string]::IsNullOrWhiteSpace($trCopilot))
+$dduFixedOk = ($wizLiveSrc -match 'Wagnardsoft\.DisplayDriverUninstaller') -and (-not ($wizLiveSrc -match 'Guru3D\.DisplayDriverUninstaller')) -and ($wizLiveSrc -match 'BtnInstallGpuDiag')
+Assert-True (($missingPngs.Count -eq 0) -and ($tplTrApps.Count -eq 0) -and $trAppxAllOk -and $dduFixedOk) "All 294 PNG icons embedded, 294/294 custom Turkish app & 34 Appx descriptions active, and DDU Winget ID fixed"
+
+# 31. Cancel in Upgrade All/Selected, Custom Winget ID Card, Profile Load/Save Home, Report Actions & XAML Controls
+$customInvalid = Add-WinForgeCustomAppItem -WingetId "bad id without dot" -Silent
+$customValid = Add-WinForgeCustomAppItem -WingetId "VideoLAN.VLC.CustomTest" -Silent
+$customAddedOk = ($null -eq $customInvalid) -and ($null -ne $customValid) -and $customValid.IsSelected -and (@($sync.AppItems | Where-Object { $_.Id -eq "VideoLAN.VLC.CustomTest" }).Count -eq 1)
+$sync.AppItems = @($sync.AppItems | Where-Object { $_.Id -ne "VideoLAN.VLC.CustomTest" })
+$upSelOk = ($appsUiLiveSrc -match 'BtnAppsUpgradeSelected') -and ($appsUiLiveSrc -match 'Set-WinForgeApplyButtonsEnabled -Enabled \$false') -and ($null -ne (Get-Command Update-WinForgeAppsById -ErrorAction SilentlyContinue))
+$extraControlsOk = ($xamlUxRaw -match 'x:Name="BtnHomeLoadCfg"') -and ($xamlUxRaw -match 'x:Name="BtnHomeSaveCfg"') -and ($xamlUxRaw -match 'x:Name="BtnAppsUpgradeSelected"') -and ($xamlUxRaw -match 'x:Name="ChkAppsUpgradableOnly"') -and ($xamlUxRaw -match 'x:Name="TxtCustomWingetId"') -and ($xamlUxRaw -match 'x:Name="BtnAddCustomApp"') -and ($xamlUxRaw -match 'x:Name="BtnRestoreDefender"') -and ($xamlUxRaw -match 'x:Name="BtnStep3TabAppx"') -and ($xamlUxRaw -match 'x:Name="BtnStep3TabStartup"') -and ($xamlUxRaw -match 'x:Name="LstStartup"') -and ($xamlUxRaw -match 'x:Name="BtnCopySetupReport"') -and ($xamlUxRaw -match 'x:Name="BtnOpenSetupLog"')
+Assert-True ($customAddedOk -and $upSelOk -and $extraControlsOk) "Custom Winget ID add/validate, Upgrade Cancel busy-state, selective upgrade helper, and new XAML controls verified"
+
+# 32. Startup Manager State Toggle, Restore Defender Command & Headless Failure Exit Code
+$stTempPath = "HKCU:\Software\WinForgeTestStartupApproved"
+$stItemMock = [PSCustomObject]@{ Name = "TestStartupEntry"; ScopeLabel = "Current User"; ApprovedPath = $stTempPath; RequiresAdm = $false; IsEnabled = $true }
+$stToggleOk = $false
+try {
+    $null = Set-WinForgeStartupItemState -StartupItem $stItemMock -Enabled $false
+    $isEn1 = Get-WinForgeStartupApprovedState -ApprovedRegPath $stTempPath -ValueName "TestStartupEntry"
+    $null = Set-WinForgeStartupItemState -StartupItem $stItemMock -Enabled $true
+    $isEn2 = Get-WinForgeStartupApprovedState -ApprovedRegPath $stTempPath -ValueName "TestStartupEntry"
+    $stList = @(Get-WinForgeStartupItems)
+    $stToggleOk = (-not $isEn1) -and $isEn2 -and ($null -ne $stList)
+} finally {
+    if (Test-Path -LiteralPath $stTempPath) { Remove-Item -LiteralPath $stTempPath -Recurse -Force -ErrorAction SilentlyContinue }
+}
+$hasRestoreDef = ($null -ne (Get-Command Invoke-WinForgeEnableDefender -ErrorAction SilentlyContinue))
+$mainSrc = Get-Content -LiteralPath (Join-Path $root "scripts\main.ps1") -Raw
+$headlessExitOk = ($mainSrc -match '\$hadFailure') -and ($mainSrc -match 'exit 1')
+$failCfgPath = Join-Path (Get-WinForgeTempDir) "fail_exit_test.json"
+[System.IO.File]::WriteAllText($failCfgPath, '{"Dns":"NonExistentDnsProvider_Test"}', [System.Text.Encoding]::UTF8)
+$failOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Config $failCfgPath -SkipRestorePoint -NoElevation 2>&1) -join "`n"
+$failCodeOk = ($LASTEXITCODE -eq 1) -and ($failOut -match 'errors|Unknown|not found|failed')
+Remove-Item -LiteralPath $failCfgPath -Force -ErrorAction SilentlyContinue
+Assert-True ($stToggleOk -and $hasRestoreDef -and $headlessExitOk -and $failCodeOk) "Startup Manager Registry toggle round-trip, Invoke-WinForgeEnableDefender, and Headless failure exit code 1 verified"
+
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

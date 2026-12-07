@@ -640,7 +640,19 @@ function Import-WinForgeConfig {
             $sync.UserOverrodeSelections = $true
             $sync.UserTouchedApps = $true
             if ($sync.AppItems) {
-                foreach ($a in $sync.AppItems) { $a.IsSelected = $appSet.Contains($a.Id) }
+                $knownAppIds = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+                foreach ($a in $sync.AppItems) {
+                    $a.IsSelected = $appSet.Contains($a.Id)
+                    $null = $knownAppIds.Add($a.Id)
+                    if ($a.WingetId) { $null = $knownAppIds.Add($a.WingetId) }
+                }
+                if (Get-Command Add-WinForgeCustomAppItem -ErrorAction SilentlyContinue) {
+                    foreach ($reqId in $appSet) {
+                        if (-not $knownAppIds.Contains($reqId)) {
+                            $null = Add-WinForgeCustomAppItem -WingetId $reqId -Silent
+                        }
+                    }
+                }
                 if (Get-Command Sync-WinForgeRuntimeSelection -ErrorAction SilentlyContinue) {
                     Sync-WinForgeRuntimeSelection -FromApps
                 }

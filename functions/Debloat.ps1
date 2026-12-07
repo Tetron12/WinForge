@@ -268,6 +268,53 @@ function Invoke-WinForgeDisableDefender {
     }
 }
 
+function Invoke-WinForgeEnableDefender {
+    <# Re-enables Windows Defender real-time protection, SmartScreen, and clears WinForge disable policies. #>
+    if (-not (Test-WinForgeAdmin)) {
+        Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Administrator rights required to restore Windows Defender policies."
+        return $false
+    }
+
+    try {
+        $polKey = "HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender"
+        if (Test-Path -LiteralPath $polKey) {
+            Remove-ItemProperty -LiteralPath $polKey -Name "DisableAntiSpyware" -ErrorAction SilentlyContinue
+        }
+        $rtKey = "HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection"
+        if (Test-Path -LiteralPath $rtKey) {
+            foreach ($name in @("DisableRealtimeMonitoring", "DisableBehaviorMonitoring", "DisableOnAccessProtection", "DisableScanOnDownload")) {
+                Remove-ItemProperty -LiteralPath $rtKey -Name $name -ErrorAction SilentlyContinue
+            }
+        }
+        $notifKey = "HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender Security Center\Notifications"
+        if (Test-Path -LiteralPath $notifKey) {
+            Remove-ItemProperty -LiteralPath $notifKey -Name "DisableNotifications" -ErrorAction SilentlyContinue
+        }
+        $sysKey = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\System"
+        if (Test-Path -LiteralPath $sysKey) {
+            Remove-ItemProperty -LiteralPath $sysKey -Name "EnableSmartScreen" -ErrorAction SilentlyContinue
+        }
+
+        if (Get-Command Set-MpPreference -ErrorAction SilentlyContinue) {
+            try {
+                Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableBlockAtFirstSeen $false -DisableIOAVProtection $false -DisableScriptScanning $false -DisableArchiveScanning $false -ErrorAction Stop
+            } catch {
+                Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Set-MpPreference restore was partially restricted: $($_.Exception.Message)"
+            }
+        }
+        try {
+            $svc = Get-Service -Name "WinDefend" -ErrorAction SilentlyContinue
+            if ($svc -and $svc.Status -ne "Running") { Start-Service -Name "WinDefend" -ErrorAction SilentlyContinue }
+        } catch { }
+
+        Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Windows Defender protections and SmartScreen restored."
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "Windows Defender restore failed: $($_.Exception.Message)"
+        return $false
+    }
+}
+
 function Test-WinForgeXboxPresent {
     <# Checks whether any Xbox gaming Appx packages are installed. #>
     param([System.Collections.Generic.HashSet[string]]$InstalledSet = $null)

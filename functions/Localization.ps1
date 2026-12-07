@@ -166,13 +166,17 @@ function Get-WinForgeCategoryText {
 function Get-WinForgeCatalogLocalizedField {
     <# Resolves localized catalog Title/Description (Turkish catalog_tr overlay when active, otherwise English default). #>
     param(
-        [ValidateSet("App", "Tweak")][string]$Kind,
+        [ValidateSet("App", "Tweak", "Debloat")][string]$Kind,
         [string]$Id,
         [ValidateSet("Title", "Description")][string]$Field,
         [string]$DefaultText = ""
     )
     if ($sync -and $sync.CurrentLocale -eq "tr-TR" -and $sync.configs -and $sync.configs.catalog_tr) {
-        $bucket = if ($Kind -eq "App") { $sync.configs.catalog_tr.Apps } else { $sync.configs.catalog_tr.Tweaks }
+        $bucket = switch ($Kind) {
+            "App"     { $sync.configs.catalog_tr.Apps }
+            "Debloat" { $sync.configs.catalog_tr.Debloat }
+            default   { $sync.configs.catalog_tr.Tweaks }
+        }
         if ($bucket) {
             $entryProp = $bucket.PSObject.Properties[$Id]
             if ($entryProp -and $entryProp.Value) {

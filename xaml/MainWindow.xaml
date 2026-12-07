@@ -558,6 +558,8 @@
                         <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="16,11" Margin="0,10,0,0">
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="BtnHomeLoadCfg" Style="{StaticResource SecondaryBtn}" Margin="0,0,8,0" Height="36" Padding="12,0" Tag="loc:BtnLoadConfig" Content="Load Profile"/>
+                                    <Button x:Name="BtnHomeSaveCfg" Style="{StaticResource SecondaryBtn}" Margin="0,0,10,0" Height="36" Padding="12,0" Tag="loc:BtnSaveConfig" Content="Save Profile"/>
                                     <Button x:Name="BtnHomeQuickApply" Style="{StaticResource SecondaryBtn}" Margin="0,0,10,0" Height="36" Padding="16,0">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="#4CC2FF"/>
@@ -598,24 +600,35 @@
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,4">
                                 <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,0,6,0"/>
+                                <Button x:Name="BtnAppsUpgradeSelected" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnUpgradeSelected" Content="Upgrade Selected" IsEnabled="False" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnAppsUpgradeAll" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnUpgradeApps" Content="Upgrade Apps" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0">
                                     <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                 </Button>
                             </StackPanel>
                             <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Grid Width="185" Margin="0,0,8,4">
-                                    <TextBox x:Name="TxtAppSearch" Style="{StaticResource DarkTextBox}" Width="185"/>
+                                <Grid Width="175" Margin="0,0,8,4">
+                                    <TextBox x:Name="TxtAppSearch" Style="{StaticResource DarkTextBox}" Width="175"/>
                                     <TextBlock x:Name="HintAppSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
                                     <Button x:Name="BtnAppSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
                                 </Grid>
-                                <ComboBox x:Name="CmbAppCategory" Style="{StaticResource DarkComboBox}" Width="148" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,4,4"/>
+                                <ComboBox x:Name="CmbAppCategory" Style="{StaticResource DarkComboBox}" Width="140" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,4,4"/>
                                 <CheckBox x:Name="ChkAppsHideInstalled" VerticalAlignment="Center" Margin="6,0,0,4">
                                     <TextBlock Tag="loc:ChkAppsHideInstalled" Text="Hide installed" Foreground="#D4D4D8" FontSize="12"/>
                                 </CheckBox>
-                                <CheckBox x:Name="ChkAppsSelectedOnly" VerticalAlignment="Center" Margin="10,0,0,4">
+                                <CheckBox x:Name="ChkAppsSelectedOnly" VerticalAlignment="Center" Margin="8,0,0,4">
                                     <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
                                 </CheckBox>
+                                <CheckBox x:Name="ChkAppsUpgradableOnly" VerticalAlignment="Center" Margin="8,0,0,4">
+                                    <TextBlock Tag="loc:ChkAppsUpgradableOnly" Text="Upgradable only" Foreground="#FBBF24" FontSize="12"/>
+                                </CheckBox>
+                                <StackPanel Orientation="Horizontal" Margin="10,0,0,4" VerticalAlignment="Center">
+                                    <Grid Width="135" Margin="0,0,4,0">
+                                        <TextBox x:Name="TxtCustomWingetId" Background="#1B1B1F" Foreground="#F4F4F5" BorderBrush="#32323A" BorderThickness="1" Height="28" Padding="8,4" CaretBrush="#4CC2FF" VerticalContentAlignment="Center" FontSize="11.5"/>
+                                        <TextBlock x:Name="HintCustomWingetId" Tag="loc:PlaceholderCustomWingetId" Text="Custom Winget ID..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="9,0,0,0" FontSize="11.5"/>
+                                    </Grid>
+                                    <Button x:Name="BtnAddCustomApp" Style="{StaticResource SecondaryBtn}" Height="28" Padding="9,0" FontSize="11.5" Tag="loc:BtnAddCustomApp" Content="+ Add ID"/>
+                                </StackPanel>
                             </WrapPanel>
                         </DockPanel>
 
@@ -818,9 +831,12 @@
 
                             <Border x:Name="CardDefenderCleanup" Background="#18181E" BorderBrush="#2A2A34" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,8,0">
                                 <DockPanel LastChildFill="True">
-                                    <Border x:Name="BadgeDefenderState" DockPanel.Dock="Right" Background="#26262C" CornerRadius="4" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock x:Name="TxtDefenderState" Text="-" FontSize="10.5" FontWeight="Medium" Foreground="#A1A1AA"/>
-                                    </Border>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                                        <Button x:Name="BtnRestoreDefender" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="22" Padding="7,0" Margin="0,0,5,0" FontSize="10.5" Foreground="#86EFAC" BorderBrush="#235334" Tag="loc:BtnRestoreDefender" Content="Restore"/>
+                                        <Border x:Name="BadgeDefenderState" Background="#26262C" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
+                                            <TextBlock x:Name="TxtDefenderState" Text="-" FontSize="10.5" FontWeight="Medium" Foreground="#A1A1AA"/>
+                                        </Border>
+                                    </StackPanel>
                                     <CheckBox x:Name="ChkQueueDisableDefender" IsChecked="False" VerticalAlignment="Center">
                                         <TextBlock Tag="loc:ChkQueueDisableDefender" Text="Disable Windows Defender" TextWrapping="Wrap" Foreground="#E4E4E7" FontSize="12" FontWeight="Medium"/>
                                     </CheckBox>
@@ -846,76 +862,137 @@
                             </DockPanel>
                         </Border>
 
-                        <DockPanel Grid.Row="3" Margin="0,0,0,8" LastChildFill="True">
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,4">
-                                <Button x:Name="BtnDebloatSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,6,0"/>
-                                <Button x:Name="BtnDebloatRec" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectRecommended" Content="Recommended" Margin="0,0,6,0"/>
-                                <Button x:Name="BtnDebloatClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear"/>
-                            </StackPanel>
-                            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Grid Width="190" Margin="0,0,8,4">
-                                    <TextBox x:Name="TxtDebloatSearch" Style="{StaticResource DarkTextBox}" Width="190"/>
-                                    <TextBlock x:Name="HintDebloatSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
-                                    <Button x:Name="BtnDebloatSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
-                                </Grid>
-                                <Button x:Name="BtnDebloatScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0" Margin="0,0,10,4">
-                                    <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                                </Button>
-                                <CheckBox x:Name="ChkDebloatInstalledOnly" IsChecked="True" VerticalAlignment="Center" Margin="0,0,10,4">
-                                    <TextBlock Tag="loc:ChkDebloatInstalledOnly" Text="Installed only" Foreground="#D4D4D8" FontSize="12"/>
-                                </CheckBox>
-                                <CheckBox x:Name="ChkDebloatSelectedOnly" VerticalAlignment="Center" Margin="0,0,4,4">
-                                    <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
-                                </CheckBox>
-                            </WrapPanel>
-                        </DockPanel>
-
-                        <ListBox x:Name="LstDebloat" Grid.Row="4" Style="{StaticResource CardGridListBox}">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <Border x:Name="card" Background="#1C1C22" BorderBrush="#2C2C36" BorderThickness="1" CornerRadius="8" Padding="11,9" Margin="0,0,7,7" Cursor="Hand" ToolTip="{Binding DescriptionDisplay}">
-                                        <StackPanel>
-                                            <DockPanel Margin="0,0,0,5">
-                                                <Border DockPanel.Dock="Right" Background="{Binding StatusBg}" CornerRadius="4" Padding="7,2" VerticalAlignment="Center" Margin="6,0,0,0">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <Ellipse Width="5.5" Height="5.5" Fill="{Binding StatusDot}" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                                        <TextBlock Text="{Binding StatusLabel}" FontSize="10.5" FontWeight="Medium" Foreground="{Binding StatusFg}"/>
-                                                    </StackPanel>
-                                                </Border>
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <CheckBox x:Name="chkCard" Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="#F4F4F5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                                </Grid>
-                                            </DockPanel>
-                                            <TextBlock FontSize="11" Margin="24,0,0,4" TextTrimming="CharacterEllipsis">
-                                                <Run Text="{Binding CategoryDisplay}" Foreground="#9CA3AF"/>
-                                                <Run Text=" · " Foreground="#52525B"/>
-                                                <Run Text="{Binding PackageId}" FontFamily="Consolas" Foreground="#7DD3FC"/>
-                                            </TextBlock>
-                                            <TextBlock Text="{Binding DescriptionDisplay}" Foreground="#A1A1AA" FontSize="11.5" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis" Margin="24,0,0,0"/>
-                                        </StackPanel>
-                                    </Border>
-                                    <DataTemplate.Triggers>
-                                        <DataTrigger Binding="{Binding IsChecked, ElementName=chkCard}" Value="True">
-                                            <Setter TargetName="card" Property="Background" Value="#241D14"/>
-                                            <Setter TargetName="card" Property="BorderBrush" Value="#D97706"/>
-                                        </DataTrigger>
-                                        <Trigger SourceName="card" Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="card" Property="BorderBrush" Value="#4B4B5C"/>
-                                        </Trigger>
-                                    </DataTemplate.Triggers>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                        <StackPanel x:Name="EmptyDebloatPanel" Grid.Row="4" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
-                            <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="#52525B" HorizontalAlignment="Center" Margin="0,0,0,8"/>
-                            <TextBlock Tag="loc:LblNoSearchResults" Text="No matching items found." FontSize="13.5" FontWeight="SemiBold" Foreground="#A1A1AA" HorizontalAlignment="Center" Margin="0,0,0,10"/>
-                            <Button x:Name="BtnDebloatResetFilters" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetFilters" Content="Reset Filters" HorizontalAlignment="Center"/>
+                        <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,0,0,8">
+                            <Button x:Name="BtnStep3TabAppx" Style="{StaticResource SecondaryBtn}" Height="28" Padding="12,0" Margin="0,0,8,0" Background="#1E293B" BorderBrush="#38BDF8" Foreground="#F4F4F5" Content="Pre-Installed Apps (0)"/>
+                            <Button x:Name="BtnStep3TabStartup" Style="{StaticResource SecondaryBtn}" Height="28" Padding="12,0" Content="Startup Manager (0)"/>
                         </StackPanel>
+
+                        <Grid x:Name="PanelStep3Appx" Grid.Row="4">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <DockPanel Grid.Row="0" Margin="0,0,0,8" LastChildFill="True">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,4">
+                                    <Button x:Name="BtnDebloatSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,6,0"/>
+                                    <Button x:Name="BtnDebloatRec" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectRecommended" Content="Recommended" Margin="0,0,6,0"/>
+                                    <Button x:Name="BtnDebloatClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear"/>
+                                </StackPanel>
+                                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Grid Width="190" Margin="0,0,8,4">
+                                        <TextBox x:Name="TxtDebloatSearch" Style="{StaticResource DarkTextBox}" Width="190"/>
+                                        <TextBlock x:Name="HintDebloatSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
+                                        <Button x:Name="BtnDebloatSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
+                                    </Grid>
+                                    <Button x:Name="BtnDebloatScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0" Margin="0,0,10,4">
+                                        <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                    </Button>
+                                    <CheckBox x:Name="ChkDebloatInstalledOnly" IsChecked="True" VerticalAlignment="Center" Margin="0,0,10,4">
+                                        <TextBlock Tag="loc:ChkDebloatInstalledOnly" Text="Installed only" Foreground="#D4D4D8" FontSize="12"/>
+                                    </CheckBox>
+                                    <CheckBox x:Name="ChkDebloatSelectedOnly" VerticalAlignment="Center" Margin="0,0,4,4">
+                                        <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
+                                    </CheckBox>
+                                </WrapPanel>
+                            </DockPanel>
+
+                            <ListBox x:Name="LstDebloat" Grid.Row="1" Style="{StaticResource CardGridListBox}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border x:Name="card" Background="#1C1C22" BorderBrush="#2C2C36" BorderThickness="1" CornerRadius="8" Padding="11,9" Margin="0,0,7,7" Cursor="Hand" ToolTip="{Binding DescriptionDisplay}">
+                                            <StackPanel>
+                                                <DockPanel Margin="0,0,0,5">
+                                                    <Border DockPanel.Dock="Right" Background="{Binding StatusBg}" CornerRadius="4" Padding="7,2" VerticalAlignment="Center" Margin="6,0,0,0">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Ellipse Width="5.5" Height="5.5" Fill="{Binding StatusDot}" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="{Binding StatusLabel}" FontSize="10.5" FontWeight="Medium" Foreground="{Binding StatusFg}"/>
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <CheckBox x:Name="chkCard" Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="#F4F4F5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                    </Grid>
+                                                </DockPanel>
+                                                <TextBlock FontSize="11" Margin="24,0,0,4" TextTrimming="CharacterEllipsis">
+                                                    <Run Text="{Binding CategoryDisplay}" Foreground="#9CA3AF"/>
+                                                    <Run Text=" · " Foreground="#52525B"/>
+                                                    <Run Text="{Binding PackageId}" FontFamily="Consolas" Foreground="#7DD3FC"/>
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding DescriptionDisplay}" Foreground="#A1A1AA" FontSize="11.5" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis" Margin="24,0,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsChecked, ElementName=chkCard}" Value="True">
+                                                <Setter TargetName="card" Property="Background" Value="#241D14"/>
+                                                <Setter TargetName="card" Property="BorderBrush" Value="#D97706"/>
+                                            </DataTrigger>
+                                            <Trigger SourceName="card" Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="card" Property="BorderBrush" Value="#4B4B5C"/>
+                                            </Trigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <StackPanel x:Name="EmptyDebloatPanel" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                                <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="#52525B" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                                <TextBlock Tag="loc:LblNoSearchResults" Text="No matching items found." FontSize="13.5" FontWeight="SemiBold" Foreground="#A1A1AA" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                                <Button x:Name="BtnDebloatResetFilters" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetFilters" Content="Reset Filters" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid x:Name="PanelStep3Startup" Grid.Row="4" Visibility="Collapsed">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <DockPanel Grid.Row="0" Margin="0,0,0,8" LastChildFill="True">
+                                <Button x:Name="BtnStartupRefresh" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnStartupRefresh" Content="Refresh" Margin="8,0,0,4"/>
+                                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Grid Width="210" Margin="0,0,10,4">
+                                        <TextBox x:Name="TxtStartupSearch" Style="{StaticResource DarkTextBox}" Width="210"/>
+                                        <TextBlock x:Name="HintStartupSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
+                                        <Button x:Name="BtnStartupSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
+                                    </Grid>
+                                    <TextBlock Tag="loc:LblStartupHint" Text="Safely disable or re-enable Windows logon startup programs without deleting entries." Foreground="#A1A1AA" FontSize="12" VerticalAlignment="Center" Margin="0,0,0,4"/>
+                                </WrapPanel>
+                            </DockPanel>
+                            <ListBox x:Name="LstStartup" Grid.Row="1" Style="{StaticResource CardGridListBox}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border x:Name="card" Background="#1C1C22" BorderBrush="#2C2C36" BorderThickness="1" CornerRadius="8" Padding="11,9" Margin="0,0,7,7" ToolTip="{Binding Command}">
+                                            <StackPanel>
+                                                <DockPanel Margin="0,0,0,5">
+                                                    <Border DockPanel.Dock="Right" Background="{Binding StatusBg}" CornerRadius="4" Padding="7,2" VerticalAlignment="Center" Margin="6,0,0,0">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Ellipse Width="5.5" Height="5.5" Fill="{Binding StatusDot}" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="{Binding StatusLabel}" FontSize="10.5" FontWeight="Medium" Foreground="{Binding StatusFg}"/>
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="#F4F4F5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding ScopeLabel}" Foreground="#7DD3FC" FontSize="11" Margin="0,0,0,4"/>
+                                                <TextBlock Text="{Binding Command}" Foreground="#A1A1AA" FontFamily="Consolas" FontSize="10.5" TextWrapping="Wrap" MaxHeight="30" TextTrimming="CharacterEllipsis" Margin="0,0,0,8"/>
+                                                <Button x:Name="BtnToggleStartupItem" Style="{StaticResource SecondaryBtn}" Height="25" Padding="10,0" FontSize="11.5" Content="{Binding ActionLabel}" HorizontalAlignment="Right"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <DataTemplate.Triggers>
+                                            <Trigger SourceName="card" Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="card" Property="BorderBrush" Value="#4B4B5C"/>
+                                            </Trigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <StackPanel x:Name="EmptyStartupPanel" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                                <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="#52525B" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                                <TextBlock Tag="loc:LblNoSearchResults" Text="No matching items found." FontSize="13.5" FontWeight="SemiBold" Foreground="#A1A1AA" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                                <Button x:Name="BtnStartupResetFilters" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetFilters" Content="Reset Filters" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Grid>
                     </Grid>
                 </TabItem>
 
@@ -1141,6 +1218,8 @@
                                 <StackPanel>
                                     <DockPanel>
                                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                            <Button x:Name="BtnCopySetupReport" Style="{StaticResource SecondaryBtn}" Height="30" Padding="10,0" Margin="0,0,6,0" Tag="loc:BtnCopyReport" Content="Copy Report"/>
+                                            <Button x:Name="BtnOpenSetupLog" Style="{StaticResource SecondaryBtn}" Height="30" Padding="10,0" Margin="0,0,6,0" Tag="loc:BtnOpenLogShort" Content="Open Log"/>
                                             <Button x:Name="BtnExportSetupReport" Style="{StaticResource SecondaryBtn}" Height="30" Padding="12,0" Margin="0,0,8,0" Tag="loc:BtnExportReport" Content="Save Report"/>
                                             <Button x:Name="BtnRetryFailed" Style="{StaticResource SecondaryBtn}" Height="30" Padding="12,0" Margin="0,0,8,0" Tag="loc:BtnRetryFailed" Content="Retry Failed" Visibility="Collapsed" BorderBrush="#784F16" Foreground="#FDE68A"/>
                                             <Button x:Name="BtnRebootNow" Style="{StaticResource SecondaryBtn}" Height="30" Padding="12,0" Tag="loc:BtnRebootNow" Content="Restart Now" Visibility="Collapsed"/>

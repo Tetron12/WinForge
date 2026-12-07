@@ -441,376 +441,376 @@
       "Description": "Hızlı ve geniş eklenti desteğine sahip popüler Google Chrome web tarayıcısıdır."
     },
     "chromium": {
-      "Description": "Chromium: hızlı ve modern bir web tarayıcısıdır."
+      "Description": "Chrome dahil pek çok tarayıcıya temel oluşturan açık kaynaklı web tarayıcısı projesidir."
     },
     "edge": {
-      "Description": "Edge: hızlı ve modern bir web tarayıcısıdır."
+      "Description": "Chromium tabanlı, Microsoft servisleriyle entegre çalışan hızlı ve modern web tarayıcısıdır."
     },
     "firefox": {
       "Description": "Açık kaynaklı, özelleştirilebilir ve gizlilik odaklı Mozilla Firefox tarayıcısıdır."
     },
     "firefoxesr": {
-      "Description": "Firefox ESR: hızlı ve modern bir web tarayıcısıdır."
+      "Description": "Kurumsal ortamlar ve uzun süreli kararlılık için 42 haftada bir ana güncelleme alan Firefox sürümüdür."
     },
     "floorp": {
-      "Description": "Floorp: hızlı ve modern bir web tarayıcısıdır."
+      "Description": "Firefox tabanlı, yan panel ve gelişmiş özelleştirme sunan hızlı açık kaynaklı tarayıcıdır."
     },
     "helium": {
-      "Description": "Helium: hızlı ve modern bir web tarayıcısıdır."
+      "Description": "Gizlilik odaklı, hafif ve reklamsız sade bir web tarayıcısıdır."
     },
     "librewolf": {
-      "Description": "LibreWolf: hızlı ve modern bir web tarayıcısıdır."
+      "Description": "Telemetriyi tamamen kapatan, ekstra gizlilik ve güvenlik sertleştirmeli Firefox tabanlı tarayıcıdır."
     },
     "mullvadbrowser": {
-      "Description": "Mullvad Browser: hızlı ve modern bir web tarayıcısıdır."
+      "Description": "Tor Project iş birliğiyle geliştirilen, dijital parmak izi takibine karşı dirençli gizli tarayıcıdır."
     },
     "opera": {
       "Description": "Dahili reklam engelleyici, ücretsiz VPN ve çalışma alanları sunan modern tarayıcıdır."
     },
     "tor": {
-      "Description": "Tor Browser: hızlı ve modern bir web tarayıcısıdır."
+      "Description": "Tor ağı üzerinden anonim ve iz bırakmadan internette gezinme sağlayan gizlilik tarayıcısıdır."
     },
     "ungoogled": {
-      "Description": "Ungoogled Chromium: hızlı ve modern bir web tarayıcısıdır."
+      "Description": "Google servisleri ve arka plan bağlantıları çıkarılmış sade Chromium tarayıcısıdır."
     },
     "vivaldi": {
-      "Description": "Vivaldi: hızlı ve modern bir web tarayıcısıdır."
+      "Description": "Sekme gruplama, yan araç çubukları ve yoğun kişiselleştirme sunan gelişmiş tarayıcıdır."
     },
     "waterfox": {
-      "Description": "Waterfox: hızlı ve modern bir web tarayıcısıdır."
+      "Description": "Telemetrisiz, hızlı ve kullanıcı gizliliğini öne çıkaran Firefox tabanlı web tarayıcısıdır."
     },
     "ZenBrowser": {
-      "Description": "Zen Browser: hızlı ve modern bir web tarayıcısıdır."
+      "Description": "Dikey sekmeler, çalışma alanları ve yüksek performans sunan modern Firefox tabanlı tarayıcıdır."
     },
     "betterbird": {
-      "Description": "Betterbird: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+      "Description": "Mozilla Thunderbird üzerine ek özellikler ve hata düzeltmeleri eklenmiş gelişmiş e-posta istemcisidir."
     },
     "chatterino": {
-      "Description": "Chatterino: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+      "Description": "Yayıncılar ve izleyiciler için özelleştirilebilir, akıcı ve hızlı Twitch sohbet istemcisidir."
     },
     "discord": {
       "Description": "Sesli, görüntülü ve metin kanallarıyla topluluk ve ekip iletişimi sağlayan popüler platformdur."
     },
     "dorion": {
-      "Description": "Dorion: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+      "Description": "Düşük RAM tüketimi, hızlı açılış ve eklenti desteği sunan hafif alternatif Discord istemcisidir."
     },
     "matrix": {
-      "Description": "Element: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+      "Description": "Merkeziyetsiz Matrix ağı üzerinde uçtan uca şifreli iletişim sağlayan açık kaynaklı sohbet istemcisidir."
     },
     "pidgin": {
-      "Description": "Pidgin: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+      "Description": "IRC, XMPP ve birçok klasik sohbet ağını tek arayüzde birleştiren açık kaynaklı mesajlaşma aracıdır."
     },
     "protonmail": {
-      "Description": "Proton Mail: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+      "Description": "Proton tarafından sunulan sıfır erişimli şifrelemeye sahip güvenli e-posta masaüstü uygulamasıdır."
     },
     "qtox": {
-      "Description": "QTox: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+      "Description": "Sunucusuz ve eşten eşe şifreli mesajlaşma, ses ve görüntülü görüşme sunan açık kaynaklı istemcidir."
     },
     "signal": {
-      "Description": "Signal: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+      "Description": "Güvenli ve gizli iletişim için uçtan uca şifreleme sunan bağımsız mesajlaşma uygulamasıdır."
     },
     "slack": {
-      "Description": "Slack: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+      "Description": "Ekipler arası kanal bazlı iletişim, dosya paylaşımı ve iş birliği sağlayan çalışma alanı platformudur."
     },
     "teams": {
-      "Description": "Teams: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+      "Description": "Microsoft 365 ile entegre çalışan toplantı, görüntülü görüşme ve ekip içi mesajlaşma platformudur."
     },
     "teamspeak3": {
-      "Description": "TeamSpeak 3: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+      "Description": "Düşük gecikmeli, kristal netliğinde ses kalitesi ve sunucu kontrollü klasik oyuncu iletişim aracıdır."
     },
     "teamspeak6": {
-      "Description": "TeamSpeak 6: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+      "Description": "Modern arayüz ve düşük gecikmeli ses kanalları sunan yeni nesil TeamSpeak iletişim istemcisidir."
     },
     "telegram": {
       "Description": "Hızlı, bulut tabanlı ve masaüstüne tam uyumlu anlık mesajlaşma uygulamasıdır."
     },
     "thunderbird": {
-      "Description": "Thunderbird: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+      "Description": "Mozilla tarafından geliştirilen ücretsiz, açık kaynaklı e-posta, takvim ve RSS haber istemcisidir."
     },
     "trillian": {
-      "Description": "Trillian: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+      "Description": "Farklı sohbet ağlarını ve hesapları tek pencerede birleştiren çoklu platform mesajlaşma aracıdır."
     },
     "vesktop": {
-      "Description": "Vesktop: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+      "Description": "Yerleşik Vencord desteği ve akıcı ekran paylaşımıyla optimize edilmiş alternatif Discord istemcisidir."
     },
     "viber": {
-      "Description": "Viber: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+      "Description": "Grup sohbeti, sesli arama ve görüntülü görüşme sunan ücretsiz masaüstü mesajlaşma uygulamasıdır."
     },
     "whatsapp": {
-      "Description": "WhatsApp Desktop: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+      "Description": "Meta tarafından Microsoft Store üzerinden dağıtılan resmi Windows WhatsApp masaüstü istemcisidir."
     },
     "zoom": {
-      "Description": "Zoom: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+      "Description": "Çevrimiçi toplantılar, web seminerleri ve ekran paylaşımları için yaygın kullanılan görüntülü konferans aracıdır."
     },
     "1password": {
-      "Description": "1Password: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Parolaları, geçiş anahtarlarını ve hassas notları şifreli kasada yöneten popüler parola yöneticisidir."
     },
     "7zip": {
       "Description": "Yüksek sıkıştırma oranlı, hafif ve açık kaynaklı dosya arşivleme aracıdır."
     },
     "abdownloadmanager": {
-      "Description": "AB Download Manager: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Çok parçacıklı indirme, zamanlama, hız sınırı ve tarayıcı yakalama sunan açık kaynaklı indirme yöneticisidir."
     },
     "anydesk": {
-      "Description": "AnyDesk: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Düşük gecikmeli ve hızlı bağlantı sunan hafif uzak masaüstü erişim ve teknik destek yazılımıdır."
     },
     "autohotkey": {
-      "Description": "AutoHotkey: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Windows'ta klavye kısayolları, makrolar ve otomasyon betikleri yazmak için güçlü betik dilidir."
     },
     "blurautoclicker": {
-      "Description": "BlurAutoClicker: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Gelişmiş tıklama aralıkları ve yüksek performans sunan hafif otomatik tıklama aracıdır."
     },
     "bulkcrapuninstaller": {
-      "Description": "Bulk Crap Uninstaller: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "İstenmeyen programları topluca kaldıran ve kalan artıkları temizleyen açık kaynaklı kaldırma aracıdır."
     },
     "ccleaner": {
-      "Description": "CCleaner: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Tarayıcı önbelleğini, geçici dosyaları ve gereksiz kalıntıları temizleyen sistem bakım aracıdır."
     },
     "CloudflareWARP": {
-      "Description": "Cloudflare WARP: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Cloudflare DNS ve WireGuard altyapısını kullanan ücretsiz/freemium internet hızlandırma ve VPN istemcisidir."
     },
     "crystaldiskinfo": {
-      "Description": "Crystal Disk Info: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "HDD ve SSD disklerin S.M.A.R.T. sağlık durumunu, sıcaklığını ve ömrünü gösteren izleme aracıdır."
     },
     "crystaldiskmark": {
-      "Description": "Crystal Disk Mark: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "SSD ve sabit disklerin sıralı/rastgele okuma ve yazma hızlarını ölçen performans test aracıdır."
     },
     "deskflow": {
-      "Description": "Deskflow: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Tek klavye ve fareyi yerel ağdaki birden fazla bilgisayar arasında paylaştıran açık kaynaklı KVM aracıdır."
     },
     "dropbox": {
-      "Description": "Dropbox: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Dosyaları cihazlar arasında otomatik eşitleyen ve paylaşmayı kolaylaştıran bulut depolama istemcisidir."
     },
     "enteauth": {
-      "Description": "Ente Auth: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "İki faktörlü doğrulama (2FA) kodlarını uçtan uca şifreli ve çapraz platformlu yedekleyen açık kaynaklı araçtır."
     },
     "everything": {
       "Description": "NTFS sürücülerdeki tüm dosya ve klasörleri anlık olarak arayan ultra hızlı arama motorudur."
     },
     "flux": {
-      "Description": "F.lux: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Günün saatine göre ekran renk sıcaklığını ayarlayarak gece göz yorgunluğunu azaltan uygulamadır."
     },
     "files": {
-      "Description": "Files: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Sekmeli gezinti, sütun görünümü ve modern Windows 11 tasarımına sahip alternatif dosya gezginidir."
     },
     "glary": {
-      "Description": "Glary Utilities: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Tek noktadan geçici dosya temizliği, başlangıç yönetimi ve bakım sunan sistem yardımcı paketidir."
     },
     "glazewm": {
-      "Description": "GlazeWM: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "i3 ve Polybar'dan esinlenen, pencereleri klavye ile otomatik döşeyen (tiling) pencere yöneticisidir."
     },
     "googledrive": {
-      "Description": "Google Drive: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Dosya ve klasörleri Google hesabınızla masaüstünden doğrudan senkronize eden bulut istemcisidir."
     },
     "googleearth": {
-      "Description": "Google Earth Pro: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Yüksek çözünürlüklü 3D uydu görüntüleri, haritalar ve coğrafi ölçüm sunan keşif yazılımıdır."
     },
     "greenshot": {
-      "Description": "Greenshot: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Hızlı ekran görüntüsü alma, ok/kutu ekleme ve karartma yapabilen hafif yakalama aracıdır."
     },
     "xeheditor": {
-      "Description": "HxD Hex Editor: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Büyük ikili dosyaları ve bellek dökümlerini hızla inceleyip düzenleyebilen ücretsiz Hex editörüdür."
     },
     "imgburn": {
-      "Description": "ImgBurn: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "ISO kalıplarını yazdırma, disk imajı oluşturma ve doğrulama işlemlerini yapan hafif araçtır."
     },
     "internetdownloadmanager": {
-      "Description": "Internet Download Manager: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "İndirmeleri hızlandıran, duraklatıp devam ettiren ve tarayıcı videolarını yakalayan indirme yöneticisidir."
     },
     "jpegview": {
-      "Description": "JPEG View: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "JPEG, PNG, WEBP, AVIF, JXL ve RAW formatlarını anında açan ultra hafif görüntüleyici ve hızlı düzenleyicidir."
     },
     "keepass2": {
-      "Description": "KeePass 2: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Yerel şifreli veritabanı dosyaları (.kdbx) kullanan köklü ve açık kaynaklı çevrimdışı parola yöneticisidir."
     },
     "keepassxc": {
-      "Description": "KeePassXC: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Modern arayüzlü, eklentisiz güvenli tarayıcı entegrasyonlu ve çapraz platformlu açık kaynak parola kasasıdır."
     },
     "minitoolpartitionwizard": {
-      "Description": "MiniTool Partition Wizard: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Disk bölümlerini boyutlandırma, birleştirme ve dosya sistemlerini dönüştürme imkânı sunan disk yöneticisidir."
     },
     "msedgeredirect": {
-      "Description": "MSEdgeRedirect: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Windows Haberler, Arama ve Hava Durumu bağlantılarının Edge yerine varsayılan tarayıcınızda açılmasını sağlar."
     },
     "nanazip": {
-      "Description": "NanaZip: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "7-Zip tabanlı, Windows 11 sağ tık menüsüyle tam uyumlu hızlı dosya arşivleme ve çıkarma aracıdır."
     },
     "nilesoftShell": {
-      "Description": "Nilesoft Shell: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Windows sağ tık bağlam menüsünü tamamen özelleştiren ve akıllı kısayollar ekleyen hızlı kabuk uzantısıdır."
     },
     "nvclean": {
-      "Description": "NVCleanstall: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "NVIDIA sürücülerinden telemetri ve gereksiz bileşenleri çıkararak temiz ve hafif sürücü kurulumu sağlar."
     },
     "nvda": {
-      "Description": "NVDA (NV Access): Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Görme engelli ve az gören kullanıcılar için ücretsiz, açık kaynaklı Windows ekran okuyucu yazılımıdır."
     },
     "OFGB": {
-      "Description": "OFGB (Oh Frick Go Back): Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Windows 11 içindeki reklam önerilerini ve sponsorlu alanları tek arayüzden kapatmayı sağlayan yardımcı araçtır."
     },
     "OPAutoClicker": {
-      "Description": "OPAutoClicker: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "İmleç konumunda veya sabit koordinatlarda ayarlanabilir hızla otomatik tıklama yapan sade araçtır."
     },
     "openshell": {
-      "Description": "Open-Shell: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Windows'a klasik Başlat menüsü stilleri ve özelleştirilebilir Gezgin araç çubuğu kazandıran açık kaynaklı araçtır."
     },
     "openrgb": {
-      "Description": "OpenRGB: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Anakart, RAM, ekran kartı ve çevre birimlerinin RGB aydınlatmasını üretici yazılımı olmadan yönetir."
     },
     "OVirtualBox": {
-      "Description": "Oracle VirtualBox: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Windows üzerinde izole sanal makineler ve farklı işletim sistemleri çalıştıran ücretsiz sanallaştırma aracıdır."
     },
     "parsec": {
-      "Description": "Parsec: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Oyun ve uzaktan masaüstü çalışması için ultra düşük gecikmeli ve yüksek FPS akış sağlayan bağlantı aracıdır."
     },
     "peazip": {
-      "Description": "PeaZip: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "ZIP, 7Z, RAR, TAR ve pek çok arşivi açabilen, güçlü şifreleme destekli açık kaynaklı arşiv yöneticisidir."
     },
     "policyplus": {
-      "Description": "Policy Plus: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Home sürümleri dahil tüm Windows sürümlerinde Yerel Grup İlkesi Düzenleyicisi (gpedit) sunar."
     },
     "processlasso": {
-      "Description": "Process Lasso: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "İşlem önceliklerini ve CPU çekirdek atamalarını dinamik yöneterek sistem akıcılığını koruyan optimizasyon aracıdır."
     },
     "protonauth": {
-      "Description": "Proton Authenticator: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Proton tarafından geliştirilen, 2FA doğrulama kodlarını güvenle senkronize eden kimlik doğrulayıcı uygulamasıdır."
     },
     "protondrive": {
-      "Description": "Proton Drive: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "İsviçre gizlilik yasaları ve uçtan uca şifreleme ile dosyalarınızı koruyan bulut depolama istemcisidir."
     },
     "protonpass": {
-      "Description": "Proton Pass: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Şifreli parola kasası, takma e-posta adresleri ve geçiş anahtarı desteği sunan Proton parola yöneticisidir."
     },
     "qbittorrent": {
-      "Description": "qBittorrent: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Reklamsız, hafif, açık kaynaklı ve gelişmiş filtreleme/RSS özellikli popüler BitTorrent istemcisidir."
     },
     "revo": {
-      "Description": "Revo Uninstaller: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Programları kaldırdıktan sonra kalan kayıt defteri ve dosya artıklarını tarayarak tertemiz temizleyen araçtır."
     },
     "signalrgb": {
-      "Description": "SignalRGB: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Farklı markalara ait tüm RGB donanım ve ekipmanların ışık efektlerini tek uygulamada senkronize eder."
     },
     "sdio": {
-      "Description": "Snappy Driver Installer Origin: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Çevrimdışı ve çevrimiçi geniş sürücü paketi veritabanıyla Windows sürücülerini güncelleyen açık kaynaklı araçtır."
     },
     "startallback": {
-      "Description": "StartAllBack: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Windows 11 görev çubuğunu, Başlat menüsünü ve Dosya Gezgini'ni klasik ve hızlı bir yapıya kavuşturur."
     },
     "teamviewer": {
-      "Description": "TeamViewer: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Dünya genelinde uzak bilgisayarlara hızlı erişim ve destek bağlantısı kuran popüler uzak masaüstü yazılımıdır."
     },
     "teracopy": {
-      "Description": "TeraCopy: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Büyük dosya kopyalama ve taşıma işlemlerini doğrulamalı, duraklatılabilir ve hata toleranslı şekilde hızlandırır."
     },
     "tightvnc": {
-      "Description": "TightVNC: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Yerel ağ veya internet üzerinden VNC protokolüyle uzak bilgisayar kontrolü sağlayan hafif açık kaynaklı yazılımdır."
     },
     "totalcommander": {
-      "Description": "Total Commander: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Çift panelli arayüzü, yerleşik FTP istemcisi ve eklentileriyle profesyonel dosya yöneticisidir."
     },
     "ttaskbar": {
-      "Description": "TranslucentTB: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Windows görev çubuğunu saydam, bulanık veya tamamen şeffaf görünüme getiren hafif özelleştirme aracıdır."
     },
     "treesize": {
-      "Description": "TreeSize Free: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Hangi klasörün ve dosyanın diskte ne kadar yer kapladığını hızla tarayıp görselleştiren disk analiz aracıdır."
     },
     "ultravnc": {
-      "Description": "UltraVNC: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Dosya aktarımı ve şifreleme eklentileri sunan açık kaynaklı Windows VNC uzak erişim sunucu ve görüntüleyicisidir."
     },
     "wingetui": {
-      "Description": "UniGetUI: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "WinGet, Chocolatey ve Scoop paket yöneticilerini tek modern grafik arayüzden yönetip güncellemenizi sağlar."
     },
     "windirstat": {
-      "Description": "WinDirStat: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Diskteki tüm dosyaların boyutlarını renkli ağaç haritası (treemap) ile gösterip temizlemenize yardımcı olur."
     },
     "winrar": {
-      "Description": "WinRAR: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "RAR ve ZIP arşivlerini yüksek sıkıştırmayla oluşturan ve çıkaran köklü dosya sıkıştırma yazılımıdır."
     },
     "WiseProgramUninstaller": {
-      "Description": "Wise Program Uninstaller (WiseCleaner): Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+      "Description": "Standart ve inatçı programları kalıntı bırakmadan hızla kaldıran kullanıcı dostu kaldırma aracıdır."
     },
     "wiztree": {
       "Description": "Disk alanını en çok tüketen klasör ve dosyaları saniyeler içinde görselleştiren analiz aracıdır."
     },
     "java21": {
-      "Description": "Amazon Corretto 21 (LTS): yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Amazon tarafından ücretsiz ve uzun süreli destekle (LTS) sunulan üretim kalitesinde OpenJDK 21 dağıtımıdır."
     },
     "java25": {
-      "Description": "Amazon Corretto 25 (LTS): yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Amazon tarafından sunulan güncel ve uzun süreli destekli (LTS) OpenJDK 25 geliştirme kitidir."
     },
     "java8": {
-      "Description": "Amazon Corretto 8 (LTS): yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Klasik Java uygulamaları ve eski projeler için Amazon tarafından sunulan OpenJDK 8 (LTS) sürümüdür."
     },
     "arduinoide": {
-      "Description": "Arduino IDE 2: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Arduino mikrodenetleyici kartlarını programlamak için otomatik tamamlamalı ve yerleşik seri monitörlü modern IDE'dir."
     },
     "bruno": {
-      "Description": "Bruno: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Koleksiyonları düz metin dosyaları olarak Git ile yönetmeye uygun, yerel ve çevrimdışı API istemcisidir."
     },
     "chatgpt": {
-      "Description": "ChatGPT Desktop: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "OpenAI tarafından Microsoft Store üzerinden sunulan resmi ChatGPT Windows masaüstü uygulamasıdır."
     },
     "claude-code": {
-      "Description": "Claude Code: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Anthropic tarafından terminal ve IDE akışları için geliştirilen otonom yapay zekâ kodlama ajanı CLI aracıdır."
     },
     "claude": {
-      "Description": "Claude Desktop: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Anthropic Claude yapay zekâ asistanıyla hızlı sohbet, kod analizi ve çalışma alanı sunan masaüstü uygulamasıdır."
     },
     "clink": {
       "Description": "Windows cmd.exe kabuğuna GNU Readline, gelişmiş tamamlama, geçmiş araması ve Lua desteği ekler."
     },
     "cmake": {
-      "Description": "CMake: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "C/C++ ve çapraz platformlu yazılım projelerini derlemek, test etmek ve paketlemek için standart derleme sistemidir."
     },
     "codex": {
-      "Description": "Codex: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "OpenAI tarafından sunulan, doğrudan yerel terminalinizde çalışıp kod düzenleyen yapay zekâ kodlama ajanı CLI'dır."
     },
     "cursor": {
       "Description": "VS Code tabanlı, yapay zeka kod asistanı yerleşik modern geliştirici editörüdür."
     },
     "dockerdesktop": {
-      "Description": "Docker Desktop: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Windows üzerinde konteyner imajları oluşturma, yönetme ve çalıştırma ortamı sağlayan Docker masaüstü aracıdır."
     },
     "temurin17": {
-      "Description": "Eclipse Temurin JDK 17 (LTS): yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Eclipse Adoptium tarafından topluluk destekli sunulan kurumsal OpenJDK 17 (LTS) geliştirme kitidir."
     },
     "temurin21": {
-      "Description": "Eclipse Temurin JDK 21 (LTS): yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Eclipse Adoptium tarafından sunulan güncel, açık kaynaklı ve üretime hazır OpenJDK 21 (LTS) sürümüdür."
     },
     "fnm": {
-      "Description": "Fast Node Manager: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Rust ile yazılmış, projeler arasında farklı Node.js sürümlerini anında kuran ve değiştiren hızlı sürüm yöneticisidir."
     },
     "git": {
       "Description": "Yazılım projelerinde sürüm kontrolü için kullanılan standart dağıtık Git aracıdır."
     },
     "gitextensions": {
-      "Description": "Git Extensions: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Git depoları, dallar, geçmiş grafiği ve commit işlemlerini görsel olarak yöneten güçlü Windows aracıdır."
     },
     "githubcli": {
       "Description": "Pull request, issue ve depo yönetimini doğrudan komut satırına taşıyan resmi GitHub CLI aracıdır."
     },
     "githubdesktop": {
-      "Description": "GitHub Desktop: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "GitHub depolarıyla çalışmayı, branch yönetimini ve pull request akışını kolaylaştıran sade görsel Git istemcisidir."
     },
     "golang": {
-      "Description": "Go: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Yalın sözdizimi, yerleşik eşzamanlılık desteği ve hızlı derlemesiyle bilinen Go programlama dilidir."
     },
     "hugo": {
-      "Description": "Hugo: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Statik web siteleri, bloglar ve dokümantasyon sitelerini milisaniyeler içinde üreten en hızlı statik site oluşturucudur."
     },
     "jetbrains": {
-      "Description": "Jetbrains Toolbox: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "IntelliJ IDEA, PyCharm, Rider ve diğer JetBrains IDE'lerini tek yerden kurup güncelleyen yönetim aracıdır."
     },
     "lazygit": {
       "Description": "Terminal üzerinden hızlı sahneleme, commit ve dal yönetimi sunan TUI Git istemcisidir."
     },
     "Lua": {
-      "Description": "Lua: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Windows üzerinde Lua betik dili ve ek modülleriyle hazır geliştirme ortamı kuran pakettir."
     },
     "neovim": {
-      "Description": "Neovim: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Vim mirasını modern eklenti mimarisi, LSP desteği ve Lua yapılandırmasıyla güçlendiren genişletilebilir kod editörüdür."
     },
     "nodejs": {
-      "Description": "NodeJS: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Chrome V8 motoru üzerinde çalışan, sunucu ve CLI JavaScript/TypeScript uygulamaları için standart çalışma zamanıdır."
     },
     "nodejslts": {
       "Description": "Sunucu tarafı ve modern JavaScript araçları için uzun süreli destekli (LTS) Node.js sürümüdür."
@@ -819,214 +819,214 @@
       "Description": "Sözdizimi vurgulamalı, sekme destekli, hızlı ve açık kaynaklı metin ve kod düzenleyicidir."
     },
     "posh": {
-      "Description": "Oh My Posh (Prompt): yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "PowerShell, CMD ve pek çok kabuk için Git durumu ve simgelerle zenginleştirilmiş tema motorudur."
     },
     "opencode": {
-      "Description": "OpenCode: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Yerel veya bulut yapay zekâ modelleriyle çalışan, sağlayıcıdan bağımsız açık kaynaklı terminal kodlama ajanıdır."
     },
     "pnpm": {
-      "Description": "pnpm: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Sert bağlantılı ortak depo yapısı sayesinde disk alanından tasarruf sağlayan çok hızlı Node.js paket yöneticisidir."
     },
     "postman": {
-      "Description": "Postman: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "REST, GraphQL ve gRPC API isteklerini tasarlama, test etme ve ekipçe dokümante etme platformudur."
     },
     "python3": {
       "Description": "Veri bilimi, otomasyon ve web geliştirme için resmi Python 3 programlama dilidir."
     },
     "rlang": {
-      "Description": "R for Windows: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "İstatistiksel hesaplama, veri analizi ve akademik grafikler için geliştirilmiş R programlama dili ortamıdır."
     },
     "Ruby": {
-      "Description": "Ruby: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "MSYS2 geliştirme araçlarıyla birlikte Windows üzerine tam Ruby çalışma ortamı kurar."
     },
     "rustlang": {
-      "Description": "Rust: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Bellek güvenliği, sıfır maliyetli soyutlama ve yüksek performans odaklı Rust programlama dili araç zinciridir."
     },
     "starship": {
-      "Description": "Starship (Shell Prompt): yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "PowerShell ve tüm kabuklarda çalışan, Rust ile yazılmış son derece hızlı ve özelleştirilebilir komut satırı istemidir."
     },
     "sublimetext": {
-      "Description": "Sublime Text: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Büyük dosyaları anında açabilen, çoklu seçim ve akıcı arayüzüyle ünlü hafif kod ve metin editörüdür."
     },
     "unity": {
-      "Description": "Unity Game Engine: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "2D, 3D, VR ve mobil oyunlar ile etkileşimli uygulamalar geliştirmek için kapsamlı Unity oyun motorudur."
     },
     "uv": {
-      "Description": "uv: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Rust ile yazılmış, pip/venv yerine geçen ultra hızlı Python paket ve proje ortam yöneticisidir."
     },
     "vagrant": {
-      "Description": "Vagrant: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Tekrarlanabilir sanal makine geliştirme ortamlarını basit yapılandırma dosyalarından otomatik kurar ve yönetir."
     },
     "visualstudio2022": {
-      "Description": "Visual Studio 2022: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "C#, C++, .NET ve masaüstü/web projeleri geliştirmek ve hata ayıklamak için Microsoft'un tam kapsamlı IDE'sidir."
     },
     "visualstudio2026": {
-      "Description": "Visual Studio 2026: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "En yeni .NET ve C++ araç zincirleriyle uygulama geliştirme ve hata ayıklama sunan yeni nesil Visual Studio IDE'sidir."
     },
     "vscode": {
       "Description": "Zengin eklenti ekosistemine ve hata ayıklama araçlarına sahip modern kod editörüdür."
     },
     "vscodium": {
-      "Description": "VS Codium: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Microsoft telemetrisi ve özel lisans katmanı olmadan derlenmiş saf açık kaynaklı VS Code dağıtımıdır."
     },
     "winmerge": {
       "Description": "Dosya ve klasör farklarını görsel olarak karşılaştırıp birleştiren açık kaynaklı araçtır."
     },
     "yarn": {
-      "Description": "Yarn: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "JavaScript ve monorepo projeleri için deterministik ve hızlı bağımlılık yönetim aracıdır."
     },
     "Zed": {
-      "Description": "Zed: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+      "Description": "Rust tabanlı, GPU hızlandırmalı arayüzü ve sıfıra yakın gecikmesiyle dikkat çeken modern kod editörüdür."
     },
     "adobe": {
-      "Description": "Adobe Acrobat Reader: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+      "Description": "PDF belgelerini görüntüleme, imzalama, form doldurma ve yazdırma için standart ücretsiz Adobe PDF okuyucusudur."
     },
     "openoffice": {
-      "Description": "Apache OpenOffice: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+      "Description": "Metin belgesi, hesap tablosu ve sunum araçları içeren köklü ve ücretsiz açık kaynak ofis paketidir."
     },
     "cutepdf": {
-      "Description": "CutePDF Writer: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+      "Description": "Herhangi bir Windows uygulamasından Yazdır seçeneğiyle temiz PDF dosyaları oluşturmanızı sağlayan sanal yazıcıdır."
     },
     "drawio": {
-      "Description": "draw.io Desktop: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+      "Description": "Akış şemaları, ağ diyagramları, mimari çizimler ve UML şemaları için tamamen ücretsiz çevrimdışı çizim aracıdır."
     },
     "evernote": {
-      "Description": "Evernote: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+      "Description": "Not alma, web içeriklerini kırpma ve belgeleri cihazlar arasında düzenleme platformudur."
     },
     "foxpdfreader": {
-      "Description": "Foxit PDF Reader: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+      "Description": "Hızlı açılışı, sekme desteği ve şerit arayüzüyle bilinen ücretsiz PDF görüntüleme ve açıklama aracıdır."
     },
     "grammarly": {
-      "Description": "Grammarly Desktop: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+      "Description": "Windows uygulamalarında İngilizce yazım, dil bilgisi, akıcılık ve üslup denetimi yapan yazma asistanıdır."
     },
     "joplin": {
-      "Description": "Joplin: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+      "Description": "Markdown destekli, uçtan uca şifreli senkronizasyon sunan açık kaynaklı not alma ve yapılacaklar uygulamasıdır."
     },
     "libreoffice": {
-      "Description": "LibreOffice: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+      "Description": "Word, Excel ve PowerPoint dosyalarıyla yüksek uyumluluğa sahip güçlü ve tamamen ücretsiz ofis paketidir."
     },
     "miktex": {
-      "Description": "MiKTeX: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+      "Description": "Akademik makale ve TeX/LaTeX belgelerini derlerken eksik paketleri otomatik kuran modern LaTeX dağıtımıdır."
     },
     "naps2": {
-      "Description": "NAPS2 (Scanner): belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+      "Description": "Tarayıcılardan hızlıca belge tarayıp PDF/görsel olarak düzenlemeyi ve OCR uygulamayı sağlayan sade araçtır."
     },
     "obsidian": {
-      "Description": "Obsidian: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+      "Description": "Yerel Markdown dosyaları üzerinde çalışan, çift yönlü bağlantılar ve grafik görünümü sunan bilgi yönetimi aracıdır."
     },
     "okular": {
-      "Description": "Okular: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+      "Description": "KDE tarafından geliştirilen, PDF, EPUB, DjVu ve çizgi roman formatlarını destekleyen çok yönlü belge okuyucusudur."
     },
     "onlyoffice": {
-      "Description": "ONLYOFFICE Desktop: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+      "Description": "Microsoft Office formatlarıyla tam uyumlu modern arayüzlü metin, tablo ve sunum düzenleyicisidir."
     },
     "pdf-xchange": {
-      "Description": "PDF-XChange Editor: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+      "Description": "PDF düzenleme, açıklama ekleme, sayfa işleme ve dijital imza konusunda gelişmiş özellikler sunan PDF editörüdür."
     },
     "pdf24creator": {
-      "Description": "PDF24 Creator: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+      "Description": "PDF birleştirme, bölme, sıkıştırma ve dönüştürme araçlarını tamamen ücretsiz ve çevrimdışı sunan pakettir."
     },
     "pdfgear": {
-      "Description": "PDFgear: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+      "Description": "Ücretsiz PDF okuma, düzenleme, dönüştürme ve sayfa yönetimi sunan modern masaüstü PDF aracıdır."
     },
     "pdfsam": {
-      "Description": "PDFsam Basic: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+      "Description": "Büyük PDF belgelerini kolayca bölme, birleştirme, ayırma ve sayfa döndürme işlemlerini yapan açık kaynak araçtır."
     },
     "qownnotes": {
-      "Description": "QOwnNotes: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+      "Description": "Düz Markdown dosyalarını Nextcloud/ownCloud ile senkronize edebilen hafif ve açık kaynaklı not uygulamasıdır."
     },
     "simplenote": {
-      "Description": "Simplenote: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+      "Description": "Tüm cihazlarda anlık senkronize olan, sade ve dikkat dağıtmayan hızlı not tutma uygulamasıdır."
     },
     "sumatra": {
       "Description": "Anında açılan, ultra hafif PDF, ePub ve çizgi roman görüntüleyicisidir."
     },
     "xournal": {
-      "Description": "Xournal++: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+      "Description": "PDF üzerine kalemle el yazısı notlar alma ve ders/sunum çizimleri yapma konusunda uzman açık kaynak araçtır."
     },
     "zotero": {
-      "Description": "Zotero: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+      "Description": "Akademik kaynakları, makale PDF'lerini ve atıfları toplayıp otomatik kaynakça oluşturan araştırma asistanıdır."
     },
     "aimp": {
-      "Description": "AIMP (Music Player): medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "Yüksek ses kalitesi, zengin format desteği ve düşük kaynak tüketimiyle öne çıkan gelişmiş müzik oynatıcısıdır."
     },
     "audacity": {
-      "Description": "Audacity: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "Ses kaydı alma, gürültü temizleme, kesme ve çok kanallı düzenleme yapabilen klasik açık kaynak ses editörüdür."
     },
     "blender": {
-      "Description": "Blender (3D Graphics): medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "3D modelleme, heykel, animasyon, görsel efekt ve video kurgu sunan endüstri standardı açık kaynaklı 3D stüdyodur."
     },
     "calibre": {
-      "Description": "Calibre: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "E-kitap kütüphanenizi yönetme, EPUB/MOBI/PDF dönüştürme ve okuyuculara aktarma için eksiksiz e-kitap aracıdır."
     },
     "eartrumpet": {
-      "Description": "EarTrumpet (Audio): medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "Windows ses düzeylerini uygulama başına ayrı ayrı ve hızlıca yönetmeyi sağlayan modern görev çubuğu ses kontrolüdür."
     },
     "faststone": {
-      "Description": "FastStone Image Viewer: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "Hızlı fotoğraf gezgini, toplu yeniden adlandırma, boyutlandırma ve pratik rötuş sunan hafif resim görüntüleyicidir."
     },
     "fileconverter": {
-      "Description": "File Converter: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "Windows sağ tık menüsünden görsel, ses, video ve belgeleri tek tıkla başka formatlara dönüştürür ve sıkıştırır."
     },
     "foobar": {
-      "Description": "foobar2000 (Music Player): medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "Modüler yapısı, ses odyofili desteği (ASIO/WASAPI) ve ultra hafifliğiyle tanınan özelleştirilebilir müzik çalardır."
     },
     "gimp": {
-      "Description": "GIMP (Image Editor): medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "Katmanlar, maskeler ve eklentilerle fotoğraf rötuşu ve grafik tasarımı yapabilen açık kaynaklı raster görsel editörüdür."
     },
     "handbrake": {
-      "Description": "HandBrake: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "Videoları modern H.264/H.265/AV1 kodeklerine dönüştürerek boyut küçülten ve format çeviren açık kaynaklı kodlayıcıdır."
     },
     "imageglass": {
       "Description": "Modern arayüzlü, RAW/WebP/PNG dahil pek çok formatı hızlı açan görsel görüntüleyicidir."
     },
     "inkscape": {
-      "Description": "Inkscape: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "SVG standardını yerel olarak kullanan, logo ve vektörel illüstrasyon çizimleri için profesyonel açık kaynak araçtır."
     },
     "irfanview": {
-      "Description": "IrfanView: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "Saniyeler içinde açılan, eklentilerle yüzlerce görseli destekleyen ve toplu işlem yapabilen klasik resim görüntüleyicidir."
     },
     "itunes": {
-      "Description": "iTunes: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "Apple müzik arşivi yönetimi, podcast dinleme ve iPhone/iPad cihaz senkronizasyonu sağlayan medya uygulamasıdır."
     },
     "klite": {
       "Description": "Eksiksiz video/ses oynatımı için temel DirectShow kodeklerini içeren standart pakettir."
     },
     "krita": {
-      "Description": "Krita: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "Dijital çizim tabletleri, konsept sanat ve illüstrasyon çalışmaları için geliştirilmiş profesyonel açık kaynaklı boyama stüdyosudur."
     },
     "lavfilters": {
-      "Description": "LAV Filters: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "FFmpeg tabanlı, pek çok video oynatıcıya yüksek kaliteli DirectShow çözücü ve ayırıcı kazandıran kodek paketidir."
     },
     "mpchc": {
-      "Description": "Media Player Classic - Home Cinema: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "Düşük CPU/GPU kullanımı ve dahili kodekleriyle her türlü videoyu akıcı oynatan klasik açık kaynaklı medya oynatıcıdır."
     },
     "mediamonkey": {
-      "Description": "MediaMonkey: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "On binlerce şarkı ve videodan oluşan büyük medya arşivlerini etiketleyip düzenlemek için gelişmiş müzik yöneticisidir."
     },
     "mpc-qt": {
-      "Description": "mpc-qt: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "Media Player Classic arayüz alışkanlığını modern Qt ve libmpv motoruyla birleştiren açık kaynaklı video oynatıcıdır."
     },
     "mpv": {
-      "Description": "mpv: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "Minimalist arayüzlü, GPU hızlandırmalı, yüksek renk doğruluğu ve geniş kodek desteği sunan güçlü açık kaynaklı oynatıcıdır."
     },
     "musicbee": {
-      "Description": "MusicBee: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "Geniş müzik arşivlerini otomatik etiketleme, eklentiler ve podcast yönetimiyle düzenleyen zengin ses oynatıcısıdır."
     },
     "nomacs": {
-      "Description": "nomacs: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "PSD ve kamera RAW formatları dahil yaygın tüm görselleri hızla açıp karşılaştırabilen açık kaynak resim görüntüleyicidir."
     },
     "obs": {
       "Description": "Ekran kaydı ve canlı yayın için endüstri standardı açık kaynaklı stüdyo yazılımıdır."
     },
     "Paintdotnet": {
-      "Description": "Paint.NET: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "Katman desteği, eklentiler ve pratik arayüzüyle fotoğraf düzenlemeyi kolaylaştıran ücretsiz Windows resim editörüdür."
     },
     "sharex": {
       "Description": "Gelişmiş ekran görüntüsü alma, düzenleme ve ekran kaydı sunan açık kaynaklı araçtır."
     },
     "shotcut": {
-      "Description": "Shotcut: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "4K zaman çizelgesi, filtreler ve donanım hızlandırma desteği sunan ücretsiz ve açık kaynaklı video kurgu programıdır."
     },
     "spotify": {
       "Description": "Milyonlarca şarkı ve podcast’e anında erişim sunan dijital müzik akış platformudur."
@@ -1035,157 +1035,157 @@
       "Description": "Neredeyse tüm video ve ses formatlarını ek kodek olmadan oynatan açık kaynaklı medya oynatıcıdır."
     },
     "winamp": {
-      "Description": "Winamp: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "Klasik arayüzü, çalma listeleri ve düşük kaynak kullanımıyla efsaneleşmiş hafif Windows müzik oynatıcısıdır."
     },
     "xnview": {
-      "Description": "XnView MP: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+      "Description": "500'den fazla görsel formatını görüntüleyen, toplu dönüştüren ve meta verileri düzenleyen hızlı fotoğraf yöneticisidir."
     },
     "battlenet": {
-      "Description": "Battle.net: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+      "Description": "World of Warcraft, Diablo, Overwatch ve Call of Duty gibi Activision Blizzard oyunlarının resmi başlatıcısıdır."
     },
     "cemu": {
-      "Description": "Cemu: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+      "Description": "PC üzerinde yüksek çözünürlük ve kare hızıyla Wii U oyunlarını çalıştırmayı sağlayan popüler emülatördür."
     },
     "Overwolf": {
-      "Description": "CurseForge: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+      "Description": "Minecraft, World of Warcraft ve pek çok oyunda mod ve eklenti paketlerini kolayca yöneten CurseForge masaüstü aracıdır."
     },
     "eaapp": {
-      "Description": "EA App: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+      "Description": "Electronic Arts oyunlarını ve EA Play kütüphanesini yönetmek için resmi yeni nesil Windows oyun başlatıcısıdır."
     },
     "es-de": {
-      "Description": "EmulationStation Desktop Edition: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+      "Description": "Emülatör oyun koleksiyonunuzu tek, düzenli ve görsel açıdan zengin bir arayüzde toplayan başlatıcıdır."
     },
     "epicgames": {
-      "Description": "Epic Games Launcher: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+      "Description": "Epic Games Store kütüphanesi, haftalık ücretsiz oyunlar ve Unreal Engine erişimi sunan resmi oyun istemcisidir."
     },
     "geforcenow": {
-      "Description": "GeForce NOW: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+      "Description": "NVIDIA bulut sunucuları üzerinden sahip olduğunuz PC oyunlarını düşük gecikmeyle akış halinde oynatan istemcidir."
     },
     "gog": {
-      "Description": "GOG Galaxy: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+      "Description": "DRM'siz GOG oyun kütüphanenizi yöneten ve diğer oyun platformlarını tek çatı altında birleştirebilen oyun istemcisidir."
     },
     "heroiclauncher": {
-      "Description": "Heroic Games Launcher: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+      "Description": "Epic Games, GOG ve Amazon Prime Gaming oyunlarını tek çatı altında çalıştıran açık kaynaklı hafif başlatıcıdır."
     },
     "itch": {
-      "Description": "Itch.io: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+      "Description": "Bağımsız (indie) geliştiricilerin oyunlarını ve yaratıcı projelerini keşfedip güncel tutmayı sağlayan resmi masaüstü aracıdır."
     },
     "modrinth": {
-      "Description": "Modrinth App: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+      "Description": "Minecraft modlarını, kaynak paketlerini ve profillerini hızlıca yöneten modern açık kaynaklı mod platformudur."
     },
     "playnite": {
-      "Description": "Playnite: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+      "Description": "Steam, Epic, GOG, EA ve yerel emülatörlerdeki tüm oyunlarınızı tek kütüphanede birleştiren açık kaynak yöneticidir."
     },
     "prismlauncher": {
-      "Description": "Prism Launcher: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+      "Description": "Çoklu örnek (instance), hesap ve mod yönetimini son derece kolaylaştıran açık kaynaklı Minecraft başlatıcısıdır."
     },
     "roblox": {
-      "Description": "Roblox: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+      "Description": "Topluluk tarafından geliştirilen milyonlarca oyunu oynamanızı ve kendi dünyalarınızı tasarlamanızı sağlayan oyun istemcisidir."
     },
     "steam": {
       "Description": "PC oyun kütüphanesi, topluluk ve çevrimiçi çok oyunculu oyun platformudur."
     },
     "ubisoft": {
-      "Description": "Ubisoft Connect: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+      "Description": "Assassin's Creed, Far Cry ve Rainbow Six gibi Ubisoft oyunlarını çalıştıran resmi oyun başlatıcı ve servisidir."
     },
     "vrdesktopstreamer": {
-      "Description": "Virtual Desktop Streamer: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+      "Description": "Masaüstü ekranınızı ve PCVR oyunlarını kablosuz olarak VR başlıklarına düşük gecikmeyle aktaran yayın aracıdır."
     },
     "advancedip": {
-      "Description": "Advanced IP Scanner: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "Yerel ağdaki IP adreslerini, açık paylaşımları ve MAC adreslerini saniyeler içinde tarayan pratik ağ tarayıcısıdır."
     },
     "angryipscanner": {
-      "Description": "Angry IP Scanner: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "Ağdaki aktif cihazları, IP aralıklarını ve açık portları hızla tarayan hafif ve açık kaynaklı ağ aracıdır."
     },
     "balenaetcher": {
-      "Description": "balenaEtcher: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "ISO ve işletim sistemi imajlarını USB bellek veya SD kartlara doğrulamalı ve güvenli şekilde yazdıran araçtır."
     },
     "bambustudio": {
-      "Description": "Bambu Studio: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "Bambu Lab ve FFF 3B yazıcılar için model dilimleme, destek oluşturma ve yazdırma ayarları sunan yazılımdır."
     },
     "cinebenchr23": {
-      "Description": "Cinebench R23: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "İşlemcinin tek ve çoklu çekirdek render performansını ölçmek için endüstri standardı test (benchmark) aracıdır."
     },
     "cpuz": {
-      "Description": "CPU-Z: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "İşlemci, anakart, BIOS ve bellek (RAM) zamanlamaları hakkında ayrıntılı teknik donanım bilgisi sunar."
     },
     "ddu": {
-      "Description": "Display Driver Uninstaller: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "NVIDIA, AMD ve Intel ekran kartı sürücülerini tüm kayıt defteri kalıntılarıyla temiz şekilde kaldıran kurtarma aracıdır."
     },
     "freecad": {
-      "Description": "FreeCAD: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "Mühendislik, makine ve ürün tasarımı için tamamen ücretsiz ve açık kaynaklı parametrik 3B CAD modelleme yazılımıdır."
     },
     "gpuz": {
-      "Description": "GPU-Z: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "Ekran kartı modeli, VBIOS, VRAM miktarı, saat hızları ve anlık sensör sıcaklıklarını ayrıntılı gösterir."
     },
     "gsudo": {
       "Description": "Mevcut terminal penceresi içinde doğrudan yönetici yetkisiyle komut çalıştıran Windows sudo aracıdır."
     },
     "hwinfo": {
-      "Description": "HWiNFO: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "Anakart, CPU, GPU, SSD ve fan sensörlerinden en kapsamlı gerçek zamanlı donanım verilerini ve teşhisini sunar."
     },
     "hwmonitor": {
-      "Description": "HWMonitor: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "İşlemci, ekran kartı, anakart ve disklerin voltaj, fan devri ve sıcaklık sensörlerini anlık izleyen hafif araçtır."
     },
     "imhex": {
-      "Description": "ImHex: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "Tersine mühendisler ve geliştiriciler için örüntü çözümleyici, disassembler ve veri analizli açık kaynak Hex editörüdür."
     },
     "msiafterburner": {
-      "Description": "MSI Afterburner: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "Ekran kartı hız aşırtma (overclock), özel fan eğrisi ve oyun içi FPS/sıcaklık göstergesi (OSD) sunan araçtır."
     },
     "mullvadvpn": {
-      "Description": "Mullvad VPN: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "Hesap veya kişisel bilgi istemeyen, yüksek gizlilik odaklı Mullvad VPN servisinin resmi masaüstü istemcisidir."
     },
     "nmap": {
-      "Description": "Nmap: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "Ağ keşfi, açık port tarama ve güvenlik denetimleri için kullanılan en güçlü açık kaynaklı ağ haritalama aracıdır."
     },
     "OpenVPN": {
-      "Description": "OpenVPN Connect: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "Kurumsal ve kişisel OpenVPN sunucularına şifreli profiller (.ovpn) üzerinden güvenli bağlantı sağlayan resmi istemcidir."
     },
     "protonvpn": {
-      "Description": "Proton VPN: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "Kayıt tutmayan politika, Secure Core ve WireGuard desteğiyle çevrimiçi gizlilik sağlayan Proton VPN istemcisidir."
     },
     "prusaslicer": {
-      "Description": "PrusaSlicer: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "3B yazıcı modelleri için hassas katman dilimleme, organik destekler ve çoklu malzeme sunan açık kaynaklı araçtır."
     },
     "putty": {
-      "Description": "PuTTY: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "SSH, Telnet, seri port konsolu ve SCP bağlantıları için en yaygın kullanılan hafif açık kaynaklı terminal istemcisidir."
     },
     "rufus": {
       "Description": "ISO kalıplarından hızlı ve güvenilir önyüklenebilir USB bellek oluşturma aracıdır."
     },
     "simplewall": {
-      "Description": "Simplewall: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "Windows Filtering Platform (WFP) tabanlı, uygulamaların ağ ve internet erişimini kontrol eden ultra hafif güvenlik duvarıdır."
     },
     "systeminformer": {
-      "Description": "System Informer: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "Eski adıyla Process Hacker; çalışan süreçleri, servisleri, ağ bağlantılarını ve bellek detaylarını izleyen gelişmiş araçtır."
     },
     "tailscale": {
-      "Description": "Tailscale: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "WireGuard altyapısıyla karmaşık yönlendirici ayarı olmadan tüm cihazlarınızı güvenli özel ağda birleştiren Mesh VPN'dir."
     },
     "cura": {
-      "Description": "UltiMaker Cura: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "3B modelleri katmanlara bölüp G-code üreten, eklenti ekosistemi zengin ve popüler açık kaynaklı 3B yazıcı dilimleyicisidir."
     },
     "ventoy": {
       "Description": "Tek USB belleğe birden fazla ISO dosyası atıp doğrudan başlatmayı sağlayan açık kaynaklı araçtır."
     },
     "winscp": {
-      "Description": "WinSCP: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "SFTP, FTP ve SCP protokolleriyle yerel bilgisayar ve uzak sunucular arasında güvenli dosya transferi sağlayan Windows istemcisidir."
     },
     "wireguard": {
-      "Description": "WireGuard: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "Düşük kod hacmi, yüksek hız ve modern şifreleme sunan resmi Windows WireGuard VPN tünel istemcisidir."
     },
     "wireshark": {
-      "Description": "Wireshark: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "Ağ trafiğini paket düzeyinde gerçek zamanlı yakalayıp derinlemesine analiz eden endüstri standardı protokol çözümleyicisidir."
     },
     "zerotier": {
-      "Description": "ZeroTier One: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+      "Description": "Cihazlar arasında her yerden doğrudan erişilebilen şifreli sanal Ethernet ağı kuran pratik P2P ağ aracıdır."
     },
     "dotnet10": {
       "Description": ".NET 10 masaüstü uygulamaları için güncel çalışma zamanı paketidir."
     },
     "dotnet6": {
-      "Description": ".NET Desktop Runtime 6: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+      "Description": ".NET 6 ile geliştirilmiş masaüstü yazılımların Windows'ta çalışması için gerekli resmi Microsoft çalışma zamanıdır."
     },
     "dotnet8": {
       "Description": "Modern .NET 8 masaüstü ve WPF/WinUI uygulamaları için gerekli çalışma zamanıdır."
@@ -1194,34 +1194,34 @@
       "Description": "Güncel .NET 9 masaüstü uygulamaları için gerekli çalışma zamanıdır."
     },
     "dotnetfx481": {
-      "Description": ".NET Framework 4.8.1 Dev Pack: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+      "Description": "Klasik .NET Framework 4.8.1 tabanlı yazılımlar ve geliştirme ortamları için resmi Microsoft paketidir."
     },
     "aspnet10": {
-      "Description": "ASP.NET Core Runtime 10: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+      "Description": ".NET 10 üzerine kurulu yerel web uygulamaları ve API servisleri için resmi ASP.NET Core çalışma zamanıdır."
     },
     "aspnet8": {
-      "Description": "ASP.NET Core Runtime 8: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+      "Description": ".NET 8 tabanlı web servisleri ve yerel API barındırma için resmi ASP.NET Core 8 çalışma zamanıdır."
     },
     "aspnet9": {
-      "Description": "ASP.NET Core Runtime 9: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+      "Description": ".NET 9 tabanlı web uygulamaları ve yerel API servisleri için resmi ASP.NET Core 9 çalışma zamanıdır."
     },
     "autoruns": {
-      "Description": "Autoruns: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+      "Description": "Sysinternals aracı; Windows başlangıcında, zamanlanmış görevlerde ve servislerde otomatik çalışan her şeyi listeler."
     },
     "dismtools": {
-      "Description": "DISMTools: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+      "Description": "Windows kalıp dosyalarını (WIM/ISO), sürücü entegrasyonunu ve DISM işlemlerini görsel arayüzle yöneten araçtır."
     },
     "webview2": {
-      "Description": "Microsoft Edge WebView2: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+      "Description": "Modern Windows uygulamalarının içinde Edge/Chromium tabanlı web bileşenlerinin çalışmasını sağlayan resmi çalışma zamanıdır."
     },
     "ntlite": {
-      "Description": "NTLite: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+      "Description": "Windows kurulum imajlarından (ISO) bileşen çıkarma, güncelleme/sürücü ekleme ve katılımsız kurulum hazırlama aracıdır."
     },
     "nuget": {
-      "Description": "NuGet: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+      "Description": ".NET projelerinde paket ve kütüphane bağımlılıklarını indirmek ve yönetmek için resmi NuGet komut satırı aracıdır."
     },
     "onedrive": {
-      "Description": "OneDrive: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+      "Description": "Microsoft hesabınızla belgeleri ve Masaüstü klasörünü bulutta senkronize eden resmi Microsoft OneDrive istemcisidir."
     },
     "powershell": {
       "Description": "Platformlar arası güncel ve hızlı PowerShell 7 otomasyon kabuğudur."
@@ -1230,25 +1230,25 @@
       "Description": "FancyZones, PowerRename ve renk seçici gibi verimlilik araçları sunan resmi Microsoft paketidir."
     },
     "processexplorer": {
-      "Description": "Process Explorer: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+      "Description": "Hangi programın hangi dosya veya DLL'i kilitlediğini ve ayrıntılı kaynak kullanımını gösteren Sysinternals görev yöneticisidir."
     },
     "processmonitor": {
-      "Description": "Process Monitor: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+      "Description": "Dosya sistemi, kayıt defteri ve süreç/iş parçacığı hareketlerini gerçek zamanlı izleyen gelişmiş Sysinternals aracıdır."
     },
     "pstools": {
-      "Description": "PsTools: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+      "Description": "PsExec dahil yerel ve uzak Windows sistemlerini komut satırından yönetmeye yarayan Microsoft Sysinternals araç setidir."
     },
     "rdcman": {
-      "Description": "RDCMan: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+      "Description": "Birden fazla uzak masaüstü (RDP) sunucu bağlantısını gruplar halinde yönetip tek pencereden açmanızı sağlar."
     },
     "tcpview": {
-      "Description": "TCPView: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+      "Description": "Sistemdeki tüm açık TCP ve UDP portlarını, uzak IP'leri ve bunları kullanan işlemleri anlık gösteren ağ aracıdır."
     },
     "vcredist2013_32": {
-      "Description": "Visual C++ 2013 32-bit: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+      "Description": "Eski 32-bit oyun ve yazılımların ihtiyaç duyduğu Visual C++ 2013 (x86) kütüphanelerini yükler."
     },
     "vcredist2013_64": {
-      "Description": "Visual C++ 2013 64-bit: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+      "Description": "Eski 64-bit Windows oyun ve programlarının çalışması için gereken Visual C++ 2013 (x64) kütüphanelerini yükler."
     },
     "vc2015_32": {
       "Description": "32-bit uygulamalar ve eski oyun eklentileri için gerekli Visual C++ çalışma kütüphaneleridir."
@@ -1257,64 +1257,168 @@
       "Description": "Çoğu modern oyun ve masaüstü uygulamasının ihtiyaç duyduğu 64-bit Visual C++ çalışma kütüphaneleridir."
     },
     "vstor": {
-      "Description": "VSTO 2010 Runtime: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+      "Description": "Microsoft Office eklentilerinin (VSTO) sorunsuz yüklenip çalışması için gerekli resmi Microsoft çalışma zamanıdır."
     },
     "windowsapp": {
-      "Description": "Windows App: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+      "Description": "Windows 365, Azure Virtual Desktop ve uzak bilgisayarlara güvenli erişim sağlayan yeni resmi Microsoft istemcisidir."
     },
     "terminal": {
       "Description": "PowerShell, CMD ve WSL sekmelerini tek pencerede birleştiren modern Windows Terminalidir."
     },
     "jellyfinmediaplayer": {
-      "Description": "Jellyfin Media Player: kendi sunucunla çalışan veya yerel ağ tabanlı medya/dosya paylaşım aracıdır."
+      "Description": "Kendi kurduğunuz Jellyfin medya sunucunuzdaki film ve dizileri doğrudan oynatan resmi masaüstü istemcisidir."
     },
     "jellyfinserver": {
-      "Description": "Jellyfin Server: kendi sunucunla çalışan veya yerel ağ tabanlı medya/dosya paylaşım aracıdır."
+      "Description": "Kendi film, dizi ve müzik arşivinizi tamamen ücretsiz ve reklamsız şekilde ağınızda yayınlayan açık kaynak medya sunucusudur."
     },
     "kodi": {
-      "Description": "Kodi Media Center: kendi sunucunla çalışan veya yerel ağ tabanlı medya/dosya paylaşım aracıdır."
+      "Description": "Video, müzik, fotoğraf ve eklentileri TV veya monitör dostu arayüzle oynatan açık kaynaklı medya merkezi yazılımıdır."
     },
     "localsend": {
       "Description": "Aynı yerel ağdaki cihazlar arasında internet olmadan güvenli dosya paylaşımı sağlar."
     },
     "moonlight": {
-      "Description": "Moonlight/GameStream Client: kendi sunucunla çalışan veya yerel ağ tabanlı medya/dosya paylaşım aracıdır."
+      "Description": "Masaüstü oyunlarınızı NVIDIA GameStream veya Sunshine üzerinden yerel ağda başka cihazlara akıtan istemcidir."
     },
     "netbird": {
-      "Description": "NetBird: kendi sunucunla çalışan veya yerel ağ tabanlı medya/dosya paylaşım aracıdır."
+      "Description": "Kendi sunucunuza da bağlanabilen, WireGuard tabanlı açık kaynaklı P2P özel ağ (Zero-Config VPN) istemcisidir."
     },
     "nextclouddesktop": {
-      "Description": "Nextcloud Desktop: kendi sunucunla çalışan veya yerel ağ tabanlı medya/dosya paylaşım aracıdır."
+      "Description": "Kendi barındırdığınız Nextcloud bulut sunucusuyla dosya, fotoğraf ve notlarınızı otomatik eşitleyen masaüstü istemcisidir."
     },
     "plexdesktop": {
-      "Description": "Plex Desktop: kendi sunucunla çalışan veya yerel ağ tabanlı medya/dosya paylaşım aracıdır."
+      "Description": "Plex Media Server kütüphanenizdeki film, dizi ve müziklere erişmenizi sağlayan resmi Windows masaüstü uygulamasıdır."
     },
     "plex": {
-      "Description": "Plex Media Server: kendi sunucunla çalışan veya yerel ağ tabanlı medya/dosya paylaşım aracıdır."
+      "Description": "Kişisel medya koleksiyonunuzu düzenleyip meta verileriyle her cihazdan akışa açan popüler medya sunucusu yazılımıdır."
     },
     "sunshine": {
-      "Description": "Sunshine/GameStream Server: kendi sunucunla çalışan veya yerel ağ tabanlı medya/dosya paylaşım aracıdır."
+      "Description": "Oyunlarınızı düşük gecikmeyle Moonlight istemcilerine (telefon, TV, tablet) akıtmanızı sağlayan açık kaynaklı oyun sunucusudur."
     },
     "syncthing": {
-      "Description": "Syncthing (CLI / Web UI): kendi sunucunla çalışan veya yerel ağ tabanlı medya/dosya paylaşım aracıdır."
+      "Description": "Bulut sunucu olmadan cihazlar arasında şifreli P2P dosya eşitleme yapan, yerel web arayüzlü açık kaynaklı araçtır."
     },
     "synctrayzor": {
-      "Description": "SyncTrayzor: kendi sunucunla çalışan veya yerel ağ tabanlı medya/dosya paylaşım aracıdır."
+      "Description": "Syncthing'i sistem tepsisi simgesi, yerleşik web görünümü ve otomatik başlatma ile saran kullanışlı Windows aracıdır."
     },
     "avast": {
-      "Description": "Avast Free Antivirus: kötü amaçlı yazılım tarama ve temel güvenlik koruma aracıdır."
+      "Description": "Windows için gerçek zamanlı kötü amaçlı yazılım ve ağ tehdidi koruması sunan ücretsiz antivirüs yazılımıdır."
     },
     "avg": {
-      "Description": "AVG AntiVirus Free: kötü amaçlı yazılım tarama ve temel güvenlik koruma aracıdır."
+      "Description": "Kimlik avı ve virüslere karşı temel gerçek zamanlı koruma sağlayan ücretsiz AVG antivirüs yazılımıdır."
     },
     "avira": {
-      "Description": "Avira Security: kötü amaçlı yazılım tarama ve temel güvenlik koruma aracıdır."
+      "Description": "Kötü amaçlı yazılım taraması ve temel gizlilik araçları içeren hafif Avira güvenlik paketidir."
     },
     "malwarebytes": {
       "Description": "İsteğe bağlı kapsamlı zararlı yazılım ve tehdit tarama aracıdır."
     },
     "superantispyware": {
-      "Description": "SUPERAntiSpyware: kötü amaçlı yazılım tarama ve temel güvenlik koruma aracıdır."
+      "Description": "Casus yazılım, reklam yazılımı (adware) ve istenmeyen tarayıcı eklentilerini tespit edip temizleyen tarama aracıdır."
+    }
+  },
+  "Debloat": {
+    "Microsoft.GamingApp": {
+      "Description": "PC Game Pass oyun kütüphanesi, topluluk arayüzü ve Xbox oyun başlatıcısı olarak çalışır."
+    },
+    "Microsoft.BingWeather": {
+      "Description": "Bulunduğunuz konum için canlı hava durumu, radar haritaları ve tahminleri gösterir."
+    },
+    "Microsoft.XboxGamingOverlay": {
+      "Description": "Oyun içi performans izleme, ses karıştırıcısı ve ekran kaydı sunan Xbox Game Bar arayüzüdür."
+    },
+    "Microsoft.XboxSpeechToTextOverlay": {
+      "Description": "Oyun sohbetleri için sistem düzeyinde canlı konuşmadan metne altyazı çevirisi sağlar."
+    },
+    "Microsoft.XboxIdentityProvider": {
+      "Description": "Oyunlar için Microsoft/Xbox hesap oturum açma doğrulamasını yönetir. Uyarı: Kaldırmak bazı oyun ve mağaza girişlerini bozabilir."
+    },
+    "Microsoft.WindowsCalculator": {
+      "Description": "Standart, bilimsel, programcı hesaplama ve birim dönüştürme işlemlerini yapan dahili hesap makinesidir."
+    },
+    "Microsoft.Copilot": {
+      "Description": "Microsoft yapay zekâ asistanını içerik yardımı ve akıllı web araması için başlatan uygulamadır."
+    },
+    "Microsoft.WindowsCamera": {
+      "Description": "Bağlı web kamerasıyla fotoğraf çekme ve video kaydı alma işlevini sunan yerleşik kameradır."
+    },
+    "Microsoft.BingNews": {
+      "Description": "Gündem başlıkları, kişiselleştirilmiş haber akışı ve dünya gelişmelerini sunan haber uygulamasıdır."
+    },
+    "Microsoft.Windows.Photos": {
+      "Description": "Yerel fotoğrafları görüntüleme, albümlere ayırma, kırpma ve temel renk düzenleme aracıdır."
+    },
+    "Microsoft.StartExperiencesApp": {
+      "Description": "Windows Araçlar (Widgets) panelindeki haber, hava durumu ve finans akışını çalıştıran bileşendir."
+    },
+    "Microsoft.Xbox.TCUI": {
+      "Description": "Oyun içi tek oturum açma ve hesap bağlama pencerelerini sağlar. Uyarı: Kaldırmak bazı Microsoft Store oyun girişlerini etkileyebilir."
+    },
+    "Microsoft.MicrosoftSolitaireCollection": {
+      "Description": "Klondike, Spider, FreeCell ve günlük görevler içeren yerleşik Solitaire kart oyunu paketidir."
+    },
+    "Microsoft.ZuneVideo": {
+      "Description": "Video oynatma ve Microsoft üzerinden dijital medya kiralama/satın alma vitrini sunar."
+    },
+    "Microsoft.ZuneMusic": {
+      "Description": "Çalma listeleri ve yayın desteğiyle yerel ses ve video dosyalarını oynatan modern Medya Oynatıcısıdır."
+    },
+    "Microsoft.MicrosoftOfficeHub": {
+      "Description": "Microsoft 365 web uygulamalarına ve son belgelere erişim sağlayan merkezi başlatıcı panelidir."
+    },
+    "Microsoft.BingSearch": {
+      "Description": "Microsoft Bing web araması ve servislerini doğrudan Windows arama arayüzüne entegre eder."
+    },
+    "Microsoft.Windows.DevHome": {
+      "Description": "Geliştirici ortamı kurulumu, Git depo izleme ve donanım pencere öğeleri sunan geliştirici panosudur."
+    },
+    "MicrosoftCorporationII.QuickAssist": {
+      "Description": "İnternet üzerinden güvenli uzaktan teknik destek ve ekran paylaşımı bağlantısı kurmayı sağlar."
+    },
+    "Microsoft.GetHelp": {
+      "Description": "Otomatik sorun giderme kılavuzlarına ve Microsoft müşteri destek araçlarına erişim sunar."
+    },
+    "Microsoft.WindowsFeedbackHub": {
+      "Description": "Microsoft'a hata bildirimi, özellik önerisi ve tanılama verisi göndermeyi sağlayan geri bildirim uygulamasıdır."
+    },
+    "Microsoft.OutlookForWindows": {
+      "Description": "Modern posta yönetimi, takvim planlama ve kişi organizasyonu sunan yeni Windows Outlook istemcisidir."
+    },
+    "Clipchamp.Clipchamp": {
+      "Description": "Hazır şablonlar, efektler ve zaman çizelgesi araçlarıyla temel video kurgu sunan Microsoft video düzenleyicidir."
+    },
+    "MSTeams": {
+      "Description": "Anlık mesajlaşma, görüntülü toplantı ve dosya paylaşımı sunan yerleşik Microsoft Teams istemcisidir."
+    },
+    "Microsoft.WindowsAlarms": {
+      "Description": "Dünya saatleri, alarmlar, zamanlayıcı, kronometre ve odaklanma oturumu takibi sunar."
+    },
+    "Microsoft.WindowsSoundRecorder": {
+      "Description": "Mikrofon üzerinden canlı ses kaydı alma ve temel ses kırpma işlemleri yapan yerleşik kaydedicidir."
+    },
+    "Microsoft.Paint": {
+      "Description": "Dijital çizim, piksel düzenleme ve temel görsel işleme araçları sunan klasik Paint uygulamasıdır."
+    },
+    "Microsoft.ScreenSketch": {
+      "Description": "Ekran görüntüsü ve ekran kaydı alma, çizim yapma ve görsellerden metin tanıma (OCR) sunan Ekran Alıntısı Aracı'dır."
+    },
+    "Microsoft.WindowsNotepad": {
+      "Description": "Sekmeli arayüzüyle düz metin dosyaları ve kod parçacıkları için hafif yerleşik Not Defteri uygulamasıdır."
+    },
+    "Microsoft.Todos": {
+      "Description": "Kişisel görev listeleri, akıllı listeler ve günlük hatırlatıcıları eşitleyen Microsoft To Do uygulamasıdır."
+    },
+    "MicrosoftWindows.CrossDevice": {
+      "Description": "Eşleştirilmiş telefonlarla arka plan bağlantısını yönetir. Kaldırılırsa Telefon Bağlantısı ve dosya paylaşımı gibi özellikler çalışmayabilir."
+    },
+    "Microsoft.PowerAutomateDesktop": {
+      "Description": "Tekrarlayan masaüstü iş akışlarını görsel akış şemalarıyla otomatikleştiren düşük kodlu otomasyon aracıdır."
+    },
+    "Microsoft.MicrosoftStickyNotes": {
+      "Description": "Masaüstünde cihazlar arası senkronize olan hızlı yapışkan notlar oluşturmayı sağlar."
+    },
+    "Microsoft.YourPhone": {
+      "Description": "Telefonunuzdaki SMS mesajlarını, bildirimleri, fotoğrafları ve aramaları bilgisayarla senkronize eden Telefon Bağlantısı'dır."
     }
   }
 }

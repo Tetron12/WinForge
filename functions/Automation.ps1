@@ -220,6 +220,7 @@ function Start-WinForgeAutoStartup {
     Start-WinForgeAutoTweaksScan -SmartSelect
     Start-WinForgeAutoDebloatScan -SmartSelect
     Start-WinForgeAutoAppsScan -SmartSelect
+    if (Get-Command Start-WinForgeAutoStartupScan -ErrorAction SilentlyContinue) { Start-WinForgeAutoStartupScan }
     $null = Start-WinForgeAutoDnsBenchmark -DurationSeconds 120 -IntervalSeconds 10
 }
 
@@ -287,6 +288,7 @@ function Start-WinForgeAutoAppsScan {
     $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ DoSmart = $doSmart } -ScriptBlock {
         param([bool]$DoSmart)
         $wSet = Get-WinForgeInstalledWingetIds
+        $upSet = Get-WinForgeUpgradableWingetIds
         $extra = @{}
         try {
             $dxVer = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\DirectX" -ErrorAction SilentlyContinue).Version
@@ -310,21 +312,35 @@ function Start-WinForgeAutoAppsScan {
                 if ($dnDirs | Where-Object { $_.Name -match '^9\.' }) { $extra["dotnet9"] = $true }
             }
         } catch { }
-        return @{ WingetSet = $wSet; ExtraInstalled = $extra; Smart = $DoSmart }
+        return @{ WingetSet = $wSet; UpgradeSet = $upSet; ExtraInstalled = $extra; Smart = $DoSmart }
     } -OnComplete {
         param($res)
         Set-WinForgeStepScanning -StepIndex 1 -IsScanning $false
         $installedSet = $res.WingetSet
+        $sync.InstalledWingetSet = $installedSet
+        $upgradeSet = if ($res.UpgradeSet) { $res.UpgradeSet } else { [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase) }
+        $sync.UpgradableWingetSet = $upgradeSet
         $extraMap = if ($res.ExtraInstalled) { $res.ExtraInstalled } else { @{} }
         $doS = [bool]$res.Smart
         $pOk = Get-WinForgeStatusPalette "positive"
         $pNeu = Get-WinForgeStatusPalette "neutral"
         $pWarn = Get-WinForgeStatusPalette "warn"
+        $upCount = 0
 
         foreach ($item in $sync.AppItems) {
             $lookup = (Resolve-WinForgeWingetTarget -RawId $item.WingetId).LookupId
             $isInst = ($lookup -and $installedSet.Contains($lookup)) -or [bool]$extraMap[$item.Id]
-            if ($isInst) {
+            $hasUp  = ($lookup -and $upgradeSet.Contains($lookup))
+            $item.IsInstalled = [bool]$isInst
+            $item.HasUpdate = [bool]$hasUp
+            if ($hasUp) {
+                $upCount++
+                $item.IsInstalled = $true
+                $item.StatusKey = "StatusUpgradable"
+                $item.StatusLabel = Get-WinForgeText -Key "StatusUpgradable"
+                $item.StatusBg = $pWarn.Bg; $item.StatusDot = $pWarn.Dot; $item.StatusFg = $pWarn.Fg
+                if ($doS -and (-not $sync.UserTouchedApps)) { $item.IsSelected = $false }
+            } elseif ($isInst) {
                 $item.StatusKey = "StatusInstalled"
                 $item.StatusLabel = Get-WinForgeText -Key "StatusInstalled"
                 $item.StatusBg = $pOk.Bg; $item.StatusDot = $pOk.Dot; $item.StatusFg = $pOk.Fg
@@ -356,7 +372,7 @@ function Start-WinForgeAutoAppsScan {
         Sync-WinForgeRuntimeSelection -FromApps
         New-WinForgeHomeProfiles
         if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
-        Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Auto-detected $($installedSet.Count) installed Winget packages."
+        Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Auto-detected $($installedSet.Count) installed Winget packages ($upCount catalog updates available)."
     }
 }
 

@@ -159,6 +159,9 @@ function Install-WinForgeApps {
         }
         $stepIdx++
         $app = $catalog[$id]
+        if (-not $app -and ($id -match '^([A-Za-z0-9][A-Za-z0-9_+.-]*\.[A-Za-z0-9_+.-]+|msstore:.+|9[A-Z0-9]{11}|XP[A-Z0-9]{12})$')) {
+            $app = [PSCustomObject]@{ Id = $id; Name = $id; WingetId = $id }
+        }
         $curProg = $ProgressOffset + $stepIdx
         if ($ProgressTotal -gt 0 -and $app) {
             $progMsg = Get-WinForgeText -Key "ProgressInstallingApp" -FormatArgs @($app.Name)
@@ -263,4 +266,39 @@ function Update-WinForgeInstalledApps {
         Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Upgrade batch completed with exit code $code."
     }
     return $code
+}
+
+function Update-WinForgeAppsById {
+    <# Upgrades specific selected Winget package IDs cleanly with cancel support and progress updates. #>
+    param([Parameter(Mandatory = $true)][string[]]$WingetIds)
+
+    if (-not (Test-WinForgeWinget)) {
+        Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Winget is not available for upgrading applications."
+        return [PSCustomObject]@{ Upgraded = 0; Failed = $WingetIds.Count }
+    }
+
+    $ok = 0; $fail = 0; $cur = 0; $tot = $WingetIds.Count
+    foreach ($rawId in $WingetIds) {
+        if ($sync -and $sync.CancelSetupRequested) {
+            Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Selective upgrade cancelled by user."
+            break
+        }
+        $cur++
+        $target = Resolve-WinForgeWingetTarget -RawId $rawId
+        if (-not $target.PackageId) { $fail++; continue }
+        Set-WinForgeProgress -Current $cur -Total $tot -Message $target.PackageId
+        $args = @("upgrade", "--id", $target.PackageId, "--exact") + $target.SourceArgs + @(
+            "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"
+        )
+        Write-WinForgeLog -Component "Apps" -Message "Upgrading '$($target.PackageId)' via Winget..."
+        $code = Invoke-WinForgeWingetCommand -ArgumentList $args -Label $target.PackageId -LogSummary
+        if (Test-WinForgeWingetSuccessCode -ExitCode $code) {
+            $ok++
+        } else {
+            $fail++
+        }
+    }
+    if ($ok -gt 0) { Sync-WinForgeEnvironmentPath }
+    Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Selective upgrade complete: $ok upgraded, $fail failed."
+    return [PSCustomObject]@{ Upgraded = $ok; Failed = $fail }
 }
