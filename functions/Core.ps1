@@ -484,13 +484,31 @@ function Repair-WinForgeWinget {
         if (-not (Test-WinForgeWinget)) {
             $tmpDir = Get-WinForgeTempDir -SubFolder "winget"
             $msixPath = Join-Path $tmpDir "Microsoft.DesktopAppInstaller.msixbundle"
-            Write-WinForgeLog -Component "Winget" -Message "Downloading latest Microsoft.DesktopAppInstaller release from GitHub..."
+            Write-WinForgeLog -Component "Winget" -Message "Downloading latest Microsoft.DesktopAppInstaller release & dependencies from GitHub..."
             try {
                 $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/microsoft/winget-cli/releases/latest" -UseBasicParsing -TimeoutSec 20
                 $asset = $rel.assets | Where-Object { $_.name -like "*.msixbundle" } | Select-Object -First 1
+                $depAsset = $rel.assets | Where-Object { $_.name -like "*Dependencies*.zip" } | Select-Object -First 1
+                $depPaths = @()
+                if ($depAsset) {
+                    try {
+                        $depZip = Join-Path $tmpDir "deps.zip"
+                        $depDir = Join-Path $tmpDir "deps"
+                        Invoke-WebRequest -Uri $depAsset.browser_download_url -OutFile $depZip -UseBasicParsing -TimeoutSec 60
+                        Expand-Archive -Path $depZip -DestinationPath $depDir -Force
+                        $arch = if ([Environment]::Is64BitOperatingSystem) { "x64" } else { "x86" }
+                        $depPaths = @(Get-ChildItem -LiteralPath $depDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object {
+                            $_.Extension -in @(".appx", ".msix") -and ($_.FullName -match "\\$arch\\" -or $_.Name -match "_$arch")
+                        } | ForEach-Object { $_.FullName })
+                    } catch { }
+                }
                 if ($asset) {
                     Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $msixPath -UseBasicParsing -TimeoutSec 60
-                    Add-AppxPackage -Path $msixPath -ErrorAction Stop
+                    if ($depPaths.Count -gt 0) {
+                        Add-AppxPackage -Path $msixPath -DependencyPath $depPaths -ErrorAction Stop
+                    } else {
+                        Add-AppxPackage -Path $msixPath -ErrorAction Stop
+                    }
                 }
             } finally {
                 if (Test-Path -LiteralPath $tmpDir) {
@@ -524,22 +542,38 @@ function Get-WinForgeSystemTelemetry {
         $totalGb = if ($disk.Size) { [math]::Round($disk.Size / 1GB, 1) } else { 0 }
         $uptime = if ($os.LastBootUpTime) { (Get-Date) - $os.LastBootUpTime } else { [TimeSpan]::Zero }
         $hasBattery = [bool](Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)
+        $secBoot = "N/A"
+        try {
+            if (Get-Command Confirm-SecureBootUEFI -ErrorAction SilentlyContinue) {
+                $sb = Confirm-SecureBootUEFI -ErrorAction Stop
+                $secBoot = if ($sb) { "ON" } else { "OFF" }
+            }
+        } catch { }
+        $tpmReady = $false
+        try {
+            if (Get-Command Get-Tpm -ErrorAction SilentlyContinue) {
+                $tpm = Get-Tpm -ErrorAction SilentlyContinue
+                if ($tpm) { $tpmReady = [bool]($tpm.TpmPresent -and $tpm.TpmReady) }
+            }
+        } catch { }
 
         return [PSCustomObject]@{
-            ComputerName  = $env:COMPUTERNAME
-            OSCaption     = ($os.Caption -replace 'Microsoft ', '').Trim()
-            OSBuild       = "$($os.Version) (Build $($os.BuildNumber))"
-            CPUName       = ($cpu.Name -replace '\s+', ' ').Trim()
-            RAMTotalGB    = $ramGb
-            DiskDrive     = $env:SystemDrive
-            DiskFreeGB    = $freeGb
-            DiskTotalGB   = $totalGb
-            UptimeText    = "{0}d {1}h {2}m" -f [int]$uptime.TotalDays, $uptime.Hours, $uptime.Minutes
-            HasBattery    = $hasBattery
-            IsAdmin       = Test-WinForgeAdmin
-            WingetReady   = Test-WinForgeWinget
-            PSVersion     = "$($PSVersionTable.PSVersion)"
-            OSCulture     = [System.Globalization.CultureInfo]::CurrentUICulture.Name
+            ComputerName    = $env:COMPUTERNAME
+            OSCaption       = ($os.Caption -replace 'Microsoft ', '').Trim()
+            OSBuild         = "$($os.Version) (Build $($os.BuildNumber))"
+            CPUName         = ($cpu.Name -replace '\s+', ' ').Trim()
+            RAMTotalGB      = $ramGb
+            DiskDrive       = $env:SystemDrive
+            DiskFreeGB      = $freeGb
+            DiskTotalGB     = $totalGb
+            UptimeText      = "{0}d {1}h {2}m" -f [int]$uptime.TotalDays, $uptime.Hours, $uptime.Minutes
+            HasBattery      = $hasBattery
+            SecureBootState = $secBoot
+            TpmReady        = $tpmReady
+            IsAdmin         = Test-WinForgeAdmin
+            WingetReady     = Test-WinForgeWinget
+            PSVersion       = "$($PSVersionTable.PSVersion)"
+            OSCulture       = [System.Globalization.CultureInfo]::CurrentUICulture.Name
         }
     } catch {
         return $null
@@ -610,6 +644,27 @@ function Export-WinForgeConfig {
         $updatePolicyOut = if ($hasUi -and $sync.Controls["CmbUpdatePolicy"] -and $sync.Controls["CmbUpdatePolicy"].SelectedItem) {
             [string]$sync.Controls["CmbUpdatePolicy"].SelectedItem.RawKey
         } elseif ($sync.SelectedUpdatePolicy) { [string]$sync.SelectedUpdatePolicy } else { "Keep" }
+        $powerPlanOut = if ($hasUi -and $sync.Controls["CmbPowerPlan"] -and $sync.Controls["CmbPowerPlan"].SelectedItem) {
+            [string]$sync.Controls["CmbPowerPlan"].SelectedItem.RawKey
+        } elseif ($sync.SelectedPowerPlanGuid) { [string]$sync.SelectedPowerPlanGuid } else { "" }
+        $hiberOut = if ($hasUi -and $sync.Controls["ChkPowerHibernate"]) {
+            [bool]$sync.Controls["ChkPowerHibernate"].IsChecked
+        } elseif ($null -ne $sync.SelectedHibernation) { [bool]$sync.SelectedHibernation } else { $null }
+        $hostsGuardOut = if ($null -ne $sync.SelectedHostsGuard) {
+            [bool]$sync.SelectedHostsGuard
+        } elseif (Get-Command Test-WinForgeHostsGuardActive -ErrorAction SilentlyContinue) {
+            [bool](Test-WinForgeHostsGuardActive)
+        } else { $false }
+        $svcModesOut = [ordered]@{}
+        if ($sync.ServiceItems) {
+            foreach ($sv in $sync.ServiceItems) {
+                if ($sv.Name -and $sv.StartMode -in @("Automatic", "Manual", "Disabled")) {
+                    $svcModesOut[[string]$sv.Name] = [string]$sv.StartMode
+                }
+            }
+        } elseif ($sync.SelectedServiceModes) {
+            $svcModesOut = $sync.SelectedServiceModes
+        }
         $dnsOut = if ($hasUi -and $sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) {
             [string]$sync.Controls["CmbDnsProvider"].SelectedItem.RawKey
         } elseif ($sync.SelectedDns) {
@@ -641,6 +696,10 @@ function Export-WinForgeConfig {
             CleanCache      = $cleanCacheOut
             Dns             = $dnsOut
             UpdatePolicy    = $updatePolicyOut
+            PowerPlanGuid   = $powerPlanOut
+            Hibernation     = $hiberOut
+            HostsGuard      = $hostsGuardOut
+            ServiceModes    = $svcModesOut
             GpuPrimaryTool  = $gpuToolOut
             GpuDdu          = $gpuDduOut
         }
@@ -688,6 +747,16 @@ function Import-WinForgeConfig {
         $rawCust = if ($cfg.PSObject.Properties["CustomApps"] -and $cfg.CustomApps -and (($cfg.CustomApps -is [System.Collections.IEnumerable]) -or $cfg.CustomApps.PSObject.Properties["WingetId"])) { @($cfg.CustomApps | Where-Object { $_ -and ($_.WingetId -or $_.Id) }) } else { @() }
         $sync.SelectedRuntimeIds      = $rawRt
         $sync.SelectedCustomApps      = $rawCust
+        $sync.SelectedPowerPlanGuid   = if ($cfg.PSObject.Properties["PowerPlanGuid"] -and $cfg.PowerPlanGuid) { [string]$cfg.PowerPlanGuid } else { "" }
+        $sync.SelectedHibernation     = if ($cfg.PSObject.Properties["Hibernation"] -and $null -ne $cfg.Hibernation) { [bool]$cfg.Hibernation } else { $null }
+        $sync.SelectedHostsGuard      = if ($cfg.PSObject.Properties["HostsGuard"] -and $null -ne $cfg.HostsGuard) { [bool]$cfg.HostsGuard } else { $null }
+        $svcMapIn = @{}
+        if ($cfg.PSObject.Properties["ServiceModes"] -and $cfg.ServiceModes) {
+            foreach ($sp in $cfg.ServiceModes.PSObject.Properties) {
+                if ($sp.Value -in @("Automatic", "Manual", "Disabled")) { $svcMapIn[$sp.Name] = [string]$sp.Value }
+            }
+        }
+        $sync.SelectedServiceModes = $svcMapIn
 
         $hasUi = ($sync.Form -and $sync.Controls)
         if ($hasUi -and $sync.Controls["CmbWingetScope"] -and $sync.WingetScopeItems) {
@@ -801,4 +870,61 @@ function Import-WinForgeConfig {
         Write-WinForgeLog -Level "ERROR" -Component "Config" -Message "Import failed: $($_.Exception.Message)"
         return $false
     }
+}
+
+function Export-WinForgeWingetJsonPackages {
+    <# Exports selected Step 1 applications in official winget export JSON schema 2.0 format. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$FilePath,
+        [string[]]$WingetIds = @()
+    )
+    try {
+        $ids = @($WingetIds | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique)
+        if ($ids.Count -eq 0 -and $sync -and $sync.AppItems) {
+            $ids = @($sync.AppItems | Where-Object { $_.IsSelected -and $_.WingetId } | ForEach-Object { [string]$_.WingetId } | Select-Object -Unique)
+        }
+        $pkgs = @()
+        foreach ($wid in $ids) {
+            $t = Resolve-WinForgeWingetTarget -RawId $wid
+            if ($t.PackageId) { $pkgs += [ordered]@{ PackageIdentifier = $t.PackageId } }
+        }
+        $doc = [ordered]@{
+            '$schema'      = "https://aka.ms/winget-packages.schema.2.0.json"
+            CreationDate   = (Get-Date).ToString("o")
+            Sources        = @(
+                [ordered]@{
+                    Packages      = $pkgs
+                    SourceDetails = [ordered]@{ Name = "winget"; Type = "Microsoft.PreIndexed.Package" }
+                }
+            )
+        }
+        [System.IO.File]::WriteAllText($FilePath, ($doc | ConvertTo-Json -Depth 6), [System.Text.UTF8Encoding]::new($false))
+        Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Exported $($pkgs.Count) Winget packages -> $FilePath"
+        return $pkgs.Count
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Winget JSON export failed: $($_.Exception.Message)"
+        return -1
+    }
+}
+
+function Import-WinForgeWingetJsonPackages {
+    <# Reads package identifiers from an official winget export JSON file cleanly. #>
+    param([Parameter(Mandatory = $true)][string]$FilePath)
+    $ids = New-Object System.Collections.Generic.List[string]
+    try {
+        if (-not (Test-Path -LiteralPath $FilePath)) { return @() }
+        $doc = [System.IO.File]::ReadAllText($FilePath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        if ($doc -and $doc.Sources) {
+            foreach ($src in $doc.Sources) {
+                if ($src -and $src.Packages) {
+                    foreach ($p in $src.Packages) {
+                        if ($p -and $p.PackageIdentifier -and (-not $ids.Contains([string]$p.PackageIdentifier))) {
+                            $ids.Add([string]$p.PackageIdentifier)
+                        }
+                    }
+                }
+            }
+        }
+    } catch { }
+    return @($ids)
 }

@@ -55,6 +55,10 @@ function Invoke-WinForgeHeadlessPlan {
         [bool]$GpuDdu = $false,
         [string]$WingetScope = "",
         [string]$UpdatePolicy = "Keep",
+        [string]$PowerPlanGuid = "",
+        [object]$Hibernation = $null,
+        [object]$HostsGuard = $null,
+        [hashtable]$ServiceModes = @{},
         [string]$Dns = "__KEEP__",
         [switch]$DryRun,
         [switch]$Revert,
@@ -118,6 +122,18 @@ function Invoke-WinForgeHeadlessPlan {
         if ($UpdatePolicy -and $UpdatePolicy -ne "Keep") {
             Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [UpdatePolicy] Set-WinForgeWindowsUpdatePolicy -PolicyMode $UpdatePolicy"
         }
+        if ($PowerPlanGuid) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [PowerPlan] powercfg /setactive $PowerPlanGuid"
+        }
+        if ($null -ne $Hibernation) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [Power] powercfg /hibernate $(if ([bool]$Hibernation) { 'on' } else { 'off' })"
+        }
+        if ($null -ne $HostsGuard) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [HostsGuard] Invoke-WinForgeHostsTelemetryGuard -Enable:$([bool]$HostsGuard)"
+        }
+        if ($ServiceModes -and $ServiceModes.Count -gt 0) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [Services] Set startup modes for $($ServiceModes.Count) service(s)"
+        }
         if ($Dns -eq "__DHCP__") {
             Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [DNS] Set-DnsClientServerAddress -ResetServerAddresses"
         } elseif ($Dns -and $Dns -ne "__KEEP__") {
@@ -155,6 +171,20 @@ function Invoke-WinForgeHeadlessPlan {
         }
         if (-not $Revert -and $UpdatePolicy -and $UpdatePolicy -ne "Keep" -and (Get-Command Set-WinForgeWindowsUpdatePolicy -ErrorAction SilentlyContinue)) {
             if (-not (Set-WinForgeWindowsUpdatePolicy -PolicyMode $UpdatePolicy)) { $hadFailure = $true }
+        }
+        if (-not $Revert -and $PowerPlanGuid -and (Get-Command Set-WinForgePowerPlan -ErrorAction SilentlyContinue)) {
+            if (-not (Set-WinForgePowerPlan -PlanGuidOrAlias $PowerPlanGuid)) { $hadFailure = $true }
+        }
+        if (-not $Revert -and ($null -ne $Hibernation) -and (Get-Command Set-WinForgeHibernationEnabled -ErrorAction SilentlyContinue)) {
+            if (-not (Set-WinForgeHibernationEnabled -Enabled ([bool]$Hibernation))) { $hadFailure = $true }
+        }
+        if (-not $Revert -and ($null -ne $HostsGuard) -and (Get-Command Invoke-WinForgeHostsTelemetryGuard -ErrorAction SilentlyContinue)) {
+            if (-not (Invoke-WinForgeHostsTelemetryGuard -Enable ([bool]$HostsGuard))) { $hadFailure = $true }
+        }
+        if (-not $Revert -and $ServiceModes -and $ServiceModes.Count -gt 0 -and (Get-Command Set-WinForgeServiceStartMode -ErrorAction SilentlyContinue)) {
+            foreach ($sKey in $ServiceModes.Keys) {
+                if (-not (Set-WinForgeServiceStartMode -ServiceName $sKey -StartMode ([string]$ServiceModes[$sKey]))) { $hadFailure = $true }
+            }
         }
         if (-not $Revert) {
             if ($Dns -eq "__DHCP__") {
@@ -210,7 +240,7 @@ if ($ListPresets) {
 }
 
 # Headless CLI Execution Mode
-if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $UpgradeAll -or $RestoreSnapshot) {
+if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $UpgradeAll -or $RestoreSnapshot -or $PowerPlan -or $Maintenance) {
     $sync.CurrentLocale = Resolve-WinForgeLocale -RequestedLocale $Locale
     if ($WingetScope) { $sync.WingetScope = $WingetScope }
     Write-WinForgeLog -Component "Headless" -Message "Starting headless WinForge execution (Locale: $($sync.CurrentLocale), DryRun: $([bool]$DryRun), Revert: $([bool]$Revert), UpgradeAll: $([bool]$UpgradeAll), RestoreSnapshot: $([bool]$RestoreSnapshot))..."
@@ -219,6 +249,20 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $UpgradeAll -o
     if ($RestoreSnapshot) {
         $sr = Restore-WinForgeTweakSnapshot
         if ($sr -and $sr.Failed -gt 0) { $headlessOk = $false }
+    }
+    if ($Maintenance) {
+        if ($DryRun) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [Maintenance] Invoke-WinForgeMaintenanceTask -TaskKind $Maintenance"
+        } elseif (-not (Invoke-WinForgeMaintenanceTask -TaskKind $Maintenance)) {
+            $headlessOk = $false
+        }
+    }
+    if ($PowerPlan -and -not $Config) {
+        if ($DryRun) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [PowerPlan] powercfg /setactive $PowerPlan"
+        } elseif (-not (Set-WinForgePowerPlan -PlanGuidOrAlias $PowerPlan)) {
+            $headlessOk = $false
+        }
     }
     if ($UpgradeAll) {
         if ($DryRun) {
@@ -254,7 +298,16 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $UpgradeAll -o
         $cfgCust   = if ($cfgObj.PSObject.Properties["CustomApps"] -and $cfgObj.CustomApps) { @($cfgObj.CustomApps) } else { @() }
         $cfgScope  = if ($WingetScope) { $WingetScope } elseif ($cfgObj.PSObject.Properties["WingetScope"] -and $cfgObj.WingetScope) { [string]$cfgObj.WingetScope } else { "" }
         $cfgUpPol  = if ($cfgObj.PSObject.Properties["UpdatePolicy"] -and $cfgObj.UpdatePolicy) { [string]$cfgObj.UpdatePolicy } else { "Keep" }
-        if (-not (Invoke-WinForgeHeadlessPlan -Apps ([string[]]$cfgObj.Apps) -CustomApps $cfgCust -RuntimeIds $cfgRtIds -Tweaks ([string[]]$cfgObj.Tweaks) -DebloatIds ([string[]]$cfgObj.Debloat) -OneDrive $cfgOd -RemoveEdge $cfgEdge -DisableDefender $cfgDef -RemoveXbox $cfgXbox -CleanCache $cfgCache -GpuPrimaryTool $cfgGpuP -GpuDdu $cfgGpuDdu -WingetScope $cfgScope -UpdatePolicy $cfgUpPol -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
+        $cfgPwr    = if ($PowerPlan) { $PowerPlan } elseif ($cfgObj.PSObject.Properties["PowerPlanGuid"] -and $cfgObj.PowerPlanGuid) { [string]$cfgObj.PowerPlanGuid } else { "" }
+        $cfgHiber  = if ($cfgObj.PSObject.Properties["Hibernation"] -and $null -ne $cfgObj.Hibernation) { [bool]$cfgObj.Hibernation } else { $null }
+        $cfgHosts  = if ($cfgObj.PSObject.Properties["HostsGuard"] -and $null -ne $cfgObj.HostsGuard) { [bool]$cfgObj.HostsGuard } else { $null }
+        $cfgSvcs   = @{}
+        if ($cfgObj.PSObject.Properties["ServiceModes"] -and $cfgObj.ServiceModes) {
+            foreach ($sp in $cfgObj.ServiceModes.PSObject.Properties) {
+                if ($sp.Value -in @("Automatic", "Manual", "Disabled")) { $cfgSvcs[$sp.Name] = [string]$sp.Value }
+            }
+        }
+        if (-not (Invoke-WinForgeHeadlessPlan -Apps ([string[]]$cfgObj.Apps) -CustomApps $cfgCust -RuntimeIds $cfgRtIds -Tweaks ([string[]]$cfgObj.Tweaks) -DebloatIds ([string[]]$cfgObj.Debloat) -OneDrive $cfgOd -RemoveEdge $cfgEdge -DisableDefender $cfgDef -RemoveXbox $cfgXbox -CleanCache $cfgCache -GpuPrimaryTool $cfgGpuP -GpuDdu $cfgGpuDdu -WingetScope $cfgScope -UpdatePolicy $cfgUpPol -PowerPlanGuid $cfgPwr -Hibernation $cfgHiber -HostsGuard $cfgHosts -ServiceModes $cfgSvcs -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
             $headlessOk = $false
         }
     }

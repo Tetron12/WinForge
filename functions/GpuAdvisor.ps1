@@ -95,6 +95,20 @@ function Get-WinForgeOnlineNvidiaLatest {
     return $null
 }
 
+function Get-WinForgeWingetPackageLatestVersion {
+    <# Queries latest Winget catalog version for a vendor GPU package (e.g. AMD Adrenalin or Intel Arc) safely. #>
+    param([Parameter(Mandatory = $true)][string]$PackageId)
+    if (-not (Get-Command Test-WinForgeWinget -ErrorAction SilentlyContinue)) { return "" }
+    if (-not (Test-WinForgeWinget)) { return "" }
+    try {
+        $raw = & winget.exe show --id $PackageId --exact --accept-source-agreements --disable-interactivity 2>$null
+        foreach ($line in $raw) {
+            if ($line -match '^\s*Version:\s*(.+)$') { return $Matches[1].Trim() }
+        }
+    } catch { }
+    return ""
+}
+
 function Get-WinForgeGpuDiagnostics {
     param([switch]$CheckWindowsUpdate)
 
@@ -164,7 +178,9 @@ function Get-WinForgeGpuDiagnostics {
                 $portalUrl = "https://www.amd.com/en/support/download/drivers.html"
                 $primaryTool = "TechPowerUp.GPU-Z"
                 $recKey = "GpuRecAmd"
-                $recArgs = @($rawVer, $dateText)
+                $amdLatest = if ($CheckWindowsUpdate) { Get-WinForgeWingetPackageLatestVersion -PackageId "AMD.Adrenalin" } else { "" }
+                $amdVerDisplay = if ($amdLatest) { "$rawVer (Latest: $amdLatest)" } else { $rawVer }
+                $recArgs = @($amdVerDisplay, $dateText)
                 if ($ageDays -gt 120 -or $signer -match 'Microsoft Windows Hardware Compatibility') {
                     $statusKey = "StatusGpuUpdate"
                 }
@@ -173,14 +189,17 @@ function Get-WinForgeGpuDiagnostics {
                 $vendorName = "Intel Graphics"
                 $primaryTool = "Intel.IntelDriverAndSupportAssistant"
                 $isLegacyUhd = ($name -match 'UHD|HD Graphics' -and $name -notmatch 'Arc|Iris Xe') -or ($devId -match '^(19|59|3E|9B|8A|4E)')
+                $intelLatest = ""
                 if ($isLegacyUhd) {
                     $portalUrl = "https://www.intel.com/content/www/us/en/download/776137/intel-7th-10th-gen-processor-graphics-windows.html"
                     $recKey = "GpuRecIntelLegacy"
                 } else {
                     $portalUrl = "https://www.intel.com/content/www/us/en/download/785597/intel-arc-iris-xe-graphics-windows.html"
                     $recKey = "GpuRecIntelArc"
+                    if ($CheckWindowsUpdate) { $intelLatest = Get-WinForgeWingetPackageLatestVersion -PackageId "Intel.GraphicsSoftware" }
                 }
-                $recArgs = @($rawVer, $dateText)
+                $intelVerDisplay = if ($intelLatest) { "$rawVer (Latest: $intelLatest)" } else { $rawVer }
+                $recArgs = @($intelVerDisplay, $dateText)
                 if ($ageDays -gt 180 -or $ageDays -lt 0) {
                     $statusKey = "StatusGpuUpdate"
                 }

@@ -29,6 +29,10 @@
     Optional Winget installation scope override for headless runs (user or machine).
 .PARAMETER RestoreSnapshot
     Restores registry entries from the most recent pre-WinForge backup snapshot in headless mode.
+.PARAMETER PowerPlan
+    Optional Windows power plan GUID (or 'ULTIMATE') to activate in headless mode.
+.PARAMETER Maintenance
+    Optional one-shot maintenance repair task (SystemHealth, WingetReset, or NetworkFlush).
 .PARAMETER Help
     Displays concise CLI usage instructions and exits cleanly.
 .EXAMPLE
@@ -59,6 +63,9 @@ param(
     [ValidateSet("", "user", "machine")]
     [string]$WingetScope = "",
     [switch]$RestoreSnapshot,
+    [string]$PowerPlan = "",
+    [ValidateSet("", "SystemHealth", "WingetReset", "NetworkFlush")]
+    [string]$Maintenance = "",
     [switch]$Help
 )
 

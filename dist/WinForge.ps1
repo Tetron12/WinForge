@@ -29,6 +29,10 @@
     Optional Winget installation scope override for headless runs (user or machine).
 .PARAMETER RestoreSnapshot
     Restores registry entries from the most recent pre-WinForge backup snapshot in headless mode.
+.PARAMETER PowerPlan
+    Optional Windows power plan GUID (or 'ULTIMATE') to activate in headless mode.
+.PARAMETER Maintenance
+    Optional one-shot maintenance repair task (SystemHealth, WingetReset, or NetworkFlush).
 .PARAMETER Help
     Displays concise CLI usage instructions and exits cleanly.
 .EXAMPLE
@@ -59,6 +63,9 @@ param(
     [ValidateSet("", "user", "machine")]
     [string]$WingetScope = "",
     [switch]$RestoreSnapshot,
+    [string]$PowerPlan = "",
+    [ValidateSet("", "SystemHealth", "WingetReset", "NetworkFlush")]
+    [string]$Maintenance = "",
     [switch]$Help
 )
 
@@ -270,6 +277,30 @@ function Get-WinForgeInstalledWingetIds {
         }
     } catch { }
     return $installed
+}
+
+function Get-WinForgeInstalledWingetPackageObjects {
+    <# Parses installed Winget packages into Name/Id objects so non-catalog PC apps can be imported into profiles. #>
+    $results = @()
+    if (-not (Test-WinForgeWinget)) { return $results }
+    $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    try {
+        $raw = & winget.exe list --source winget --accept-source-agreements --disable-interactivity 2>$null
+        $pastHeader = $false
+        foreach ($line in $raw) {
+            $s = [string]$line
+            if ($s -match '^\s*-{5,}') { $pastHeader = $true; continue }
+            if (-not $pastHeader) { continue }
+            if ($s -match '^\s*(.+?)\s{2,}([A-Za-z0-9][A-Za-z0-9_+.-]*\.[A-Za-z0-9_+.-]+)\s+') {
+                $name = $Matches[1].Trim()
+                $id = $Matches[2].Trim()
+                if ($id -and $seen.Add($id)) {
+                    $results += [PSCustomObject]@{ Name = $name; Id = $id }
+                }
+            }
+        }
+    } catch { }
+    return $results
 }
 
 function Test-WinForgeWingetSuccessCode {
@@ -1689,13 +1720,31 @@ function Repair-WinForgeWinget {
         if (-not (Test-WinForgeWinget)) {
             $tmpDir = Get-WinForgeTempDir -SubFolder "winget"
             $msixPath = Join-Path $tmpDir "Microsoft.DesktopAppInstaller.msixbundle"
-            Write-WinForgeLog -Component "Winget" -Message "Downloading latest Microsoft.DesktopAppInstaller release from GitHub..."
+            Write-WinForgeLog -Component "Winget" -Message "Downloading latest Microsoft.DesktopAppInstaller release & dependencies from GitHub..."
             try {
                 $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/microsoft/winget-cli/releases/latest" -UseBasicParsing -TimeoutSec 20
                 $asset = $rel.assets | Where-Object { $_.name -like "*.msixbundle" } | Select-Object -First 1
+                $depAsset = $rel.assets | Where-Object { $_.name -like "*Dependencies*.zip" } | Select-Object -First 1
+                $depPaths = @()
+                if ($depAsset) {
+                    try {
+                        $depZip = Join-Path $tmpDir "deps.zip"
+                        $depDir = Join-Path $tmpDir "deps"
+                        Invoke-WebRequest -Uri $depAsset.browser_download_url -OutFile $depZip -UseBasicParsing -TimeoutSec 60
+                        Expand-Archive -Path $depZip -DestinationPath $depDir -Force
+                        $arch = if ([Environment]::Is64BitOperatingSystem) { "x64" } else { "x86" }
+                        $depPaths = @(Get-ChildItem -LiteralPath $depDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object {
+                            $_.Extension -in @(".appx", ".msix") -and ($_.FullName -match "\\$arch\\" -or $_.Name -match "_$arch")
+                        } | ForEach-Object { $_.FullName })
+                    } catch { }
+                }
                 if ($asset) {
                     Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $msixPath -UseBasicParsing -TimeoutSec 60
-                    Add-AppxPackage -Path $msixPath -ErrorAction Stop
+                    if ($depPaths.Count -gt 0) {
+                        Add-AppxPackage -Path $msixPath -DependencyPath $depPaths -ErrorAction Stop
+                    } else {
+                        Add-AppxPackage -Path $msixPath -ErrorAction Stop
+                    }
                 }
             } finally {
                 if (Test-Path -LiteralPath $tmpDir) {
@@ -1729,22 +1778,38 @@ function Get-WinForgeSystemTelemetry {
         $totalGb = if ($disk.Size) { [math]::Round($disk.Size / 1GB, 1) } else { 0 }
         $uptime = if ($os.LastBootUpTime) { (Get-Date) - $os.LastBootUpTime } else { [TimeSpan]::Zero }
         $hasBattery = [bool](Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)
+        $secBoot = "N/A"
+        try {
+            if (Get-Command Confirm-SecureBootUEFI -ErrorAction SilentlyContinue) {
+                $sb = Confirm-SecureBootUEFI -ErrorAction Stop
+                $secBoot = if ($sb) { "ON" } else { "OFF" }
+            }
+        } catch { }
+        $tpmReady = $false
+        try {
+            if (Get-Command Get-Tpm -ErrorAction SilentlyContinue) {
+                $tpm = Get-Tpm -ErrorAction SilentlyContinue
+                if ($tpm) { $tpmReady = [bool]($tpm.TpmPresent -and $tpm.TpmReady) }
+            }
+        } catch { }
 
         return [PSCustomObject]@{
-            ComputerName  = $env:COMPUTERNAME
-            OSCaption     = ($os.Caption -replace 'Microsoft ', '').Trim()
-            OSBuild       = "$($os.Version) (Build $($os.BuildNumber))"
-            CPUName       = ($cpu.Name -replace '\s+', ' ').Trim()
-            RAMTotalGB    = $ramGb
-            DiskDrive     = $env:SystemDrive
-            DiskFreeGB    = $freeGb
-            DiskTotalGB   = $totalGb
-            UptimeText    = "{0}d {1}h {2}m" -f [int]$uptime.TotalDays, $uptime.Hours, $uptime.Minutes
-            HasBattery    = $hasBattery
-            IsAdmin       = Test-WinForgeAdmin
-            WingetReady   = Test-WinForgeWinget
-            PSVersion     = "$($PSVersionTable.PSVersion)"
-            OSCulture     = [System.Globalization.CultureInfo]::CurrentUICulture.Name
+            ComputerName    = $env:COMPUTERNAME
+            OSCaption       = ($os.Caption -replace 'Microsoft ', '').Trim()
+            OSBuild         = "$($os.Version) (Build $($os.BuildNumber))"
+            CPUName         = ($cpu.Name -replace '\s+', ' ').Trim()
+            RAMTotalGB      = $ramGb
+            DiskDrive       = $env:SystemDrive
+            DiskFreeGB      = $freeGb
+            DiskTotalGB     = $totalGb
+            UptimeText      = "{0}d {1}h {2}m" -f [int]$uptime.TotalDays, $uptime.Hours, $uptime.Minutes
+            HasBattery      = $hasBattery
+            SecureBootState = $secBoot
+            TpmReady        = $tpmReady
+            IsAdmin         = Test-WinForgeAdmin
+            WingetReady     = Test-WinForgeWinget
+            PSVersion       = "$($PSVersionTable.PSVersion)"
+            OSCulture       = [System.Globalization.CultureInfo]::CurrentUICulture.Name
         }
     } catch {
         return $null
@@ -1815,6 +1880,27 @@ function Export-WinForgeConfig {
         $updatePolicyOut = if ($hasUi -and $sync.Controls["CmbUpdatePolicy"] -and $sync.Controls["CmbUpdatePolicy"].SelectedItem) {
             [string]$sync.Controls["CmbUpdatePolicy"].SelectedItem.RawKey
         } elseif ($sync.SelectedUpdatePolicy) { [string]$sync.SelectedUpdatePolicy } else { "Keep" }
+        $powerPlanOut = if ($hasUi -and $sync.Controls["CmbPowerPlan"] -and $sync.Controls["CmbPowerPlan"].SelectedItem) {
+            [string]$sync.Controls["CmbPowerPlan"].SelectedItem.RawKey
+        } elseif ($sync.SelectedPowerPlanGuid) { [string]$sync.SelectedPowerPlanGuid } else { "" }
+        $hiberOut = if ($hasUi -and $sync.Controls["ChkPowerHibernate"]) {
+            [bool]$sync.Controls["ChkPowerHibernate"].IsChecked
+        } elseif ($null -ne $sync.SelectedHibernation) { [bool]$sync.SelectedHibernation } else { $null }
+        $hostsGuardOut = if ($null -ne $sync.SelectedHostsGuard) {
+            [bool]$sync.SelectedHostsGuard
+        } elseif (Get-Command Test-WinForgeHostsGuardActive -ErrorAction SilentlyContinue) {
+            [bool](Test-WinForgeHostsGuardActive)
+        } else { $false }
+        $svcModesOut = [ordered]@{}
+        if ($sync.ServiceItems) {
+            foreach ($sv in $sync.ServiceItems) {
+                if ($sv.Name -and $sv.StartMode -in @("Automatic", "Manual", "Disabled")) {
+                    $svcModesOut[[string]$sv.Name] = [string]$sv.StartMode
+                }
+            }
+        } elseif ($sync.SelectedServiceModes) {
+            $svcModesOut = $sync.SelectedServiceModes
+        }
         $dnsOut = if ($hasUi -and $sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) {
             [string]$sync.Controls["CmbDnsProvider"].SelectedItem.RawKey
         } elseif ($sync.SelectedDns) {
@@ -1846,6 +1932,10 @@ function Export-WinForgeConfig {
             CleanCache      = $cleanCacheOut
             Dns             = $dnsOut
             UpdatePolicy    = $updatePolicyOut
+            PowerPlanGuid   = $powerPlanOut
+            Hibernation     = $hiberOut
+            HostsGuard      = $hostsGuardOut
+            ServiceModes    = $svcModesOut
             GpuPrimaryTool  = $gpuToolOut
             GpuDdu          = $gpuDduOut
         }
@@ -1893,6 +1983,16 @@ function Import-WinForgeConfig {
         $rawCust = if ($cfg.PSObject.Properties["CustomApps"] -and $cfg.CustomApps -and (($cfg.CustomApps -is [System.Collections.IEnumerable]) -or $cfg.CustomApps.PSObject.Properties["WingetId"])) { @($cfg.CustomApps | Where-Object { $_ -and ($_.WingetId -or $_.Id) }) } else { @() }
         $sync.SelectedRuntimeIds      = $rawRt
         $sync.SelectedCustomApps      = $rawCust
+        $sync.SelectedPowerPlanGuid   = if ($cfg.PSObject.Properties["PowerPlanGuid"] -and $cfg.PowerPlanGuid) { [string]$cfg.PowerPlanGuid } else { "" }
+        $sync.SelectedHibernation     = if ($cfg.PSObject.Properties["Hibernation"] -and $null -ne $cfg.Hibernation) { [bool]$cfg.Hibernation } else { $null }
+        $sync.SelectedHostsGuard      = if ($cfg.PSObject.Properties["HostsGuard"] -and $null -ne $cfg.HostsGuard) { [bool]$cfg.HostsGuard } else { $null }
+        $svcMapIn = @{}
+        if ($cfg.PSObject.Properties["ServiceModes"] -and $cfg.ServiceModes) {
+            foreach ($sp in $cfg.ServiceModes.PSObject.Properties) {
+                if ($sp.Value -in @("Automatic", "Manual", "Disabled")) { $svcMapIn[$sp.Name] = [string]$sp.Value }
+            }
+        }
+        $sync.SelectedServiceModes = $svcMapIn
 
         $hasUi = ($sync.Form -and $sync.Controls)
         if ($hasUi -and $sync.Controls["CmbWingetScope"] -and $sync.WingetScopeItems) {
@@ -2006,6 +2106,63 @@ function Import-WinForgeConfig {
         Write-WinForgeLog -Level "ERROR" -Component "Config" -Message "Import failed: $($_.Exception.Message)"
         return $false
     }
+}
+
+function Export-WinForgeWingetJsonPackages {
+    <# Exports selected Step 1 applications in official winget export JSON schema 2.0 format. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$FilePath,
+        [string[]]$WingetIds = @()
+    )
+    try {
+        $ids = @($WingetIds | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique)
+        if ($ids.Count -eq 0 -and $sync -and $sync.AppItems) {
+            $ids = @($sync.AppItems | Where-Object { $_.IsSelected -and $_.WingetId } | ForEach-Object { [string]$_.WingetId } | Select-Object -Unique)
+        }
+        $pkgs = @()
+        foreach ($wid in $ids) {
+            $t = Resolve-WinForgeWingetTarget -RawId $wid
+            if ($t.PackageId) { $pkgs += [ordered]@{ PackageIdentifier = $t.PackageId } }
+        }
+        $doc = [ordered]@{
+            '$schema'      = "https://aka.ms/winget-packages.schema.2.0.json"
+            CreationDate   = (Get-Date).ToString("o")
+            Sources        = @(
+                [ordered]@{
+                    Packages      = $pkgs
+                    SourceDetails = [ordered]@{ Name = "winget"; Type = "Microsoft.PreIndexed.Package" }
+                }
+            )
+        }
+        [System.IO.File]::WriteAllText($FilePath, ($doc | ConvertTo-Json -Depth 6), [System.Text.UTF8Encoding]::new($false))
+        Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Exported $($pkgs.Count) Winget packages -> $FilePath"
+        return $pkgs.Count
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Winget JSON export failed: $($_.Exception.Message)"
+        return -1
+    }
+}
+
+function Import-WinForgeWingetJsonPackages {
+    <# Reads package identifiers from an official winget export JSON file cleanly. #>
+    param([Parameter(Mandatory = $true)][string]$FilePath)
+    $ids = New-Object System.Collections.Generic.List[string]
+    try {
+        if (-not (Test-Path -LiteralPath $FilePath)) { return @() }
+        $doc = [System.IO.File]::ReadAllText($FilePath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        if ($doc -and $doc.Sources) {
+            foreach ($src in $doc.Sources) {
+                if ($src -and $src.Packages) {
+                    foreach ($p in $src.Packages) {
+                        if ($p -and $p.PackageIdentifier -and (-not $ids.Contains([string]$p.PackageIdentifier))) {
+                            $ids.Add([string]$p.PackageIdentifier)
+                        }
+                    }
+                }
+            }
+        }
+    } catch { }
+    return @($ids)
 }
 
 # === Module: Debloat.ps1 ===
@@ -2582,6 +2739,20 @@ function Get-WinForgeOnlineNvidiaLatest {
     return $null
 }
 
+function Get-WinForgeWingetPackageLatestVersion {
+    <# Queries latest Winget catalog version for a vendor GPU package (e.g. AMD Adrenalin or Intel Arc) safely. #>
+    param([Parameter(Mandatory = $true)][string]$PackageId)
+    if (-not (Get-Command Test-WinForgeWinget -ErrorAction SilentlyContinue)) { return "" }
+    if (-not (Test-WinForgeWinget)) { return "" }
+    try {
+        $raw = & winget.exe show --id $PackageId --exact --accept-source-agreements --disable-interactivity 2>$null
+        foreach ($line in $raw) {
+            if ($line -match '^\s*Version:\s*(.+)$') { return $Matches[1].Trim() }
+        }
+    } catch { }
+    return ""
+}
+
 function Get-WinForgeGpuDiagnostics {
     param([switch]$CheckWindowsUpdate)
 
@@ -2651,7 +2822,9 @@ function Get-WinForgeGpuDiagnostics {
                 $portalUrl = "https://www.amd.com/en/support/download/drivers.html"
                 $primaryTool = "TechPowerUp.GPU-Z"
                 $recKey = "GpuRecAmd"
-                $recArgs = @($rawVer, $dateText)
+                $amdLatest = if ($CheckWindowsUpdate) { Get-WinForgeWingetPackageLatestVersion -PackageId "AMD.Adrenalin" } else { "" }
+                $amdVerDisplay = if ($amdLatest) { "$rawVer (Latest: $amdLatest)" } else { $rawVer }
+                $recArgs = @($amdVerDisplay, $dateText)
                 if ($ageDays -gt 120 -or $signer -match 'Microsoft Windows Hardware Compatibility') {
                     $statusKey = "StatusGpuUpdate"
                 }
@@ -2660,14 +2833,17 @@ function Get-WinForgeGpuDiagnostics {
                 $vendorName = "Intel Graphics"
                 $primaryTool = "Intel.IntelDriverAndSupportAssistant"
                 $isLegacyUhd = ($name -match 'UHD|HD Graphics' -and $name -notmatch 'Arc|Iris Xe') -or ($devId -match '^(19|59|3E|9B|8A|4E)')
+                $intelLatest = ""
                 if ($isLegacyUhd) {
                     $portalUrl = "https://www.intel.com/content/www/us/en/download/776137/intel-7th-10th-gen-processor-graphics-windows.html"
                     $recKey = "GpuRecIntelLegacy"
                 } else {
                     $portalUrl = "https://www.intel.com/content/www/us/en/download/785597/intel-arc-iris-xe-graphics-windows.html"
                     $recKey = "GpuRecIntelArc"
+                    if ($CheckWindowsUpdate) { $intelLatest = Get-WinForgeWingetPackageLatestVersion -PackageId "Intel.GraphicsSoftware" }
                 }
-                $recArgs = @($rawVer, $dateText)
+                $intelVerDisplay = if ($intelLatest) { "$rawVer (Latest: $intelLatest)" } else { $rawVer }
+                $recArgs = @($intelVerDisplay, $dateText)
                 if ($ageDays -gt 180 -or $ageDays -lt 0) {
                     $statusKey = "StatusGpuUpdate"
                 }
@@ -3270,6 +3446,7 @@ function Get-WinForgeStartupItems {
                 $cmd = [string]$p.Value
                 if ([string]::IsNullOrWhiteSpace($cmd)) { continue }
                 $enabled = Get-WinForgeStartupApprovedState -ApprovedRegPath $src.ApprovedPath -ValueName $p.Name
+                $isOrp = Test-WinForgeStartupTargetOrphan -Command $cmd
                 $items += [PSCustomObject]@{
                     Id           = "$($src.Scope)::$($p.Name)"
                     Name         = $p.Name
@@ -3280,6 +3457,7 @@ function Get-WinForgeStartupItems {
                     ApprovedPath = $src.ApprovedPath
                     RequiresAdm  = [bool]$src.RequiresAdm
                     IsEnabled    = [bool]$enabled
+                    IsOrphan     = [bool]$isOrp
                 }
             }
         } catch { }
@@ -3308,6 +3486,7 @@ function Get-WinForgeStartupItems {
             foreach ($file in (Get-ChildItem -LiteralPath $fs.FolderPath -File -ErrorAction SilentlyContinue)) {
                 if ($file.Name -ieq "desktop.ini") { continue }
                 $enabled = Get-WinForgeStartupApprovedState -ApprovedRegPath $fs.ApprovedPath -ValueName $file.Name
+                $isOrp = Test-WinForgeStartupTargetOrphan -Command $file.FullName
                 $items += [PSCustomObject]@{
                     Id           = "$($fs.Scope)::$($file.Name)"
                     Name         = [System.IO.Path]::GetFileNameWithoutExtension($file.Name)
@@ -3319,6 +3498,7 @@ function Get-WinForgeStartupItems {
                     ApprovedPath = $fs.ApprovedPath
                     RequiresAdm  = [bool]$fs.RequiresAdm
                     IsEnabled    = [bool]$enabled
+                    IsOrphan     = [bool]$isOrp
                 }
             }
         } catch { }
@@ -3337,6 +3517,7 @@ function Get-WinForgeStartupItems {
                 $cmdStr = ($exe + $arg).Trim()
                 if ([string]::IsNullOrWhiteSpace($cmdStr)) { $cmdStr = "$($tsk.TaskPath)$($tsk.TaskName)" }
                 $isEn = ($tsk.State -ne 'Disabled')
+                $isOrp = Test-WinForgeStartupTargetOrphan -Command $exe
                 $items += [PSCustomObject]@{
                     Id           = "Task::$($tsk.TaskPath)$($tsk.TaskName)"
                     Name         = $tsk.TaskName
@@ -3349,6 +3530,7 @@ function Get-WinForgeStartupItems {
                     ApprovedPath = $tsk.TaskPath
                     RequiresAdm  = ($tsk.Principal -and $tsk.Principal.RunLevel -eq 'Highest')
                     IsEnabled    = [bool]$isEn
+                    IsOrphan     = [bool]$isOrp
                 }
             }
         } catch { }
@@ -3439,6 +3621,50 @@ function Get-WinForgeStartupExecutablePath {
         } catch { }
     }
     return $candidate
+}
+
+function Test-WinForgeStartupTargetOrphan {
+    <# Returns true when a Startup entry explicitly points to a local executable/shortcut path that no longer exists on disk. #>
+    param([string]$Command)
+    if ([string]::IsNullOrWhiteSpace($Command)) { return $false }
+    if ($Command -match '^(?:https?|ms-[a-z-]+|steam):') { return $false }
+    $resolved = Get-WinForgeStartupExecutablePath -Command $Command
+    if ([string]::IsNullOrWhiteSpace($resolved)) { return $false }
+    if ($resolved -match '[\\/]' -or $resolved -match '^[A-Za-z]:') {
+        return (-not (Test-Path -LiteralPath $resolved -ErrorAction SilentlyContinue))
+    }
+    return ($null -eq (Get-Command $resolved -ErrorAction SilentlyContinue))
+}
+
+function Remove-WinForgeStartupItem {
+    <# Removes an orphan or unwanted Run registry value, Startup folder file, or Scheduled Task startup entry. #>
+    param([Parameter(Mandatory = $true)]$StartupItem)
+    if (-not $StartupItem) { return $false }
+    if ($StartupItem.RequiresAdm -and (-not (Test-WinForgeAdmin))) {
+        Write-WinForgeLog -Level "WARN" -Component "Startup" -Message "Administrator rights required to remove startup entry '$($StartupItem.Name)'."
+        return $false
+    }
+    try {
+        if ($StartupItem.Scope -eq "ScheduledTask") {
+            Unregister-ScheduledTask -TaskPath $StartupItem.TaskPath -TaskName $StartupItem.TaskName -Confirm:$false -ErrorAction Stop
+        } elseif ($StartupItem.Scope -in @("StartupUser", "StartupCommon")) {
+            if (Test-Path -LiteralPath $StartupItem.Command) {
+                Remove-Item -LiteralPath $StartupItem.Command -Force -ErrorAction Stop
+            }
+        } else {
+            if (Test-Path -LiteralPath $StartupItem.RunPath) {
+                Remove-ItemProperty -LiteralPath $StartupItem.RunPath -Name $StartupItem.Name -Force -ErrorAction Stop
+            }
+            if ($StartupItem.ApprovedPath -and (Test-Path -LiteralPath $StartupItem.ApprovedPath)) {
+                Remove-ItemProperty -LiteralPath $StartupItem.ApprovedPath -Name $StartupItem.Name -Force -ErrorAction SilentlyContinue
+            }
+        }
+        Write-WinForgeLog -Level "OK" -Component "Startup" -Message "Removed startup entry '$($StartupItem.Name)' ($($StartupItem.ScopeLabel))."
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Startup" -Message "Failed removing startup entry '$($StartupItem.Name)': $($_.Exception.Message)"
+        return $false
+    }
 }
 
 function Open-WinForgeStartupLocation {
@@ -4145,6 +4371,120 @@ function Set-WinForgeWindowsUpdatePolicy {
     return $false
 }
 
+function Get-WinForgeTweakSnapshotList {
+    <# Returns saved pre-WinForge registry snapshots ordered newest first. #>
+    $list = @()
+    $dir = Get-WinForgeTweakSnapshotDir
+    if (-not (Test-Path -LiteralPath $dir)) { return $list }
+    try {
+        foreach ($f in (Get-ChildItem -LiteralPath $dir -Filter "snapshot_*.json" -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)) {
+            $meta = try { ([System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)) | ConvertFrom-Json } catch { $null }
+            $list += [PSCustomObject]@{
+                Path       = $f.FullName
+                FileName   = $f.Name
+                CreatedAt  = if ($meta -and $meta.CreatedAt) { [string]$meta.CreatedAt } else { $f.LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss") }
+                EntryCount = if ($meta -and $null -ne $meta.EntryCount) { [int]$meta.EntryCount } elseif ($meta -and $meta.Entries) { @($meta.Entries).Count } else { 0 }
+                Display    = "$($f.Name) ($(if ($meta -and $meta.EntryCount) { $meta.EntryCount } else { 0 }))"
+            }
+        }
+    } catch { }
+    return $list
+}
+
+function Get-WinForgeTweakSnapshotDiff {
+    <# Compares a saved registry snapshot against current live Windows registry state and returns readable diff rows. #>
+    param([string]$SnapshotPath = "")
+    if (-not $SnapshotPath) { $SnapshotPath = Get-WinForgeLatestTweakSnapshot }
+    if (-not $SnapshotPath -or -not (Test-Path -LiteralPath $SnapshotPath)) { return @() }
+    $rows = @()
+    try {
+        $snap = [System.IO.File]::ReadAllText($SnapshotPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        foreach ($ent in $snap.Entries) {
+            $path = [string]$ent.Path
+            $name = [string]$ent.Name
+            $beforeText = if ([bool]$ent.Existed) { [string]$ent.Value } else { "<absent>" }
+            Initialize-WinForgeRegistryHive -Path $path
+            $nowText = "<absent>"
+            if (Test-Path -LiteralPath $path) {
+                try {
+                    $item = Get-Item -LiteralPath $path -ErrorAction Stop
+                    $cur = $item.GetValue($name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                    if ($null -ne $cur) {
+                        if ($item.GetValueKind($name) -eq [Microsoft.Win32.RegistryValueKind]::Binary) {
+                            $nowText = ([byte[]]$cur | ForEach-Object { $_.ToString("X2") }) -join " "
+                        } else {
+                            $nowText = [string]$cur
+                        }
+                    }
+                } catch { }
+            }
+            $rows += [PSCustomObject]@{
+                TweakId = [string]$ent.TweakId
+                Path    = $path
+                Name    = $name
+                Before  = $beforeText
+                Current = $nowText
+                Changed = ($beforeText -cne $nowText)
+            }
+        }
+    } catch { }
+    return $rows
+}
+
+function Test-WinForgeHostsGuardActive {
+    $hostsPath = Join-Path $env:SystemRoot "System32\drivers\etc\hosts"
+    if (-not (Test-Path -LiteralPath $hostsPath)) { return $false }
+    try {
+        $txt = [System.IO.File]::ReadAllText($hostsPath, [System.Text.Encoding]::UTF8)
+        return ($txt -match '# BEGIN WINFORGE TELEMETRY GUARD')
+    } catch { return $false }
+}
+
+function Invoke-WinForgeHostsTelemetryGuard {
+    <# Safely toggles fenced telemetry/ad-block entries in Windows hosts with a pre-edit backup. #>
+    param([bool]$Enable)
+    if (-not (Test-WinForgeAdmin)) {
+        Write-WinForgeLog -Level "WARN" -Component "HostsGuard" -Message "Administrator rights required to update Windows hosts file."
+        return $false
+    }
+    $hostsPath = Join-Path $env:SystemRoot "System32\drivers\etc\hosts"
+    if (-not (Test-Path -LiteralPath $hostsPath)) { return $false }
+    try {
+        $bakDir = Get-WinForgeTweakSnapshotDir
+        $bakPath = Join-Path $bakDir "hosts.bak"
+        if (-not (Test-Path -LiteralPath $bakPath)) {
+            Copy-Item -LiteralPath $hostsPath -Destination $bakPath -Force -ErrorAction SilentlyContinue
+        }
+        $raw = [System.IO.File]::ReadAllText($hostsPath, [System.Text.Encoding]::UTF8)
+        $cleaned = [regex]::Replace($raw, "(?s)\r?\n?# BEGIN WINFORGE TELEMETRY GUARD.*?# END WINFORGE TELEMETRY GUARD\r?\n?", "`r`n")
+        if ($Enable) {
+            $domains = @(
+                "vortex.data.microsoft.com",
+                "vortex-win.data.microsoft.com",
+                "telecommand.telemetry.microsoft.com",
+                "oca.telemetry.microsoft.com",
+                "sqm.telemetry.microsoft.com",
+                "watson.telemetry.microsoft.com",
+                "settings-win.data.microsoft.com",
+                "ads.msn.com",
+                "adnxs.com"
+            )
+            $blockLines = @("# BEGIN WINFORGE TELEMETRY GUARD") + ($domains | ForEach-Object { "0.0.0.0 $_" }) + @("# END WINFORGE TELEMETRY GUARD")
+            $outText = ($cleaned.TrimEnd() + "`r`n`r`n" + ($blockLines -join "`r`n") + "`r`n")
+            [System.IO.File]::WriteAllText($hostsPath, $outText, [System.Text.UTF8Encoding]::new($false))
+            Write-WinForgeLog -Level "OK" -Component "HostsGuard" -Message "Enabled telemetry & ad hosts guard ($($domains.Count) domains)."
+        } else {
+            [System.IO.File]::WriteAllText($hostsPath, ($cleaned.TrimEnd() + "`r`n"), [System.Text.UTF8Encoding]::new($false))
+            Write-WinForgeLog -Level "OK" -Component "HostsGuard" -Message "Removed WinForge telemetry entries from Windows hosts."
+        }
+        Clear-DnsClientCache -ErrorAction SilentlyContinue
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "HostsGuard" -Message "Hosts guard update failed: $($_.Exception.Message)"
+        return $false
+    }
+}
+
 # === Module: UI.Apps.ps1 ===
 # WinForge App Installer UI Module - App Brand Icons, Filtering, Selection & Catalog View
 
@@ -4751,6 +5091,72 @@ function Register-WinForgeAppsEvents {
             }
         })
     }
+    if ($sync.Controls["BtnAppsImportPc"]) {
+        $sync.Controls["BtnAppsImportPc"].Add_Click({
+            if (-not (Get-Command Get-WinForgeInstalledWingetPackageObjects -ErrorAction SilentlyContinue)) { return }
+            $sync.Controls["BtnAppsImportPc"].IsEnabled = $false
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+                return @(Get-WinForgeInstalledWingetPackageObjects)
+            } -OnComplete {
+                param($pkgs)
+                if ($sync.Controls["BtnAppsImportPc"]) { $sync.Controls["BtnAppsImportPc"].IsEnabled = $true }
+                $known = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+                foreach ($a in $sync.AppItems) {
+                    if ($a.Id) { $null = $known.Add($a.Id) }
+                    if ($a.WingetId) { $null = $known.Add((Resolve-WinForgeWingetTarget -RawId $a.WingetId).LookupId) }
+                }
+                $added = 0
+                foreach ($p in @($pkgs)) {
+                    if (-not $p -or -not $p.Id) { continue }
+                    if (-not $known.Contains($p.Id)) {
+                        $item = Add-WinForgeCustomAppItem -WingetId $p.Id -Silent
+                        if ($item) {
+                            if ($p.Name) { $item.Name = [string]$p.Name }
+                            $item.IsInstalled = $true
+                            $item.StatusKey = "StatusInstalled"
+                            $item.StatusLabel = Get-WinForgeText -Key "StatusInstalled"
+                            $pOk = Get-WinForgeStatusPalette "positive"
+                            $item.StatusBg = $pOk.Bg; $item.StatusDot = $pOk.Dot; $item.StatusFg = $pOk.Fg
+                            $null = $known.Add($p.Id)
+                            $added++
+                        }
+                    }
+                }
+                Update-WinForgeAppsView
+                if ($sync.StatusText) {
+                    $sync.StatusText.Text = Get-WinForgeText -Key "MsgImportedPcApps" -FormatArgs @($added)
+                }
+            }
+        })
+    }
+    if ($sync.Controls["BtnAppsImportWinget"]) {
+        $sync.Controls["BtnAppsImportWinget"].Add_Click({
+            $dlg = New-Object System.Windows.Forms.OpenFileDialog
+            $dlg.Filter = "Winget JSON (*.json)|*.json"
+            if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
+            $ids = @(Import-WinForgeWingetJsonPackages -FilePath $dlg.FileName)
+            $added = 0
+            foreach ($wid in $ids) {
+                if (Add-WinForgeCustomAppItem -WingetId $wid -Silent) { $added++ }
+            }
+            Update-WinForgeAppsView
+            if ($sync.StatusText) {
+                $sync.StatusText.Text = Get-WinForgeText -Key "MsgWingetJsonImported" -FormatArgs @($added)
+            }
+        })
+    }
+    if ($sync.Controls["BtnAppsExportWinget"]) {
+        $sync.Controls["BtnAppsExportWinget"].Add_Click({
+            $dlg = New-Object System.Windows.Forms.SaveFileDialog
+            $dlg.Filter = "Winget JSON (*.json)|*.json"
+            $dlg.FileName = "winget-packages.json"
+            if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
+            $cnt = Export-WinForgeWingetJsonPackages -FilePath $dlg.FileName
+            if ($cnt -ge 0 -and $sync.StatusText) {
+                $sync.StatusText.Text = Get-WinForgeText -Key "MsgWingetJsonExported" -FormatArgs @($cnt)
+            }
+        })
+    }
 }
 
 # === Module: UI.Chrome.ps1 ===
@@ -4868,6 +5274,11 @@ function Set-WinForgeTelemetryView {
     $sync.Controls["TelWinget"].Text = if ($Telemetry.WingetReady) { Get-WinForgeText -Key "TelWingetReady" } else { Get-WinForgeText -Key "TelWingetMissing" }
     $sync.Controls["TelWinget"].Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($(if ($Telemetry.WingetReady) { "#4ADE80" } else { "#FBBF24" }))
     $sync.Controls["TelPS"].Text = "PS $($Telemetry.PSVersion)"
+    if ($sync.Controls["TelSecurity"]) {
+        $tpmTxt = if ($Telemetry.TpmReady) { "TPM 2.0" } else { "TPM Off" }
+        $sbTxt  = if ($Telemetry.SecureBootState) { "SB $($Telemetry.SecureBootState)" } else { "SB N/A" }
+        $sync.Controls["TelSecurity"].Text = "$tpmTxt  $sep  $sbTxt"
+    }
 
     Set-WinForgeAdminHeaderUi -IsAdmin ([bool]$Telemetry.IsAdmin)
 }
@@ -5332,9 +5743,15 @@ function Show-WinForgeUI {
     if ($sync.Controls["BtnDebloatResetFilters"]) {
         $sync.Controls["BtnDebloatResetFilters"].Add_Click({
             $sync.Controls["TxtDebloatSearch"].Text = ""
+            if ($sync.Controls["CmbDebloatRisk"]) { $sync.Controls["CmbDebloatRisk"].SelectedIndex = 0 }
             if ($sync.Controls["ChkDebloatInstalledOnly"]) { $sync.Controls["ChkDebloatInstalledOnly"].IsChecked = $false }
             if ($sync.Controls["ChkDebloatSelectedOnly"]) { $sync.Controls["ChkDebloatSelectedOnly"].IsChecked = $false }
             Update-WinForgeDebloatView
+        })
+    }
+    if ($sync.Controls["CmbDebloatRisk"]) {
+        $sync.Controls["CmbDebloatRisk"].Add_SelectionChanged({
+            if (-not $sync.UpdatingRiskCombo) { Update-WinForgeDebloatView }
         })
     }
     Register-WinForgeCheckBoxChanged -ControlName "ChkDebloatInstalledOnly" -Handler { Update-WinForgeDebloatView }
@@ -5491,6 +5908,12 @@ function Show-WinForgeUI {
                         Start-WinForgeAutoStartupScan
                     } elseif ($btn.Name -eq "BtnOpenStartupLocation") {
                         $null = Open-WinForgeStartupLocation -StartupItem $stItem
+                    } elseif ($btn.Name -eq "BtnDeleteStartupItem") {
+                        $delMsg = Get-WinForgeText -Key "MsgConfirmDeleteStartup" -FormatArgs @($stItem.Name)
+                        if ([System.Windows.MessageBox]::Show($window, $delMsg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning) -eq [System.Windows.MessageBoxResult]::Yes) {
+                            $null = Remove-WinForgeStartupItem -StartupItem $stItem
+                            Start-WinForgeAutoStartupScan
+                        }
                     }
                 }
             }
@@ -5541,12 +5964,18 @@ function Show-WinForgeUI {
         $sync.Controls["BtnTweaksResetFilters"].Add_Click({
             $sync.Controls["TxtTweakSearch"].Text = ""
             $sync.Controls["CmbTweakCategory"].SelectedIndex = 0
+            if ($sync.Controls["CmbTweakRisk"]) { $sync.Controls["CmbTweakRisk"].SelectedIndex = 0 }
             if ($sync.Controls["ChkTweaksSelectedOnly"]) { $sync.Controls["ChkTweaksSelectedOnly"].IsChecked = $false }
             if ($sync.Controls["ChkTweaksAppliedOnly"]) { $sync.Controls["ChkTweaksAppliedOnly"].IsChecked = $false }
             Update-WinForgeTweaksView
         })
     }
     $sync.Controls["CmbTweakCategory"].Add_SelectionChanged({ Update-WinForgeTweaksView })
+    if ($sync.Controls["CmbTweakRisk"]) {
+        $sync.Controls["CmbTweakRisk"].Add_SelectionChanged({
+            if (-not $sync.UpdatingRiskCombo) { Update-WinForgeTweaksView }
+        })
+    }
     Register-WinForgeCheckBoxChanged -ControlName "ChkTweaksSelectedOnly" -Handler { Update-WinForgeTweaksView }
     Register-WinForgeCheckBoxChanged -ControlName "ChkTweaksAppliedOnly" -Handler { Update-WinForgeTweaksView }
     Register-WinForgeListCheckHandler -ListName "LstTweaks" -OnChanged {
@@ -5694,6 +6123,51 @@ function Show-WinForgeUI {
     }
     if ($sync.Controls["BtnTweaksRestoreSnapshot"]) { $sync.Controls["BtnTweaksRestoreSnapshot"].Add_Click($restoreSnapAction) }
     if ($sync.Controls["BtnMaintRestoreSnapshot"])  { $sync.Controls["BtnMaintRestoreSnapshot"].Add_Click($restoreSnapAction) }
+    if ($sync.Controls["BtnTweaksSnapshotDiff"]) {
+        $sync.Controls["BtnTweaksSnapshotDiff"].Add_Click({ Show-WinForgeSnapshotDiffModal })
+    }
+    if ($sync.Controls["BtnCloseSnapshotDiff"]) {
+        $sync.Controls["BtnCloseSnapshotDiff"].Add_Click({
+            if ($sync.Controls["BorderSnapshotDiffOverlay"]) { $sync.Controls["BorderSnapshotDiffOverlay"].Visibility = [System.Windows.Visibility]::Collapsed }
+        })
+    }
+    if ($sync.Controls["CmbSnapshotPicker"]) {
+        $sync.Controls["CmbSnapshotPicker"].Add_SelectionChanged({ Update-WinForgeSnapshotDiffView })
+    }
+    if ($sync.Controls["BtnRestorePickedSnapshot"]) {
+        $sync.Controls["BtnRestorePickedSnapshot"].Add_Click({
+            $sel = if ($sync.Controls["CmbSnapshotPicker"]) { $sync.Controls["CmbSnapshotPicker"].SelectedItem } else { $null }
+            if (-not $sel -or -not $sel.Path) { return }
+            $msg = Get-WinForgeText -Key "MsgConfirmRestoreSnapshot"
+            if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) { return }
+            $p = $sel.Path
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ Path = $p } -ScriptBlock {
+                param($Path)
+                $res = Restore-WinForgeTweakSnapshot -SnapshotPath $Path
+                Invoke-WinForgeAutoShellRefresh
+                return $res
+            } -OnComplete {
+                param($res)
+                if ($sync.Controls["BorderSnapshotDiffOverlay"]) { $sync.Controls["BorderSnapshotDiffOverlay"].Visibility = [System.Windows.Visibility]::Collapsed }
+                if ($sync.StatusText -and $res) {
+                    $sync.StatusText.Text = Get-WinForgeText -Key "MsgSnapshotRestored" -FormatArgs @([int]$res.Restored, [int]$res.Failed)
+                }
+                Start-WinForgeAutoTweaksScan
+            }
+        })
+    }
+    if ($sync.Controls["BtnToggleHostsGuard"]) {
+        $sync.Controls["BtnToggleHostsGuard"].Add_Click({
+            $want = (-not (Test-WinForgeHostsGuardActive))
+            if (Invoke-WinForgeHostsTelemetryGuard -Enable $want) {
+                $sync.SelectedHostsGuard = $want
+                Sync-WinForgeUpdateAndPowerUi
+                if ($sync.StatusText) {
+                    $sync.StatusText.Text = Get-WinForgeText -Key $(if ($want) { "MsgHostsGuardEnabled" } else { "MsgHostsGuardDisabled" })
+                }
+            }
+        })
+    }
 
     $runMaintAction = {
         param([string]$BtnName, [string]$TaskKind, [string]$DoneKey)
@@ -5985,6 +6459,7 @@ function Initialize-WinForgeCatalogModels {
             CategoryDisplay = Get-WinForgeCategoryText -RawCategory $tw.Category
             Description     = Get-WinForgeCatalogLocalizedField -Kind "Tweak" -Id $tw.Id -Field "Description" -DefaultText $tw.Description
             RawDescription  = $tw.Description
+            RiskLevel       = if ($tw.DefaultSelected -and (-not $tw.Restart)) { "safe" } else { "caution" }
             DefaultSelected = [bool]$tw.DefaultSelected
             IsSelected      = [bool]$tw.DefaultSelected
             StateKey        = "StatusUnchecked"
@@ -6207,6 +6682,8 @@ function Update-WinForgeStartupView {
         "ScheduledTask" = "ScopeScheduledTask"
     }
     $lblOpenLoc = Get-WinForgeText -Key "BtnOpenLocation"
+    $lblDelete  = Get-WinForgeText -Key "BtnDeleteStartup"
+    $lblOrphan  = Get-WinForgeText -Key "StatusOrphan"
     foreach ($it in $rawItems) {
         $skKey = $scopeKeyMap[$it.Scope]
         $locScope = if ($skKey) { Get-WinForgeText -Key $skKey } else { $it.ScopeLabel }
@@ -6214,17 +6691,22 @@ function Update-WinForgeStartupView {
             continue
         }
         $pal = if ($it.IsEnabled) { $pOk } else { $pNeu }
+        $isOrp = ($it.PSObject.Properties["IsOrphan"] -and [bool]$it.IsOrphan)
         $models += [PSCustomObject]@{
-            Id           = $it.Id
-            Name         = $it.Name
-            Command      = $it.Command
-            ScopeLabel   = $locScope
-            IsEnabled    = [bool]$it.IsEnabled
-            StatusLabel  = if ($it.IsEnabled) { $lblEnabled } else { $lblDisabled }
-            StatusBg     = $pal.Bg; StatusDot = $pal.Dot; StatusFg = $pal.Fg
-            ActionLabel  = if ($it.IsEnabled) { $lblDisable } else { $lblEnable }
-            OpenLocLabel = $lblOpenLoc
-            Raw          = $it
+            Id               = $it.Id
+            Name             = $it.Name
+            Command          = $it.Command
+            ScopeLabel       = $locScope
+            IsEnabled        = [bool]$it.IsEnabled
+            IsOrphan         = $isOrp
+            OrphanVisibility = if ($isOrp) { "Visible" } else { "Collapsed" }
+            OrphanLabel      = $lblOrphan
+            StatusLabel      = if ($it.IsEnabled) { $lblEnabled } else { $lblDisabled }
+            StatusBg         = $pal.Bg; StatusDot = $pal.Dot; StatusFg = $pal.Fg
+            ActionLabel      = if ($it.IsEnabled) { $lblDisable } else { $lblEnable }
+            OpenLocLabel     = $lblOpenLoc
+            DeleteLabel      = $lblDelete
+            Raw              = $it
         }
     }
     $sync.Controls["LstStartup"].ItemsSource = $models
@@ -6255,11 +6737,13 @@ function Update-WinForgeDebloatView {
     $q = (Get-WinForgeSearchFilterState -TextBoxName "TxtDebloatSearch" -HintName "HintDebloatSearch").Search
     $instOnly = [bool]($sync.Controls["ChkDebloatInstalledOnly"] -and $sync.Controls["ChkDebloatInstalledOnly"].IsChecked)
     $selOnly = [bool]($sync.Controls["ChkDebloatSelectedOnly"] -and $sync.Controls["ChkDebloatSelectedOnly"].IsChecked)
+    $riskKey = if ($sync.Controls["CmbDebloatRisk"] -and $sync.Controls["CmbDebloatRisk"].SelectedItem) { [string]$sync.Controls["CmbDebloatRisk"].SelectedItem.RawKey } else { "__ALL__" }
     $hasAppxScan = ($null -ne $sync.InstalledAppxSet)
 
     $filtered = @($sync.DebloatItems | Where-Object {
         (-not $instOnly -or (-not $hasAppxScan) -or $_.StatusKey -eq "StatusInstalled") -and
         (-not $selOnly -or $_.IsSelected) -and
+        ($riskKey -eq "__ALL__" -or $_.Recommendation -eq $riskKey) -and
         ([string]::IsNullOrWhiteSpace($q) -or $_.Name -like "*$q*" -or $_.PackageId -like "*$q*" -or $_.Category -like "*$q*" -or $_.CategoryDisplay -like "*$q*" -or $_.DescriptionDisplay -like "*$q*")
     })
     $sync.UpdatingListViews = $true
@@ -6284,10 +6768,12 @@ function Update-WinForgeTweaksView {
     $q = $st.Search; $ck = $st.CategoryKey
     $selOnly = [bool]($sync.Controls["ChkTweaksSelectedOnly"] -and $sync.Controls["ChkTweaksSelectedOnly"].IsChecked)
     $appOnly = [bool]($sync.Controls["ChkTweaksAppliedOnly"] -and $sync.Controls["ChkTweaksAppliedOnly"].IsChecked)
+    $twRisk = if ($sync.Controls["CmbTweakRisk"] -and $sync.Controls["CmbTweakRisk"].SelectedItem) { [string]$sync.Controls["CmbTweakRisk"].SelectedItem.RawKey } else { "__ALL__" }
 
     $filtered = @($sync.TweakItems | Where-Object {
         (-not $selOnly -or $_.IsSelected) -and
         (-not $appOnly -or $_.StateKey -eq "StatusApplied") -and
+        ($twRisk -eq "__ALL__" -or $_.RiskLevel -eq $twRisk) -and
         ($ck -eq "__ALL__" -or $_.Category -eq $ck) -and
         ([string]::IsNullOrWhiteSpace($q) -or $_.Title -like "*$q*" -or $_.Description -like "*$q*")
     })
@@ -6771,9 +7257,81 @@ function Sync-WinForgeUpdateAndPowerUi {
     if ($sync.Controls["BtnTweaksRestoreSnapshot"]) {
         $sync.Controls["BtnTweaksRestoreSnapshot"].Visibility = if ($hasSnap) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
     }
+    if ($sync.Controls["BtnTweaksSnapshotDiff"]) {
+        $sync.Controls["BtnTweaksSnapshotDiff"].Visibility = if ($hasSnap) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
     if ($sync.Controls["BtnMaintRestoreSnapshot"]) {
         $sync.Controls["BtnMaintRestoreSnapshot"].IsEnabled = $hasSnap
     }
+    if ($sync.Controls["BtnToggleHostsGuard"] -and (Get-Command Test-WinForgeHostsGuardActive -ErrorAction SilentlyContinue)) {
+        $hgOn = (Test-WinForgeHostsGuardActive)
+        $sync.Controls["BtnToggleHostsGuard"].Content = Get-WinForgeText -Key $(if ($hgOn) { "BtnHostsGuardOn" } else { "BtnHostsGuardOff" })
+        $bcHg = [System.Windows.Media.BrushConverter]::new()
+        $sync.Controls["BtnToggleHostsGuard"].BorderBrush = $bcHg.ConvertFromString($(if ($hgOn) { "#235334" } else { "#34343D" }))
+        $sync.Controls["BtnToggleHostsGuard"].Foreground = $bcHg.ConvertFromString($(if ($hgOn) { "#86EFAC" } else { "#E4E4E7" }))
+    }
+    foreach ($riskComboName in @("CmbDebloatRisk", "CmbTweakRisk")) {
+        if ($sync.Controls[$riskComboName]) {
+            $curRk = if ($sync.Controls[$riskComboName].SelectedItem) { [string]$sync.Controls[$riskComboName].SelectedItem.RawKey } else { "__ALL__" }
+            $rkList = @(
+                (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "__ALL__"; Display = (Get-WinForgeText -Key "RiskAll") })),
+                (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "safe";    Display = (Get-WinForgeText -Key "StatusSafe") })),
+                (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "caution"; Display = (Get-WinForgeText -Key "StatusCaution") }))
+            )
+            $sync.UpdatingRiskCombo = $true
+            try {
+                $sync.Controls[$riskComboName].ItemsSource = $rkList
+                $rIdx = 0
+                for ($ri = 0; $ri -lt $rkList.Count; $ri++) { if ($rkList[$ri].RawKey -eq $curRk) { $rIdx = $ri; break } }
+                $sync.Controls[$riskComboName].SelectedIndex = $rIdx
+            } finally { $sync.UpdatingRiskCombo = $false }
+        }
+    }
+    if ($sync.Controls["CmbPostAction"]) {
+        $curPa = if ($sync.Controls["CmbPostAction"].SelectedItem) { [string]$sync.Controls["CmbPostAction"].SelectedItem.RawKey } else { "None" }
+        $paList = @(
+            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "None";     Display = (Get-WinForgeText -Key "PostActNone") })),
+            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "Restart";  Display = (Get-WinForgeText -Key "PostActRestart") })),
+            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "Shutdown"; Display = (Get-WinForgeText -Key "PostActShutdown") }))
+        )
+        $sync.Controls["CmbPostAction"].ItemsSource = $paList
+        $pIdx = 0
+        for ($pi = 0; $pi -lt $paList.Count; $pi++) { if ($paList[$pi].RawKey -eq $curPa) { $pIdx = $pi; break } }
+        $sync.Controls["CmbPostAction"].SelectedIndex = $pIdx
+    }
+}
+
+function Update-WinForgeSnapshotDiffView {
+    <# Populates the Snapshot Diff textbox comparing the chosen pre-WinForge backup against live Registry state. #>
+    if (-not ($sync -and $sync.Controls -and $sync.Controls["CmbSnapshotPicker"])) { return }
+    $sel = $sync.Controls["CmbSnapshotPicker"].SelectedItem
+    if (-not $sel -or -not $sel.Path) { return }
+    $rows = @(Get-WinForgeTweakSnapshotDiff -SnapshotPath $sel.Path)
+    $changedCnt = @($rows | Where-Object { $_.Changed }).Count
+    $lines = @()
+    foreach ($r in $rows) {
+        $tag = if ($r.Changed) { "[CHANGED]" } else { "[MATCH]  " }
+        $lines += "$tag $($r.Path)\$($r.Name) : Before='$($r.Before)' -> Current='$($r.Current)' ($($r.TweakId))"
+    }
+    if ($sync.Controls["TxtSnapshotDiffBody"]) {
+        $sync.Controls["TxtSnapshotDiffBody"].Text = if ($lines.Count -gt 0) { $lines -join [Environment]::NewLine } else { "-" }
+    }
+    if ($sync.Controls["TxtSnapshotDiffMeta"]) {
+        $sync.Controls["TxtSnapshotDiffMeta"].Text = Get-WinForgeText -Key "LblSnapshotDiffMeta" -FormatArgs @($rows.Count, $changedCnt, $sel.CreatedAt)
+    }
+}
+
+function Show-WinForgeSnapshotDiffModal {
+    <# Opens the Registry Snapshot History & Diff Viewer modal populated with saved backups. #>
+    if (-not ($sync -and $sync.Controls -and $sync.Controls["BorderSnapshotDiffOverlay"])) { return }
+    $snaps = @(Get-WinForgeTweakSnapshotList | ForEach-Object { Set-WinForgeDisplayToString $_ })
+    if ($snaps.Count -eq 0) { return }
+    if ($sync.Controls["CmbSnapshotPicker"]) {
+        $sync.Controls["CmbSnapshotPicker"].ItemsSource = $snaps
+        $sync.Controls["CmbSnapshotPicker"].SelectedIndex = 0
+    }
+    Update-WinForgeSnapshotDiffView
+    $sync.Controls["BorderSnapshotDiffOverlay"].Visibility = [System.Windows.Visibility]::Visible
 }
 
 function Update-WinForgeLocalizedDynamicContent {
@@ -7506,6 +8064,7 @@ function Invoke-WinForgeQueuedSetup {
         if ($sync.Controls -and $sync.Controls["BtnTweaksRestoreSnapshot"] -and (Get-Command Get-WinForgeLatestTweakSnapshot -ErrorAction SilentlyContinue)) {
             $hasSnap = [bool](Get-WinForgeLatestTweakSnapshot)
             $sync.Controls["BtnTweaksRestoreSnapshot"].Visibility = if ($hasSnap) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+            if ($sync.Controls["BtnTweaksSnapshotDiff"]) { $sync.Controls["BtnTweaksSnapshotDiff"].Visibility = if ($hasSnap) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed } }
             if ($sync.Controls["BtnMaintRestoreSnapshot"]) { $sync.Controls["BtnMaintRestoreSnapshot"].IsEnabled = $hasSnap }
         }
         if ($res -and $sync.Controls["BorderReviewResult"]) {
@@ -7545,6 +8104,14 @@ function Invoke-WinForgeQueuedSetup {
             }
         }
         Invoke-WinForgeAutoPostSetupSync
+        if ($res -and (-not $res.Cancelled) -and $sync.Controls -and $sync.Controls["CmbPostAction"] -and $sync.Controls["CmbPostAction"].SelectedItem) {
+            $pa = [string]$sync.Controls["CmbPostAction"].SelectedItem.RawKey
+            if ($pa -eq "Restart") {
+                try { & shutdown.exe /r /t 15 2>$null | Out-Null } catch { }
+            } elseif ($pa -eq "Shutdown") {
+                try { & shutdown.exe /s /t 15 2>$null | Out-Null } catch { }
+            }
+        }
     }
 }
 
@@ -11352,7 +11919,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "Windows Defaults",
     "UpPolKeep": "Keep Current",
     "UpPolManual": "Notify Only (Manual)",
-    "UpPolSecurity": "Security Only (Defer Feature)"
+    "UpPolSecurity": "Security Only (Defer Feature)",
+    "BtnAppsExportWinget": "Export JSON",
+    "BtnAppsImportPc": "Import PC Apps",
+    "BtnAppsImportWinget": "Import JSON",
+    "BtnDeleteStartup": "Delete",
+    "BtnHostsGuardOff": "Hosts Guard: Off",
+    "BtnHostsGuardOn": "Hosts Guard: On",
+    "BtnRestoreSelectedSnapshot": "Restore Selected Snapshot",
+    "BtnSnapshotDiff": "Snapshot Diff",
+    "LblPostActionTitle": "After setup:",
+    "LblSnapshotDiffMeta": "Total entries: {0} | Changed vs live: {1} | Created: {2}",
+    "MsgConfirmDeleteStartup": "Permanently remove startup entry '{0}'?",
+    "MsgHostsGuardDisabled": "Removed WinForge telemetry entries from Windows hosts file.",
+    "MsgHostsGuardEnabled": "Enabled telemetry & ad hosts guard with backup.",
+    "MsgImportedPcApps": "Imported {0} installed Winget application(s) from this PC.",
+    "MsgWingetJsonExported": "Exported {0} packages to official Winget JSON format.",
+    "MsgWingetJsonImported": "Imported {0} Winget packages from JSON.",
+    "PostActNone": "Do Nothing",
+    "PostActRestart": "Restart PC After Setup",
+    "PostActShutdown": "Shutdown PC After Setup",
+    "RiskAll": "Risk: All",
+    "StatusOrphan": "Orphan / Missing",
+    "TitleSnapshotDiffModal": "Registry Snapshot History & Diff Viewer"
   },
   "tr-TR": {
     "_meta": {
@@ -11681,7 +12270,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "Windows Varsayılanı",
     "UpPolKeep": "Mevcudu Koru",
     "UpPolManual": "Yalnızca Bildir (Elle)",
-    "UpPolSecurity": "Yalnızca Güvenlik (Özellik Ertele)"
+    "UpPolSecurity": "Yalnızca Güvenlik (Özellik Ertele)",
+    "BtnAppsExportWinget": "JSON Dışa Aktar",
+    "BtnAppsImportPc": "PC Uygulamalarını Al",
+    "BtnAppsImportWinget": "JSON İçe Aktar",
+    "BtnDeleteStartup": "Sil",
+    "BtnHostsGuardOff": "Hosts Koruması: Kapalı",
+    "BtnHostsGuardOn": "Hosts Koruması: Açık",
+    "BtnRestoreSelectedSnapshot": "Seçili Yedeği Geri Yükle",
+    "BtnSnapshotDiff": "Yedek Geçmişi & Fark",
+    "LblPostActionTitle": "İşlem sonrası:",
+    "LblSnapshotDiffMeta": "Toplam kayıt: {0} | Değişen: {1} | Tarih: {2}",
+    "MsgConfirmDeleteStartup": "'{0}' başlangıç kaydı kalıcı olarak silinsin mi?",
+    "MsgHostsGuardDisabled": "WinForge telemetri engelleri Windows hosts dosyasından kaldırıldı.",
+    "MsgHostsGuardEnabled": "Yedekli telemetri ve reklam hosts koruması etkinleştirildi.",
+    "MsgImportedPcApps": "Bu bilgisayarda kurulu {0} Winget uygulaması listeye eklendi.",
+    "MsgWingetJsonExported": "{0} paket resmi Winget JSON biçiminde dışa aktarıldı.",
+    "MsgWingetJsonImported": "JSON dosyasından {0} Winget paketi içe aktarıldı.",
+    "PostActNone": "İşlem Yapma",
+    "PostActRestart": "Bitince Yeniden Başlat",
+    "PostActShutdown": "Bitince Bilgisayarı Kapat",
+    "RiskAll": "Risk: Tümü",
+    "StatusOrphan": "Yetim / Eksik Dosya",
+    "TitleSnapshotDiffModal": "Kayıt Defteri Yedek Geçmişi ve Fark Görünümü"
   },
   "de-DE": {
     "_meta": {
@@ -12010,7 +12621,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "Windows-Standard",
     "UpPolKeep": "Aktuell behalten",
     "UpPolManual": "Nur benachrichtigen (Manuell)",
-    "UpPolSecurity": "Nur Sicherheit (Features verzögern)"
+    "UpPolSecurity": "Nur Sicherheit (Features verzögern)",
+    "BtnAppsExportWinget": "JSON Export",
+    "BtnAppsImportPc": "PC-Apps importieren",
+    "BtnAppsImportWinget": "JSON Import",
+    "BtnDeleteStartup": "Löschen",
+    "BtnHostsGuardOff": "Hosts-Schutz: Aus",
+    "BtnHostsGuardOn": "Hosts-Schutz: Ein",
+    "BtnRestoreSelectedSnapshot": "Ausgewählten Snapshot wiederherstellen",
+    "BtnSnapshotDiff": "Snapshot-Verlauf",
+    "LblPostActionTitle": "Nach Abschluss:",
+    "LblSnapshotDiffMeta": "Einträge: {0} | Geändert: {1} | Erstellt: {2}",
+    "MsgConfirmDeleteStartup": "Autostart-Eintrag '{0}' dauerhaft löschen?",
+    "MsgHostsGuardDisabled": "WinForge-Telemetrie-Einträge aus hosts entfernt.",
+    "MsgHostsGuardEnabled": "Telemetrie- & Werbe-Hosts-Schutz mit Backup aktiviert.",
+    "MsgImportedPcApps": "{0} installierte Winget-App(s) von diesem PC importiert.",
+    "MsgWingetJsonExported": "{0} Pakete im offiziellen Winget-JSON-Format exportiert.",
+    "MsgWingetJsonImported": "{0} Winget-Pakete aus JSON importiert.",
+    "PostActNone": "Nichts tun",
+    "PostActRestart": "Danach neu starten",
+    "PostActShutdown": "Danach herunterfahren",
+    "RiskAll": "Risiko: Alle",
+    "StatusOrphan": "Verwaist / Fehlt",
+    "TitleSnapshotDiffModal": "Registrierungs-Snapshot-Verlauf & Diff"
   },
   "fr-FR": {
     "_meta": {
@@ -12339,7 +12972,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "Défaut Windows",
     "UpPolKeep": "Conserver l'actuel",
     "UpPolManual": "Notifier uniquement (Manuel)",
-    "UpPolSecurity": "Sécurité uniquement (Reporter)"
+    "UpPolSecurity": "Sécurité uniquement (Reporter)",
+    "BtnAppsExportWinget": "Exporter JSON",
+    "BtnAppsImportPc": "Importer apps PC",
+    "BtnAppsImportWinget": "Importer JSON",
+    "BtnDeleteStartup": "Supprimer",
+    "BtnHostsGuardOff": "Garde Hosts : Désact.",
+    "BtnHostsGuardOn": "Garde Hosts : Activé",
+    "BtnRestoreSelectedSnapshot": "Restaurer l'instantané choisi",
+    "BtnSnapshotDiff": "Historique & Diff",
+    "LblPostActionTitle": "Après exécution :",
+    "LblSnapshotDiffMeta": "Entrées : {0} | Modifiées : {1} | Créé : {2}",
+    "MsgConfirmDeleteStartup": "Supprimer définitivement l'entrée de démarrage '{0}' ?",
+    "MsgHostsGuardDisabled": "Entrées de télémétrie WinForge retirées du fichier hosts.",
+    "MsgHostsGuardEnabled": "Protection hosts télémétrie & pub activée avec sauvegarde.",
+    "MsgImportedPcApps": "{0} application(s) Winget installée(s) importée(s).",
+    "MsgWingetJsonExported": "{0} paquets exportés au format JSON Winget officiel.",
+    "MsgWingetJsonImported": "{0} paquets Winget importés depuis le JSON.",
+    "PostActNone": "Ne rien faire",
+    "PostActRestart": "Redémarrer après",
+    "PostActShutdown": "Éteindre après",
+    "RiskAll": "Risque : Tous",
+    "StatusOrphan": "Orphelin / Absent",
+    "TitleSnapshotDiffModal": "Historique des instantanés Registre & Diff"
   },
   "es-ES": {
     "_meta": {
@@ -12668,7 +13323,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "Predeterminado Windows",
     "UpPolKeep": "Mantener actual",
     "UpPolManual": "Solo notificar (Manual)",
-    "UpPolSecurity": "Solo seguridad (Aplazar)"
+    "UpPolSecurity": "Solo seguridad (Aplazar)",
+    "BtnAppsExportWinget": "Exportar JSON",
+    "BtnAppsImportPc": "Importar apps PC",
+    "BtnAppsImportWinget": "Importar JSON",
+    "BtnDeleteStartup": "Eliminar",
+    "BtnHostsGuardOff": "Hosts Guard: No",
+    "BtnHostsGuardOn": "Hosts Guard: Sí",
+    "BtnRestoreSelectedSnapshot": "Restaurar instantánea elegida",
+    "BtnSnapshotDiff": "Historial y Diff",
+    "LblPostActionTitle": "Al finalizar:",
+    "LblSnapshotDiffMeta": "Entradas: {0} | Cambiadas: {1} | Fecha: {2}",
+    "MsgConfirmDeleteStartup": "¿Eliminar permanentemente la entrada de inicio '{0}'?",
+    "MsgHostsGuardDisabled": "Entradas de telemetría WinForge quitadas de hosts.",
+    "MsgHostsGuardEnabled": "Protección hosts de telemetría y anuncios activada con copia.",
+    "MsgImportedPcApps": "Se importaron {0} aplicación(es) Winget de este PC.",
+    "MsgWingetJsonExported": "Se exportaron {0} paquetes en formato JSON oficial Winget.",
+    "MsgWingetJsonImported": "Se importaron {0} paquetes Winget desde JSON.",
+    "PostActNone": "No hacer nada",
+    "PostActRestart": "Reiniciar al terminar",
+    "PostActShutdown": "Apagar al terminar",
+    "RiskAll": "Riesgo: Todos",
+    "StatusOrphan": "Huérfano / Falta",
+    "TitleSnapshotDiffModal": "Historial de instantáneas del Registro y Diff"
   },
   "pt-BR": {
     "_meta": {
@@ -12997,7 +13674,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "Padrão do Windows",
     "UpPolKeep": "Manter atual",
     "UpPolManual": "Apenas notificar (Manual)",
-    "UpPolSecurity": "Somente segurança (Adiar recursos)"
+    "UpPolSecurity": "Somente segurança (Adiar recursos)",
+    "BtnAppsExportWinget": "Exportar JSON",
+    "BtnAppsImportPc": "Importar apps PC",
+    "BtnAppsImportWinget": "Importar JSON",
+    "BtnDeleteStartup": "Excluir",
+    "BtnHostsGuardOff": "Hosts Guard: Off",
+    "BtnHostsGuardOn": "Hosts Guard: On",
+    "BtnRestoreSelectedSnapshot": "Restaurar snapshot escolhido",
+    "BtnSnapshotDiff": "Histórico e Diff",
+    "LblPostActionTitle": "Após concluir:",
+    "LblSnapshotDiffMeta": "Entradas: {0} | Alteradas: {1} | Criado: {2}",
+    "MsgConfirmDeleteStartup": "Remover permanentemente a entrada '{0}'?",
+    "MsgHostsGuardDisabled": "Entradas de telemetria removidas do arquivo hosts.",
+    "MsgHostsGuardEnabled": "Proteção hosts de telemetria e anúncios ativada com backup.",
+    "MsgImportedPcApps": "Importado(s) {0} app(s) Winget instalado(s) neste PC.",
+    "MsgWingetJsonExported": "Exportados {0} pacotes no formato JSON oficial Winget.",
+    "MsgWingetJsonImported": "Importados {0} pacotes Winget do JSON.",
+    "PostActNone": "Não fazer nada",
+    "PostActRestart": "Reiniciar após concluir",
+    "PostActShutdown": "Desligar após concluir",
+    "RiskAll": "Risco: Todos",
+    "StatusOrphan": "Órfão / Ausente",
+    "TitleSnapshotDiffModal": "Histórico de Snapshots do Registro e Diff"
   },
   "ru-RU": {
     "_meta": {
@@ -13326,7 +14025,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "По умолчанию Windows",
     "UpPolKeep": "Оставить текущую",
     "UpPolManual": "Только уведомлять",
-    "UpPolSecurity": "Только безопасность"
+    "UpPolSecurity": "Только безопасность",
+    "BtnAppsExportWinget": "Экспорт JSON",
+    "BtnAppsImportPc": "Импорт с ПК",
+    "BtnAppsImportWinget": "Импорт JSON",
+    "BtnDeleteStartup": "Удалить",
+    "BtnHostsGuardOff": "Hosts-защита: Выкл",
+    "BtnHostsGuardOn": "Hosts-защита: Вкл",
+    "BtnRestoreSelectedSnapshot": "Восстановить выбранный снимок",
+    "BtnSnapshotDiff": "История и Diff",
+    "LblPostActionTitle": "После завершения:",
+    "LblSnapshotDiffMeta": "Всего: {0} | Изменено: {1} | Создан: {2}",
+    "MsgConfirmDeleteStartup": "Навсегда удалить элемент автозагрузки '{0}'?",
+    "MsgHostsGuardDisabled": "Записи телеметрии WinForge удалены из файла hosts.",
+    "MsgHostsGuardEnabled": "Включена защита hosts от телеметрии с резервной копией.",
+    "MsgImportedPcApps": "Импортировано установленных приложений Winget: {0}.",
+    "MsgWingetJsonExported": "Экспортировано {0} пакетов в формат Winget JSON.",
+    "MsgWingetJsonImported": "Импортировано {0} пакетов Winget из JSON.",
+    "PostActNone": "Ничего не делать",
+    "PostActRestart": "Перезагрузить ПК",
+    "PostActShutdown": "Выключить ПК",
+    "RiskAll": "Риск: Все",
+    "StatusOrphan": "Сирота / Нет файла",
+    "TitleSnapshotDiffModal": "История снимков реестра и сравнение Diff"
   },
   "zh-CN": {
     "_meta": {
@@ -13655,7 +14376,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "Windows 默认",
     "UpPolKeep": "保持当前",
     "UpPolManual": "仅通知（手动）",
-    "UpPolSecurity": "仅安全更新（推迟功能）"
+    "UpPolSecurity": "仅安全更新（推迟功能）",
+    "BtnAppsExportWinget": "导出 JSON",
+    "BtnAppsImportPc": "导入本机应用",
+    "BtnAppsImportWinget": "导入 JSON",
+    "BtnDeleteStartup": "删除",
+    "BtnHostsGuardOff": "Hosts 防护：关",
+    "BtnHostsGuardOn": "Hosts 防护：开",
+    "BtnRestoreSelectedSnapshot": "还原所选快照",
+    "BtnSnapshotDiff": "快照历史与对比",
+    "LblPostActionTitle": "完成后：",
+    "LblSnapshotDiffMeta": "总条目：{0} | 已更改：{1} | 时间：{2}",
+    "MsgConfirmDeleteStartup": "确定永久删除启动项 '{0}'？",
+    "MsgHostsGuardDisabled": "已从 Windows hosts 移除遥测屏蔽项。",
+    "MsgHostsGuardEnabled": "已启用带备份的遥测与广告 hosts 防护。",
+    "MsgImportedPcApps": "已从本机导入 {0} 个已安装 Winget 应用。",
+    "MsgWingetJsonExported": "已导出 {0} 个软件包为官方 Winget JSON 格式。",
+    "MsgWingetJsonImported": "已从 JSON 导入 {0} 个 Winget 软件包。",
+    "PostActNone": "不执行操作",
+    "PostActRestart": "完成后重启",
+    "PostActShutdown": "完成后关机",
+    "RiskAll": "风险：全部",
+    "StatusOrphan": "孤立 / 缺失目标",
+    "TitleSnapshotDiffModal": "注册表快照历史与差异对比"
   },
   "zh-TW": {
     "_meta": {
@@ -13984,7 +14727,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "Windows 預設",
     "UpPolKeep": "保留目前設定",
     "UpPolManual": "僅通知（手動）",
-    "UpPolSecurity": "僅安全性更新（延後功能）"
+    "UpPolSecurity": "僅安全性更新（延後功能）",
+    "BtnAppsExportWinget": "匯出 JSON",
+    "BtnAppsImportPc": "匯入本機應用",
+    "BtnAppsImportWinget": "匯入 JSON",
+    "BtnDeleteStartup": "刪除",
+    "BtnHostsGuardOff": "Hosts 防護：關",
+    "BtnHostsGuardOn": "Hosts 防護：開",
+    "BtnRestoreSelectedSnapshot": "還原所選快照",
+    "BtnSnapshotDiff": "快照歷程與差異",
+    "LblPostActionTitle": "完成後：",
+    "LblSnapshotDiffMeta": "總項目：{0} | 已變更：{1} | 建立：{2}",
+    "MsgConfirmDeleteStartup": "永久移除開機啟動項目 '{0}'？",
+    "MsgHostsGuardDisabled": "已從 Windows hosts 移除遙測封鎖項目。",
+    "MsgHostsGuardEnabled": "已啟用含備份的遙測與廣告 hosts 防護。",
+    "MsgImportedPcApps": "已從本機匯入 {0} 個已安裝 Winget 應用程式。",
+    "MsgWingetJsonExported": "已匯出 {0} 個套件為官方 Winget JSON 格式。",
+    "MsgWingetJsonImported": "已從 JSON 匯入 {0} 個 Winget 套件。",
+    "PostActNone": "不動作",
+    "PostActRestart": "完成後重新啟動",
+    "PostActShutdown": "完成後關機",
+    "RiskAll": "風險：全部",
+    "StatusOrphan": "孤立 / 遺失檔案",
+    "TitleSnapshotDiffModal": "登錄快照歷程與差異檢視器"
   },
   "ja-JP": {
     "_meta": {
@@ -14313,7 +15078,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "Windows 既定",
     "UpPolKeep": "現在のまま",
     "UpPolManual": "通知のみ（手動）",
-    "UpPolSecurity": "セキュリティ更新のみ"
+    "UpPolSecurity": "セキュリティ更新のみ",
+    "BtnAppsExportWinget": "JSON 書出",
+    "BtnAppsImportPc": "PCアプリ取込",
+    "BtnAppsImportWinget": "JSON 取込",
+    "BtnDeleteStartup": "削除",
+    "BtnHostsGuardOff": "Hosts保護: オフ",
+    "BtnHostsGuardOn": "Hosts保護: オン",
+    "BtnRestoreSelectedSnapshot": "選択したスナップショットを復元",
+    "BtnSnapshotDiff": "履歴と差分",
+    "LblPostActionTitle": "完了後:",
+    "LblSnapshotDiffMeta": "総数: {0} | 変更済: {1} | 作成: {2}",
+    "MsgConfirmDeleteStartup": "スタートアップ項目 '{0}' を完全に削除しますか？",
+    "MsgHostsGuardDisabled": "Windows hosts からテレメトリ項目を削除しました。",
+    "MsgHostsGuardEnabled": "バックアップ付きでテレメトリ保護を有効化しました。",
+    "MsgImportedPcApps": "このPCから {0} 個の Winget アプリを取り込みました。",
+    "MsgWingetJsonExported": "{0} 個のパッケージを Winget JSON 形式で出力しました。",
+    "MsgWingetJsonImported": "JSON から {0} 個の Winget パッケージを取り込みました。",
+    "PostActNone": "何もしない",
+    "PostActRestart": "完了後に再起動",
+    "PostActShutdown": "完了後にシャットダウン",
+    "RiskAll": "リスク: すべて",
+    "StatusOrphan": "孤立 / 対象なし",
+    "TitleSnapshotDiffModal": "レジストリスナップショット履歴と差分"
   },
   "ko-KR": {
     "_meta": {
@@ -14642,7 +15429,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "Windows 기본값",
     "UpPolKeep": "현재 유지",
     "UpPolManual": "알림만 받기(수동)",
-    "UpPolSecurity": "보안 업데이트만(기능 연기)"
+    "UpPolSecurity": "보안 업데이트만(기능 연기)",
+    "BtnAppsExportWinget": "JSON 내보내기",
+    "BtnAppsImportPc": "PC 앱 가져오기",
+    "BtnAppsImportWinget": "JSON 가져오기",
+    "BtnDeleteStartup": "삭제",
+    "BtnHostsGuardOff": "Hosts 보호: 끔",
+    "BtnHostsGuardOn": "Hosts 보호: 켬",
+    "BtnRestoreSelectedSnapshot": "선택한 스냅샷 복원",
+    "BtnSnapshotDiff": "스냅샷 기록 및 비교",
+    "LblPostActionTitle": "완료 후:",
+    "LblSnapshotDiffMeta": "총 항목: {0} | 변경됨: {1} | 생성: {2}",
+    "MsgConfirmDeleteStartup": "시작 프로그램 항목 '{0}'을(를) 영구 삭제할까요?",
+    "MsgHostsGuardDisabled": "Windows hosts에서 원격 분석 항목을 제거했습니다.",
+    "MsgHostsGuardEnabled": "백업과 함께 원격 분석/광고 hosts 보호를 켰습니다.",
+    "MsgImportedPcApps": "이 PC에서 설치된 Winget 앱 {0}개를 가져왔습니다.",
+    "MsgWingetJsonExported": "{0}개 패키지를 공식 Winget JSON 형식으로 내보냈습니다.",
+    "MsgWingetJsonImported": "JSON에서 {0}개 Winget 패키지를 가져왔습니다.",
+    "PostActNone": "동작 안 함",
+    "PostActRestart": "완료 후 재부팅",
+    "PostActShutdown": "완료 후 시스템 종료",
+    "RiskAll": "위험도: 전체",
+    "StatusOrphan": "고아 / 대상 없음",
+    "TitleSnapshotDiffModal": "레지스트리 스냅샷 기록 및 차이(Diff)"
   },
   "it-IT": {
     "_meta": {
@@ -14971,7 +15780,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "Predefinito Windows",
     "UpPolKeep": "Mantieni attuale",
     "UpPolManual": "Solo notifica (Manuale)",
-    "UpPolSecurity": "Solo sicurezza (Rinvia)"
+    "UpPolSecurity": "Solo sicurezza (Rinvia)",
+    "BtnAppsExportWinget": "Esporta JSON",
+    "BtnAppsImportPc": "Importa app PC",
+    "BtnAppsImportWinget": "Importa JSON",
+    "BtnDeleteStartup": "Elimina",
+    "BtnHostsGuardOff": "Hosts Guard: Off",
+    "BtnHostsGuardOn": "Hosts Guard: On",
+    "BtnRestoreSelectedSnapshot": "Ripristina snapshot scelto",
+    "BtnSnapshotDiff": "Cronologia e Diff",
+    "LblPostActionTitle": "Dopo l'esecuzione:",
+    "LblSnapshotDiffMeta": "Voci: {0} | Modificate: {1} | Data: {2}",
+    "MsgConfirmDeleteStartup": "Rimuovere definitivamente la voce di avvio '{0}'?",
+    "MsgHostsGuardDisabled": "Voci di telemetria WinForge rimosse da hosts.",
+    "MsgHostsGuardEnabled": "Protezione hosts telemetria e annunci attivata con backup.",
+    "MsgImportedPcApps": "Importate {0} app Winget installate su questo PC.",
+    "MsgWingetJsonExported": "Esportati {0} pacchetti in formato JSON Winget ufficiale.",
+    "MsgWingetJsonImported": "Importati {0} pacchetti Winget da JSON.",
+    "PostActNone": "Nessuna azione",
+    "PostActRestart": "Riavvia al termine",
+    "PostActShutdown": "Arresta al termine",
+    "RiskAll": "Rischio: Tutti",
+    "StatusOrphan": "Orfano / Mancante",
+    "TitleSnapshotDiffModal": "Cronologia Snapshot Registro e Diff"
   },
   "ar-SA": {
     "_meta": {
@@ -15300,7 +16131,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "افتراضي Windows",
     "UpPolKeep": "إبقاء الحالي",
     "UpPolManual": "إشعار فقط (يدوي)",
-    "UpPolSecurity": "الأمان فقط (تأجيل الميزات)"
+    "UpPolSecurity": "الأمان فقط (تأجيل الميزات)",
+    "BtnAppsExportWinget": "تصدير JSON",
+    "BtnAppsImportPc": "استيراد تطبيقات الجهاز",
+    "BtnAppsImportWinget": "استيراد JSON",
+    "BtnDeleteStartup": "حذف",
+    "BtnHostsGuardOff": "حماية Hosts: متوقفة",
+    "BtnHostsGuardOn": "حماية Hosts: مفعّلة",
+    "BtnRestoreSelectedSnapshot": "استعادة اللقطة المحددة",
+    "BtnSnapshotDiff": "سجل اللقطات والفروق",
+    "LblPostActionTitle": "بعد الانتهاء:",
+    "LblSnapshotDiffMeta": "الإجمالي: {0} | المتغيرة: {1} | التاريخ: {2}",
+    "MsgConfirmDeleteStartup": "هل تريد حذف عنصر بدء التشغيل '{0}' نهائياً؟",
+    "MsgHostsGuardDisabled": "تمت إزالة قيود القياس من ملف hosts.",
+    "MsgHostsGuardEnabled": "تم تفعيل حماية hosts ضد التتبع والإعلانات مع نسخة احتياطية.",
+    "MsgImportedPcApps": "تم استيراد {0} تطبيق Winget مثبت من هذا الجهاز.",
+    "MsgWingetJsonExported": "تم تصدير {0} حزمة بتنسيق Winget JSON الرسمي.",
+    "MsgWingetJsonImported": "تم استيراد {0} حزمة Winget من ملف JSON.",
+    "PostActNone": "بلا إجراء",
+    "PostActRestart": "إعادة تشغيل بعد الإعداد",
+    "PostActShutdown": "إيقاف تشغيل بعد الإعداد",
+    "RiskAll": "الخطورة: الكل",
+    "StatusOrphan": "يتيم / ملف مفقود",
+    "TitleSnapshotDiffModal": "سجل لقطات السجل وعارض الفروق"
   },
   "nl-NL": {
     "_meta": {
@@ -15629,7 +16482,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "Windows-standaard",
     "UpPolKeep": "Huidige behouden",
     "UpPolManual": "Alleen melden (Handmatig)",
-    "UpPolSecurity": "Alleen beveiliging (Functies uitstellen)"
+    "UpPolSecurity": "Alleen beveiliging (Functies uitstellen)",
+    "BtnAppsExportWinget": "JSON Exporteren",
+    "BtnAppsImportPc": "PC-apps importeren",
+    "BtnAppsImportWinget": "JSON Importeren",
+    "BtnDeleteStartup": "Verwijderen",
+    "BtnHostsGuardOff": "Hosts-bescherming: Uit",
+    "BtnHostsGuardOn": "Hosts-bescherming: Aan",
+    "BtnRestoreSelectedSnapshot": "Geselecteerde snapshot herstellen",
+    "BtnSnapshotDiff": "Snapshot-diff",
+    "LblPostActionTitle": "Na afloop:",
+    "LblSnapshotDiffMeta": "Items: {0} | Gewijzigd: {1} | Gemaakt: {2}",
+    "MsgConfirmDeleteStartup": "Opstartitem '{0}' permanent verwijderen?",
+    "MsgHostsGuardDisabled": "WinForge-telemetrieregel uit hosts verwijderd.",
+    "MsgHostsGuardEnabled": "Telemetrie- en advertentie-hosts-bescherming met back-up actief.",
+    "MsgImportedPcApps": "{0} geïnstalleerde Winget-app(s) van deze pc geïmporteerd.",
+    "MsgWingetJsonExported": "{0} pakketten geëxporteerd naar officieel Winget JSON.",
+    "MsgWingetJsonImported": "{0} Winget-pakketten uit JSON geïmporteerd.",
+    "PostActNone": "Niets doen",
+    "PostActRestart": "Herstarten na afloop",
+    "PostActShutdown": "Afsluiten na afloop",
+    "RiskAll": "Risico: Alle",
+    "StatusOrphan": "Verweesd / Mist",
+    "TitleSnapshotDiffModal": "Register-snapshotgeschiedenis & Diff"
   },
   "pl-PL": {
     "_meta": {
@@ -15958,7 +16833,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "Domyślne Windows",
     "UpPolKeep": "Zachowaj obecne",
     "UpPolManual": "Tylko powiadom (Ręcznie)",
-    "UpPolSecurity": "Tylko zabezpieczenia"
+    "UpPolSecurity": "Tylko zabezpieczenia",
+    "BtnAppsExportWinget": "Eksport JSON",
+    "BtnAppsImportPc": "Importuj z PC",
+    "BtnAppsImportWinget": "Import JSON",
+    "BtnDeleteStartup": "Usuń",
+    "BtnHostsGuardOff": "Ochrona Hosts: Wył",
+    "BtnHostsGuardOn": "Ochrona Hosts: Wł",
+    "BtnRestoreSelectedSnapshot": "Przywróć wybraną migawkę",
+    "BtnSnapshotDiff": "Historia i Diff",
+    "LblPostActionTitle": "Po zakończeniu:",
+    "LblSnapshotDiffMeta": "Wpisy: {0} | Zmienione: {1} | Data: {2}",
+    "MsgConfirmDeleteStartup": "Trwale usunąć wpis autostartu '{0}'?",
+    "MsgHostsGuardDisabled": "Usunięto reguły telemetrii WinForge z pliku hosts.",
+    "MsgHostsGuardEnabled": "Włączono ochronę hosts przed telemetrią z kopią zapasową.",
+    "MsgImportedPcApps": "Zaimportowano {0} zainstalowanych aplikacji Winget z tego PC.",
+    "MsgWingetJsonExported": "Wyeksportowano {0} pakietów do formatu Winget JSON.",
+    "MsgWingetJsonImported": "Zaimportowano {0} pakietów Winget z JSON.",
+    "PostActNone": "Nic nie rób",
+    "PostActRestart": "Uruchom ponownie po",
+    "PostActShutdown": "Wyłącz po ukończeniu",
+    "RiskAll": "Ryzyko: Wszystkie",
+    "StatusOrphan": "Osierocony / Brak",
+    "TitleSnapshotDiffModal": "Historia migawek rejestru i Diff"
   },
   "uk-UA": {
     "_meta": {
@@ -16287,7 +17184,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "Типово Windows",
     "UpPolKeep": "Залишити поточну",
     "UpPolManual": "Лише сповіщати",
-    "UpPolSecurity": "Лише безпека"
+    "UpPolSecurity": "Лише безпека",
+    "BtnAppsExportWinget": "Експорт JSON",
+    "BtnAppsImportPc": "Імпорт із ПК",
+    "BtnAppsImportWinget": "Імпорт JSON",
+    "BtnDeleteStartup": "Видалити",
+    "BtnHostsGuardOff": "Захист Hosts: Вимк",
+    "BtnHostsGuardOn": "Захист Hosts: Увімк",
+    "BtnRestoreSelectedSnapshot": "Відновити вибраний знімок",
+    "BtnSnapshotDiff": "Історія та Diff",
+    "LblPostActionTitle": "Після завершення:",
+    "LblSnapshotDiffMeta": "Записів: {0} | Змінено: {1} | Дата: {2}",
+    "MsgConfirmDeleteStartup": "Назавжди видалити запис автозапуску '{0}'?",
+    "MsgHostsGuardDisabled": "Записи телеметрії WinForge видалено з файлу hosts.",
+    "MsgHostsGuardEnabled": "Увімкнено захист hosts від телеметрії з резервною копією.",
+    "MsgImportedPcApps": "Імпортовано встановлених програм Winget із ПК: {0}.",
+    "MsgWingetJsonExported": "Експортовано {0} пакетів у формат Winget JSON.",
+    "MsgWingetJsonImported": "Імпортовано {0} пакетів Winget із JSON.",
+    "PostActNone": "Нічого не робити",
+    "PostActRestart": "Перезавантажити після",
+    "PostActShutdown": "Вимкнути після",
+    "RiskAll": "Ризик: Усі",
+    "StatusOrphan": "Сирота / Немає файлу",
+    "TitleSnapshotDiffModal": "Історія знімків реєстру та Diff"
   },
   "hi-IN": {
     "_meta": {
@@ -16616,7 +17535,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "Windows डिफ़ॉल्ट",
     "UpPolKeep": "वर्तमान रखें",
     "UpPolManual": "केवल सूचित करें",
-    "UpPolSecurity": "केवल सुरक्षा अपडेट"
+    "UpPolSecurity": "केवल सुरक्षा अपडेट",
+    "BtnAppsExportWinget": "JSON निर्यात",
+    "BtnAppsImportPc": "PC ऐप्स लाएं",
+    "BtnAppsImportWinget": "JSON आयात",
+    "BtnDeleteStartup": "हटाएं",
+    "BtnHostsGuardOff": "Hosts सुरक्षा: बंद",
+    "BtnHostsGuardOn": "Hosts सुरक्षा: चालू",
+    "BtnRestoreSelectedSnapshot": "चयनित स्नैपशॉट पुनर्स्थापित करें",
+    "BtnSnapshotDiff": "स्नैपशॉट अंतर",
+    "LblPostActionTitle": "सेटअप के बाद:",
+    "LblSnapshotDiffMeta": "कुल प्रविष्टियां: {0} | बदली हुई: {1} | दिनांक: {2}",
+    "MsgConfirmDeleteStartup": "स्टार्टअप प्रविष्टि '{0}' स्थायी रूप से हटाएं?",
+    "MsgHostsGuardDisabled": "Windows hosts फ़ाइल से WinForge टेलीमेट्री नियम हटाए गए।",
+    "MsgHostsGuardEnabled": "बैकअप के साथ टेलीमेट्री और विज्ञापन hosts सुरक्षा सक्षम।",
+    "MsgImportedPcApps": "इस PC से {0} इंस्टॉल Winget ऐप्स जोड़े गए।",
+    "MsgWingetJsonExported": "{0} पैकेज आधिकारिक Winget JSON में निर्यात किए गए।",
+    "MsgWingetJsonImported": "JSON से {0} Winget पैकेज आयात किए गए।",
+    "PostActNone": "कुछ नहीं करें",
+    "PostActRestart": "पूर्ण होने पर रीस्टार्ट",
+    "PostActShutdown": "पूर्ण होने पर बंद करें",
+    "RiskAll": "जोखिम: सभी",
+    "StatusOrphan": "अनाथ / फ़ाइल गुम",
+    "TitleSnapshotDiffModal": "रजिस्ट्री स्नैपशॉट इतिहास और अंतर"
   },
   "id-ID": {
     "_meta": {
@@ -16945,7 +17886,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "Default Windows",
     "UpPolKeep": "Pertahankan",
     "UpPolManual": "Beri tahu saja (Manual)",
-    "UpPolSecurity": "Khusus Keamanan (Tunda Fitur)"
+    "UpPolSecurity": "Khusus Keamanan (Tunda Fitur)",
+    "BtnAppsExportWinget": "Ekspor JSON",
+    "BtnAppsImportPc": "Impor App PC",
+    "BtnAppsImportWinget": "Impor JSON",
+    "BtnDeleteStartup": "Hapus",
+    "BtnHostsGuardOff": "Pelindung Hosts: Mati",
+    "BtnHostsGuardOn": "Pelindung Hosts: Hidup",
+    "BtnRestoreSelectedSnapshot": "Pulihkan Snapshot Terpilih",
+    "BtnSnapshotDiff": "Riwayat & Diff",
+    "LblPostActionTitle": "Setelah selesai:",
+    "LblSnapshotDiffMeta": "Total entri: {0} | Berubah: {1} | Dibuat: {2}",
+    "MsgConfirmDeleteStartup": "Hapus permanen entri startup '{0}'?",
+    "MsgHostsGuardDisabled": "Entri telemetri WinForge dihapus dari file hosts.",
+    "MsgHostsGuardEnabled": "Pelindung hosts telemetri & iklan dengan cadangan diaktifkan.",
+    "MsgImportedPcApps": "{0} aplikasi Winget terpasang dari PC ini diimpor.",
+    "MsgWingetJsonExported": "{0} paket diekspor ke format JSON Winget resmi.",
+    "MsgWingetJsonImported": "{0} paket Winget diimpor dari JSON.",
+    "PostActNone": "Tidak ada",
+    "PostActRestart": "Restart Setelah Selesai",
+    "PostActShutdown": "Matikan Setelah Selesai",
+    "RiskAll": "Risiko: Semua",
+    "StatusOrphan": "Yatim / Hilang",
+    "TitleSnapshotDiffModal": "Riwayat Snapshot Registri & Diff"
   },
   "vi-VN": {
     "_meta": {
@@ -17274,7 +18237,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "Mặc định Windows",
     "UpPolKeep": "Giữ nguyên",
     "UpPolManual": "Chỉ thông báo (Thủ công)",
-    "UpPolSecurity": "Chỉ bảo mật (Hoãn tính năng)"
+    "UpPolSecurity": "Chỉ bảo mật (Hoãn tính năng)",
+    "BtnAppsExportWinget": "Xuất JSON",
+    "BtnAppsImportPc": "Nhập app từ PC",
+    "BtnAppsImportWinget": "Nhập JSON",
+    "BtnDeleteStartup": "Xóa",
+    "BtnHostsGuardOff": "Bảo vệ Hosts: Tắt",
+    "BtnHostsGuardOn": "Bảo vệ Hosts: Bật",
+    "BtnRestoreSelectedSnapshot": "Khôi phục Snapshot đã chọn",
+    "BtnSnapshotDiff": "Lịch sử & Diff",
+    "LblPostActionTitle": "Sau khi xong:",
+    "LblSnapshotDiffMeta": "Tổng mục: {0} | Đã đổi: {1} | Tạo lúc: {2}",
+    "MsgConfirmDeleteStartup": "Xóa vĩnh viễn mục khởi động '{0}'?",
+    "MsgHostsGuardDisabled": "Đã gỡ mục đo từ xa WinForge khỏi tệp hosts.",
+    "MsgHostsGuardEnabled": "Đã bật bảo vệ hosts chặn quảng cáo & đo từ xa kèm sao lưu.",
+    "MsgImportedPcApps": "Đã nhập {0} ứng dụng Winget đã cài trên PC này.",
+    "MsgWingetJsonExported": "Đã xuất {0} gói theo chuẩn Winget JSON.",
+    "MsgWingetJsonImported": "Đã nhập {0} gói Winget từ tệp JSON.",
+    "PostActNone": "Không làm gì",
+    "PostActRestart": "Khởi động lại sau khi xong",
+    "PostActShutdown": "Tắt máy sau khi xong",
+    "RiskAll": "Rủi ro: Tất cả",
+    "StatusOrphan": "Mồ côi / Thiếu tệp",
+    "TitleSnapshotDiffModal": "Lịch sử Snapshot Registry & Diff"
   },
   "th-TH": {
     "_meta": {
@@ -17603,7 +18588,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "ค่าเริ่มต้น Windows",
     "UpPolKeep": "คงค่าปัจจุบัน",
     "UpPolManual": "แจ้งเตือนเท่านั้น (ด้วยตนเอง)",
-    "UpPolSecurity": "เฉพาะความปลอดภัย (เลื่อนฟีเจอร์)"
+    "UpPolSecurity": "เฉพาะความปลอดภัย (เลื่อนฟีเจอร์)",
+    "BtnAppsExportWinget": "ส่งออก JSON",
+    "BtnAppsImportPc": "นำเข้าแอปเครื่องนี้",
+    "BtnAppsImportWinget": "นำเข้า JSON",
+    "BtnDeleteStartup": "ลบ",
+    "BtnHostsGuardOff": "ป้องกัน Hosts: ปิด",
+    "BtnHostsGuardOn": "ป้องกัน Hosts: เปิด",
+    "BtnRestoreSelectedSnapshot": "กู้คืนสแนปช็อตที่เลือก",
+    "BtnSnapshotDiff": "ประวัติและ Diff",
+    "LblPostActionTitle": "หลังเสร็จสิ้น:",
+    "LblSnapshotDiffMeta": "ทั้งหมด: {0} | เปลี่ยนแปลง: {1} | สร้าง: {2}",
+    "MsgConfirmDeleteStartup": "ลบรายการเริ่มต้นระบบ '{0}' ถาวรหรือไม่?",
+    "MsgHostsGuardDisabled": "ลบรายการเทเลเมทรี WinForge ออกจากไฟล์ hosts แล้ว",
+    "MsgHostsGuardEnabled": "เปิดใช้การป้องกัน hosts พร้อมไฟล์สำรองแล้ว",
+    "MsgImportedPcApps": "นำเข้าแอป Winget จากเครื่องนี้ {0} รายการแล้ว",
+    "MsgWingetJsonExported": "ส่งออก {0} แพ็กเกจเป็นรูปแบบ Winget JSON แล้ว",
+    "MsgWingetJsonImported": "นำเข้า {0} แพ็กเกจ Winget จาก JSON แล้ว",
+    "PostActNone": "ไม่ดำเนินการ",
+    "PostActRestart": "รีสตาร์ตหลังเสร็จสิ้น",
+    "PostActShutdown": "ปิดเครื่องหลังเสร็จสิ้น",
+    "RiskAll": "ความเสี่ยง: ทั้งหมด",
+    "StatusOrphan": "กำพร้า / ไม่พบไฟล์",
+    "TitleSnapshotDiffModal": "ประวัติสแนปช็อตรีจิสตรีและส่วนต่าง"
   },
   "sv-SE": {
     "_meta": {
@@ -17932,7 +18939,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "Windows standard",
     "UpPolKeep": "Behåll nuvarande",
     "UpPolManual": "Meddela endast (Manuell)",
-    "UpPolSecurity": "Endast säkerhet (Skjut upp)"
+    "UpPolSecurity": "Endast säkerhet (Skjut upp)",
+    "BtnAppsExportWinget": "Exportera JSON",
+    "BtnAppsImportPc": "Importera PC-appar",
+    "BtnAppsImportWinget": "Importera JSON",
+    "BtnDeleteStartup": "Ta bort",
+    "BtnHostsGuardOff": "Hosts-skydd: Av",
+    "BtnHostsGuardOn": "Hosts-skydd: På",
+    "BtnRestoreSelectedSnapshot": "Återställ vald ögonblicksbild",
+    "BtnSnapshotDiff": "Historik & Diff",
+    "LblPostActionTitle": "Efter installation:",
+    "LblSnapshotDiffMeta": "Poster: {0} | Ändrade: {1} | Skapad: {2}",
+    "MsgConfirmDeleteStartup": "Ta bort autostartpost '{0}' permanent?",
+    "MsgHostsGuardDisabled": "Tog bort WinForge-telemetri från hosts-filen.",
+    "MsgHostsGuardEnabled": "Aktiverade hosts-skydd för telemetri & annonser med säkerhetskopia.",
+    "MsgImportedPcApps": "Importerade {0} installerade Winget-app(ar) från denna PC.",
+    "MsgWingetJsonExported": "Exporterade {0} paket i officiellt Winget JSON-format.",
+    "MsgWingetJsonImported": "Importerade {0} Winget-paket från JSON.",
+    "PostActNone": "Gör inget",
+    "PostActRestart": "Starta om efteråt",
+    "PostActShutdown": "Stäng av efteråt",
+    "RiskAll": "Risk: Alla",
+    "StatusOrphan": "Föräldralös / Saknas",
+    "TitleSnapshotDiffModal": "Registerögonblicksbilder & Diff-visare"
   },
   "cs-CZ": {
     "_meta": {
@@ -18261,7 +19290,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "Výchozí Windows",
     "UpPolKeep": "Ponechat aktuální",
     "UpPolManual": "Pouze upozornit (Ručně)",
-    "UpPolSecurity": "Pouze zabezpečení (Odložit)"
+    "UpPolSecurity": "Pouze zabezpečení (Odložit)",
+    "BtnAppsExportWinget": "Exportovat JSON",
+    "BtnAppsImportPc": "Importovat z PC",
+    "BtnAppsImportWinget": "Importovat JSON",
+    "BtnDeleteStartup": "Smazat",
+    "BtnHostsGuardOff": "Ochrana Hosts: Vyp",
+    "BtnHostsGuardOn": "Ochrana Hosts: Zap",
+    "BtnRestoreSelectedSnapshot": "Obnovit vybraný snímek",
+    "BtnSnapshotDiff": "Historie a Diff",
+    "LblPostActionTitle": "Po dokončení:",
+    "LblSnapshotDiffMeta": "Položek: {0} | Změněno: {1} | Datum: {2}",
+    "MsgConfirmDeleteStartup": "Trvale odstranit položku po spuštění '{0}'?",
+    "MsgHostsGuardDisabled": "Záznamy telemetrie WinForge odstraněny ze souboru hosts.",
+    "MsgHostsGuardEnabled": "Ochrana hosts proti telemetrii zapnuta se zálohou.",
+    "MsgImportedPcApps": "Importováno {0} nainstalovaných aplikací Winget z tohoto PC.",
+    "MsgWingetJsonExported": "Exportováno {0} balíčků do oficiálního formátu Winget JSON.",
+    "MsgWingetJsonImported": "Importováno {0} balíčků Winget z JSON.",
+    "PostActNone": "Nedělat nic",
+    "PostActRestart": "Restartovat po skončení",
+    "PostActShutdown": "Vypnout po skončení",
+    "RiskAll": "Riziko: Vše",
+    "StatusOrphan": "Osiřelý / Chybí",
+    "TitleSnapshotDiffModal": "Historie snímků registru a porovnání Diff"
   },
   "ro-RO": {
     "_meta": {
@@ -18590,7 +19641,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "Implicit Windows",
     "UpPolKeep": "Păstrează actual",
     "UpPolManual": "Doar notificare (Manual)",
-    "UpPolSecurity": "Doar securitate (Amână funcții)"
+    "UpPolSecurity": "Doar securitate (Amână funcții)",
+    "BtnAppsExportWinget": "Export JSON",
+    "BtnAppsImportPc": "Importă din PC",
+    "BtnAppsImportWinget": "Import JSON",
+    "BtnDeleteStartup": "Șterge",
+    "BtnHostsGuardOff": "Protecție Hosts: Oprit",
+    "BtnHostsGuardOn": "Protecție Hosts: Pornit",
+    "BtnRestoreSelectedSnapshot": "Restaurează instantaneul ales",
+    "BtnSnapshotDiff": "Istoric și Diff",
+    "LblPostActionTitle": "După finalizare:",
+    "LblSnapshotDiffMeta": "Total: {0} | Modificate: {1} | Data: {2}",
+    "MsgConfirmDeleteStartup": "Ștergeți permanent intrarea de pornire '{0}'?",
+    "MsgHostsGuardDisabled": "Intrările de telemetrie WinForge au fost șterse din hosts.",
+    "MsgHostsGuardEnabled": "Protecție hosts anti-telemetrie activată cu copie de rezervă.",
+    "MsgImportedPcApps": "Importate {0} aplicații Winget instalate de pe acest PC.",
+    "MsgWingetJsonExported": "Exportate {0} pachete în format oficial Winget JSON.",
+    "MsgWingetJsonImported": "Importate {0} pachete Winget din JSON.",
+    "PostActNone": "Nicio acțiune",
+    "PostActRestart": "Repornește la final",
+    "PostActShutdown": "Oprește la final",
+    "RiskAll": "Risc: Toate",
+    "StatusOrphan": "Orfan / Lipsă",
+    "TitleSnapshotDiffModal": "Istoric instantanee registru și vizualizare Diff"
   },
   "el-GR": {
     "_meta": {
@@ -18919,7 +19992,29 @@ $sync.configs.locales = @'
     "UpPolDefault": "Προεπιλογή Windows",
     "UpPolKeep": "Διατήρηση τρέχουσας",
     "UpPolManual": "Μόνο ειδοποίηση (Χειροκίνητα)",
-    "UpPolSecurity": "Μόνο ασφάλεια (Αναβολή)"
+    "UpPolSecurity": "Μόνο ασφάλεια (Αναβολή)",
+    "BtnAppsExportWinget": "Εξαγωγή JSON",
+    "BtnAppsImportPc": "Εισαγωγή από PC",
+    "BtnAppsImportWinget": "Εισαγωγή JSON",
+    "BtnDeleteStartup": "Διαγραφή",
+    "BtnHostsGuardOff": "Προστασία Hosts: Όχι",
+    "BtnHostsGuardOn": "Προστασία Hosts: Ναι",
+    "BtnRestoreSelectedSnapshot": "Επαναφορά επιλεγμένου στιγμιότυπου",
+    "BtnSnapshotDiff": "Ιστορικό & Diff",
+    "LblPostActionTitle": "Μετά την ολοκλήρωση:",
+    "LblSnapshotDiffMeta": "Σύνολο: {0} | Αλλαγμένα: {1} | Ημερ/νία: {2}",
+    "MsgConfirmDeleteStartup": "Μόνιμη αφαίρεση καταχώρησης εκκίνησης '{0}';",
+    "MsgHostsGuardDisabled": "Αφαιρέθηκαν οι καταχωρήσεις τηλεμετρίας από το αρχείο hosts.",
+    "MsgHostsGuardEnabled": "Ενεργοποιήθηκε προστασία hosts με αντίγραφο ασφαλείας.",
+    "MsgImportedPcApps": "Εισήχθησαν {0} εγκατεστημένες εφαρμογές Winget από αυτό το PC.",
+    "MsgWingetJsonExported": "Εξήχθησαν {0} πακέτα σε επίσημη μορφή Winget JSON.",
+    "MsgWingetJsonImported": "Εισήχθησαν {0} πακέτα Winget από JSON.",
+    "PostActNone": "Καμία ενέργεια",
+    "PostActRestart": "Επανεκκίνηση μετά",
+    "PostActShutdown": "Τερματισμός μετά",
+    "RiskAll": "Κίνδυνος: Όλα",
+    "StatusOrphan": "Ορφανό / Λείπει",
+    "TitleSnapshotDiffModal": "Ιστορικό στιγμιότυπων μητρώου & Diff"
   }
 }
 
@@ -22366,6 +23461,7 @@ $sync.XamlText = @'
                                                 <TextBlock Tag="loc:TelToolingLabel" Text="PACKAGES" FontSize="10" Foreground="#71717A" FontWeight="SemiBold"/>
                                                 <TextBlock x:Name="TelWinget" Text="-" FontWeight="SemiBold" FontSize="12.5" Margin="0,1,0,0"/>
                                                 <TextBlock x:Name="TelPS" Text="-" FontSize="11" Foreground="#A1A1AA"/>
+                                                <TextBlock x:Name="TelSecurity" Text="-" FontSize="10.5" Foreground="#71717A" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>
@@ -22553,10 +23649,13 @@ $sync.XamlText = @'
                                     </Button>
                                 </StackPanel>
                                 <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <ComboBox x:Name="CmbWingetScope" Style="{StaticResource DarkComboBox}" Height="27" Width="128" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,6,0"/>
-                                    <Button x:Name="BtnAppsPinSelected" Style="{StaticResource SecondaryBtn}" Height="27" Padding="9,0" FontSize="11.5" Tag="loc:BtnAppsPin" Content="Pin / Unpin" IsEnabled="False" Margin="0,0,6,0"/>
-                                    <Button x:Name="BtnAppsOfflineDownload" Style="{StaticResource SecondaryBtn}" Height="27" Padding="9,0" FontSize="11.5" Tag="loc:BtnAppsOffline" Content="Offline Bundle" IsEnabled="False" Margin="0,0,6,0"/>
-                                    <Button x:Name="BtnAppsAutoUpgradeTask" Style="{StaticResource SecondaryBtn}" Height="27" Padding="9,0" FontSize="11.5" Content="Auto-Upgrade: Off"/>
+                                    <ComboBox x:Name="CmbWingetScope" Style="{StaticResource DarkComboBox}" Height="27" Width="118" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,5,0"/>
+                                    <Button x:Name="BtnAppsPinSelected" Style="{StaticResource SecondaryBtn}" Height="27" Padding="8,0" FontSize="11.5" Tag="loc:BtnAppsPin" Content="Pin / Unpin" IsEnabled="False" Margin="0,0,5,0"/>
+                                    <Button x:Name="BtnAppsOfflineDownload" Style="{StaticResource SecondaryBtn}" Height="27" Padding="8,0" FontSize="11.5" Tag="loc:BtnAppsOffline" Content="Offline Bundle" IsEnabled="False" Margin="0,0,5,0"/>
+                                    <Button x:Name="BtnAppsAutoUpgradeTask" Style="{StaticResource SecondaryBtn}" Height="27" Padding="8,0" FontSize="11.5" Content="Auto-Upgrade: Off" Margin="0,0,5,0"/>
+                                    <Button x:Name="BtnAppsImportPc" Style="{StaticResource SecondaryBtn}" Height="27" Padding="8,0" FontSize="11.5" Tag="loc:BtnAppsImportPc" Content="Import PC" Margin="0,0,5,0"/>
+                                    <Button x:Name="BtnAppsImportWinget" Style="{StaticResource SecondaryBtn}" Height="27" Padding="8,0" FontSize="11.5" Tag="loc:BtnAppsImportWinget" Content="Import JSON" Margin="0,0,5,0"/>
+                                    <Button x:Name="BtnAppsExportWinget" Style="{StaticResource SecondaryBtn}" Height="27" Padding="8,0" FontSize="11.5" Tag="loc:BtnAppsExportWinget" Content="Export JSON"/>
                                 </WrapPanel>
                             </DockPanel>
                         </StackPanel>
@@ -22846,9 +23945,10 @@ $sync.XamlText = @'
                                         <TextBlock x:Name="HintDebloatSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
                                         <Button x:Name="BtnDebloatSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
                                     </Grid>
-                                    <Button x:Name="BtnDebloatScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0" Margin="0,0,10,4">
+                                    <Button x:Name="BtnDebloatScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0" Margin="0,0,8,4">
                                         <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                     </Button>
+                                    <ComboBox x:Name="CmbDebloatRisk" Style="{StaticResource DarkComboBox}" Width="120" Height="28" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,10,4"/>
                                     <CheckBox x:Name="ChkDebloatInstalledOnly" IsChecked="True" VerticalAlignment="Center" Margin="0,0,10,4">
                                         <TextBlock Tag="loc:ChkDebloatInstalledOnly" Text="Installed only" Foreground="#D4D4D8" FontSize="12"/>
                                     </CheckBox>
@@ -22934,13 +24034,17 @@ $sync.XamlText = @'
                                                             <TextBlock Text="{Binding StatusLabel}" FontSize="10.5" FontWeight="Medium" Foreground="{Binding StatusFg}"/>
                                                         </StackPanel>
                                                     </Border>
+                                                    <Border DockPanel.Dock="Right" Background="#2A1719" BorderBrush="#7F1D1D" BorderThickness="1" CornerRadius="4" Padding="6,1" VerticalAlignment="Center" Margin="4,0,0,0" Visibility="{Binding OrphanVisibility}">
+                                                        <TextBlock Text="{Binding OrphanLabel}" FontSize="9.5" FontWeight="SemiBold" Foreground="#FCA5A5"/>
+                                                    </Border>
                                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="#F4F4F5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                                 </DockPanel>
                                                 <TextBlock Text="{Binding ScopeLabel}" Foreground="#7DD3FC" FontSize="11" Margin="0,0,0,4"/>
                                                 <TextBlock Text="{Binding Command}" Foreground="#A1A1AA" FontFamily="Consolas" FontSize="10.5" TextWrapping="Wrap" MaxHeight="30" TextTrimming="CharacterEllipsis" Margin="0,0,0,8"/>
                                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                                    <Button x:Name="BtnOpenStartupLocation" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Content="{Binding OpenLocLabel}" Margin="0,0,6,0"/>
-                                                    <Button x:Name="BtnToggleStartupItem" Style="{StaticResource SecondaryBtn}" Height="25" Padding="10,0" FontSize="11.5" Content="{Binding ActionLabel}"/>
+                                                    <Button x:Name="BtnOpenStartupLocation" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Content="{Binding OpenLocLabel}" Margin="0,0,5,0"/>
+                                                    <Button x:Name="BtnToggleStartupItem" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11.5" Content="{Binding ActionLabel}" Margin="0,0,5,0"/>
+                                                    <Button x:Name="BtnDeleteStartupItem" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="11" Content="{Binding DeleteLabel}" Foreground="#FCA5A5" BorderBrush="#7F1D1D"/>
                                                 </StackPanel>
                                             </StackPanel>
                                         </Border>
@@ -23048,16 +24152,18 @@ $sync.XamlText = @'
                                 <Button x:Name="BtnTweaksScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0" Margin="0,0,5,0">
                                     <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                 </Button>
+                                <Button x:Name="BtnTweaksSnapshotDiff" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSnapshotDiff" Content="Snapshot Diff" Visibility="Collapsed" BorderBrush="#264D73" Foreground="#7DD3FC" Margin="0,0,5,0"/>
                                 <Button x:Name="BtnTweaksRestoreSnapshot" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnRestoreSnapshot" Content="Restore Snapshot" Visibility="Collapsed" BorderBrush="#264D73" Foreground="#7DD3FC" Margin="0,0,5,0"/>
                                 <Button x:Name="BtnTweaksRevert" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnRevertSelected" Content="Revert Selected"/>
                             </StackPanel>
                             <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Grid Width="170" Margin="0,0,8,4">
-                                    <TextBox x:Name="TxtTweakSearch" Style="{StaticResource DarkTextBox}" Width="170"/>
+                                <Grid Width="160" Margin="0,0,6,4">
+                                    <TextBox x:Name="TxtTweakSearch" Style="{StaticResource DarkTextBox}" Width="160"/>
                                     <TextBlock x:Name="HintTweakSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
                                     <Button x:Name="BtnTweakSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
                                 </Grid>
-                                <ComboBox x:Name="CmbTweakCategory" Style="{StaticResource DarkComboBox}" Width="145" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,4,4"/>
+                                <ComboBox x:Name="CmbTweakCategory" Style="{StaticResource DarkComboBox}" Width="135" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,4,4"/>
+                                <ComboBox x:Name="CmbTweakRisk" Style="{StaticResource DarkComboBox}" Width="115" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,4,4"/>
                                 <CheckBox x:Name="ChkTweaksSelectedOnly" VerticalAlignment="Center" Margin="6,0,0,4">
                                     <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
                                 </CheckBox>
@@ -23140,11 +24246,12 @@ $sync.XamlText = @'
                                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock Text="&#xE945;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#34D399" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                         <TextBlock Tag="loc:LblPowerPlanTitle" Text="Power Plan:" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                        <ComboBox x:Name="CmbPowerPlan" Style="{StaticResource DarkComboBox}" Height="27" Width="195" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,6,0"/>
-                                        <Button x:Name="BtnApplyPowerPlan" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" FontSize="11.5" Tag="loc:BtnApplyPowerPlan" Content="Set Active" Margin="0,0,10,0"/>
-                                        <CheckBox x:Name="ChkPowerHibernate" VerticalAlignment="Center">
+                                        <ComboBox x:Name="CmbPowerPlan" Style="{StaticResource DarkComboBox}" Height="27" Width="175" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,6,0"/>
+                                        <Button x:Name="BtnApplyPowerPlan" Style="{StaticResource SecondaryBtn}" Height="27" Padding="9,0" FontSize="11.5" Tag="loc:BtnApplyPowerPlan" Content="Set Active" Margin="0,0,10,0"/>
+                                        <CheckBox x:Name="ChkPowerHibernate" VerticalAlignment="Center" Margin="0,0,14,0">
                                             <TextBlock Tag="loc:ChkPowerHibernate" Text="Hibernation" Foreground="#D4D4D8" FontSize="12"/>
                                         </CheckBox>
+                                        <Button x:Name="BtnToggleHostsGuard" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" FontSize="11.5" Content="Hosts Guard: Off"/>
                                     </StackPanel>
                                 </DockPanel>
                             </StackPanel>
@@ -23258,9 +24365,13 @@ $sync.XamlText = @'
                                         <CheckBox x:Name="ChkPostCleanup" IsChecked="False" Margin="0,0,0,6">
                                             <TextBlock Tag="loc:OptPostCleanCache" Text="Clean Windows Update &amp; temporary files after setup" Foreground="#D4D4D8" FontSize="12"/>
                                         </CheckBox>
-                                        <CheckBox x:Name="ChkDryRunGui" IsChecked="False">
-                                            <TextBlock Tag="loc:OptDryRunGui" Text="Simulation mode (Dry-Run: preview commands without modifying Windows)" Foreground="#7DD3FC" FontSize="12"/>
-                                        </CheckBox>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <CheckBox x:Name="ChkDryRunGui" IsChecked="False" Margin="0,0,16,0">
+                                                <TextBlock Tag="loc:OptDryRunGui" Text="Simulation mode (Dry-Run: preview commands without modifying Windows)" Foreground="#7DD3FC" FontSize="12"/>
+                                            </CheckBox>
+                                            <TextBlock Tag="loc:LblPostActionTitle" Text="After setup:" Foreground="#A1A1AA" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                            <ComboBox x:Name="CmbPostAction" Style="{StaticResource DarkComboBox}" Height="25" Width="145" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                                        </StackPanel>
                                     </StackPanel>
                                 </DockPanel>
                             </Border>
@@ -23315,6 +24426,29 @@ $sync.XamlText = @'
                     </ScrollViewer>
                 </TabItem>
             </TabControl>
+
+            <Border x:Name="BorderSnapshotDiffOverlay" Visibility="Collapsed" Background="#CC0E0E12" Padding="24">
+                <Border Background="#191920" BorderBrush="#2E2E3A" BorderThickness="1.2" CornerRadius="10" Padding="18" MaxWidth="820" MaxHeight="520" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                            <Button x:Name="BtnCloseSnapshotDiff" DockPanel.Dock="Right" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="11" Width="28" Height="28" Style="{StaticResource SecondaryBtn}" Padding="0"/>
+                            <TextBlock Tag="loc:TitleSnapshotDiffModal" Text="Registry Snapshot History &amp; Diff Viewer" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <DockPanel Grid.Row="1" Margin="0,0,0,10">
+                            <Button x:Name="BtnRestorePickedSnapshot" DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Height="30" Padding="14,0" Tag="loc:BtnRestoreSelectedSnapshot" Content="Restore Selected Snapshot" Margin="10,0,0,0"/>
+                            <ComboBox x:Name="CmbSnapshotPicker" Style="{StaticResource DarkComboBox}" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                        </DockPanel>
+                        <TextBox x:Name="TxtSnapshotDiffBody" Grid.Row="2" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Background="#111115" Foreground="#D4D4D8" BorderBrush="#2C2C36" BorderThickness="1" FontFamily="Consolas" FontSize="11.5" Padding="10" TextWrapping="NoWrap"/>
+                        <TextBlock x:Name="TxtSnapshotDiffMeta" Grid.Row="3" Text="" Foreground="#7DD3FC" FontSize="11.5" Margin="0,8,0,0"/>
+                    </Grid>
+                </Border>
+            </Border>
         </Grid>
 
         <!-- WIZARD BOTTOM STEP NAVIGATION BAR (Collapsed on Home, Visible on Steps 1..5) -->
@@ -23446,6 +24580,10 @@ function Invoke-WinForgeHeadlessPlan {
         [bool]$GpuDdu = $false,
         [string]$WingetScope = "",
         [string]$UpdatePolicy = "Keep",
+        [string]$PowerPlanGuid = "",
+        [object]$Hibernation = $null,
+        [object]$HostsGuard = $null,
+        [hashtable]$ServiceModes = @{},
         [string]$Dns = "__KEEP__",
         [switch]$DryRun,
         [switch]$Revert,
@@ -23509,6 +24647,18 @@ function Invoke-WinForgeHeadlessPlan {
         if ($UpdatePolicy -and $UpdatePolicy -ne "Keep") {
             Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [UpdatePolicy] Set-WinForgeWindowsUpdatePolicy -PolicyMode $UpdatePolicy"
         }
+        if ($PowerPlanGuid) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [PowerPlan] powercfg /setactive $PowerPlanGuid"
+        }
+        if ($null -ne $Hibernation) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [Power] powercfg /hibernate $(if ([bool]$Hibernation) { 'on' } else { 'off' })"
+        }
+        if ($null -ne $HostsGuard) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [HostsGuard] Invoke-WinForgeHostsTelemetryGuard -Enable:$([bool]$HostsGuard)"
+        }
+        if ($ServiceModes -and $ServiceModes.Count -gt 0) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [Services] Set startup modes for $($ServiceModes.Count) service(s)"
+        }
         if ($Dns -eq "__DHCP__") {
             Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [DNS] Set-DnsClientServerAddress -ResetServerAddresses"
         } elseif ($Dns -and $Dns -ne "__KEEP__") {
@@ -23546,6 +24696,20 @@ function Invoke-WinForgeHeadlessPlan {
         }
         if (-not $Revert -and $UpdatePolicy -and $UpdatePolicy -ne "Keep" -and (Get-Command Set-WinForgeWindowsUpdatePolicy -ErrorAction SilentlyContinue)) {
             if (-not (Set-WinForgeWindowsUpdatePolicy -PolicyMode $UpdatePolicy)) { $hadFailure = $true }
+        }
+        if (-not $Revert -and $PowerPlanGuid -and (Get-Command Set-WinForgePowerPlan -ErrorAction SilentlyContinue)) {
+            if (-not (Set-WinForgePowerPlan -PlanGuidOrAlias $PowerPlanGuid)) { $hadFailure = $true }
+        }
+        if (-not $Revert -and ($null -ne $Hibernation) -and (Get-Command Set-WinForgeHibernationEnabled -ErrorAction SilentlyContinue)) {
+            if (-not (Set-WinForgeHibernationEnabled -Enabled ([bool]$Hibernation))) { $hadFailure = $true }
+        }
+        if (-not $Revert -and ($null -ne $HostsGuard) -and (Get-Command Invoke-WinForgeHostsTelemetryGuard -ErrorAction SilentlyContinue)) {
+            if (-not (Invoke-WinForgeHostsTelemetryGuard -Enable ([bool]$HostsGuard))) { $hadFailure = $true }
+        }
+        if (-not $Revert -and $ServiceModes -and $ServiceModes.Count -gt 0 -and (Get-Command Set-WinForgeServiceStartMode -ErrorAction SilentlyContinue)) {
+            foreach ($sKey in $ServiceModes.Keys) {
+                if (-not (Set-WinForgeServiceStartMode -ServiceName $sKey -StartMode ([string]$ServiceModes[$sKey]))) { $hadFailure = $true }
+            }
         }
         if (-not $Revert) {
             if ($Dns -eq "__DHCP__") {
@@ -23601,7 +24765,7 @@ if ($ListPresets) {
 }
 
 # Headless CLI Execution Mode
-if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $UpgradeAll -or $RestoreSnapshot) {
+if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $UpgradeAll -or $RestoreSnapshot -or $PowerPlan -or $Maintenance) {
     $sync.CurrentLocale = Resolve-WinForgeLocale -RequestedLocale $Locale
     if ($WingetScope) { $sync.WingetScope = $WingetScope }
     Write-WinForgeLog -Component "Headless" -Message "Starting headless WinForge execution (Locale: $($sync.CurrentLocale), DryRun: $([bool]$DryRun), Revert: $([bool]$Revert), UpgradeAll: $([bool]$UpgradeAll), RestoreSnapshot: $([bool]$RestoreSnapshot))..."
@@ -23610,6 +24774,20 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $UpgradeAll -o
     if ($RestoreSnapshot) {
         $sr = Restore-WinForgeTweakSnapshot
         if ($sr -and $sr.Failed -gt 0) { $headlessOk = $false }
+    }
+    if ($Maintenance) {
+        if ($DryRun) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [Maintenance] Invoke-WinForgeMaintenanceTask -TaskKind $Maintenance"
+        } elseif (-not (Invoke-WinForgeMaintenanceTask -TaskKind $Maintenance)) {
+            $headlessOk = $false
+        }
+    }
+    if ($PowerPlan -and -not $Config) {
+        if ($DryRun) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [PowerPlan] powercfg /setactive $PowerPlan"
+        } elseif (-not (Set-WinForgePowerPlan -PlanGuidOrAlias $PowerPlan)) {
+            $headlessOk = $false
+        }
     }
     if ($UpgradeAll) {
         if ($DryRun) {
@@ -23645,7 +24823,16 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $UpgradeAll -o
         $cfgCust   = if ($cfgObj.PSObject.Properties["CustomApps"] -and $cfgObj.CustomApps) { @($cfgObj.CustomApps) } else { @() }
         $cfgScope  = if ($WingetScope) { $WingetScope } elseif ($cfgObj.PSObject.Properties["WingetScope"] -and $cfgObj.WingetScope) { [string]$cfgObj.WingetScope } else { "" }
         $cfgUpPol  = if ($cfgObj.PSObject.Properties["UpdatePolicy"] -and $cfgObj.UpdatePolicy) { [string]$cfgObj.UpdatePolicy } else { "Keep" }
-        if (-not (Invoke-WinForgeHeadlessPlan -Apps ([string[]]$cfgObj.Apps) -CustomApps $cfgCust -RuntimeIds $cfgRtIds -Tweaks ([string[]]$cfgObj.Tweaks) -DebloatIds ([string[]]$cfgObj.Debloat) -OneDrive $cfgOd -RemoveEdge $cfgEdge -DisableDefender $cfgDef -RemoveXbox $cfgXbox -CleanCache $cfgCache -GpuPrimaryTool $cfgGpuP -GpuDdu $cfgGpuDdu -WingetScope $cfgScope -UpdatePolicy $cfgUpPol -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
+        $cfgPwr    = if ($PowerPlan) { $PowerPlan } elseif ($cfgObj.PSObject.Properties["PowerPlanGuid"] -and $cfgObj.PowerPlanGuid) { [string]$cfgObj.PowerPlanGuid } else { "" }
+        $cfgHiber  = if ($cfgObj.PSObject.Properties["Hibernation"] -and $null -ne $cfgObj.Hibernation) { [bool]$cfgObj.Hibernation } else { $null }
+        $cfgHosts  = if ($cfgObj.PSObject.Properties["HostsGuard"] -and $null -ne $cfgObj.HostsGuard) { [bool]$cfgObj.HostsGuard } else { $null }
+        $cfgSvcs   = @{}
+        if ($cfgObj.PSObject.Properties["ServiceModes"] -and $cfgObj.ServiceModes) {
+            foreach ($sp in $cfgObj.ServiceModes.PSObject.Properties) {
+                if ($sp.Value -in @("Automatic", "Manual", "Disabled")) { $cfgSvcs[$sp.Name] = [string]$sp.Value }
+            }
+        }
+        if (-not (Invoke-WinForgeHeadlessPlan -Apps ([string[]]$cfgObj.Apps) -CustomApps $cfgCust -RuntimeIds $cfgRtIds -Tweaks ([string[]]$cfgObj.Tweaks) -DebloatIds ([string[]]$cfgObj.Debloat) -OneDrive $cfgOd -RemoveEdge $cfgEdge -DisableDefender $cfgDef -RemoveXbox $cfgXbox -CleanCache $cfgCache -GpuPrimaryTool $cfgGpuP -GpuDdu $cfgGpuDdu -WingetScope $cfgScope -UpdatePolicy $cfgUpPol -PowerPlanGuid $cfgPwr -Hibernation $cfgHiber -HostsGuard $cfgHosts -ServiceModes $cfgSvcs -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
             $headlessOk = $false
         }
     }

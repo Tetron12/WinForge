@@ -60,6 +60,7 @@ function Get-WinForgeStartupItems {
                 $cmd = [string]$p.Value
                 if ([string]::IsNullOrWhiteSpace($cmd)) { continue }
                 $enabled = Get-WinForgeStartupApprovedState -ApprovedRegPath $src.ApprovedPath -ValueName $p.Name
+                $isOrp = Test-WinForgeStartupTargetOrphan -Command $cmd
                 $items += [PSCustomObject]@{
                     Id           = "$($src.Scope)::$($p.Name)"
                     Name         = $p.Name
@@ -70,6 +71,7 @@ function Get-WinForgeStartupItems {
                     ApprovedPath = $src.ApprovedPath
                     RequiresAdm  = [bool]$src.RequiresAdm
                     IsEnabled    = [bool]$enabled
+                    IsOrphan     = [bool]$isOrp
                 }
             }
         } catch { }
@@ -98,6 +100,7 @@ function Get-WinForgeStartupItems {
             foreach ($file in (Get-ChildItem -LiteralPath $fs.FolderPath -File -ErrorAction SilentlyContinue)) {
                 if ($file.Name -ieq "desktop.ini") { continue }
                 $enabled = Get-WinForgeStartupApprovedState -ApprovedRegPath $fs.ApprovedPath -ValueName $file.Name
+                $isOrp = Test-WinForgeStartupTargetOrphan -Command $file.FullName
                 $items += [PSCustomObject]@{
                     Id           = "$($fs.Scope)::$($file.Name)"
                     Name         = [System.IO.Path]::GetFileNameWithoutExtension($file.Name)
@@ -109,6 +112,7 @@ function Get-WinForgeStartupItems {
                     ApprovedPath = $fs.ApprovedPath
                     RequiresAdm  = [bool]$fs.RequiresAdm
                     IsEnabled    = [bool]$enabled
+                    IsOrphan     = [bool]$isOrp
                 }
             }
         } catch { }
@@ -127,6 +131,7 @@ function Get-WinForgeStartupItems {
                 $cmdStr = ($exe + $arg).Trim()
                 if ([string]::IsNullOrWhiteSpace($cmdStr)) { $cmdStr = "$($tsk.TaskPath)$($tsk.TaskName)" }
                 $isEn = ($tsk.State -ne 'Disabled')
+                $isOrp = Test-WinForgeStartupTargetOrphan -Command $exe
                 $items += [PSCustomObject]@{
                     Id           = "Task::$($tsk.TaskPath)$($tsk.TaskName)"
                     Name         = $tsk.TaskName
@@ -139,6 +144,7 @@ function Get-WinForgeStartupItems {
                     ApprovedPath = $tsk.TaskPath
                     RequiresAdm  = ($tsk.Principal -and $tsk.Principal.RunLevel -eq 'Highest')
                     IsEnabled    = [bool]$isEn
+                    IsOrphan     = [bool]$isOrp
                 }
             }
         } catch { }
@@ -229,6 +235,50 @@ function Get-WinForgeStartupExecutablePath {
         } catch { }
     }
     return $candidate
+}
+
+function Test-WinForgeStartupTargetOrphan {
+    <# Returns true when a Startup entry explicitly points to a local executable/shortcut path that no longer exists on disk. #>
+    param([string]$Command)
+    if ([string]::IsNullOrWhiteSpace($Command)) { return $false }
+    if ($Command -match '^(?:https?|ms-[a-z-]+|steam):') { return $false }
+    $resolved = Get-WinForgeStartupExecutablePath -Command $Command
+    if ([string]::IsNullOrWhiteSpace($resolved)) { return $false }
+    if ($resolved -match '[\\/]' -or $resolved -match '^[A-Za-z]:') {
+        return (-not (Test-Path -LiteralPath $resolved -ErrorAction SilentlyContinue))
+    }
+    return ($null -eq (Get-Command $resolved -ErrorAction SilentlyContinue))
+}
+
+function Remove-WinForgeStartupItem {
+    <# Removes an orphan or unwanted Run registry value, Startup folder file, or Scheduled Task startup entry. #>
+    param([Parameter(Mandatory = $true)]$StartupItem)
+    if (-not $StartupItem) { return $false }
+    if ($StartupItem.RequiresAdm -and (-not (Test-WinForgeAdmin))) {
+        Write-WinForgeLog -Level "WARN" -Component "Startup" -Message "Administrator rights required to remove startup entry '$($StartupItem.Name)'."
+        return $false
+    }
+    try {
+        if ($StartupItem.Scope -eq "ScheduledTask") {
+            Unregister-ScheduledTask -TaskPath $StartupItem.TaskPath -TaskName $StartupItem.TaskName -Confirm:$false -ErrorAction Stop
+        } elseif ($StartupItem.Scope -in @("StartupUser", "StartupCommon")) {
+            if (Test-Path -LiteralPath $StartupItem.Command) {
+                Remove-Item -LiteralPath $StartupItem.Command -Force -ErrorAction Stop
+            }
+        } else {
+            if (Test-Path -LiteralPath $StartupItem.RunPath) {
+                Remove-ItemProperty -LiteralPath $StartupItem.RunPath -Name $StartupItem.Name -Force -ErrorAction Stop
+            }
+            if ($StartupItem.ApprovedPath -and (Test-Path -LiteralPath $StartupItem.ApprovedPath)) {
+                Remove-ItemProperty -LiteralPath $StartupItem.ApprovedPath -Name $StartupItem.Name -Force -ErrorAction SilentlyContinue
+            }
+        }
+        Write-WinForgeLog -Level "OK" -Component "Startup" -Message "Removed startup entry '$($StartupItem.Name)' ($($StartupItem.ScopeLabel))."
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Startup" -Message "Failed removing startup entry '$($StartupItem.Name)': $($_.Exception.Message)"
+        return $false
+    }
 }
 
 function Open-WinForgeStartupLocation {

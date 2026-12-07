@@ -406,9 +406,81 @@ function Sync-WinForgeUpdateAndPowerUi {
     if ($sync.Controls["BtnTweaksRestoreSnapshot"]) {
         $sync.Controls["BtnTweaksRestoreSnapshot"].Visibility = if ($hasSnap) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
     }
+    if ($sync.Controls["BtnTweaksSnapshotDiff"]) {
+        $sync.Controls["BtnTweaksSnapshotDiff"].Visibility = if ($hasSnap) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
     if ($sync.Controls["BtnMaintRestoreSnapshot"]) {
         $sync.Controls["BtnMaintRestoreSnapshot"].IsEnabled = $hasSnap
     }
+    if ($sync.Controls["BtnToggleHostsGuard"] -and (Get-Command Test-WinForgeHostsGuardActive -ErrorAction SilentlyContinue)) {
+        $hgOn = (Test-WinForgeHostsGuardActive)
+        $sync.Controls["BtnToggleHostsGuard"].Content = Get-WinForgeText -Key $(if ($hgOn) { "BtnHostsGuardOn" } else { "BtnHostsGuardOff" })
+        $bcHg = [System.Windows.Media.BrushConverter]::new()
+        $sync.Controls["BtnToggleHostsGuard"].BorderBrush = $bcHg.ConvertFromString($(if ($hgOn) { "#235334" } else { "#34343D" }))
+        $sync.Controls["BtnToggleHostsGuard"].Foreground = $bcHg.ConvertFromString($(if ($hgOn) { "#86EFAC" } else { "#E4E4E7" }))
+    }
+    foreach ($riskComboName in @("CmbDebloatRisk", "CmbTweakRisk")) {
+        if ($sync.Controls[$riskComboName]) {
+            $curRk = if ($sync.Controls[$riskComboName].SelectedItem) { [string]$sync.Controls[$riskComboName].SelectedItem.RawKey } else { "__ALL__" }
+            $rkList = @(
+                (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "__ALL__"; Display = (Get-WinForgeText -Key "RiskAll") })),
+                (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "safe";    Display = (Get-WinForgeText -Key "StatusSafe") })),
+                (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "caution"; Display = (Get-WinForgeText -Key "StatusCaution") }))
+            )
+            $sync.UpdatingRiskCombo = $true
+            try {
+                $sync.Controls[$riskComboName].ItemsSource = $rkList
+                $rIdx = 0
+                for ($ri = 0; $ri -lt $rkList.Count; $ri++) { if ($rkList[$ri].RawKey -eq $curRk) { $rIdx = $ri; break } }
+                $sync.Controls[$riskComboName].SelectedIndex = $rIdx
+            } finally { $sync.UpdatingRiskCombo = $false }
+        }
+    }
+    if ($sync.Controls["CmbPostAction"]) {
+        $curPa = if ($sync.Controls["CmbPostAction"].SelectedItem) { [string]$sync.Controls["CmbPostAction"].SelectedItem.RawKey } else { "None" }
+        $paList = @(
+            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "None";     Display = (Get-WinForgeText -Key "PostActNone") })),
+            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "Restart";  Display = (Get-WinForgeText -Key "PostActRestart") })),
+            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "Shutdown"; Display = (Get-WinForgeText -Key "PostActShutdown") }))
+        )
+        $sync.Controls["CmbPostAction"].ItemsSource = $paList
+        $pIdx = 0
+        for ($pi = 0; $pi -lt $paList.Count; $pi++) { if ($paList[$pi].RawKey -eq $curPa) { $pIdx = $pi; break } }
+        $sync.Controls["CmbPostAction"].SelectedIndex = $pIdx
+    }
+}
+
+function Update-WinForgeSnapshotDiffView {
+    <# Populates the Snapshot Diff textbox comparing the chosen pre-WinForge backup against live Registry state. #>
+    if (-not ($sync -and $sync.Controls -and $sync.Controls["CmbSnapshotPicker"])) { return }
+    $sel = $sync.Controls["CmbSnapshotPicker"].SelectedItem
+    if (-not $sel -or -not $sel.Path) { return }
+    $rows = @(Get-WinForgeTweakSnapshotDiff -SnapshotPath $sel.Path)
+    $changedCnt = @($rows | Where-Object { $_.Changed }).Count
+    $lines = @()
+    foreach ($r in $rows) {
+        $tag = if ($r.Changed) { "[CHANGED]" } else { "[MATCH]  " }
+        $lines += "$tag $($r.Path)\$($r.Name) : Before='$($r.Before)' -> Current='$($r.Current)' ($($r.TweakId))"
+    }
+    if ($sync.Controls["TxtSnapshotDiffBody"]) {
+        $sync.Controls["TxtSnapshotDiffBody"].Text = if ($lines.Count -gt 0) { $lines -join [Environment]::NewLine } else { "-" }
+    }
+    if ($sync.Controls["TxtSnapshotDiffMeta"]) {
+        $sync.Controls["TxtSnapshotDiffMeta"].Text = Get-WinForgeText -Key "LblSnapshotDiffMeta" -FormatArgs @($rows.Count, $changedCnt, $sel.CreatedAt)
+    }
+}
+
+function Show-WinForgeSnapshotDiffModal {
+    <# Opens the Registry Snapshot History & Diff Viewer modal populated with saved backups. #>
+    if (-not ($sync -and $sync.Controls -and $sync.Controls["BorderSnapshotDiffOverlay"])) { return }
+    $snaps = @(Get-WinForgeTweakSnapshotList | ForEach-Object { Set-WinForgeDisplayToString $_ })
+    if ($snaps.Count -eq 0) { return }
+    if ($sync.Controls["CmbSnapshotPicker"]) {
+        $sync.Controls["CmbSnapshotPicker"].ItemsSource = $snaps
+        $sync.Controls["CmbSnapshotPicker"].SelectedIndex = 0
+    }
+    Update-WinForgeSnapshotDiffView
+    $sync.Controls["BorderSnapshotDiffOverlay"].Visibility = [System.Windows.Visibility]::Visible
 }
 
 function Update-WinForgeLocalizedDynamicContent {
@@ -1141,6 +1213,7 @@ function Invoke-WinForgeQueuedSetup {
         if ($sync.Controls -and $sync.Controls["BtnTweaksRestoreSnapshot"] -and (Get-Command Get-WinForgeLatestTweakSnapshot -ErrorAction SilentlyContinue)) {
             $hasSnap = [bool](Get-WinForgeLatestTweakSnapshot)
             $sync.Controls["BtnTweaksRestoreSnapshot"].Visibility = if ($hasSnap) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+            if ($sync.Controls["BtnTweaksSnapshotDiff"]) { $sync.Controls["BtnTweaksSnapshotDiff"].Visibility = if ($hasSnap) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed } }
             if ($sync.Controls["BtnMaintRestoreSnapshot"]) { $sync.Controls["BtnMaintRestoreSnapshot"].IsEnabled = $hasSnap }
         }
         if ($res -and $sync.Controls["BorderReviewResult"]) {
@@ -1180,5 +1253,13 @@ function Invoke-WinForgeQueuedSetup {
             }
         }
         Invoke-WinForgeAutoPostSetupSync
+        if ($res -and (-not $res.Cancelled) -and $sync.Controls -and $sync.Controls["CmbPostAction"] -and $sync.Controls["CmbPostAction"].SelectedItem) {
+            $pa = [string]$sync.Controls["CmbPostAction"].SelectedItem.RawKey
+            if ($pa -eq "Restart") {
+                try { & shutdown.exe /r /t 15 2>$null | Out-Null } catch { }
+            } elseif ($pa -eq "Shutdown") {
+                try { & shutdown.exe /s /t 15 2>$null | Out-Null } catch { }
+            }
+        }
     }
 }

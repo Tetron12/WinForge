@@ -603,4 +603,70 @@ function Register-WinForgeAppsEvents {
             }
         })
     }
+    if ($sync.Controls["BtnAppsImportPc"]) {
+        $sync.Controls["BtnAppsImportPc"].Add_Click({
+            if (-not (Get-Command Get-WinForgeInstalledWingetPackageObjects -ErrorAction SilentlyContinue)) { return }
+            $sync.Controls["BtnAppsImportPc"].IsEnabled = $false
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+                return @(Get-WinForgeInstalledWingetPackageObjects)
+            } -OnComplete {
+                param($pkgs)
+                if ($sync.Controls["BtnAppsImportPc"]) { $sync.Controls["BtnAppsImportPc"].IsEnabled = $true }
+                $known = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+                foreach ($a in $sync.AppItems) {
+                    if ($a.Id) { $null = $known.Add($a.Id) }
+                    if ($a.WingetId) { $null = $known.Add((Resolve-WinForgeWingetTarget -RawId $a.WingetId).LookupId) }
+                }
+                $added = 0
+                foreach ($p in @($pkgs)) {
+                    if (-not $p -or -not $p.Id) { continue }
+                    if (-not $known.Contains($p.Id)) {
+                        $item = Add-WinForgeCustomAppItem -WingetId $p.Id -Silent
+                        if ($item) {
+                            if ($p.Name) { $item.Name = [string]$p.Name }
+                            $item.IsInstalled = $true
+                            $item.StatusKey = "StatusInstalled"
+                            $item.StatusLabel = Get-WinForgeText -Key "StatusInstalled"
+                            $pOk = Get-WinForgeStatusPalette "positive"
+                            $item.StatusBg = $pOk.Bg; $item.StatusDot = $pOk.Dot; $item.StatusFg = $pOk.Fg
+                            $null = $known.Add($p.Id)
+                            $added++
+                        }
+                    }
+                }
+                Update-WinForgeAppsView
+                if ($sync.StatusText) {
+                    $sync.StatusText.Text = Get-WinForgeText -Key "MsgImportedPcApps" -FormatArgs @($added)
+                }
+            }
+        })
+    }
+    if ($sync.Controls["BtnAppsImportWinget"]) {
+        $sync.Controls["BtnAppsImportWinget"].Add_Click({
+            $dlg = New-Object System.Windows.Forms.OpenFileDialog
+            $dlg.Filter = "Winget JSON (*.json)|*.json"
+            if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
+            $ids = @(Import-WinForgeWingetJsonPackages -FilePath $dlg.FileName)
+            $added = 0
+            foreach ($wid in $ids) {
+                if (Add-WinForgeCustomAppItem -WingetId $wid -Silent) { $added++ }
+            }
+            Update-WinForgeAppsView
+            if ($sync.StatusText) {
+                $sync.StatusText.Text = Get-WinForgeText -Key "MsgWingetJsonImported" -FormatArgs @($added)
+            }
+        })
+    }
+    if ($sync.Controls["BtnAppsExportWinget"]) {
+        $sync.Controls["BtnAppsExportWinget"].Add_Click({
+            $dlg = New-Object System.Windows.Forms.SaveFileDialog
+            $dlg.Filter = "Winget JSON (*.json)|*.json"
+            $dlg.FileName = "winget-packages.json"
+            if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
+            $cnt = Export-WinForgeWingetJsonPackages -FilePath $dlg.FileName
+            if ($cnt -ge 0 -and $sync.StatusText) {
+                $sync.StatusText.Text = Get-WinForgeText -Key "MsgWingetJsonExported" -FormatArgs @($cnt)
+            }
+        })
+    }
 }

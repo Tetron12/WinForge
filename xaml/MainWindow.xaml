@@ -454,6 +454,7 @@
                                                 <TextBlock Tag="loc:TelToolingLabel" Text="PACKAGES" FontSize="10" Foreground="#71717A" FontWeight="SemiBold"/>
                                                 <TextBlock x:Name="TelWinget" Text="-" FontWeight="SemiBold" FontSize="12.5" Margin="0,1,0,0"/>
                                                 <TextBlock x:Name="TelPS" Text="-" FontSize="11" Foreground="#A1A1AA"/>
+                                                <TextBlock x:Name="TelSecurity" Text="-" FontSize="10.5" Foreground="#71717A" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>
@@ -641,10 +642,13 @@
                                     </Button>
                                 </StackPanel>
                                 <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <ComboBox x:Name="CmbWingetScope" Style="{StaticResource DarkComboBox}" Height="27" Width="128" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,6,0"/>
-                                    <Button x:Name="BtnAppsPinSelected" Style="{StaticResource SecondaryBtn}" Height="27" Padding="9,0" FontSize="11.5" Tag="loc:BtnAppsPin" Content="Pin / Unpin" IsEnabled="False" Margin="0,0,6,0"/>
-                                    <Button x:Name="BtnAppsOfflineDownload" Style="{StaticResource SecondaryBtn}" Height="27" Padding="9,0" FontSize="11.5" Tag="loc:BtnAppsOffline" Content="Offline Bundle" IsEnabled="False" Margin="0,0,6,0"/>
-                                    <Button x:Name="BtnAppsAutoUpgradeTask" Style="{StaticResource SecondaryBtn}" Height="27" Padding="9,0" FontSize="11.5" Content="Auto-Upgrade: Off"/>
+                                    <ComboBox x:Name="CmbWingetScope" Style="{StaticResource DarkComboBox}" Height="27" Width="118" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,5,0"/>
+                                    <Button x:Name="BtnAppsPinSelected" Style="{StaticResource SecondaryBtn}" Height="27" Padding="8,0" FontSize="11.5" Tag="loc:BtnAppsPin" Content="Pin / Unpin" IsEnabled="False" Margin="0,0,5,0"/>
+                                    <Button x:Name="BtnAppsOfflineDownload" Style="{StaticResource SecondaryBtn}" Height="27" Padding="8,0" FontSize="11.5" Tag="loc:BtnAppsOffline" Content="Offline Bundle" IsEnabled="False" Margin="0,0,5,0"/>
+                                    <Button x:Name="BtnAppsAutoUpgradeTask" Style="{StaticResource SecondaryBtn}" Height="27" Padding="8,0" FontSize="11.5" Content="Auto-Upgrade: Off" Margin="0,0,5,0"/>
+                                    <Button x:Name="BtnAppsImportPc" Style="{StaticResource SecondaryBtn}" Height="27" Padding="8,0" FontSize="11.5" Tag="loc:BtnAppsImportPc" Content="Import PC" Margin="0,0,5,0"/>
+                                    <Button x:Name="BtnAppsImportWinget" Style="{StaticResource SecondaryBtn}" Height="27" Padding="8,0" FontSize="11.5" Tag="loc:BtnAppsImportWinget" Content="Import JSON" Margin="0,0,5,0"/>
+                                    <Button x:Name="BtnAppsExportWinget" Style="{StaticResource SecondaryBtn}" Height="27" Padding="8,0" FontSize="11.5" Tag="loc:BtnAppsExportWinget" Content="Export JSON"/>
                                 </WrapPanel>
                             </DockPanel>
                         </StackPanel>
@@ -934,9 +938,10 @@
                                         <TextBlock x:Name="HintDebloatSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
                                         <Button x:Name="BtnDebloatSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
                                     </Grid>
-                                    <Button x:Name="BtnDebloatScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0" Margin="0,0,10,4">
+                                    <Button x:Name="BtnDebloatScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0" Margin="0,0,8,4">
                                         <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                     </Button>
+                                    <ComboBox x:Name="CmbDebloatRisk" Style="{StaticResource DarkComboBox}" Width="120" Height="28" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,10,4"/>
                                     <CheckBox x:Name="ChkDebloatInstalledOnly" IsChecked="True" VerticalAlignment="Center" Margin="0,0,10,4">
                                         <TextBlock Tag="loc:ChkDebloatInstalledOnly" Text="Installed only" Foreground="#D4D4D8" FontSize="12"/>
                                     </CheckBox>
@@ -1022,13 +1027,17 @@
                                                             <TextBlock Text="{Binding StatusLabel}" FontSize="10.5" FontWeight="Medium" Foreground="{Binding StatusFg}"/>
                                                         </StackPanel>
                                                     </Border>
+                                                    <Border DockPanel.Dock="Right" Background="#2A1719" BorderBrush="#7F1D1D" BorderThickness="1" CornerRadius="4" Padding="6,1" VerticalAlignment="Center" Margin="4,0,0,0" Visibility="{Binding OrphanVisibility}">
+                                                        <TextBlock Text="{Binding OrphanLabel}" FontSize="9.5" FontWeight="SemiBold" Foreground="#FCA5A5"/>
+                                                    </Border>
                                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="#F4F4F5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                                 </DockPanel>
                                                 <TextBlock Text="{Binding ScopeLabel}" Foreground="#7DD3FC" FontSize="11" Margin="0,0,0,4"/>
                                                 <TextBlock Text="{Binding Command}" Foreground="#A1A1AA" FontFamily="Consolas" FontSize="10.5" TextWrapping="Wrap" MaxHeight="30" TextTrimming="CharacterEllipsis" Margin="0,0,0,8"/>
                                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                                    <Button x:Name="BtnOpenStartupLocation" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Content="{Binding OpenLocLabel}" Margin="0,0,6,0"/>
-                                                    <Button x:Name="BtnToggleStartupItem" Style="{StaticResource SecondaryBtn}" Height="25" Padding="10,0" FontSize="11.5" Content="{Binding ActionLabel}"/>
+                                                    <Button x:Name="BtnOpenStartupLocation" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Content="{Binding OpenLocLabel}" Margin="0,0,5,0"/>
+                                                    <Button x:Name="BtnToggleStartupItem" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11.5" Content="{Binding ActionLabel}" Margin="0,0,5,0"/>
+                                                    <Button x:Name="BtnDeleteStartupItem" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="11" Content="{Binding DeleteLabel}" Foreground="#FCA5A5" BorderBrush="#7F1D1D"/>
                                                 </StackPanel>
                                             </StackPanel>
                                         </Border>
@@ -1136,16 +1145,18 @@
                                 <Button x:Name="BtnTweaksScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0" Margin="0,0,5,0">
                                     <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                 </Button>
+                                <Button x:Name="BtnTweaksSnapshotDiff" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSnapshotDiff" Content="Snapshot Diff" Visibility="Collapsed" BorderBrush="#264D73" Foreground="#7DD3FC" Margin="0,0,5,0"/>
                                 <Button x:Name="BtnTweaksRestoreSnapshot" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnRestoreSnapshot" Content="Restore Snapshot" Visibility="Collapsed" BorderBrush="#264D73" Foreground="#7DD3FC" Margin="0,0,5,0"/>
                                 <Button x:Name="BtnTweaksRevert" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnRevertSelected" Content="Revert Selected"/>
                             </StackPanel>
                             <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Grid Width="170" Margin="0,0,8,4">
-                                    <TextBox x:Name="TxtTweakSearch" Style="{StaticResource DarkTextBox}" Width="170"/>
+                                <Grid Width="160" Margin="0,0,6,4">
+                                    <TextBox x:Name="TxtTweakSearch" Style="{StaticResource DarkTextBox}" Width="160"/>
                                     <TextBlock x:Name="HintTweakSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
                                     <Button x:Name="BtnTweakSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
                                 </Grid>
-                                <ComboBox x:Name="CmbTweakCategory" Style="{StaticResource DarkComboBox}" Width="145" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,4,4"/>
+                                <ComboBox x:Name="CmbTweakCategory" Style="{StaticResource DarkComboBox}" Width="135" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,4,4"/>
+                                <ComboBox x:Name="CmbTweakRisk" Style="{StaticResource DarkComboBox}" Width="115" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,4,4"/>
                                 <CheckBox x:Name="ChkTweaksSelectedOnly" VerticalAlignment="Center" Margin="6,0,0,4">
                                     <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
                                 </CheckBox>
@@ -1228,11 +1239,12 @@
                                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock Text="&#xE945;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#34D399" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                         <TextBlock Tag="loc:LblPowerPlanTitle" Text="Power Plan:" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                        <ComboBox x:Name="CmbPowerPlan" Style="{StaticResource DarkComboBox}" Height="27" Width="195" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,6,0"/>
-                                        <Button x:Name="BtnApplyPowerPlan" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" FontSize="11.5" Tag="loc:BtnApplyPowerPlan" Content="Set Active" Margin="0,0,10,0"/>
-                                        <CheckBox x:Name="ChkPowerHibernate" VerticalAlignment="Center">
+                                        <ComboBox x:Name="CmbPowerPlan" Style="{StaticResource DarkComboBox}" Height="27" Width="175" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,6,0"/>
+                                        <Button x:Name="BtnApplyPowerPlan" Style="{StaticResource SecondaryBtn}" Height="27" Padding="9,0" FontSize="11.5" Tag="loc:BtnApplyPowerPlan" Content="Set Active" Margin="0,0,10,0"/>
+                                        <CheckBox x:Name="ChkPowerHibernate" VerticalAlignment="Center" Margin="0,0,14,0">
                                             <TextBlock Tag="loc:ChkPowerHibernate" Text="Hibernation" Foreground="#D4D4D8" FontSize="12"/>
                                         </CheckBox>
+                                        <Button x:Name="BtnToggleHostsGuard" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" FontSize="11.5" Content="Hosts Guard: Off"/>
                                     </StackPanel>
                                 </DockPanel>
                             </StackPanel>
@@ -1346,9 +1358,13 @@
                                         <CheckBox x:Name="ChkPostCleanup" IsChecked="False" Margin="0,0,0,6">
                                             <TextBlock Tag="loc:OptPostCleanCache" Text="Clean Windows Update &amp; temporary files after setup" Foreground="#D4D4D8" FontSize="12"/>
                                         </CheckBox>
-                                        <CheckBox x:Name="ChkDryRunGui" IsChecked="False">
-                                            <TextBlock Tag="loc:OptDryRunGui" Text="Simulation mode (Dry-Run: preview commands without modifying Windows)" Foreground="#7DD3FC" FontSize="12"/>
-                                        </CheckBox>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <CheckBox x:Name="ChkDryRunGui" IsChecked="False" Margin="0,0,16,0">
+                                                <TextBlock Tag="loc:OptDryRunGui" Text="Simulation mode (Dry-Run: preview commands without modifying Windows)" Foreground="#7DD3FC" FontSize="12"/>
+                                            </CheckBox>
+                                            <TextBlock Tag="loc:LblPostActionTitle" Text="After setup:" Foreground="#A1A1AA" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                            <ComboBox x:Name="CmbPostAction" Style="{StaticResource DarkComboBox}" Height="25" Width="145" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                                        </StackPanel>
                                     </StackPanel>
                                 </DockPanel>
                             </Border>
@@ -1403,6 +1419,29 @@
                     </ScrollViewer>
                 </TabItem>
             </TabControl>
+
+            <Border x:Name="BorderSnapshotDiffOverlay" Visibility="Collapsed" Background="#CC0E0E12" Padding="24">
+                <Border Background="#191920" BorderBrush="#2E2E3A" BorderThickness="1.2" CornerRadius="10" Padding="18" MaxWidth="820" MaxHeight="520" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                            <Button x:Name="BtnCloseSnapshotDiff" DockPanel.Dock="Right" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="11" Width="28" Height="28" Style="{StaticResource SecondaryBtn}" Padding="0"/>
+                            <TextBlock Tag="loc:TitleSnapshotDiffModal" Text="Registry Snapshot History &amp; Diff Viewer" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <DockPanel Grid.Row="1" Margin="0,0,0,10">
+                            <Button x:Name="BtnRestorePickedSnapshot" DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Height="30" Padding="14,0" Tag="loc:BtnRestoreSelectedSnapshot" Content="Restore Selected Snapshot" Margin="10,0,0,0"/>
+                            <ComboBox x:Name="CmbSnapshotPicker" Style="{StaticResource DarkComboBox}" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                        </DockPanel>
+                        <TextBox x:Name="TxtSnapshotDiffBody" Grid.Row="2" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Background="#111115" Foreground="#D4D4D8" BorderBrush="#2C2C36" BorderThickness="1" FontFamily="Consolas" FontSize="11.5" Padding="10" TextWrapping="NoWrap"/>
+                        <TextBlock x:Name="TxtSnapshotDiffMeta" Grid.Row="3" Text="" Foreground="#7DD3FC" FontSize="11.5" Margin="0,8,0,0"/>
+                    </Grid>
+                </Border>
+            </Border>
         </Grid>
 
         <!-- WIZARD BOTTOM STEP NAVIGATION BAR (Collapsed on Home, Visible on Steps 1..5) -->

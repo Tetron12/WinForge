@@ -379,9 +379,15 @@ function Show-WinForgeUI {
     if ($sync.Controls["BtnDebloatResetFilters"]) {
         $sync.Controls["BtnDebloatResetFilters"].Add_Click({
             $sync.Controls["TxtDebloatSearch"].Text = ""
+            if ($sync.Controls["CmbDebloatRisk"]) { $sync.Controls["CmbDebloatRisk"].SelectedIndex = 0 }
             if ($sync.Controls["ChkDebloatInstalledOnly"]) { $sync.Controls["ChkDebloatInstalledOnly"].IsChecked = $false }
             if ($sync.Controls["ChkDebloatSelectedOnly"]) { $sync.Controls["ChkDebloatSelectedOnly"].IsChecked = $false }
             Update-WinForgeDebloatView
+        })
+    }
+    if ($sync.Controls["CmbDebloatRisk"]) {
+        $sync.Controls["CmbDebloatRisk"].Add_SelectionChanged({
+            if (-not $sync.UpdatingRiskCombo) { Update-WinForgeDebloatView }
         })
     }
     Register-WinForgeCheckBoxChanged -ControlName "ChkDebloatInstalledOnly" -Handler { Update-WinForgeDebloatView }
@@ -538,6 +544,12 @@ function Show-WinForgeUI {
                         Start-WinForgeAutoStartupScan
                     } elseif ($btn.Name -eq "BtnOpenStartupLocation") {
                         $null = Open-WinForgeStartupLocation -StartupItem $stItem
+                    } elseif ($btn.Name -eq "BtnDeleteStartupItem") {
+                        $delMsg = Get-WinForgeText -Key "MsgConfirmDeleteStartup" -FormatArgs @($stItem.Name)
+                        if ([System.Windows.MessageBox]::Show($window, $delMsg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning) -eq [System.Windows.MessageBoxResult]::Yes) {
+                            $null = Remove-WinForgeStartupItem -StartupItem $stItem
+                            Start-WinForgeAutoStartupScan
+                        }
                     }
                 }
             }
@@ -588,12 +600,18 @@ function Show-WinForgeUI {
         $sync.Controls["BtnTweaksResetFilters"].Add_Click({
             $sync.Controls["TxtTweakSearch"].Text = ""
             $sync.Controls["CmbTweakCategory"].SelectedIndex = 0
+            if ($sync.Controls["CmbTweakRisk"]) { $sync.Controls["CmbTweakRisk"].SelectedIndex = 0 }
             if ($sync.Controls["ChkTweaksSelectedOnly"]) { $sync.Controls["ChkTweaksSelectedOnly"].IsChecked = $false }
             if ($sync.Controls["ChkTweaksAppliedOnly"]) { $sync.Controls["ChkTweaksAppliedOnly"].IsChecked = $false }
             Update-WinForgeTweaksView
         })
     }
     $sync.Controls["CmbTweakCategory"].Add_SelectionChanged({ Update-WinForgeTweaksView })
+    if ($sync.Controls["CmbTweakRisk"]) {
+        $sync.Controls["CmbTweakRisk"].Add_SelectionChanged({
+            if (-not $sync.UpdatingRiskCombo) { Update-WinForgeTweaksView }
+        })
+    }
     Register-WinForgeCheckBoxChanged -ControlName "ChkTweaksSelectedOnly" -Handler { Update-WinForgeTweaksView }
     Register-WinForgeCheckBoxChanged -ControlName "ChkTweaksAppliedOnly" -Handler { Update-WinForgeTweaksView }
     Register-WinForgeListCheckHandler -ListName "LstTweaks" -OnChanged {
@@ -741,6 +759,51 @@ function Show-WinForgeUI {
     }
     if ($sync.Controls["BtnTweaksRestoreSnapshot"]) { $sync.Controls["BtnTweaksRestoreSnapshot"].Add_Click($restoreSnapAction) }
     if ($sync.Controls["BtnMaintRestoreSnapshot"])  { $sync.Controls["BtnMaintRestoreSnapshot"].Add_Click($restoreSnapAction) }
+    if ($sync.Controls["BtnTweaksSnapshotDiff"]) {
+        $sync.Controls["BtnTweaksSnapshotDiff"].Add_Click({ Show-WinForgeSnapshotDiffModal })
+    }
+    if ($sync.Controls["BtnCloseSnapshotDiff"]) {
+        $sync.Controls["BtnCloseSnapshotDiff"].Add_Click({
+            if ($sync.Controls["BorderSnapshotDiffOverlay"]) { $sync.Controls["BorderSnapshotDiffOverlay"].Visibility = [System.Windows.Visibility]::Collapsed }
+        })
+    }
+    if ($sync.Controls["CmbSnapshotPicker"]) {
+        $sync.Controls["CmbSnapshotPicker"].Add_SelectionChanged({ Update-WinForgeSnapshotDiffView })
+    }
+    if ($sync.Controls["BtnRestorePickedSnapshot"]) {
+        $sync.Controls["BtnRestorePickedSnapshot"].Add_Click({
+            $sel = if ($sync.Controls["CmbSnapshotPicker"]) { $sync.Controls["CmbSnapshotPicker"].SelectedItem } else { $null }
+            if (-not $sel -or -not $sel.Path) { return }
+            $msg = Get-WinForgeText -Key "MsgConfirmRestoreSnapshot"
+            if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) { return }
+            $p = $sel.Path
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ Path = $p } -ScriptBlock {
+                param($Path)
+                $res = Restore-WinForgeTweakSnapshot -SnapshotPath $Path
+                Invoke-WinForgeAutoShellRefresh
+                return $res
+            } -OnComplete {
+                param($res)
+                if ($sync.Controls["BorderSnapshotDiffOverlay"]) { $sync.Controls["BorderSnapshotDiffOverlay"].Visibility = [System.Windows.Visibility]::Collapsed }
+                if ($sync.StatusText -and $res) {
+                    $sync.StatusText.Text = Get-WinForgeText -Key "MsgSnapshotRestored" -FormatArgs @([int]$res.Restored, [int]$res.Failed)
+                }
+                Start-WinForgeAutoTweaksScan
+            }
+        })
+    }
+    if ($sync.Controls["BtnToggleHostsGuard"]) {
+        $sync.Controls["BtnToggleHostsGuard"].Add_Click({
+            $want = (-not (Test-WinForgeHostsGuardActive))
+            if (Invoke-WinForgeHostsTelemetryGuard -Enable $want) {
+                $sync.SelectedHostsGuard = $want
+                Sync-WinForgeUpdateAndPowerUi
+                if ($sync.StatusText) {
+                    $sync.StatusText.Text = Get-WinForgeText -Key $(if ($want) { "MsgHostsGuardEnabled" } else { "MsgHostsGuardDisabled" })
+                }
+            }
+        })
+    }
 
     $runMaintAction = {
         param([string]$BtnName, [string]$TaskKind, [string]$DoneKey)

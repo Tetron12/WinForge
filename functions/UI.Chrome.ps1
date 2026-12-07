@@ -112,6 +112,11 @@ function Set-WinForgeTelemetryView {
     $sync.Controls["TelWinget"].Text = if ($Telemetry.WingetReady) { Get-WinForgeText -Key "TelWingetReady" } else { Get-WinForgeText -Key "TelWingetMissing" }
     $sync.Controls["TelWinget"].Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($(if ($Telemetry.WingetReady) { "#4ADE80" } else { "#FBBF24" }))
     $sync.Controls["TelPS"].Text = "PS $($Telemetry.PSVersion)"
+    if ($sync.Controls["TelSecurity"]) {
+        $tpmTxt = if ($Telemetry.TpmReady) { "TPM 2.0" } else { "TPM Off" }
+        $sbTxt  = if ($Telemetry.SecureBootState) { "SB $($Telemetry.SecureBootState)" } else { "SB N/A" }
+        $sync.Controls["TelSecurity"].Text = "$tpmTxt  $sep  $sbTxt"
+    }
 
     Set-WinForgeAdminHeaderUi -IsAdmin ([bool]$Telemetry.IsAdmin)
 }

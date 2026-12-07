@@ -728,5 +728,61 @@ foreach ($lp38 in @($sync.configs.locales.PSObject.Properties)) {
 $respGridFnOk = ($null -ne (Get-Command Sync-WinForgeAppsGridColumns -ErrorAction SilentlyContinue))
 Assert-True ($phase4XamlOk -and $locParity38Ok -and $respGridFnOk) "Responsive 7/5/4 app grid helper, all Phase 5 XAML controls, and 24-locale key parity ($enCount38 keys) verified"
 
+# 39. ServiceModes/PowerPlan/HostsGuard Config + CLI Parity, Winget Export/Import JSON, TPM/SecureBoot & Dependency Bootstrap
+$sync.SelectedPowerPlanGuid = "381b4222-f694-41f0-9685-ff5bb260df2e"
+$sync.SelectedHibernation = $false
+$sync.SelectedHostsGuard = $true
+$sync.SelectedServiceModes = @{ DiagTrack = "Disabled" }
+$cfg39 = Join-Path (Get-WinForgeTempDir) "phase6_cfg_test.json"
+$null = Export-WinForgeConfig -FilePath $cfg39
+$json39 = Get-Content -LiteralPath $cfg39 -Raw | ConvertFrom-Json
+$exp39Ok = ($json39.PowerPlanGuid -eq "381b4222-f694-41f0-9685-ff5bb260df2e") -and ($json39.Hibernation -eq $false) -and ($json39.HostsGuard -eq $true) -and ($json39.ServiceModes.DiagTrack -eq "Disabled")
+$sync.SelectedPowerPlanGuid = ""; $sync.SelectedHibernation = $null; $sync.SelectedHostsGuard = $null; $sync.SelectedServiceModes = @{}
+$null = Import-WinForgeConfig -FilePath $cfg39
+$imp39Ok = ($sync.SelectedPowerPlanGuid -eq "381b4222-f694-41f0-9685-ff5bb260df2e") -and ($sync.SelectedHibernation -eq $false) -and ($sync.SelectedHostsGuard -eq $true) -and ($sync.SelectedServiceModes["DiagTrack"] -eq "Disabled")
+$dry39Out = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Config $cfg39 -Maintenance NetworkFlush -DryRun -NoElevation 2>&1) -join "`n"
+$dry39Ok = ($LASTEXITCODE -eq 0) -and ($dry39Out -match 'powercfg /setactive') -and ($dry39Out -match 'HostsGuard') -and ($dry39Out -match 'NetworkFlush')
+Remove-Item -LiteralPath $cfg39 -Force -ErrorAction SilentlyContinue
+$wgJsonPath = Join-Path (Get-WinForgeTempDir) "winget_bridge_test.json"
+$wgExpCnt = Export-WinForgeWingetJsonPackages -FilePath $wgJsonPath -WingetIds @("7zip.7zip", "Git.Git")
+$wgImpIds = @(Import-WinForgeWingetJsonPackages -FilePath $wgJsonPath)
+Remove-Item -LiteralPath $wgJsonPath -Force -ErrorAction SilentlyContinue
+$wgBridgeOk = ($wgExpCnt -eq 2) -and ($wgImpIds.Count -eq 2) -and ($wgImpIds -contains "Git.Git")
+$tel39 = Get-WinForgeSystemTelemetry
+$secTelOk = ($null -ne $tel39.PSObject.Properties["SecureBootState"]) -and ($null -ne $tel39.PSObject.Properties["TpmReady"]) -and ($coreCrashSrc -match 'Dependencies\*\.zip')
+Assert-True ($exp39Ok -and $imp39Ok -and $dry39Ok -and $wgBridgeOk -and $secTelOk) "ServiceModes/PowerPlan/HostsGuard config & headless DryRun, Winget JSON bridge, TPM/SecureBoot telemetry & Dependencies bootstrap verified"
+
+# 40. Snapshot History/Diff, Startup Orphan Detection & Delete, AMD/Intel Advisor, Risk Filter & Final Controls
+$snapDiffReg = "HKCU:\Software\WinForgeDiffViewTest"
+$diffOk = $false
+try {
+    if (Test-Path -LiteralPath $snapDiffReg) { Remove-Item -LiteralPath $snapDiffReg -Recurse -Force -ErrorAction SilentlyContinue }
+    New-Item -Path $snapDiffReg -Force | Out-Null
+    Set-ItemProperty -LiteralPath $snapDiffReg -Name "TestVal" -Value 10 -Type DWord
+    $diffTw = [PSCustomObject]@{ Id = "WF_Diff"; Title = "Diff"; Registry = @([PSCustomObject]@{ Path = $snapDiffReg; Name = "TestVal"; ApplyValue = "20"; DefaultValue = "10"; Type = "dword" }) }
+    $sf = New-WinForgeTweakSnapshot -Tweaks @($diffTw)
+    $null = Invoke-WinForgeTweak -Tweak $diffTw -Action "Apply"
+    $diffRows = @(Get-WinForgeTweakSnapshotDiff -SnapshotPath $sf)
+    $snapList = @(Get-WinForgeTweakSnapshotList)
+    $diffOk = ($diffRows.Count -eq 1) -and $diffRows[0].Changed -and ($diffRows[0].Before -eq "10") -and ($diffRows[0].Current -eq "20") -and ($snapList.Count -ge 1)
+    if ($sf) { Remove-Item -LiteralPath $sf -Force -ErrorAction SilentlyContinue }
+} finally {
+    if (Test-Path -LiteralPath $snapDiffReg) { Remove-Item -LiteralPath $snapDiffReg -Recurse -Force -ErrorAction SilentlyContinue }
+}
+$orphanTrue = Test-WinForgeStartupTargetOrphan -Command '"C:\WinForge_NoSuchPath_9999\missing_tool.exe" --silent'
+$orphanFalse = Test-WinForgeStartupTargetOrphan -Command "`"$env:SystemRoot\System32\notepad.exe`""
+$stDelReg = "HKCU:\Software\WinForgeTestStartupDelete"
+New-Item -Path $stDelReg -Force | Out-Null
+Set-ItemProperty -LiteralPath $stDelReg -Name "GhostEntry" -Value "C:\WinForge\ghost.exe"
+$delMock = [PSCustomObject]@{ Name = "GhostEntry"; Scope = "HKCU"; ScopeLabel = "Current User"; RunPath = $stDelReg; ApprovedPath = $null; RequiresAdm = $false }
+$delRes = Remove-WinForgeStartupItem -StartupItem $delMock
+$delRemProp = (Get-ItemProperty -LiteralPath $stDelReg -Name "GhostEntry" -ErrorAction SilentlyContinue)
+Remove-Item -LiteralPath $stDelReg -Recurse -Force -ErrorAction SilentlyContinue
+$orphanStartupOk = $orphanTrue -and (-not $orphanFalse) -and $delRes -and ($null -eq $delRemProp)
+$gpuAdvSrc = Get-Content -LiteralPath (Join-Path $root "functions\GpuAdvisor.ps1") -Raw
+$phase6FnsOk = ($null -ne (Get-Command Get-WinForgeInstalledWingetPackageObjects -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Test-WinForgeHostsGuardActive -ErrorAction SilentlyContinue)) -and ($gpuAdvSrc -match 'Get-WinForgeWingetPackageLatestVersion') -and ($null -ne ($sync.TweakItems | Select-Object -First 1).RiskLevel)
+$phase6XamlOk = ($xamlUxRaw -match 'x:Name="TelSecurity"') -and ($xamlUxRaw -match 'x:Name="BtnAppsImportPc"') -and ($xamlUxRaw -match 'x:Name="BtnAppsImportWinget"') -and ($xamlUxRaw -match 'x:Name="BtnAppsExportWinget"') -and ($xamlUxRaw -match 'x:Name="CmbDebloatRisk"') -and ($xamlUxRaw -match 'x:Name="CmbTweakRisk"') -and ($xamlUxRaw -match 'x:Name="BtnDeleteStartupItem"') -and ($xamlUxRaw -match 'x:Name="BtnTweaksSnapshotDiff"') -and ($xamlUxRaw -match 'x:Name="BorderSnapshotDiffOverlay"') -and ($xamlUxRaw -match 'x:Name="BtnToggleHostsGuard"') -and ($xamlUxRaw -match 'x:Name="CmbPostAction"')
+Assert-True ($diffOk -and $orphanStartupOk -and $phase6FnsOk -and $phase6XamlOk) "Snapshot history/diff, Startup orphan detection & removal, AMD/Intel Winget check, RiskLevel filter & Phase 6 controls verified"
+
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

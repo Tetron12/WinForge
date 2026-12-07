@@ -112,6 +112,7 @@ function Initialize-WinForgeCatalogModels {
             CategoryDisplay = Get-WinForgeCategoryText -RawCategory $tw.Category
             Description     = Get-WinForgeCatalogLocalizedField -Kind "Tweak" -Id $tw.Id -Field "Description" -DefaultText $tw.Description
             RawDescription  = $tw.Description
+            RiskLevel       = if ($tw.DefaultSelected -and (-not $tw.Restart)) { "safe" } else { "caution" }
             DefaultSelected = [bool]$tw.DefaultSelected
             IsSelected      = [bool]$tw.DefaultSelected
             StateKey        = "StatusUnchecked"
@@ -334,6 +335,8 @@ function Update-WinForgeStartupView {
         "ScheduledTask" = "ScopeScheduledTask"
     }
     $lblOpenLoc = Get-WinForgeText -Key "BtnOpenLocation"
+    $lblDelete  = Get-WinForgeText -Key "BtnDeleteStartup"
+    $lblOrphan  = Get-WinForgeText -Key "StatusOrphan"
     foreach ($it in $rawItems) {
         $skKey = $scopeKeyMap[$it.Scope]
         $locScope = if ($skKey) { Get-WinForgeText -Key $skKey } else { $it.ScopeLabel }
@@ -341,17 +344,22 @@ function Update-WinForgeStartupView {
             continue
         }
         $pal = if ($it.IsEnabled) { $pOk } else { $pNeu }
+        $isOrp = ($it.PSObject.Properties["IsOrphan"] -and [bool]$it.IsOrphan)
         $models += [PSCustomObject]@{
-            Id           = $it.Id
-            Name         = $it.Name
-            Command      = $it.Command
-            ScopeLabel   = $locScope
-            IsEnabled    = [bool]$it.IsEnabled
-            StatusLabel  = if ($it.IsEnabled) { $lblEnabled } else { $lblDisabled }
-            StatusBg     = $pal.Bg; StatusDot = $pal.Dot; StatusFg = $pal.Fg
-            ActionLabel  = if ($it.IsEnabled) { $lblDisable } else { $lblEnable }
-            OpenLocLabel = $lblOpenLoc
-            Raw          = $it
+            Id               = $it.Id
+            Name             = $it.Name
+            Command          = $it.Command
+            ScopeLabel       = $locScope
+            IsEnabled        = [bool]$it.IsEnabled
+            IsOrphan         = $isOrp
+            OrphanVisibility = if ($isOrp) { "Visible" } else { "Collapsed" }
+            OrphanLabel      = $lblOrphan
+            StatusLabel      = if ($it.IsEnabled) { $lblEnabled } else { $lblDisabled }
+            StatusBg         = $pal.Bg; StatusDot = $pal.Dot; StatusFg = $pal.Fg
+            ActionLabel      = if ($it.IsEnabled) { $lblDisable } else { $lblEnable }
+            OpenLocLabel     = $lblOpenLoc
+            DeleteLabel      = $lblDelete
+            Raw              = $it
         }
     }
     $sync.Controls["LstStartup"].ItemsSource = $models
@@ -382,11 +390,13 @@ function Update-WinForgeDebloatView {
     $q = (Get-WinForgeSearchFilterState -TextBoxName "TxtDebloatSearch" -HintName "HintDebloatSearch").Search
     $instOnly = [bool]($sync.Controls["ChkDebloatInstalledOnly"] -and $sync.Controls["ChkDebloatInstalledOnly"].IsChecked)
     $selOnly = [bool]($sync.Controls["ChkDebloatSelectedOnly"] -and $sync.Controls["ChkDebloatSelectedOnly"].IsChecked)
+    $riskKey = if ($sync.Controls["CmbDebloatRisk"] -and $sync.Controls["CmbDebloatRisk"].SelectedItem) { [string]$sync.Controls["CmbDebloatRisk"].SelectedItem.RawKey } else { "__ALL__" }
     $hasAppxScan = ($null -ne $sync.InstalledAppxSet)
 
     $filtered = @($sync.DebloatItems | Where-Object {
         (-not $instOnly -or (-not $hasAppxScan) -or $_.StatusKey -eq "StatusInstalled") -and
         (-not $selOnly -or $_.IsSelected) -and
+        ($riskKey -eq "__ALL__" -or $_.Recommendation -eq $riskKey) -and
         ([string]::IsNullOrWhiteSpace($q) -or $_.Name -like "*$q*" -or $_.PackageId -like "*$q*" -or $_.Category -like "*$q*" -or $_.CategoryDisplay -like "*$q*" -or $_.DescriptionDisplay -like "*$q*")
     })
     $sync.UpdatingListViews = $true
@@ -411,10 +421,12 @@ function Update-WinForgeTweaksView {
     $q = $st.Search; $ck = $st.CategoryKey
     $selOnly = [bool]($sync.Controls["ChkTweaksSelectedOnly"] -and $sync.Controls["ChkTweaksSelectedOnly"].IsChecked)
     $appOnly = [bool]($sync.Controls["ChkTweaksAppliedOnly"] -and $sync.Controls["ChkTweaksAppliedOnly"].IsChecked)
+    $twRisk = if ($sync.Controls["CmbTweakRisk"] -and $sync.Controls["CmbTweakRisk"].SelectedItem) { [string]$sync.Controls["CmbTweakRisk"].SelectedItem.RawKey } else { "__ALL__" }
 
     $filtered = @($sync.TweakItems | Where-Object {
         (-not $selOnly -or $_.IsSelected) -and
         (-not $appOnly -or $_.StateKey -eq "StatusApplied") -and
+        ($twRisk -eq "__ALL__" -or $_.RiskLevel -eq $twRisk) -and
         ($ck -eq "__ALL__" -or $_.Category -eq $ck) -and
         ([string]::IsNullOrWhiteSpace($q) -or $_.Title -like "*$q*" -or $_.Description -like "*$q*")
     })

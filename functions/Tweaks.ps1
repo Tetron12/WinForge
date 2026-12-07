@@ -684,3 +684,117 @@ function Set-WinForgeWindowsUpdatePolicy {
     }
     return $false
 }
+
+function Get-WinForgeTweakSnapshotList {
+    <# Returns saved pre-WinForge registry snapshots ordered newest first. #>
+    $list = @()
+    $dir = Get-WinForgeTweakSnapshotDir
+    if (-not (Test-Path -LiteralPath $dir)) { return $list }
+    try {
+        foreach ($f in (Get-ChildItem -LiteralPath $dir -Filter "snapshot_*.json" -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)) {
+            $meta = try { ([System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)) | ConvertFrom-Json } catch { $null }
+            $list += [PSCustomObject]@{
+                Path       = $f.FullName
+                FileName   = $f.Name
+                CreatedAt  = if ($meta -and $meta.CreatedAt) { [string]$meta.CreatedAt } else { $f.LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss") }
+                EntryCount = if ($meta -and $null -ne $meta.EntryCount) { [int]$meta.EntryCount } elseif ($meta -and $meta.Entries) { @($meta.Entries).Count } else { 0 }
+                Display    = "$($f.Name) ($(if ($meta -and $meta.EntryCount) { $meta.EntryCount } else { 0 }))"
+            }
+        }
+    } catch { }
+    return $list
+}
+
+function Get-WinForgeTweakSnapshotDiff {
+    <# Compares a saved registry snapshot against current live Windows registry state and returns readable diff rows. #>
+    param([string]$SnapshotPath = "")
+    if (-not $SnapshotPath) { $SnapshotPath = Get-WinForgeLatestTweakSnapshot }
+    if (-not $SnapshotPath -or -not (Test-Path -LiteralPath $SnapshotPath)) { return @() }
+    $rows = @()
+    try {
+        $snap = [System.IO.File]::ReadAllText($SnapshotPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        foreach ($ent in $snap.Entries) {
+            $path = [string]$ent.Path
+            $name = [string]$ent.Name
+            $beforeText = if ([bool]$ent.Existed) { [string]$ent.Value } else { "<absent>" }
+            Initialize-WinForgeRegistryHive -Path $path
+            $nowText = "<absent>"
+            if (Test-Path -LiteralPath $path) {
+                try {
+                    $item = Get-Item -LiteralPath $path -ErrorAction Stop
+                    $cur = $item.GetValue($name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                    if ($null -ne $cur) {
+                        if ($item.GetValueKind($name) -eq [Microsoft.Win32.RegistryValueKind]::Binary) {
+                            $nowText = ([byte[]]$cur | ForEach-Object { $_.ToString("X2") }) -join " "
+                        } else {
+                            $nowText = [string]$cur
+                        }
+                    }
+                } catch { }
+            }
+            $rows += [PSCustomObject]@{
+                TweakId = [string]$ent.TweakId
+                Path    = $path
+                Name    = $name
+                Before  = $beforeText
+                Current = $nowText
+                Changed = ($beforeText -cne $nowText)
+            }
+        }
+    } catch { }
+    return $rows
+}
+
+function Test-WinForgeHostsGuardActive {
+    $hostsPath = Join-Path $env:SystemRoot "System32\drivers\etc\hosts"
+    if (-not (Test-Path -LiteralPath $hostsPath)) { return $false }
+    try {
+        $txt = [System.IO.File]::ReadAllText($hostsPath, [System.Text.Encoding]::UTF8)
+        return ($txt -match '# BEGIN WINFORGE TELEMETRY GUARD')
+    } catch { return $false }
+}
+
+function Invoke-WinForgeHostsTelemetryGuard {
+    <# Safely toggles fenced telemetry/ad-block entries in Windows hosts with a pre-edit backup. #>
+    param([bool]$Enable)
+    if (-not (Test-WinForgeAdmin)) {
+        Write-WinForgeLog -Level "WARN" -Component "HostsGuard" -Message "Administrator rights required to update Windows hosts file."
+        return $false
+    }
+    $hostsPath = Join-Path $env:SystemRoot "System32\drivers\etc\hosts"
+    if (-not (Test-Path -LiteralPath $hostsPath)) { return $false }
+    try {
+        $bakDir = Get-WinForgeTweakSnapshotDir
+        $bakPath = Join-Path $bakDir "hosts.bak"
+        if (-not (Test-Path -LiteralPath $bakPath)) {
+            Copy-Item -LiteralPath $hostsPath -Destination $bakPath -Force -ErrorAction SilentlyContinue
+        }
+        $raw = [System.IO.File]::ReadAllText($hostsPath, [System.Text.Encoding]::UTF8)
+        $cleaned = [regex]::Replace($raw, "(?s)\r?\n?# BEGIN WINFORGE TELEMETRY GUARD.*?# END WINFORGE TELEMETRY GUARD\r?\n?", "`r`n")
+        if ($Enable) {
+            $domains = @(
+                "vortex.data.microsoft.com",
+                "vortex-win.data.microsoft.com",
+                "telecommand.telemetry.microsoft.com",
+                "oca.telemetry.microsoft.com",
+                "sqm.telemetry.microsoft.com",
+                "watson.telemetry.microsoft.com",
+                "settings-win.data.microsoft.com",
+                "ads.msn.com",
+                "adnxs.com"
+            )
+            $blockLines = @("# BEGIN WINFORGE TELEMETRY GUARD") + ($domains | ForEach-Object { "0.0.0.0 $_" }) + @("# END WINFORGE TELEMETRY GUARD")
+            $outText = ($cleaned.TrimEnd() + "`r`n`r`n" + ($blockLines -join "`r`n") + "`r`n")
+            [System.IO.File]::WriteAllText($hostsPath, $outText, [System.Text.UTF8Encoding]::new($false))
+            Write-WinForgeLog -Level "OK" -Component "HostsGuard" -Message "Enabled telemetry & ad hosts guard ($($domains.Count) domains)."
+        } else {
+            [System.IO.File]::WriteAllText($hostsPath, ($cleaned.TrimEnd() + "`r`n"), [System.Text.UTF8Encoding]::new($false))
+            Write-WinForgeLog -Level "OK" -Component "HostsGuard" -Message "Removed WinForge telemetry entries from Windows hosts."
+        }
+        Clear-DnsClientCache -ErrorAction SilentlyContinue
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "HostsGuard" -Message "Hosts guard update failed: $($_.Exception.Message)"
+        return $false
+    }
+}

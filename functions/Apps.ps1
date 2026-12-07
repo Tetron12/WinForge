@@ -33,6 +33,30 @@ function Get-WinForgeInstalledWingetIds {
     return $installed
 }
 
+function Get-WinForgeInstalledWingetPackageObjects {
+    <# Parses installed Winget packages into Name/Id objects so non-catalog PC apps can be imported into profiles. #>
+    $results = @()
+    if (-not (Test-WinForgeWinget)) { return $results }
+    $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    try {
+        $raw = & winget.exe list --source winget --accept-source-agreements --disable-interactivity 2>$null
+        $pastHeader = $false
+        foreach ($line in $raw) {
+            $s = [string]$line
+            if ($s -match '^\s*-{5,}') { $pastHeader = $true; continue }
+            if (-not $pastHeader) { continue }
+            if ($s -match '^\s*(.+?)\s{2,}([A-Za-z0-9][A-Za-z0-9_+.-]*\.[A-Za-z0-9_+.-]+)\s+') {
+                $name = $Matches[1].Trim()
+                $id = $Matches[2].Trim()
+                if ($id -and $seen.Add($id)) {
+                    $results += [PSCustomObject]@{ Name = $name; Id = $id }
+                }
+            }
+        }
+    } catch { }
+    return $results
+}
+
 function Test-WinForgeWingetSuccessCode {
     <# Checks whether Winget exit code represents success, already-installed (0x8A15002B/0x8A150061), or reboot-required (3010/1641). #>
     param([int]$ExitCode)
