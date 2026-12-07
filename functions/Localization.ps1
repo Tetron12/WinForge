@@ -163,6 +163,29 @@ function Get-WinForgeCategoryText {
     return $RawCategory
 }
 
+function Get-WinForgeCatalogLocalizedField {
+    <# Resolves localized catalog Title/Description (Turkish catalog_tr overlay when active, otherwise English default). #>
+    param(
+        [ValidateSet("App", "Tweak")][string]$Kind,
+        [string]$Id,
+        [ValidateSet("Title", "Description")][string]$Field,
+        [string]$DefaultText = ""
+    )
+    if ($sync -and $sync.CurrentLocale -eq "tr-TR" -and $sync.configs -and $sync.configs.catalog_tr) {
+        $bucket = if ($Kind -eq "App") { $sync.configs.catalog_tr.Apps } else { $sync.configs.catalog_tr.Tweaks }
+        if ($bucket) {
+            $entryProp = $bucket.PSObject.Properties[$Id]
+            if ($entryProp -and $entryProp.Value) {
+                $valProp = $entryProp.Value.PSObject.Properties[$Field]
+                if ($valProp -and (-not [string]::IsNullOrWhiteSpace([string]$valProp.Value))) {
+                    return [string]$valProp.Value
+                }
+            }
+        }
+    }
+    return $DefaultText
+}
+
 function Set-WinForgeLocale {
     param([Parameter(Mandatory = $true)][string]$LocaleCode)
 

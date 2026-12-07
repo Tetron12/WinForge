@@ -10,15 +10,19 @@ function Get-WinForgeAppVisual {
     $iconBytes = $null
     if ($sync) {
         if (-not $sync.AppIconCache) { $sync.AppIconCache = @{} }
-        $iconBytes = $sync.AppIconCache[$AppId]
-        if (-not $iconBytes -and $sync.configs -and $sync.configs.app_icons) {
-            $iconProp = $sync.configs.app_icons.PSObject.Properties[$AppId]
-            if ($iconProp -and $iconProp.Value) {
-                try {
-                    $iconBytes = [Convert]::FromBase64String([string]$iconProp.Value)
-                    if ($iconBytes -and $iconBytes.Length -gt 0) { $sync.AppIconCache[$AppId] = $iconBytes }
-                } catch { $iconBytes = $null }
+        if (-not $sync.AppIconB64Map -and $sync.configs -and $sync.configs.app_icons) {
+            $bMap = @{}
+            foreach ($p in $sync.configs.app_icons.PSObject.Properties) {
+                if ($p.Value) { $bMap[$p.Name] = [string]$p.Value }
             }
+            $sync.AppIconB64Map = $bMap
+        }
+        $iconBytes = $sync.AppIconCache[$AppId]
+        if (-not $iconBytes -and $sync.AppIconB64Map -and $sync.AppIconB64Map.ContainsKey($AppId)) {
+            try {
+                $iconBytes = [Convert]::FromBase64String($sync.AppIconB64Map[$AppId])
+                if ($iconBytes -and $iconBytes.Length -gt 0) { $sync.AppIconCache[$AppId] = $iconBytes }
+            } catch { $iconBytes = $null }
         }
     }
 
@@ -70,13 +74,15 @@ function Initialize-WinForgeAppsCatalog {
         $null = $appCats.Add($a.Category)
         $vis = Get-WinForgeAppVisual -AppId $a.Id -Category $a.Category
         $hasImg = ($null -ne $vis.ImageBytes -and $vis.ImageBytes.Length -gt 0)
+        $descLoc = Get-WinForgeCatalogLocalizedField -Kind "App" -Id $a.Id -Field "Description" -DefaultText $a.Description
         $appItems += [PSCustomObject]@{
             Id                     = $a.Id
             Name                   = $a.Name
             Category               = $a.Category
             CategoryDisplay        = Get-WinForgeCategoryText -RawCategory $a.Category
             WingetId               = $a.WingetId
-            Description            = $a.Description
+            Description            = $descLoc
+            RawDescription         = $a.Description
             IconImage              = $vis.ImageBytes
             IconImageVisibility    = if ($hasImg) { "Visible" } else { "Collapsed" }
             IconFallbackVisibility = if ($hasImg) { "Collapsed" } else { "Visible" }
@@ -219,4 +225,24 @@ function Register-WinForgeAppsEvents {
         Update-WinForgeAppsView
     })
     $sync.Controls["BtnAppsScanInstalled"].Add_Click({ Start-WinForgeAutoAppsScan })
+    if ($sync.Controls["BtnAppsUpgradeAll"]) {
+        $sync.Controls["BtnAppsUpgradeAll"].Add_Click({
+            $msg = Get-WinForgeText -Key "MsgConfirmUpgradeAll"
+            $ttl = Get-WinForgeText -Key "BtnUpgradeApps"
+            $ans = [System.Windows.MessageBox]::Show($sync.Form, $msg, $ttl, [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question)
+            if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { return }
+            $sync.CancelSetupRequested = $false
+            if ($sync.Controls["BorderLogContainer"]) { $sync.Controls["BorderLogContainer"].Visibility = [System.Windows.Visibility]::Visible }
+            if ($sync.Controls["BtnToggleLogs"]) { $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key "BtnHideLogs" }
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+                return (Update-WinForgeInstalledApps)
+            } -OnComplete {
+                param($code)
+                if ($sync.StatusText) {
+                    $sync.StatusText.Text = Get-WinForgeText -Key $(if (Test-WinForgeWingetSuccessCode -ExitCode ([int]$code)) { "MsgUpgradeFinished" } else { "StatusReady" })
+                }
+                Start-WinForgeAutoAppsScan
+            }
+        })
+    }
 }

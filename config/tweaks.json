@@ -132,7 +132,8 @@
       }
     ],
     "ApplyScript": [],
-    "UndoScript": []
+    "UndoScript": [],
+    "MinBuild": 22000
   },
   {
     "Id": "FC_DisableTailoredExperiences",
@@ -372,7 +373,8 @@
       }
     ],
     "ApplyScript": [],
-    "UndoScript": []
+    "UndoScript": [],
+    "MinBuild": 22000
   },
   {
     "Id": "FC_DisableCopilotonTaskbar",
@@ -551,7 +553,8 @@
       }
     ],
     "ApplyScript": [],
-    "UndoScript": []
+    "UndoScript": [],
+    "MinBuild": 22000
   },
   {
     "Id": "FC_DisableSearchBoxSuggestions",
@@ -855,7 +858,8 @@
       }
     ],
     "ApplyScript": [],
-    "UndoScript": []
+    "UndoScript": [],
+    "MinBuild": 22000
   },
   {
     "Id": "FC_HideHomefromNavigationPane",
@@ -1674,7 +1678,8 @@
       }
     ],
     "ApplyScript": [],
-    "UndoScript": []
+    "UndoScript": [],
+    "MinBuild": 22000
   },
   {
     "Id": "FC_AlwaysShowAllTraycons",
@@ -1814,7 +1819,8 @@
       }
     ],
     "ApplyScript": [],
-    "UndoScript": []
+    "UndoScript": [],
+    "MinBuild": 22000
   },
   {
     "Id": "FC_UseSmallTaskbarcons",
@@ -1916,7 +1922,8 @@
       }
     ],
     "ApplyScript": [],
-    "UndoScript": []
+    "UndoScript": [],
+    "MinBuild": 22000
   },
   {
     "Id": "FC_DisableLockScreen",
@@ -1973,7 +1980,8 @@
       }
     ],
     "ApplyScript": [],
-    "UndoScript": []
+    "UndoScript": [],
+    "MinBuild": 22000
   },
   {
     "Id": "FC_DisableSnapSuggestions",
@@ -2087,7 +2095,8 @@
       }
     ],
     "ApplyScript": [],
-    "UndoScript": []
+    "UndoScript": [],
+    "MinBuild": 22000
   },
   {
     "Id": "FC_DisableStartMenuPhoneCompanion",
@@ -2113,7 +2122,8 @@
       }
     ],
     "ApplyScript": [],
-    "UndoScript": []
+    "UndoScript": [],
+    "MinBuild": 22000
   },
   {
     "Id": "FC_KeepUpdatePauseAvailable",

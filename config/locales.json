@@ -173,7 +173,13 @@
     "OptPostCleanCache": "Clean Windows Update & temporary files after setup",
     "MsgProfileDropped": "Loaded profile: {0}",
     "Cat_SelfhostedTools": "Selfhosted Tools",
-    "Cat_Security": "Security"
+    "Cat_Security": "Security",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "tr-TR": {
     "_meta": {
@@ -349,7 +355,13 @@
     "OptPostCleanCache": "Kurulumdan sonra Windows Update ve geçici dosya önbelleğini temizle",
     "MsgProfileDropped": "Profil yüklendi: {0}",
     "Cat_SelfhostedTools": "Kendi Sunucun ve Ağ",
-    "Cat_Security": "Güvenlik"
+    "Cat_Security": "Güvenlik",
+    "BtnUpgradeApps": "Tümünü Güncelle",
+    "MsgConfirmUpgradeAll": "Bilgisayarda kurulu tüm uygulamalar Winget ile sessizce güncellensin mi?",
+    "MsgUpgradeFinished": "Kurulu uygulamalar güncellendi.",
+    "BtnRetestDns": "DNS Ölç",
+    "BtnExportReport": "Raporu Kaydet",
+    "MsgReportSaved": "Kurulum raporu kaydedildi."
   },
   "de-DE": {
     "_meta": {
@@ -525,7 +537,13 @@
     "OptPostCleanCache": "Windows Update- & temporären Cache nach Setup bereinigen",
     "MsgProfileDropped": "Profil geladen: {0}",
     "Cat_SelfhostedTools": "Selfhosted-Tools",
-    "Cat_Security": "Sicherheit"
+    "Cat_Security": "Sicherheit",
+    "BtnUpgradeApps": "Alle aktualisieren",
+    "MsgConfirmUpgradeAll": "Alle installierten Anwendungen im Hintergrund mit Winget aktualisieren?",
+    "MsgUpgradeFinished": "Installierte Anwendungen aktualisiert.",
+    "BtnRetestDns": "DNS testen",
+    "BtnExportReport": "Bericht speichern",
+    "MsgReportSaved": "Einrichtungsbericht gespeichert."
   },
   "fr-FR": {
     "_meta": {
@@ -701,7 +719,13 @@
     "OptPostCleanCache": "Nettoyer le cache Windows Update et les fichiers temporaires",
     "MsgProfileDropped": "Profil chargé : {0}",
     "Cat_SelfhostedTools": "Outils Auto-hébergés",
-    "Cat_Security": "Sécurité"
+    "Cat_Security": "Sécurité",
+    "BtnUpgradeApps": "Tout mettre à jour",
+    "MsgConfirmUpgradeAll": "Mettre à jour silencieusement toutes les applications installées via Winget ?",
+    "MsgUpgradeFinished": "Applications installées mises à jour.",
+    "BtnRetestDns": "Tester DNS",
+    "BtnExportReport": "Enregistrer le rapport",
+    "MsgReportSaved": "Rapport enregistré."
   },
   "es-ES": {
     "_meta": {
@@ -877,7 +901,13 @@
     "OptPostCleanCache": "Limpiar caché de Windows Update y archivos temporales al finalizar",
     "MsgProfileDropped": "Perfil cargado: {0}",
     "Cat_SelfhostedTools": "Herramientas Selfhosted",
-    "Cat_Security": "Seguridad"
+    "Cat_Security": "Seguridad",
+    "BtnUpgradeApps": "Actualizar todo",
+    "MsgConfirmUpgradeAll": "¿Actualizar silenciosamente todas las aplicaciones instaladas con Winget?",
+    "MsgUpgradeFinished": "Aplicaciones instaladas actualizadas.",
+    "BtnRetestDns": "Probar DNS",
+    "BtnExportReport": "Guardar informe",
+    "MsgReportSaved": "Informe guardado."
   },
   "it-IT": {
     "_meta": {
@@ -1053,7 +1083,13 @@
     "OptPostCleanCache": "Pulisci cache di Windows Update e file temporanei dopo l'installazione",
     "MsgProfileDropped": "Profilo caricato: {0}",
     "Cat_SelfhostedTools": "Strumenti Selfhosted",
-    "Cat_Security": "Sicurezza"
+    "Cat_Security": "Sicurezza",
+    "BtnUpgradeApps": "Aggiorna tutto",
+    "MsgConfirmUpgradeAll": "Aggiornare silenziosamente tutte le app installate tramite Winget?",
+    "MsgUpgradeFinished": "Applicazioni installate aggiornate.",
+    "BtnRetestDns": "Testa DNS",
+    "BtnExportReport": "Salva report",
+    "MsgReportSaved": "Report salvato."
   },
   "pt-BR": {
     "_meta": {
@@ -1229,7 +1265,13 @@
     "OptPostCleanCache": "Limpar cache do Windows Update e arquivos temporários após configurar",
     "MsgProfileDropped": "Perfil carregado: {0}",
     "Cat_SelfhostedTools": "Ferramentas Selfhosted",
-    "Cat_Security": "Segurança"
+    "Cat_Security": "Segurança",
+    "BtnUpgradeApps": "Atualizar tudo",
+    "MsgConfirmUpgradeAll": "Atualizar silenciosamente todos os aplicativos instalados via Winget?",
+    "MsgUpgradeFinished": "Aplicativos instalados atualizados.",
+    "BtnRetestDns": "Testar DNS",
+    "BtnExportReport": "Salvar relatório",
+    "MsgReportSaved": "Relatório salvo."
   },
   "pt-PT": {
     "_meta": {
@@ -1405,7 +1447,13 @@
     "OptPostCleanCache": "Limpar cache do Windows Update e ficheiros temporários após configurar",
     "MsgProfileDropped": "Perfil carregado: {0}",
     "Cat_SelfhostedTools": "Ferramentas Selfhosted",
-    "Cat_Security": "Segurança"
+    "Cat_Security": "Segurança",
+    "BtnUpgradeApps": "Atualizar tudo",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "ru-RU": {
     "_meta": {
@@ -1581,7 +1629,13 @@
     "OptPostCleanCache": "Очистить кэш Windows Update и временные файлы после настройки",
     "MsgProfileDropped": "Профиль загружен: {0}",
     "Cat_SelfhostedTools": "Selfhosted-инструменты",
-    "Cat_Security": "Безопасность"
+    "Cat_Security": "Безопасность",
+    "BtnUpgradeApps": "Обновить все",
+    "MsgConfirmUpgradeAll": "Тихо обновить все установленные приложения через Winget?",
+    "MsgUpgradeFinished": "Установленные приложения обновлены.",
+    "BtnRetestDns": "Тест DNS",
+    "BtnExportReport": "Сохранить отчёт",
+    "MsgReportSaved": "Отчёт о настройке сохранён."
   },
   "uk-UA": {
     "_meta": {
@@ -1757,7 +1811,13 @@
     "OptPostCleanCache": "Очистити кеш Windows Update та тимчасові файли після налаштування",
     "MsgProfileDropped": "Профіль завантажено: {0}",
     "Cat_SelfhostedTools": "Selfhosted-інструменти",
-    "Cat_Security": "Безпека"
+    "Cat_Security": "Безпека",
+    "BtnUpgradeApps": "Оновити все",
+    "MsgConfirmUpgradeAll": "Тихо оновити всі встановлені програми через Winget?",
+    "MsgUpgradeFinished": "Встановлені програми оновлено.",
+    "BtnRetestDns": "Тест DNS",
+    "BtnExportReport": "Зберегти звіт",
+    "MsgReportSaved": "Звіт збережено."
   },
   "pl-PL": {
     "_meta": {
@@ -1933,7 +1993,13 @@
     "OptPostCleanCache": "Wyczyść pamięć podręczną Windows Update i pliki tymczasowe po instalacji",
     "MsgProfileDropped": "Wczytano profil: {0}",
     "Cat_SelfhostedTools": "Narzędzia Selfhosted",
-    "Cat_Security": "Bezpieczeństwo"
+    "Cat_Security": "Bezpieczeństwo",
+    "BtnUpgradeApps": "Aktualizuj wszystko",
+    "MsgConfirmUpgradeAll": "Zaktualizować cicho wszystkie zainstalowane aplikacje przez Winget?",
+    "MsgUpgradeFinished": "Zaktualizowano zainstalowane aplikacje.",
+    "BtnRetestDns": "Testuj DNS",
+    "BtnExportReport": "Zapisz raport",
+    "MsgReportSaved": "Zapisano raport konfiguracji."
   },
   "nl-NL": {
     "_meta": {
@@ -2109,7 +2175,13 @@
     "OptPostCleanCache": "Windows Update- en tijdelijke cache opschonen na installatie",
     "MsgProfileDropped": "Profiel geladen: {0}",
     "Cat_SelfhostedTools": "Selfhosted-hulpprogramma’s",
-    "Cat_Security": "Beveiliging"
+    "Cat_Security": "Beveiliging",
+    "BtnUpgradeApps": "Alles bijwerken",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "ja-JP": {
     "_meta": {
@@ -2285,7 +2357,13 @@
     "OptPostCleanCache": "セットアップ後に Windows Update と一時キャッシュを削除する",
     "MsgProfileDropped": "プロファイルを読み込みました: {0}",
     "Cat_SelfhostedTools": "セルフホストツール",
-    "Cat_Security": "セキュリティ"
+    "Cat_Security": "セキュリティ",
+    "BtnUpgradeApps": "すべて更新",
+    "MsgConfirmUpgradeAll": "Wingetを使用してインストール済みアプリをすべてサイレント更新しますか？",
+    "MsgUpgradeFinished": "インストール済みアプリを更新しました。",
+    "BtnRetestDns": "DNS再計測",
+    "BtnExportReport": "レポートを保存",
+    "MsgReportSaved": "セットアップレポートを保存しました。"
   },
   "ko-KR": {
     "_meta": {
@@ -2461,7 +2539,13 @@
     "OptPostCleanCache": "설치 후 Windows Update 및 임시 파일 캐시 정리",
     "MsgProfileDropped": "프로필 로드됨: {0}",
     "Cat_SelfhostedTools": "셀프호스트 도구",
-    "Cat_Security": "보안"
+    "Cat_Security": "보안",
+    "BtnUpgradeApps": "모두 업데이트",
+    "MsgConfirmUpgradeAll": "Winget으로 설치된 모든 앱을 자동 업데이트할까요?",
+    "MsgUpgradeFinished": "설치된 앱이 업데이트되었습니다.",
+    "BtnRetestDns": "DNS 재측정",
+    "BtnExportReport": "보고서 저장",
+    "MsgReportSaved": "설치 보고서가 저장되었습니다."
   },
   "zh-CN": {
     "_meta": {
@@ -2637,7 +2721,13 @@
     "OptPostCleanCache": "安装后清理 Windows 更新和临时文件缓存",
     "MsgProfileDropped": "已加载配置文件：{0}",
     "Cat_SelfhostedTools": "自托管工具",
-    "Cat_Security": "安全防护"
+    "Cat_Security": "安全防护",
+    "BtnUpgradeApps": "全部更新",
+    "MsgConfirmUpgradeAll": "使用 Winget 静默更新所有已安装的应用吗？",
+    "MsgUpgradeFinished": "已更新已安装的应用。",
+    "BtnRetestDns": "重测 DNS",
+    "BtnExportReport": "保存报告",
+    "MsgReportSaved": "已保存配置报告。"
   },
   "zh-TW": {
     "_meta": {
@@ -2813,7 +2903,13 @@
     "OptPostCleanCache": "設定完成後清理 Windows Update 與暫存檔快取",
     "MsgProfileDropped": "已載入設定檔：{0}",
     "Cat_SelfhostedTools": "自架工具",
-    "Cat_Security": "安全性"
+    "Cat_Security": "安全性",
+    "BtnUpgradeApps": "全部更新",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "ar-SA": {
     "_meta": {
@@ -2989,7 +3085,13 @@
     "OptPostCleanCache": "تنظيف ذاكرة Windows Update والملفات المؤقتة بعد الإعداد",
     "MsgProfileDropped": "تم تحميل الملف الشخصي: {0}",
     "Cat_SelfhostedTools": "أدوات الاستضافة الذاتية",
-    "Cat_Security": "الأمان"
+    "Cat_Security": "الأمان",
+    "BtnUpgradeApps": "تحديث الكل",
+    "MsgConfirmUpgradeAll": "هل تريد تحديث جميع التطبيقات المثبتة بصمت عبر Winget؟",
+    "MsgUpgradeFinished": "تم تحديث التطبيقات المثبتة.",
+    "BtnRetestDns": "إعادة فحص DNS",
+    "BtnExportReport": "حفظ التقرير",
+    "MsgReportSaved": "تم حفظ تقرير الإعداد."
   },
   "hi-IN": {
     "_meta": {
@@ -3165,7 +3267,13 @@
     "OptPostCleanCache": "सेटअप के बाद Windows Update और अस्थायी कैश साफ़ करें",
     "MsgProfileDropped": "प्रोफ़ाइल लोड हुई: {0}",
     "Cat_SelfhostedTools": "सेल्फहोस्टेड टूल्स",
-    "Cat_Security": "सुरक्षा"
+    "Cat_Security": "सुरक्षा",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "id-ID": {
     "_meta": {
@@ -3341,7 +3449,13 @@
     "OptPostCleanCache": "Bersihkan cache Windows Update & file sementara setelah pemasangan",
     "MsgProfileDropped": "Profil dimuat: {0}",
     "Cat_SelfhostedTools": "Alat Selfhosted",
-    "Cat_Security": "Keamanan"
+    "Cat_Security": "Keamanan",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "vi-VN": {
     "_meta": {
@@ -3517,7 +3631,13 @@
     "OptPostCleanCache": "Dọn bộ nhớ đệm Windows Update & tệp tạm sau khi thiết lập",
     "MsgProfileDropped": "Đã tải hồ sơ: {0}",
     "Cat_SelfhostedTools": "Công cụ Tự lưu trữ",
-    "Cat_Security": "Bảo mật"
+    "Cat_Security": "Bảo mật",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "th-TH": {
     "_meta": {
@@ -3693,7 +3813,13 @@
     "OptPostCleanCache": "ล้างแคช Windows Update และไฟล์ชั่วคราวหลังติดตั้ง",
     "MsgProfileDropped": "โหลดโปรไฟล์แล้ว: {0}",
     "Cat_SelfhostedTools": "เครื่องมือโฮสต์เอง",
-    "Cat_Security": "ความปลอดภัย"
+    "Cat_Security": "ความปลอดภัย",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "sv-SE": {
     "_meta": {
@@ -3869,7 +3995,13 @@
     "OptPostCleanCache": "Rensa Windows Update- och temporär cache efter installation",
     "MsgProfileDropped": "Profil inläst: {0}",
     "Cat_SelfhostedTools": "Självhostade verktyg",
-    "Cat_Security": "Säkerhet"
+    "Cat_Security": "Säkerhet",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "nb-NO": {
     "_meta": {
@@ -4045,7 +4177,13 @@
     "OptPostCleanCache": "Tøm Windows Update- og midlertidig hurtigbuffer etter oppsett",
     "MsgProfileDropped": "Profil lastet: {0}",
     "Cat_SelfhostedTools": "Selvhostede verktøy",
-    "Cat_Security": "Sikkerhet"
+    "Cat_Security": "Sikkerhet",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "da-DK": {
     "_meta": {
@@ -4221,7 +4359,13 @@
     "OptPostCleanCache": "Ryd Windows Update- og midlertidig cache efter opsætning",
     "MsgProfileDropped": "Profil indlæst: {0}",
     "Cat_SelfhostedTools": "Selvhostede værktøjer",
-    "Cat_Security": "Sikkerhed"
+    "Cat_Security": "Sikkerhed",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "fi-FI": {
     "_meta": {
@@ -4397,7 +4541,13 @@
     "OptPostCleanCache": "Tyhjennä Windows Update- ja väliaikaistiedostojen välimuisti",
     "MsgProfileDropped": "Profiili ladattu: {0}",
     "Cat_SelfhostedTools": "Itseisännöidyt työkalut",
-    "Cat_Security": "Tietoturva"
+    "Cat_Security": "Tietoturva",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "cs-CZ": {
     "_meta": {
@@ -4573,7 +4723,13 @@
     "OptPostCleanCache": "Vyčistit mezipaměť Windows Update a dočasné soubory po nastavení",
     "MsgProfileDropped": "Profil načten: {0}",
     "Cat_SelfhostedTools": "Selfhosted nástroje",
-    "Cat_Security": "Zabezpečení"
+    "Cat_Security": "Zabezpečení",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "sk-SK": {
     "_meta": {
@@ -4749,7 +4905,13 @@
     "OptPostCleanCache": "Vyčistiť vyrovnávaciu pamäť Windows Update a dočasné súbory",
     "MsgProfileDropped": "Profil načítaný: {0}",
     "Cat_SelfhostedTools": "Selfhosted nástroje",
-    "Cat_Security": "Zabezpečenie"
+    "Cat_Security": "Zabezpečenie",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "hu-HU": {
     "_meta": {
@@ -4925,7 +5087,13 @@
     "OptPostCleanCache": "Windows Update és ideiglenes gyorsítótár tisztítása beállítás után",
     "MsgProfileDropped": "Profil betöltve: {0}",
     "Cat_SelfhostedTools": "Önhoszting eszközök",
-    "Cat_Security": "Biztonság"
+    "Cat_Security": "Biztonság",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "ro-RO": {
     "_meta": {
@@ -5101,7 +5269,13 @@
     "OptPostCleanCache": "Curăță memoria cache Windows Update și fișierele temporare după configurare",
     "MsgProfileDropped": "Profil încărcat: {0}",
     "Cat_SelfhostedTools": "Instrumente Selfhosted",
-    "Cat_Security": "Securitate"
+    "Cat_Security": "Securitate",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "bg-BG": {
     "_meta": {
@@ -5277,7 +5451,13 @@
     "OptPostCleanCache": "Почисти кеша на Windows Update и временните файлове след настройката",
     "MsgProfileDropped": "Зареден профил: {0}",
     "Cat_SelfhostedTools": "Selfhosted инструменти",
-    "Cat_Security": "Сигурност"
+    "Cat_Security": "Сигурност",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "el-GR": {
     "_meta": {
@@ -5453,7 +5633,13 @@
     "OptPostCleanCache": "Καθαρισμός προσωρινής μνήμης Windows Update μετά τη ρύθμιση",
     "MsgProfileDropped": "Φορτώθηκε το προφίλ: {0}",
     "Cat_SelfhostedTools": "Εργαλεία Selfhosted",
-    "Cat_Security": "Ασφάλεια"
+    "Cat_Security": "Ασφάλεια",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "he-IL": {
     "_meta": {
@@ -5629,7 +5815,13 @@
     "OptPostCleanCache": "נקה מטמון Windows Update וקבצים זמניים לאחר ההתקנה",
     "MsgProfileDropped": "הפרופיל נטען: {0}",
     "Cat_SelfhostedTools": "כלי אירוח עצמי",
-    "Cat_Security": "אבטחה"
+    "Cat_Security": "אבטחה",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "fa-IR": {
     "_meta": {
@@ -5805,7 +5997,13 @@
     "OptPostCleanCache": "پاک‌سازی حافظه نهان Windows Update و فایل‌های موقت پس از نصب",
     "MsgProfileDropped": "نمایه بارگذاری شد: {0}",
     "Cat_SelfhostedTools": "ابزارهای میزبانی شخصی",
-    "Cat_Security": "امنیت"
+    "Cat_Security": "امنیت",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "ms-MY": {
     "_meta": {
@@ -5981,7 +6179,13 @@
     "OptPostCleanCache": "Bersihkan cache Windows Update & fail sementara selepas persediaan",
     "MsgProfileDropped": "Profil dimuatkan: {0}",
     "Cat_SelfhostedTools": "Alat Hos Sendiri",
-    "Cat_Security": "Keselamatan"
+    "Cat_Security": "Keselamatan",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "tl-PH": {
     "_meta": {
@@ -6157,7 +6361,13 @@
     "OptPostCleanCache": "Linisin ang cache ng Windows Update at pansamantalang file pagkatapos",
     "MsgProfileDropped": "Na-load ang profile: {0}",
     "Cat_SelfhostedTools": "Mga Tool na Selfhosted",
-    "Cat_Security": "Seguridad"
+    "Cat_Security": "Seguridad",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "bn-BD": {
     "_meta": {
@@ -6333,7 +6543,13 @@
     "OptPostCleanCache": "সেটআপের পর Windows Update ও অস্থায়ী ক্যাশ পরিষ্কার করুন",
     "MsgProfileDropped": "প্রোফাইল লোড হয়েছে: {0}",
     "Cat_SelfhostedTools": "সেলফ-হোস্টেড টুলস",
-    "Cat_Security": "নিরাপত্তা"
+    "Cat_Security": "নিরাপত্তা",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "ur-PK": {
     "_meta": {
@@ -6509,7 +6725,13 @@
     "OptPostCleanCache": "سیٹ اپ کے بعد Windows Update اور عارضی کیش صاف کریں",
     "MsgProfileDropped": "پروفائل لوڈ ہو گیا: {0}",
     "Cat_SelfhostedTools": "سیلف ہوسٹڈ ٹولز",
-    "Cat_Security": "سیکیورٹی"
+    "Cat_Security": "سیکیورٹی",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "az-Latn-AZ": {
     "_meta": {
@@ -6685,7 +6907,13 @@
     "OptPostCleanCache": "Quraşdırmadan sonra Windows Update və müvəqqəti keşini təmizlə",
     "MsgProfileDropped": "Profil yükləndi: {0}",
     "Cat_SelfhostedTools": "Özünə Xidmət Alətləri",
-    "Cat_Security": "Təhlükəsizlik"
+    "Cat_Security": "Təhlükəsizlik",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "kk-KZ": {
     "_meta": {
@@ -6861,7 +7089,13 @@
     "OptPostCleanCache": "Баптаудан кейін Windows Update және уақытша кэшті тазарту",
     "MsgProfileDropped": "Профиль жүктелді: {0}",
     "Cat_SelfhostedTools": "Өзіндік хостинг құралдары",
-    "Cat_Security": "Қауіпсіздік"
+    "Cat_Security": "Қауіпсіздік",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "uz-Latn-UZ": {
     "_meta": {
@@ -7037,7 +7271,13 @@
     "OptPostCleanCache": "O'rnatishdan so'ng Windows Update va vaqtinchalik keshni tozalash",
     "MsgProfileDropped": "Profil yuklandi: {0}",
     "Cat_SelfhostedTools": "Selfhosted Vositalar",
-    "Cat_Security": "Xavfsizlik"
+    "Cat_Security": "Xavfsizlik",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "sr-Latn-RS": {
     "_meta": {
@@ -7213,7 +7453,13 @@
     "OptPostCleanCache": "Očisti keš Windows Update-a i privremene datoteke nakon podešavanja",
     "MsgProfileDropped": "Učitan profil: {0}",
     "Cat_SelfhostedTools": "Selfhosted alati",
-    "Cat_Security": "Bezbednost"
+    "Cat_Security": "Bezbednost",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "hr-HR": {
     "_meta": {
@@ -7389,7 +7635,13 @@
     "OptPostCleanCache": "Očisti predmemoriju Windows Updatea i privremene datoteke nakon postavljanja",
     "MsgProfileDropped": "Učitan profil: {0}",
     "Cat_SelfhostedTools": "Selfhosted alati",
-    "Cat_Security": "Sigurnost"
+    "Cat_Security": "Sigurnost",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "sl-SI": {
     "_meta": {
@@ -7565,7 +7817,13 @@
     "OptPostCleanCache": "Počisti predpomnilnik Windows Update in začasne datoteke po namestitvi",
     "MsgProfileDropped": "Naložen profil: {0}",
     "Cat_SelfhostedTools": "Selfhosted orodja",
-    "Cat_Security": "Varnost"
+    "Cat_Security": "Varnost",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "lt-LT": {
     "_meta": {
@@ -7741,7 +7999,13 @@
     "OptPostCleanCache": "Po sąrankos išvalyti „Windows Update“ ir laikinuosius failus",
     "MsgProfileDropped": "Įkeltas profilis: {0}",
     "Cat_SelfhostedTools": "Selfhosted įrankiai",
-    "Cat_Security": "Saugumas"
+    "Cat_Security": "Saugumas",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "lv-LV": {
     "_meta": {
@@ -7917,7 +8181,13 @@
     "OptPostCleanCache": "Pēc iestatīšanas notīrīt Windows Update un pagaidu kešatmiņu",
     "MsgProfileDropped": "Ielādēts profils: {0}",
     "Cat_SelfhostedTools": "Pašmitinātie rīki",
-    "Cat_Security": "Drošība"
+    "Cat_Security": "Drošība",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "et-EE": {
     "_meta": {
@@ -8093,7 +8363,13 @@
     "OptPostCleanCache": "Puhasta pärast seadistust Windows Update'i ja ajutine vahemälu",
     "MsgProfileDropped": "Profiil laaditud: {0}",
     "Cat_SelfhostedTools": "Isemajutatud tööriistad",
-    "Cat_Security": "Turvalisus"
+    "Cat_Security": "Turvalisus",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "ca-ES": {
     "_meta": {
@@ -8269,7 +8545,13 @@
     "OptPostCleanCache": "Neteja la memòria cau de Windows Update i fitxers temporals en acabar",
     "MsgProfileDropped": "Perfil carregat: {0}",
     "Cat_SelfhostedTools": "Eines Selfhosted",
-    "Cat_Security": "Seguretat"
+    "Cat_Security": "Seguretat",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "eu-ES": {
     "_meta": {
@@ -8445,7 +8727,13 @@
     "OptPostCleanCache": "Garbitu Windows Update-ren eta aldi baterako fitxategien cachea",
     "MsgProfileDropped": "Profila kargatu da: {0}",
     "Cat_SelfhostedTools": "Selfhosted tresnak",
-    "Cat_Security": "Segurtasuna"
+    "Cat_Security": "Segurtasuna",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "gl-ES": {
     "_meta": {
@@ -8621,7 +8909,13 @@
     "OptPostCleanCache": "Limpar a caché de Windows Update e ficheiros temporais ao rematar",
     "MsgProfileDropped": "Perfil cargado: {0}",
     "Cat_SelfhostedTools": "Ferramentas Selfhosted",
-    "Cat_Security": "Seguridade"
+    "Cat_Security": "Seguridade",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   },
   "af-ZA": {
     "_meta": {
@@ -8797,6 +9091,12 @@
     "OptPostCleanCache": "Maak Windows Update- en tydelike kas ná opstelling skoon",
     "MsgProfileDropped": "Profiel gelaai: {0}",
     "Cat_SelfhostedTools": "Selfhosted-nutsgoed",
-    "Cat_Security": "Sekuriteit"
+    "Cat_Security": "Sekuriteit",
+    "BtnUpgradeApps": "Upgrade All",
+    "MsgConfirmUpgradeAll": "Run Winget to upgrade all installed applications silently?",
+    "MsgUpgradeFinished": "Installed applications upgraded.",
+    "BtnRetestDns": "Re-test DNS",
+    "BtnExportReport": "Save Report",
+    "MsgReportSaved": "Setup report saved."
   }
 }

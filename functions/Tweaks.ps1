@@ -142,12 +142,32 @@ function Test-WinForgeTweakState {
     return "Default"
 }
 
+function Get-WinForgeOsBuildNumber {
+    <# Returns current Windows build number (overridable in tests via $sync.OverrideOsBuild). #>
+    if ($sync -and $sync.ContainsKey("OverrideOsBuild") -and $null -ne $sync.OverrideOsBuild) {
+        return [int]$sync.OverrideOsBuild
+    }
+    try {
+        return [int][System.Environment]::OSVersion.Version.Build
+    } catch {
+        return 19045
+    }
+}
+
 function Invoke-WinForgeTweak {
     param(
         [Parameter(Mandatory = $true)]$Tweak,
         [ValidateSet("Apply", "Revert")]
         [string]$Action = "Apply"
     )
+
+    if ($Tweak.MinBuild) {
+        $osBuild = Get-WinForgeOsBuildNumber
+        if ($osBuild -lt [int]$Tweak.MinBuild) {
+            Write-WinForgeLog -Level "INFO" -Component "Tweaks" -Message "Skipped '$($Tweak.Title)' (requires Windows build $($Tweak.MinBuild)+, current: $osBuild)."
+            return $true
+        }
+    }
 
     $isAdmin = Test-WinForgeAdmin
     $needsAdmin = $false

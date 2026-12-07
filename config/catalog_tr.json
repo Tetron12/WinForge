@@ -1,0 +1,1320 @@
+{
+  "Tweaks": {
+    "FC_DisableFileExplorerAds": {
+      "Title": "Dosya Gezgini Reklamlarını Kapat",
+      "Description": "Dosya Gezgini durum çubuğundaki OneDrive senkronizasyon önerilerini ve reklamları gizler."
+    },
+    "FC_DisableFinishSetupAds": {
+      "Title": "Kurulum Tamamlama Önerilerini Kapat",
+      "Description": "Oturum açma sonrasında çıkan Windows kurulum tamamlama ve Microsoft hesap reklamlarını durdurur."
+    },
+    "FC_DisableLockScreenAds": {
+      "Title": "Kilit Ekranı Reklamlarını Kapat",
+      "Description": "Windows Spotlight kilit ekranı reklamlarını ve öneri katmanlarını kaldırır."
+    },
+    "FC_DisablePersonalizedAds": {
+      "Title": "Kişiselleştirilmiş Reklam Kimliğini Kapat",
+      "Description": "Uygulamalar arası reklam izleme kimliğini devre dışı bırakır."
+    },
+    "FC_DisableSettingsAppAds": {
+      "Title": "Ayarlar Uygulaması Önerilerini Kapat",
+      "Description": "Windows Ayarlar uygulamasındaki Microsoft hesap, Office ve öneri kartlarını kaldırır."
+    },
+    "FC_DisableStartMenuAds": {
+      "Title": "Başlat Menüsü Reklamlarını Kapat",
+      "Description": "Windows 11 Başlat menüsündeki önerilen uygulama ve reklam içeriklerini temizler."
+    },
+    "FC_DisableTailoredExperiences": {
+      "Title": "Kişiselleştirilmiş Deneyimleri Kapat",
+      "Description": "Microsoft’un tanılama verilerini kullanarak reklam ve ipucu önermesini engeller."
+    },
+    "FC_DisableTipsandSuggestions": {
+      "Title": "İpuçları ve Öneri Bildirimlerini Kapat",
+      "Description": "Windows bildirimlerinde ve kilit ekranında çıkan ipucu önerilerini kapatır."
+    },
+    "FC_DisableWelcomeExperienceAds": {
+      "Title": "Hoş Geldiniz Reklamlarını Kapat",
+      "Description": "Güncelleme sonrasında çıkan yenilikler ve hoş geldiniz reklam ekranlarını gizler."
+    },
+    "FC_DisableAServiceAutostart": {
+      "Title": "Yapay Zeka Servisi Otomatik Başlatmayı Kapat",
+      "Description": "Windows AI Fabric servisini açılış yerine yalnızca gerektiğinde çalışacak şekilde ayarlar."
+    },
+    "FC_DisableChromeAFeatures": {
+      "Title": "Google Chrome AI Özelliklerini Kapat",
+      "Description": "Chrome ilkeleri üzerinden yerleşik yapay zeka ve Gemini özelliklerini devre dışı bırakır."
+    },
+    "FC_DisableClickToDo": {
+      "Title": "Click To Do Katmanını Kapat",
+      "Description": "Windows 11’de Win+Tıkla ile açılan AI Click To Do katmanını devre dışı bırakır."
+    },
+    "FC_DisableCopilotonTaskbar": {
+      "Title": "Görev Çubuğu Copilot Simgesini Kapat",
+      "Description": "Görev çubuğundan Copilot düğmesini kaldırır ve Copilot ilkelerini kapatır."
+    },
+    "FC_DisableEdgeAFeatures": {
+      "Title": "Microsoft Edge AI Özelliklerini Kapat",
+      "Description": "Edge içindeki Copilot ve yapay zeka yardımcı özelliklerini politika üzerinden kapatır."
+    },
+    "FC_DisableNotepadAFeatures": {
+      "Title": "Not Defteri AI Özelliklerini Kapat",
+      "Description": "Windows Not Defteri içindeki yapay zeka yeniden yazma ve özetleme özelliklerini kapatır."
+    },
+    "FC_DisablePaintAFeatures": {
+      "Title": "Paint AI Özelliklerini Kapat",
+      "Description": "Windows Paint içindeki Cocreator ve üretken yapay zeka özelliklerini devre dışı bırakır."
+    },
+    "FC_DisableRecall": {
+      "Title": "Windows Recall (Ekran Kaydı) Özelliğini Kapat",
+      "Description": "Copilot+ bilgisayarlarda sürekli ekran görüntüsü alan Recall özelliğini ve analizini tamamen kapatır."
+    },
+    "FC_DisableSearchBoxSuggestions": {
+      "Title": "Arama Kutusu Web Önerilerini Kapat",
+      "Description": "Başlat / Arama kutusunda web ve Bing arama önerilerini kapatır."
+    },
+    "FC_DisableEdgeBrowserSignin": {
+      "Title": "Edge Otomatik Hesap Girişini Kapat",
+      "Description": "Microsoft Edge tarayıcısının Microsoft hesabıyla otomatik oturum açmasını engeller."
+    },
+    "FC_DisableEdgeDefaultTopSites": {
+      "Title": "Edge Varsayılan Sık Ziyaret Edilenleri Kapat",
+      "Description": "Yeni sekmedeki sponsorlu/varsayılan sık kullanılan site bağlantılarını kapatır."
+    },
+    "FC_DisableEdgeDefaultBrowserPrompt": {
+      "Title": "Edge Varsayılan Tarayıcı Uyarılarını Kapat",
+      "Description": "Edge’in varsayılan tarayıcı olma hatırlatma bildirimlerini engeller."
+    },
+    "FC_DisableEdgeCollections": {
+      "Title": "Edge Koleksiyonları Özelliğini Kapat",
+      "Description": "Edge içindeki Koleksiyonlar modülünü gizler ve devre dışı bırakır."
+    },
+    "FC_DisableEdgeShoppingAssistant": {
+      "Title": "Edge Alışveriş Asistanını Kapat",
+      "Description": "Edge’deki fiyat karşılaştırma ve kupon alışveriş asistanını devre dışı bırakır."
+    },
+    "FC_DisableEdgeFirstRunExperience": {
+      "Title": "Edge İlk Açılış Sihirbazını Kapat",
+      "Description": "İlk çalıştırmada çıkan kurulum ve veri aktarma sihirbazını atlar."
+    },
+    "FC_DisableEdgeGamerMode": {
+      "Title": "Edge Oyuncu Modunu Kapat",
+      "Description": "Edge’deki ek oyuncu kenar paneli ve içeriklerini kapatır."
+    },
+    "FC_DisableEdgeHubsSidebar": {
+      "Title": "Edge Kenar Çubuğunu (Sidebar) Kapat",
+      "Description": "Sağ kenardaki Edge AI/araç kenar çubuğunu kalıcı olarak gizler."
+    },
+    "FC_DisableEdgemportonLaunch": {
+      "Title": "Edge Başlangıçta Veri Aktarımını Kapat",
+      "Description": "Edge’in ilk açılışta diğer tarayıcılardan sessizce veri içe aktarmasını engeller."
+    },
+    "FC_DisableEdgeStartupBoost": {
+      "Title": "Edge Arka Plan Hızlı Başlatmayı Kapat",
+      "Description": "Edge kapatıldıktan sonra arka planda bellek tüketerek açık kalmasını önler."
+    },
+    "FC_DisableEdgeNewTabQuickLinks": {
+      "Title": "Edge Yeni Sekme Hızlı Bağlantıları Gizle",
+      "Description": "Edge yeni sekme sayfasındaki sponsorlu hızlı bağlantıları kaldırır."
+    },
+    "FC_DisableEdgeUserFeedback": {
+      "Title": "Edge Geri Bildirim İstemi Kapat",
+      "Description": "Edge içindeki geri bildirim butonunu ve anketlerini devre dışı bırakır."
+    },
+    "FC_HideDriveLetters": {
+      "Title": "Sürücü Harflerini Gizle",
+      "Description": "Dosya Gezgininde C:, D: sürücü harflerini gizler."
+    },
+    "FC_HideDuplicateRemovableDrives": {
+      "Title": "Yinelenen Çıkarılabilir Sürücüleri Gizle",
+      "Description": "Sol gezinti panelinde iki kez görünen USB bellek girişlerini sadeleştirir."
+    },
+    "FC_HideGalleryfromNavigationPane": {
+      "Title": "Gezinti Panelinden Galeri’yi Gizle (Win 11)",
+      "Description": "Dosya Gezgini sol gezinti menüsündeki Galeri girişini kaldırır."
+    },
+    "FC_HideHomefromNavigationPane": {
+      "Title": "Gezinti Panelinden Giriş’i (Home) Gizle",
+      "Description": "Dosya Gezgini sol menüsündeki son dosyalar/Giriş bölümünü kaldırır."
+    },
+    "FC_HideOneDrivefromNavigationPane": {
+      "Title": "Gezinti Panelinden OneDrive’ı Gizle",
+      "Description": "Dosya Gezgini sol bölmesindeki OneDrive kısayolunu gizler."
+    },
+    "FC_OpenFileExplorerinThisPC": {
+      "Title": "Dosya Gezginini \"Bu Bilgisayar\" ile Aç",
+      "Description": "Dosya Gezginini Hızlı Erişim yerine doğrudan sürücülerin olduğu Bu Bilgisayar görünümünde açar."
+    },
+    "FC_RemoveGiveAccessTofromContextMenu": {
+      "Title": "Sağ Tıktan \"Erişim Ver\" Menüsünü Kaldır",
+      "Description": "Dosya sağ tık menüsündeki gereksiz paylaşım alt menüsünü temizler."
+    },
+    "FC_RemovencludeinLibraryfromContextMenu": {
+      "Title": "Sağ Tıktan \"Kitaplığa Ekle\" Menüsünü Kaldır",
+      "Description": "Klasör sağ tık menüsündeki \"Kitaplığa ekle\" öğesini gizler."
+    },
+    "FC_ShowFileExtensions": {
+      "Title": "Dosya Uzantılarını Her Zaman Göster",
+      "Description": "Bilinen dosya türlerinin .exe, .txt, .json gibi uzantılarını görünür kılar."
+    },
+    "FC_ShowHiddenFilesandFolders": {
+      "Title": "Gizli Dosya ve Klasörleri Göster",
+      "Description": "Gizli sistem ve uygulama klasörlerini (AppData vb.) Dosya Gezgininde görünür yapar."
+    },
+    "FC_DisableGameBar": {
+      "Title": "Xbox Game Bar Katmanını Kapat",
+      "Description": "Oyun çubuğu kısayollarını ve arka plan katmanını devre dışı bırakır."
+    },
+    "FC_DisableGameDVR": {
+      "Title": "Game DVR Arka Plan Kaydını Kapat",
+      "Description": "Oyun içi FPS düşürebilen Windows arka plan ekran kaydı servisini kapatır."
+    },
+    "FC_DisablePowerThrottling": {
+      "Title": "Güç Kısıtlamasını (Power Throttling) Kapat",
+      "Description": "Arka plan/ön plan işlemlerinde CPU frekans kısıtlamasını devre dışı bırakır."
+    },
+    "FC_OptimizeVisualEffectsforPerformance": {
+      "Title": "Görsel Efektleri Performansa Optimize Et",
+      "Description": "Gereksiz pencere animasyonlarını azaltıp yalnızca net yazı ve temel efektleri tutar."
+    },
+    "FC_DisableActivityHistory": {
+      "Title": "Etkinlik Geçmişini (Timeline) Kapat",
+      "Description": "Uygulama ve dosya kullanım geçmişinin kaydedilmesini ve senkronizasyonunu kapatır."
+    },
+    "FC_DisableAppLaunchTracking": {
+      "Title": "Uygulama Başlatma Takibini Kapat",
+      "Description": "Windows’un hangi uygulamaları ne sıklıkla açtığınızı takip etmesini engeller."
+    },
+    "FC_ReduceDiagnosticData": {
+      "Title": "Tanılama Verilerini En Aza İndir",
+      "Description": "Zorunlu güvenlik verileri dışındaki tanılama telemetrisini kapatır."
+    },
+    "FC_DisableFindMyDevice": {
+      "Title": "Cihazımı Bul Konum Takibini Kapat",
+      "Description": "Arka plan cihaz konum raporlama servisini devre dışı bırakır."
+    },
+    "FC_DisableLocationTracking": {
+      "Title": "Sistem Genelinde Konum Takibini Kapat",
+      "Description": "Windows ve uygulamaların konum bilgisine erişimini genel olarak devre dışı bırakır."
+    },
+    "FC_DisableLockScreenSlideshow": {
+      "Title": "Kilit Ekranı Slayt Gösterisini Kapat",
+      "Description": "Kilit ekranında arka plan slayt animasyonunu kapatır."
+    },
+    "FC_DisableNarratorOnlineServices": {
+      "Title": "Ekran Okuyucusu Çevrimiçi Servislerini Kapat",
+      "Description": "Ekran okuyucusunun Microsoft sunucularına veri göndermesini engeller."
+    },
+    "FC_DisableNotificationBanners": {
+      "Title": "Bildirim Başlıklarını (Toast) Kapat",
+      "Description": "Masaüstü açılır bildirim banner’larını sessize alır."
+    },
+    "FC_DisableOnlineSpeechRecognition": {
+      "Title": "Çevrimiçi Ses Tanımayı Kapat",
+      "Description": "Ses verilerinin buluta gönderilmesini ve çevrimiçi dikteyi devre dışı bırakır."
+    },
+    "FC_DisableSilentAppnstallation": {
+      "Title": "Sessiz Uygulama Kurulumlarını Kapat",
+      "Description": "Windows’un kullanıcı onayı olmadan sponsorlu Store uygulamaları yüklemesini engeller."
+    },
+    "FC_DisableWindowsSpotlightLockScreen": {
+      "Title": "Kilit Ekranında Windows Spotlight’ı Kapat",
+      "Description": "Kilit ekranında Microsoft Spotlight dinamik arka plan/önerilerini kapatır."
+    },
+    "FC_ShowBSODDetails": {
+      "Title": "Mavi Ekran (BSOD) Ayrıntılarını Göster",
+      "Description": "Hata ekranlarında ayrıntılı durdurma kodu ve parametre bilgilerini gösterir."
+    },
+    "FC_EnableLongPaths": {
+      "Title": "Uzun Dosya Yollarını Aç (>260 Karakter)",
+      "Description": "Geliştiriciler için 260 karakter NTFS dosya yolu sınırını kaldırır."
+    },
+    "FC_DisableHibernation": {
+      "Title": "Hazırda Bekletmeyi (Hibernation) Kapat",
+      "Description": "Güç yapılandırmasından hazırda bekletme modunu devre dışı bırakır."
+    },
+    "FC_ReduceMenuShowDelay": {
+      "Title": "Menü Açılma Gecikmesini Sıfırla",
+      "Description": "Sağ tık ve alt menülerin açılış animasyon gecikmesini minimuma indirir."
+    },
+    "FC_DisableNetworkThrottling": {
+      "Title": "Ağ ve Multimedya Kısıtlamasını Kapat",
+      "Description": "Oyun/ağ akışlarında paket hızı sınırını kaldıran NetworkThrottlingIndex iyileştirmesi uygular."
+    },
+    "FC_SpeedUpShutdown": {
+      "Title": "Kapanış Süresini Hızlandır",
+      "Description": "Kapanışta yanıt vermeyen servislerin bekleme süresini (WaitToKillServiceTimeout) düşürür."
+    },
+    "FC_OptimizeMultimediaCPUPriority": {
+      "Title": "Multimedya ve Oyun CPU Önceliğini Optimize Et",
+      "Description": "MMCSS zamanlayıcısında gerçek zamanlı oyun ve ses işlemlerine öncelik verir."
+    },
+    "FC_ShowVerboseStatusMessages": {
+      "Title": "Ayrıntılı Açılış/Kapanış Durum Mesajları",
+      "Description": "Oturum açma, güncelleme ve kapanışta Windows servis aşamalarını metin olarak gösterir."
+    },
+    "FC_DisableAutomaticDeviceEncryption": {
+      "Title": "Otomatik BitLocker Şifrelemeyi Kapat",
+      "Description": "Kurulum sonrası sürücülerin habersiz otomatik şifrelenmesini önler."
+    },
+    "FC_DisableEnhancePointerPrecision": {
+      "Title": "Fare İvmesini (İşaretçi Hassasiyetini Artır) Kapat",
+      "Description": "Oyunlar için 1:1 ham fare hassasiyeti sağlayarak Windows fare ivmesini kapatır."
+    },
+    "FC_DisableStickyKeysShortcut": {
+      "Title": "Yapışkan Tuşlar Kısayol Uyarısını Kapat",
+      "Description": "Shift tuşuna 5 kez basınca çıkan Yapışkan Tuşlar penceresini kapatır."
+    },
+    "FC_DisableStorageSense": {
+      "Title": "Akıllı Depolama (Storage Sense) Otomatik Silmeyi Kapat",
+      "Description": "Windows’un İndirilenler veya geçici dosyaları otomatik temizlemesini durdurur."
+    },
+    "FC_AlignTaskbarLeft": {
+      "Title": "Görev Çubuğunu Sola Hizala (Win 11)",
+      "Description": "Windows 11 görev çubuğu simgelerini klasik sol hizaya alır."
+    },
+    "FC_AlwaysShowAllTraycons": {
+      "Title": "Tüm Sistem Tepsisi Simgelerini Göster",
+      "Description": "Gizli simge okuna gerek kalmadan tüm tepsi simgelerini sürekli görünür yapar."
+    },
+    "FC_DisableNewsandnterests": {
+      "Title": "Haberler ve İlgi Alanlarını (Widgets) Kapat",
+      "Description": "Görev çubuğundaki hava durumu/haber akışı widget butonunu gizler."
+    },
+    "FC_RemoveMeetNowButton": {
+      "Title": "Şimdi Toplantı Yap Simgesini Kaldır",
+      "Description": "Sistem tepsisindeki Meet Now kamera simgesini gizler."
+    },
+    "FC_HideSearchfromTaskbar": {
+      "Title": "Görev Çubuğundan Arama Kutusunu Gizle",
+      "Description": "Görev çubuğundaki arama kutusu/simgesini tamamen gizler."
+    },
+    "FC_ShowSearchconOnly": {
+      "Title": "Görev Çubuğunda Sadece Arama Simgesi Göster",
+      "Description": "Büyük arama kutusu yerine sade büyüteç simgesi gösterir."
+    },
+    "FC_HideTaskViewButton": {
+      "Title": "Görev Görünümü (Task View) Düğmesini Gizle",
+      "Description": "Görev çubuğundaki sanal masaüstü düğmesini kaldırır."
+    },
+    "FC_EnableEndTaskonTaskbar": {
+      "Title": "Görev Çubuğunda \"Görevi Sonlandır\"ı Aç (Win 11)",
+      "Description": "Görev çubuğu simgelerine sağ tıkla doğrudan Görevi Sonlandır seçeneği ekler."
+    },
+    "FC_UseSmallTaskbarcons": {
+      "Title": "Küçük Görev Çubuğu Simgeleri Kullan",
+      "Description": "Görev çubuğu yüksekliğini ve simge boyutunu küçültür."
+    },
+    "FC_ReturntoLastActiveWindowonClick": {
+      "Title": "Tıklamada Son Etkin Pencereye Dön",
+      "Description": "Çok pencereli uygulama simgesine tıklayınca son odaklanılan pencereyi öne getirir."
+    },
+    "FC_DisableBingSearchinStartMenu": {
+      "Title": "Başlat Menüsünde Bing Web Aramasını Kapat",
+      "Description": "Başlat aramasını yalnızca yerel dosya ve uygulamalara sınırlar, Bing sonuçlarını gizler."
+    },
+    "FC_EnableDarkMode": {
+      "Title": "Sistem ve Uygulama Koyu Temasını Aç",
+      "Description": "Windows arayüzünü ve desteklenen uygulamaları koyu (Dark) moda geçirir."
+    },
+    "FC_EnableClassicContextMenus": {
+      "Title": "Klasik Sağ Tık Bağlam Menüsünü Aç (Win 11)",
+      "Description": "Windows 11’de Windows 10 tarzı tam sağ tık menüsünü doğrudan açar."
+    },
+    "FC_DisableLockScreen": {
+      "Title": "Kilit Ekranını Devre Dışı Bırak",
+      "Description": "Uyandırmada doğrudan parola/masaüstü ekranına geçerek ara kilit görselini atlar."
+    },
+    "FC_ShowMostUsedAppsinStartMenu": {
+      "Title": "Başlat Menüsünde En Çok Kullanılanları Göster",
+      "Description": "Başlat listesinin üstünde sık kullanılan uygulamaları gösterir."
+    },
+    "FC_DisableSnapLayoutsWhenDragging": {
+      "Title": "Üst Kenara Sürüklerken Snap Düzenini Kapat",
+      "Description": "Pencereyi üst kenara sürüklerken açılan Snap Layouts çubuğunu gizler."
+    },
+    "FC_DisableSnapSuggestions": {
+      "Title": "Pencere Yaslama (Snap) Önerilerini Kapat",
+      "Description": "Bir pencereyi kenara yasladıktan sonra diğer yarı için çıkan pencere önerisini kapatır."
+    },
+    "FC_DisableSnapAssistFlyout": {
+      "Title": "Snap Assist Açılır Pencere Yardımcısını Kapat",
+      "Description": "Küçültme/büyütme düğmesi üzerinde çıkan Snap düzeni baloncuklarını kapatır."
+    },
+    "FC_HideEdgeTabsinAltTab": {
+      "Title": "Alt+Tab’da Edge Sekmelerini Gizle",
+      "Description": "Alt+Tab geçişlerinde açık tarayıcı sekmeleri yerine yalnızca pencereleri gösterir."
+    },
+    "FC_DisableTransparencyEffects": {
+      "Title": "Saydamlık Efektlerini Kapat",
+      "Description": "Başlat ve görev çubuğu bulanıklık/saydamlık efektini kapatarak GPU yükünü azaltır."
+    },
+    "FC_HideSettingsHomePage": {
+      "Title": "Ayarlar Ana Sayfasını Gizle",
+      "Description": "Ayarlar uygulamasındaki Microsoft tanıtım/özet giriş sayfasını gizler."
+    },
+    "FC_SetStartMenutoMorePinsLayout": {
+      "Title": "Başlat Düzenini \"Daha Fazla Sabitlenmiş\" Yap",
+      "Description": "Windows 11 Başlat menüsünde önerilen alanını küçültüp uygulama kısayollarına yer açar."
+    },
+    "FC_DisableStartMenuPhoneCompanion": {
+      "Title": "Başlat Telefon Bağlantısı Panelini Kapat",
+      "Description": "Windows 11 Başlat yanındaki Telefon Bağlantısı panelini gizler."
+    },
+    "FC_KeepUpdatePauseAvailable": {
+      "Title": "Windows Güncelleme Duraklatma Düğmesini Açık Tut",
+      "Description": "Ayarlarda güncellemeleri geçici duraklatma seçeneğinin erişilebilir kalmasını sağlar."
+    },
+    "FC_NeverRestartWhileSignedn": {
+      "Title": "Oturum Açıkken Otomatik Yeniden Başlatma",
+      "Description": "Kullanıcı oturumu açıkken Windows Update yüzünden ani yeniden başlatmaları engeller."
+    },
+    "FC_DownloadUpdatesButAskBeforenstalling": {
+      "Title": "Güncellemeleri İndir ama Kurmadan Sor",
+      "Description": "Windows Update’in indirme sonrası kurulum ve yeniden başlatma için onay beklemesini sağlar."
+    },
+    "FC_DoNotncludeDriversinUpdates": {
+      "Title": "Windows Update Sürücü Güncellemelerini Engelle",
+      "Description": "Windows Update’in mevcut GPU/donanım sürücülerini otomatik üzerine yazmasını önler."
+    },
+    "FC_DoNotRestartDevicesAutomatically": {
+      "Title": "Güncelleme Sonrası Cihazı Otomatik Yeniden Başlatma",
+      "Description": "Aktif saatler dışında bile otomatik yeniden başlatma zamanlamasını engeller."
+    },
+    "FC_DoNotnstallUpdatesEarly": {
+      "Title": "Önizleme / Erken Güncellemeleri Kurma",
+      "Description": "Kararlı sürümler dışındaki isteğe bağlı erken önizleme güncellemelerini geciktirir."
+    },
+    "FC_DownloadUpdatesOnlyFromMicrosoft": {
+      "Title": "Güncellemeleri Yalnızca Microsoft Sunucularından İndir",
+      "Description": "Yerel ağ P2P teslim iyileştirmesini kapatıp doğrudan Microsoft’tan indirir."
+    },
+    "FC_DoNotDownloadDeviceconsandnfo": {
+      "Title": "Cihaz Simgeleri ve Ek Bilgilerini İndirme",
+      "Description": "Donanımlar için internetten otomatik ek üretici simgesi/metaverisi indirilmesini kapatır."
+    },
+    "WPFTweaksHiber": {
+      "Title": "Hazırda Bekletme (Hibernation) Dosyasını Kapat",
+      "Description": "hiberfil.sys dosyasını kapatarak SSD/disk üzerinde GB’larca alan kazandırır."
+    },
+    "WPFTweaksEdgeDebloat": {
+      "Title": "Edge Telemetri ve İçerik Temizliği",
+      "Description": "Edge telemetri, haber akışı ve arka plan reklam politikalarını toplu temizler."
+    },
+    "WPFTweaksTelemetry": {
+      "Title": "Windows Telemetri ve Veri Toplamayı Kapat",
+      "Description": "Tanılama verilerini minimuma indirir, DiagTrack telemetri servisini ve görevlerini kapatır."
+    },
+    "WPFTweaksUTC": {
+      "Title": "Sistem Saatini UTC (Evrensel Saat) Yap",
+      "Description": "Dual-boot Linux + Windows sistemlerde saat kaymasını önlemek için donanım saatini UTC yapar."
+    },
+    "WPFTweaksStorage": {
+      "Title": "Akıllı Depolama Servisini Kapat",
+      "Description": "Otomatik disk temizleme zamanlamasını devre dışı bırakır."
+    },
+    "WPFTweaksWindowsAI": {
+      "Title": "Windows Yapay Zeka ve Copilot Paketini Kapat",
+      "Description": "Windows AI bileşenlerini, Copilot ve ilişkili arka plan yapay zeka servislerini devre dışı bırakır."
+    },
+    "WPFTweaksWPBT": {
+      "Title": "WPBT (Üretici Boot Enjeksiyonu) Kapat",
+      "Description": "Anakart BIOS üzerinden Windows açılışında otomatik yazılım yüklenmesini engeller."
+    },
+    "WPFTweaksDisableIPv6": {
+      "Title": "IPv6 Protokolünü Kapat",
+      "Description": "Yalnızca IPv4 kullanılan ağlarda IPv6 bağdaştırıcı bileşenini devre dışı bırakır."
+    },
+    "WPFTweaksDisableBGapps": {
+      "Title": "Arka Plan Mağaza Uygulamalarını Kapat",
+      "Description": "UWP/Microsoft Store uygulamalarının arka planda CPU/RAM tüketmesini engeller."
+    },
+    "WinForge_UltimatePerformance": {
+      "Title": "Nihai Performans (Ultimate Performance) Güç Planı",
+      "Description": "Masaüstü/yüksek performans sistemler için en düşük gecikmeli Windows güç planını aktif eder."
+    }
+  },
+  "Apps": {
+    "brave": {
+      "Description": "Reklam ve takipçileri yerleşik olarak engelleyen gizlilik odaklı Chromium tabanlı tarayıcıdır."
+    },
+    "chrome": {
+      "Description": "Hızlı ve geniş eklenti desteğine sahip popüler Google Chrome web tarayıcısıdır."
+    },
+    "chromium": {
+      "Description": "Chromium: hızlı ve modern bir web tarayıcısıdır."
+    },
+    "edge": {
+      "Description": "Edge: hızlı ve modern bir web tarayıcısıdır."
+    },
+    "firefox": {
+      "Description": "Açık kaynaklı, özelleştirilebilir ve gizlilik odaklı Mozilla Firefox tarayıcısıdır."
+    },
+    "firefoxesr": {
+      "Description": "Firefox ESR: hızlı ve modern bir web tarayıcısıdır."
+    },
+    "floorp": {
+      "Description": "Floorp: hızlı ve modern bir web tarayıcısıdır."
+    },
+    "helium": {
+      "Description": "Helium: hızlı ve modern bir web tarayıcısıdır."
+    },
+    "librewolf": {
+      "Description": "LibreWolf: hızlı ve modern bir web tarayıcısıdır."
+    },
+    "mullvadbrowser": {
+      "Description": "Mullvad Browser: hızlı ve modern bir web tarayıcısıdır."
+    },
+    "opera": {
+      "Description": "Dahili reklam engelleyici, ücretsiz VPN ve çalışma alanları sunan modern tarayıcıdır."
+    },
+    "tor": {
+      "Description": "Tor Browser: hızlı ve modern bir web tarayıcısıdır."
+    },
+    "ungoogled": {
+      "Description": "Ungoogled Chromium: hızlı ve modern bir web tarayıcısıdır."
+    },
+    "vivaldi": {
+      "Description": "Vivaldi: hızlı ve modern bir web tarayıcısıdır."
+    },
+    "waterfox": {
+      "Description": "Waterfox: hızlı ve modern bir web tarayıcısıdır."
+    },
+    "ZenBrowser": {
+      "Description": "Zen Browser: hızlı ve modern bir web tarayıcısıdır."
+    },
+    "betterbird": {
+      "Description": "Betterbird: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+    },
+    "chatterino": {
+      "Description": "Chatterino: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+    },
+    "discord": {
+      "Description": "Sesli, görüntülü ve metin kanallarıyla topluluk ve ekip iletişimi sağlayan popüler platformdur."
+    },
+    "dorion": {
+      "Description": "Dorion: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+    },
+    "matrix": {
+      "Description": "Element: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+    },
+    "pidgin": {
+      "Description": "Pidgin: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+    },
+    "protonmail": {
+      "Description": "Proton Mail: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+    },
+    "qtox": {
+      "Description": "QTox: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+    },
+    "signal": {
+      "Description": "Signal: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+    },
+    "slack": {
+      "Description": "Slack: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+    },
+    "teams": {
+      "Description": "Teams: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+    },
+    "teamspeak3": {
+      "Description": "TeamSpeak 3: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+    },
+    "teamspeak6": {
+      "Description": "TeamSpeak 6: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+    },
+    "telegram": {
+      "Description": "Hızlı, bulut tabanlı ve masaüstüne tam uyumlu anlık mesajlaşma uygulamasıdır."
+    },
+    "thunderbird": {
+      "Description": "Thunderbird: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+    },
+    "trillian": {
+      "Description": "Trillian: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+    },
+    "vesktop": {
+      "Description": "Vesktop: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+    },
+    "viber": {
+      "Description": "Viber: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+    },
+    "whatsapp": {
+      "Description": "WhatsApp Desktop: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+    },
+    "zoom": {
+      "Description": "Zoom: anlık mesajlaşma, sesli veya görüntülü iletişim aracıdır."
+    },
+    "1password": {
+      "Description": "1Password: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "7zip": {
+      "Description": "Yüksek sıkıştırma oranlı, hafif ve açık kaynaklı dosya arşivleme aracıdır."
+    },
+    "abdownloadmanager": {
+      "Description": "AB Download Manager: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "anydesk": {
+      "Description": "AnyDesk: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "autohotkey": {
+      "Description": "AutoHotkey: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "blurautoclicker": {
+      "Description": "BlurAutoClicker: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "bulkcrapuninstaller": {
+      "Description": "Bulk Crap Uninstaller: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "ccleaner": {
+      "Description": "CCleaner: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "CloudflareWARP": {
+      "Description": "Cloudflare WARP: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "crystaldiskinfo": {
+      "Description": "Crystal Disk Info: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "crystaldiskmark": {
+      "Description": "Crystal Disk Mark: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "deskflow": {
+      "Description": "Deskflow: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "dropbox": {
+      "Description": "Dropbox: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "enteauth": {
+      "Description": "Ente Auth: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "everything": {
+      "Description": "NTFS sürücülerdeki tüm dosya ve klasörleri anlık olarak arayan ultra hızlı arama motorudur."
+    },
+    "flux": {
+      "Description": "F.lux: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "files": {
+      "Description": "Files: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "glary": {
+      "Description": "Glary Utilities: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "glazewm": {
+      "Description": "GlazeWM: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "googledrive": {
+      "Description": "Google Drive: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "googleearth": {
+      "Description": "Google Earth Pro: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "greenshot": {
+      "Description": "Greenshot: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "xeheditor": {
+      "Description": "HxD Hex Editor: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "imgburn": {
+      "Description": "ImgBurn: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "internetdownloadmanager": {
+      "Description": "Internet Download Manager: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "jpegview": {
+      "Description": "JPEG View: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "keepass2": {
+      "Description": "KeePass 2: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "keepassxc": {
+      "Description": "KeePassXC: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "minitoolpartitionwizard": {
+      "Description": "MiniTool Partition Wizard: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "msedgeredirect": {
+      "Description": "MSEdgeRedirect: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "nanazip": {
+      "Description": "NanaZip: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "nilesoftShell": {
+      "Description": "Nilesoft Shell: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "nvclean": {
+      "Description": "NVCleanstall: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "nvda": {
+      "Description": "NVDA (NV Access): Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "OFGB": {
+      "Description": "OFGB (Oh Frick Go Back): Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "OPAutoClicker": {
+      "Description": "OPAutoClicker: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "openshell": {
+      "Description": "Open-Shell: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "openrgb": {
+      "Description": "OpenRGB: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "OVirtualBox": {
+      "Description": "Oracle VirtualBox: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "parsec": {
+      "Description": "Parsec: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "peazip": {
+      "Description": "PeaZip: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "policyplus": {
+      "Description": "Policy Plus: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "processlasso": {
+      "Description": "Process Lasso: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "protonauth": {
+      "Description": "Proton Authenticator: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "protondrive": {
+      "Description": "Proton Drive: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "protonpass": {
+      "Description": "Proton Pass: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "qbittorrent": {
+      "Description": "qBittorrent: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "revo": {
+      "Description": "Revo Uninstaller: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "signalrgb": {
+      "Description": "SignalRGB: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "sdio": {
+      "Description": "Snappy Driver Installer Origin: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "startallback": {
+      "Description": "StartAllBack: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "teamviewer": {
+      "Description": "TeamViewer: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "teracopy": {
+      "Description": "TeraCopy: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "tightvnc": {
+      "Description": "TightVNC: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "totalcommander": {
+      "Description": "Total Commander: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "ttaskbar": {
+      "Description": "TranslucentTB: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "treesize": {
+      "Description": "TreeSize Free: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "ultravnc": {
+      "Description": "UltraVNC: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "wingetui": {
+      "Description": "UniGetUI: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "windirstat": {
+      "Description": "WinDirStat: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "winrar": {
+      "Description": "WinRAR: Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "WiseProgramUninstaller": {
+      "Description": "Wise Program Uninstaller (WiseCleaner): Windows kullanımını kolaylaştıran pratik bir sistem yardımcı aracıdır."
+    },
+    "wiztree": {
+      "Description": "Disk alanını en çok tüketen klasör ve dosyaları saniyeler içinde görselleştiren analiz aracıdır."
+    },
+    "java21": {
+      "Description": "Amazon Corretto 21 (LTS): yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "java25": {
+      "Description": "Amazon Corretto 25 (LTS): yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "java8": {
+      "Description": "Amazon Corretto 8 (LTS): yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "arduinoide": {
+      "Description": "Arduino IDE 2: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "bruno": {
+      "Description": "Bruno: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "chatgpt": {
+      "Description": "ChatGPT Desktop: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "claude-code": {
+      "Description": "Claude Code: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "claude": {
+      "Description": "Claude Desktop: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "clink": {
+      "Description": "Windows cmd.exe kabuğuna GNU Readline, gelişmiş tamamlama, geçmiş araması ve Lua desteği ekler."
+    },
+    "cmake": {
+      "Description": "CMake: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "codex": {
+      "Description": "Codex: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "cursor": {
+      "Description": "VS Code tabanlı, yapay zeka kod asistanı yerleşik modern geliştirici editörüdür."
+    },
+    "dockerdesktop": {
+      "Description": "Docker Desktop: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "temurin17": {
+      "Description": "Eclipse Temurin JDK 17 (LTS): yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "temurin21": {
+      "Description": "Eclipse Temurin JDK 21 (LTS): yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "fnm": {
+      "Description": "Fast Node Manager: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "git": {
+      "Description": "Yazılım projelerinde sürüm kontrolü için kullanılan standart dağıtık Git aracıdır."
+    },
+    "gitextensions": {
+      "Description": "Git Extensions: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "githubcli": {
+      "Description": "Pull request, issue ve depo yönetimini doğrudan komut satırına taşıyan resmi GitHub CLI aracıdır."
+    },
+    "githubdesktop": {
+      "Description": "GitHub Desktop: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "golang": {
+      "Description": "Go: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "hugo": {
+      "Description": "Hugo: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "jetbrains": {
+      "Description": "Jetbrains Toolbox: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "lazygit": {
+      "Description": "Terminal üzerinden hızlı sahneleme, commit ve dal yönetimi sunan TUI Git istemcisidir."
+    },
+    "Lua": {
+      "Description": "Lua: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "neovim": {
+      "Description": "Neovim: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "nodejs": {
+      "Description": "NodeJS: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "nodejslts": {
+      "Description": "Sunucu tarafı ve modern JavaScript araçları için uzun süreli destekli (LTS) Node.js sürümüdür."
+    },
+    "notepadplus": {
+      "Description": "Sözdizimi vurgulamalı, sekme destekli, hızlı ve açık kaynaklı metin ve kod düzenleyicidir."
+    },
+    "posh": {
+      "Description": "Oh My Posh (Prompt): yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "opencode": {
+      "Description": "OpenCode: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "pnpm": {
+      "Description": "pnpm: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "postman": {
+      "Description": "Postman: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "python3": {
+      "Description": "Veri bilimi, otomasyon ve web geliştirme için resmi Python 3 programlama dilidir."
+    },
+    "rlang": {
+      "Description": "R for Windows: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "Ruby": {
+      "Description": "Ruby: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "rustlang": {
+      "Description": "Rust: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "starship": {
+      "Description": "Starship (Shell Prompt): yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "sublimetext": {
+      "Description": "Sublime Text: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "unity": {
+      "Description": "Unity Game Engine: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "uv": {
+      "Description": "uv: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "vagrant": {
+      "Description": "Vagrant: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "visualstudio2022": {
+      "Description": "Visual Studio 2022: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "visualstudio2026": {
+      "Description": "Visual Studio 2026: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "vscode": {
+      "Description": "Zengin eklenti ekosistemine ve hata ayıklama araçlarına sahip modern kod editörüdür."
+    },
+    "vscodium": {
+      "Description": "VS Codium: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "winmerge": {
+      "Description": "Dosya ve klasör farklarını görsel olarak karşılaştırıp birleştiren açık kaynaklı araçtır."
+    },
+    "yarn": {
+      "Description": "Yarn: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "Zed": {
+      "Description": "Zed: yazılım geliştirme ve kodlama süreçleri için profesyonel bir araçtır."
+    },
+    "adobe": {
+      "Description": "Adobe Acrobat Reader: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+    },
+    "openoffice": {
+      "Description": "Apache OpenOffice: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+    },
+    "cutepdf": {
+      "Description": "CutePDF Writer: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+    },
+    "drawio": {
+      "Description": "draw.io Desktop: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+    },
+    "evernote": {
+      "Description": "Evernote: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+    },
+    "foxpdfreader": {
+      "Description": "Foxit PDF Reader: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+    },
+    "grammarly": {
+      "Description": "Grammarly Desktop: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+    },
+    "joplin": {
+      "Description": "Joplin: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+    },
+    "libreoffice": {
+      "Description": "LibreOffice: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+    },
+    "miktex": {
+      "Description": "MiKTeX: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+    },
+    "naps2": {
+      "Description": "NAPS2 (Scanner): belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+    },
+    "obsidian": {
+      "Description": "Obsidian: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+    },
+    "okular": {
+      "Description": "Okular: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+    },
+    "onlyoffice": {
+      "Description": "ONLYOFFICE Desktop: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+    },
+    "pdf-xchange": {
+      "Description": "PDF-XChange Editor: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+    },
+    "pdf24creator": {
+      "Description": "PDF24 Creator: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+    },
+    "pdfgear": {
+      "Description": "PDFgear: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+    },
+    "pdfsam": {
+      "Description": "PDFsam Basic: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+    },
+    "qownnotes": {
+      "Description": "QOwnNotes: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+    },
+    "simplenote": {
+      "Description": "Simplenote: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+    },
+    "sumatra": {
+      "Description": "Anında açılan, ultra hafif PDF, ePub ve çizgi roman görüntüleyicisidir."
+    },
+    "xournal": {
+      "Description": "Xournal++: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+    },
+    "zotero": {
+      "Description": "Zotero: belge görüntüleme, PDF düzenleme veya not alma uygulamasıdır."
+    },
+    "aimp": {
+      "Description": "AIMP (Music Player): medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "audacity": {
+      "Description": "Audacity: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "blender": {
+      "Description": "Blender (3D Graphics): medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "calibre": {
+      "Description": "Calibre: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "eartrumpet": {
+      "Description": "EarTrumpet (Audio): medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "faststone": {
+      "Description": "FastStone Image Viewer: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "fileconverter": {
+      "Description": "File Converter: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "foobar": {
+      "Description": "foobar2000 (Music Player): medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "gimp": {
+      "Description": "GIMP (Image Editor): medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "handbrake": {
+      "Description": "HandBrake: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "imageglass": {
+      "Description": "Modern arayüzlü, RAW/WebP/PNG dahil pek çok formatı hızlı açan görsel görüntüleyicidir."
+    },
+    "inkscape": {
+      "Description": "Inkscape: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "irfanview": {
+      "Description": "IrfanView: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "itunes": {
+      "Description": "iTunes: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "klite": {
+      "Description": "Eksiksiz video/ses oynatımı için temel DirectShow kodeklerini içeren standart pakettir."
+    },
+    "krita": {
+      "Description": "Krita: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "lavfilters": {
+      "Description": "LAV Filters: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "mpchc": {
+      "Description": "Media Player Classic - Home Cinema: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "mediamonkey": {
+      "Description": "MediaMonkey: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "mpc-qt": {
+      "Description": "mpc-qt: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "mpv": {
+      "Description": "mpv: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "musicbee": {
+      "Description": "MusicBee: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "nomacs": {
+      "Description": "nomacs: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "obs": {
+      "Description": "Ekran kaydı ve canlı yayın için endüstri standardı açık kaynaklı stüdyo yazılımıdır."
+    },
+    "Paintdotnet": {
+      "Description": "Paint.NET: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "sharex": {
+      "Description": "Gelişmiş ekran görüntüsü alma, düzenleme ve ekran kaydı sunan açık kaynaklı araçtır."
+    },
+    "shotcut": {
+      "Description": "Shotcut: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "spotify": {
+      "Description": "Milyonlarca şarkı ve podcast’e anında erişim sunan dijital müzik akış platformudur."
+    },
+    "vlc": {
+      "Description": "Neredeyse tüm video ve ses formatlarını ek kodek olmadan oynatan açık kaynaklı medya oynatıcıdır."
+    },
+    "winamp": {
+      "Description": "Winamp: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "xnview": {
+      "Description": "XnView MP: medya oynatma, ses/görüntü düzenleme veya ekran kaydı aracıdır."
+    },
+    "battlenet": {
+      "Description": "Battle.net: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+    },
+    "cemu": {
+      "Description": "Cemu: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+    },
+    "Overwolf": {
+      "Description": "CurseForge: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+    },
+    "eaapp": {
+      "Description": "EA App: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+    },
+    "es-de": {
+      "Description": "EmulationStation Desktop Edition: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+    },
+    "epicgames": {
+      "Description": "Epic Games Launcher: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+    },
+    "geforcenow": {
+      "Description": "GeForce NOW: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+    },
+    "gog": {
+      "Description": "GOG Galaxy: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+    },
+    "heroiclauncher": {
+      "Description": "Heroic Games Launcher: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+    },
+    "itch": {
+      "Description": "Itch.io: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+    },
+    "modrinth": {
+      "Description": "Modrinth App: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+    },
+    "playnite": {
+      "Description": "Playnite: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+    },
+    "prismlauncher": {
+      "Description": "Prism Launcher: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+    },
+    "roblox": {
+      "Description": "Roblox: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+    },
+    "steam": {
+      "Description": "PC oyun kütüphanesi, topluluk ve çevrimiçi çok oyunculu oyun platformudur."
+    },
+    "ubisoft": {
+      "Description": "Ubisoft Connect: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+    },
+    "vrdesktopstreamer": {
+      "Description": "Virtual Desktop Streamer: oyun başlatıcı veya oyun ekosistemi istemcisidir."
+    },
+    "advancedip": {
+      "Description": "Advanced IP Scanner: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "angryipscanner": {
+      "Description": "Angry IP Scanner: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "balenaetcher": {
+      "Description": "balenaEtcher: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "bambustudio": {
+      "Description": "Bambu Studio: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "cinebenchr23": {
+      "Description": "Cinebench R23: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "cpuz": {
+      "Description": "CPU-Z: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "ddu": {
+      "Description": "Display Driver Uninstaller: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "freecad": {
+      "Description": "FreeCAD: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "gpuz": {
+      "Description": "GPU-Z: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "gsudo": {
+      "Description": "Mevcut terminal penceresi içinde doğrudan yönetici yetkisiyle komut çalıştıran Windows sudo aracıdır."
+    },
+    "hwinfo": {
+      "Description": "HWiNFO: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "hwmonitor": {
+      "Description": "HWMonitor: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "imhex": {
+      "Description": "ImHex: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "msiafterburner": {
+      "Description": "MSI Afterburner: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "mullvadvpn": {
+      "Description": "Mullvad VPN: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "nmap": {
+      "Description": "Nmap: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "OpenVPN": {
+      "Description": "OpenVPN Connect: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "protonvpn": {
+      "Description": "Proton VPN: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "prusaslicer": {
+      "Description": "PrusaSlicer: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "putty": {
+      "Description": "PuTTY: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "rufus": {
+      "Description": "ISO kalıplarından hızlı ve güvenilir önyüklenebilir USB bellek oluşturma aracıdır."
+    },
+    "simplewall": {
+      "Description": "Simplewall: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "systeminformer": {
+      "Description": "System Informer: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "tailscale": {
+      "Description": "Tailscale: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "cura": {
+      "Description": "UltiMaker Cura: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "ventoy": {
+      "Description": "Tek USB belleğe birden fazla ISO dosyası atıp doğrudan başlatmayı sağlayan açık kaynaklı araçtır."
+    },
+    "winscp": {
+      "Description": "WinSCP: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "wireguard": {
+      "Description": "WireGuard: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "wireshark": {
+      "Description": "Wireshark: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "zerotier": {
+      "Description": "ZeroTier One: ileri düzey sistem, ağ, donanım veya mühendislik aracıdır."
+    },
+    "dotnet10": {
+      "Description": ".NET 10 masaüstü uygulamaları için güncel çalışma zamanı paketidir."
+    },
+    "dotnet6": {
+      "Description": ".NET Desktop Runtime 6: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+    },
+    "dotnet8": {
+      "Description": "Modern .NET 8 masaüstü ve WPF/WinUI uygulamaları için gerekli çalışma zamanıdır."
+    },
+    "dotnet9": {
+      "Description": "Güncel .NET 9 masaüstü uygulamaları için gerekli çalışma zamanıdır."
+    },
+    "dotnetfx481": {
+      "Description": ".NET Framework 4.8.1 Dev Pack: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+    },
+    "aspnet10": {
+      "Description": "ASP.NET Core Runtime 10: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+    },
+    "aspnet8": {
+      "Description": "ASP.NET Core Runtime 8: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+    },
+    "aspnet9": {
+      "Description": "ASP.NET Core Runtime 9: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+    },
+    "autoruns": {
+      "Description": "Autoruns: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+    },
+    "dismtools": {
+      "Description": "DISMTools: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+    },
+    "webview2": {
+      "Description": "Microsoft Edge WebView2: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+    },
+    "ntlite": {
+      "Description": "NTLite: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+    },
+    "nuget": {
+      "Description": "NuGet: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+    },
+    "onedrive": {
+      "Description": "OneDrive: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+    },
+    "powershell": {
+      "Description": "Platformlar arası güncel ve hızlı PowerShell 7 otomasyon kabuğudur."
+    },
+    "powertoys": {
+      "Description": "FancyZones, PowerRename ve renk seçici gibi verimlilik araçları sunan resmi Microsoft paketidir."
+    },
+    "processexplorer": {
+      "Description": "Process Explorer: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+    },
+    "processmonitor": {
+      "Description": "Process Monitor: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+    },
+    "pstools": {
+      "Description": "PsTools: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+    },
+    "rdcman": {
+      "Description": "RDCMan: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+    },
+    "tcpview": {
+      "Description": "TCPView: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+    },
+    "vcredist2013_32": {
+      "Description": "Visual C++ 2013 32-bit: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+    },
+    "vcredist2013_64": {
+      "Description": "Visual C++ 2013 64-bit: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+    },
+    "vc2015_32": {
+      "Description": "32-bit uygulamalar ve eski oyun eklentileri için gerekli Visual C++ çalışma kütüphaneleridir."
+    },
+    "vc2015_64": {
+      "Description": "Çoğu modern oyun ve masaüstü uygulamasının ihtiyaç duyduğu 64-bit Visual C++ çalışma kütüphaneleridir."
+    },
+    "vstor": {
+      "Description": "VSTO 2010 Runtime: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+    },
+    "windowsapp": {
+      "Description": "Windows App: Microsoft tarafından sunulan resmi çalışma zamanı veya sistem aracıdır."
+    },
+    "terminal": {
+      "Description": "PowerShell, CMD ve WSL sekmelerini tek pencerede birleştiren modern Windows Terminalidir."
+    },
+    "jellyfinmediaplayer": {
+      "Description": "Jellyfin Media Player: kendi sunucunla çalışan veya yerel ağ tabanlı medya/dosya paylaşım aracıdır."
+    },
+    "jellyfinserver": {
+      "Description": "Jellyfin Server: kendi sunucunla çalışan veya yerel ağ tabanlı medya/dosya paylaşım aracıdır."
+    },
+    "kodi": {
+      "Description": "Kodi Media Center: kendi sunucunla çalışan veya yerel ağ tabanlı medya/dosya paylaşım aracıdır."
+    },
+    "localsend": {
+      "Description": "Aynı yerel ağdaki cihazlar arasında internet olmadan güvenli dosya paylaşımı sağlar."
+    },
+    "moonlight": {
+      "Description": "Moonlight/GameStream Client: kendi sunucunla çalışan veya yerel ağ tabanlı medya/dosya paylaşım aracıdır."
+    },
+    "netbird": {
+      "Description": "NetBird: kendi sunucunla çalışan veya yerel ağ tabanlı medya/dosya paylaşım aracıdır."
+    },
+    "nextclouddesktop": {
+      "Description": "Nextcloud Desktop: kendi sunucunla çalışan veya yerel ağ tabanlı medya/dosya paylaşım aracıdır."
+    },
+    "plexdesktop": {
+      "Description": "Plex Desktop: kendi sunucunla çalışan veya yerel ağ tabanlı medya/dosya paylaşım aracıdır."
+    },
+    "plex": {
+      "Description": "Plex Media Server: kendi sunucunla çalışan veya yerel ağ tabanlı medya/dosya paylaşım aracıdır."
+    },
+    "sunshine": {
+      "Description": "Sunshine/GameStream Server: kendi sunucunla çalışan veya yerel ağ tabanlı medya/dosya paylaşım aracıdır."
+    },
+    "syncthing": {
+      "Description": "Syncthing (CLI / Web UI): kendi sunucunla çalışan veya yerel ağ tabanlı medya/dosya paylaşım aracıdır."
+    },
+    "synctrayzor": {
+      "Description": "SyncTrayzor: kendi sunucunla çalışan veya yerel ağ tabanlı medya/dosya paylaşım aracıdır."
+    },
+    "avast": {
+      "Description": "Avast Free Antivirus: kötü amaçlı yazılım tarama ve temel güvenlik koruma aracıdır."
+    },
+    "avg": {
+      "Description": "AVG AntiVirus Free: kötü amaçlı yazılım tarama ve temel güvenlik koruma aracıdır."
+    },
+    "avira": {
+      "Description": "Avira Security: kötü amaçlı yazılım tarama ve temel güvenlik koruma aracıdır."
+    },
+    "malwarebytes": {
+      "Description": "İsteğe bağlı kapsamlı zararlı yazılım ve tehdit tarama aracıdır."
+    },
+    "superantispyware": {
+      "Description": "SUPERAntiSpyware: kötü amaçlı yazılım tarama ve temel güvenlik koruma aracıdır."
+    }
+  }
+}

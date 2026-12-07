@@ -598,6 +598,7 @@
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,4">
                                 <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,0,6,0"/>
+                                <Button x:Name="BtnAppsUpgradeAll" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnUpgradeApps" Content="Upgrade Apps" Margin="0,0,6,0"/>
                                 <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0">
                                     <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                 </Button>
@@ -1002,13 +1003,17 @@
                         <Border Grid.Row="3" Style="{StaticResource CardBorder}" Margin="0,10,0,0" Padding="12,9">
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="BtnBenchmarkDnsNow" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnRetestDns" Content="Re-test DNS" Margin="0,0,6,0"/>
                                     <Button x:Name="BtnResetDns" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetDns" Content="Reset DHCP"/>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#4CC2FF" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                     <TextBlock Tag="loc:LblDnsTitle" Text="DNS &amp; Network" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                    <ComboBox x:Name="CmbDnsProvider" Style="{StaticResource DarkComboBox}" Width="345" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
-                                    <Button x:Name="BtnDnsRecommended" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" Margin="10,0,0,0" BorderBrush="#264D73" Background="#152436" Visibility="Collapsed">
+                                    <ComboBox x:Name="CmbDnsProvider" Style="{StaticResource DarkComboBox}" Width="330" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                                    <Border x:Name="BadgeDnsDoh" Background="#16261D" BorderBrush="#235334" BorderThickness="1" CornerRadius="4" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
+                                        <TextBlock x:Name="TxtDnsDohBadge" Text="DoH" FontSize="10.5" FontWeight="SemiBold" Foreground="#86EFAC"/>
+                                    </Border>
+                                    <Button x:Name="BtnDnsRecommended" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" Margin="8,0,0,0" BorderBrush="#264D73" Background="#152436" Visibility="Collapsed">
                                         <TextBlock x:Name="TxtDnsRecommendedLabel" Text="" FontSize="11.5" FontWeight="SemiBold" Foreground="#7DD3FC"/>
                                     </Button>
                                 </StackPanel>
@@ -1133,16 +1138,20 @@
                             </Border>
 
                             <Border x:Name="BorderReviewResult" Background="#16261D" BorderBrush="#235334" BorderThickness="1" CornerRadius="8" Padding="14,10" Visibility="Collapsed">
-                                <DockPanel>
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                                        <Button x:Name="BtnRetryFailed" Style="{StaticResource SecondaryBtn}" Height="30" Padding="12,0" Margin="0,0,8,0" Tag="loc:BtnRetryFailed" Content="Retry Failed" Visibility="Collapsed" BorderBrush="#784F16" Foreground="#FDE68A"/>
-                                        <Button x:Name="BtnRebootNow" Style="{StaticResource SecondaryBtn}" Height="30" Padding="12,0" Tag="loc:BtnRebootNow" Content="Restart Now" Visibility="Collapsed"/>
-                                    </StackPanel>
-                                    <StackPanel>
-                                        <TextBlock x:Name="TxtReviewResultTitle" Text="Setup Completed" FontWeight="SemiBold" FontSize="13.5" Foreground="#86EFAC"/>
-                                        <TextBlock x:Name="TxtReviewResultDetail" Text="" FontSize="12" Foreground="#D4D4D8" Margin="0,2,0,0" TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                </DockPanel>
+                                <StackPanel>
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                            <Button x:Name="BtnExportSetupReport" Style="{StaticResource SecondaryBtn}" Height="30" Padding="12,0" Margin="0,0,8,0" Tag="loc:BtnExportReport" Content="Save Report"/>
+                                            <Button x:Name="BtnRetryFailed" Style="{StaticResource SecondaryBtn}" Height="30" Padding="12,0" Margin="0,0,8,0" Tag="loc:BtnRetryFailed" Content="Retry Failed" Visibility="Collapsed" BorderBrush="#784F16" Foreground="#FDE68A"/>
+                                            <Button x:Name="BtnRebootNow" Style="{StaticResource SecondaryBtn}" Height="30" Padding="12,0" Tag="loc:BtnRebootNow" Content="Restart Now" Visibility="Collapsed"/>
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <TextBlock x:Name="TxtReviewResultTitle" Text="Setup Completed" FontWeight="SemiBold" FontSize="13.5" Foreground="#86EFAC"/>
+                                            <TextBlock x:Name="TxtReviewResultDetail" Text="" FontSize="12" Foreground="#D4D4D8" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <TextBox x:Name="TxtReviewDetailedReport" Visibility="Collapsed" IsReadOnly="True" VerticalScrollBarVisibility="Auto" MaxHeight="135" Margin="0,8,0,0" Padding="8,6" Background="#101B15" Foreground="#D4D4D8" BorderBrush="#235334" BorderThickness="1" FontFamily="Consolas" FontSize="11.5" TextWrapping="Wrap"/>
+                                </StackPanel>
                             </Border>
                         </StackPanel>
                     </ScrollViewer>

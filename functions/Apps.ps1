@@ -53,7 +53,14 @@ function Invoke-WinForgeWingetCommand {
     $errPath = Join-Path $tmpDir "winget_err_$uid.txt"
 
     try {
-        $proc = Start-Process -FilePath "winget.exe" -ArgumentList $ArgumentList -Wait -PassThru -NoNewWindow -RedirectStandardOutput $outPath -RedirectStandardError $errPath
+        $proc = Start-Process -FilePath "winget.exe" -ArgumentList $ArgumentList -PassThru -NoNewWindow -RedirectStandardOutput $outPath -RedirectStandardError $errPath
+        while (-not $proc.WaitForExit(200)) {
+            if ($sync -and $sync.CancelSetupRequested) {
+                try { $proc.Kill() } catch { }
+                Write-WinForgeLog -Level "WARN" -Component "Winget" -Message "[$Label] Cancelled active winget process."
+                return -1073741510
+            }
+        }
         $code = [int]$proc.ExitCode
         $captured = @()
         foreach ($p in @($outPath, $errPath)) {
@@ -138,6 +145,8 @@ function Install-WinForgeApps {
     $okCount = 0
     $skipCount = 0
     $failCount = 0
+    $installedNames = @()
+    $skippedNames = @()
     $failedNames = @()
     $failedIds = @()
     $rebootNeed = $false
@@ -165,6 +174,7 @@ function Install-WinForgeApps {
         if ($target.LookupId -and $installedSet.Contains($target.LookupId)) {
             Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Skipped '$($app.Name)' ($($target.PackageId)) - already installed."
             $skipCount++
+            $skippedNames += [string]$app.Name
             continue
         }
 
@@ -173,6 +183,8 @@ function Install-WinForgeApps {
             if ($code -eq 3010 -or $code -eq 1641) { $rebootNeed = $true }
             Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Completed '$($app.Name)'."
             $okCount++
+            $installedNames += [string]$app.Name
+            Invoke-WinForgePostAppConfig -App $app
         } else {
             Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Failed '$($app.Name)' (ExitCode: $code)."
             $failCount++
@@ -181,6 +193,74 @@ function Install-WinForgeApps {
         }
     }
 
+    if ($okCount -gt 0) { Sync-WinForgeEnvironmentPath }
     Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Batch complete: $okCount installed, $skipCount skipped (up-to-date), $failCount failed."
-    return [PSCustomObject]@{ Installed = $okCount; Skipped = $skipCount; Failed = $failCount; RebootRequired = $rebootNeed; FailedNames = @($failedNames); FailedIds = @($failedIds) }
+    return [PSCustomObject]@{ Installed = $okCount; Skipped = $skipCount; Failed = $failCount; RebootRequired = $rebootNeed; InstalledNames = @($installedNames); SkippedNames = @($skippedNames); FailedNames = @($failedNames); FailedIds = @($failedIds) }
+}
+
+function Sync-WinForgeEnvironmentPath {
+    <# Refreshes the active PowerShell PATH from Machine and User registry values after new CLI installs. #>
+    try {
+        $mach = [Environment]::GetEnvironmentVariable("Path", "Machine")
+        $usr  = [Environment]::GetEnvironmentVariable("Path", "User")
+        $parts = @($mach, $usr) -join ";" -split ";" | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique
+        if ($parts.Count -gt 0) { $env:PATH = ($parts -join ";") }
+    } catch { }
+}
+
+function Invoke-WinForgePostAppConfig {
+    <# Applies clean post-install integration for CLI developer tools (e.g., Clink cmd.exe autorun hook). #>
+    param([Parameter(Mandatory = $true)]$App)
+    if ($App.Id -eq "clink" -or $App.WingetId -eq "chrisant996.Clink") {
+        Sync-WinForgeEnvironmentPath
+        $candidates = @(
+            (Join-Path $env:ProgramFiles "clink\clink_x64.exe"),
+            (Join-Path $env:ProgramFiles "clink\clink.exe"),
+            (Join-Path ${env:ProgramFiles(x86)} "clink\clink_x64.exe"),
+            (Join-Path $env:LOCALAPPDATA "Programs\clink\clink_x64.exe")
+        )
+        $clinkCmd = Get-Command clink -ErrorAction SilentlyContinue
+        if ($clinkCmd) { $candidates = @($clinkCmd.Source) + $candidates }
+        foreach ($exe in $candidates) {
+            if ($exe -and (Test-Path -LiteralPath $exe)) {
+                try {
+                    & $exe autorun install --quiet 2>$null | Out-Null
+                    Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Configured Clink autorun integration for cmd.exe."
+                } catch { }
+                break
+            }
+        }
+    }
+}
+
+function Get-WinForgeUpgradableWingetIds {
+    <# Queries Winget for installed packages that have newer versions available. #>
+    $ids = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    if (-not (Test-WinForgeWinget)) { return $ids }
+    try {
+        $out = & winget.exe upgrade --accept-source-agreements --disable-interactivity 2>$null
+        foreach ($line in $out) {
+            if ($line -match '([A-Za-z0-9][A-Za-z0-9_+.-]*\.[A-Za-z0-9_+.-]+|9[A-Z0-9]{11}|XP[A-Z0-9]{12})\s+') {
+                $null = $ids.Add($Matches[1])
+            }
+        }
+    } catch { }
+    return $ids
+}
+
+function Update-WinForgeInstalledApps {
+    <# Upgrades all installed Winget applications cleanly using WinForge streaming output and cancel support. #>
+    if (-not (Test-WinForgeWinget)) {
+        Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Winget is not available for upgrading installed applications."
+        return -1
+    }
+    Write-WinForgeLog -Component "Apps" -Message "Upgrading all installed Winget packages..."
+    $code = Invoke-WinForgeWingetCommand -ArgumentList @("upgrade", "--all", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity") -Label "UpgradeAll" -LogSummary
+    Sync-WinForgeEnvironmentPath
+    if (Test-WinForgeWingetSuccessCode -ExitCode $code) {
+        Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Installed applications upgrade finished cleanly."
+    } else {
+        Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Upgrade batch completed with exit code $code."
+    }
+    return $code
 }

@@ -357,6 +357,9 @@ function Update-WinForgeLocalizedDynamicContent {
         foreach ($a in $sync.AppItems) {
             $a.StatusLabel = Get-WinForgeText -Key $a.StatusKey
             $a.CategoryDisplay = Get-WinForgeCategoryText -RawCategory $a.Category
+            if ($a.RawDescription) {
+                $a.Description = Get-WinForgeCatalogLocalizedField -Kind "App" -Id $a.Id -Field "Description" -DefaultText $a.RawDescription
+            }
         }
         Update-WinForgeAppsView
     }
@@ -374,6 +377,8 @@ function Update-WinForgeLocalizedDynamicContent {
         foreach ($t in $sync.TweakItems) {
             $t.StateLabel = Get-WinForgeText -Key $t.StateKey
             $t.CategoryDisplay = Get-WinForgeCategoryText -RawCategory $t.Category
+            if ($t.RawTitle) { $t.Title = Get-WinForgeCatalogLocalizedField -Kind "Tweak" -Id $t.Id -Field "Title" -DefaultText $t.RawTitle }
+            if ($t.RawDescription) { $t.Description = Get-WinForgeCatalogLocalizedField -Kind "Tweak" -Id $t.Id -Field "Description" -DefaultText $t.RawDescription }
         }
         Update-WinForgeTweaksView
     }
@@ -618,6 +623,24 @@ function Update-WinForgeDnsBenchmarkUi {
             }
         }
     }
+
+    if ($sync.Controls -and $sync.Controls["BadgeDnsDoh"]) {
+        $selDnsKey = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { [string]$sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "" }
+        $dohUrl = ""
+        if ($selDnsKey -and $sync.configs -and $sync.configs.dns) {
+            $dProp = $sync.configs.dns.PSObject.Properties[$selDnsKey]
+            if ($dProp -and $dProp.Value -and $dProp.Value.DohTemplate) {
+                $dohUrl = [string]$dProp.Value.DohTemplate
+            }
+        }
+        if ($dohUrl) {
+            $sync.Controls["BadgeDnsDoh"].Visibility = [System.Windows.Visibility]::Visible
+            $sync.Controls["BadgeDnsDoh"].ToolTip = "DNS over HTTPS: $dohUrl"
+        } else {
+            $sync.Controls["BadgeDnsDoh"].Visibility = [System.Windows.Visibility]::Collapsed
+            $sync.Controls["BadgeDnsDoh"].ToolTip = $null
+        }
+    }
 }
 
 function Confirm-WinForgeHomeQuickApply {
@@ -731,7 +754,8 @@ function Invoke-WinForgeQueuedSetup {
         CleanCache = $cleanCache; CreateRestore = $createRestore; DnsMode = $dnsSel
     } -ScriptBlock {
         param($AppIds, $GpuIds, $DebloatIds, $Tweaks, $RemoveOneDrive, $RemoveEdge, $DisableDefender, $RemoveXbox, $CleanCache, $CreateRestore, $DnsMode)
-        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $failedAppNames = @(); $failedAppIds = @(); $twOk = 0; $twFail = 0; $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false; $defChanged = $false
+        $setupSw = [System.Diagnostics.Stopwatch]::StartNew()
+        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $installedAppNames = @(); $skippedAppNames = @(); $failedAppNames = @(); $failedAppIds = @(); $twOk = 0; $twFail = 0; $appliedTweakTitles = @(); $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false; $defChanged = $false
         $null = Set-WinForgeSleepPrevention -Enable $true
         try {
 
@@ -750,7 +774,12 @@ function Invoke-WinForgeQueuedSetup {
                 }
                 $progCur++
                 Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "$twMsg ($($tw.Title))"
-                if (Invoke-WinForgeTweak -Tweak $tw -Action "Apply") { $twOk++ } else { $twFail++ }
+                if (Invoke-WinForgeTweak -Tweak $tw -Action "Apply") {
+                    $twOk++
+                    $appliedTweakTitles += [string]$tw.Title
+                } else {
+                    $twFail++
+                }
             }
         }
         if (-not $sync.CancelSetupRequested) {
@@ -829,6 +858,8 @@ function Invoke-WinForgeQueuedSetup {
                     $appsOk += $appRes.Installed
                     $appsSkip += $appRes.Skipped
                     $appsFail += $appRes.Failed
+                    if ($appRes.InstalledNames) { $installedAppNames += @($appRes.InstalledNames) }
+                    if ($appRes.SkippedNames) { $skippedAppNames += @($appRes.SkippedNames) }
                     if ($appRes.FailedNames) { $failedAppNames += @($appRes.FailedNames) }
                     if ($appRes.FailedIds) { $failedAppIds += @($appRes.FailedIds) }
                     if ($appRes.RebootRequired) { $wingetReboot = $true }
@@ -852,19 +883,38 @@ function Invoke-WinForgeQueuedSetup {
         } else {
             Write-WinForgeLog -Level "OK" -Component "WinForge" -Message "Queued workstation setup complete."
         }
+        $setupSw.Stop()
+        $elapsedSec = [math]::Round($setupSw.Elapsed.TotalSeconds, 1)
+        $repLines = @(
+            "=== WinForge Setup Report ($([DateTime]::Now.ToString('yyyy-MM-dd HH:mm:ss'))) ===",
+            "Duration       : $elapsedSec s | Cancelled: $wasCancelled | RebootRequired: $($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $wingetReboot -or $defChanged)",
+            "Apps           : $appsOk installed, $appsSkip skipped, $appsFail failed",
+            "Tweaks         : $twOk applied, $twFail failed | Cleanup Appx: $debCount | DNS Changed: $dnsChanged"
+        )
+        if ($installedAppNames.Count -gt 0) { $repLines += "Installed Apps : $($installedAppNames -join ', ')" }
+        if ($skippedAppNames.Count -gt 0)   { $repLines += "Skipped Apps   : $($skippedAppNames -join ', ')" }
+        if ($failedAppNames.Count -gt 0)    { $repLines += "Failed Apps    : $($failedAppNames -join ', ')" }
+        if ($appliedTweakTitles.Count -gt 0){ $repLines += "Applied Tweaks : $($appliedTweakTitles -join ', ')" }
+        $repText = $repLines -join [Environment]::NewLine
+
         return [PSCustomObject]@{
-            AppsInstalled  = $appsOk
-            AppsSkipped    = $appsSkip
-            AppsFailed     = $appsFail
-            FailedAppNames = @($failedAppNames)
-            FailedAppIds   = @($failedAppIds)
-            TweaksApplied  = $twOk
-            TweaksFailed   = $twFail
-            OtherFailed    = $otherFail
-            DebloatRemoved = $debCount
-            OfflineSkipped = $offlineSkip
-            Cancelled      = $wasCancelled
-            NeedReboot     = ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $wingetReboot -or $defChanged)
+            AppsInstalled     = $appsOk
+            AppsSkipped       = $appsSkip
+            AppsFailed        = $appsFail
+            InstalledAppNames = @($installedAppNames)
+            SkippedAppNames   = @($skippedAppNames)
+            FailedAppNames    = @($failedAppNames)
+            FailedAppIds      = @($failedAppIds)
+            TweaksApplied     = $twOk
+            TweaksFailed      = $twFail
+            AppliedTweakTitles= @($appliedTweakTitles)
+            OtherFailed       = $otherFail
+            DebloatRemoved    = $debCount
+            OfflineSkipped    = $offlineSkip
+            Cancelled         = $wasCancelled
+            ElapsedSeconds    = $elapsedSec
+            DetailedReport    = $repText
+            NeedReboot        = ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $wingetReboot -or $defChanged)
         }
         } finally {
             $null = Set-WinForgeSleepPrevention -Enable $false
@@ -890,6 +940,11 @@ function Invoke-WinForgeQueuedSetup {
             if ($res.OfflineSkipped) { $body += "  |  " + (Get-WinForgeText -Key "ReviewOfflineNote") }
             if ($res.NeedReboot) { $body += "  |  " + (Get-WinForgeText -Key "ReviewRebootNote") }
             $sync.Controls["TxtReviewResultDetail"].Text = $body
+            $sync.LastSetupReportText = if ($res.DetailedReport) { [string]$res.DetailedReport } else { $body }
+            if ($sync.Controls["TxtReviewDetailedReport"]) {
+                $sync.Controls["TxtReviewDetailedReport"].Text = $sync.LastSetupReportText
+                $sync.Controls["TxtReviewDetailedReport"].Visibility = [System.Windows.Visibility]::Visible
+            }
             if ($sync.Controls["BtnRetryFailed"]) {
                 $sync.Controls["BtnRetryFailed"].Visibility = if ($sync.LastFailedAppIds.Count -gt 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
             }

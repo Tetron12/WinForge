@@ -119,7 +119,7 @@ try {
             }
         }
         $tabCountOk = ($sync.Controls["MainTabs"].Items.Count -eq 6)
-        $cleanHeaderOk = (-not $sync.Controls.ContainsKey("BtnRestorePoint")) -and (-not $sync.Controls.ContainsKey("BtnExportCfg")) -and (-not $sync.Controls.ContainsKey("BtnImportCfg")) -and (-not $sync.Controls.ContainsKey("TxtCultureCode")) -and ($null -ne $sync.Controls["CmbLocale"]) -and (-not $sync.Controls.ContainsKey("BtnBundleEssential")) -and (-not $sync.Controls.ContainsKey("BtnBundleDev")) -and (-not $sync.Controls.ContainsKey("BtnOvRepairWinget")) -and (-not $sync.Controls.ContainsKey("BtnOvRestartExplorer")) -and (-not $sync.Controls.ContainsKey("BtnRestartExplorer")) -and (-not $sync.Controls.ContainsKey("ChkRestartExplorer")) -and (-not $sync.Controls.ContainsKey("BtnAppsUpgradeAll"))
+        $cleanHeaderOk = (-not $sync.Controls.ContainsKey("BtnRestorePoint")) -and (-not $sync.Controls.ContainsKey("BtnExportCfg")) -and (-not $sync.Controls.ContainsKey("BtnImportCfg")) -and (-not $sync.Controls.ContainsKey("TxtCultureCode")) -and ($null -ne $sync.Controls["CmbLocale"]) -and (-not $sync.Controls.ContainsKey("BtnBundleEssential")) -and (-not $sync.Controls.ContainsKey("BtnBundleDev")) -and (-not $sync.Controls.ContainsKey("BtnOvRepairWinget")) -and (-not $sync.Controls.ContainsKey("BtnOvRestartExplorer")) -and (-not $sync.Controls.ContainsKey("BtnRestartExplorer")) -and (-not $sync.Controls.ContainsKey("ChkRestartExplorer"))
         New-WinForgeHomeProfiles
         $hpItems = @($sync.Controls["HomeProfileItems"].ItemsSource)
         $twoProfilesOk = ($hpItems.Count -eq 2) -and ($hpItems[0].PreviewIcons.Count -ge 5) -and ($hpItems[1].PreviewIcons.Count -ge 5) -and ($null -ne $sync.Controls["TxtHomeSelectedMeta"])
@@ -537,6 +537,23 @@ $responsiveUiOk = ($xamlUxRaw -match 'Pinned Home Action Footer Bar') -and ($xam
 $stepBrowseOk = ($wizLiveSrc -match '\$StepIndex -lt 5') -and (Test-WinForgeStepReady -StepIndex 1) -and ($appsRetrySrc -match 'WingetId')
 $fastCloseOk = ($coreCrashSrc -match 'BeginStop') -and ($coreCrashSrc -match 'BeginClose')
 Assert-True ($copyMsgOk -and $chkHandlerOk -and $toStrOk -and $responsiveUiOk -and $stepBrowseOk -and $fastCloseOk) "Live audit guards: MsgSummaryCopied, Checked/Unchecked handlers, Combo Display ToString, responsive 900x600 layout, instant Step 1..4 browse, and fast RunspacePool close verified"
+
+# 29. Win10/Win11 MinBuild Guard, AppX Regex Localization, Cancel Kill, Upgrade All, DNS DoH/Retest, Step 5 Report & Turkish Catalog
+$sync.OverrideOsBuild = 19045
+$sync.CurrentLocale = "tr-TR"
+Initialize-WinForgeCatalogModels
+$win10HasWin11Ctx = @($sync.TweakItems | Where-Object { $_.Id -eq "FC_EnableClassicContextMenus" }).Count
+$trTweakTitle = ($sync.TweakItems | Where-Object { $_.Id -eq "FC_DisableFileExplorerAds" } | Select-Object -First 1).Title
+$trPreDesc = ($sync.DebloatItems | Where-Object { $_.Description -match '^Windows built-in or pre-installed package' } | Select-Object -First 1).DescriptionDisplay
+$sync.OverrideOsBuild = 22631
+Initialize-WinForgeCatalogModels
+$win11HasWin11Ctx = @($sync.TweakItems | Where-Object { $_.Id -eq "FC_EnableClassicContextMenus" }).Count
+$sync.Remove("OverrideOsBuild")
+$minBuildOk = ($win10HasWin11Ctx -eq 0) -and ($win11HasWin11Ctx -eq 1)
+$trOverlayOk = ($trTweakTitle -ne "Disable File Explorer Ads") -and (-not [string]::IsNullOrWhiteSpace($trPreDesc)) -and (-not ($trPreDesc -match '^Windows built-in or pre-installed package')) -and (@($sync.configs.catalog_tr.Tweaks.PSObject.Properties).Count -ge 108) -and (@($sync.configs.catalog_tr.Apps.PSObject.Properties).Count -ge 294)
+$newControlsOk = ($xamlUxRaw -match 'x:Name="BtnAppsUpgradeAll"') -and ($xamlUxRaw -match 'x:Name="BtnBenchmarkDnsNow"') -and ($xamlUxRaw -match 'x:Name="BadgeDnsDoh"') -and ($xamlUxRaw -match 'x:Name="BtnExportSetupReport"') -and ($xamlUxRaw -match 'x:Name="TxtReviewDetailedReport"')
+$newFnsOk = ($appsRetrySrc -match 'proc\.Kill\(\)') -and ($null -ne (Get-Command Sync-WinForgeEnvironmentPath -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Invoke-WinForgePostAppConfig -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Get-WinForgeUpgradableWingetIds -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Update-WinForgeInstalledApps -ErrorAction SilentlyContinue))
+Assert-True ($minBuildOk -and $trOverlayOk -and $newControlsOk -and $newFnsOk) "Win10/11 MinBuild filtering, AppX tr-TR localization, Cancel process kill, Upgrade All, DNS Re-test/DoH badge, Step 5 detailed report, and Turkish catalog verified"
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

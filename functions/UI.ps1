@@ -266,6 +266,20 @@ function Show-WinForgeUI {
             }
         })
     }
+    if ($sync.Controls["BtnExportSetupReport"]) {
+        $sync.Controls["BtnExportSetupReport"].Add_Click({
+            $reportTxt = if ($sync.LastSetupReportText) { $sync.LastSetupReportText } else { Get-WinForgeDiagnosticSummary }
+            $dlg = New-Object System.Windows.Forms.SaveFileDialog
+            $dlg.Filter = "Text Report (*.txt)|*.txt"
+            $dlg.FileName = "winforge-setup-report.txt"
+            if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+                try {
+                    [System.IO.File]::WriteAllText($dlg.FileName, $reportTxt, [System.Text.Encoding]::UTF8)
+                    if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgReportSaved" }
+                } catch { }
+            }
+        })
+    }
     if ($sync.Controls["BtnRebootNow"]) {
         $sync.Controls["BtnRebootNow"].Add_Click({
             $msg = Get-WinForgeText -Key "MsgConfirmReboot"
@@ -463,6 +477,17 @@ function Show-WinForgeUI {
                     }
                 }
             }
+        })
+    }
+    if ($sync.Controls["BtnBenchmarkDnsNow"]) {
+        $sync.Controls["BtnBenchmarkDnsNow"].Add_Click({
+            $sync.CancelDnsBenchmark = $true
+            if ($sync.DnsBenchmarkTask) {
+                try { $null = $sync.DnsBenchmarkTask.PowerShell.BeginStop($null, $null) } catch { }
+                try { $null = $sync.DnsBenchmarkTask.Runspace.BeginClose($null, $null) } catch { }
+                $sync.DnsBenchmarkTask = $null
+            }
+            $null = Start-WinForgeAutoDnsBenchmark -DurationSeconds 20 -IntervalSeconds 5
         })
     }
     $sync.Controls["BtnResetDns"].Add_Click({

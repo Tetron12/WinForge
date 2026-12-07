@@ -72,7 +72,7 @@ function Initialize-WinForgeCatalogModels {
         $pal = if ($d.Recommendation -eq "caution") { $palWarn } else { $palNeutral }
         $rawPreId = $null
         $descDisplay = $d.Description
-        if ($d.Description -match '^Windows built-in or pre-installed package \((.+)\)\.$') {
+        if ($d.Description -match '^(?:Windows built-in or pre-installed package|Pre-installed Windows app) \((.+)\)\.$') {
             $rawPreId = $Matches[1]
             $descDisplay = Get-WinForgeText -Key "DescPreinstalledApp" -FormatArgs @($rawPreId)
         }
@@ -96,16 +96,20 @@ function Initialize-WinForgeCatalogModels {
     }
     $sync.DebloatItems = $debItems
 
+    $osBuild = Get-WinForgeOsBuildNumber
     $tweakItems = @()
     $twCats = [System.Collections.Generic.HashSet[string]]::new()
     foreach ($tw in $sync.configs.tweaks) {
+        if ($tw.MinBuild -and $osBuild -lt [int]$tw.MinBuild) { continue }
         $null = $twCats.Add($tw.Category)
         $tweakItems += [PSCustomObject]@{
             Id              = $tw.Id
-            Title           = $tw.Title
+            Title           = Get-WinForgeCatalogLocalizedField -Kind "Tweak" -Id $tw.Id -Field "Title" -DefaultText $tw.Title
+            RawTitle        = $tw.Title
             Category        = $tw.Category
             CategoryDisplay = Get-WinForgeCategoryText -RawCategory $tw.Category
-            Description     = $tw.Description
+            Description     = Get-WinForgeCatalogLocalizedField -Kind "Tweak" -Id $tw.Id -Field "Description" -DefaultText $tw.Description
+            RawDescription  = $tw.Description
             DefaultSelected = [bool]$tw.DefaultSelected
             IsSelected      = [bool]$tw.DefaultSelected
             StateKey        = "StatusUnchecked"

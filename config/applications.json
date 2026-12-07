@@ -907,7 +907,7 @@
     "Name": "OpenCode",
     "Category": "Development",
     "Description": "OpenCode is an open-source AI coding agent built for the terminal. It is provider-agnostic and supports local and hosted AI models.",
-    "WingetId": "SST.opencode"
+    "WingetId": "Anomaly.OpenCode"
   },
   {
     "Id": "pnpm",
