@@ -173,8 +173,6 @@ function Get-WinForgeCatalogLocalizedField {
     if ($sync.configs.catalog_i18n) {
         $lp = $sync.configs.catalog_i18n.PSObject.Properties[$loc]
         if ($lp -and $lp.Value) { $langOverlay = $lp.Value }
-    } elseif ($loc -eq "tr-TR" -and $sync.configs.catalog_tr) {
-        $langOverlay = $sync.configs.catalog_tr
     }
 
     if ($langOverlay) {

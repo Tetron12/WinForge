@@ -562,24 +562,23 @@ $tplTrApps = @($sync.configs.applications | Where-Object {
     (-not $ep) -or (-not $ep.Value.Description) -or ($ep.Value.Description -match ':')
 })
 $all23CatalogOk = (@($sync.configs.catalog_i18n.PSObject.Properties).Count -eq 23)
+$sampleCheckOk = $true
 foreach ($catLocProp in @($sync.configs.catalog_i18n.PSObject.Properties)) {
     $ov = $catLocProp.Value
     if ((@($ov.Apps.PSObject.Properties).Count -lt 294) -or (@($ov.Tweaks.PSObject.Properties).Count -lt 108) -or (@($ov.Debloat.PSObject.Properties).Count -lt 34)) {
         $all23CatalogOk = $false
         break
     }
+    if (($ov.Tweaks.FC_DisableFileExplorerAds.Title -eq "Disable File Explorer Ads") -or ($ov.Tweaks.FC_ShowFileExtensions.Title -eq "Show File Extensions") -or ($ov.Debloat.'Microsoft.Copilot'.Description -match 'Launches the Microsoft AI companion')) {
+        $sampleCheckOk = $false
+    }
 }
-$sync.CurrentLocale = "de-DE"
-Initialize-WinForgeCatalogModels
-$deTweakTitle = ($sync.TweakItems | Where-Object { $_.Id -eq "FC_DisableFileExplorerAds" } | Select-Object -First 1).Title
-$deAppDesc = ($sync.AppItems | Where-Object { $_.Id -eq "7zip" } | Select-Object -First 1).Description
 $sync.CurrentLocale = "tr-TR"
 Initialize-WinForgeCatalogModels
 $trCopilot = ($sync.DebloatItems | Where-Object { $_.PackageId -eq "Microsoft.Copilot" } | Select-Object -First 1).DescriptionDisplay
 $trAppxAllOk = (@($sync.configs.catalog_i18n.'tr-TR'.Debloat.PSObject.Properties).Count -ge 34) -and ($trCopilot -notmatch 'Launches the Microsoft AI companion') -and (-not [string]::IsNullOrWhiteSpace($trCopilot))
-$deTranslatedOk = ($deTweakTitle -ne "Disable File Explorer Ads") -and (-not [string]::IsNullOrWhiteSpace($deAppDesc))
 $dduFixedOk = ($wizLiveSrc -match 'Wagnardsoft\.DisplayDriverUninstaller') -and (-not ($wizLiveSrc -match 'Guru3D\.DisplayDriverUninstaller')) -and ($wizLiveSrc -match 'BtnInstallGpuDiag')
-Assert-True (($missingPngs.Count -eq 0) -and ($tplTrApps.Count -eq 0) -and $all23CatalogOk -and $trAppxAllOk -and $deTranslatedOk -and $dduFixedOk) "All 294 PNG icons embedded, 24 UI + 23 non-EN catalog packs complete, German/Turkish overlays & DDU Winget ID verified"
+Assert-True (($missingPngs.Count -eq 0) -and ($tplTrApps.Count -eq 0) -and $all23CatalogOk -and $sampleCheckOk -and $trAppxAllOk -and $dduFixedOk) "All 294 PNG icons embedded, all 24 UI & 23 non-EN catalog packs translated equally, and DDU Winget ID verified"
 
 # 31. Cancel in Upgrade All/Selected, Custom Winget ID Card, Profile Load/Save Home, Report Actions & XAML Controls
 $customInvalid = Add-WinForgeCustomAppItem -WingetId "bad id without dot" -Silent
