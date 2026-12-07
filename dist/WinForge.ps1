@@ -1119,6 +1119,24 @@ function Invoke-WinForgeWithLogMutex {
     }
 }
 
+function Invoke-WinForgeLogRotation {
+    <# Rotates active winforge.log to winforge.prev.log when file size reaches the configured threshold (default 2 MB). #>
+    param(
+        [string]$LogPath = "",
+        [int64]$MaxBytes = 2097152
+    )
+    if ([string]::IsNullOrWhiteSpace($LogPath) -and $sync) { $LogPath = $sync.LogFile }
+    if ([string]::IsNullOrWhiteSpace($LogPath) -or (-not (Test-Path -LiteralPath $LogPath))) { return $false }
+    try {
+        $info = Get-Item -LiteralPath $LogPath -ErrorAction Stop
+        if ($info.Length -ge $MaxBytes) {
+            Move-Item -LiteralPath $LogPath -Destination "$LogPath.prev.log" -Force -ErrorAction Stop
+            return $true
+        }
+    } catch { }
+    return $false
+}
+
 function Write-WinForgeLog {
     param(
         [Parameter(Mandatory = $true)]
@@ -1134,6 +1152,7 @@ function Write-WinForgeLog {
     if ($sync -and $sync.LogFile) {
         try {
             $null = Invoke-WinForgeWithLogMutex -Action {
+                $null = Invoke-WinForgeLogRotation -LogPath $sync.LogFile
                 [System.IO.File]::AppendAllText($sync.LogFile, ($line + [Environment]::NewLine), [System.Text.Encoding]::UTF8)
             }
         } catch { }
@@ -1608,6 +1627,34 @@ function Get-WinForgeSystemTelemetry {
     }
 }
 
+function Set-WinForgeLastProfilePath {
+    <# Remembers the last user-exported or loaded profile path inside central temp workspace. #>
+    param([string]$FilePath)
+    if ([string]::IsNullOrWhiteSpace($FilePath)) { return }
+    try {
+        $tmpRoot = (Get-WinForgeTempDir).TrimEnd('\')
+        if ($FilePath.StartsWith($tmpRoot, [StringComparison]::OrdinalIgnoreCase)) { return }
+        if ($sync) { $sync.LastProfilePath = $FilePath }
+        $marker = Join-Path $tmpRoot "last_profile.path"
+        [System.IO.File]::WriteAllText($marker, $FilePath, [System.Text.UTF8Encoding]::new($false))
+    } catch { }
+}
+
+function Get-WinForgeLastProfilePath {
+    <# Returns the last remembered user profile JSON path if it still exists on disk. #>
+    try {
+        if ($sync -and $sync.LastProfilePath -and (Test-Path -LiteralPath $sync.LastProfilePath)) {
+            return [string]$sync.LastProfilePath
+        }
+        $marker = Join-Path (Get-WinForgeTempDir) "last_profile.path"
+        if (Test-Path -LiteralPath $marker) {
+            $p = ([System.IO.File]::ReadAllText($marker, [System.Text.Encoding]::UTF8)).Trim()
+            if ($p -and (Test-Path -LiteralPath $p)) { return $p }
+        }
+    } catch { }
+    return ""
+}
+
 function Export-WinForgeConfig {
     param(
         [Parameter(Mandatory = $true)]
@@ -1656,6 +1703,7 @@ function Export-WinForgeConfig {
         }
         $json = $payload | ConvertTo-Json -Depth 6
         [System.IO.File]::WriteAllText($FilePath, $json, [System.Text.UTF8Encoding]::new($false))
+        Set-WinForgeLastProfilePath -FilePath $FilePath
         Write-WinForgeLog -Level "OK" -Component "Config" -Message "Exported configuration to $FilePath"
         return $true
     } catch {
@@ -1770,6 +1818,7 @@ function Import-WinForgeConfig {
             Update-WinForgeReviewSummary
         }
         Write-WinForgeLog -Level "OK" -Component "Config" -Message "Imported configuration from $FilePath"
+        Set-WinForgeLastProfilePath -FilePath $FilePath
         return $true
     } catch {
         Write-WinForgeLog -Level "ERROR" -Component "Config" -Message "Import failed: $($_.Exception.Message)"
@@ -2850,15 +2899,66 @@ function Get-WinForgeStartupItems {
         } catch { }
     }
 
+    if (Get-Command Get-ScheduledTask -ErrorAction SilentlyContinue) {
+        try {
+            $logonTasks = @(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object {
+                $_.TaskPath -notlike '\Microsoft\Windows\*' -and
+                ($_.Triggers | Where-Object { $_.CimClass -and $_.CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger' })
+            })
+            foreach ($tsk in $logonTasks) {
+                $act = $tsk.Actions | Select-Object -First 1
+                $exe = if ($act -and $act.Execute) { [string]$act.Execute } else { "" }
+                $arg = if ($act -and $act.Arguments) { " $($act.Arguments)" } else { "" }
+                $cmdStr = ($exe + $arg).Trim()
+                if ([string]::IsNullOrWhiteSpace($cmdStr)) { $cmdStr = "$($tsk.TaskPath)$($tsk.TaskName)" }
+                $isEn = ($tsk.State -ne 'Disabled')
+                $items += [PSCustomObject]@{
+                    Id           = "Task::$($tsk.TaskPath)$($tsk.TaskName)"
+                    Name         = $tsk.TaskName
+                    TaskPath     = $tsk.TaskPath
+                    TaskName     = $tsk.TaskName
+                    Command      = $cmdStr
+                    Scope        = "ScheduledTask"
+                    ScopeLabel   = "Scheduled Task"
+                    RunPath      = $tsk.TaskPath
+                    ApprovedPath = $tsk.TaskPath
+                    RequiresAdm  = ($tsk.Principal -and $tsk.Principal.RunLevel -eq 'Highest')
+                    IsEnabled    = [bool]$isEn
+                }
+            }
+        } catch { }
+    }
+
     return ($items | Sort-Object Name, ScopeLabel)
 }
 
 function Set-WinForgeStartupItemState {
-    <# Enables or disables a Run registry or Startup folder entry non-destructively via Windows StartupApproved binary flags. #>
+    <# Enables or disables a Run registry, Startup folder, or Scheduled Task startup entry safely. #>
     param(
         [Parameter(Mandatory = $true)]$StartupItem,
         [Parameter(Mandatory = $true)][bool]$Enabled
     )
+
+    if (-not $StartupItem) { return $false }
+    if ($StartupItem.Scope -eq "ScheduledTask") {
+        if ($StartupItem.RequiresAdm -and (-not (Test-WinForgeAdmin))) {
+            Write-WinForgeLog -Level "WARN" -Component "Startup" -Message "Administrator rights required to change scheduled startup task '$($StartupItem.Name)'."
+            return $false
+        }
+        try {
+            if ($Enabled) {
+                Enable-ScheduledTask -TaskPath $StartupItem.TaskPath -TaskName $StartupItem.TaskName -ErrorAction Stop | Out-Null
+            } else {
+                Disable-ScheduledTask -TaskPath $StartupItem.TaskPath -TaskName $StartupItem.TaskName -ErrorAction Stop | Out-Null
+            }
+            $stateWord = if ($Enabled) { "Enabled" } else { "Disabled" }
+            Write-WinForgeLog -Level "OK" -Component "Startup" -Message "$stateWord scheduled startup task '$($StartupItem.Name)'."
+            return $true
+        } catch {
+            Write-WinForgeLog -Level "ERROR" -Component "Startup" -Message "Failed updating scheduled task '$($StartupItem.Name)': $($_.Exception.Message)"
+            return $false
+        }
+    }
 
     $valName = if ($StartupItem.PSObject.Properties["ValueName"] -and $StartupItem.ValueName) { $StartupItem.ValueName } else { $StartupItem.Name }
     if (-not $StartupItem -or -not $StartupItem.ApprovedPath -or -not $valName) {
@@ -3433,14 +3533,16 @@ function Initialize-WinForgeAppsCatalog {
         $vis = Get-WinForgeAppVisual -AppId $a.Id -Category $a.Category
         $hasImg = ($null -ne $vis.ImageBytes -and $vis.ImageBytes.Length -gt 0)
         $descLoc = Get-WinForgeCatalogLocalizedField -Kind "App" -Id $a.Id -Field "Description" -DefaultText $a.Description
+        $catDisp = Get-WinForgeCategoryText -RawCategory $a.Category
         $appItems += [PSCustomObject]@{
             Id                     = $a.Id
             Name                   = $a.Name
             Category               = $a.Category
-            CategoryDisplay        = Get-WinForgeCategoryText -RawCategory $a.Category
+            CategoryDisplay        = $catDisp
             WingetId               = $a.WingetId
             Description            = $descLoc
             RawDescription         = $a.Description
+            CardTooltip            = "$($a.Name) · $($a.WingetId)`n$catDisp`n`n$descLoc"
             IconImage              = $vis.ImageBytes
             IconImageVisibility    = if ($hasImg) { "Visible" } else { "Collapsed" }
             IconFallbackVisibility = if ($hasImg) { "Collapsed" } else { "Visible" }
@@ -3528,15 +3630,18 @@ function Add-WinForgeCustomAppItem {
     $sKey = if ($hasUp) { "StatusUpgradable" } elseif ($isInst) { "StatusInstalled" } else { "StatusAvailable" }
     $sPal = if ($hasUp) { $palWarn } elseif ($isInst) { $palOk } else { $palNeutral }
 
+    $descCustom = (Get-WinForgeText -Key "DescCustomPackage" -FormatArgs @($trimmed))
+    $catCustomDisp = Get-WinForgeCategoryText -RawCategory "Utilities"
     $newItem = [PSCustomObject]@{
         Id                     = $trimmed
         Name                   = $trimmed
         Category               = "Utilities"
-        CategoryDisplay        = Get-WinForgeCategoryText -RawCategory "Utilities"
+        CategoryDisplay        = $catCustomDisp
         WingetId               = $trimmed
-        Description            = (Get-WinForgeText -Key "DescCustomPackage" -FormatArgs @($trimmed))
+        Description            = $descCustom
         RawDescription         = "Custom Winget package ($trimmed)"
         CustomWingetDescId     = $trimmed
+        CardTooltip            = "$trimmed · $trimmed`n$catCustomDisp`n`n$descCustom"
         IconImage              = $null
         IconImageVisibility    = "Collapsed"
         IconFallbackVisibility = "Visible"
@@ -3642,8 +3747,22 @@ function Register-WinForgeAppsEvents {
     }
     $sync.Controls["CmbAppCategory"].Add_SelectionChanged({ Update-WinForgeAppsView })
 
-    foreach ($chkName in @("ChkAppsHideInstalled", "ChkAppsInstalledOnly", "ChkAppsSelectedOnly", "ChkAppsUpgradableOnly")) {
+    foreach ($chkName in @("ChkAppsSelectedOnly", "ChkAppsUpgradableOnly")) {
         Register-WinForgeCheckBoxChanged -ControlName $chkName -Handler { Update-WinForgeAppsView }
+    }
+    Register-WinForgeCheckBoxChanged -ControlName "ChkAppsHideInstalled" -Handler {
+        if (-not $sync.UpdatingAppFilters -and $sync.Controls["ChkAppsHideInstalled"].IsChecked -and $sync.Controls["ChkAppsInstalledOnly"] -and $sync.Controls["ChkAppsInstalledOnly"].IsChecked) {
+            $sync.UpdatingAppFilters = $true
+            try { $sync.Controls["ChkAppsInstalledOnly"].IsChecked = $false } finally { $sync.UpdatingAppFilters = $false }
+        }
+        Update-WinForgeAppsView
+    }
+    Register-WinForgeCheckBoxChanged -ControlName "ChkAppsInstalledOnly" -Handler {
+        if (-not $sync.UpdatingAppFilters -and $sync.Controls["ChkAppsInstalledOnly"].IsChecked -and $sync.Controls["ChkAppsHideInstalled"] -and $sync.Controls["ChkAppsHideInstalled"].IsChecked) {
+            $sync.UpdatingAppFilters = $true
+            try { $sync.Controls["ChkAppsHideInstalled"].IsChecked = $false } finally { $sync.UpdatingAppFilters = $false }
+        }
+        Update-WinForgeAppsView
     }
     if ($sync.Controls["TxtCustomWingetId"]) {
         $sync.Controls["TxtCustomWingetId"].Add_TextChanged({
@@ -3767,7 +3886,22 @@ function Register-WinForgeAppsEvents {
         } -OnComplete ({
             param($res)
             Set-WinForgeApplyButtonsEnabled -Enabled $true
-            if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key $DoneKey }
+            if ($sync.StatusText) {
+                $okCnt = 0
+                $failCnt = 0
+                if ($res) {
+                    if ($res.PSObject.Properties["Failed"]) { $failCnt = [int]$res.Failed }
+                    if ($res.PSObject.Properties["Upgraded"]) { $okCnt = [int]$res.Upgraded }
+                    elseif ($res.PSObject.Properties["Uninstalled"]) { $okCnt = [int]$res.Uninstalled }
+                }
+                if ($sync.CancelSetupRequested) {
+                    $sync.StatusText.Text = Get-WinForgeText -Key "MsgBatchCancelled"
+                } elseif ($failCnt -gt 0) {
+                    $sync.StatusText.Text = Get-WinForgeText -Key "MsgBatchPartialWarn" -FormatArgs @($okCnt, $failCnt)
+                } else {
+                    $sync.StatusText.Text = Get-WinForgeText -Key $DoneKey
+                }
+            }
             Start-WinForgeAutoAppsScan
         }.GetNewClosure())
     }
@@ -4280,6 +4414,24 @@ function Show-WinForgeUI {
     }
     foreach ($loadBtn in @("BtnReviewLoadCfg", "BtnHomeLoadCfg")) {
         if ($sync.Controls[$loadBtn]) { $sync.Controls[$loadBtn].Add_Click($invokeProfileLoad) }
+    }
+    $lastProfPath = Get-WinForgeLastProfilePath
+    if ($sync.Controls["BtnHomeReloadLast"]) {
+        if ($lastProfPath) {
+            $sync.Controls["BtnHomeReloadLast"].Visibility = [System.Windows.Visibility]::Visible
+            $sync.Controls["BtnHomeReloadLast"].ToolTip = $lastProfPath
+        }
+        $sync.Controls["BtnHomeReloadLast"].Add_Click({
+            $p = Get-WinForgeLastProfilePath
+            if ($p -and (Import-WinForgeConfig -FilePath $p)) {
+                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgProfileLoaded" -FormatArgs @([System.IO.Path]::GetFileName($p)) }
+            }
+        })
+    }
+    if ($sync.Controls["BtnPreviewPlan"]) {
+        $sync.Controls["BtnPreviewPlan"].Add_Click({
+            Show-WinForgeDryRunPreview
+        })
     }
     if ($sync.Controls["BtnRetryFailed"]) {
         $sync.Controls["BtnRetryFailed"].Add_Click({
@@ -5015,6 +5167,7 @@ function Update-WinForgeStartupView {
         "HKLM32"        = "ScopeLocalMachineX86"
         "StartupUser"   = "ScopeStartupFolder"
         "StartupCommon" = "ScopeStartupFolder"
+        "ScheduledTask" = "ScopeScheduledTask"
     }
     $lblOpenLoc = Get-WinForgeText -Key "BtnOpenLocation"
     foreach ($it in $rawItems) {
@@ -5147,7 +5300,15 @@ function Update-WinForgeGpuCards {
                 return $null
             } -OnComplete {
                 param($offers)
-                if ($null -eq $offers -or (-not $sync.LastGpuList)) { return }
+                if (-not $sync.LastGpuList) { return }
+                if ($null -eq $offers) {
+                    foreach ($g in $sync.LastGpuList) {
+                        $g.WuKey = "GpuWuOffline"
+                        $g.WuArgs = @()
+                    }
+                    New-WinForgeLocalizedGpuCards
+                    return
+                }
                 $offerArr = @($offers | Where-Object { $_ })
                 foreach ($g in $sync.LastGpuList) {
                     if ($offerArr.Count -gt 0) {
@@ -5548,6 +5709,9 @@ function Update-WinForgeLocalizedDynamicContent {
             } elseif ($a.RawDescription) {
                 $a.Description = Get-WinForgeCatalogLocalizedField -Kind "App" -Id $a.Id -Field "Description" -DefaultText $a.RawDescription
             }
+            if ($a.PSObject.Properties["CardTooltip"]) {
+                $a.CardTooltip = "$($a.Name) · $($a.WingetId)`n$($a.CategoryDisplay)`n`n$($a.Description)"
+            }
         }
         Update-WinForgeAppsView
     }
@@ -5682,6 +5846,18 @@ function Update-WinForgeReviewSummary {
         $sync.Controls["BtnApplyAllSetup"].Content = Get-WinForgeText -Key "BtnApplyAllSetup" -FormatArgs @($totalActions)
         if (-not $sync.IsApplyingSetup) {
             $sync.Controls["BtnApplyAllSetup"].IsEnabled = ($totalActions -gt 0)
+        }
+    }
+    if ($sync.Controls["BtnPreviewPlan"]) {
+        $sync.Controls["BtnPreviewPlan"].IsEnabled = ($totalActions -gt 0) -and (-not $sync.IsApplyingSetup)
+    }
+    if ($sync.Controls["BorderReviewDiskWarn"]) {
+        $freeGb = if ($sync.LastTelemetry -and $null -ne $sync.LastTelemetry.DiskFreeGB) { [double]$sync.LastTelemetry.DiskFreeGB } else { 100.0 }
+        $heavySelected = ($newApps.Count -ge 5) -or (@($newApps | Where-Object { $_.Id -in @("visualstudio2022", "visualstudio2026", "unity", "dockerdesktop") }).Count -gt 0)
+        $showDiskWarn = ($freeGb -gt 0 -and $freeGb -lt 15 -and $heavySelected)
+        $sync.Controls["BorderReviewDiskWarn"].Visibility = if ($showDiskWarn) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        if ($showDiskWarn -and $sync.Controls["TxtReviewDiskWarn"]) {
+            $sync.Controls["TxtReviewDiskWarn"].Text = Get-WinForgeText -Key "ReviewDiskWarnText" -FormatArgs @($freeGb)
         }
     }
     if ($sync.Controls["BorderReviewAdminWarn"]) {
@@ -5876,6 +6052,89 @@ function Confirm-WinForgeHomeQuickApply {
     return ([System.Windows.MessageBox]::Show($sync.Form, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -eq [System.Windows.MessageBoxResult]::Yes)
 }
 
+function New-WinForgeDryRunCommandReport {
+    <# Builds a complete command-level simulation preview of every queued action without modifying Windows. #>
+    $selectedApps = @($sync.AppItems | Where-Object { $_.IsSelected -and (-not (Test-WinForgeAppInstalled $_)) })
+    $gpuWingetIds = @()
+    if ($sync.GpuCardsModel) {
+        foreach ($g in $sync.GpuCardsModel) {
+            if ($g.QueuePrimaryTool -and $g.PrimaryToolId -and ($gpuWingetIds -notcontains $g.PrimaryToolId)) { $gpuWingetIds += $g.PrimaryToolId }
+            if ($g.QueueDdu -and ($gpuWingetIds -notcontains "Wagnardsoft.DisplayDriverUninstaller")) { $gpuWingetIds += "Wagnardsoft.DisplayDriverUninstaller" }
+        }
+    }
+    foreach ($r in (Get-WinForgeQueuedRuntimeItems -SelectedApps $selectedApps)) {
+        if ($r.WingetId -and ($gpuWingetIds -notcontains $r.WingetId)) { $gpuWingetIds += $r.WingetId }
+    }
+    $debloatIds = @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.PackageId })
+    $tweakList  = @($sync.TweakItems | Where-Object { $_.IsSelected })
+    $dnsSel = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { $sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "__KEEP__" }
+
+    $lines = @(
+        "[DRY-RUN] " + (Get-WinForgeText -Key "MsgDryRunDone"),
+        ""
+    )
+    if ($sync.Controls["ChkRestorePoint"] -and $sync.Controls["ChkRestorePoint"].IsChecked) {
+        $lines += "-> Checkpoint-Computer / SystemRestore::CreateRestorePoint"
+    }
+    foreach ($tw in $tweakList) {
+        $lines += "-> [Tweak] $($tw.Title) ($($tw.Id))"
+        if ($tw.Raw -and $tw.Raw.Registry) {
+            foreach ($r in $tw.Raw.Registry) {
+                $valStr = if ($r.PSObject.Properties["ApplyValue"] -and $null -ne $r.ApplyValue) { [string]$r.ApplyValue } else { "" }
+                $lines += "     REG $($r.Path)\$($r.Name) = $valStr"
+            }
+        }
+    }
+    if ($dnsSel -eq "__DHCP__") {
+        $lines += "-> [DNS] Set-DnsClientServerAddress -ResetServerAddresses"
+    } elseif ($dnsSel -and $dnsSel -ne "__KEEP__") {
+        $lines += "-> [DNS] Set-DnsClientServerAddress + Add-DnsClientDohServerAddress ($dnsSel)"
+    }
+    if ($sync.Controls["ChkQueueOneDrive"] -and $sync.Controls["ChkQueueOneDrive"].IsChecked) { $lines += "-> [Cleanup] OneDriveSetup.exe /uninstall + DisableFileSyncNGSC=1" }
+    if ($sync.Controls["ChkQueueRemoveEdge"] -and $sync.Controls["ChkQueueRemoveEdge"].IsChecked) { $lines += "-> [Cleanup] Edge setup.exe --force-uninstall (keep WebView2)" }
+    if ($sync.Controls["ChkQueueDisableDefender"] -and $sync.Controls["ChkQueueDisableDefender"].IsChecked) { $lines += "-> [Cleanup] Disable Windows Defender & SmartScreen policies" }
+    if ($sync.Controls["ChkQueueRemoveXbox"] -and $sync.Controls["ChkQueueRemoveXbox"].IsChecked) { $lines += "-> [Cleanup] Remove Xbox Appx + AllowGameDVR=0" }
+    foreach ($did in $debloatIds) {
+        $lines += "-> [Appx] Remove-AppxPackage $did"
+    }
+    foreach ($gid in $gpuWingetIds) {
+        $t = Resolve-WinForgeWingetTarget -RawId $gid
+        $lines += "-> winget install --id $($t.PackageId) --exact --silent"
+    }
+    foreach ($ap in $selectedApps) {
+        $t = Resolve-WinForgeWingetTarget -RawId $ap.WingetId
+        $lines += "-> winget install --id $($t.PackageId) --exact $($t.SourceArgs -join ' ') --silent"
+    }
+    if ($sync.Controls["ChkPostCleanup"] -and $sync.Controls["ChkPostCleanup"].IsChecked) {
+        $lines += "-> [Post] Clear %TEMP% & SoftwareDistribution\Download"
+    }
+    return ($lines -join [Environment]::NewLine)
+}
+
+function Show-WinForgeDryRunPreview {
+    <# Displays simulated commands directly in Step 5 result banner without altering Windows. #>
+    $rep = New-WinForgeDryRunCommandReport
+    $sync.LastSetupReportText = $rep
+    if ($sync.Controls -and $sync.Controls["BorderReviewResult"]) {
+        $pal = Get-WinForgeStatusPalette "info"
+        $bc = [System.Windows.Media.BrushConverter]::new()
+        $sync.Controls["BorderReviewResult"].Background = $bc.ConvertFromString($pal.Bg)
+        $sync.Controls["BorderReviewResult"].BorderBrush = $bc.ConvertFromString($pal.Dot)
+        $sync.Controls["TxtReviewResultTitle"].Foreground = $bc.ConvertFromString($pal.Fg)
+        $sync.Controls["TxtReviewResultTitle"].Text = Get-WinForgeText -Key "BtnPreviewPlan"
+        $sync.Controls["TxtReviewResultDetail"].Text = Get-WinForgeText -Key "MsgDryRunDone"
+        if ($sync.Controls["TxtReviewDetailedReport"]) {
+            $sync.Controls["TxtReviewDetailedReport"].Text = $rep
+            $sync.Controls["TxtReviewDetailedReport"].Visibility = [System.Windows.Visibility]::Visible
+        }
+        if ($sync.Controls["BtnRetryFailed"]) { $sync.Controls["BtnRetryFailed"].Visibility = [System.Windows.Visibility]::Collapsed }
+        if ($sync.Controls["BtnRebootNow"]) { $sync.Controls["BtnRebootNow"].Visibility = [System.Windows.Visibility]::Collapsed }
+        $sync.Controls["BorderReviewResult"].Visibility = [System.Windows.Visibility]::Visible
+    }
+    if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgDryRunDone" }
+    Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message $rep
+}
+
 function Invoke-WinForgeQueuedSetup {
     param(
         [switch]$SkipConfirm,
@@ -5884,6 +6143,10 @@ function Invoke-WinForgeQueuedSetup {
 
     if ($sync.IsApplyingSetup) { return }
     $isRetryMode = ($RetryAppIds -and $RetryAppIds.Count -gt 0)
+    if (-not $isRetryMode -and $sync.Controls -and $sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked) {
+        Show-WinForgeDryRunPreview
+        return
+    }
 
     if ($isRetryMode) {
         $appIds = @($RetryAppIds)
@@ -9883,7 +10146,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "Skipped Apps   : {0}",
     "ReportLineFailed": "Failed Apps    : {0}",
     "ReportLineAppliedTw": "Applied Tweaks : {0}",
-    "LblNoneWord": "None"
+    "LblNoneWord": "None",
+    "MsgBatchPartialWarn": "{0} succeeded, {1} failed (see logs for details).",
+    "MsgBatchCancelled": "Operation cancelled by user.",
+    "ScopeScheduledTask": "Scheduled Task",
+    "GpuWuOffline": "Offline or Windows Update unreachable. Check vendor portal.",
+    "OptDryRunGui": "Simulation mode (Dry-Run: preview commands without modifying Windows)",
+    "BtnPreviewPlan": "Preview Commands",
+    "MsgDryRunDone": "Simulation preview generated (no changes applied to Windows).",
+    "ReviewDiskWarnText": "Low free space on system drive ({0} GB free). Large development tools may require more disk space.",
+    "BtnHomeReloadLast": "Last Profile"
   },
   "tr-TR": {
     "_meta": {
@@ -10135,7 +10407,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "Atlananlar      : {0}",
     "ReportLineFailed": "Başarısızlar    : {0}",
     "ReportLineAppliedTw": "Uygulananlar    : {0}",
-    "LblNoneWord": "Yok"
+    "LblNoneWord": "Yok",
+    "MsgBatchPartialWarn": "{0} başarılı, {1} başarısız (ayrıntılar için logu açın).",
+    "MsgBatchCancelled": "İşlem kullanıcı tarafından iptal edildi.",
+    "ScopeScheduledTask": "Zamanlanmış Görev",
+    "GpuWuOffline": "Çevrimdışı veya Windows Update'e ulaşılamıyor. Üretici portalını kontrol edin.",
+    "OptDryRunGui": "Simülasyon modu (Dry-Run: Windows'u değiştirmeden komutları önizle)",
+    "BtnPreviewPlan": "Komutları Önizle",
+    "MsgDryRunDone": "Simülasyon önizlemesi oluşturuldu (Windows'ta değişiklik yapılmadı).",
+    "ReviewDiskWarnText": "Sistem sürücüsünde boş alan az ({0} GB boş). Büyük geliştirici paketleri daha fazla disk alanı gerektirebilir.",
+    "BtnHomeReloadLast": "Son Profil"
   },
   "de-DE": {
     "_meta": {
@@ -10387,7 +10668,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "Übersprungene Apps: {0}",
     "ReportLineFailed": "Fehlgeschlagene Apps: {0}",
     "ReportLineAppliedTw": "Angewandte Optimierungen: {0}",
-    "LblNoneWord": "Keine"
+    "LblNoneWord": "Keine",
+    "MsgBatchPartialWarn": "{0} erfolgreich, {1} fehlgeschlagen (Einzelheiten finden Sie in den Protokollen).",
+    "MsgBatchCancelled": "Vorgang vom Benutzer abgebrochen.",
+    "ScopeScheduledTask": "Geplante Aufgabe",
+    "GpuWuOffline": "Offline oder Windows Update nicht erreichbar. Überprüfen Sie das Anbieterportal.",
+    "OptDryRunGui": "Simulationsmodus (Dry-Run: Vorschau der Befehle ohne Änderung von Windows)",
+    "BtnPreviewPlan": "Vorschaubefehle",
+    "MsgDryRunDone": "Simulationsvorschau generiert (keine Änderungen auf Windows angewendet).",
+    "ReviewDiskWarnText": "Wenig freier Speicherplatz auf dem Systemlaufwerk ({0} GB frei). Große Entwicklungstools benötigen möglicherweise mehr Speicherplatz.",
+    "BtnHomeReloadLast": "Letztes Profil"
   },
   "fr-FR": {
     "_meta": {
@@ -10639,7 +10929,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "Applications ignorées : {0}",
     "ReportLineFailed": "Applications ayant échoué : {0}",
     "ReportLineAppliedTw": "Ajustements appliqués : {0}",
-    "LblNoneWord": "Aucun"
+    "LblNoneWord": "Aucun",
+    "MsgBatchPartialWarn": "{0} a réussi, {1} a échoué (voir les journaux pour plus de détails).",
+    "MsgBatchCancelled": "Opération annulée par l'utilisateur.",
+    "ScopeScheduledTask": "Tâche planifiée",
+    "GpuWuOffline": "Hors ligne ou Windows Update inaccessible. Consultez le portail des fournisseurs.",
+    "OptDryRunGui": "Mode simulation (Dry-Run : prévisualiser les commandes sans modifier Windows)",
+    "BtnPreviewPlan": "Commandes d'aperçu",
+    "MsgDryRunDone": "Aperçu de la simulation généré (aucune modification appliquée à Windows).",
+    "ReviewDiskWarnText": "Espace libre faible sur le lecteur système ({0} Go d'espace libre). Les outils de développement volumineux peuvent nécessiter plus d'espace disque.",
+    "BtnHomeReloadLast": "Dernier profil"
   },
   "es-ES": {
     "_meta": {
@@ -10891,7 +11190,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "Aplicaciones omitidas: {0}",
     "ReportLineFailed": "Aplicaciones fallidas: {0}",
     "ReportLineAppliedTw": "Ajustes aplicados: {0}",
-    "LblNoneWord": "Ninguno"
+    "LblNoneWord": "Ninguno",
+    "MsgBatchPartialWarn": "{0} tuvo éxito, {1} falló (consulte los registros para obtener más detalles).",
+    "MsgBatchCancelled": "Operación cancelada por el usuario.",
+    "ScopeScheduledTask": "Tarea programada",
+    "GpuWuOffline": "Sin conexión o Windows Update inalcanzable. Consultar portal de proveedores.",
+    "OptDryRunGui": "Modo de simulación (Dry-Run: vista previa de comandos sin modificar Windows)",
+    "BtnPreviewPlan": "Comandos de vista previa",
+    "MsgDryRunDone": "Vista previa de la simulación generada (no se aplicaron cambios a Windows).",
+    "ReviewDiskWarnText": "Poco espacio libre en la unidad del sistema ({0} GB libres). Las herramientas de desarrollo grandes pueden requerir más espacio en disco.",
+    "BtnHomeReloadLast": "Último perfil"
   },
   "pt-BR": {
     "_meta": {
@@ -11143,7 +11451,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "Aplicativos ignorados: {0}",
     "ReportLineFailed": "Aplicativos com falha: {0}",
     "ReportLineAppliedTw": "Ajustes aplicados: {0}",
-    "LblNoneWord": "Nenhum"
+    "LblNoneWord": "Nenhum",
+    "MsgBatchPartialWarn": "{0} bem-sucedido, {1} falhou (consulte os registros para obter detalhes).",
+    "MsgBatchCancelled": "Operação cancelada pelo usuário.",
+    "ScopeScheduledTask": "Tarefa agendada",
+    "GpuWuOffline": "Off-line ou Windows Update inacessível. Verifique o portal do fornecedor.",
+    "OptDryRunGui": "Modo de simulação (Dry-Run: visualizar comandos sem modificar o Windows)",
+    "BtnPreviewPlan": "Comandos de visualização",
+    "MsgDryRunDone": "Visualização da simulação gerada (nenhuma alteração aplicada ao Windows).",
+    "ReviewDiskWarnText": "Pouco espaço livre na unidade do sistema ({0} GB livre). Grandes ferramentas de desenvolvimento podem exigir mais espaço em disco.",
+    "BtnHomeReloadLast": "Último perfil"
   },
   "ru-RU": {
     "_meta": {
@@ -11395,7 +11712,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "Пропущенные приложения: {0}",
     "ReportLineFailed": "Неудачные приложения: {0}",
     "ReportLineAppliedTw": "Примененные настройки: {0}",
-    "LblNoneWord": "Нет"
+    "LblNoneWord": "Нет",
+    "MsgBatchPartialWarn": "{0} удалось, {1} не удалось (подробности см. в журналах).",
+    "MsgBatchCancelled": "Операция отменена пользователем.",
+    "ScopeScheduledTask": "Запланированная задача",
+    "GpuWuOffline": "Не в сети или Центр обновления Windows недоступен. Проверьте портал поставщиков.",
+    "OptDryRunGui": "Режим моделирования (пробный запуск: предварительный просмотр команд без изменения Windows)",
+    "BtnPreviewPlan": "Команды предварительного просмотра",
+    "MsgDryRunDone": "Создан предварительный просмотр моделирования (в Windows изменения не применяются).",
+    "ReviewDiskWarnText": "Недостаточно свободного места на системном диске ({0} ГБ свободно). Большим инструментам разработки может потребоваться больше места на диске.",
+    "BtnHomeReloadLast": "Последний профиль"
   },
   "zh-CN": {
     "_meta": {
@@ -11647,7 +11973,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "跳过的应用程序：{0}",
     "ReportLineFailed": "失败的应用程序：{0}",
     "ReportLineAppliedTw": "应用调整：{0}",
-    "LblNoneWord": "无"
+    "LblNoneWord": "无",
+    "MsgBatchPartialWarn": "{0} 成功，{1} 失败（详细信息请参阅日志）。",
+    "MsgBatchCancelled": "操作被用户取消。",
+    "ScopeScheduledTask": "计划任务",
+    "GpuWuOffline": "脱机或无法访问 Windows 更新。检查供应商门户。",
+    "OptDryRunGui": "模拟模式（试运行：无需修改 Windows 即可预览命令）",
+    "BtnPreviewPlan": "预览命令",
+    "MsgDryRunDone": "生成模拟预览（未对 Windows 应用任何更改）。",
+    "ReviewDiskWarnText": "系统驱动器上的可用空间不足（{0} GB 可用空间）。大型开发工具可能需要更多磁盘空间。",
+    "BtnHomeReloadLast": "最后的简介"
   },
   "zh-TW": {
     "_meta": {
@@ -11899,7 +12234,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "跳過的應用程式：{0}",
     "ReportLineFailed": "失敗的應用程式：{0}",
     "ReportLineAppliedTw": "應用調整：{0}",
-    "LblNoneWord": "無"
+    "LblNoneWord": "無",
+    "MsgBatchPartialWarn": "{0} 成功，{1} 失敗（詳細資訊請參閱日誌）。",
+    "MsgBatchCancelled": "操作被使用者取消。",
+    "ScopeScheduledTask": "計劃任務",
+    "GpuWuOffline": "離線或無法存取 Windows 更新。檢查供應商入口網站。",
+    "OptDryRunGui": "模擬模式（試運行：無需修改 Windows 即可預覽命令）",
+    "BtnPreviewPlan": "預覽命令",
+    "MsgDryRunDone": "產生模擬預覽（未對 Windows 套用任何變更）。",
+    "ReviewDiskWarnText": "系統磁碟機上的可用空間不足（{0} GB 可用空間）。大型開發工具可能需要更多磁碟空間。",
+    "BtnHomeReloadLast": "最後的簡介"
   },
   "ja-JP": {
     "_meta": {
@@ -12151,7 +12495,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "スキップされたアプリ : {0}",
     "ReportLineFailed": "失敗したアプリ : {0}",
     "ReportLineAppliedTw": "適用された調整: {0}",
-    "LblNoneWord": "なし"
+    "LblNoneWord": "なし",
+    "MsgBatchPartialWarn": "{0} は成功しましたが、{1} は失敗しました (詳細についてはログを参照してください)。",
+    "MsgBatchCancelled": "操作はユーザーによってキャンセルされました。",
+    "ScopeScheduledTask": "スケジュールされたタスク",
+    "GpuWuOffline": "オフラインまたは Windows Update にアクセスできません。ベンダーポータルを確認してください。",
+    "OptDryRunGui": "シミュレーション モード (ドライラン: Windows を変更せずにコマンドをプレビュー)",
+    "BtnPreviewPlan": "プレビューコマンド",
+    "MsgDryRunDone": "シミュレーション プレビューが生成されました (Windows には変更は適用されません)。",
+    "ReviewDiskWarnText": "システム ドライブの空き容量が少なくなっています ({0} GB の空き容量)。大規模な開発ツールでは、より多くのディスク容量が必要になる場合があります。",
+    "BtnHomeReloadLast": "最後のプロフィール"
   },
   "ko-KR": {
     "_meta": {
@@ -12403,7 +12756,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "건너뛴 앱 : {0}",
     "ReportLineFailed": "실패한 앱 : {0}",
     "ReportLineAppliedTw": "적용된 조정 : {0}",
-    "LblNoneWord": "없음"
+    "LblNoneWord": "없음",
+    "MsgBatchPartialWarn": "{0} 성공, {1} 실패(자세한 내용은 로그 참조).",
+    "MsgBatchCancelled": "사용자가 작업을 취소했습니다.",
+    "ScopeScheduledTask": "예약된 작업",
+    "GpuWuOffline": "오프라인 또는 Windows 업데이트에 연결할 수 없습니다. 공급업체 포털을 확인하세요.",
+    "OptDryRunGui": "시뮬레이션 모드(Dry-Run: Windows를 수정하지 않고 명령 미리 보기)",
+    "BtnPreviewPlan": "미리보기 명령",
+    "MsgDryRunDone": "시뮬레이션 미리보기가 생성되었습니다(Windows에는 변경 사항이 적용되지 않음).",
+    "ReviewDiskWarnText": "시스템 드라이브의 여유 공간이 부족합니다({0} GB 여유 공간). 대규모 개발 도구에는 더 많은 디스크 공간이 필요할 수 있습니다.",
+    "BtnHomeReloadLast": "마지막 프로필"
   },
   "it-IT": {
     "_meta": {
@@ -12655,7 +13017,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "App saltate: {0}",
     "ReportLineFailed": "App non riuscite: {0}",
     "ReportLineAppliedTw": "Modifiche applicate: {0}",
-    "LblNoneWord": "Nessuno"
+    "LblNoneWord": "Nessuno",
+    "MsgBatchPartialWarn": "{0} riuscito, {1} fallito (vedere i registri per i dettagli).",
+    "MsgBatchCancelled": "Operazione annullata dall'utente.",
+    "ScopeScheduledTask": "Attività pianificata",
+    "GpuWuOffline": "Offline o Windows Update irraggiungibile. Controlla il portale del venditore.",
+    "OptDryRunGui": "Modalità di simulazione (Dry-Run: anteprima dei comandi senza modificare Windows)",
+    "BtnPreviewPlan": "Comandi di anteprima",
+    "MsgDryRunDone": "Anteprima della simulazione generata (nessuna modifica applicata a Windows).",
+    "ReviewDiskWarnText": "Spazio libero insufficiente sull'unità di sistema ({0} GB liberi). Strumenti di sviluppo di grandi dimensioni potrebbero richiedere più spazio su disco.",
+    "BtnHomeReloadLast": "Ultimo profilo"
   },
   "ar-SA": {
     "_meta": {
@@ -12907,7 +13278,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "التطبيقات التي تم تخطيها : {0}",
     "ReportLineFailed": "التطبيقات الفاشلة : {0}",
     "ReportLineAppliedTw": "التعديلات التطبيقية : {0}",
-    "LblNoneWord": "لا شيء"
+    "LblNoneWord": "لا شيء",
+    "MsgBatchPartialWarn": "نجح {0}، وفشل {1} (راجع السجلات للحصول على التفاصيل).",
+    "MsgBatchCancelled": "تم إلغاء العملية من قبل المستخدم.",
+    "ScopeScheduledTask": "المهمة المجدولة",
+    "GpuWuOffline": "غير متصل أو Windows Update غير قابل للوصول. تحقق من بوابة البائع.",
+    "OptDryRunGui": "وضع المحاكاة (التشغيل الجاف: معاينة الأوامر دون تعديل Windows)",
+    "BtnPreviewPlan": "أوامر المعاينة",
+    "MsgDryRunDone": "تم إنشاء معاينة المحاكاة (لم يتم تطبيق أي تغييرات على نظام التشغيل Windows).",
+    "ReviewDiskWarnText": "مساحة حرة منخفضة على محرك أقراص النظام ({0} جيجابايت خالية). قد تتطلب أدوات التطوير الكبيرة مساحة أكبر على القرص.",
+    "BtnHomeReloadLast": "الملف الشخصي الأخير"
   },
   "nl-NL": {
     "_meta": {
@@ -13159,7 +13539,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "Overgeslagen apps: {0}",
     "ReportLineFailed": "Mislukte apps: {0}",
     "ReportLineAppliedTw": "Toegepaste aanpassingen: {0}",
-    "LblNoneWord": "Geen"
+    "LblNoneWord": "Geen",
+    "MsgBatchPartialWarn": "{0} geslaagd, {1} mislukt (zie logboeken voor details).",
+    "MsgBatchCancelled": "Bewerking geannuleerd door gebruiker.",
+    "ScopeScheduledTask": "Geplande taak",
+    "GpuWuOffline": "Offline of Windows Update onbereikbaar. Controleer het leveranciersportaal.",
+    "OptDryRunGui": "Simulatiemodus (Dry-Run: voorbeeldopdrachten bekijken zonder Windows aan te passen)",
+    "BtnPreviewPlan": "Voorbeeldopdrachten",
+    "MsgDryRunDone": "Simulatievoorbeeld gegenereerd (geen wijzigingen toegepast op Windows).",
+    "ReviewDiskWarnText": "Weinig vrije ruimte op systeemschijf ({0} GB vrij). Grote ontwikkeltools hebben mogelijk meer schijfruimte nodig.",
+    "BtnHomeReloadLast": "Laatste profiel"
   },
   "pl-PL": {
     "_meta": {
@@ -13411,7 +13800,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "Pominięte aplikacje: {0}",
     "ReportLineFailed": "Nieudane aplikacje: {0}",
     "ReportLineAppliedTw": "Zastosowane poprawki: {0}",
-    "LblNoneWord": "Żadne"
+    "LblNoneWord": "Żadne",
+    "MsgBatchPartialWarn": "{0} powiodło się, {1} nie powiodło się (szczegółowe informacje można znaleźć w dziennikach).",
+    "MsgBatchCancelled": "Operacja anulowana przez użytkownika.",
+    "ScopeScheduledTask": "Zaplanowane zadanie",
+    "GpuWuOffline": "Tryb offline lub usługa Windows Update nieosiągalna. Sprawdź portal dostawców.",
+    "OptDryRunGui": "Tryb symulacji (Dry-Run: podgląd poleceń bez modyfikowania systemu Windows)",
+    "BtnPreviewPlan": "Podgląd poleceń",
+    "MsgDryRunDone": "Wygenerowano podgląd symulacji (żadne zmiany nie zostały zastosowane w systemie Windows).",
+    "ReviewDiskWarnText": "Mało wolnego miejsca na dysku systemowym ({0} GB wolnego miejsca). Duże narzędzia programistyczne mogą wymagać więcej miejsca na dysku.",
+    "BtnHomeReloadLast": "Ostatni profil"
   },
   "uk-UA": {
     "_meta": {
@@ -13663,7 +14061,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "Пропущені програми: {0}",
     "ReportLineFailed": "Невдалі програми: {0}",
     "ReportLineAppliedTw": "Застосовані налаштування: {0}",
-    "LblNoneWord": "Жодного"
+    "LblNoneWord": "Жодного",
+    "MsgBatchPartialWarn": "{0} успішно, {1} не вдалося (подробиці див. журнали).",
+    "MsgBatchCancelled": "Операцію скасовано користувачем.",
+    "ScopeScheduledTask": "Заплановане завдання",
+    "GpuWuOffline": "Офлайн або служба Windows Update недоступна. Перевірте портал постачальника.",
+    "OptDryRunGui": "Режим симуляції (Dry-Run: попередній перегляд команд без зміни Windows)",
+    "BtnPreviewPlan": "Команди попереднього перегляду",
+    "MsgDryRunDone": "Створено попередній перегляд симуляції (до Windows не застосовано жодних змін).",
+    "ReviewDiskWarnText": "Мало вільного місця на системному диску ({0} Гб вільного місця). Для великих засобів розробки може знадобитися більше дискового простору.",
+    "BtnHomeReloadLast": "Останній профіль"
   },
   "hi-IN": {
     "_meta": {
@@ -13915,7 +14322,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "छोड़े गए ऐप्स: {0}",
     "ReportLineFailed": "विफल ऐप्स: {0}",
     "ReportLineAppliedTw": "लागू बदलाव : {0}",
-    "LblNoneWord": "कोई नहीं"
+    "LblNoneWord": "कोई नहीं",
+    "MsgBatchPartialWarn": "{0} सफल, {1} विफल (विवरण के लिए लॉग देखें)।",
+    "MsgBatchCancelled": "उपयोगकर्ता द्वारा कार्रवाई रद्द कर दी गई.",
+    "ScopeScheduledTask": "निर्धारित कार्य",
+    "GpuWuOffline": "ऑफ़लाइन या Windows अद्यतन पहुंच योग्य नहीं है. विक्रेता पोर्टल की जाँच करें.",
+    "OptDryRunGui": "सिमुलेशन मोड (ड्राई-रन: विंडोज़ को संशोधित किए बिना पूर्वावलोकन कमांड)",
+    "BtnPreviewPlan": "पूर्वावलोकन आदेश",
+    "MsgDryRunDone": "सिमुलेशन पूर्वावलोकन उत्पन्न हुआ (विंडोज़ पर कोई परिवर्तन लागू नहीं हुआ)।",
+    "ReviewDiskWarnText": "सिस्टम ड्राइव पर कम खाली स्थान ({0} जीबी मुक्त)। बड़े विकास उपकरणों के लिए अधिक डिस्क स्थान की आवश्यकता हो सकती है।",
+    "BtnHomeReloadLast": "अंतिम प्रोफ़ाइल"
   },
   "id-ID": {
     "_meta": {
@@ -14167,7 +14583,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "Aplikasi yang Dilewatkan : {0}",
     "ReportLineFailed": "Aplikasi Gagal : {0}",
     "ReportLineAppliedTw": "Perubahan yang Diterapkan: {0}",
-    "LblNoneWord": "Tidak ada"
+    "LblNoneWord": "Tidak ada",
+    "MsgBatchPartialWarn": "{0} berhasil, {1} gagal (lihat log untuk detailnya).",
+    "MsgBatchCancelled": "Operasi dibatalkan oleh pengguna.",
+    "ScopeScheduledTask": "Tugas Terjadwal",
+    "GpuWuOffline": "Offline atau Pembaruan Windows tidak dapat dijangkau. Periksa portal vendor.",
+    "OptDryRunGui": "Mode simulasi (Dry-Run: pratinjau perintah tanpa memodifikasi Windows)",
+    "BtnPreviewPlan": "Perintah Pratinjau",
+    "MsgDryRunDone": "Pratinjau simulasi dihasilkan (tidak ada perubahan yang diterapkan pada Windows).",
+    "ReviewDiskWarnText": "Ruang kosong rendah pada drive sistem ({0} GB gratis). Alat pengembangan yang besar mungkin memerlukan lebih banyak ruang disk.",
+    "BtnHomeReloadLast": "Profil Terakhir"
   },
   "vi-VN": {
     "_meta": {
@@ -14419,7 +14844,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "Ứng dụng đã bỏ qua : {0}",
     "ReportLineFailed": "Ứng dụng bị lỗi: {0}",
     "ReportLineAppliedTw": "Các tinh chỉnh được áp dụng : {0}",
-    "LblNoneWord": "không có"
+    "LblNoneWord": "không có",
+    "MsgBatchPartialWarn": "{0} đã thành công, {1} không thành công (xem nhật ký để biết chi tiết).",
+    "MsgBatchCancelled": "Người dùng đã hủy thao tác.",
+    "ScopeScheduledTask": "Nhiệm vụ theo lịch trình",
+    "GpuWuOffline": "Ngoại tuyến hoặc Windows Update không thể truy cập được. Kiểm tra cổng thông tin nhà cung cấp.",
+    "OptDryRunGui": "Chế độ mô phỏng (Dry-Run: xem trước lệnh mà không cần sửa đổi Windows)",
+    "BtnPreviewPlan": "Lệnh xem trước",
+    "MsgDryRunDone": "Đã tạo bản xem trước mô phỏng (không có thay đổi nào được áp dụng cho Windows).",
+    "ReviewDiskWarnText": "Dung lượng trống trên ổ đĩa hệ thống thấp ({0} GB miễn phí). Các công cụ phát triển lớn có thể yêu cầu nhiều dung lượng ổ đĩa hơn.",
+    "BtnHomeReloadLast": "Hồ sơ cuối cùng"
   },
   "th-TH": {
     "_meta": {
@@ -14671,7 +15105,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "แอพที่ถูกข้าม : {0}",
     "ReportLineFailed": "แอพที่ล้มเหลว : {0}",
     "ReportLineAppliedTw": "ปรับแต่งประยุกต์ : {0}",
-    "LblNoneWord": "ไม่มี"
+    "LblNoneWord": "ไม่มี",
+    "MsgBatchPartialWarn": "{0} สำเร็จ {1} ล้มเหลว (ดูรายละเอียดในบันทึก)",
+    "MsgBatchCancelled": "การดำเนินการยกเลิกโดยผู้ใช้",
+    "ScopeScheduledTask": "งานที่กำหนดเวลาไว้",
+    "GpuWuOffline": "ไม่สามารถเข้าถึงได้แบบออฟไลน์หรือ Windows Update ตรวจสอบพอร์ทัลผู้ขาย",
+    "OptDryRunGui": "โหมดจำลอง (Dry-Run: ดูตัวอย่างคำสั่งโดยไม่ต้องแก้ไข Windows)",
+    "BtnPreviewPlan": "ดูตัวอย่างคำสั่ง",
+    "MsgDryRunDone": "สร้างตัวอย่างการจำลองแล้ว (ไม่มีการเปลี่ยนแปลงกับ Windows)",
+    "ReviewDiskWarnText": "พื้นที่ว่างบนไดรฟ์ระบบเหลือน้อย ({0} GB ฟรี) เครื่องมือพัฒนาขนาดใหญ่อาจต้องใช้พื้นที่ดิสก์มากขึ้น",
+    "BtnHomeReloadLast": "โปรไฟล์ล่าสุด"
   },
   "sv-SE": {
     "_meta": {
@@ -14923,7 +15366,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "Överhoppade appar: {0}",
     "ReportLineFailed": "Misslyckade appar: {0}",
     "ReportLineAppliedTw": "Tillämpade justeringar: {0}",
-    "LblNoneWord": "Inga"
+    "LblNoneWord": "Inga",
+    "MsgBatchPartialWarn": "{0} lyckades, {1} misslyckades (se loggar för detaljer).",
+    "MsgBatchCancelled": "Åtgärden avbröts av användaren.",
+    "ScopeScheduledTask": "Schemalagd uppgift",
+    "GpuWuOffline": "Offline eller Windows Update går inte att nå. Kontrollera leverantörsportalen.",
+    "OptDryRunGui": "Simuleringsläge (Dry-Run: förhandsgranska kommandon utan att ändra Windows)",
+    "BtnPreviewPlan": "Förhandsgranska kommandon",
+    "MsgDryRunDone": "Simuleringsförhandsvisning genererad (inga ändringar tillämpas på Windows).",
+    "ReviewDiskWarnText": "Lite ledigt utrymme på systemenheten ({0} GB ledigt). Stora utvecklingsverktyg kan kräva mer diskutrymme.",
+    "BtnHomeReloadLast": "Senaste profilen"
   },
   "cs-CZ": {
     "_meta": {
@@ -15175,7 +15627,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "Přeskočené aplikace: {0}",
     "ReportLineFailed": "Neúspěšné aplikace: {0}",
     "ReportLineAppliedTw": "Použitá vylepšení: {0}",
-    "LblNoneWord": "žádný"
+    "LblNoneWord": "žádný",
+    "MsgBatchPartialWarn": "{0} bylo úspěšné, {1} se nezdařilo (podrobnosti viz protokoly).",
+    "MsgBatchCancelled": "Operace zrušena uživatelem.",
+    "ScopeScheduledTask": "Naplánovaný úkol",
+    "GpuWuOffline": "Offline nebo Windows Update nedostupné. Zkontrolujte portál dodavatele.",
+    "OptDryRunGui": "Režim simulace (Dry-Run: náhled příkazů bez úpravy Windows)",
+    "BtnPreviewPlan": "Náhled příkazů",
+    "MsgDryRunDone": "Vygenerován náhled simulace (pro Windows nebyly použity žádné změny).",
+    "ReviewDiskWarnText": "Málo volného místa na systémové jednotce ({0} GB volného místa). Velké vývojové nástroje mohou vyžadovat více místa na disku.",
+    "BtnHomeReloadLast": "Poslední profil"
   },
   "ro-RO": {
     "_meta": {
@@ -15427,7 +15888,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "Aplicații omise: {0}",
     "ReportLineFailed": "Aplicații nereușite: {0}",
     "ReportLineAppliedTw": "Ajustări aplicate: {0}",
-    "LblNoneWord": "Niciuna"
+    "LblNoneWord": "Niciuna",
+    "MsgBatchPartialWarn": "{0} a reușit, {1} a eșuat (consultați jurnalele pentru detalii).",
+    "MsgBatchCancelled": "Operațiune anulată de utilizator.",
+    "ScopeScheduledTask": "Sarcină programată",
+    "GpuWuOffline": "Offline sau Windows Update inaccesibil. Verificați portalul furnizorului.",
+    "OptDryRunGui": "Mod simulare (Dry-Run: previzualizare comenzi fără modificarea Windows)",
+    "BtnPreviewPlan": "Previzualizare comenzi",
+    "MsgDryRunDone": "Previzualizare simulare generată (nicio modificare aplicată Windows).",
+    "ReviewDiskWarnText": "Spațiu liber redus pe unitatea de sistem ({0} GB liber). Instrumentele de dezvoltare mari pot necesita mai mult spațiu pe disc.",
+    "BtnHomeReloadLast": "Ultimul profil"
   },
   "el-GR": {
     "_meta": {
@@ -15679,7 +16149,16 @@ $sync.configs.locales = @'
     "ReportLineSkipped": "Εφαρμογές που παραλείφθηκαν : {0}",
     "ReportLineFailed": "Αποτυχημένες εφαρμογές : {0}",
     "ReportLineAppliedTw": "Εφαρμοσμένα Tweaks : {0}",
-    "LblNoneWord": "Κανένα"
+    "LblNoneWord": "Κανένα",
+    "MsgBatchPartialWarn": "Το {0} πέτυχε, το {1} απέτυχε (δείτε αρχεία καταγραφής για λεπτομέρειες).",
+    "MsgBatchCancelled": "Η λειτουργία ακυρώθηκε από τον χρήστη.",
+    "ScopeScheduledTask": "Προγραμματισμένη εργασία",
+    "GpuWuOffline": "Εκτός σύνδεσης ή το Windows Update δεν είναι προσβάσιμο. Ελέγξτε την πύλη προμηθευτή.",
+    "OptDryRunGui": "Λειτουργία προσομοίωσης (Dry-Run: εντολές προεπισκόπησης χωρίς τροποποίηση των Windows)",
+    "BtnPreviewPlan": "Εντολές προεπισκόπησης",
+    "MsgDryRunDone": "Δημιουργήθηκε προεπισκόπηση προσομοίωσης (δεν εφαρμόστηκαν αλλαγές στα Windows).",
+    "ReviewDiskWarnText": "Χαμηλό ελεύθερο χώρο στη μονάδα δίσκου συστήματος ({0} GB δωρεάν). Τα μεγάλα εργαλεία ανάπτυξης ενδέχεται να απαιτούν περισσότερο χώρο στο δίσκο.",
+    "BtnHomeReloadLast": "Τελευταίο προφίλ"
   }
 }
 '@ | ConvertFrom-Json
@@ -19049,6 +19528,7 @@ $sync.XamlText = @'
                         <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="16,11" Margin="0,10,0,0">
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="BtnHomeReloadLast" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Margin="0,0,8,0" Height="36" Padding="12,0" Tag="loc:BtnHomeReloadLast" Content="Last Profile" BorderBrush="#264D73" Foreground="#7DD3FC"/>
                                     <Button x:Name="BtnHomeLoadCfg" Style="{StaticResource SecondaryBtn}" Margin="0,0,8,0" Height="36" Padding="12,0" Tag="loc:BtnLoadConfig" Content="Load Profile"/>
                                     <Button x:Name="BtnHomeSaveCfg" Style="{StaticResource SecondaryBtn}" Margin="0,0,10,0" Height="36" Padding="12,0" Tag="loc:BtnSaveConfig" Content="Save Profile"/>
                                     <Button x:Name="BtnHomeQuickApply" Style="{StaticResource SecondaryBtn}" Margin="0,0,10,0" Height="36" Padding="16,0">
@@ -19088,46 +19568,50 @@ $sync.XamlText = @'
                             <TextBlock Tag="loc:LblStep1Title" Text="Step 1: Select Applications to Install" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                         </DockPanel>
 
-                        <DockPanel Grid.Row="1" Margin="0,0,0,8" LastChildFill="True">
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,4">
-                                <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,5,0"/>
-                                <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,0,5,0"/>
-                                <Button x:Name="BtnAppsUpgradeSelected" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnUpgradeSelected" Content="Upgrade Selected" IsEnabled="False" Margin="0,0,5,0"/>
-                                <Button x:Name="BtnAppsUninstallSelected" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnUninstallSelected" Content="Uninstall Selected" IsEnabled="False" Foreground="#FCA5A5" BorderBrush="#7F1D1D" Margin="0,0,5,0"/>
-                                <Button x:Name="BtnAppsUpgradeAll" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnUpgradeApps" Content="Upgrade All" Margin="0,0,5,0"/>
-                                <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0">
-                                    <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                                </Button>
-                            </StackPanel>
-                            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Grid Width="165" Margin="0,0,8,4">
-                                    <TextBox x:Name="TxtAppSearch" Style="{StaticResource DarkTextBox}" Width="165"/>
-                                    <TextBlock x:Name="HintAppSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
-                                    <Button x:Name="BtnAppSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
-                                </Grid>
-                                <ComboBox x:Name="CmbAppCategory" Style="{StaticResource DarkComboBox}" Width="135" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,4,4"/>
-                                <CheckBox x:Name="ChkAppsHideInstalled" VerticalAlignment="Center" Margin="6,0,0,4">
-                                    <TextBlock Tag="loc:ChkAppsHideInstalled" Text="Hide installed" Foreground="#D4D4D8" FontSize="12"/>
-                                </CheckBox>
-                                <CheckBox x:Name="ChkAppsInstalledOnly" VerticalAlignment="Center" Margin="8,0,0,4">
-                                    <TextBlock Tag="loc:ChkAppsInstalledOnly" Text="Installed only" Foreground="#86EFAC" FontSize="12"/>
-                                </CheckBox>
-                                <CheckBox x:Name="ChkAppsSelectedOnly" VerticalAlignment="Center" Margin="8,0,0,4">
-                                    <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
-                                </CheckBox>
-                                <CheckBox x:Name="ChkAppsUpgradableOnly" VerticalAlignment="Center" Margin="8,0,0,4">
-                                    <TextBlock Tag="loc:ChkAppsUpgradableOnly" Text="Upgradable only" Foreground="#FBBF24" FontSize="12"/>
-                                </CheckBox>
-                                <StackPanel Orientation="Horizontal" Margin="8,0,0,4" VerticalAlignment="Center">
-                                    <Grid Width="125" Margin="0,0,4,0">
+                        <StackPanel Grid.Row="1" Margin="0,0,0,8">
+                            <DockPanel Margin="0,0,0,5" LastChildFill="True">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                    <Grid Width="140" Margin="0,0,4,0">
                                         <TextBox x:Name="TxtCustomWingetId" Background="#1B1B1F" Foreground="#F4F4F5" BorderBrush="#32323A" BorderThickness="1" Height="28" Padding="8,4" CaretBrush="#4CC2FF" VerticalContentAlignment="Center" FontSize="11.5"/>
                                         <TextBlock x:Name="HintCustomWingetId" Tag="loc:PlaceholderCustomWingetId" Text="Custom Winget ID..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="9,0,0,0" FontSize="11.5"/>
                                     </Grid>
-                                    <Button x:Name="BtnAddCustomApp" Style="{StaticResource SecondaryBtn}" Height="28" Padding="8,0" FontSize="11.5" Tag="loc:BtnAddCustomApp" Content="+ Add ID" Margin="0,0,4,0"/>
-                                    <Button x:Name="BtnSearchCustomWinget" Style="{StaticResource SecondaryBtn}" Height="28" Padding="8,0" FontSize="11.5" Tag="loc:BtnSearchWinget" Content="Search"/>
+                                    <Button x:Name="BtnAddCustomApp" Style="{StaticResource SecondaryBtn}" Height="28" Padding="9,0" FontSize="11.5" Tag="loc:BtnAddCustomApp" Content="+ Add ID" Margin="0,0,4,0"/>
+                                    <Button x:Name="BtnSearchCustomWinget" Style="{StaticResource SecondaryBtn}" Height="28" Padding="9,0" FontSize="11.5" Tag="loc:BtnSearchWinget" Content="Search"/>
                                 </StackPanel>
-                            </WrapPanel>
-                        </DockPanel>
+                                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Grid Width="180" Margin="0,0,8,2">
+                                        <TextBox x:Name="TxtAppSearch" Style="{StaticResource DarkTextBox}" Width="180"/>
+                                        <TextBlock x:Name="HintAppSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
+                                        <Button x:Name="BtnAppSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
+                                    </Grid>
+                                    <ComboBox x:Name="CmbAppCategory" Style="{StaticResource DarkComboBox}" Width="148" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,4,2"/>
+                                    <CheckBox x:Name="ChkAppsHideInstalled" VerticalAlignment="Center" Margin="8,0,0,2">
+                                        <TextBlock Tag="loc:ChkAppsHideInstalled" Text="Hide installed" Foreground="#D4D4D8" FontSize="12"/>
+                                    </CheckBox>
+                                    <CheckBox x:Name="ChkAppsInstalledOnly" VerticalAlignment="Center" Margin="10,0,0,2">
+                                        <TextBlock Tag="loc:ChkAppsInstalledOnly" Text="Installed only" Foreground="#86EFAC" FontSize="12"/>
+                                    </CheckBox>
+                                    <CheckBox x:Name="ChkAppsSelectedOnly" VerticalAlignment="Center" Margin="10,0,0,2">
+                                        <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
+                                    </CheckBox>
+                                    <CheckBox x:Name="ChkAppsUpgradableOnly" VerticalAlignment="Center" Margin="10,0,0,2">
+                                        <TextBlock Tag="loc:ChkAppsUpgradableOnly" Text="Upgradable only" Foreground="#FBBF24" FontSize="12"/>
+                                    </CheckBox>
+                                </WrapPanel>
+                            </DockPanel>
+                            <DockPanel LastChildFill="False">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" FontSize="11.5" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,6,0"/>
+                                    <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" FontSize="11.5" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,0,6,0"/>
+                                    <Button x:Name="BtnAppsUpgradeSelected" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" FontSize="11.5" Tag="loc:BtnUpgradeSelected" Content="Upgrade Selected" IsEnabled="False" Margin="0,0,6,0"/>
+                                    <Button x:Name="BtnAppsUninstallSelected" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" FontSize="11.5" Tag="loc:BtnUninstallSelected" Content="Uninstall Selected" IsEnabled="False" Foreground="#FCA5A5" BorderBrush="#7F1D1D" Margin="0,0,6,0"/>
+                                    <Button x:Name="BtnAppsUpgradeAll" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" FontSize="11.5" Tag="loc:BtnUpgradeApps" Content="Upgrade All" Margin="0,0,6,0"/>
+                                    <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Height="27" Width="30" Padding="0" Tag="tip:TipRescan">
+                                        <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                    </Button>
+                                </StackPanel>
+                            </DockPanel>
+                        </StackPanel>
 
                         <Border x:Name="BorderWingetSearchResults" Grid.Row="2" Visibility="Collapsed" Background="#151D29" BorderBrush="#264D73" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,0,0,8">
                             <StackPanel>
@@ -19165,13 +19649,13 @@ $sync.XamlText = @'
                             </ListBox.ItemsPanel>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Border x:Name="card" Background="#1C1C22" BorderBrush="#2C2C36" BorderThickness="1" CornerRadius="7" Padding="8,7" Margin="0,0,5,5" Cursor="Hand" ToolTip="{Binding Description}">
+                                    <Border x:Name="card" Background="#1C1C22" BorderBrush="#2C2C36" BorderThickness="1" CornerRadius="7" Padding="8,7" Margin="0,0,5,5" Cursor="Hand" ToolTip="{Binding CardTooltip}">
                                         <StackPanel>
                                             <DockPanel Margin="0,0,0,5">
                                                 <Border DockPanel.Dock="Right" Background="{Binding StatusBg}" CornerRadius="4" Padding="5,1" VerticalAlignment="Center" Margin="4,0,0,0">
                                                     <StackPanel Orientation="Horizontal">
                                                         <Ellipse Width="5" Height="5" Fill="{Binding StatusDot}" Margin="0,0,4,0" VerticalAlignment="Center"/>
-                                                        <TextBlock Text="{Binding StatusLabel}" FontSize="9.5" FontWeight="Medium" Foreground="{Binding StatusFg}" MaxWidth="74" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Text="{Binding StatusLabel}" FontSize="9.5" FontWeight="Medium" Foreground="{Binding StatusFg}" MaxWidth="64" TextTrimming="CharacterEllipsis"/>
                                                     </StackPanel>
                                                 </Border>
                                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -19721,15 +20205,25 @@ $sync.XamlText = @'
                                 </DockPanel>
                             </Border>
 
+                            <Border x:Name="BorderReviewDiskWarn" Background="#2A2013" BorderBrush="#784F16" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,0,0,10" Visibility="Collapsed">
+                                <TextBlock x:Name="TxtReviewDiskWarn" Tag="loc:ReviewDiskWarnText" Text="Low free space on system drive." Foreground="#FDE68A" FontSize="12" TextWrapping="Wrap"/>
+                            </Border>
+
                             <Border Style="{StaticResource CardBorder}" Padding="14,12" Margin="0,0,0,10">
                                 <DockPanel>
-                                    <Button x:Name="BtnApplyAllSetup" DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Height="38" Padding="20,0" Content="Apply Setup" VerticalAlignment="Center"/>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button x:Name="BtnPreviewPlan" Style="{StaticResource SecondaryBtn}" Height="38" Padding="14,0" Margin="0,0,8,0" Tag="loc:BtnPreviewPlan" Content="Preview Commands"/>
+                                        <Button x:Name="BtnApplyAllSetup" Style="{StaticResource PrimaryBtn}" Height="38" Padding="20,0" Content="Apply Setup"/>
+                                    </StackPanel>
                                     <StackPanel VerticalAlignment="Center">
-                                        <CheckBox x:Name="ChkRestorePoint" IsChecked="True" Margin="0,0,0,7">
+                                        <CheckBox x:Name="ChkRestorePoint" IsChecked="True" Margin="0,0,0,6">
                                             <TextBlock Tag="loc:OptCreateRestorePoint" Text="Create a System Restore Point before making changes (Recommended)" Foreground="#E4E4E7" FontSize="12.5"/>
                                         </CheckBox>
-                                        <CheckBox x:Name="ChkPostCleanup" IsChecked="False">
+                                        <CheckBox x:Name="ChkPostCleanup" IsChecked="False" Margin="0,0,0,6">
                                             <TextBlock Tag="loc:OptPostCleanCache" Text="Clean Windows Update &amp; temporary files after setup" Foreground="#D4D4D8" FontSize="12"/>
+                                        </CheckBox>
+                                        <CheckBox x:Name="ChkDryRunGui" IsChecked="False">
+                                            <TextBlock Tag="loc:OptDryRunGui" Text="Simulation mode (Dry-Run: preview commands without modifying Windows)" Foreground="#7DD3FC" FontSize="12"/>
                                         </CheckBox>
                                     </StackPanel>
                                 </DockPanel>

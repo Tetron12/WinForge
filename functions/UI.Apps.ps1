@@ -1,4 +1,4 @@
-# WinForge App Installer UI Module - App Brand Icons, Filtering, Selection & Catalog View
+﻿# WinForge App Installer UI Module - App Brand Icons, Filtering, Selection & Catalog View
 
 function Get-WinForgeAppVisual {
     <# Resolves each app's embedded PNG logo bytes and semantic category fallback badge. #>
@@ -75,14 +75,16 @@ function Initialize-WinForgeAppsCatalog {
         $vis = Get-WinForgeAppVisual -AppId $a.Id -Category $a.Category
         $hasImg = ($null -ne $vis.ImageBytes -and $vis.ImageBytes.Length -gt 0)
         $descLoc = Get-WinForgeCatalogLocalizedField -Kind "App" -Id $a.Id -Field "Description" -DefaultText $a.Description
+        $catDisp = Get-WinForgeCategoryText -RawCategory $a.Category
         $appItems += [PSCustomObject]@{
             Id                     = $a.Id
             Name                   = $a.Name
             Category               = $a.Category
-            CategoryDisplay        = Get-WinForgeCategoryText -RawCategory $a.Category
+            CategoryDisplay        = $catDisp
             WingetId               = $a.WingetId
             Description            = $descLoc
             RawDescription         = $a.Description
+            CardTooltip            = "$($a.Name) · $($a.WingetId)`n$catDisp`n`n$descLoc"
             IconImage              = $vis.ImageBytes
             IconImageVisibility    = if ($hasImg) { "Visible" } else { "Collapsed" }
             IconFallbackVisibility = if ($hasImg) { "Collapsed" } else { "Visible" }
@@ -170,15 +172,18 @@ function Add-WinForgeCustomAppItem {
     $sKey = if ($hasUp) { "StatusUpgradable" } elseif ($isInst) { "StatusInstalled" } else { "StatusAvailable" }
     $sPal = if ($hasUp) { $palWarn } elseif ($isInst) { $palOk } else { $palNeutral }
 
+    $descCustom = (Get-WinForgeText -Key "DescCustomPackage" -FormatArgs @($trimmed))
+    $catCustomDisp = Get-WinForgeCategoryText -RawCategory "Utilities"
     $newItem = [PSCustomObject]@{
         Id                     = $trimmed
         Name                   = $trimmed
         Category               = "Utilities"
-        CategoryDisplay        = Get-WinForgeCategoryText -RawCategory "Utilities"
+        CategoryDisplay        = $catCustomDisp
         WingetId               = $trimmed
-        Description            = (Get-WinForgeText -Key "DescCustomPackage" -FormatArgs @($trimmed))
+        Description            = $descCustom
         RawDescription         = "Custom Winget package ($trimmed)"
         CustomWingetDescId     = $trimmed
+        CardTooltip            = "$trimmed · $trimmed`n$catCustomDisp`n`n$descCustom"
         IconImage              = $null
         IconImageVisibility    = "Collapsed"
         IconFallbackVisibility = "Visible"
@@ -284,8 +289,22 @@ function Register-WinForgeAppsEvents {
     }
     $sync.Controls["CmbAppCategory"].Add_SelectionChanged({ Update-WinForgeAppsView })
 
-    foreach ($chkName in @("ChkAppsHideInstalled", "ChkAppsInstalledOnly", "ChkAppsSelectedOnly", "ChkAppsUpgradableOnly")) {
+    foreach ($chkName in @("ChkAppsSelectedOnly", "ChkAppsUpgradableOnly")) {
         Register-WinForgeCheckBoxChanged -ControlName $chkName -Handler { Update-WinForgeAppsView }
+    }
+    Register-WinForgeCheckBoxChanged -ControlName "ChkAppsHideInstalled" -Handler {
+        if (-not $sync.UpdatingAppFilters -and $sync.Controls["ChkAppsHideInstalled"].IsChecked -and $sync.Controls["ChkAppsInstalledOnly"] -and $sync.Controls["ChkAppsInstalledOnly"].IsChecked) {
+            $sync.UpdatingAppFilters = $true
+            try { $sync.Controls["ChkAppsInstalledOnly"].IsChecked = $false } finally { $sync.UpdatingAppFilters = $false }
+        }
+        Update-WinForgeAppsView
+    }
+    Register-WinForgeCheckBoxChanged -ControlName "ChkAppsInstalledOnly" -Handler {
+        if (-not $sync.UpdatingAppFilters -and $sync.Controls["ChkAppsInstalledOnly"].IsChecked -and $sync.Controls["ChkAppsHideInstalled"] -and $sync.Controls["ChkAppsHideInstalled"].IsChecked) {
+            $sync.UpdatingAppFilters = $true
+            try { $sync.Controls["ChkAppsHideInstalled"].IsChecked = $false } finally { $sync.UpdatingAppFilters = $false }
+        }
+        Update-WinForgeAppsView
     }
     if ($sync.Controls["TxtCustomWingetId"]) {
         $sync.Controls["TxtCustomWingetId"].Add_TextChanged({
@@ -409,7 +428,22 @@ function Register-WinForgeAppsEvents {
         } -OnComplete ({
             param($res)
             Set-WinForgeApplyButtonsEnabled -Enabled $true
-            if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key $DoneKey }
+            if ($sync.StatusText) {
+                $okCnt = 0
+                $failCnt = 0
+                if ($res) {
+                    if ($res.PSObject.Properties["Failed"]) { $failCnt = [int]$res.Failed }
+                    if ($res.PSObject.Properties["Upgraded"]) { $okCnt = [int]$res.Upgraded }
+                    elseif ($res.PSObject.Properties["Uninstalled"]) { $okCnt = [int]$res.Uninstalled }
+                }
+                if ($sync.CancelSetupRequested) {
+                    $sync.StatusText.Text = Get-WinForgeText -Key "MsgBatchCancelled"
+                } elseif ($failCnt -gt 0) {
+                    $sync.StatusText.Text = Get-WinForgeText -Key "MsgBatchPartialWarn" -FormatArgs @($okCnt, $failCnt)
+                } else {
+                    $sync.StatusText.Text = Get-WinForgeText -Key $DoneKey
+                }
+            }
             Start-WinForgeAutoAppsScan
         }.GetNewClosure())
     }

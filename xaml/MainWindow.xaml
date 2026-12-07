@@ -558,6 +558,7 @@
                         <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="16,11" Margin="0,10,0,0">
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="BtnHomeReloadLast" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Margin="0,0,8,0" Height="36" Padding="12,0" Tag="loc:BtnHomeReloadLast" Content="Last Profile" BorderBrush="#264D73" Foreground="#7DD3FC"/>
                                     <Button x:Name="BtnHomeLoadCfg" Style="{StaticResource SecondaryBtn}" Margin="0,0,8,0" Height="36" Padding="12,0" Tag="loc:BtnLoadConfig" Content="Load Profile"/>
                                     <Button x:Name="BtnHomeSaveCfg" Style="{StaticResource SecondaryBtn}" Margin="0,0,10,0" Height="36" Padding="12,0" Tag="loc:BtnSaveConfig" Content="Save Profile"/>
                                     <Button x:Name="BtnHomeQuickApply" Style="{StaticResource SecondaryBtn}" Margin="0,0,10,0" Height="36" Padding="16,0">
@@ -597,46 +598,50 @@
                             <TextBlock Tag="loc:LblStep1Title" Text="Step 1: Select Applications to Install" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                         </DockPanel>
 
-                        <DockPanel Grid.Row="1" Margin="0,0,0,8" LastChildFill="True">
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,4">
-                                <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,5,0"/>
-                                <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,0,5,0"/>
-                                <Button x:Name="BtnAppsUpgradeSelected" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnUpgradeSelected" Content="Upgrade Selected" IsEnabled="False" Margin="0,0,5,0"/>
-                                <Button x:Name="BtnAppsUninstallSelected" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnUninstallSelected" Content="Uninstall Selected" IsEnabled="False" Foreground="#FCA5A5" BorderBrush="#7F1D1D" Margin="0,0,5,0"/>
-                                <Button x:Name="BtnAppsUpgradeAll" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnUpgradeApps" Content="Upgrade All" Margin="0,0,5,0"/>
-                                <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0">
-                                    <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                                </Button>
-                            </StackPanel>
-                            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Grid Width="165" Margin="0,0,8,4">
-                                    <TextBox x:Name="TxtAppSearch" Style="{StaticResource DarkTextBox}" Width="165"/>
-                                    <TextBlock x:Name="HintAppSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
-                                    <Button x:Name="BtnAppSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
-                                </Grid>
-                                <ComboBox x:Name="CmbAppCategory" Style="{StaticResource DarkComboBox}" Width="135" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,4,4"/>
-                                <CheckBox x:Name="ChkAppsHideInstalled" VerticalAlignment="Center" Margin="6,0,0,4">
-                                    <TextBlock Tag="loc:ChkAppsHideInstalled" Text="Hide installed" Foreground="#D4D4D8" FontSize="12"/>
-                                </CheckBox>
-                                <CheckBox x:Name="ChkAppsInstalledOnly" VerticalAlignment="Center" Margin="8,0,0,4">
-                                    <TextBlock Tag="loc:ChkAppsInstalledOnly" Text="Installed only" Foreground="#86EFAC" FontSize="12"/>
-                                </CheckBox>
-                                <CheckBox x:Name="ChkAppsSelectedOnly" VerticalAlignment="Center" Margin="8,0,0,4">
-                                    <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
-                                </CheckBox>
-                                <CheckBox x:Name="ChkAppsUpgradableOnly" VerticalAlignment="Center" Margin="8,0,0,4">
-                                    <TextBlock Tag="loc:ChkAppsUpgradableOnly" Text="Upgradable only" Foreground="#FBBF24" FontSize="12"/>
-                                </CheckBox>
-                                <StackPanel Orientation="Horizontal" Margin="8,0,0,4" VerticalAlignment="Center">
-                                    <Grid Width="125" Margin="0,0,4,0">
+                        <StackPanel Grid.Row="1" Margin="0,0,0,8">
+                            <DockPanel Margin="0,0,0,5" LastChildFill="True">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                    <Grid Width="140" Margin="0,0,4,0">
                                         <TextBox x:Name="TxtCustomWingetId" Background="#1B1B1F" Foreground="#F4F4F5" BorderBrush="#32323A" BorderThickness="1" Height="28" Padding="8,4" CaretBrush="#4CC2FF" VerticalContentAlignment="Center" FontSize="11.5"/>
                                         <TextBlock x:Name="HintCustomWingetId" Tag="loc:PlaceholderCustomWingetId" Text="Custom Winget ID..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="9,0,0,0" FontSize="11.5"/>
                                     </Grid>
-                                    <Button x:Name="BtnAddCustomApp" Style="{StaticResource SecondaryBtn}" Height="28" Padding="8,0" FontSize="11.5" Tag="loc:BtnAddCustomApp" Content="+ Add ID" Margin="0,0,4,0"/>
-                                    <Button x:Name="BtnSearchCustomWinget" Style="{StaticResource SecondaryBtn}" Height="28" Padding="8,0" FontSize="11.5" Tag="loc:BtnSearchWinget" Content="Search"/>
+                                    <Button x:Name="BtnAddCustomApp" Style="{StaticResource SecondaryBtn}" Height="28" Padding="9,0" FontSize="11.5" Tag="loc:BtnAddCustomApp" Content="+ Add ID" Margin="0,0,4,0"/>
+                                    <Button x:Name="BtnSearchCustomWinget" Style="{StaticResource SecondaryBtn}" Height="28" Padding="9,0" FontSize="11.5" Tag="loc:BtnSearchWinget" Content="Search"/>
                                 </StackPanel>
-                            </WrapPanel>
-                        </DockPanel>
+                                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Grid Width="180" Margin="0,0,8,2">
+                                        <TextBox x:Name="TxtAppSearch" Style="{StaticResource DarkTextBox}" Width="180"/>
+                                        <TextBlock x:Name="HintAppSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
+                                        <Button x:Name="BtnAppSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
+                                    </Grid>
+                                    <ComboBox x:Name="CmbAppCategory" Style="{StaticResource DarkComboBox}" Width="148" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,4,2"/>
+                                    <CheckBox x:Name="ChkAppsHideInstalled" VerticalAlignment="Center" Margin="8,0,0,2">
+                                        <TextBlock Tag="loc:ChkAppsHideInstalled" Text="Hide installed" Foreground="#D4D4D8" FontSize="12"/>
+                                    </CheckBox>
+                                    <CheckBox x:Name="ChkAppsInstalledOnly" VerticalAlignment="Center" Margin="10,0,0,2">
+                                        <TextBlock Tag="loc:ChkAppsInstalledOnly" Text="Installed only" Foreground="#86EFAC" FontSize="12"/>
+                                    </CheckBox>
+                                    <CheckBox x:Name="ChkAppsSelectedOnly" VerticalAlignment="Center" Margin="10,0,0,2">
+                                        <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
+                                    </CheckBox>
+                                    <CheckBox x:Name="ChkAppsUpgradableOnly" VerticalAlignment="Center" Margin="10,0,0,2">
+                                        <TextBlock Tag="loc:ChkAppsUpgradableOnly" Text="Upgradable only" Foreground="#FBBF24" FontSize="12"/>
+                                    </CheckBox>
+                                </WrapPanel>
+                            </DockPanel>
+                            <DockPanel LastChildFill="False">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" FontSize="11.5" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,6,0"/>
+                                    <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" FontSize="11.5" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,0,6,0"/>
+                                    <Button x:Name="BtnAppsUpgradeSelected" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" FontSize="11.5" Tag="loc:BtnUpgradeSelected" Content="Upgrade Selected" IsEnabled="False" Margin="0,0,6,0"/>
+                                    <Button x:Name="BtnAppsUninstallSelected" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" FontSize="11.5" Tag="loc:BtnUninstallSelected" Content="Uninstall Selected" IsEnabled="False" Foreground="#FCA5A5" BorderBrush="#7F1D1D" Margin="0,0,6,0"/>
+                                    <Button x:Name="BtnAppsUpgradeAll" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" FontSize="11.5" Tag="loc:BtnUpgradeApps" Content="Upgrade All" Margin="0,0,6,0"/>
+                                    <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Height="27" Width="30" Padding="0" Tag="tip:TipRescan">
+                                        <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                    </Button>
+                                </StackPanel>
+                            </DockPanel>
+                        </StackPanel>
 
                         <Border x:Name="BorderWingetSearchResults" Grid.Row="2" Visibility="Collapsed" Background="#151D29" BorderBrush="#264D73" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,0,0,8">
                             <StackPanel>
@@ -674,13 +679,13 @@
                             </ListBox.ItemsPanel>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Border x:Name="card" Background="#1C1C22" BorderBrush="#2C2C36" BorderThickness="1" CornerRadius="7" Padding="8,7" Margin="0,0,5,5" Cursor="Hand" ToolTip="{Binding Description}">
+                                    <Border x:Name="card" Background="#1C1C22" BorderBrush="#2C2C36" BorderThickness="1" CornerRadius="7" Padding="8,7" Margin="0,0,5,5" Cursor="Hand" ToolTip="{Binding CardTooltip}">
                                         <StackPanel>
                                             <DockPanel Margin="0,0,0,5">
                                                 <Border DockPanel.Dock="Right" Background="{Binding StatusBg}" CornerRadius="4" Padding="5,1" VerticalAlignment="Center" Margin="4,0,0,0">
                                                     <StackPanel Orientation="Horizontal">
                                                         <Ellipse Width="5" Height="5" Fill="{Binding StatusDot}" Margin="0,0,4,0" VerticalAlignment="Center"/>
-                                                        <TextBlock Text="{Binding StatusLabel}" FontSize="9.5" FontWeight="Medium" Foreground="{Binding StatusFg}" MaxWidth="74" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Text="{Binding StatusLabel}" FontSize="9.5" FontWeight="Medium" Foreground="{Binding StatusFg}" MaxWidth="64" TextTrimming="CharacterEllipsis"/>
                                                     </StackPanel>
                                                 </Border>
                                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -1230,15 +1235,25 @@
                                 </DockPanel>
                             </Border>
 
+                            <Border x:Name="BorderReviewDiskWarn" Background="#2A2013" BorderBrush="#784F16" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,0,0,10" Visibility="Collapsed">
+                                <TextBlock x:Name="TxtReviewDiskWarn" Tag="loc:ReviewDiskWarnText" Text="Low free space on system drive." Foreground="#FDE68A" FontSize="12" TextWrapping="Wrap"/>
+                            </Border>
+
                             <Border Style="{StaticResource CardBorder}" Padding="14,12" Margin="0,0,0,10">
                                 <DockPanel>
-                                    <Button x:Name="BtnApplyAllSetup" DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Height="38" Padding="20,0" Content="Apply Setup" VerticalAlignment="Center"/>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button x:Name="BtnPreviewPlan" Style="{StaticResource SecondaryBtn}" Height="38" Padding="14,0" Margin="0,0,8,0" Tag="loc:BtnPreviewPlan" Content="Preview Commands"/>
+                                        <Button x:Name="BtnApplyAllSetup" Style="{StaticResource PrimaryBtn}" Height="38" Padding="20,0" Content="Apply Setup"/>
+                                    </StackPanel>
                                     <StackPanel VerticalAlignment="Center">
-                                        <CheckBox x:Name="ChkRestorePoint" IsChecked="True" Margin="0,0,0,7">
+                                        <CheckBox x:Name="ChkRestorePoint" IsChecked="True" Margin="0,0,0,6">
                                             <TextBlock Tag="loc:OptCreateRestorePoint" Text="Create a System Restore Point before making changes (Recommended)" Foreground="#E4E4E7" FontSize="12.5"/>
                                         </CheckBox>
-                                        <CheckBox x:Name="ChkPostCleanup" IsChecked="False">
+                                        <CheckBox x:Name="ChkPostCleanup" IsChecked="False" Margin="0,0,0,6">
                                             <TextBlock Tag="loc:OptPostCleanCache" Text="Clean Windows Update &amp; temporary files after setup" Foreground="#D4D4D8" FontSize="12"/>
+                                        </CheckBox>
+                                        <CheckBox x:Name="ChkDryRunGui" IsChecked="False">
+                                            <TextBlock Tag="loc:OptDryRunGui" Text="Simulation mode (Dry-Run: preview commands without modifying Windows)" Foreground="#7DD3FC" FontSize="12"/>
                                         </CheckBox>
                                     </StackPanel>
                                 </DockPanel>

@@ -38,6 +38,24 @@ function Invoke-WinForgeWithLogMutex {
     }
 }
 
+function Invoke-WinForgeLogRotation {
+    <# Rotates active winforge.log to winforge.prev.log when file size reaches the configured threshold (default 2 MB). #>
+    param(
+        [string]$LogPath = "",
+        [int64]$MaxBytes = 2097152
+    )
+    if ([string]::IsNullOrWhiteSpace($LogPath) -and $sync) { $LogPath = $sync.LogFile }
+    if ([string]::IsNullOrWhiteSpace($LogPath) -or (-not (Test-Path -LiteralPath $LogPath))) { return $false }
+    try {
+        $info = Get-Item -LiteralPath $LogPath -ErrorAction Stop
+        if ($info.Length -ge $MaxBytes) {
+            Move-Item -LiteralPath $LogPath -Destination "$LogPath.prev.log" -Force -ErrorAction Stop
+            return $true
+        }
+    } catch { }
+    return $false
+}
+
 function Write-WinForgeLog {
     param(
         [Parameter(Mandatory = $true)]
@@ -53,6 +71,7 @@ function Write-WinForgeLog {
     if ($sync -and $sync.LogFile) {
         try {
             $null = Invoke-WinForgeWithLogMutex -Action {
+                $null = Invoke-WinForgeLogRotation -LogPath $sync.LogFile
                 [System.IO.File]::AppendAllText($sync.LogFile, ($line + [Environment]::NewLine), [System.Text.Encoding]::UTF8)
             }
         } catch { }
@@ -527,6 +546,34 @@ function Get-WinForgeSystemTelemetry {
     }
 }
 
+function Set-WinForgeLastProfilePath {
+    <# Remembers the last user-exported or loaded profile path inside central temp workspace. #>
+    param([string]$FilePath)
+    if ([string]::IsNullOrWhiteSpace($FilePath)) { return }
+    try {
+        $tmpRoot = (Get-WinForgeTempDir).TrimEnd('\')
+        if ($FilePath.StartsWith($tmpRoot, [StringComparison]::OrdinalIgnoreCase)) { return }
+        if ($sync) { $sync.LastProfilePath = $FilePath }
+        $marker = Join-Path $tmpRoot "last_profile.path"
+        [System.IO.File]::WriteAllText($marker, $FilePath, [System.Text.UTF8Encoding]::new($false))
+    } catch { }
+}
+
+function Get-WinForgeLastProfilePath {
+    <# Returns the last remembered user profile JSON path if it still exists on disk. #>
+    try {
+        if ($sync -and $sync.LastProfilePath -and (Test-Path -LiteralPath $sync.LastProfilePath)) {
+            return [string]$sync.LastProfilePath
+        }
+        $marker = Join-Path (Get-WinForgeTempDir) "last_profile.path"
+        if (Test-Path -LiteralPath $marker) {
+            $p = ([System.IO.File]::ReadAllText($marker, [System.Text.Encoding]::UTF8)).Trim()
+            if ($p -and (Test-Path -LiteralPath $p)) { return $p }
+        }
+    } catch { }
+    return ""
+}
+
 function Export-WinForgeConfig {
     param(
         [Parameter(Mandatory = $true)]
@@ -575,6 +622,7 @@ function Export-WinForgeConfig {
         }
         $json = $payload | ConvertTo-Json -Depth 6
         [System.IO.File]::WriteAllText($FilePath, $json, [System.Text.UTF8Encoding]::new($false))
+        Set-WinForgeLastProfilePath -FilePath $FilePath
         Write-WinForgeLog -Level "OK" -Component "Config" -Message "Exported configuration to $FilePath"
         return $true
     } catch {
@@ -689,6 +737,7 @@ function Import-WinForgeConfig {
             Update-WinForgeReviewSummary
         }
         Write-WinForgeLog -Level "OK" -Component "Config" -Message "Imported configuration from $FilePath"
+        Set-WinForgeLastProfilePath -FilePath $FilePath
         return $true
     } catch {
         Write-WinForgeLog -Level "ERROR" -Component "Config" -Message "Import failed: $($_.Exception.Message)"

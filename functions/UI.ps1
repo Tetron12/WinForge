@@ -274,6 +274,24 @@ function Show-WinForgeUI {
     foreach ($loadBtn in @("BtnReviewLoadCfg", "BtnHomeLoadCfg")) {
         if ($sync.Controls[$loadBtn]) { $sync.Controls[$loadBtn].Add_Click($invokeProfileLoad) }
     }
+    $lastProfPath = Get-WinForgeLastProfilePath
+    if ($sync.Controls["BtnHomeReloadLast"]) {
+        if ($lastProfPath) {
+            $sync.Controls["BtnHomeReloadLast"].Visibility = [System.Windows.Visibility]::Visible
+            $sync.Controls["BtnHomeReloadLast"].ToolTip = $lastProfPath
+        }
+        $sync.Controls["BtnHomeReloadLast"].Add_Click({
+            $p = Get-WinForgeLastProfilePath
+            if ($p -and (Import-WinForgeConfig -FilePath $p)) {
+                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgProfileLoaded" -FormatArgs @([System.IO.Path]::GetFileName($p)) }
+            }
+        })
+    }
+    if ($sync.Controls["BtnPreviewPlan"]) {
+        $sync.Controls["BtnPreviewPlan"].Add_Click({
+            Show-WinForgeDryRunPreview
+        })
+    }
     if ($sync.Controls["BtnRetryFailed"]) {
         $sync.Controls["BtnRetryFailed"].Add_Click({
             if ($sync.LastFailedAppIds -and $sync.LastFailedAppIds.Count -gt 0) {

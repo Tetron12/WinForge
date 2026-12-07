@@ -114,15 +114,66 @@ function Get-WinForgeStartupItems {
         } catch { }
     }
 
+    if (Get-Command Get-ScheduledTask -ErrorAction SilentlyContinue) {
+        try {
+            $logonTasks = @(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object {
+                $_.TaskPath -notlike '\Microsoft\Windows\*' -and
+                ($_.Triggers | Where-Object { $_.CimClass -and $_.CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger' })
+            })
+            foreach ($tsk in $logonTasks) {
+                $act = $tsk.Actions | Select-Object -First 1
+                $exe = if ($act -and $act.Execute) { [string]$act.Execute } else { "" }
+                $arg = if ($act -and $act.Arguments) { " $($act.Arguments)" } else { "" }
+                $cmdStr = ($exe + $arg).Trim()
+                if ([string]::IsNullOrWhiteSpace($cmdStr)) { $cmdStr = "$($tsk.TaskPath)$($tsk.TaskName)" }
+                $isEn = ($tsk.State -ne 'Disabled')
+                $items += [PSCustomObject]@{
+                    Id           = "Task::$($tsk.TaskPath)$($tsk.TaskName)"
+                    Name         = $tsk.TaskName
+                    TaskPath     = $tsk.TaskPath
+                    TaskName     = $tsk.TaskName
+                    Command      = $cmdStr
+                    Scope        = "ScheduledTask"
+                    ScopeLabel   = "Scheduled Task"
+                    RunPath      = $tsk.TaskPath
+                    ApprovedPath = $tsk.TaskPath
+                    RequiresAdm  = ($tsk.Principal -and $tsk.Principal.RunLevel -eq 'Highest')
+                    IsEnabled    = [bool]$isEn
+                }
+            }
+        } catch { }
+    }
+
     return ($items | Sort-Object Name, ScopeLabel)
 }
 
 function Set-WinForgeStartupItemState {
-    <# Enables or disables a Run registry or Startup folder entry non-destructively via Windows StartupApproved binary flags. #>
+    <# Enables or disables a Run registry, Startup folder, or Scheduled Task startup entry safely. #>
     param(
         [Parameter(Mandatory = $true)]$StartupItem,
         [Parameter(Mandatory = $true)][bool]$Enabled
     )
+
+    if (-not $StartupItem) { return $false }
+    if ($StartupItem.Scope -eq "ScheduledTask") {
+        if ($StartupItem.RequiresAdm -and (-not (Test-WinForgeAdmin))) {
+            Write-WinForgeLog -Level "WARN" -Component "Startup" -Message "Administrator rights required to change scheduled startup task '$($StartupItem.Name)'."
+            return $false
+        }
+        try {
+            if ($Enabled) {
+                Enable-ScheduledTask -TaskPath $StartupItem.TaskPath -TaskName $StartupItem.TaskName -ErrorAction Stop | Out-Null
+            } else {
+                Disable-ScheduledTask -TaskPath $StartupItem.TaskPath -TaskName $StartupItem.TaskName -ErrorAction Stop | Out-Null
+            }
+            $stateWord = if ($Enabled) { "Enabled" } else { "Disabled" }
+            Write-WinForgeLog -Level "OK" -Component "Startup" -Message "$stateWord scheduled startup task '$($StartupItem.Name)'."
+            return $true
+        } catch {
+            Write-WinForgeLog -Level "ERROR" -Component "Startup" -Message "Failed updating scheduled task '$($StartupItem.Name)': $($_.Exception.Message)"
+            return $false
+        }
+    }
 
     $valName = if ($StartupItem.PSObject.Properties["ValueName"] -and $StartupItem.ValueName) { $StartupItem.ValueName } else { $StartupItem.Name }
     if (-not $StartupItem -or -not $StartupItem.ApprovedPath -or -not $valName) {

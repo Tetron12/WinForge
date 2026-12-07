@@ -1,4 +1,4 @@
-# WinForge UI Wizard & Orchestration - Step Navigation, Home Profiles, Localization Sync, Review & Apply
+﻿# WinForge UI Wizard & Orchestration - Step Navigation, Home Profiles, Localization Sync, Review & Apply
 
 function Test-WinForgeStepReady {
     <# Allows Steps 0..4 to open immediately for browsing while Step 5 waits for active catalog scans to settle. #>
@@ -381,6 +381,9 @@ function Update-WinForgeLocalizedDynamicContent {
             } elseif ($a.RawDescription) {
                 $a.Description = Get-WinForgeCatalogLocalizedField -Kind "App" -Id $a.Id -Field "Description" -DefaultText $a.RawDescription
             }
+            if ($a.PSObject.Properties["CardTooltip"]) {
+                $a.CardTooltip = "$($a.Name) · $($a.WingetId)`n$($a.CategoryDisplay)`n`n$($a.Description)"
+            }
         }
         Update-WinForgeAppsView
     }
@@ -515,6 +518,18 @@ function Update-WinForgeReviewSummary {
         $sync.Controls["BtnApplyAllSetup"].Content = Get-WinForgeText -Key "BtnApplyAllSetup" -FormatArgs @($totalActions)
         if (-not $sync.IsApplyingSetup) {
             $sync.Controls["BtnApplyAllSetup"].IsEnabled = ($totalActions -gt 0)
+        }
+    }
+    if ($sync.Controls["BtnPreviewPlan"]) {
+        $sync.Controls["BtnPreviewPlan"].IsEnabled = ($totalActions -gt 0) -and (-not $sync.IsApplyingSetup)
+    }
+    if ($sync.Controls["BorderReviewDiskWarn"]) {
+        $freeGb = if ($sync.LastTelemetry -and $null -ne $sync.LastTelemetry.DiskFreeGB) { [double]$sync.LastTelemetry.DiskFreeGB } else { 100.0 }
+        $heavySelected = ($newApps.Count -ge 5) -or (@($newApps | Where-Object { $_.Id -in @("visualstudio2022", "visualstudio2026", "unity", "dockerdesktop") }).Count -gt 0)
+        $showDiskWarn = ($freeGb -gt 0 -and $freeGb -lt 15 -and $heavySelected)
+        $sync.Controls["BorderReviewDiskWarn"].Visibility = if ($showDiskWarn) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        if ($showDiskWarn -and $sync.Controls["TxtReviewDiskWarn"]) {
+            $sync.Controls["TxtReviewDiskWarn"].Text = Get-WinForgeText -Key "ReviewDiskWarnText" -FormatArgs @($freeGb)
         }
     }
     if ($sync.Controls["BorderReviewAdminWarn"]) {
@@ -709,6 +724,89 @@ function Confirm-WinForgeHomeQuickApply {
     return ([System.Windows.MessageBox]::Show($sync.Form, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -eq [System.Windows.MessageBoxResult]::Yes)
 }
 
+function New-WinForgeDryRunCommandReport {
+    <# Builds a complete command-level simulation preview of every queued action without modifying Windows. #>
+    $selectedApps = @($sync.AppItems | Where-Object { $_.IsSelected -and (-not (Test-WinForgeAppInstalled $_)) })
+    $gpuWingetIds = @()
+    if ($sync.GpuCardsModel) {
+        foreach ($g in $sync.GpuCardsModel) {
+            if ($g.QueuePrimaryTool -and $g.PrimaryToolId -and ($gpuWingetIds -notcontains $g.PrimaryToolId)) { $gpuWingetIds += $g.PrimaryToolId }
+            if ($g.QueueDdu -and ($gpuWingetIds -notcontains "Wagnardsoft.DisplayDriverUninstaller")) { $gpuWingetIds += "Wagnardsoft.DisplayDriverUninstaller" }
+        }
+    }
+    foreach ($r in (Get-WinForgeQueuedRuntimeItems -SelectedApps $selectedApps)) {
+        if ($r.WingetId -and ($gpuWingetIds -notcontains $r.WingetId)) { $gpuWingetIds += $r.WingetId }
+    }
+    $debloatIds = @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.PackageId })
+    $tweakList  = @($sync.TweakItems | Where-Object { $_.IsSelected })
+    $dnsSel = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { $sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "__KEEP__" }
+
+    $lines = @(
+        "[DRY-RUN] " + (Get-WinForgeText -Key "MsgDryRunDone"),
+        ""
+    )
+    if ($sync.Controls["ChkRestorePoint"] -and $sync.Controls["ChkRestorePoint"].IsChecked) {
+        $lines += "-> Checkpoint-Computer / SystemRestore::CreateRestorePoint"
+    }
+    foreach ($tw in $tweakList) {
+        $lines += "-> [Tweak] $($tw.Title) ($($tw.Id))"
+        if ($tw.Raw -and $tw.Raw.Registry) {
+            foreach ($r in $tw.Raw.Registry) {
+                $valStr = if ($r.PSObject.Properties["ApplyValue"] -and $null -ne $r.ApplyValue) { [string]$r.ApplyValue } else { "" }
+                $lines += "     REG $($r.Path)\$($r.Name) = $valStr"
+            }
+        }
+    }
+    if ($dnsSel -eq "__DHCP__") {
+        $lines += "-> [DNS] Set-DnsClientServerAddress -ResetServerAddresses"
+    } elseif ($dnsSel -and $dnsSel -ne "__KEEP__") {
+        $lines += "-> [DNS] Set-DnsClientServerAddress + Add-DnsClientDohServerAddress ($dnsSel)"
+    }
+    if ($sync.Controls["ChkQueueOneDrive"] -and $sync.Controls["ChkQueueOneDrive"].IsChecked) { $lines += "-> [Cleanup] OneDriveSetup.exe /uninstall + DisableFileSyncNGSC=1" }
+    if ($sync.Controls["ChkQueueRemoveEdge"] -and $sync.Controls["ChkQueueRemoveEdge"].IsChecked) { $lines += "-> [Cleanup] Edge setup.exe --force-uninstall (keep WebView2)" }
+    if ($sync.Controls["ChkQueueDisableDefender"] -and $sync.Controls["ChkQueueDisableDefender"].IsChecked) { $lines += "-> [Cleanup] Disable Windows Defender & SmartScreen policies" }
+    if ($sync.Controls["ChkQueueRemoveXbox"] -and $sync.Controls["ChkQueueRemoveXbox"].IsChecked) { $lines += "-> [Cleanup] Remove Xbox Appx + AllowGameDVR=0" }
+    foreach ($did in $debloatIds) {
+        $lines += "-> [Appx] Remove-AppxPackage $did"
+    }
+    foreach ($gid in $gpuWingetIds) {
+        $t = Resolve-WinForgeWingetTarget -RawId $gid
+        $lines += "-> winget install --id $($t.PackageId) --exact --silent"
+    }
+    foreach ($ap in $selectedApps) {
+        $t = Resolve-WinForgeWingetTarget -RawId $ap.WingetId
+        $lines += "-> winget install --id $($t.PackageId) --exact $($t.SourceArgs -join ' ') --silent"
+    }
+    if ($sync.Controls["ChkPostCleanup"] -and $sync.Controls["ChkPostCleanup"].IsChecked) {
+        $lines += "-> [Post] Clear %TEMP% & SoftwareDistribution\Download"
+    }
+    return ($lines -join [Environment]::NewLine)
+}
+
+function Show-WinForgeDryRunPreview {
+    <# Displays simulated commands directly in Step 5 result banner without altering Windows. #>
+    $rep = New-WinForgeDryRunCommandReport
+    $sync.LastSetupReportText = $rep
+    if ($sync.Controls -and $sync.Controls["BorderReviewResult"]) {
+        $pal = Get-WinForgeStatusPalette "info"
+        $bc = [System.Windows.Media.BrushConverter]::new()
+        $sync.Controls["BorderReviewResult"].Background = $bc.ConvertFromString($pal.Bg)
+        $sync.Controls["BorderReviewResult"].BorderBrush = $bc.ConvertFromString($pal.Dot)
+        $sync.Controls["TxtReviewResultTitle"].Foreground = $bc.ConvertFromString($pal.Fg)
+        $sync.Controls["TxtReviewResultTitle"].Text = Get-WinForgeText -Key "BtnPreviewPlan"
+        $sync.Controls["TxtReviewResultDetail"].Text = Get-WinForgeText -Key "MsgDryRunDone"
+        if ($sync.Controls["TxtReviewDetailedReport"]) {
+            $sync.Controls["TxtReviewDetailedReport"].Text = $rep
+            $sync.Controls["TxtReviewDetailedReport"].Visibility = [System.Windows.Visibility]::Visible
+        }
+        if ($sync.Controls["BtnRetryFailed"]) { $sync.Controls["BtnRetryFailed"].Visibility = [System.Windows.Visibility]::Collapsed }
+        if ($sync.Controls["BtnRebootNow"]) { $sync.Controls["BtnRebootNow"].Visibility = [System.Windows.Visibility]::Collapsed }
+        $sync.Controls["BorderReviewResult"].Visibility = [System.Windows.Visibility]::Visible
+    }
+    if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgDryRunDone" }
+    Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message $rep
+}
+
 function Invoke-WinForgeQueuedSetup {
     param(
         [switch]$SkipConfirm,
@@ -717,6 +815,10 @@ function Invoke-WinForgeQueuedSetup {
 
     if ($sync.IsApplyingSetup) { return }
     $isRetryMode = ($RetryAppIds -and $RetryAppIds.Count -gt 0)
+    if (-not $isRetryMode -and $sync.Controls -and $sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked) {
+        Show-WinForgeDryRunPreview
+        return
+    }
 
     if ($isRetryMode) {
         $appIds = @($RetryAppIds)

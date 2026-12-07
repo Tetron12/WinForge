@@ -631,5 +631,21 @@ $upDryOk = ($LASTEXITCODE -eq 0) -and ($upDryOut -match 'winget upgrade --all')
 $phase2XamlOk = ($xamlUxRaw -match 'x:Name="LstApps"[\s\S]{0,260}UniformGrid Columns="7"') -and ($xamlUxRaw -match 'x:Name="ChkAppsInstalledOnly"') -and ($xamlUxRaw -match 'x:Name="BtnAppsUninstallSelected"') -and ($xamlUxRaw -match 'x:Name="BtnSearchCustomWinget"') -and ($xamlUxRaw -match 'x:Name="BorderWingetSearchResults"') -and ($xamlUxRaw -match 'x:Name="BtnRestoreOneDrive"') -and ($xamlUxRaw -match 'x:Name="BtnRestoreXbox"') -and ($xamlUxRaw -match 'x:Name="BtnOpenStartupLocation"') -and ($xamlUxRaw -match 'x:Name="ChkTweaksAppliedOnly"') -and ($xamlUxRaw -match 'x:Name="BtnVerifyDns"') -and ($xamlUxRaw -match 'x:Name="BtnReviewRestartExplorer"')
 Assert-True ($fnPhase2Ok -and (Test-Path -LiteralPath $exeExtract) -and ($null -ne $dnsVer) -and $locRepOk -and $upDryOk -and $phase2XamlOk) "Winget Uninstall/Search, OneDrive/Xbox restore, Startup path resolver, DNS verify, localized reports, -UpgradeAll DryRun, and new XAML controls verified"
 
+# 34. Log Rotation, Last Profile Path Helper, CardTooltip, Batch Partial Warning, ScheduledTask Startup, Offline GPU & Dry-Run Preview
+$rotLog = Join-Path (Get-WinForgeTempDir) "rot_test.log"
+[System.IO.File]::WriteAllText($rotLog, ("X" * 1024), [System.Text.Encoding]::UTF8)
+$rotDone = Invoke-WinForgeLogRotation -LogPath $rotLog -MaxBytes 512
+$prevRotExists = Test-Path -LiteralPath "$rotLog.prev.log"
+Remove-Item -LiteralPath $rotLog, "$rotLog.prev.log" -Force -ErrorAction SilentlyContinue
+$cardTipSample = ($sync.AppItems | Where-Object { $_.WingetId } | Select-Object -First 1).CardTooltip
+$tipOk = (-not [string]::IsNullOrWhiteSpace($cardTipSample)) -and ($cardTipSample -match '\.')
+$dryCmdPreview = New-WinForgeDryRunCommandReport
+$dryPrevOk = ($dryCmdPreview -match '\[DRY-RUN\]') -and ($dryCmdPreview -match 'REG .+ = \S+')
+$scannersSrc34 = Get-Content -LiteralPath (Join-Path $root "functions\UI.Scanners.ps1") -Raw
+$appsUiSrc34   = Get-Content -LiteralPath (Join-Path $root "functions\UI.Apps.ps1") -Raw
+$phase3CodeOk = ($scannersSrc34 -match 'GpuWuOffline') -and ($scannersSrc34 -match 'ScopeScheduledTask') -and ($appsUiSrc34 -match 'MsgBatchPartialWarn') -and ($appsUiSrc34 -match 'UpdatingAppFilters')
+$phase3XamlOk = ($xamlUxRaw -match 'x:Name="BtnHomeReloadLast"') -and ($xamlUxRaw -match 'x:Name="BorderReviewDiskWarn"') -and ($xamlUxRaw -match 'x:Name="ChkDryRunGui"') -and ($xamlUxRaw -match 'x:Name="BtnPreviewPlan"') -and ($xamlUxRaw -match 'ToolTip="\{Binding CardTooltip\}"')
+Assert-True ($rotDone -and $prevRotExists -and $tipOk -and $dryPrevOk -and $phase3CodeOk -and $phase3XamlOk) "Log rotation, CardTooltip WingetId/Cat, Dry-Run GUI preview, ScheduledTask/Offline GPU, mutual filter guard & batch warnings verified"
+
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

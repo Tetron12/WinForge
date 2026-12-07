@@ -251,6 +251,7 @@ function Update-WinForgeStartupView {
         "HKLM32"        = "ScopeLocalMachineX86"
         "StartupUser"   = "ScopeStartupFolder"
         "StartupCommon" = "ScopeStartupFolder"
+        "ScheduledTask" = "ScopeScheduledTask"
     }
     $lblOpenLoc = Get-WinForgeText -Key "BtnOpenLocation"
     foreach ($it in $rawItems) {
@@ -383,7 +384,15 @@ function Update-WinForgeGpuCards {
                 return $null
             } -OnComplete {
                 param($offers)
-                if ($null -eq $offers -or (-not $sync.LastGpuList)) { return }
+                if (-not $sync.LastGpuList) { return }
+                if ($null -eq $offers) {
+                    foreach ($g in $sync.LastGpuList) {
+                        $g.WuKey = "GpuWuOffline"
+                        $g.WuArgs = @()
+                    }
+                    New-WinForgeLocalizedGpuCards
+                    return
+                }
                 $offerArr = @($offers | Where-Object { $_ })
                 foreach ($g in $sync.LastGpuList) {
                     if ($offerArr.Count -gt 0) {
