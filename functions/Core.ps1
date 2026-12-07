@@ -44,7 +44,7 @@ function Invoke-WinForgeLogRotation {
         [string]$LogPath = "",
         [int64]$MaxBytes = 2097152
     )
-    if ([string]::IsNullOrWhiteSpace($LogPath) -and $sync) { $LogPath = $sync.LogFile }
+    if ([string]::IsNullOrWhiteSpace($LogPath) -and $sync) { $LogPath = [string]$sync["LogPath"]; if (-not $LogPath) { $LogPath = [string]$sync["LogFile"] } }
     if ([string]::IsNullOrWhiteSpace($LogPath) -or (-not (Test-Path -LiteralPath $LogPath))) { return $false }
     try {
         $info = Get-Item -LiteralPath $LogPath -ErrorAction Stop
@@ -68,11 +68,11 @@ function Write-WinForgeLog {
     $timestamp = Get-Date -Format "HH:mm:ss"
     $line = "[$timestamp][$Level][$Component] $Message"
 
-    if ($sync -and $sync.LogFile) {
+    if ($sync -and $sync["LogFile"]) {
         try {
             $null = Invoke-WinForgeWithLogMutex -Action {
-                $null = Invoke-WinForgeLogRotation -LogPath $sync.LogFile
-                [System.IO.File]::AppendAllText($sync.LogFile, ($line + [Environment]::NewLine), [System.Text.Encoding]::UTF8)
+                $null = Invoke-WinForgeLogRotation -LogPath $sync["LogFile"]
+                [System.IO.File]::AppendAllText($sync["LogFile"], ($line + [Environment]::NewLine), [System.Text.Encoding]::UTF8)
             }
         } catch { }
     }
@@ -86,23 +86,26 @@ function Write-WinForgeLog {
             default { [ConsoleColor]::Gray }
         }
         [Console]::ForegroundColor = $color
-        [Console]::WriteLine($line)
-        [Console]::ForegroundColor = $prevColor
+        try {
+            [Console]::WriteLine($line)
+        } finally {
+            [Console]::ForegroundColor = $prevColor
+        }
     } catch {
         Write-Host $line
     }
 
-    if ($sync -and $sync.Form -and $sync.LogBox) {
-        if ($sync.Form.Dispatcher.CheckAccess()) {
+    if ($sync -and $sync["Form"] -and $sync["LogBox"]) {
+        if ($sync["Form"].Dispatcher.CheckAccess()) {
             try {
-                $sync.LogBox.AppendText($line + [Environment]::NewLine)
-                $sync.LogBox.ScrollToEnd()
+                $sync["LogBox"].AppendText($line + [Environment]::NewLine)
+                $sync["LogBox"].ScrollToEnd()
             } catch { }
         } else {
-            if (-not $sync.PendingLogQueue) {
-                $sync.PendingLogQueue = [System.Collections.Concurrent.ConcurrentQueue[hashtable]]::new()
+            if (-not $sync["PendingLogQueue"]) {
+                $sync["PendingLogQueue"] = [System.Collections.Concurrent.ConcurrentQueue[hashtable]]::new()
             }
-            $sync.PendingLogQueue.Enqueue(@{ Line = $line })
+            $sync["PendingLogQueue"].Enqueue(@{ Line = $line })
         }
     }
 }
@@ -116,12 +119,12 @@ function Set-WinForgeRegistryValue {
         [string]$Type = "DWord"
     )
     if (-not (Test-Path -LiteralPath $Path)) {
-        New-Item -Path $Path -Force | Out-Null
+        New-Item -Path $Path -Force -ErrorAction Stop | Out-Null
     }
     if ($Name -eq "(Default)") {
-        Set-Item -LiteralPath $Path -Value $Value -Force
+        Set-Item -LiteralPath $Path -Value $Value -Force -ErrorAction Stop
     } else {
-        Set-ItemProperty -LiteralPath $Path -Name $Name -Value $Value -Type $Type -Force
+        Set-ItemProperty -LiteralPath $Path -Name $Name -Value $Value -Type $Type -Force -ErrorAction Stop
     }
 }
 
@@ -191,6 +194,9 @@ function Initialize-WinForgeRunspacePool {
         $iss.Commands.Add((New-Object System.Management.Automation.Runspaces.SessionStateFunctionEntry($f.Name, $f.Definition)))
     }
 
+    if (-not $sync.PendingLogQueue) {
+        $sync.PendingLogQueue = [System.Collections.Concurrent.ConcurrentQueue[hashtable]]::new()
+    }
     $pool = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspacePool(1, 4, $iss, $Host)
     $pool.ApartmentState = [System.Threading.ApartmentState]::STA
     $pool.Open()
@@ -283,7 +289,7 @@ function Set-WinForgeBusyState {
         [bool]$IsBusy,
         [string]$Label = ""
     )
-    if (-not $sync.Form) { return }
+    if (-not $sync -or -not $sync["Form"]) { return }
     try {
         if ($sync.Form.Dispatcher.CheckAccess()) {
             Set-WinForgeProgressUiDirect -IsDeterminate $false -IsBusy $IsBusy -Label $Label
@@ -307,7 +313,7 @@ function Set-WinForgeProgress {
         [int]$Total,
         [string]$Message = ""
     )
-    if (-not $sync.Form) { return }
+    if (-not $sync -or -not $sync["Form"]) { return }
     try {
         $safeTotal = [Math]::Max(1, $Total)
         $safeCur = [Math]::Max(0, [Math]::Min($safeTotal, $Current))
@@ -343,8 +349,8 @@ function Invoke-WinForgeUiPump {
         }
     }
 
-    if ($sync.PendingProgressState -and $sync.PendingProgressState.Dirty) {
-        $ps = $sync.PendingProgressState
+    $ps = $sync.PendingProgressState
+    if ($ps -and $ps.Dirty) {
         $ps.Dirty = $false
         Set-WinForgeProgressUiDirect -IsDeterminate ([bool]$ps.IsDeterminate) -IsBusy ([bool]$ps.IsBusy) -Current ([int]$ps.Current) -Total ([int]$ps.Total) -Label ([string]$ps.Label)
     }
@@ -439,6 +445,7 @@ function New-WinForgeRestorePoint {
 
 function Test-WinForgeInternetConnection {
     <# Performs a fast non-blocking connectivity check before starting online package downloads. #>
+    $tcp = $null
     try {
         if (-not [System.Net.NetworkInformation.NetworkInterface]::GetIsNetworkAvailable()) {
             return $false
@@ -448,13 +455,15 @@ function Test-WinForgeInternetConnection {
         $ok = $ar.AsyncWaitHandle.WaitOne(1800, $false)
         if ($ok -and $tcp.Connected) {
             $tcp.EndConnect($ar)
-            $tcp.Close()
             return $true
         }
-        $tcp.Close()
         return $false
     } catch {
         return $false
+    } finally {
+        if ($tcp) {
+            try { $tcp.Close() } catch { }
+        }
     }
 }
 
@@ -463,7 +472,8 @@ function Test-WinForgeWinget {
     if (-not $cmd) { return $false }
     try {
         $ver = & winget.exe --version 2>$null
-        return ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($ver))
+        $verText = ($ver -join " ").Trim()
+        return ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($verText))
     } catch {
         return $false
     }
@@ -486,6 +496,7 @@ function Repair-WinForgeWinget {
             $msixPath = Join-Path $tmpDir "Microsoft.DesktopAppInstaller.msixbundle"
             Write-WinForgeLog -Component "Winget" -Message "Downloading latest Microsoft.DesktopAppInstaller release & dependencies from GitHub..."
             try {
+                [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
                 $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/microsoft/winget-cli/releases/latest" -UseBasicParsing -TimeoutSec 20
                 $asset = $rel.assets | Where-Object { $_.name -like "*.msixbundle" } | Select-Object -First 1
                 $depAsset = $rel.assets | Where-Object { $_.name -like "*Dependencies*.zip" } | Select-Object -First 1
@@ -496,7 +507,7 @@ function Repair-WinForgeWinget {
                         $depDir = Join-Path $tmpDir "deps"
                         Invoke-WebRequest -Uri $depAsset.browser_download_url -OutFile $depZip -UseBasicParsing -TimeoutSec 60
                         Expand-Archive -Path $depZip -DestinationPath $depDir -Force
-                        $arch = if ([Environment]::Is64BitOperatingSystem) { "x64" } else { "x86" }
+                        $arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64" -or $env:PROCESSOR_ARCHITEW6432 -eq "ARM64") { "arm64" } elseif ([Environment]::Is64BitOperatingSystem) { "x64" } else { "x86" }
                         $depPaths = @(Get-ChildItem -LiteralPath $depDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object {
                             $_.Extension -in @(".appx", ".msix") -and ($_.FullName -match "\\$arch\\" -or $_.Name -match "_$arch")
                         } | ForEach-Object { $_.FullName })
@@ -537,11 +548,14 @@ function Get-WinForgeSystemTelemetry {
         $cpu = Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1
         $disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$env:SystemDrive'" -ErrorAction SilentlyContinue
 
-        $ramGb = if ($cs.TotalPhysicalMemory) { [math]::Round($cs.TotalPhysicalMemory / 1GB, 1) } else { 0 }
-        $freeGb = if ($disk.FreeSpace) { [math]::Round($disk.FreeSpace / 1GB, 1) } else { 0 }
-        $totalGb = if ($disk.Size) { [math]::Round($disk.Size / 1GB, 1) } else { 0 }
-        $uptime = if ($os.LastBootUpTime) { (Get-Date) - $os.LastBootUpTime } else { [TimeSpan]::Zero }
+        $ramGb = if ($cs -and $cs.TotalPhysicalMemory) { [math]::Round($cs.TotalPhysicalMemory / 1GB, 1) } else { 0 }
+        $freeGb = if ($disk -and $disk.FreeSpace) { [math]::Round($disk.FreeSpace / 1GB, 1) } else { 0 }
+        $totalGb = if ($disk -and $disk.Size) { [math]::Round($disk.Size / 1GB, 1) } else { 0 }
+        $uptime = if ($os -and $os.LastBootUpTime) { (Get-Date) - $os.LastBootUpTime } else { [TimeSpan]::Zero }
         $hasBattery = [bool](Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)
+        $osCaption = if ($os -and $os.Caption) { ($os.Caption -replace 'Microsoft ', '').Trim() } else { "Windows" }
+        $osBuild = if ($os) { "$($os.Version) (Build $($os.BuildNumber))" } else { [string][Environment]::OSVersion.Version }
+        $cpuName = if ($cpu -and $cpu.Name) { ($cpu.Name -replace '\s+', ' ').Trim() } else { "CPU" }
         $secBoot = "N/A"
         try {
             if (Get-Command Confirm-SecureBootUEFI -ErrorAction SilentlyContinue) {
@@ -559,9 +573,9 @@ function Get-WinForgeSystemTelemetry {
 
         return [PSCustomObject]@{
             ComputerName    = $env:COMPUTERNAME
-            OSCaption       = ($os.Caption -replace 'Microsoft ', '').Trim()
-            OSBuild         = "$($os.Version) (Build $($os.BuildNumber))"
-            CPUName         = ($cpu.Name -replace '\s+', ' ').Trim()
+            OSCaption       = $osCaption
+            OSBuild         = $osBuild
+            CPUName         = $cpuName
             RAMTotalGB      = $ramGb
             DiskDrive       = $env:SystemDrive
             DiskFreeGB      = $freeGb
@@ -596,8 +610,8 @@ function Set-WinForgeLastProfilePath {
 function Get-WinForgeLastProfilePath {
     <# Returns the last remembered user profile JSON path if it still exists on disk. #>
     try {
-        if ($sync -and $sync.LastProfilePath -and (Test-Path -LiteralPath $sync.LastProfilePath)) {
-            return [string]$sync.LastProfilePath
+        if ($sync -and $sync["LastProfilePath"] -and (Test-Path -LiteralPath $sync["LastProfilePath"])) {
+            return [string]$sync["LastProfilePath"]
         }
         $marker = Join-Path (Get-WinForgeTempDir) "last_profile.path"
         if (Test-Path -LiteralPath $marker) {
@@ -614,74 +628,74 @@ function Export-WinForgeConfig {
         [string]$FilePath
     )
     try {
-        $hasUi = ($sync.Form -and $sync.Controls)
-        $appsOut = if ($sync.AppItems) { @($sync.AppItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Id }) } else { @($sync.SelectedAppIds) }
+        $hasUi = [bool]($sync["Form"] -and $sync["Controls"])
+        $appsOut = if ($sync["AppItems"]) { @($sync["AppItems"] | Where-Object { $_.IsSelected } | ForEach-Object { $_.Id }) } else { @($sync["SelectedAppIds"]) }
         $catalogIds = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-        if ($sync.configs -and $sync.configs.applications) {
-            foreach ($ca in $sync.configs.applications) { if ($ca.Id) { $null = $catalogIds.Add([string]$ca.Id) } }
+        if ($sync["configs"] -and $sync["configs"]["applications"]) {
+            foreach ($ca in $sync["configs"]["applications"]) { if ($ca.Id) { $null = $catalogIds.Add([string]$ca.Id) } }
         }
         $customAppsOut = @()
-        if ($sync.AppItems) {
-            foreach ($ap in $sync.AppItems) {
+        if ($sync["AppItems"]) {
+            foreach ($ap in $sync["AppItems"]) {
                 $isCustom = ($ap.PSObject.Properties["CustomWingetDescId"] -and $ap.CustomWingetDescId) -or (-not $catalogIds.Contains([string]$ap.Id))
                 if ($isCustom -and $ap.IsSelected) {
                     $customAppsOut += [PSCustomObject]@{ Id = [string]$ap.Id; Name = [string]$ap.Name; WingetId = [string]$ap.WingetId; Category = [string]$ap.Category }
                 }
             }
         }
-        $runtimesOut = if ($sync.RuntimeItems) { @($sync.RuntimeItems | Where-Object { $_.IsSelected } | ForEach-Object { [string]$_.Id }) } else { @() }
-        $tweaksOut = if ($sync.TweakItems) { @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Id }) } else { @($sync.SelectedTweakIds) }
-        $debloatOut = if ($sync.DebloatItems) { @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.PackageId }) } else { @($sync.SelectedDebloatIds) }
-        $oneDriveOut   = if ($hasUi -and $sync.Controls["ChkQueueOneDrive"]) { [bool]$sync.Controls["ChkQueueOneDrive"].IsChecked } else { [bool]$sync.SelectedOneDrive }
-        $edgeOut       = if ($hasUi -and $sync.Controls["ChkQueueRemoveEdge"]) { [bool]$sync.Controls["ChkQueueRemoveEdge"].IsChecked } else { [bool]$sync.SelectedRemoveEdge }
-        $defenderOut   = if ($hasUi -and $sync.Controls["ChkQueueDisableDefender"]) { [bool]$sync.Controls["ChkQueueDisableDefender"].IsChecked } else { [bool]$sync.SelectedDisableDefender }
-        $xboxOut       = if ($hasUi -and $sync.Controls["ChkQueueRemoveXbox"]) { [bool]$sync.Controls["ChkQueueRemoveXbox"].IsChecked } else { [bool]$sync.SelectedRemoveXbox }
-        $cleanCacheOut = if ($hasUi -and $sync.Controls["ChkPostCleanup"]) { [bool]$sync.Controls["ChkPostCleanup"].IsChecked } else { [bool]$sync.SelectedCleanCache }
-        $wizardStepOut = if ($hasUi -and $null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
-        $wingetScopeOut = if ($hasUi -and $sync.Controls["CmbWingetScope"] -and $sync.Controls["CmbWingetScope"].SelectedItem) {
-            [string]$sync.Controls["CmbWingetScope"].SelectedItem.RawKey
-        } elseif ($sync.WingetScope) { [string]$sync.WingetScope } else { "" }
-        $updatePolicyOut = if ($hasUi -and $sync.Controls["CmbUpdatePolicy"] -and $sync.Controls["CmbUpdatePolicy"].SelectedItem) {
-            [string]$sync.Controls["CmbUpdatePolicy"].SelectedItem.RawKey
-        } elseif ($sync.SelectedUpdatePolicy) { [string]$sync.SelectedUpdatePolicy } else { "Keep" }
-        $powerPlanOut = if ($hasUi -and $sync.Controls["CmbPowerPlan"] -and $sync.Controls["CmbPowerPlan"].SelectedItem) {
-            [string]$sync.Controls["CmbPowerPlan"].SelectedItem.RawKey
-        } elseif ($sync.SelectedPowerPlanGuid) { [string]$sync.SelectedPowerPlanGuid } else { "" }
-        $hiberOut = if ($hasUi -and $sync.Controls["ChkPowerHibernate"]) {
-            [bool]$sync.Controls["ChkPowerHibernate"].IsChecked
-        } elseif ($null -ne $sync.SelectedHibernation) { [bool]$sync.SelectedHibernation } else { $null }
-        $hostsGuardOut = if ($null -ne $sync.SelectedHostsGuard) {
-            [bool]$sync.SelectedHostsGuard
+        $runtimesOut = if ($sync["RuntimeItems"]) { @($sync["RuntimeItems"] | Where-Object { $_.IsSelected } | ForEach-Object { [string]$_.Id }) } else { @() }
+        $tweaksOut = if ($sync["TweakItems"]) { @($sync["TweakItems"] | Where-Object { $_.IsSelected } | ForEach-Object { $_.Id }) } else { @($sync["SelectedTweakIds"]) }
+        $debloatOut = if ($sync["DebloatItems"]) { @($sync["DebloatItems"] | Where-Object { $_.IsSelected } | ForEach-Object { $_.PackageId }) } else { @($sync["SelectedDebloatIds"]) }
+        $oneDriveOut   = if ($hasUi -and $sync["Controls"]["ChkQueueOneDrive"]) { [bool]$sync["Controls"]["ChkQueueOneDrive"].IsChecked } else { [bool]$sync["SelectedOneDrive"] }
+        $edgeOut       = if ($hasUi -and $sync["Controls"]["ChkQueueRemoveEdge"]) { [bool]$sync["Controls"]["ChkQueueRemoveEdge"].IsChecked } else { [bool]$sync["SelectedRemoveEdge"] }
+        $defenderOut   = if ($hasUi -and $sync["Controls"]["ChkQueueDisableDefender"]) { [bool]$sync["Controls"]["ChkQueueDisableDefender"].IsChecked } else { [bool]$sync["SelectedDisableDefender"] }
+        $xboxOut       = if ($hasUi -and $sync["Controls"]["ChkQueueRemoveXbox"]) { [bool]$sync["Controls"]["ChkQueueRemoveXbox"].IsChecked } else { [bool]$sync["SelectedRemoveXbox"] }
+        $cleanCacheOut = if ($hasUi -and $sync["Controls"]["ChkPostCleanup"]) { [bool]$sync["Controls"]["ChkPostCleanup"].IsChecked } else { [bool]$sync["SelectedCleanCache"] }
+        $wizardStepOut = if ($hasUi -and $null -ne $sync["CurrentWizardStep"]) { [int]$sync["CurrentWizardStep"] } else { 0 }
+        $wingetScopeOut = if ($hasUi -and $sync["Controls"]["CmbWingetScope"] -and $sync["Controls"]["CmbWingetScope"].SelectedItem) {
+            [string]$sync["Controls"]["CmbWingetScope"].SelectedItem.RawKey
+        } elseif ($sync["WingetScope"]) { [string]$sync["WingetScope"] } else { "" }
+        $updatePolicyOut = if ($hasUi -and $sync["Controls"]["CmbUpdatePolicy"] -and $sync["Controls"]["CmbUpdatePolicy"].SelectedItem) {
+            [string]$sync["Controls"]["CmbUpdatePolicy"].SelectedItem.RawKey
+        } elseif ($sync["SelectedUpdatePolicy"]) { [string]$sync["SelectedUpdatePolicy"] } else { "Keep" }
+        $powerPlanOut = if ($hasUi -and $sync["Controls"]["CmbPowerPlan"] -and $sync["Controls"]["CmbPowerPlan"].SelectedItem) {
+            [string]$sync["Controls"]["CmbPowerPlan"].SelectedItem.RawKey
+        } elseif ($sync["SelectedPowerPlanGuid"]) { [string]$sync["SelectedPowerPlanGuid"] } else { "" }
+        $hiberOut = if ($hasUi -and $sync["Controls"]["ChkPowerHibernate"]) {
+            [bool]$sync["Controls"]["ChkPowerHibernate"].IsChecked
+        } elseif ($null -ne $sync["SelectedHibernation"]) { [bool]$sync["SelectedHibernation"] } else { $null }
+        $hostsGuardOut = if ($null -ne $sync["SelectedHostsGuard"]) {
+            [bool]$sync["SelectedHostsGuard"]
         } elseif (Get-Command Test-WinForgeHostsGuardActive -ErrorAction SilentlyContinue) {
             [bool](Test-WinForgeHostsGuardActive)
         } else { $false }
         $svcModesOut = [ordered]@{}
-        if ($sync.ServiceItems) {
-            foreach ($sv in $sync.ServiceItems) {
+        if ($sync["ServiceItems"]) {
+            foreach ($sv in $sync["ServiceItems"]) {
                 if ($sv.Name -and $sv.StartMode -in @("Automatic", "Manual", "Disabled")) {
                     $svcModesOut[[string]$sv.Name] = [string]$sv.StartMode
                 }
             }
-        } elseif ($sync.SelectedServiceModes) {
-            $svcModesOut = $sync.SelectedServiceModes
+        } elseif ($sync["SelectedServiceModes"]) {
+            $svcModesOut = $sync["SelectedServiceModes"]
         }
-        $dnsOut = if ($hasUi -and $sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) {
-            [string]$sync.Controls["CmbDnsProvider"].SelectedItem.RawKey
-        } elseif ($sync.SelectedDns) {
-            [string]$sync.SelectedDns
+        $dnsOut = if ($hasUi -and $sync["Controls"]["CmbDnsProvider"] -and $sync["Controls"]["CmbDnsProvider"].SelectedItem) {
+            [string]$sync["Controls"]["CmbDnsProvider"].SelectedItem.RawKey
+        } elseif ($sync["SelectedDns"]) {
+            [string]$sync["SelectedDns"]
         } else {
             "__KEEP__"
         }
         $gpuToolOut = $false
         $gpuDduOut = $false
-        if ($sync.GpuCardsModel) {
-            $gpuToolOut = @($sync.GpuCardsModel | Where-Object { $_.QueuePrimaryTool }).Count -gt 0
-            $gpuDduOut = @($sync.GpuCardsModel | Where-Object { $_.QueueDdu }).Count -gt 0
+        if ($sync["GpuCardsModel"]) {
+            $gpuToolOut = @($sync["GpuCardsModel"] | Where-Object { $_.QueuePrimaryTool }).Count -gt 0
+            $gpuDduOut = @($sync["GpuCardsModel"] | Where-Object { $_.QueueDdu }).Count -gt 0
         }
         $payload = [ordered]@{
             ExportedAt      = (Get-Date).ToString("o")
-            Locale          = $sync.CurrentLocale
-            Profile         = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
+            Locale          = $sync["CurrentLocale"]
+            Profile         = if ($sync["SelectedHomeProfile"]) { $sync["SelectedHomeProfile"] } else { "EssentialFresh" }
             WizardStep      = $wizardStepOut
             Apps            = @($appsOut | Where-Object { $_ })
             CustomApps      = @($customAppsOut | Where-Object { $_ })
@@ -727,9 +741,9 @@ function Import-WinForgeConfig {
         $appSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
         $twSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
         $debSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-        if ($cfg.Apps)    { foreach ($a in $cfg.Apps) { if ($a) { $null = $appSet.Add([string]$a) } } }
-        if ($cfg.Tweaks)  { foreach ($t in $cfg.Tweaks) { if ($t) { $null = $twSet.Add([string]$t) } } }
-        if ($cfg.Debloat) { foreach ($d in $cfg.Debloat) { if ($d) { $null = $debSet.Add([string]$d) } } }
+        if ($cfg.PSObject.Properties["Apps"] -and $cfg.Apps)       { foreach ($a in $cfg.Apps) { if ($a) { $null = $appSet.Add([string]$a) } } }
+        if ($cfg.PSObject.Properties["Tweaks"] -and $cfg.Tweaks)   { foreach ($t in $cfg.Tweaks) { if ($t) { $null = $twSet.Add([string]$t) } } }
+        if ($cfg.PSObject.Properties["Debloat"] -and $cfg.Debloat) { foreach ($d in $cfg.Debloat) { if ($d) { $null = $debSet.Add([string]$d) } } }
 
         $sync.SelectedAppIds     = $appSet
         $sync.SelectedTweakIds   = $twSet
@@ -758,8 +772,8 @@ function Import-WinForgeConfig {
         }
         $sync.SelectedServiceModes = $svcMapIn
 
-        $hasUi = ($sync.Form -and $sync.Controls)
-        if ($hasUi -and $sync.Controls["CmbWingetScope"] -and $sync.WingetScopeItems) {
+        $hasUi = [bool]($sync["Form"] -and $sync["Controls"])
+        if ($hasUi -and $sync["Controls"]["CmbWingetScope"] -and $sync["WingetScopeItems"]) {
             for ($si = 0; $si -lt $sync.WingetScopeItems.Count; $si++) {
                 if ($sync.WingetScopeItems[$si].RawKey -eq $sync.WingetScope) {
                     $sync.Controls["CmbWingetScope"].SelectedIndex = $si; break
@@ -797,22 +811,22 @@ function Import-WinForgeConfig {
             }
         }
 
-        if ($sync.AppItems -or $sync.TweakItems -or $sync.DebloatItems) {
+        if ($sync["AppItems"] -or $sync["TweakItems"] -or $sync["DebloatItems"]) {
             $sync.UserOverrodeSelections = $true
             $sync.UserTouchedApps = $true
-            if ($sync.AppItems) {
+            if ($sync["AppItems"]) {
                 $knownAppIds = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-                foreach ($a in $sync.AppItems) {
-                    $a.IsSelected = $appSet.Contains($a.Id)
+                foreach ($a in $sync["AppItems"]) {
+                    $a.IsSelected = $appSet.Contains($a.Id) -or ($a.WingetId -and $appSet.Contains($a.WingetId))
                     $null = $knownAppIds.Add($a.Id)
                     if ($a.WingetId) { $null = $knownAppIds.Add($a.WingetId) }
                 }
                 if (Get-Command Add-WinForgeCustomAppItem -ErrorAction SilentlyContinue) {
-                    foreach ($ca in $sync.SelectedCustomApps) {
-                        $cWid = if ($ca.WingetId) { [string]$ca.WingetId } else { [string]$ca.Id }
+                    foreach ($ca in $sync["SelectedCustomApps"]) {
+                        $cWid = if ($ca.PSObject.Properties["WingetId"] -and $ca.WingetId) { [string]$ca.WingetId } else { [string]$ca.Id }
                         if ($cWid -and -not $knownAppIds.Contains($cWid)) {
                             $addedC = Add-WinForgeCustomAppItem -WingetId $cWid -Silent
-                            if ($addedC -and $ca.Name) { $addedC.Name = [string]$ca.Name }
+                            if ($addedC -and $ca.PSObject.Properties["Name"] -and $ca.Name) { $addedC.Name = [string]$ca.Name }
                             $null = $knownAppIds.Add($cWid)
                         }
                     }
@@ -822,9 +836,9 @@ function Import-WinForgeConfig {
                         }
                     }
                 }
-                if ($sync.RuntimeItems -and $sync.SelectedRuntimeIds.Count -gt 0) {
-                    foreach ($rt in $sync.RuntimeItems) {
-                        $rt.IsSelected = ($sync.SelectedRuntimeIds -contains $rt.Id)
+                if ($sync["RuntimeItems"] -and ($cfg.PSObject.Properties["RuntimeIds"] -or $sync["SelectedRuntimeIds"].Count -gt 0)) {
+                    foreach ($rt in $sync["RuntimeItems"]) {
+                        $rt.IsSelected = ($sync["SelectedRuntimeIds"] -contains $rt.Id)
                     }
                 }
                 if (Get-Command Sync-WinForgeRuntimeSelection -ErrorAction SilentlyContinue) {
@@ -832,35 +846,35 @@ function Import-WinForgeConfig {
                 }
                 Update-WinForgeAppsView
             }
-            if ($sync.TweakItems) {
-                foreach ($t in $sync.TweakItems) { $t.IsSelected = $twSet.Contains($t.Id) }
+            if ($sync["TweakItems"]) {
+                foreach ($t in $sync["TweakItems"]) { $t.IsSelected = $twSet.Contains($t.Id) }
                 Update-WinForgeTweaksView
                 Sync-WinForgeDriverGuardCheckbox
             }
-            if ($sync.DebloatItems) {
-                foreach ($d in $sync.DebloatItems) { $d.IsSelected = $debSet.Contains($d.PackageId) }
+            if ($sync["DebloatItems"]) {
+                foreach ($d in $sync["DebloatItems"]) { $d.IsSelected = $debSet.Contains($d.PackageId) }
                 Update-WinForgeDebloatView
             }
         }
-        $presetNames = if ($sync.configs -and $sync.configs.presets) { @($sync.configs.presets.PSObject.Properties.Name) } else { @("EssentialFresh", "DeveloperWorkstation", "GamingLowLatency", "MinimalPrivacy") }
+        $presetNames = if ($sync["configs"] -and $sync["configs"]["presets"]) { @($sync["configs"]["presets"].PSObject.Properties.Name) } else { @("EssentialFresh", "DeveloperWorkstation", "GamingLowLatency", "MinimalPrivacy") }
         if ($cfg.PSObject.Properties["Profile"] -and ($presetNames -contains [string]$cfg.Profile)) {
             $sync.SelectedHomeProfile = [string]$cfg.Profile
             if (Get-Command New-WinForgeHomeProfiles -ErrorAction SilentlyContinue) { New-WinForgeHomeProfiles }
         }
-        if ($sync.GpuCardsModel -and ($cfg.PSObject.Properties["GpuPrimaryTool"] -or $cfg.PSObject.Properties["GpuDdu"])) {
-            foreach ($gc in $sync.GpuCardsModel) {
+        if ($sync["GpuCardsModel"] -and ($cfg.PSObject.Properties["GpuPrimaryTool"] -or $cfg.PSObject.Properties["GpuDdu"])) {
+            foreach ($gc in $sync["GpuCardsModel"]) {
                 if ($cfg.PSObject.Properties["GpuPrimaryTool"]) { $gc.QueuePrimaryTool = [bool]$cfg.GpuPrimaryTool }
                 if ($cfg.PSObject.Properties["GpuDdu"]) { $gc.QueueDdu = [bool]$cfg.GpuDdu }
             }
-            if ($hasUi -and $sync.Controls["LstGpus"]) { $sync.Controls["LstGpus"].Items.Refresh() }
+            if ($hasUi -and $sync["Controls"]["LstGpus"]) { $sync["Controls"]["LstGpus"].Items.Refresh() }
         }
-        if ($cfg.Locale -and $sync.configs.locales.PSObject.Properties.Name -contains $cfg.Locale) {
+        if ($cfg.PSObject.Properties["Locale"] -and $cfg.Locale -and $sync["configs"]["locales"].PSObject.Properties.Name -contains $cfg.Locale) {
             $locRes = Set-WinForgeLocale -LocaleCode $cfg.Locale
-            if ($hasUi -and $sync.Controls["CmbLocale"]) {
-                $sync.Controls["CmbLocale"].SelectedValue = $locRes
+            if ($hasUi -and $sync["Controls"]["CmbLocale"]) {
+                $sync["Controls"]["CmbLocale"].SelectedValue = $locRes
             }
         }
-        if ($hasUi -and $sync.CurrentWizardStep -eq 5 -and (Get-Command Update-WinForgeReviewSummary -ErrorAction SilentlyContinue)) {
+        if ($hasUi -and $sync["CurrentWizardStep"] -eq 5 -and (Get-Command Update-WinForgeReviewSummary -ErrorAction SilentlyContinue)) {
             Update-WinForgeReviewSummary
         }
         Write-WinForgeLog -Level "OK" -Component "Config" -Message "Imported configuration from $FilePath"

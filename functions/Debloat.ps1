@@ -46,6 +46,9 @@ function Remove-WinForgeAppxPackages {
 
     $isAdmin = Test-WinForgeAdmin
     $hasNativeAppx = Initialize-WinForgeAppxModule
+    if ($hasNativeAppx -and $isAdmin -and $PSVersionTable.PSEdition -eq 'Core' -and -not (Get-Command Get-AppxProvisionedPackage -ErrorAction SilentlyContinue)) {
+        try { Import-Module Dism -UseWindowsPowerShell -WarningAction SilentlyContinue -ErrorAction SilentlyContinue } catch { }
+    }
     $removed = 0
 
     foreach ($pkgId in $PackageIds) {
@@ -54,29 +57,37 @@ function Remove-WinForgeAppxPackages {
             if (-not $hasNativeAppx -and $PSVersionTable.PSEdition -eq 'Core') {
                 $safePkg = $pkgId -replace "'", "''"
                 $allFlag = if ($isAdmin) { "-AllUsers" } else { "" }
-                $cmdText = "Get-AppxPackage -Name '$safePkg' $allFlag -ErrorAction SilentlyContinue | Remove-AppxPackage $allFlag -ErrorAction SilentlyContinue"
-                & powershell.exe -NoProfile -NonInteractive -Command $cmdText 2>$null | Out-Null
-                $removed++
+                $cmdText = "`$pkgs = @(Get-AppxPackage -Name '$safePkg' $allFlag -ErrorAction SilentlyContinue); `$cnt = 0; foreach (`$p in `$pkgs) { try { Remove-AppxPackage -Package `$p.PackageFullName $allFlag -ErrorAction Stop; `$cnt++ } catch { } }; Write-Output `$cnt"
+                $outCnt = (& powershell.exe -NoProfile -NonInteractive -Command $cmdText 2>$null | Select-Object -Last 1)
+                $parsedCnt = 0
+                if ([int]::TryParse("$outCnt", [ref]$parsedCnt)) { $removed += $parsedCnt }
                 continue
             }
             $userPkgs = if ($isAdmin) {
-                Get-AppxPackage -Name $pkgId -AllUsers -ErrorAction SilentlyContinue
+                @(Get-AppxPackage -Name $pkgId -AllUsers -ErrorAction SilentlyContinue)
             } else {
-                Get-AppxPackage -Name $pkgId -ErrorAction SilentlyContinue
+                @(Get-AppxPackage -Name $pkgId -ErrorAction SilentlyContinue)
             }
             foreach ($p in $userPkgs) {
-                if ($isAdmin) {
-                    $p | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue
-                } else {
-                    $p | Remove-AppxPackage -ErrorAction SilentlyContinue
+                if (-not $p -or -not $p.PackageFullName) { continue }
+                try {
+                    if ($isAdmin) {
+                        Remove-AppxPackage -Package $p.PackageFullName -AllUsers -ErrorAction Stop
+                    } else {
+                        Remove-AppxPackage -Package $p.PackageFullName -ErrorAction Stop
+                    }
+                    $removed++
+                } catch {
+                    Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Could not remove $($p.PackageFullName): $($_.Exception.Message)"
                 }
-                $removed++
             }
 
-            if ($isAdmin) {
-                $prov = Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -eq $pkgId }
+            if ($isAdmin -and (Get-Command Get-AppxProvisionedPackage -ErrorAction SilentlyContinue)) {
+                $prov = @(Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -eq $pkgId })
                 foreach ($pv in $prov) {
-                    $pv | Remove-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Out-Null
+                    if ($pv -and $pv.PackageName) {
+                        Remove-AppxProvisionedPackage -Online -PackageName $pv.PackageName -ErrorAction SilentlyContinue | Out-Null
+                    }
                 }
             }
         } catch {
@@ -204,7 +215,7 @@ function Invoke-WinForgeEdgeUninstall {
             if (-not $base) { continue }
             $edgeAppRoot = Join-Path $base "Microsoft\Edge\Application"
             if (Test-Path -LiteralPath $edgeAppRoot) {
-                $found = Get-ChildItem -LiteralPath $edgeAppRoot -Filter "setup.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+                $found = Get-ChildItem -LiteralPath $edgeAppRoot -Filter "setup.exe" -File -Recurse -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
                 if ($found) { $setupExe = $found.FullName; break }
             }
         }
@@ -214,12 +225,20 @@ function Invoke-WinForgeEdgeUninstall {
         }
 
         if (Initialize-WinForgeAppxModule) {
-            Get-AppxPackage -Name "Microsoft.MicrosoftEdge.Stable" -AllUsers -ErrorAction SilentlyContinue | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue
+            foreach ($ep in @(Get-AppxPackage -Name "Microsoft.MicrosoftEdge.Stable" -AllUsers -ErrorAction SilentlyContinue)) {
+                if ($ep -and $ep.PackageFullName) {
+                    Remove-AppxPackage -Package $ep.PackageFullName -AllUsers -ErrorAction SilentlyContinue
+                }
+            }
         }
 
         # Block automatic re-push via EdgeUpdate policy and remove desktop shortcuts
         Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Microsoft\EdgeUpdate" -Name "DoNotUpdateToEdgeWithChromium" -Value 1 -Type "DWord"
-        foreach ($lnk in @((Join-Path $env:PUBLIC "Desktop\Microsoft Edge.lnk"), (Join-Path ([Environment]::GetFolderPath("Desktop")) "Microsoft Edge.lnk"))) {
+        $desktopLinks = @()
+        if ($env:PUBLIC) { $desktopLinks += (Join-Path $env:PUBLIC "Desktop\Microsoft Edge.lnk") }
+        $userDesktop = [Environment]::GetFolderPath("Desktop")
+        if ($userDesktop) { $desktopLinks += (Join-Path $userDesktop "Microsoft Edge.lnk") }
+        foreach ($lnk in $desktopLinks) {
             if ($lnk -and (Test-Path -LiteralPath $lnk)) { Remove-Item -LiteralPath $lnk -Force -ErrorAction SilentlyContinue }
         }
 
@@ -264,14 +283,14 @@ function Invoke-WinForgeRestoreEdge {
 function Test-WinForgeDefenderActive {
     <# Checks whether Windows Defender Antivirus real-time protection or WinDefend service is currently active. #>
     try {
+        if (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue) {
+            $st = Get-MpComputerStatus -ErrorAction SilentlyContinue
+            if ($st) { return [bool]$st.RealTimeProtectionEnabled }
+        }
         $pol = Get-ItemProperty "HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender" -ErrorAction SilentlyContinue
         if ($pol -and $pol.DisableAntiSpyware -eq 1) {
             $rtPol = Get-ItemProperty "HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection" -ErrorAction SilentlyContinue
             if ($rtPol -and $rtPol.DisableRealtimeMonitoring -eq 1) { return $false }
-        }
-        if (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue) {
-            $st = Get-MpComputerStatus -ErrorAction SilentlyContinue
-            if ($st) { return [bool]$st.RealTimeProtectionEnabled }
         }
         $svc = Get-Service -Name "WinDefend" -ErrorAction SilentlyContinue
         return ($svc -and $svc.Status -eq "Running")
@@ -389,6 +408,9 @@ function Test-WinForgeXboxPresent {
             foreach ($t in $targets) {
                 if (Get-AppxPackage -Name $t -ErrorAction SilentlyContinue) { return $true }
             }
+        } else {
+            $appxSet = Get-WinForgeInstalledAppxSet
+            foreach ($t in $targets) { if ($appxSet.Contains($t)) { return $true } }
         }
     } catch { }
     return $false

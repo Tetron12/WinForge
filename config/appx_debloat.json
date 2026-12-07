@@ -57,7 +57,7 @@
   },
   {
     "PackageId": "Microsoft.OneDrive",
-    "Name": "One Drive",
+    "Name": "OneDrive",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (Microsoft.OneDrive).",
     "Recommendation": "optional",
@@ -193,8 +193,8 @@
   },
   {
     "PackageId": "PandoraMediaInc",
-    "Name": "Pandora Media Inc",
-    "Category": "AI & Assistants",
+    "Name": "Pandora",
+    "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (PandoraMediaInc).",
     "Recommendation": "safe",
     "SelectedByDefault": true
@@ -209,7 +209,7 @@
   },
   {
     "PackageId": "king.com.BubbleWitch3Saga",
-    "Name": "Bubble Witch3 Saga",
+    "Name": "Bubble Witch 3 Saga",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (king.com.BubbleWitch3Saga).",
     "Recommendation": "safe",
@@ -225,7 +225,7 @@
   },
   {
     "PackageId": "MarchofEmpires",
-    "Name": "Marchof Empires",
+    "Name": "March of Empires",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (MarchofEmpires).",
     "Recommendation": "safe",
@@ -233,7 +233,7 @@
   },
   {
     "PackageId": "LinkedInforWindows",
-    "Name": "Linked Infor Windows",
+    "Name": "LinkedIn",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (LinkedInforWindows).",
     "Recommendation": "safe",
@@ -241,7 +241,7 @@
   },
   {
     "PackageId": "BytedancePte.Ltd.TikTok",
-    "Name": "Tik Tok",
+    "Name": "TikTok",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (BytedancePte.Ltd.TikTok).",
     "Recommendation": "safe",
@@ -257,7 +257,7 @@
   },
   {
     "PackageId": "TuneInRadio",
-    "Name": "Tune In Radio",
+    "Name": "TuneIn Radio",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (TuneInRadio).",
     "Recommendation": "safe",
@@ -273,7 +273,7 @@
   },
   {
     "PackageId": "WinZipUniversal",
-    "Name": "Win Zip Universal",
+    "Name": "WinZip Universal",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (WinZipUniversal).",
     "Recommendation": "safe",
@@ -993,7 +993,7 @@
   },
   {
     "PackageId": "Asphalt8Airborne",
-    "Name": "Asphalt8 Airborne",
+    "Name": "Asphalt 8: Airborne",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (Asphalt8Airborne).",
     "Recommendation": "safe",
@@ -1017,7 +1017,7 @@
   },
   {
     "PackageId": "COOKINGFEVER",
-    "Name": "COOKINGFEVER",
+    "Name": "Cooking Fever",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (COOKINGFEVER).",
     "Recommendation": "safe",
@@ -1073,7 +1073,7 @@
   },
   {
     "PackageId": "FarmVille2CountryEscape",
-    "Name": "Farm Ville2 Country Escape",
+    "Name": "FarmVille 2: Country Escape",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (FarmVille2CountryEscape).",
     "Recommendation": "safe",
@@ -1089,7 +1089,7 @@
   },
   {
     "PackageId": "iHeartRadio",
-    "Name": "İ Heart Radio",
+    "Name": "iHeartRadio",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (iHeartRadio).",
     "Recommendation": "safe",
@@ -1097,7 +1097,7 @@
   },
   {
     "PackageId": "HULULLC.HULUPLUS",
-    "Name": "HULUPLUS",
+    "Name": "Hulu",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (HULULLC.HULUPLUS).",
     "Recommendation": "safe",
@@ -1105,7 +1105,7 @@
   },
   {
     "PackageId": "Disney.37853FC22B2CE",
-    "Name": "37853F C22B2C E",
+    "Name": "Disney+",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (Disney.37853FC22B2CE).",
     "Recommendation": "safe",
@@ -1129,7 +1129,7 @@
   },
   {
     "PackageId": "FACEBOOK.FACEBOOK",
-    "Name": "FACEBOOK",
+    "Name": "Facebook",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (FACEBOOK.FACEBOOK).",
     "Recommendation": "safe",
@@ -1137,7 +1137,7 @@
   },
   {
     "PackageId": "Duolingo-LearnLanguagesforFree",
-    "Name": "Duolingo-Learn Languagesfor Free",
+    "Name": "Duolingo",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (Duolingo-LearnLanguagesforFree).",
     "Recommendation": "safe",
@@ -1169,7 +1169,7 @@
   },
   {
     "PackageId": "Microsoft.MixedReality.Portal",
-    "Name": "Portal",
+    "Name": "Mixed Reality Portal",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (Microsoft.MixedReality.Portal).",
     "Recommendation": "safe",
@@ -1185,8 +1185,8 @@
   },
   {
     "PackageId": "XP9CXNGPPJ97XX",
-    "Name": "X P9C XN GP PJ97X X",
-    "Category": "Built-in & Sponsored Apps",
+    "Name": "Microsoft Copilot (Store)",
+    "Category": "AI & Assistants",
     "Description": "Windows built-in or pre-installed package (XP9CXNGPPJ97XX).",
     "Recommendation": "safe",
     "SelectedByDefault": true
@@ -1201,7 +1201,7 @@
   },
   {
     "PackageId": "Microsoft.Windows.AIHub",
-    "Name": "AIH ub",
+    "Name": "Windows AI Hub",
     "Category": "AI & Assistants",
     "Description": "Windows built-in or pre-installed package (Microsoft.Windows.AIHub).",
     "Recommendation": "safe",
@@ -1209,7 +1209,7 @@
   },
   {
     "PackageId": "Microsoft.Getstarted",
-    "Name": "Getstarted",
+    "Name": "Get Started (Tips)",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (Microsoft.Getstarted).",
     "Recommendation": "safe",
@@ -1265,7 +1265,7 @@
   },
   {
     "PackageId": "Microsoft.Office.OneNote",
-    "Name": "One Note",
+    "Name": "OneNote",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (Microsoft.Office.OneNote).",
     "Recommendation": "safe",
@@ -1289,7 +1289,7 @@
   },
   {
     "PackageId": "Microsoft.Print3D",
-    "Name": "Print3 D",
+    "Name": "Print 3D",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (Microsoft.Print3D).",
     "Recommendation": "safe",

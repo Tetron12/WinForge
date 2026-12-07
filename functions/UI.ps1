@@ -45,6 +45,36 @@ function Register-WinForgeCardClick {
     })
 }
 
+function Register-WinForgeCardKeyboardToggle {
+    <# Toggles the focused card CheckBox when pressing Space inside a card grid ListBox. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$ListName,
+        [Parameter(Mandatory = $true)][scriptblock]$OnChanged
+    )
+    $lb = $sync.Controls[$ListName]
+    if (-not $lb) { return }
+    $lb.Add_PreviewKeyDown(({
+        param($sender, $e)
+        if ($e.Key -ne [System.Windows.Input.Key]::Space) { return }
+        $focused = [System.Windows.Input.Keyboard]::FocusedElement
+        if ($focused -is [System.Windows.Controls.CheckBox]) { return }
+        $cur = $focused -as [System.Windows.DependencyObject]
+        $container = $null
+        while ($cur -is [System.Windows.DependencyObject]) {
+            if ($cur -is [System.Windows.Controls.ListBoxItem]) { $container = $cur; break }
+            $cur = [System.Windows.Media.VisualTreeHelper]::GetParent($cur)
+        }
+        if ($container) {
+            $chk = Find-WinForgeVisualChild -Parent $container -TargetType ([System.Windows.Controls.CheckBox])
+            if ($chk) {
+                $chk.IsChecked = (-not [bool]$chk.IsChecked)
+                if ($OnChanged) { & $OnChanged }
+                $e.Handled = $true
+            }
+        }
+    }).GetNewClosure())
+}
+
 function Show-WinForgeUI {
     Add-Type -AssemblyName PresentationFramework
     Add-Type -AssemblyName PresentationCore
@@ -504,9 +534,14 @@ function Show-WinForgeUI {
                         "BtnSvcDisable" { "Disabled" }
                         default         { "" }
                     }
-                    if ($newMode) {
-                        $null = Set-WinForgeServiceStartMode -ServiceName $svc.Name -StartMode $newMode
-                        Start-WinForgeAutoServicesScan
+                    if ($newMode -and $svc.StartMode -ne $newMode) {
+                        $btn.IsEnabled = $false
+                        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ SvcName = $svc.Name; Mode = $newMode } -ScriptBlock {
+                            param($SvcName, $Mode)
+                            return (Set-WinForgeServiceStartMode -ServiceName $SvcName -StartMode $Mode)
+                        } -OnComplete {
+                            Start-WinForgeAutoServicesScan
+                        }
                     }
                 }
             }
@@ -540,15 +575,25 @@ function Show-WinForgeUI {
                     $stItem = $btn.DataContext.Raw
                     if ($btn.Name -eq "BtnToggleStartupItem") {
                         $targetState = (-not [bool]$stItem.IsEnabled)
-                        $null = Set-WinForgeStartupItemState -StartupItem $stItem -Enabled $targetState
-                        Start-WinForgeAutoStartupScan
+                        $btn.IsEnabled = $false
+                        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ Item = $stItem; State = $targetState } -ScriptBlock {
+                            param($Item, $State)
+                            return (Set-WinForgeStartupItemState -StartupItem $Item -Enabled $State)
+                        } -OnComplete {
+                            Start-WinForgeAutoStartupScan
+                        }
                     } elseif ($btn.Name -eq "BtnOpenStartupLocation") {
                         $null = Open-WinForgeStartupLocation -StartupItem $stItem
                     } elseif ($btn.Name -eq "BtnDeleteStartupItem") {
                         $delMsg = Get-WinForgeText -Key "MsgConfirmDeleteStartup" -FormatArgs @($stItem.Name)
                         if ([System.Windows.MessageBox]::Show($window, $delMsg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning) -eq [System.Windows.MessageBoxResult]::Yes) {
-                            $null = Remove-WinForgeStartupItem -StartupItem $stItem
-                            Start-WinForgeAutoStartupScan
+                            $btn.IsEnabled = $false
+                            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ Item = $stItem } -ScriptBlock {
+                                param($Item)
+                                return (Remove-WinForgeStartupItem -StartupItem $Item)
+                            } -OnComplete {
+                                Start-WinForgeAutoStartupScan
+                            }
                         }
                     }
                 }
@@ -599,14 +644,16 @@ function Show-WinForgeUI {
     if ($sync.Controls["BtnTweaksResetFilters"]) {
         $sync.Controls["BtnTweaksResetFilters"].Add_Click({
             $sync.Controls["TxtTweakSearch"].Text = ""
-            $sync.Controls["CmbTweakCategory"].SelectedIndex = 0
-            if ($sync.Controls["CmbTweakRisk"]) { $sync.Controls["CmbTweakRisk"].SelectedIndex = 0 }
+            if ($sync.Controls["CmbTweakCategory"] -and $sync.Controls["CmbTweakCategory"].Items.Count -gt 0) { $sync.Controls["CmbTweakCategory"].SelectedIndex = 0 }
+            if ($sync.Controls["CmbTweakRisk"] -and $sync.Controls["CmbTweakRisk"].Items.Count -gt 0) { $sync.Controls["CmbTweakRisk"].SelectedIndex = 0 }
             if ($sync.Controls["ChkTweaksSelectedOnly"]) { $sync.Controls["ChkTweaksSelectedOnly"].IsChecked = $false }
             if ($sync.Controls["ChkTweaksAppliedOnly"]) { $sync.Controls["ChkTweaksAppliedOnly"].IsChecked = $false }
             Update-WinForgeTweaksView
         })
     }
-    $sync.Controls["CmbTweakCategory"].Add_SelectionChanged({ Update-WinForgeTweaksView })
+    $sync.Controls["CmbTweakCategory"].Add_SelectionChanged({
+        if (-not $sync.UpdatingCategoryCombo) { Update-WinForgeTweaksView }
+    })
     if ($sync.Controls["CmbTweakRisk"]) {
         $sync.Controls["CmbTweakRisk"].Add_SelectionChanged({
             if (-not $sync.UpdatingRiskCombo) { Update-WinForgeTweaksView }
@@ -707,7 +754,25 @@ function Show-WinForgeUI {
         })
     }
     $sync.Controls["BtnResetDns"].Add_Click({
-        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock { Invoke-WinForgePhysicalAdaptersDns -Reset }
+        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+            $ok = Invoke-WinForgePhysicalAdaptersDns -Reset
+            $cur = if (Get-Command Get-WinForgeCurrentDnsSummary -ErrorAction SilentlyContinue) { Get-WinForgeCurrentDnsSummary } else { "" }
+            return @{ Ok = $ok; CurrentDns = $cur }
+        } -OnComplete {
+            param($res)
+            if ($res -and $res.ContainsKey("CurrentDns")) {
+                $sync.CurrentDnsSummary = [string]$res.CurrentDns
+                if ($sync.Controls["CmbDnsProvider"] -and $sync.DnsItems) {
+                    for ($di = 0; $di -lt $sync.DnsItems.Count; $di++) {
+                        if ($sync.DnsItems[$di].RawKey -eq "__KEEP__") {
+                            $sync.Controls["CmbDnsProvider"].SelectedIndex = $di
+                            break
+                        }
+                    }
+                }
+                Update-WinForgeDnsBenchmarkUi
+            }
+        }
     })
 
     Sync-WinForgeUpdateAndPowerUi
@@ -836,6 +901,7 @@ function Show-WinForgeUI {
         }
         if (-not $sync.ActiveJobs -or $sync.ActiveJobs.Count -eq 0) { return }
         $done = @()
+        $beforeCompleteStatus = if ($sync.StatusText) { [string]$sync.StatusText.Text } else { "" }
         foreach ($j in @($sync.ActiveJobs)) {
             if ($j.Handle.IsCompleted) {
                 $done += $j
@@ -865,7 +931,10 @@ function Show-WinForgeUI {
                 foreach ($k in @($sync.StepScanning.Keys)) { $sync.StepScanning[$k] = $false }
             }
             if ($sync.IsApplyingSetup) { Set-WinForgeApplyButtonsEnabled -Enabled $true }
-            Set-WinForgeBusyState -IsBusy $false -Label (Get-WinForgeText -Key "StatusReady")
+            $afterCompleteStatus = if ($sync.StatusText) { [string]$sync.StatusText.Text } else { "" }
+            $keepCustomStatus = (-not [string]::IsNullOrWhiteSpace($afterCompleteStatus)) -and ($afterCompleteStatus -ne $beforeCompleteStatus)
+            $readyLbl = if ($keepCustomStatus) { $afterCompleteStatus } else { Get-WinForgeText -Key "StatusReady" }
+            Set-WinForgeBusyState -IsBusy $false -Label $readyLbl
         }
     })
     $timer.Start()
@@ -908,6 +977,23 @@ function Show-WinForgeUI {
         Sync-WinForgeDriverGuardCheckbox
         Update-WinForgeTweakSelectionCount
     }
+    Register-WinForgeCardKeyboardToggle -ListName "LstApps" -OnChanged {
+        $sync.UserTouchedApps = $true
+        $sync.UserOverrodeSelections = $true
+        Sync-WinForgeRuntimeSelection -FromApps
+        Update-WinForgeAppSelectionCount
+    }
+    Register-WinForgeCardKeyboardToggle -ListName "LstDebloat" -OnChanged { Update-WinForgeDebloatSelectionCount }
+    Register-WinForgeCardKeyboardToggle -ListName "LstTweaks" -OnChanged {
+        Sync-WinForgeDriverGuardCheckbox
+        Update-WinForgeTweakSelectionCount
+    }
+    foreach ($respCtrl in @("GridTopCleanup", "LstDebloat", "LstStartup", "LstServices", "LstTweaks")) {
+        if ($sync.Controls[$respCtrl]) {
+            $sync.Controls[$respCtrl].Add_SizeChanged({ Sync-WinForgeResponsiveCardGrids })
+            $sync.Controls[$respCtrl].Add_Loaded({ Sync-WinForgeResponsiveCardGrids })
+        }
+    }
 
     $window.Add_PreviewKeyDown({
         param($sender, $e)
@@ -920,7 +1006,26 @@ function Show-WinForgeUI {
                 $null = $sync.Controls[$map[$step]].Focus()
                 $e.Handled = $true
             }
+        } elseif ($e.Key -eq [System.Windows.Input.Key]::L -and (($mods -band [System.Windows.Input.ModifierKeys]::Control) -eq [System.Windows.Input.ModifierKeys]::Control)) {
+            if ($sync.Controls["BtnToggleLogs"]) {
+                $sync.Controls["BtnToggleLogs"].RaiseEvent((New-Object System.Windows.RoutedEventArgs([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
+                $e.Handled = $true
+            }
+        } elseif ((($mods -band [System.Windows.Input.ModifierKeys]::Control) -eq [System.Windows.Input.ModifierKeys]::Control) -and ($e.Key -in @([System.Windows.Input.Key]::D1, [System.Windows.Input.Key]::D2, [System.Windows.Input.Key]::D3, [System.Windows.Input.Key]::D4, [System.Windows.Input.Key]::D5))) {
+            $targetStep = ([int]$e.Key - [int][System.Windows.Input.Key]::D0)
+            Set-WinForgeWizardStep $targetStep
+            $e.Handled = $true
         } elseif ($e.Key -eq [System.Windows.Input.Key]::Escape) {
+            if ($sync.Controls["BorderSnapshotDiffOverlay"] -and $sync.Controls["BorderSnapshotDiffOverlay"].Visibility -eq [System.Windows.Visibility]::Visible) {
+                $sync.Controls["BorderSnapshotDiffOverlay"].Visibility = [System.Windows.Visibility]::Collapsed
+                $e.Handled = $true
+                return
+            }
+            if ($sync.Controls["BorderWingetSearchResults"] -and $sync.Controls["BorderWingetSearchResults"].Visibility -eq [System.Windows.Visibility]::Visible) {
+                $sync.Controls["BorderWingetSearchResults"].Visibility = [System.Windows.Visibility]::Collapsed
+                $e.Handled = $true
+                return
+            }
             $focused = [System.Windows.Input.Keyboard]::FocusedElement
             if ($focused -is [System.Windows.Controls.TextBox] -and ($focused.Name -in @("TxtAppSearch", "TxtDebloatSearch", "TxtTweakSearch", "TxtStartupSearch", "TxtServicesSearch")) -and -not [string]::IsNullOrEmpty($focused.Text)) {
                 $focused.Text = ""
@@ -929,7 +1034,10 @@ function Show-WinForgeUI {
         } elseif (($mods -band [System.Windows.Input.ModifierKeys]::Alt) -eq [System.Windows.Input.ModifierKeys]::Alt) {
             $cur = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
             $realKey = if ($e.Key -eq [System.Windows.Input.Key]::System) { $e.SystemKey } else { $e.Key }
-            if ($cur -ge 1 -and $realKey -eq [System.Windows.Input.Key]::Left) {
+            if ($realKey -eq [System.Windows.Input.Key]::Home) {
+                Set-WinForgeWizardStep 0
+                $e.Handled = $true
+            } elseif ($cur -ge 1 -and $realKey -eq [System.Windows.Input.Key]::Left) {
                 Set-WinForgeWizardStep ([Math]::Max(0, $cur - 1))
                 $e.Handled = $true
             } elseif ($cur -ge 1 -and $cur -lt 5 -and $realKey -eq [System.Windows.Input.Key]::Right) {

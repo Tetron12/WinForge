@@ -1,4 +1,4 @@
-﻿# WinForge Automation Hub - Centralized Startup Scanners, Self-Healing & DNS Benchmark
+# WinForge Automation Hub - Centralized Startup Scanners, Self-Healing & DNS Benchmark
 
 function Get-WinForgeDnsRootProviders {
     <# Returns the 5 distinct root DNS resolver providers and their family mappings from dns.json. #>
@@ -39,6 +39,7 @@ function Invoke-WinForgeDnsBenchmarkRound {
 
     $pending = @()
     foreach ($p in $Providers) {
+        $u = $null
         try {
             $u = New-Object System.Net.Sockets.UdpClient
             $u.Client.ReceiveTimeout = $TimeoutMs
@@ -103,8 +104,15 @@ function Start-WinForgeAutoDnsBenchmark {
     if ($roots.Count -eq 0) { return $null }
 
     $totalRounds = [Math]::Max(1, [int][Math]::Floor($DurationSeconds / [Math]::Max(1, $IntervalSeconds)))
+    $sync.CancelDnsBenchmark = $true
+    if ($sync.DnsBenchmarkTask) {
+        try { $null = $sync.DnsBenchmarkTask.PowerShell.Stop() } catch { }
+        try { $sync.DnsBenchmarkTask.PowerShell.Dispose() } catch { }
+        try { $sync.DnsBenchmarkTask.Runspace.Close(); $sync.DnsBenchmarkTask.Runspace.Dispose() } catch { }
+        $sync.DnsBenchmarkTask = $null
+    }
     $sync.CancelDnsBenchmark = $false
-    $sync.DnsBenchmark = [Hashtable]::Synchronized(@{
+    $benchState = [Hashtable]::Synchronized(@{
         Running         = $true
         Completed       = $false
         RoundsCompleted = 0
@@ -114,8 +122,9 @@ function Start-WinForgeAutoDnsBenchmark {
         AvgByKey        = @{}
         FamilyMap       = @{}
     })
+    $sync.DnsBenchmark = $benchState
     foreach ($r in $roots) {
-        foreach ($fk in $r.Family) { $sync.DnsBenchmark.FamilyMap[$fk] = $r.Key }
+        foreach ($fk in $r.Family) { $benchState.FamilyMap[$fk] = $r.Key }
     }
 
     $rs = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace()
@@ -129,7 +138,7 @@ function Start-WinForgeAutoDnsBenchmark {
     $probeDef = "function Invoke-WinForgeDnsBenchmarkRound { ${function:Invoke-WinForgeDnsBenchmarkRound} }"
 
     $null = $ps.AddScript({
-        param($ProbeDef, $RootList, $Rounds, $WaitSec)
+        param($ProbeDef, $RootList, $Rounds, $WaitSec, $BenchState)
         try {
             . ([scriptblock]::Create($ProbeDef))
             $sums = @{}
@@ -159,11 +168,11 @@ function Start-WinForgeAutoDnsBenchmark {
                     }
                 }
 
-                $sync.DnsBenchmark.RoundsCompleted = $round
-                $sync.DnsBenchmark.AvgByKey = $avgMap
+                $BenchState.RoundsCompleted = $round
+                $BenchState.AvgByKey = $avgMap
                 if ($bestKey) {
-                    $sync.DnsBenchmark.WinnerKey = $bestKey
-                    $sync.DnsBenchmark.WinnerAvgMs = $bestMs
+                    $BenchState.WinnerKey = $bestKey
+                    $BenchState.WinnerAvgMs = $bestMs
                 }
                 if (-not $sync.CancelDnsBenchmark) { $sync.DnsBenchmarkUiDirty = $true }
 
@@ -177,13 +186,13 @@ function Start-WinForgeAutoDnsBenchmark {
             }
         } catch {
         } finally {
-            if ($sync.DnsBenchmark) {
-                $sync.DnsBenchmark.Running = $false
-                $sync.DnsBenchmark.Completed = $true
+            if ($BenchState) {
+                $BenchState.Running = $false
+                $BenchState.Completed = $true
             }
             if (-not $sync.CancelDnsBenchmark) { $sync.DnsBenchmarkUiDirty = $true }
         }
-    }).AddArgument($probeDef).AddArgument($roots).AddArgument($totalRounds).AddArgument($IntervalSeconds)
+    }).AddArgument($probeDef).AddArgument($roots).AddArgument($totalRounds).AddArgument($IntervalSeconds).AddArgument($benchState)
 
     $handle = $ps.BeginInvoke()
     $sync.DnsBenchmarkTask = @{ PowerShell = $ps; Handle = $handle; Runspace = $rs }
@@ -340,7 +349,8 @@ function Start-WinForgeAutoAppsScan {
             $item.HasUpdate = [bool]$hasUp
             $pinTag = if ($isPin) { " [PIN]" } else { "" }
             if ($item.PSObject.Properties["CardTooltip"]) {
-                $item.CardTooltip = "$($item.Name) · $($item.WingetId)$pinTag`n$($item.CategoryDisplay)`n`n$($item.Description)"
+                $sep = [char]0x00B7
+                $item.CardTooltip = "$($item.Name) $sep $($item.WingetId)$pinTag`n$($item.CategoryDisplay)`n`n$($item.Description)"
             }
             if ($hasUp) {
                 $upCount++

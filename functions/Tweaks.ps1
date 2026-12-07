@@ -36,12 +36,16 @@ function Convert-WinForgeRegValue {
         }
         "qword" {
             if ($ValueText -match '^0x([0-9A-Fa-f]+)$') {
-                return [long][Convert]::ToInt64($Matches[1], 16)
+                return [BitConverter]::ToInt64([BitConverter]::GetBytes([Convert]::ToUInt64($Matches[1], 16)), 0)
+            }
+            $u64 = [uint64]0
+            if ([uint64]::TryParse($ValueText, [ref]$u64)) {
+                return [BitConverter]::ToInt64([BitConverter]::GetBytes($u64), 0)
             }
             return [long]$ValueText
         }
         "binary" {
-            $parts = ($ValueText -split '[\s,]+') | Where-Object { $_ -ne "" }
+            $parts = @($ValueText -split '[\s,]+' | Where-Object { $_ -ne "" })
             $bytes = New-Object byte[] $parts.Count
             for ($i = 0; $i -lt $parts.Count; $i++) {
                 $bytes[$i] = [Convert]::ToByte($parts[$i], 16)
@@ -70,7 +74,7 @@ function Get-WinForgePsRegType {
 function Test-WinForgeTweakState {
     param([Parameter(Mandatory = $true)]$Tweak)
 
-    if (-not $Tweak.Registry -or $Tweak.Registry.Count -eq 0) {
+    if (-not $Tweak.PSObject.Properties["Registry"] -or -not $Tweak.Registry -or $Tweak.Registry.Count -eq 0) {
         return "Custom"
     }
 
@@ -105,15 +109,14 @@ function Test-WinForgeTweakState {
             break
         }
         try {
-            $item = Get-ItemProperty -LiteralPath $path -ErrorAction Stop
-            $propName = if ($name -eq "(Default)") { "(default)" } else { $name }
-            $prop = $item.PSObject.Properties[$propName]
-            if (-not $prop) {
+            $regValName = if ($name -eq "(Default)") { "" } else { $name }
+            $itemKey = Get-Item -LiteralPath $path -ErrorAction Stop
+            $actual = $itemKey.GetValue($regValName, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+            if ($null -eq $actual) {
                 $allMatch = $false
                 break
             }
             $expected = Convert-WinForgeRegValue -ValueText $applyRaw -ValueType ([string]$r.Type)
-            $actual = $prop.Value
             if ($name -eq "SettingsPageVisibility" -and $applyRaw -match '^hide:') {
                 $reqTokens = Get-WinForgeHideTokens -RawText $applyRaw
                 $curTokens = Get-WinForgeHideTokens -RawText "$actual"
@@ -154,6 +157,19 @@ function Get-WinForgeOsBuildNumber {
     }
 }
 
+function Test-WinForgeTweakSupported {
+    <# Returns true when the current OS build satisfies any MinBuild and MaxBuild constraints on a tweak. #>
+    param([Parameter(Mandatory = $true)]$Tweak)
+    $osBuild = Get-WinForgeOsBuildNumber
+    if ($Tweak.PSObject.Properties["MinBuild"] -and $Tweak.MinBuild -and ($osBuild -lt [int]$Tweak.MinBuild)) {
+        return $false
+    }
+    if ($Tweak.PSObject.Properties["MaxBuild"] -and $Tweak.MaxBuild -and ($osBuild -gt [int]$Tweak.MaxBuild)) {
+        return $false
+    }
+    return $true
+}
+
 function Invoke-WinForgeTweak {
     param(
         [Parameter(Mandatory = $true)]$Tweak,
@@ -161,25 +177,30 @@ function Invoke-WinForgeTweak {
         [string]$Action = "Apply"
     )
 
-    if ($Tweak.MinBuild) {
+    if (-not (Test-WinForgeTweakSupported -Tweak $Tweak)) {
         $osBuild = Get-WinForgeOsBuildNumber
-        if ($osBuild -lt [int]$Tweak.MinBuild) {
-            Write-WinForgeLog -Level "INFO" -Component "Tweaks" -Message "Skipped '$($Tweak.Title)' (requires Windows build $($Tweak.MinBuild)+, current: $osBuild)."
-            return $true
-        }
+        $minTxt = if ($Tweak.PSObject.Properties["MinBuild"] -and $Tweak.MinBuild) { [string]$Tweak.MinBuild } else { "*" }
+        $maxTxt = if ($Tweak.PSObject.Properties["MaxBuild"] -and $Tweak.MaxBuild) { [string]$Tweak.MaxBuild } else { "*" }
+        Write-WinForgeLog -Level "INFO" -Component "Tweaks" -Message "Skipped '$($Tweak.Title)' (OS build $osBuild outside supported range [$minTxt..$maxTxt])."
+        return $true
     }
 
     $isAdmin = Test-WinForgeAdmin
+    $hasReg = ($Tweak.PSObject.Properties["Registry"] -and $Tweak.Registry)
     $needsAdmin = $false
-    if ($Tweak.Registry) {
+    if ($hasReg) {
         foreach ($r in $Tweak.Registry) {
             if ($r.Path -match '^HKLM:|^HKCR:|\\Policies\\') { $needsAdmin = $true; break }
         }
     }
-    $scriptCheckList = if ($Action -eq "Apply") { $Tweak.ApplyScript } else { $Tweak.UndoScript }
+    $scriptCheckList = if ($Action -eq "Apply") {
+        if ($Tweak.PSObject.Properties["ApplyScript"]) { $Tweak.ApplyScript } else { $null }
+    } else {
+        if ($Tweak.PSObject.Properties["UndoScript"]) { $Tweak.UndoScript } else { $null }
+    }
     if (-not $needsAdmin -and $scriptCheckList) {
         $joined = ($scriptCheckList -join "`n")
-        if ($joined -match 'Set-MpPreference|Set-Service|Disable-WindowsOptionalFeature|Disable-NetAdapterBinding|powercfg|\x27Machine\x27|Remove-AppxPackage\s+-AllUsers|\bsc(?:\.exe)?\s+(?:config|stop|delete)|\bbcdedit(?:\.exe)?\b|\bschtasks(?:\.exe)?\b|\breg(?:\.exe)?\s+(?:add|delete)\s+HK(?:LM|CR)|\bDISM(?:\.exe)?\b') {
+        if ($joined -match 'Set-MpPreference|Set-Service|Disable-WindowsOptionalFeature|Enable-WindowsOptionalFeature|Disable-NetAdapterBinding|Set-NetAdapter|New-NetFirewallRule|powercfg|\x27Machine\x27|Remove-AppxPackage\s+-AllUsers|Remove-AppxProvisionedPackage|HKLM:|HKCR:|\bsc(?:\.exe)?\s+(?:config|stop|delete)|\bbcdedit(?:\.exe)?\b|\bschtasks(?:\.exe)?\b|\breg(?:\.exe)?\s+(?:add|delete)\s+HK(?:LM|CR)|\bDISM(?:\.exe)?\b') {
             $needsAdmin = $true
         }
     }
@@ -190,7 +211,7 @@ function Invoke-WinForgeTweak {
     }
 
     try {
-        if ($Tweak.Registry) {
+        if ($hasReg) {
             foreach ($r in $Tweak.Registry) {
                 $path = [string]$r.Path
                 $name = [string]$r.Name
@@ -237,7 +258,7 @@ function Invoke-WinForgeTweak {
             }
         }
 
-        $scripts = if ($Action -eq "Apply") { $Tweak.ApplyScript } else { $Tweak.UndoScript }
+        $scripts = $scriptCheckList
         if ($scripts) {
             foreach ($code in $scripts) {
                 if (-not [string]::IsNullOrWhiteSpace($code)) {
@@ -298,15 +319,23 @@ function Invoke-WinForgePhysicalAdaptersDns {
     }
 
     try {
-        $adapters = Get-NetAdapter -ErrorAction Stop | Where-Object { $_.Status -eq "Up" -and -not $_.Virtual }
-        if (-not $adapters) {
+        $adapters = @(Get-NetAdapter -ErrorAction Stop | Where-Object { $_.Status -eq "Up" -and -not $_.Virtual })
+        if ($adapters.Count -eq 0) {
             Write-WinForgeLog -Level "WARN" -Component "DNS" -Message "No active physical network adapters found."
             return $false
         }
+        $anySuccess = $false
+        $anyFailure = $false
         foreach ($ad in $adapters) {
             if ($Reset) {
-                Set-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -ResetServerAddresses -ErrorAction SilentlyContinue
-                Write-WinForgeLog -Level "OK" -Component "DNS" -Message "Reset DNS to DHCP on '$($ad.Name)'."
+                try {
+                    Set-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -ResetServerAddresses -ErrorAction Stop
+                    Write-WinForgeLog -Level "OK" -Component "DNS" -Message "Reset DNS to DHCP on '$($ad.Name)'."
+                    $anySuccess = $true
+                } catch {
+                    $anyFailure = $true
+                    Write-WinForgeLog -Level "ERROR" -Component "DNS" -Message "Failed to reset DNS on '$($ad.Name)': $($_.Exception.Message)"
+                }
             } else {
                 $addrs4 = @($dnsCfg.Primary, $dnsCfg.Secondary) | Where-Object { $_ }
                 $addrs6 = @($dnsCfg.Primary6, $dnsCfg.Secondary6) | Where-Object { $_ }
@@ -326,24 +355,30 @@ function Invoke-WinForgePhysicalAdaptersDns {
                             } catch { }
                         }
                     }
-                    if ($dnsApplied -and $dnsCfg.DohTemplate -and (Get-Command Add-DnsClientDohServerAddress -ErrorAction SilentlyContinue)) {
-                        foreach ($dAddr in $appliedAddrs) {
-                            try {
-                                $existingDoh = Get-DnsClientDohServerAddress -ServerAddress $dAddr -ErrorAction SilentlyContinue
-                                if ($existingDoh) {
-                                    Set-DnsClientDohServerAddress -ServerAddress $dAddr -DohTemplate $dnsCfg.DohTemplate -AllowFallbackToUdp $true -AutoUpgrade $true -ErrorAction SilentlyContinue | Out-Null
-                                } else {
-                                    Add-DnsClientDohServerAddress -ServerAddress $dAddr -DohTemplate $dnsCfg.DohTemplate -AllowFallbackToUdp $true -AutoUpgrade $true -ErrorAction SilentlyContinue | Out-Null
-                                }
-                            } catch { }
+                    if ($dnsApplied) {
+                        $anySuccess = $true
+                        if ($dnsCfg.DohTemplate -and (Get-Command Add-DnsClientDohServerAddress -ErrorAction SilentlyContinue)) {
+                            foreach ($dAddr in $appliedAddrs) {
+                                try {
+                                    $existingDoh = Get-DnsClientDohServerAddress -ServerAddress $dAddr -ErrorAction SilentlyContinue
+                                    if ($existingDoh) {
+                                        Set-DnsClientDohServerAddress -ServerAddress $dAddr -DohTemplate $dnsCfg.DohTemplate -AllowFallbackToUdp $true -AutoUpgrade $true -ErrorAction SilentlyContinue | Out-Null
+                                    } else {
+                                        Add-DnsClientDohServerAddress -ServerAddress $dAddr -DohTemplate $dnsCfg.DohTemplate -AllowFallbackToUdp $true -AutoUpgrade $true -ErrorAction SilentlyContinue | Out-Null
+                                    }
+                                } catch { }
+                            }
                         }
+                        Write-WinForgeLog -Level "OK" -Component "DNS" -Message "Applied $ProviderName DNS ($($addrs4 -join ', ')) on '$($ad.Name)'."
+                    } else {
+                        $anyFailure = $true
+                        Write-WinForgeLog -Level "ERROR" -Component "DNS" -Message "Failed to apply $ProviderName DNS on '$($ad.Name)'."
                     }
                 }
-                Write-WinForgeLog -Level "OK" -Component "DNS" -Message "Applied $ProviderName DNS ($($addrs4 -join ', ')) on '$($ad.Name)'."
             }
         }
         Clear-DnsClientCache -ErrorAction SilentlyContinue
-        return $true
+        return ($anySuccess -and (-not $anyFailure))
     } catch {
         Write-WinForgeLog -Level "ERROR" -Component "DNS" -Message "DNS operation failed: $($_.Exception.Message)"
         return $false
@@ -353,8 +388,8 @@ function Invoke-WinForgePhysicalAdaptersDns {
 function Get-WinForgeDnsVerification {
     <# Inspects active physical adapters' current DNS servers and Windows 11 DoH encryption bindings. #>
     try {
-        $adapters = Get-NetAdapter -ErrorAction Stop | Where-Object { $_.Status -eq "Up" -and -not $_.Virtual }
-        if (-not $adapters) {
+        $adapters = @(Get-NetAdapter -ErrorAction Stop | Where-Object { $_.Status -eq "Up" -and -not $_.Virtual })
+        if ($adapters.Count -eq 0) {
             return [PSCustomObject]@{ ServersText = "-"; DohText = "-"; Adapters = @() }
         }
         $serverList = @()
@@ -440,7 +475,7 @@ function New-WinForgeTweakSnapshot {
         $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
         $entries = @()
         foreach ($tw in $Tweaks) {
-            if (-not $tw.Registry) { continue }
+            if (-not $tw -or -not $tw.PSObject.Properties["Registry"] -or -not $tw.Registry) { continue }
             foreach ($r in $tw.Registry) {
                 $path = [string]$r.Path
                 $name = [string]$r.Name
@@ -454,11 +489,12 @@ function New-WinForgeTweakSnapshot {
                 $keyExists = Test-Path -LiteralPath $path
                 if ($keyExists) {
                     try {
+                        $regValName = if ($name -eq "(Default)") { "" } else { $name }
                         $item = Get-Item -LiteralPath $path -ErrorAction Stop
-                        $cur = $item.GetValue($name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                        $cur = $item.GetValue($regValName, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
                         if ($null -ne $cur) {
                             $exists = $true
-                            $kind = $item.GetValueKind($name)
+                            $kind = $item.GetValueKind($regValName)
                             $valKind = [string]$kind
                             if ($kind -eq [Microsoft.Win32.RegistryValueKind]::Binary) {
                                 $valStr = ([byte[]]$cur | ForEach-Object { $_.ToString("X2") }) -join " "
@@ -525,7 +561,11 @@ function Restore-WinForgeTweakSnapshot {
                 Initialize-WinForgeRegistryHive -Path $path
                 if (-not [bool]$ent.Existed) {
                     if (Test-Path -LiteralPath $path) {
-                        Remove-ItemProperty -LiteralPath $path -Name $name -Force -ErrorAction SilentlyContinue
+                        if ($name -eq "(Default)") {
+                            try { (Get-Item -LiteralPath $path -ErrorAction SilentlyContinue).OpenSubKey("", $true).DeleteValue("", $false) } catch { }
+                        } else {
+                            Remove-ItemProperty -LiteralPath $path -Name $name -Force -ErrorAction SilentlyContinue
+                        }
                     }
                     $ok++
                 } else {
@@ -578,11 +618,22 @@ function Set-WinForgePowerPlan {
     )
     try {
         if ($PlanGuidOrAlias -eq "ULTIMATE") {
-            $existing = Get-WinForgePowerPlans | Where-Object { $_.Name -match 'Ultimate' } | Select-Object -First 1
+            $ultGuid = "e9a42b02-d5df-448d-aa00-03f14749eb61"
+            $plans = @(Get-WinForgePowerPlans)
+            $existing = $plans | Where-Object { $_.Guid -eq $ultGuid -or $_.Name -match 'Ultimate' } | Select-Object -First 1
+            if (-not $existing) {
+                foreach ($pl in $plans) {
+                    $schemeKey = "HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes\$($pl.Guid)"
+                    if (Test-Path -LiteralPath $schemeKey) {
+                        $fn = (Get-ItemProperty -LiteralPath $schemeKey -Name "FriendlyName" -ErrorAction SilentlyContinue).FriendlyName
+                        if ($fn -match 'powrprof\.dll,-19\b') { $existing = $pl; break }
+                    }
+                }
+            }
             if ($existing) {
                 $PlanGuidOrAlias = $existing.Guid
             } else {
-                $dupOut = (& powercfg.exe -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61 2>&1) -join " "
+                $dupOut = (& powercfg.exe -duplicatescheme $ultGuid 2>&1) -join " "
                 if ($dupOut -match '([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})') {
                     $PlanGuidOrAlias = $Matches[1]
                 }
@@ -691,7 +742,7 @@ function Get-WinForgeTweakSnapshotList {
     $dir = Get-WinForgeTweakSnapshotDir
     if (-not (Test-Path -LiteralPath $dir)) { return $list }
     try {
-        foreach ($f in (Get-ChildItem -LiteralPath $dir -Filter "snapshot_*.json" -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)) {
+        foreach ($f in @(Get-ChildItem -LiteralPath $dir -Filter "snapshot_*.json" -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)) {
             $meta = try { ([System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)) | ConvertFrom-Json } catch { $null }
             $list += [PSCustomObject]@{
                 Path       = $f.FullName
@@ -721,10 +772,11 @@ function Get-WinForgeTweakSnapshotDiff {
             $nowText = "<absent>"
             if (Test-Path -LiteralPath $path) {
                 try {
+                    $regValName = if ($name -eq "(Default)") { "" } else { $name }
                     $item = Get-Item -LiteralPath $path -ErrorAction Stop
-                    $cur = $item.GetValue($name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                    $cur = $item.GetValue($regValName, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
                     if ($null -ne $cur) {
-                        if ($item.GetValueKind($name) -eq [Microsoft.Win32.RegistryValueKind]::Binary) {
+                        if ($item.GetValueKind($regValName) -eq [Microsoft.Win32.RegistryValueKind]::Binary) {
                             $nowText = ([byte[]]$cur | ForEach-Object { $_.ToString("X2") }) -join " "
                         } else {
                             $nowText = [string]$cur

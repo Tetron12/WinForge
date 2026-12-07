@@ -102,7 +102,8 @@ function Initialize-WinForgeCatalogModels {
     $tweakItems = @()
     $twCats = [System.Collections.Generic.HashSet[string]]::new()
     foreach ($tw in $sync.configs.tweaks) {
-        if ($tw.MinBuild -and $osBuild -lt [int]$tw.MinBuild) { continue }
+        if ($tw.PSObject.Properties["MinBuild"] -and $tw.MinBuild -and $osBuild -lt [int]$tw.MinBuild) { continue }
+        if ($tw.PSObject.Properties["MaxBuild"] -and $tw.MaxBuild -and $osBuild -gt [int]$tw.MaxBuild) { continue }
         $null = $twCats.Add($tw.Category)
         $tweakItems += [PSCustomObject]@{
             Id              = $tw.Id
@@ -237,9 +238,30 @@ function Sync-WinForgeStep3TabsUi {
         $b = $sync.Controls[$ts.Ctrl]
         if (-not $b) { continue }
         $b.Content = $ts.Text
-        $b.Background = $bc.ConvertFromString($(if ($ts.Active) { "#1E293B" } else { "#1B1B20" }))
-        $b.BorderBrush = $bc.ConvertFromString($(if ($ts.Active) { "#38BDF8" } else { "#303039" }))
-        $b.Foreground = $bc.ConvertFromString($(if ($ts.Active) { "#F4F4F5" } else { "#A1A1AA" }))
+        $b.Background = $bc.ConvertFromString($(if ($ts.Active) { "#16253A" } else { "#151B23" }))
+        $b.BorderBrush = $bc.ConvertFromString($(if ($ts.Active) { "#38BDF8" } else { "#263042" }))
+        $b.Foreground = $bc.ConvertFromString($(if ($ts.Active) { "#F8FAFC" } else { "#94A3B8" }))
+    }
+}
+
+function Sync-WinForgeResponsiveCardGrids {
+    <# Adapts Step 3 & Step 4 card grid columns and Step 3 top cleanup grid to window width cleanly. #>
+    if (-not ($sync -and $sync.Controls)) { return }
+    $topGrid = $sync.Controls["GridTopCleanup"]
+    if ($topGrid) {
+        $tw = [double]$topGrid.ActualWidth
+        $topCols = if ($tw -le 0 -or $tw -ge 980) { 4 } else { 2 }
+        if ($topGrid.Columns -ne $topCols) { $topGrid.Columns = $topCols }
+    }
+    foreach ($listName in @("LstDebloat", "LstStartup", "LstServices", "LstTweaks")) {
+        $lb = $sync.Controls[$listName]
+        if (-not $lb) { continue }
+        $ug = Find-WinForgeVisualChild -Parent $lb -TargetType ([System.Windows.Controls.Primitives.UniformGrid])
+        if ($ug) {
+            $w = [double]$lb.ActualWidth
+            $cols = if ($w -le 0) { 3 } elseif ($w -ge 1380) { 4 } elseif ($w -ge 960) { 3 } else { 2 }
+            if ($ug.Columns -ne $cols) { $ug.Columns = $cols }
+        }
     }
 }
 
@@ -276,18 +298,30 @@ function Update-WinForgeServicesView {
             "Disabled"  { $lblDis }
             default     { $it.StartMode }
         }
+        $isAuto = ($it.StartMode -eq "Automatic")
+        $isMan  = ($it.StartMode -eq "Manual")
+        $isDis  = ($it.StartMode -eq "Disabled")
         $models += [PSCustomObject]@{
-            Name        = $it.Name
-            DisplayName = $it.DisplayName
-            Category    = Get-WinForgeCategoryText -RawCategory $it.Category
-            Description = $descLoc
-            ModeLabel   = $modeDisp
-            StateLabel  = if ($it.IsRunning) { $lblRun } else { $lblStop }
-            StatusBg    = $pal.Bg; StatusDot = $pal.Dot; StatusFg = $pal.Fg
-            LblAuto     = $lblAuto
-            LblManual   = $lblMan
-            LblDisabled = $lblDis
-            Raw         = $it
+            Name          = $it.Name
+            DisplayName   = $it.DisplayName
+            Category      = Get-WinForgeCategoryText -RawCategory $it.Category
+            Description   = $descLoc
+            ModeLabel     = $modeDisp
+            StateLabel    = if ($it.IsRunning) { $lblRun } else { $lblStop }
+            StatusBg      = $pal.Bg; StatusDot = $pal.Dot; StatusFg = $pal.Fg
+            LblAuto       = $lblAuto
+            LblManual     = $lblMan
+            LblDisabled   = $lblDis
+            AutoBg        = if ($isAuto) { "#16253A" } else { "#1B222D" }
+            AutoBorder    = if ($isAuto) { "#38BDF8" } else { "#2D3849" }
+            AutoFg        = if ($isAuto) { "#F8FAFC" } else { "#E2E8F0" }
+            ManualBg      = if ($isMan)  { "#12261C" } else { "#1B222D" }
+            ManualBorder  = if ($isMan)  { "#4ADE80" } else { "#2D3849" }
+            ManualFg      = if ($isMan)  { "#86EFAC" } else { "#E2E8F0" }
+            DisableBg     = if ($isDis)  { "#2A1F12" } else { "#1B222D" }
+            DisableBorder = if ($isDis)  { "#FBBF24" } else { "#784F16" }
+            DisableFg     = if ($isDis)  { "#FDE68A" } else { "#FDE68A" }
+            Raw           = $it
         }
     }
     $sync.Controls["LstServices"].ItemsSource = $models
@@ -417,6 +451,17 @@ function Update-WinForgeDebloatView {
 function Update-WinForgeTweaksView {
     if (-not $sync.TweakItems) { return }
     if (-not ($sync.Controls -and $sync.Controls["LstTweaks"])) { return }
+    if ($sync.Controls["CmbTweakCategory"] -and $sync.TweakCatItems) {
+        if (-not $sync.Controls["CmbTweakCategory"].ItemsSource) {
+            $sync.UpdatingCategoryCombo = $true
+            try {
+                $sync.Controls["CmbTweakCategory"].ItemsSource = $sync.TweakCatItems
+                $sync.Controls["CmbTweakCategory"].SelectedIndex = 0
+            } finally { $sync.UpdatingCategoryCombo = $false }
+        } elseif ($sync.Controls["CmbTweakCategory"].Items.Count -gt 0 -and $sync.Controls["CmbTweakCategory"].SelectedIndex -lt 0) {
+            $sync.Controls["CmbTweakCategory"].SelectedIndex = 0
+        }
+    }
     $st = Get-WinForgeSearchFilterState -TextBoxName "TxtTweakSearch" -HintName "HintTweakSearch" -ComboName "CmbTweakCategory"
     $q = $st.Search; $ck = $st.CategoryKey
     $selOnly = [bool]($sync.Controls["ChkTweaksSelectedOnly"] -and $sync.Controls["ChkTweaksSelectedOnly"].IsChecked)

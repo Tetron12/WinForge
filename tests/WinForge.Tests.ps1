@@ -79,7 +79,7 @@ Assert-True $stdAntiBloatOk "Standard profile pre-selects all Bing search, AI, E
 Assert-True ($sync.configs.applications.Count -ge 280 -and ($sync.configs.applications.Id -contains "opera") -and ($sync.configs.applications.Id -contains "malwarebytes") -and ($sync.configs.applications.Id -contains "spotify") -and ($sync.configs.applications.Id -contains "golang") -and ($sync.configs.applications.Id -contains "clink") -and (-not ($sync.configs.applications.Id -contains "bitwarden")) -and (-not ($stdP.Apps -contains "powertoys")) -and (-not ($stdP.Apps -contains "sharex")) -and (-not ($stdP.Apps -contains "wiztree")) -and (-not ($stdP.Apps -contains "sumatra")) -and (-not ($stdP.Apps -contains "localsend")) -and ($devP.Apps -contains "clink") -and (-not ($devP.Apps -contains "starship")) -and (-not ($devP.Apps -contains "dockerdesktop")) -and (-not ($devP.Apps -contains "bruno"))) "Merged Ninite + WinUtil catalog ($($sync.configs.applications.Count) apps) and updated presets verified"
 Assert-True ($sync.configs.tweaks.Count -ge 100) "Tweaks catalog loaded ($($sync.configs.tweaks.Count) tweaks)"
 Assert-True ($sync.configs.appx_debloat.Count -ge 150) "Appx debloat catalog loaded ($($sync.configs.appx_debloat.Count) items)"
-$spacedAppx = @($sync.configs.appx_debloat | Where-Object { $_.Name -cmatch '\s[a-z]{1,2}\s' })
+$spacedAppx = @($sync.configs.appx_debloat | Where-Object { $_.Name -cmatch '\s(?!(?:of|by|in|to|on|at|or|an|as|is|my)\b)[a-z]{1,2}\s' })
 Assert-True ($spacedAppx.Count -eq 0) "Zero broken spaced names in appx_debloat.json (actual: $($spacedAppx.Count))"
 
 # 4. Localization Auto-Detection & Resolution Tests
@@ -503,7 +503,7 @@ $curDnsOk = ((Get-WinForgeCurrentDnsSummary) -is [string])
 $tamperOk = ((Test-WinForgeDefenderTamperProtected) -is [bool])
 $xamlUxRaw = Get-Content -LiteralPath (Join-Path $root "xaml\MainWindow.xaml") -Raw
 $uxControlsOk = ($xamlUxRaw -match 'x:Name="BtnReviewCardApps"') -and ($xamlUxRaw -match 'x:Name="BtnReviewCardGpu"') -and ($xamlUxRaw -match 'x:Name="BtnReviewCardCleanup"') -and ($xamlUxRaw -match 'x:Name="BtnReviewCardTweaks"') -and ($xamlUxRaw -match 'x:Name="BorderReviewRunning"') -and ($xamlUxRaw -match 'x:Name="PbReviewLive"') -and ($xamlUxRaw -match 'x:Name="CardDefenderCleanup"')
-$statusNoLogOverwrite = ($coreCrashSrc -match 'PendingLogQueue\.Enqueue\(@\{ Line = \$line \}\)')
+$statusNoLogOverwrite = ($coreCrashSrc -match 'PendingLogQueue(?:"\])?\.Enqueue\(@\{ Line = \$line \}\)')
 Assert-True ($wingetCodesOk -and $appsRetryOk -and $curDnsOk -and $tamperOk -and $uxControlsOk -and $statusNoLogOverwrite) "Clickable Review cards, Step 5 live progress banner, Winget exit codes/retry, current DNS detector, Tamper probe, and localized status bar verified"
 
 # 27. iex UAC Elevation, Step Continuity, Retry Failed, Tamper Shortcut, JSON Drag-Drop & Post Cache Cleanup
@@ -721,7 +721,7 @@ $enCount38 = @($sync.configs.locales.'en-US'.PSObject.Properties).Count
 $locParity38Ok = $true
 foreach ($lp38 in @($sync.configs.locales.PSObject.Properties)) {
     if (@($lp38.Value.PSObject.Properties).Count -ne $enCount38) { $locParity38Ok = $false; break }
-    if ($lp38.Name -ne "en-US" -and $lp38.Name -ne "it-IT" -and ($lp38.Value.PresetMinimalTitle -eq "Minimal Privacy" -or $lp38.Value.BtnMaintHealth -eq "DISM + SFC Repair")) {
+    if ($lp38.Name -ne "en-US" -and ($lp38.Value.PresetMinimalTitle -eq "Minimal Privacy" -or $lp38.Value.BtnMaintHealth -eq "DISM + SFC Repair")) {
         $locParity38Ok = $false; break
     }
 }
@@ -783,6 +783,215 @@ $gpuAdvSrc = Get-Content -LiteralPath (Join-Path $root "functions\GpuAdvisor.ps1
 $phase6FnsOk = ($null -ne (Get-Command Get-WinForgeInstalledWingetPackageObjects -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Test-WinForgeHostsGuardActive -ErrorAction SilentlyContinue)) -and ($gpuAdvSrc -match 'Get-WinForgeWingetPackageLatestVersion') -and ($null -ne ($sync.TweakItems | Select-Object -First 1).RiskLevel)
 $phase6XamlOk = ($xamlUxRaw -match 'x:Name="TelSecurity"') -and ($xamlUxRaw -match 'x:Name="BtnAppsImportPc"') -and ($xamlUxRaw -match 'x:Name="BtnAppsImportWinget"') -and ($xamlUxRaw -match 'x:Name="BtnAppsExportWinget"') -and ($xamlUxRaw -match 'x:Name="CmbDebloatRisk"') -and ($xamlUxRaw -match 'x:Name="CmbTweakRisk"') -and ($xamlUxRaw -match 'x:Name="BtnDeleteStartupItem"') -and ($xamlUxRaw -match 'x:Name="BtnTweaksSnapshotDiff"') -and ($xamlUxRaw -match 'x:Name="BorderSnapshotDiffOverlay"') -and ($xamlUxRaw -match 'x:Name="BtnToggleHostsGuard"') -and ($xamlUxRaw -match 'x:Name="CmbPostAction"')
 Assert-True ($diffOk -and $orphanStartupOk -and $phase6FnsOk -and $phase6XamlOk) "Snapshot history/diff, Startup orphan detection & removal, AMD/Intel Winget check, RiskLevel filter & Phase 6 controls verified"
+
+# 41. Services DescKey 24-Locale Coverage, Format Placeholder Parity, Full Catalog_i18n Parity & GPU Drivers Schema
+$expectedSvcDescKeys = @(
+    "SvcDesc_DiagTrack", "SvcDesc_dmwappushservice", "SvcDesc_WerSvc", "SvcDesc_MapsBroker",
+    "SvcDesc_Fax", "SvcDesc_RetailDemo", "SvcDesc_RemoteRegistry", "SvcDesc_SysMain",
+    "SvcDesc_XblAuthManager", "SvcDesc_XblGameSave", "SvcDesc_XboxNetApiSvc", "SvcDesc_WSearch"
+)
+$svcDescOk = ($sync.configs.services.Count -eq $expectedSvcDescKeys.Count)
+foreach ($svcEntry in $sync.configs.services) {
+    $dk = [string]$svcEntry.DescKey
+    if ([string]::IsNullOrWhiteSpace($dk) -or ($expectedSvcDescKeys -notcontains $dk)) { $svcDescOk = $false; break }
+    foreach ($lp41 in $localeProps) {
+        $dProp = $lp41.Value.PSObject.Properties[$dk]
+        if ((-not $dProp) -or [string]::IsNullOrWhiteSpace([string]$dProp.Value)) { $svcDescOk = $false; break }
+    }
+    if (-not $svcDescOk) { break }
+}
+$phRegex = [regex]'\{\d+\}'
+$phParityOk = $true
+foreach ($k41 in $enKeys) {
+    $enVal = [string]$sync.configs.locales.'en-US'.PSObject.Properties[$k41].Value
+    $enPh = @($phRegex.Matches($enVal) | ForEach-Object { $_.Value } | Sort-Object) -join ","
+    foreach ($lp41 in $localeProps) {
+        if ($lp41.Name -eq "en-US") { continue }
+        $trVal = [string]$lp41.Value.PSObject.Properties[$k41].Value
+        $trPh = @($phRegex.Matches($trVal) | ForEach-Object { $_.Value } | Sort-Object) -join ","
+        if ($enPh -ne $trPh) { $phParityOk = $false; break }
+    }
+    if (-not $phParityOk) { break }
+}
+$catParity41Ok = $true
+foreach ($ovProp in @($sync.configs.catalog_i18n.PSObject.Properties)) {
+    $ovAppNames = @($ovProp.Value.Apps.PSObject.Properties.Name)
+    $ovTwkNames = @($ovProp.Value.Tweaks.PSObject.Properties.Name)
+    if (($ovAppNames.Count -ne $sync.configs.applications.Count) -or ($ovTwkNames.Count -ne $sync.configs.tweaks.Count)) {
+        $catParity41Ok = $false; break
+    }
+    foreach ($aId in $sync.configs.applications.Id) {
+        if (-not $ovProp.Value.Apps.PSObject.Properties[$aId]) { $catParity41Ok = $false; break }
+    }
+    foreach ($tId in $sync.configs.tweaks.Id) {
+        if (-not $ovProp.Value.Tweaks.PSObject.Properties[$tId]) { $catParity41Ok = $false; break }
+    }
+    if (-not $catParity41Ok) { break }
+}
+$gpuSchemaOk = ($sync.configs.gpu_drivers.CoreRuntimes.Count -ge 5) -and (@($sync.configs.gpu_drivers.CoreRuntimes | Where-Object { [string]::IsNullOrWhiteSpace($_.Id) -or [string]::IsNullOrWhiteSpace($_.WingetId) }).Count -eq 0)
+Assert-True ($svcDescOk -and $phParityOk -and $catParity41Ok -and $gpuSchemaOk) "Services DescKey 24-locale coverage, format-placeholder parity, exact 23-locale catalog_i18n parity & GPU schema verified"
+
+# 42. Phase 1 Backend Regressions: Binary/QWord Conversion, (Default) Snapshot/Diff/Restore, Process Args, Space-Path Startup & XP Store ID
+$bin1 = Convert-WinForgeRegValue -ValueText "0A" -ValueType "binary"
+$bin2 = Convert-WinForgeRegValue -ValueText "01 02 FF" -ValueType "binary"
+$qwordMax = Convert-WinForgeRegValue -ValueText "18446744073709551615" -ValueType "qword"
+$qwordHex = Convert-WinForgeRegValue -ValueText "0x0000000100000000" -ValueType "qword"
+$expStr = Convert-WinForgeRegValue -ValueText "%USERPROFILE%\test" -ValueType "expandstring"
+$convTypesOk = ($bin1 -is [byte[]]) -and ($bin1.Length -eq 1) -and ($bin1[0] -eq 10) -and ($bin2.Length -eq 3) -and ($bin2[2] -eq 255) -and ($qwordMax -eq -1L) -and ($qwordHex -eq 4294967296L) -and ($expStr -eq "%USERPROFILE%\test")
+
+$defRegPath = "HKCU:\Software\WinForgeDefaultSnapTest"
+$defSnapOk = $false
+try {
+    if (Test-Path -LiteralPath $defRegPath) { Remove-Item -LiteralPath $defRegPath -Recurse -Force -ErrorAction SilentlyContinue }
+    New-Item -Path $defRegPath -Force | Out-Null
+    $defTw = [PSCustomObject]@{ Id = "WF_DefTest"; Title = "Default Value Test"; Registry = @([PSCustomObject]@{ Path = $defRegPath; Name = "(Default)"; ApplyValue = "WinForgeTest"; DefaultValue = ""; Type = "string" }) }
+    $defSnap = New-WinForgeTweakSnapshot -Tweaks @($defTw)
+    $null = Invoke-WinForgeTweak -Tweak $defTw -Action "Apply"
+    $duringDef = (Get-Item -LiteralPath $defRegPath).GetValue("")
+    $defDiff = @(Get-WinForgeTweakSnapshotDiff -SnapshotPath $defSnap)
+    $defRes = Restore-WinForgeTweakSnapshot -SnapshotPath $defSnap
+    $afterDef = (Get-Item -LiteralPath $defRegPath).GetValue("", $null)
+    $defSnapOk = ($duringDef -eq "WinForgeTest") -and ($defDiff.Count -eq 1) -and $defDiff[0].Changed -and ($defRes.Restored -eq 1) -and ($null -eq $afterDef)
+    if ($defSnap) { Remove-Item -LiteralPath $defSnap -Force -ErrorAction SilentlyContinue }
+} finally {
+    if (Test-Path -LiteralPath $defRegPath) { Remove-Item -LiteralPath $defRegPath -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+$fmtArgs = Format-WinForgeProcessArguments -ArgumentList @("install", "--id", "Foo Bar", "--custom", 'a"b', "")
+$fmtArgsOk = ($fmtArgs -eq 'install --id "Foo Bar" --custom "a\"b" ""')
+
+$spaceDir = Join-Path (Get-WinForgeTempDir) "space folder test"
+$spaceCmd = Join-Path $spaceDir "helper tool.cmd"
+New-Item -ItemType Directory -Force -Path $spaceDir | Out-Null
+[System.IO.File]::WriteAllText($spaceCmd, "@echo off`r`n", [System.Text.Encoding]::ASCII)
+$unquotedExistsOk = (-not (Test-WinForgeStartupTargetOrphan -Command "$spaceCmd --silent"))
+$unquotedMissingOk = (Test-WinForgeStartupTargetOrphan -Command "C:\WinForge Missing Folder 999\ghost tool.exe --bg")
+Remove-Item -LiteralPath $spaceDir -Recurse -Force -ErrorAction SilentlyContinue
+
+$xpTarget = Resolve-WinForgeWingetTarget -RawId "XP99VR13M7072R"
+$xpOk = ($xpTarget.PackageId -eq "XP99VR13M7072R") -and ($xpTarget.SourceArgs -contains "msstore")
+
+$sync.OverrideOsBuild = 22631
+$win10OnlyTw = $sync.configs.tweaks | Where-Object { $_.Id -eq "FC_DisableNewsandnterests" } | Select-Object -First 1
+$win11OnlyTw = $sync.configs.tweaks | Where-Object { $_.Id -eq "FC_DisableWidgets" } | Select-Object -First 1
+$maxBuildWin11Ok = ($null -ne $win10OnlyTw) -and ($null -ne $win11OnlyTw) -and (-not (Test-WinForgeTweakSupported -Tweak $win10OnlyTw)) -and (Test-WinForgeTweakSupported -Tweak $win11OnlyTw)
+$sync.OverrideOsBuild = 19045
+$maxBuildWin10Ok = (Test-WinForgeTweakSupported -Tweak $win10OnlyTw) -and (-not (Test-WinForgeTweakSupported -Tweak $win11OnlyTw))
+$sync.Remove("OverrideOsBuild")
+
+Assert-True ($convTypesOk -and $defSnapOk -and $fmtArgsOk -and $unquotedExistsOk -and $unquotedMissingOk -and $xpOk -and $maxBuildWin11Ok -and $maxBuildWin10Ok -and ($sync.configs.tweaks.Count -ge 109)) "Single-byte binary/qword conversion, (Default) snapshot/diff/restore, process arg quoting, space-path startup orphan, XP Store ID & MaxBuild/109 tweaks verified"
+
+# 43. Extended Headless CLI Edge Cases (-Maintenance, -PowerPlan, Invalid -Config) & Full Repo ASCII Hygiene
+$maintDryOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Maintenance NetworkFlush -DryRun -NoElevation 2>&1) -join "`n"
+$maintDryOk = ($LASTEXITCODE -eq 0) -and ($maintDryOut -match '\[DRY-RUN\] \[Maintenance\].*NetworkFlush') -and ($maintDryOut -notmatch 'EssentialFresh')
+$pwrDryOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -PowerPlan ULTIMATE -DryRun -NoElevation 2>&1) -join "`n"
+$pwrDryOk = ($LASTEXITCODE -eq 0) -and ($pwrDryOut -match '\[DRY-RUN\] \[PowerPlan\] powercfg /setactive ULTIMATE') -and ($pwrDryOut -notmatch 'TweakAction=Apply')
+$badCfgOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Config "C:\WinForge_Missing_Config_9999.json" -NoElevation 2>&1) -join "`n"
+$badCfgOk = ($LASTEXITCODE -ne 0) -and (-not [string]::IsNullOrWhiteSpace($badCfgOut))
+
+$allSourcePs1 = @(Get-ChildItem -Path (Join-Path $root "functions"), (Join-Path $root "scripts") -Filter "*.ps1") + @(Get-Item -LiteralPath (Join-Path $root "Compile.ps1"))
+$nonAsciiPs1 = @()
+foreach ($sf in $allSourcePs1) {
+    $rawBytes = [System.IO.File]::ReadAllBytes($sf.FullName)
+    if (@($rawBytes | Where-Object { $_ -gt 127 }).Count -gt 0) { $nonAsciiPs1 += $sf.Name }
+}
+Assert-True ($maintDryOk -and $pwrDryOk -and $badCfgOk -and ($nonAsciiPs1.Count -eq 0)) "Headless -Maintenance/-PowerPlan DryRun isolation, invalid -Config exit code & full pure-ASCII .ps1 hygiene verified (non-ASCII: $($nonAsciiPs1 -join ','))"
+
+# 44. Phase 1 UI/UX Regressions: MaxBuild UI Catalog Filtering, XAML Unused Resource Check & Responsive/A11y Controls
+$sync.CurrentLocale = "en-US"
+$sync.OverrideOsBuild = 22631
+Initialize-WinForgeCatalogModels
+$uiWin11HasWin10 = @($sync.TweakItems | Where-Object { $_.Id -eq "FC_DisableNewsandnterests" }).Count
+$uiWin11HasWidgets = @($sync.TweakItems | Where-Object { $_.Id -eq "FC_DisableWidgets" }).Count
+$sync.OverrideOsBuild = 19045
+Initialize-WinForgeCatalogModels
+$uiWin10HasWin10 = @($sync.TweakItems | Where-Object { $_.Id -eq "FC_DisableNewsandnterests" }).Count
+$uiWin10HasWidgets = @($sync.TweakItems | Where-Object { $_.Id -eq "FC_DisableWidgets" }).Count
+$sync.Remove("OverrideOsBuild")
+$uiMaxBuildOk = ($uiWin11HasWin10 -eq 0) -and ($uiWin11HasWidgets -eq 1) -and ($uiWin10HasWin10 -eq 1) -and ($uiWin10HasWidgets -eq 0)
+
+$allPsText = ($allSourcePs1 | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName, [System.Text.Encoding]::UTF8) }) -join "`n"
+$xamlAndPs = $xamlUxRaw + "`n" + $allPsText
+$unusedXamlKeys = @()
+foreach ($xm in ([regex]::Matches($xamlUxRaw, 'x:Key="([^"]+)"'))) {
+    $rk = $xm.Groups[1].Value
+    if (([regex]::Matches($xamlAndPs, '\b' + [regex]::Escape($rk) + '\b')).Count -lt 2) {
+        $unusedXamlKeys += $rk
+    }
+}
+$uiPhase1Ok = ($xamlUxRaw -match 'x:Name="BadgeWuDriverApplied"') -and ($xamlUxRaw -match 'CmbWingetScope[\s\S]{0,120}Width="13[0-9]"') -and ($null -ne (Get-Command Sync-WinForgeResponsiveCardGrids -ErrorAction SilentlyContinue)) -and ($uiLiveSrc -match 'PreviewKeyDown') -and ($wizLiveSrc -match 'StepDot\$i')
+Assert-True ($uiMaxBuildOk -and ($unusedXamlKeys.Count -eq 0) -and $uiPhase1Ok) "UI MaxBuild catalog filtering, 0 unused XAML resources ($($unusedXamlKeys -join ',')), widened Scope combo, responsive grids & keyboard a11y verified"
+
+# 45. Phase 2 StrictMode -Version Latest Backend & Minimal-Schema Resilience
+$strictScript = @'
+Set-StrictMode -Version Latest
+$ErrorActionPreference = "Stop"
+$root = $args[0]
+$sync = [Hashtable]::Synchronized(@{})
+$sync.configs = @{}
+$sync.LogFile = Join-Path $env:TEMP "WinForge\strict_test.log"
+Get-ChildItem -Path (Join-Path $root "functions") -Filter "*.ps1" | Sort-Object Name | ForEach-Object { . $_.FullName }
+Get-ChildItem -Path (Join-Path $root "config") -Filter "*.json" | ForEach-Object {
+    $sync.configs[$_.BaseName] = ([System.IO.File]::ReadAllText($_.FullName, [System.Text.Encoding]::UTF8) | ConvertFrom-Json)
+}
+Write-WinForgeLog -Level "INFO" -Component "Strict" -Message "StrictMode probe"
+Set-WinForgeBusyState -IsBusy $false
+Set-WinForgeProgress -Current 1 -Total 2 -Message "Half"
+$minTw = [PSCustomObject]@{ Id = "WF_StrictMin"; Title = "ScriptOnly"; ApplyScript = @("Write-Output 'ok'") }
+$st = Test-WinForgeTweakState -Tweak $minTw
+$snapOut = New-WinForgeTweakSnapshot -Tweaks @($minTw)
+$cfgStrict = Join-Path (Get-WinForgeTempDir) "strict_min_cfg.json"
+[System.IO.File]::WriteAllText($cfgStrict, '{"Apps":["7zip"]}', [System.Text.Encoding]::UTF8)
+$impStrict = Import-WinForgeConfig -FilePath $cfgStrict
+$expStrict = Export-WinForgeConfig -FilePath $cfgStrict
+Remove-Item -LiteralPath $cfgStrict -Force -ErrorAction SilentlyContinue
+if ($st -eq "Custom" -and $snapOut -eq "" -and $impStrict -and $expStrict) { Write-Output "STRICT_OK" }
+'@
+$strictFile = Join-Path (Get-WinForgeTempDir) "strict_probe.ps1"
+[System.IO.File]::WriteAllText($strictFile, $strictScript, [System.Text.Encoding]::UTF8)
+$strictOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $strictFile $root 2>&1) -join "`n"
+$strictExit = $LASTEXITCODE
+Remove-Item -LiteralPath $strictFile -Force -ErrorAction SilentlyContinue
+Assert-True (($strictExit -eq 0) -and ($strictOut -match 'STRICT_OK')) "Phase 2 Set-StrictMode -Version Latest backend & minimal JSON/tweak resilience verified (ExitCode: $strictExit)"
+
+# 46. Phase 2 UI Category Combo Non-Blank Display & Locale Switch Preservation
+$comboOk = $false
+try {
+    $r46 = New-Object System.Xml.XmlNodeReader ([xml]$xamlRaw)
+    $w46 = [System.Windows.Markup.XamlReader]::Load($r46)
+    $sync.Form = $w46
+    $sync.Controls = @{}
+    $q46 = New-Object System.Collections.Queue
+    $q46.Enqueue($w46)
+    while ($q46.Count -gt 0) {
+        $el = $q46.Dequeue()
+        if ($el -is [System.Windows.FrameworkElement] -and $el.Name) { $sync.Controls[$el.Name] = $el }
+        if ($el -is [System.Windows.DependencyObject]) {
+            foreach ($ch in [System.Windows.LogicalTreeHelper]::GetChildren($el)) {
+                if ($ch -is [System.Windows.DependencyObject]) { $q46.Enqueue($ch) }
+            }
+        }
+    }
+    $sync.CurrentLocale = "en-US"
+    Initialize-WinForgeCatalogModels
+    $sync.Controls["CmbAppCategory"].ItemsSource = $sync.AppCatItems
+    $sync.Controls["CmbAppCategory"].SelectedIndex = 0
+    $sync.Controls["CmbTweakCategory"].ItemsSource = $sync.TweakCatItems
+    $sync.Controls["CmbTweakCategory"].SelectedIndex = 0
+    $enAppCat = [string]$sync.Controls["CmbAppCategory"].SelectedItem.Display
+    $sync.CurrentLocale = "de-DE"
+    Update-WinForgeCategoryComboDisplay -ComboName "CmbAppCategory" -CatItems $sync.AppCatItems
+    Update-WinForgeCategoryComboDisplay -ComboName "CmbTweakCategory" -CatItems $sync.TweakCatItems
+    $deAppCat = [string]$sync.Controls["CmbAppCategory"].SelectedItem.Display
+    $deTwkCat = [string]$sync.Controls["CmbTweakCategory"].SelectedItem.Display
+    $comboOk = ($enAppCat -eq "All Categories") -and ($deAppCat -eq "Alle Kategorien") -and ($deTwkCat -eq "Alle Kategorien") -and ($sync.Controls["CmbAppCategory"].SelectedIndex -eq 0) -and ($sync.Controls["CmbTweakCategory"].SelectedIndex -eq 0)
+    $w46.Close()
+} finally {
+    $sync.Form = $null
+    $sync.Controls = $null
+    $sync.CurrentLocale = "en-US"
+}
+Assert-True $comboOk "CmbAppCategory & CmbTweakCategory preserve SelectedIndex and localized Display across locale switches"
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

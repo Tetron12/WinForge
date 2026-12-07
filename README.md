@@ -6,7 +6,7 @@
   <p>
     <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0078D6?style=flat-square&logo=windows" alt="Windows 10 / 11" />
     <img src="https://img.shields.io/badge/PowerShell-5.1%20%7C%207%2B-5391FE?style=flat-square&logo=powershell" alt="PowerShell 5.1 and 7+" />
-    <img src="https://img.shields.io/badge/Languages-50%20Locales-34D399?style=flat-square" alt="50 Locales" />
+    <img src="https://img.shields.io/badge/Languages-24%20Locales-34D399?style=flat-square" alt="24 Locales" />
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-FBBF24?style=flat-square" alt="MIT License" /></a>
   </p>
 </div>
@@ -23,13 +23,13 @@
 
 ## Capabilities
 
-- **Home Role Selector & Guided Step-by-Step Wizard**: Opens directly onto a fast role selector with **Standard** and **Developer** profiles (where **Developer** dynamically extends **Standard** with Python, Node.js, Git, VS Code, Terminal, PowerShell 7, GitHub CLI, `uv`, and engineering tweaks). Apply a profile immediately or step through **Apps -> GPU & Runtimes -> App Cleanup & AI -> System Tweaks & DNS -> Review & Apply** (with clickable Review summary cards, live in-page execution progress, and keyboard navigation `Ctrl+F`, `Esc`, `Alt+Left/Right`).
-- **Instant Startup, Crash-Free UI Pump & Background Scanners**: Renders the Home view immediately while hardware telemetry, current DNS inspection, and per-step system scanners run asynchronously in the background via a thread-safe UI pump (`ConcurrentQueue`, zero cross-runspace Dispatcher traps). Navigation into any step whose background scan is still running is safely guarded until detection completes.
-- **Curated Applications (77 Apps / 9 Categories)**: Displays applications in a clean 3-column card grid with embedded real PNG brand icons, automatic installed-app detection, automatic exclusion of already-installed apps from preset selections, automatic transient Winget retry, installed/selected filters, search reset empty-states, and silent Winget deployment.
-- **Automatic GPU & Driver Advisor**: Inspects multi-GPU PCI Vendor/Device IDs (`NVIDIA 10DE`, `AMD 1002`, `Intel 8086`), driver age, and automatically queries Windows Update driver offers in the background; detects fallback Microsoft Basic Display Adapters, provides a one-click Windows Update GPU driver block guard, displays exact driver tools (`NVCleanstall`, `Intel DSA`, `GPU-Z`), links official driver portals, and auto-detects core runtimes (`VC++ x64/x86`, `DirectX`, `.NET 8`, `.NET 9`).
-- **App Cleanup, Edge/Defender/Xbox Top Bar & AI Control (163 Targets)**: Features an opt-in (unchecked by default) top quick-actions bar for **OneDrive**, **Microsoft Edge** (preserving WebView2), **Windows Defender & SmartScreen** (with live Tamper Protection detection and a one-click Windows Security link), and **Xbox & Game Bar**, plus live Appx scanning, installed-only filtering, optional post-setup cache cleanup, and Windows AI / Copilot / Recall cleanup.
-- **System Tweaks & Automatic DNS Advisor (108 Tweaks / 8 DoH Presets)**: Scans current registry state (`Applied` vs `Default`) in the background, shows your active adapter DNS, continuously benchmarks all 5 upstream DNS providers (`Cloudflare`, `Google`, `Quad9`, `OpenDNS`, `AdGuard`) in the background for 2 minutes to recommend the fastest resolver live with one-click selection, supports desktop-aware power tuning, full rollback, automatic shell & Explorer refresh, and Windows 11 DoH switching.
-- **50-Language Localization, Drag & Drop & UAC Continuity**: Auto-detects the OS display language (`CultureInfo.CurrentUICulture`), switches locales live at runtime (including RTL layouts for `ar-SA`, `he-IL`, `fa-IR`, `ur-PK`), supports dragging and dropping exported `.json` profiles anywhere onto the window, preserves selections plus active step across UAC elevation (including in-memory `irm | iex` runs), lets you retry failed apps in one click, and keeps zero persistent config footprint outside optional session logs in `%TEMP%\WinForge\winforge.log`.
+- **Home Role Selector & Guided 5-Step Wizard**: Opens directly onto a fast role selector with **4 setup profiles** — **Standard** (`EssentialFresh`), **Developer** (`DeveloperWorkstation`), **Gaming** (`GamingLowLatency`), and **Minimal Privacy** (`MinimalPrivacy`), where **Developer** and **Gaming** dynamically extend **Standard**. Apply a profile immediately, reload your last profile, or step through **1. Apps -> 2. GPU & Runtimes -> 3. Cleanup, Startup & Services -> 4. Tweaks & DNS -> 5. Review & Execute** (with clickable Review summary cards, Dry-Run command preview, Post-Apply Restart/Shutdown options, live in-page execution progress, and keyboard shortcuts `Ctrl+F`, `Ctrl+L`, `Ctrl+1..5`, `Space`, `Esc`, `Alt+Left/Right/Home`).
+- **Instant Startup, Crash-Free UI Pump & Background Scanners**: Renders the Home view immediately while hardware telemetry (including TPM 2.0 & Secure Boot status), current DNS inspection, and per-step system scanners run asynchronously in the background via a thread-safe UI pump (`ConcurrentQueue`, zero cross-runspace Dispatcher traps). Navigation into any step whose background scan is still running is safely guarded until detection completes.
+- **Curated Applications (294 Apps / 11 Categories)**: Displays applications in a responsive card grid with embedded real PNG brand icons, automatic installed-app and upgradable-app detection, custom Winget ID input, live Winget search, PC installed app import, official Winget JSON export/import, Winget scope (`user`/`machine`), pin/offline bundle download/auto-upgrade task tools, bulk upgrade/uninstall, automatic transient Winget retry, and search/risk/installed/selected/upgradable filters.
+- **Automatic GPU & Driver Advisor**: Inspects multi-GPU PCI Vendor/Device IDs (`NVIDIA 10DE`, `AMD 1002`, `Intel 8086`), driver age, and automatically queries Windows Update driver offers in the background (plus AMD/Intel Winget version checks); detects fallback Microsoft Basic Display Adapters, provides a one-click Windows Update GPU driver block guard, displays exact driver tools (`NVCleanstall`, `DDU`, `GPU-Z`), links official driver portals, and auto-detects 5 core runtimes (`VC++ x64/x86`, `DirectX`, `.NET 8`, `.NET 9`).
+- **Cleanup, Startup & Services (163 Debloat Targets / 12 Curated Services)**: Features a top quick-actions bar for **OneDrive**, **Microsoft Edge** (preserving WebView2), **Windows Defender & SmartScreen** (with live Tamper Protection detection and one-click restore/security links), and **Xbox & Game Bar**, plus 3 sub-tabs: **App Cleanup & AI** (with risk filtering and optional post-setup cache cleanup), **Startup Manager** (enable/disable/delete/orphan detection across Registry, Startup folders & Scheduled Tasks), and **Services Manager** (safe defaults & restore).
+- **System Tweaks, Maintenance & Automatic DNS Advisor (109 Tweaks / 8 DoH Presets)**: Scans current registry state (`Applied` vs `Default`) in the background, creates pre-apply Registry Snapshots with a live **History & Diff** viewer and one-click restore, includes Windows Update Policy & Power Plan / Hibernation controls, Hosts Telemetry Guard, Maintenance tools (`DISM + SFC Repair`, `Winget Reset`, `DNS & Winsock Flush`), and continuously benchmarks upstream DNS providers (`Cloudflare`, `Google`, `Quad9`, `OpenDNS`, `AdGuard`) to recommend the fastest resolver live with Windows 11 DoH switching and verification.
+- **24-Language Localization, Drag & Drop & UAC Continuity**: Auto-detects the OS display language (`CultureInfo.CurrentUICulture`), switches across all 24 locales live at runtime (including RTL layout for `ar-SA`), supports dragging and dropping exported `.json` profiles anywhere onto the window, preserves selections plus active step across UAC elevation (including in-memory `irm | iex` runs), lets you retry failed apps in one click, and keeps zero persistent config footprint outside optional session logs and snapshots in `%TEMP%\WinForge`.
 
 ## Usage
 
@@ -56,11 +56,18 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1
 # Preview planned actions safely without modifying Windows (-DryRun)
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -Headless -Preset DeveloperWorkstation -DryRun
 
-# Apply a setup preset headlessly (EssentialFresh | DeveloperWorkstation), revert tweaks, or list presets
+# Apply a setup preset headlessly (EssentialFresh | DeveloperWorkstation | GamingLowLatency | MinimalPrivacy), revert tweaks, or list presets
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -Headless -Preset DeveloperWorkstation
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -Headless -Preset EssentialFresh -Revert
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -Headless -Config .\winforge-profile.json
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -Headless -Config .\winforge-profile.json -WingetScope user -SkipRestorePoint
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -ListPresets
+
+# Maintenance, upgrades, power plans, snapshots, locale & CLI help
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -UpgradeAll -DryRun
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -Headless -PowerPlan ULTIMATE -Maintenance SystemHealth
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -Headless -RestoreSnapshot
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -Locale tr-TR -NoElevation
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -Help
 ```
 
 ## Project Structure
@@ -68,7 +75,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -Lis
 ```text
 WinForge/
 ├── assets/          # Embedded icon and header artwork
-├── config/          # Declarative JSON catalogs (apps, tweaks, debloat, DNS, GPU, presets, 50 locales)
+├── config/          # Declarative JSON catalogs (apps, tweaks, debloat, services, DNS, GPU, presets, 24 locales)
 ├── dist/            # Compiled standalone WinForge.ps1 (generated by Compile.ps1)
 ├── functions/       # Modular PowerShell + WPF logic modules (including Automation.ps1)
 ├── scripts/         # CLI entrypoint and dedicated STA UI runner

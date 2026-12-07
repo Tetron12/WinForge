@@ -77,25 +77,27 @@ function Get-WinForgeStartupItems {
         } catch { }
     }
 
+    $userStartupPath = [Environment]::GetFolderPath("Startup")
+    $commonStartupPath = [Environment]::GetFolderPath("CommonStartup")
     $folderSources = @(
         @{
             Scope        = "StartupUser"
             Label        = "Startup Folder"
-            FolderPath   = (Join-Path ([Environment]::GetFolderPath("Startup")) "")
+            FolderPath   = $userStartupPath
             ApprovedPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"
             RequiresAdm  = $false
         },
         @{
             Scope        = "StartupCommon"
             Label        = "Startup Folder"
-            FolderPath   = (Join-Path ([Environment]::GetFolderPath("CommonStartup")) "")
+            FolderPath   = $commonStartupPath
             ApprovedPath = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"
             RequiresAdm  = $true
         }
     )
 
     foreach ($fs in $folderSources) {
-        if (-not $fs.FolderPath -or (-not (Test-Path -LiteralPath $fs.FolderPath))) { continue }
+        if ([string]::IsNullOrWhiteSpace($fs.FolderPath) -or (-not (Test-Path -LiteralPath $fs.FolderPath))) { continue }
         try {
             foreach ($file in (Get-ChildItem -LiteralPath $fs.FolderPath -File -ErrorAction SilentlyContinue)) {
                 if ($file.Name -ieq "desktop.ini") { continue }
@@ -150,7 +152,7 @@ function Get-WinForgeStartupItems {
         } catch { }
     }
 
-    return ($items | Sort-Object Name, ScopeLabel)
+    return @($items | Sort-Object Name, ScopeLabel)
 }
 
 function Set-WinForgeStartupItemState {
@@ -221,18 +223,25 @@ function Get-WinForgeStartupExecutablePath {
         $candidate = $Matches[1]
     } elseif ($raw -match '^([^\s]+\.(?:exe|cmd|bat|lnk|ps1|vbs|msc))\b') {
         $candidate = $Matches[1]
+    } elseif ($raw -match '^([A-Za-z]:\\.*?\.(?:exe|cmd|bat|lnk|ps1|vbs|msc))(?:\s|$)') {
+        $candidate = $Matches[1]
     } elseif (Test-Path -LiteralPath $raw -ErrorAction SilentlyContinue) {
         $candidate = $raw
     }
 
     if ($candidate -and ($candidate -match '\.lnk$') -and (Test-Path -LiteralPath $candidate)) {
+        $sh = $null; $sc = $null
         try {
             $sh = New-Object -ComObject WScript.Shell
             $sc = $sh.CreateShortcut($candidate)
-            if ($sc -and $sc.TargetPath -and (Test-Path -LiteralPath $sc.TargetPath)) {
+            if ($sc -and (-not [string]::IsNullOrWhiteSpace($sc.TargetPath))) {
                 return [string]$sc.TargetPath
             }
         } catch { }
+        finally {
+            if ($sc) { try { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($sc) | Out-Null } catch { } }
+            if ($sh) { try { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($sh) | Out-Null } catch { } }
+        }
     }
     return $candidate
 }
@@ -289,7 +298,14 @@ function Open-WinForgeStartupLocation {
         Start-Process -FilePath "explorer.exe" -ArgumentList @("/select,`"$path`"")
         return $true
     }
-    $dir = if ($StartupItem.Command -and (Test-Path -LiteralPath (Split-Path $StartupItem.Command -Parent -ErrorAction SilentlyContinue))) { Split-Path $StartupItem.Command -Parent } else { "" }
+    $dir = ""
+    try {
+        $probe = if ($path) { $path } else { [string]$StartupItem.Command }
+        if ($probe) {
+            $candDir = Split-Path $probe -Parent -ErrorAction SilentlyContinue
+            if ($candDir -and (Test-Path -LiteralPath $candDir)) { $dir = $candDir }
+        }
+    } catch { }
     if ($dir) {
         Start-Process -FilePath "explorer.exe" -ArgumentList @("`"$dir`"")
         return $true

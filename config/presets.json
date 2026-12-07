@@ -47,6 +47,7 @@
       "WPFTweaksTelemetry",
       "WPFTweaksWPBT",
       "FC_DisableNewsandnterests",
+      "FC_DisableWidgets",
       "FC_RemoveMeetNowButton",
       "FC_DisableStartMenuPhoneCompanion",
       "FC_SetStartMenutoMorePinsLayout",
@@ -120,12 +121,8 @@
     ],
     "Tweaks": [
       "FC_DisableGameBar",
-      "FC_DisableGameDVR",
-      "FC_DisablePowerThrottling",
       "FC_OptimizeVisualEffectsforPerformance",
       "FC_DisableEnhancePointerPrecision",
-      "FC_DisableNetworkThrottling",
-      "FC_OptimizeMultimediaCPUPriority",
       "WinForge_UltimatePerformance",
       "FC_DoNotncludeDriversinUpdates"
     ],
@@ -153,6 +150,7 @@
       "FC_DisableAServiceAutostart",
       "FC_DisableClickToDo",
       "FC_DisableCopilotonTaskbar",
+      "FC_DisableWidgets",
       "FC_DisableEdgeAFeatures",
       "FC_DisableNotepadAFeatures",
       "FC_DisablePaintAFeatures",

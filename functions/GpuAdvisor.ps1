@@ -27,7 +27,9 @@ function Get-WinForgeGpuVramMB {
                 if ($sub.PSChildName -notmatch '^\d{4}$') { continue }
                 $props = Get-ItemProperty -LiteralPath $sub.PSPath -ErrorAction SilentlyContinue
                 if (-not $props) { continue }
-                $matchDev = ($VendorId -and $DeviceId -and ([string]$props.MatchingDeviceId -match "VEN_$VendorId.*DEV_$DeviceId"))
+                $safeVen = [regex]::Escape($VendorId)
+                $safeDev = [regex]::Escape($DeviceId)
+                $matchDev = ($VendorId -and $DeviceId -and ([string]$props.MatchingDeviceId -match "VEN_$safeVen.*DEV_$safeDev"))
                 $matchName = ($AdapterName -and ([string]$props.DriverDesc -eq $AdapterName))
                 if (-not ($matchDev -or $matchName)) { continue }
 
@@ -38,6 +40,8 @@ function Get-WinForgeGpuVramMB {
                         $bytes = [BitConverter]::ToUInt64($qw, 0)
                     } elseif ($qw -is [byte[]] -and $qw.Length -eq 4) {
                         $bytes = [uint64][BitConverter]::ToUInt32($qw, 0)
+                    } elseif ($qw -is [long] -or $qw -is [int]) {
+                        $bytes = [BitConverter]::ToUInt64([BitConverter]::GetBytes([int64]$qw), 0)
                     } else {
                         $bytes = [uint64]$qw
                     }
@@ -49,8 +53,17 @@ function Get-WinForgeGpuVramMB {
         }
     } catch { }
 
-    if ($FallbackBytes -and [uint64]$FallbackBytes -gt 0) {
-        return [math]::Round([uint64]$FallbackBytes / 1MB, 0)
+    if ($null -ne $FallbackBytes) {
+        $fb = if ($FallbackBytes -is [int]) {
+            [uint64][BitConverter]::ToUInt32([BitConverter]::GetBytes([int]$FallbackBytes), 0)
+        } elseif ($FallbackBytes -is [long]) {
+            [BitConverter]::ToUInt64([BitConverter]::GetBytes([int64]$FallbackBytes), 0)
+        } else {
+            try { [uint64]$FallbackBytes } catch { [uint64]0 }
+        }
+        if ($fb -gt 0) {
+            return [math]::Round($fb / 1MB, 0)
+        }
     }
     return 0
 }
@@ -76,6 +89,8 @@ function Get-WinForgeWindowsUpdateGpuOffers {
                     $offers += $title
                 }
             }
+        } else {
+            try { $job.RequestAbort() } catch { }
         }
     } catch { }
     return $offers
@@ -83,6 +98,7 @@ function Get-WinForgeWindowsUpdateGpuOffers {
 
 function Get-WinForgeOnlineNvidiaLatest {
     try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         $url = "https://gfwsl.geforce.com/services_toolkit/services/com/nvidia/services/AjaxDriverService.php?func=DriverManualLookup&osID=57&languageCode=1033&isWHQL=1&sort1=0&numberOfResults=2"
         $resp = Invoke-RestMethod -Uri $url -UseBasicParsing -TimeoutSec 5 -ErrorAction Stop
         if ($resp -and $resp.IDS -and $resp.IDS.Count -gt 0) {
@@ -113,8 +129,8 @@ function Get-WinForgeGpuDiagnostics {
     param([switch]$CheckWindowsUpdate)
 
     $gpus = @()
-    $controllers = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue
-    $pnpDrivers = Get-CimInstance Win32_PnPSignedDriver -Filter "DeviceClass='DISPLAY'" -ErrorAction SilentlyContinue
+    $controllers = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue)
+    $pnpDrivers = @(Get-CimInstance Win32_PnPSignedDriver -Filter "DeviceClass='DISPLAY'" -ErrorAction SilentlyContinue)
 
     $wuDrivers = @()
     if ($CheckWindowsUpdate) {
@@ -122,6 +138,8 @@ function Get-WinForgeGpuDiagnostics {
     }
 
     $nvLatest = $null
+    $amdLatest = ""
+    $intelLatest = ""
     $vendorsSeen = @{}
 
     foreach ($ctrl in $controllers) {
@@ -142,8 +160,17 @@ function Get-WinForgeGpuDiagnostics {
         $ageDays = -1
         $dateText = "Unknown"
         if ($driverDate) {
-            $ageDays = [int]((Get-Date) - $driverDate).TotalDays
-            $dateText = $driverDate.ToString("yyyy-MM-dd")
+            $parsedDate = $null
+            if ($driverDate -is [datetime]) {
+                $parsedDate = $driverDate
+            } else {
+                $dtOut = [datetime]::MinValue
+                if ([datetime]::TryParse([string]$driverDate, [ref]$dtOut)) { $parsedDate = $dtOut }
+            }
+            if ($parsedDate) {
+                $ageDays = [int]((Get-Date) - $parsedDate).TotalDays
+                $dateText = $parsedDate.ToString("yyyy-MM-dd")
+            }
         }
 
         $vramMB = Get-WinForgeGpuVramMB -VendorId $venId -DeviceId $devId -AdapterName $name -FallbackBytes $ctrl.AdapterRAM
@@ -169,7 +196,16 @@ function Get-WinForgeGpuDiagnostics {
                 $recKey = "GpuRecNvidia"
                 $verDisplay = if ($nvLatest -and $nvLatest.Version) { "$friendlyVer (Latest: $($nvLatest.Version))" } else { $friendlyVer }
                 $recArgs = @($verDisplay, $dateText)
-                if (($nvLatest -and $nvLatest.Version -and $friendlyVer -ne $nvLatest.Version) -or $ageDays -gt 120 -or $ageDays -lt 0) {
+                $nvOutdated = $false
+                if ($nvLatest -and $nvLatest.Version) {
+                    $curV = $null; $latV = $null
+                    if ([version]::TryParse($friendlyVer, [ref]$curV) -and [version]::TryParse($nvLatest.Version, [ref]$latV)) {
+                        $nvOutdated = ($curV -lt $latV)
+                    } else {
+                        $nvOutdated = ($friendlyVer -ne $nvLatest.Version)
+                    }
+                }
+                if ($nvOutdated -or $ageDays -gt 120 -or $ageDays -lt 0) {
                     $statusKey = "StatusGpuUpdate"
                 }
             }
@@ -178,7 +214,10 @@ function Get-WinForgeGpuDiagnostics {
                 $portalUrl = "https://www.amd.com/en/support/download/drivers.html"
                 $primaryTool = "TechPowerUp.GPU-Z"
                 $recKey = "GpuRecAmd"
-                $amdLatest = if ($CheckWindowsUpdate) { Get-WinForgeWingetPackageLatestVersion -PackageId "AMD.Adrenalin" } else { "" }
+                if ($CheckWindowsUpdate -and (-not $vendorsSeen["1002"])) {
+                    $vendorsSeen["1002"] = $true
+                    $amdLatest = Get-WinForgeWingetPackageLatestVersion -PackageId "AMD.Adrenalin"
+                }
                 $amdVerDisplay = if ($amdLatest) { "$rawVer (Latest: $amdLatest)" } else { $rawVer }
                 $recArgs = @($amdVerDisplay, $dateText)
                 if ($ageDays -gt 120 -or $signer -match 'Microsoft Windows Hardware Compatibility') {
@@ -189,16 +228,20 @@ function Get-WinForgeGpuDiagnostics {
                 $vendorName = "Intel Graphics"
                 $primaryTool = "Intel.IntelDriverAndSupportAssistant"
                 $isLegacyUhd = ($name -match 'UHD|HD Graphics' -and $name -notmatch 'Arc|Iris Xe') -or ($devId -match '^(19|59|3E|9B|8A|4E)')
-                $intelLatest = ""
+                $intelVer = ""
                 if ($isLegacyUhd) {
                     $portalUrl = "https://www.intel.com/content/www/us/en/download/776137/intel-7th-10th-gen-processor-graphics-windows.html"
                     $recKey = "GpuRecIntelLegacy"
                 } else {
                     $portalUrl = "https://www.intel.com/content/www/us/en/download/785597/intel-arc-iris-xe-graphics-windows.html"
                     $recKey = "GpuRecIntelArc"
-                    if ($CheckWindowsUpdate) { $intelLatest = Get-WinForgeWingetPackageLatestVersion -PackageId "Intel.GraphicsSoftware" }
+                    if ($CheckWindowsUpdate -and (-not $vendorsSeen["8086_ARC"])) {
+                        $vendorsSeen["8086_ARC"] = $true
+                        $intelLatest = Get-WinForgeWingetPackageLatestVersion -PackageId "Intel.GraphicsSoftware"
+                    }
+                    $intelVer = $intelLatest
                 }
-                $intelVerDisplay = if ($intelLatest) { "$rawVer (Latest: $intelLatest)" } else { $rawVer }
+                $intelVerDisplay = if ($intelVer) { "$rawVer (Latest: $intelVer)" } else { $rawVer }
                 $recArgs = @($intelVerDisplay, $dateText)
                 if ($ageDays -gt 180 -or $ageDays -lt 0) {
                     $statusKey = "StatusGpuUpdate"

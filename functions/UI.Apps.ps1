@@ -1,4 +1,4 @@
-﻿# WinForge App Installer UI Module - App Brand Icons, Filtering, Selection & Catalog View
+# WinForge App Installer UI Module - App Brand Icons, Filtering, Selection & Catalog View
 
 function Get-WinForgeAppVisual {
     <# Resolves each app's embedded PNG logo bytes and semantic category fallback badge. #>
@@ -84,7 +84,7 @@ function Initialize-WinForgeAppsCatalog {
             WingetId               = $a.WingetId
             Description            = $descLoc
             RawDescription         = $a.Description
-            CardTooltip            = "$($a.Name) · $($a.WingetId)`n$catDisp`n`n$descLoc"
+            CardTooltip            = "$($a.Name) $([char]0x00B7) $($a.WingetId)`n$catDisp`n`n$descLoc"
             IconImage              = $vis.ImageBytes
             IconImageVisibility    = if ($hasImg) { "Visible" } else { "Collapsed" }
             IconFallbackVisibility = if ($hasImg) { "Collapsed" } else { "Visible" }
@@ -183,7 +183,7 @@ function Add-WinForgeCustomAppItem {
         Description            = $descCustom
         RawDescription         = "Custom Winget package ($trimmed)"
         CustomWingetDescId     = $trimmed
-        CardTooltip            = "$trimmed · $trimmed`n$catCustomDisp`n`n$descCustom"
+        CardTooltip            = "$trimmed $([char]0x00B7) $trimmed`n$catCustomDisp`n`n$descCustom"
         IconImage              = $null
         IconImageVisibility    = "Collapsed"
         IconFallbackVisibility = "Visible"
@@ -239,6 +239,17 @@ function Update-WinForgeAppSelectionCount {
 function Update-WinForgeAppsView {
     if (-not $sync.AppItems) { return }
     if (-not ($sync.Controls -and $sync.Controls["LstApps"])) { return }
+    if ($sync.Controls["CmbAppCategory"] -and $sync.AppCatItems) {
+        if (-not $sync.Controls["CmbAppCategory"].ItemsSource) {
+            $sync.UpdatingCategoryCombo = $true
+            try {
+                $sync.Controls["CmbAppCategory"].ItemsSource = $sync.AppCatItems
+                $sync.Controls["CmbAppCategory"].SelectedIndex = 0
+            } finally { $sync.UpdatingCategoryCombo = $false }
+        } elseif ($sync.Controls["CmbAppCategory"].Items.Count -gt 0 -and $sync.Controls["CmbAppCategory"].SelectedIndex -lt 0) {
+            $sync.Controls["CmbAppCategory"].SelectedIndex = 0
+        }
+    }
     $st = Get-WinForgeSearchFilterState -TextBoxName "TxtAppSearch" -HintName "HintAppSearch" -ComboName "CmbAppCategory"
     $q = $st.Search
     $ck = $st.CategoryKey
@@ -272,13 +283,13 @@ function Update-WinForgeAppsView {
 }
 
 function Sync-WinForgeAppsGridColumns {
-    <# Keeps 7 app cards per row at normal desktop width and steps down cleanly to 5 or 4 on narrow/high-DPI windows. #>
+    <# Keeps 6 app cards per row at 1200px, 7 at 1380px+, and steps down cleanly to 5 or 4 on narrow/high-DPI windows. #>
     if (-not ($sync -and $sync.Controls -and $sync.Controls["LstApps"])) { return }
     $lb = $sync.Controls["LstApps"]
     $ug = Find-WinForgeVisualChild -Parent $lb -TargetType ([System.Windows.Controls.Primitives.UniformGrid])
     if ($ug) {
         $w = [double]$lb.ActualWidth
-        $cols = if ($w -le 0 -or $w -ge 920) { 7 } elseif ($w -ge 680) { 5 } else { 4 }
+        $cols = if ($w -le 0) { 6 } elseif ($w -ge 1380) { 7 } elseif ($w -ge 1120) { 6 } elseif ($w -ge 860) { 5 } else { 4 }
         if ($ug.Columns -ne $cols) { $ug.Columns = $cols }
     }
 }
@@ -345,7 +356,7 @@ function Register-WinForgeAppsEvents {
     if ($sync.Controls["BtnAppsResetFilters"]) {
         $sync.Controls["BtnAppsResetFilters"].Add_Click({
             $sync.Controls["TxtAppSearch"].Text = ""
-            $sync.Controls["CmbAppCategory"].SelectedIndex = 0
+            if ($sync.Controls["CmbAppCategory"] -and $sync.Controls["CmbAppCategory"].Items.Count -gt 0) { $sync.Controls["CmbAppCategory"].SelectedIndex = 0 }
             if ($sync.Controls["ChkAppsHideInstalled"]) { $sync.Controls["ChkAppsHideInstalled"].IsChecked = $false }
             if ($sync.Controls["ChkAppsInstalledOnly"]) { $sync.Controls["ChkAppsInstalledOnly"].IsChecked = $false }
             if ($sync.Controls["ChkAppsSelectedOnly"]) { $sync.Controls["ChkAppsSelectedOnly"].IsChecked = $false }
@@ -353,7 +364,9 @@ function Register-WinForgeAppsEvents {
             Update-WinForgeAppsView
         })
     }
-    $sync.Controls["CmbAppCategory"].Add_SelectionChanged({ Update-WinForgeAppsView })
+    $sync.Controls["CmbAppCategory"].Add_SelectionChanged({
+        if (-not $sync.UpdatingCategoryCombo) { Update-WinForgeAppsView }
+    })
 
     foreach ($chkName in @("ChkAppsSelectedOnly", "ChkAppsUpgradableOnly")) {
         Register-WinForgeCheckBoxChanged -ControlName $chkName -Handler { Update-WinForgeAppsView }
@@ -551,6 +564,7 @@ function Register-WinForgeAppsEvents {
         $sync.Controls["BtnAppsPinSelected"].Add_Click({
             $sel = @($sync.AppItems | Where-Object { $_.IsSelected -and $_.WingetId })
             if ($sel.Count -eq 0) { return }
+            $sync.Controls["BtnAppsPinSelected"].IsEnabled = $false
             $pins = $sync.PinnedWingetSet
             $allPinned = ($pins -and (@($sel | Where-Object { -not $pins.Contains((Resolve-WinForgeWingetTarget -RawId $_.WingetId).LookupId) }).Count -eq 0))
             $wantPin = (-not $allPinned)
@@ -558,14 +572,15 @@ function Register-WinForgeAppsEvents {
             $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ Ids = $ids; Pin = $wantPin } -ScriptBlock {
                 param($Ids, $Pin)
                 return (Set-WinForgeWingetPin -WingetIds $Ids -Pin $Pin)
-            } -OnComplete {
+            } -OnComplete ({
                 param($res)
-                if ($sync.StatusText) {
+                Update-WinForgeAppSelectionCount
+                if ($sync.StatusText -and $res) {
                     $k = if ($wantPin) { "MsgAppsPinned" } else { "MsgAppsUnpinned" }
                     $sync.StatusText.Text = Get-WinForgeText -Key $k -FormatArgs @([int]$res.Updated)
                 }
                 Start-WinForgeAutoAppsScan
-            }.GetNewClosure()
+            }.GetNewClosure())
         })
     }
     if ($sync.Controls["BtnAppsOfflineDownload"]) {

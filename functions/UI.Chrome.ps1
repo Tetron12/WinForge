@@ -62,11 +62,11 @@ function ConvertFrom-WinForgeBase64Image {
 function Get-WinForgeStatusPalette {
     param([string]$StatusKind)
     switch ($StatusKind) {
-        "positive" { return @{ Bg = "#16261D"; Dot = "#4ADE80"; Fg = "#86EFAC" } }
-        "warn"     { return @{ Bg = "#2A2013"; Dot = "#FBBF24"; Fg = "#FDE68A" } }
-        "danger"   { return @{ Bg = "#2A1719"; Dot = "#F87171"; Fg = "#FCA5A5" } }
-        "info"     { return @{ Bg = "#182538"; Dot = "#60A5FA"; Fg = "#93C5FD" } }
-        default    { return @{ Bg = "#26262C"; Dot = "#71717A"; Fg = "#A1A1AA" } }
+        "positive" { return @{ Bg = "#12261C"; Dot = "#4ADE80"; Fg = "#86EFAC" } }
+        "warn"     { return @{ Bg = "#2A1F12"; Dot = "#FBBF24"; Fg = "#FDE68A" } }
+        "danger"   { return @{ Bg = "#2C1619"; Dot = "#F87171"; Fg = "#FCA5A5" } }
+        "info"     { return @{ Bg = "#142336"; Dot = "#38BDF8"; Fg = "#7DD3FC" } }
+        default    { return @{ Bg = "#1E2633"; Dot = "#64748B"; Fg = "#94A3B8" } }
     }
 }
 

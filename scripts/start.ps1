@@ -100,8 +100,8 @@ function Test-WinForgeOwnsFileProcess {
             if ($hostOptionAliases.ContainsKey($optName)) {
                 $optionKind = $hostOptionAliases[$optName]
             } else {
-                $matches = @($hostOptionKinds.Keys | Where-Object { $_.StartsWith($optName, [StringComparison]::OrdinalIgnoreCase) })
-                $kinds = @($matches | ForEach-Object { $hostOptionKinds[$_] } | Select-Object -Unique)
+                $matchedOptions = @($hostOptionKinds.Keys | Where-Object { $_.StartsWith($optName, [StringComparison]::OrdinalIgnoreCase) })
+                $kinds = @($matchedOptions | ForEach-Object { $hostOptionKinds[$_] } | Select-Object -Unique)
                 if ($kinds.Count -eq 1) { $optionKind = $kinds[0] }
             }
         }
@@ -113,12 +113,20 @@ function Test-WinForgeOwnsFileProcess {
                 if ($index + 1 -ge $CommandLineArgs.Count) { return $false }
                 $fileTarget = $CommandLineArgs[$index + 1]
                 if ([string]::IsNullOrWhiteSpace($fileTarget) -or $fileTarget -eq "-") { return $false }
-                return [string]::Equals([IO.Path]::GetFullPath($fileTarget), [IO.Path]::GetFullPath($ScriptPath), [StringComparison]::OrdinalIgnoreCase)
+                try {
+                    return [string]::Equals([IO.Path]::GetFullPath($fileTarget), [IO.Path]::GetFullPath($ScriptPath), [StringComparison]::OrdinalIgnoreCase)
+                } catch {
+                    return $false
+                }
             }
             "Value"   { $index++; continue }
         }
         if ($arg.StartsWith("-")) { continue }
-        return [string]::Equals([IO.Path]::GetFullPath($arg), [IO.Path]::GetFullPath($ScriptPath), [StringComparison]::OrdinalIgnoreCase)
+        try {
+            return [string]::Equals([IO.Path]::GetFullPath($arg), [IO.Path]::GetFullPath($ScriptPath), [StringComparison]::OrdinalIgnoreCase)
+        } catch {
+            return $false
+        }
     }
     return $false
 }
@@ -172,6 +180,7 @@ function Resolve-WinForgeElevationScript {
     param([string]$CurrentPath, [string]$WorkDir)
     if ($CurrentPath -and (Test-Path -LiteralPath $CurrentPath)) { return $CurrentPath }
     $staged = Join-Path $WorkDir "winforge_uac_entry.ps1"
+    $wc = $null
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         $wc = New-Object System.Net.WebClient
@@ -180,6 +189,9 @@ function Resolve-WinForgeElevationScript {
             return $staged
         }
     } catch { }
+    finally {
+        if ($wc) { $wc.Dispose() }
+    }
     Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue
     return ""
 }
@@ -194,7 +206,7 @@ if (-not $Help -and -not $ListPresets -and -not $NoElevation -and -not $isAdmin)
         }
         $psCmd = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
 
-        if ($Headless -or $Config -or $Preset -or $DryRun -or $Revert) {
+        if ($Headless -or $Config -or $Preset -or $DryRun -or $Revert -or $UpgradeAll -or $RestoreSnapshot -or $PowerPlan -or $Maintenance) {
             try {
                 $enc = New-WinForgeElevationCommand -ScriptPath $entryForElev -Parameters $elevParams -HeadlessMode
                 if (-not $PSCommandPath) { $env:WINFORGE_TMP_ENTRY = $entryForElev }
@@ -228,6 +240,9 @@ $ErrorActionPreference = "Continue"
 
 if (-not $sync) {
     $sync = [Hashtable]::Synchronized(@{})
+}
+if (-not $sync.PendingLogQueue) {
+    $sync.PendingLogQueue = [System.Collections.Concurrent.ConcurrentQueue[hashtable]]::new()
 }
 $sync.RequestedLocale = $Locale
 $sync.EntryScriptPath = $PSCommandPath

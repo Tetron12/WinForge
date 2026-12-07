@@ -1698,7 +1698,8 @@
       }
     ],
     "ApplyScript": [],
-    "UndoScript": []
+    "UndoScript": [],
+    "MaxBuild": 21999
   },
   {
     "Id": "FC_DisableNewsandnterests",
@@ -1724,6 +1725,27 @@
       }
     ],
     "ApplyScript": [],
+    "UndoScript": [],
+    "MaxBuild": 21999
+  },
+  {
+    "Id": "FC_DisableWidgets",
+    "Title": "Disable Windows 11 Widgets",
+    "Category": "Taskbar",
+    "Restart": "explorer",
+    "MinBuild": 22000,
+    "Description": "Disables the Windows 11 Widgets board and taskbar entry via system policy. (Windows 11 only)",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Dsh",
+        "Name": "AllowNewsAndInterests",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
     "UndoScript": []
   },
   {
@@ -1743,7 +1765,8 @@
       }
     ],
     "ApplyScript": [],
-    "UndoScript": []
+    "UndoScript": [],
+    "MaxBuild": 21999
   },
   {
     "Id": "FC_HideSearchfromTaskbar",
@@ -1839,7 +1862,8 @@
       }
     ],
     "ApplyScript": [],
-    "UndoScript": []
+    "UndoScript": [],
+    "MaxBuild": 21999
   },
   {
     "Id": "FC_ReturntoLastActiveWindowonClick",

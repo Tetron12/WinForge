@@ -12,6 +12,9 @@ function Resolve-WinForgeWingetTarget {
         $storeId = $Matches[1].Trim()
         return [PSCustomObject]@{ PackageId = $storeId; SourceArgs = @("--source", "msstore"); LookupId = $storeId }
     }
+    if ($trimmed -match '^(9[A-Z0-9]{11}|XP[A-Z0-9]{12})$') {
+        return [PSCustomObject]@{ PackageId = $trimmed; SourceArgs = @("--source", "msstore"); LookupId = $trimmed }
+    }
     return [PSCustomObject]@{ PackageId = $trimmed; SourceArgs = @("--source", "winget"); LookupId = $trimmed }
 }
 
@@ -21,11 +24,18 @@ function Get-WinForgeInstalledWingetIds {
 
     try {
         $raw = & winget.exe list --accept-source-agreements --disable-interactivity 2>$null
+        $pastHeader = $false
+        $sawSep = @($raw | Where-Object { [string]$_ -match '^\s*-{5,}' }).Count -gt 0
         foreach ($line in $raw) {
-            # Match Vendor.PackageName tokens OR Microsoft Store alphanumeric product IDs (e.g. 9NKSQGP7F2NH)
-            if ($line -match '\s([A-Za-z0-9_+-]+\.[A-Za-z0-9_.+-]+)\s') {
+            $s = [string]$line
+            if ($sawSep) {
+                if ($s -match '^\s*-{5,}') { $pastHeader = $true; continue }
+                if (-not $pastHeader) { continue }
+            }
+            # Match Vendor.PackageName tokens OR Microsoft Store alphanumeric product IDs (9.../XP...)
+            if ($s -match '\s([A-Za-z0-9_+-]+\.[A-Za-z0-9_.+-]+)\s') {
                 $null = $installed.Add($Matches[1])
-            } elseif ($line -match '\s(9[A-Z0-9]{11})\s') {
+            } elseif ($s -match '\s(9[A-Z0-9]{11}|XP[A-Z0-9]{12})\s') {
                 $null = $installed.Add($Matches[1])
             }
         }
@@ -63,6 +73,23 @@ function Test-WinForgeWingetSuccessCode {
     return ($ExitCode -eq 0 -or $ExitCode -eq -1978335189 -or $ExitCode -eq -1978335135 -or $ExitCode -eq 3010 -or $ExitCode -eq 1641)
 }
 
+function Format-WinForgeProcessArguments {
+    <# Quotes individual CLI arguments safely for Start-Process across Windows PowerShell 5.1 and PowerShell 7+. #>
+    param([string[]]$ArgumentList)
+    $quoted = foreach ($a in $ArgumentList) {
+        $s = [string]$a
+        if ($s -eq "") {
+            '""'
+        } elseif ($s -match '[\s"]') {
+            $escaped = $s -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1'
+            "`"$escaped`""
+        } else {
+            $s
+        }
+    }
+    return ($quoted -join " ")
+}
+
 function Invoke-WinForgeWingetCommand {
     <# Runs winget.exe without buffer deadlocks and forwards meaningful output lines into WinForge logging. #>
     param(
@@ -75,12 +102,14 @@ function Invoke-WinForgeWingetCommand {
     $uid = [Guid]::NewGuid().ToString("N")
     $outPath = Join-Path $tmpDir "winget_out_$uid.txt"
     $errPath = Join-Path $tmpDir "winget_err_$uid.txt"
+    $argStr = Format-WinForgeProcessArguments -ArgumentList $ArgumentList
+    $proc = $null
 
     try {
-        $proc = Start-Process -FilePath "winget.exe" -ArgumentList $ArgumentList -PassThru -NoNewWindow -RedirectStandardOutput $outPath -RedirectStandardError $errPath
+        $proc = Start-Process -FilePath "winget.exe" -ArgumentList $argStr -PassThru -NoNewWindow -RedirectStandardOutput $outPath -RedirectStandardError $errPath
         while (-not $proc.WaitForExit(200)) {
-            if ($sync -and $sync.CancelSetupRequested) {
-                try { $proc.Kill() } catch { }
+            if ($sync -and $sync["CancelSetupRequested"]) {
+                try { $proc.Kill(); $null = $proc.WaitForExit(1000) } catch { }
                 Write-WinForgeLog -Level "WARN" -Component "Winget" -Message "[$Label] Cancelled active winget process."
                 return -1073741510
             }
@@ -89,7 +118,7 @@ function Invoke-WinForgeWingetCommand {
         $captured = @()
         foreach ($p in @($outPath, $errPath)) {
             if (Test-Path -LiteralPath $p) {
-                $raw = [System.IO.File]::ReadAllText($p, [System.Text.Encoding]::UTF8)
+                $raw = try { [System.IO.File]::ReadAllText($p, [System.Text.Encoding]::UTF8) } catch { "" }
                 foreach ($seg in ($raw -split "[\r\n]+")) {
                     $clean = $seg.Trim()
                     if ([string]::IsNullOrWhiteSpace($clean)) { continue }
@@ -108,6 +137,7 @@ function Invoke-WinForgeWingetCommand {
         }
         return $code
     } finally {
+        if ($proc) { try { $proc.Dispose() } catch { } }
         Remove-Item -LiteralPath $outPath, $errPath -Force -ErrorAction SilentlyContinue
     }
 }
@@ -123,7 +153,7 @@ function Invoke-WinForgeWingetInstallById {
     $target = Resolve-WinForgeWingetTarget -RawId $RawId
     if (-not $target.PackageId) { return -1 }
 
-    $effectiveScope = if ($Scope) { $Scope.Trim().ToLowerInvariant() } elseif ($sync -and $sync.WingetScope) { [string]$sync.WingetScope } else { "" }
+    $effectiveScope = if ($Scope) { $Scope.Trim().ToLowerInvariant() } elseif ($sync -and $sync["WingetScope"]) { [string]$sync["WingetScope"] } else { "" }
     $scopeArgs = if ($effectiveScope -in @("user", "machine")) { @("--scope", $effectiveScope) } else { @() }
 
     $label = if ($DisplayName) { $DisplayName } else { $target.PackageId }
@@ -133,7 +163,7 @@ function Invoke-WinForgeWingetInstallById {
     Write-WinForgeLog -Component "Apps" -Message "Installing '$label' via Winget ($($target.PackageId))..."
     $code = Invoke-WinForgeWingetCommand -ArgumentList $args -Label $label
     # Retry once automatically on transient network/installer lock failures (skip package-not-found 0x8A150014 and user cancel)
-    if ((-not (Test-WinForgeWingetSuccessCode -ExitCode $code)) -and ($code -ne -1978335212) -and (-not ($sync -and $sync.CancelSetupRequested))) {
+    if ((-not (Test-WinForgeWingetSuccessCode -ExitCode $code)) -and ($code -ne -1978335212) -and (-not ($sync -and $sync["CancelSetupRequested"]))) {
         Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Transient failure installing '$label' (ExitCode: $code). Retrying once..."
         Start-Sleep -Seconds 2
         $code = Invoke-WinForgeWingetCommand -ArgumentList $args -Label $label
@@ -182,7 +212,7 @@ function Install-WinForgeApps {
     $stepIdx = 0
 
     foreach ($id in $AppIds) {
-        if ($sync.CancelSetupRequested) {
+        if ($sync -and $sync["CancelSetupRequested"]) {
             Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "App installation batch cancelled by user."
             break
         }
@@ -308,7 +338,7 @@ function Update-WinForgeAppsById {
 
     $ok = 0; $fail = 0; $cur = 0; $tot = $WingetIds.Count
     foreach ($rawId in $WingetIds) {
-        if ($sync -and $sync.CancelSetupRequested) {
+        if ($sync -and $sync["CancelSetupRequested"]) {
             Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Selective upgrade cancelled by user."
             break
         }
@@ -343,7 +373,7 @@ function Uninstall-WinForgeAppsById {
 
     $ok = 0; $fail = 0; $cur = 0; $tot = $WingetIds.Count
     foreach ($rawId in $WingetIds) {
-        if ($sync -and $sync.CancelSetupRequested) {
+        if ($sync -and $sync["CancelSetupRequested"]) {
             Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Uninstall batch cancelled by user."
             break
         }
@@ -375,7 +405,7 @@ function Search-WinForgeWingetPackages {
     $results = @()
     if ([string]::IsNullOrWhiteSpace($Query) -or (-not (Test-WinForgeWinget))) { return $results }
     try {
-        $raw = & winget.exe search $Query.Trim() --source winget --accept-source-agreements --disable-interactivity 2>$null
+        $raw = & winget.exe search --query ($Query.Trim()) --source winget --accept-source-agreements --disable-interactivity 2>$null
         $pastHeader = $false
         foreach ($line in $raw) {
             $s = [string]$line
@@ -447,7 +477,7 @@ function Save-WinForgeOfflineWingetPackages {
     }
     $ok = 0; $fail = 0; $cur = 0; $tot = $WingetIds.Count
     foreach ($rawId in $WingetIds) {
-        if ($sync -and $sync.CancelSetupRequested) { break }
+        if ($sync -and $sync["CancelSetupRequested"]) { break }
         $cur++
         $target = Resolve-WinForgeWingetTarget -RawId $rawId
         if (-not $target.PackageId) { $fail++; continue }
@@ -479,7 +509,9 @@ function Set-WinForgeAutoUpgradeTask {
     try {
         if (-not (Get-Command Register-ScheduledTask -ErrorAction SilentlyContinue)) { return $false }
         if ($Enable) {
-            $action = New-ScheduledTaskAction -Execute "winget.exe" -Argument "upgrade --all --silent --accept-package-agreements --accept-source-agreements --disable-interactivity"
+            $wingetCmd = Get-Command winget.exe -ErrorAction SilentlyContinue
+            $wingetExe = if ($wingetCmd -and $wingetCmd.Source) { $wingetCmd.Source } else { "winget.exe" }
+            $action = New-ScheduledTaskAction -Execute $wingetExe -Argument "upgrade --all --silent --accept-package-agreements --accept-source-agreements --disable-interactivity"
             $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At 3:00AM
             $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
             Register-ScheduledTask -TaskName "WinForge-AutoUpgrade" -Action $action -Trigger $trigger -Settings $settings -Description "Weekly silent Winget application updates configured by WinForge" -Force -ErrorAction Stop | Out-Null

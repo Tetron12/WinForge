@@ -96,12 +96,18 @@ function Set-WinForgeServiceStartMode {
     }
 
     try {
-        $cim = Get-CimInstance Win32_Service -Filter "Name='$($ServiceName -replace "'", "''")'" -ErrorAction SilentlyContinue
-        if (-not $cim) {
-            Write-WinForgeLog -Level "WARN" -Component "Services" -Message "Service '$ServiceName' not present on this Windows build."
-            return $false
+        $cim = try { Get-CimInstance Win32_Service -Filter "Name='$($ServiceName -replace "'", "''")'" -ErrorAction Stop } catch { $null }
+        $orig = ""
+        if ($cim) {
+            $orig = switch ([string]$cim.StartMode) { "Auto" { "Automatic" } default { [string]$cim.StartMode } }
+        } else {
+            $gs = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+            if (-not $gs) {
+                Write-WinForgeLog -Level "WARN" -Component "Services" -Message "Service '$ServiceName' not present on this Windows build."
+                return $false
+            }
+            $orig = try { [string]$gs.StartType } catch { "" }
         }
-        $orig = switch ([string]$cim.StartMode) { "Auto" { "Automatic" } default { [string]$cim.StartMode } }
         if ($orig -in @("Automatic", "Manual", "Disabled")) {
             Save-WinForgeServiceOriginalMode -ServiceName $ServiceName -OriginalMode $orig
         }
@@ -172,8 +178,10 @@ function Invoke-WinForgeMaintenanceTask {
                 }
                 Write-WinForgeLog -Component "Maintenance" -Message "Running sfc /scannow..."
                 $null = & sfc.exe /scannow 2>&1
-                Write-WinForgeLog -Level "OK" -Component "Maintenance" -Message "SFC system file verification finished (ExitCode: $LASTEXITCODE)."
-                return $true
+                $sfcCode = $LASTEXITCODE
+                $sfcLvl = if ($sfcCode -eq 0) { "OK" } else { "WARN" }
+                Write-WinForgeLog -Level $sfcLvl -Component "Maintenance" -Message "SFC system file verification finished (ExitCode: $sfcCode)."
+                return ($dismCode -eq 0 -and $sfcCode -eq 0)
             }
             "WingetReset" {
                 if (-not (Test-WinForgeWinget)) {
@@ -186,18 +194,24 @@ function Invoke-WinForgeMaintenanceTask {
                 Write-WinForgeLog -Component "Maintenance" -Message "Resetting and updating Winget package sources..."
                 $null = Invoke-WinForgeWingetCommand -ArgumentList @("source", "reset", "--force", "--disable-interactivity") -Label "WingetReset" -LogSummary
                 $code = Invoke-WinForgeWingetCommand -ArgumentList @("source", "update", "--disable-interactivity") -Label "WingetSourceUpdate" -LogSummary
-                Write-WinForgeLog -Level "OK" -Component "Maintenance" -Message "Winget sources reset and refreshed."
+                $wgLvl = if ($code -eq 0) { "OK" } else { "WARN" }
+                Write-WinForgeLog -Level $wgLvl -Component "Maintenance" -Message "Winget sources reset and refreshed (ExitCode: $code)."
                 return ($code -eq 0)
             }
             "NetworkFlush" {
                 Write-WinForgeLog -Component "Maintenance" -Message "Flushing DNS resolver cache..."
                 $null = & ipconfig.exe /flushdns 2>&1
+                $ipCode = $LASTEXITCODE
+                $wsCode = 0
                 if (Test-WinForgeAdmin) {
                     Write-WinForgeLog -Component "Maintenance" -Message "Resetting Winsock catalog..."
                     $null = & netsh.exe winsock reset 2>&1
+                    $wsCode = $LASTEXITCODE
                 }
-                Write-WinForgeLog -Level "OK" -Component "Maintenance" -Message "DNS cache & network stack reset finished."
-                return $true
+                $netOk = ($ipCode -eq 0 -and $wsCode -eq 0)
+                $netLvl = if ($netOk) { "OK" } else { "WARN" }
+                Write-WinForgeLog -Level $netLvl -Component "Maintenance" -Message "DNS cache & network stack reset finished (ipconfig=$ipCode, netsh=$wsCode)."
+                return $netOk
             }
         }
     } catch {

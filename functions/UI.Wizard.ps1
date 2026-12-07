@@ -1,4 +1,4 @@
-﻿# WinForge UI Wizard & Orchestration - Step Navigation, Home Profiles, Localization Sync, Review & Apply
+# WinForge UI Wizard & Orchestration - Step Navigation, Home Profiles, Localization Sync, Review & Apply
 
 function Test-WinForgeStepReady {
     <# Allows Steps 0..4 to open immediately for browsing while Step 5 waits for active catalog scans to settle. #>
@@ -44,15 +44,9 @@ function Set-WinForgeWizardStep {
 
     if ($clamped -ge 1) {
         $bc = [System.Windows.Media.BrushConverter]::new()
-        $bActive = $bc.ConvertFromString("#4CC2FF")
+        $bActive = $bc.ConvertFromString("#38BDF8")
         $bDone = $bc.ConvertFromString("#2563EB")
-        $bIdle = $bc.ConvertFromString("#3B3B45")
-        for ($i = 1; $i -le 5; $i++) {
-            $dot = $sync.Controls["StepDot$i"]
-            if ($dot) {
-                $dot.Fill = if ($i -eq $clamped) { $bActive } elseif ($i -lt $clamped) { $bDone } else { $bIdle }
-            }
-        }
+        $bIdle = $bc.ConvertFromString("#334155")
         $stepKeyMap = @{
             1 = "StepAppsTitle"
             2 = "StepGpuTitle"
@@ -60,12 +54,47 @@ function Set-WinForgeWizardStep {
             4 = "StepTweaksTitle"
             5 = "StepReviewTitle"
         }
+        for ($i = 1; $i -le 5; $i++) {
+            $dot = $sync.Controls["StepDot$i"]
+            if ($dot) {
+                $dot.Fill = if ($i -eq $clamped) { $bActive } elseif ($i -lt $clamped) { $bDone } else { $bIdle }
+                $dot.Width = if ($i -eq $clamped) { 24 } else { 8 }
+                $dot.ToolTip = Get-WinForgeText -Key $stepKeyMap[$i]
+            }
+        }
         if ($sync.Controls["TxtWizardStepLabel"]) {
             $sTitle = Get-WinForgeText -Key $stepKeyMap[$clamped]
             $sync.Controls["TxtWizardStepLabel"].Text = Get-WinForgeText -Key "LblWizardStep" -FormatArgs @($clamped, 5, $sTitle)
         }
-        if ($clamped -eq 5) {
+        if ($clamped -eq 1 -and $sync.Controls["CmbAppCategory"]) {
+            if ((-not $sync.Controls["CmbAppCategory"].ItemsSource) -and $sync.AppCatItems) {
+                $sync.Controls["CmbAppCategory"].ItemsSource = $sync.AppCatItems
+            }
+            if ($sync.Controls["CmbAppCategory"].Items.Count -gt 0 -and $sync.Controls["CmbAppCategory"].SelectedIndex -lt 0) {
+                $sync.Controls["CmbAppCategory"].SelectedIndex = 0
+            }
+        } elseif ($clamped -eq 3 -and $sync.Controls["CmbDebloatRisk"]) {
+            if ($sync.Controls["CmbDebloatRisk"].Items.Count -eq 0) { Sync-WinForgeUpdateAndPowerUi }
+            if ($sync.Controls["CmbDebloatRisk"].Items.Count -gt 0 -and $sync.Controls["CmbDebloatRisk"].SelectedIndex -lt 0) {
+                $sync.Controls["CmbDebloatRisk"].SelectedIndex = 0
+            }
+        } elseif ($clamped -eq 4) {
+            if ($sync.Controls["CmbTweakCategory"]) {
+                if ((-not $sync.Controls["CmbTweakCategory"].ItemsSource) -and $sync.TweakCatItems) {
+                    $sync.Controls["CmbTweakCategory"].ItemsSource = $sync.TweakCatItems
+                }
+                if ($sync.Controls["CmbTweakCategory"].Items.Count -gt 0 -and $sync.Controls["CmbTweakCategory"].SelectedIndex -lt 0) {
+                    $sync.Controls["CmbTweakCategory"].SelectedIndex = 0
+                }
+            }
+            if ($sync.Controls["CmbTweakRisk"] -and $sync.Controls["CmbTweakRisk"].Items.Count -gt 0 -and $sync.Controls["CmbTweakRisk"].SelectedIndex -lt 0) {
+                $sync.Controls["CmbTweakRisk"].SelectedIndex = 0
+            }
+        } elseif ($clamped -eq 5) {
             Update-WinForgeReviewSummary
+        }
+        if (Get-Command Sync-WinForgeResponsiveCardGrids -ErrorAction SilentlyContinue) {
+            Sync-WinForgeResponsiveCardGrids
         }
     }
     if ($sync.Controls["BtnCancelSetup"]) {
@@ -183,11 +212,11 @@ function New-WinForgeHomeProfiles {
             AccentColor     = $m.Accent
             BadgeBg         = $m.Bg
             BadgeBorder     = $m.Border
-            CardBg          = if ($isSel) { $m.CardSelBg } else { "#1D1D22" }
-            CardBorder      = if ($isSel) { $m.Accent } else { "#2C2C35" }
-            TopStripeBrush  = if ($isSel) { $m.Accent } else { "#2A2A32" }
+            CardBg          = if ($isSel) { $m.CardSelBg } else { "#151B23" }
+            CardBorder      = if ($isSel) { $m.Accent } else { "#263042" }
+            TopStripeBrush  = if ($isSel) { $m.Accent } else { "#232D3F" }
             HoverBorder     = $m.Accent
-            RingBrush       = if ($isSel) { $m.Accent } else { "#4C4C58" }
+            RingBrush       = if ($isSel) { $m.Accent } else { "#475569" }
             DotVisibility   = if ($isSel) { "Visible" } else { "Collapsed" }
             PreviewIcons    = $previewIcons
             ExtraAppsLabel  = if ($extraCnt -gt 0) { "+$extraCnt" } else { "" }
@@ -296,8 +325,12 @@ function Sync-WinForgeDriverGuardCheckbox {
     if ($tw) {
         $sync.UpdatingDriverGuard = $true
         try {
-            $chk.IsChecked = ($tw.IsSelected -or $tw.StateKey -eq "StatusApplied")
-            $chk.IsEnabled = ($tw.StateKey -ne "StatusApplied")
+            $isApplied = ($tw.StateKey -eq "StatusApplied")
+            $chk.IsChecked = ($tw.IsSelected -or $isApplied)
+            $chk.IsEnabled = (-not $isApplied)
+            if ($sync.Controls["BadgeWuDriverApplied"]) {
+                $sync.Controls["BadgeWuDriverApplied"].Visibility = if ($isApplied) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+            }
         } finally {
             $sync.UpdatingDriverGuard = $false
         }
@@ -345,15 +378,23 @@ function New-WinForgeLocalizedRuntimes {
 
 function Update-WinForgeCategoryComboDisplay {
     param([string]$ComboName, [object[]]$CatItems)
-    if (-not ($sync.Controls[$ComboName] -and $CatItems)) { return }
-    $selIdx = [Math]::Max(0, $sync.Controls[$ComboName].SelectedIndex)
-    $CatItems[0].Display = Get-WinForgeText -Key "LblAllCategories"
+    if (-not ($sync.Controls -and $sync.Controls[$ComboName] -and $CatItems -and $CatItems.Count -gt 0)) { return $CatItems }
+    $cmb = $sync.Controls[$ComboName]
+    $selIdx = [Math]::Max(0, $cmb.SelectedIndex)
+    if ($selIdx -ge $CatItems.Count) { $selIdx = 0 }
+    $fresh = @()
+    $fresh += Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = $CatItems[0].RawKey; Display = (Get-WinForgeText -Key "LblAllCategories") })
     for ($i = 1; $i -lt $CatItems.Count; $i++) {
-        $CatItems[$i].Display = Get-WinForgeCategoryText -RawCategory $CatItems[$i].RawKey
+        $fresh += Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = $CatItems[$i].RawKey; Display = (Get-WinForgeCategoryText -RawCategory $CatItems[$i].RawKey) })
     }
-    $sync.Controls[$ComboName].Items.Refresh()
-    $sync.Controls[$ComboName].SelectedIndex = -1
-    $sync.Controls[$ComboName].SelectedIndex = $selIdx
+    $sync.UpdatingCategoryCombo = $true
+    try {
+        $cmb.ItemsSource = $fresh
+        $cmb.SelectedIndex = $selIdx
+    } finally {
+        $sync.UpdatingCategoryCombo = $false
+    }
+    return $fresh
 }
 
 function Sync-WinForgeUpdateAndPowerUi {
@@ -499,8 +540,8 @@ function Update-WinForgeLocalizedDynamicContent {
         Update-WinForgeDnsBenchmarkUi
     }
 
-    Update-WinForgeCategoryComboDisplay -ComboName "CmbAppCategory" -CatItems $sync.AppCatItems
-    Update-WinForgeCategoryComboDisplay -ComboName "CmbTweakCategory" -CatItems $sync.TweakCatItems
+    $sync.AppCatItems = Update-WinForgeCategoryComboDisplay -ComboName "CmbAppCategory" -CatItems $sync.AppCatItems
+    $sync.TweakCatItems = Update-WinForgeCategoryComboDisplay -ComboName "CmbTweakCategory" -CatItems $sync.TweakCatItems
 
     if ($sync.AppItems) {
         foreach ($a in $sync.AppItems) {
@@ -512,7 +553,7 @@ function Update-WinForgeLocalizedDynamicContent {
                 $a.Description = Get-WinForgeCatalogLocalizedField -Kind "App" -Id $a.Id -Field "Description" -DefaultText $a.RawDescription
             }
             if ($a.PSObject.Properties["CardTooltip"]) {
-                $a.CardTooltip = "$($a.Name) · $($a.WingetId)`n$($a.CategoryDisplay)`n`n$($a.Description)"
+                $a.CardTooltip = "$($a.Name) $([char]0x00B7) $($a.WingetId)`n$($a.CategoryDisplay)`n`n$($a.Description)"
             }
         }
         Update-WinForgeAppsView
@@ -941,6 +982,7 @@ function Show-WinForgeDryRunPreview {
         $sync.Controls["TxtReviewResultDetail"].Text = Get-WinForgeText -Key "MsgDryRunDone"
         if ($sync.Controls["TxtReviewDetailedReport"]) {
             $sync.Controls["TxtReviewDetailedReport"].Text = $rep
+            $sync.Controls["TxtReviewDetailedReport"].BorderBrush = $bc.ConvertFromString("#264D73")
             $sync.Controls["TxtReviewDetailedReport"].Visibility = [System.Windows.Visibility]::Visible
         }
         if ($sync.Controls["BtnRetryFailed"]) { $sync.Controls["BtnRetryFailed"].Visibility = [System.Windows.Visibility]::Collapsed }
@@ -1237,6 +1279,7 @@ function Invoke-WinForgeQueuedSetup {
             $sync.LastSetupReportText = if ($res.DetailedReport) { [string]$res.DetailedReport } else { $body }
             if ($sync.Controls["TxtReviewDetailedReport"]) {
                 $sync.Controls["TxtReviewDetailedReport"].Text = $sync.LastSetupReportText
+                $sync.Controls["TxtReviewDetailedReport"].BorderBrush = $bc.ConvertFromString($pal.Dot)
                 $sync.Controls["TxtReviewDetailedReport"].Visibility = [System.Windows.Visibility]::Visible
             }
             if ($sync.Controls["BtnRetryFailed"]) {
