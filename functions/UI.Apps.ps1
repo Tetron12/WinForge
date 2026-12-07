@@ -212,6 +212,12 @@ function Update-WinForgeAppSelectionCount {
     if (-not $sync.AppItems -or -not $sync.Controls) { return }
     $count = @($sync.AppItems | Where-Object { $_.IsSelected }).Count
     Update-WinForgeSelectionCounter -ControlName "TxtAppSelectionCount" -Count $count
+    if ($sync.Controls["BtnAppsPinSelected"]) {
+        if (-not $sync.IsApplyingSetup) { $sync.Controls["BtnAppsPinSelected"].IsEnabled = ($count -gt 0) }
+    }
+    if ($sync.Controls["BtnAppsOfflineDownload"]) {
+        if (-not $sync.IsApplyingSetup) { $sync.Controls["BtnAppsOfflineDownload"].IsEnabled = ($count -gt 0) }
+    }
     if ($sync.Controls["BtnAppsUpgradeSelected"]) {
         $upSelCount = @($sync.AppItems | Where-Object { $_.IsSelected -and $_.HasUpdate }).Count
         $baseLbl = Get-WinForgeText -Key "BtnUpgradeSelected"
@@ -265,10 +271,70 @@ function Update-WinForgeAppsView {
     Update-WinForgeAppSelectionCount
 }
 
+function Sync-WinForgeAppsGridColumns {
+    <# Keeps 7 app cards per row at normal desktop width and steps down cleanly to 5 or 4 on narrow/high-DPI windows. #>
+    if (-not ($sync -and $sync.Controls -and $sync.Controls["LstApps"])) { return }
+    $lb = $sync.Controls["LstApps"]
+    $ug = Find-WinForgeVisualChild -Parent $lb -TargetType ([System.Windows.Controls.Primitives.UniformGrid])
+    if ($ug) {
+        $w = [double]$lb.ActualWidth
+        $cols = if ($w -le 0 -or $w -ge 920) { 7 } elseif ($w -ge 680) { 5 } else { 4 }
+        if ($ug.Columns -ne $cols) { $ug.Columns = $cols }
+    }
+}
+
+function Sync-WinForgeAppsScopeAndAutoUpgradeUi {
+    <# Refreshes localized Winget scope dropdown labels and weekly Auto-Upgrade toggle label. #>
+    if (-not ($sync -and $sync.Controls)) { return }
+    if ($sync.Controls["CmbWingetScope"]) {
+        $scopeList = @(
+            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "";        Display = (Get-WinForgeText -Key "ScopeDefault") })),
+            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "user";    Display = (Get-WinForgeText -Key "ScopeUser") })),
+            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "machine"; Display = (Get-WinForgeText -Key "ScopeMachine") }))
+        )
+        $cur = if ($sync.WingetScope) { [string]$sync.WingetScope } else { "" }
+        $sync.WingetScopeItems = $scopeList
+        $sync.UpdatingScopeCombo = $true
+        try {
+            $sync.Controls["CmbWingetScope"].ItemsSource = $scopeList
+            $selIdx = 0
+            for ($i = 0; $i -lt $scopeList.Count; $i++) {
+                if ($scopeList[$i].RawKey -eq $cur) { $selIdx = $i; break }
+            }
+            $sync.Controls["CmbWingetScope"].SelectedIndex = $selIdx
+        } finally {
+            $sync.UpdatingScopeCombo = $false
+        }
+    }
+    if ($sync.Controls["BtnAppsAutoUpgradeTask"] -and (Get-Command Get-WinForgeAutoUpgradeTaskState -ErrorAction SilentlyContinue)) {
+        $on = [bool]$sync.AutoUpgradeTaskActive
+        $key = if ($on) { "BtnAutoUpgradeOn" } else { "BtnAutoUpgradeOff" }
+        $sync.Controls["BtnAppsAutoUpgradeTask"].Content = Get-WinForgeText -Key $key
+        $bc = [System.Windows.Media.BrushConverter]::new()
+        $sync.Controls["BtnAppsAutoUpgradeTask"].BorderBrush = $bc.ConvertFromString($(if ($on) { "#235334" } else { "#34343D" }))
+        $sync.Controls["BtnAppsAutoUpgradeTask"].Foreground = $bc.ConvertFromString($(if ($on) { "#86EFAC" } else { "#E4E4E7" }))
+    }
+}
+
 function Register-WinForgeAppsEvents {
     <# Wires all Step 1 App Installer filters, actions, and row selection interactions. #>
     $sync.Controls["CmbAppCategory"].ItemsSource = $sync.AppCatItems
     $sync.Controls["CmbAppCategory"].SelectedIndex = 0
+    if ($sync.Controls["LstApps"]) {
+        $sync.Controls["LstApps"].Add_SizeChanged({ Sync-WinForgeAppsGridColumns })
+        $sync.Controls["LstApps"].Add_Loaded({ Sync-WinForgeAppsGridColumns })
+    }
+    if (Get-Command Get-WinForgeAutoUpgradeTaskState -ErrorAction SilentlyContinue) {
+        $sync.AutoUpgradeTaskActive = (Get-WinForgeAutoUpgradeTaskState)
+    }
+    Sync-WinForgeAppsScopeAndAutoUpgradeUi
+    if ($sync.Controls["CmbWingetScope"]) {
+        $sync.Controls["CmbWingetScope"].Add_SelectionChanged({
+            if ($sync.UpdatingScopeCombo) { return }
+            $sel = $sync.Controls["CmbWingetScope"].SelectedItem
+            $sync.WingetScope = if ($sel) { [string]$sel.RawKey } else { "" }
+        })
+    }
     $sync.Controls["TxtAppSearch"].Add_TextChanged({ Update-WinForgeAppsView })
     if ($sync.Controls["BtnAppSearchClear"]) {
         $sync.Controls["BtnAppSearchClear"].Add_Click({
@@ -478,6 +544,62 @@ function Register-WinForgeAppsEvents {
                     $sync.StatusText.Text = Get-WinForgeText -Key $(if (Test-WinForgeWingetSuccessCode -ExitCode ([int]$code)) { "MsgUpgradeFinished" } else { "StatusReady" })
                 }
                 Start-WinForgeAutoAppsScan
+            }
+        })
+    }
+    if ($sync.Controls["BtnAppsPinSelected"]) {
+        $sync.Controls["BtnAppsPinSelected"].Add_Click({
+            $sel = @($sync.AppItems | Where-Object { $_.IsSelected -and $_.WingetId })
+            if ($sel.Count -eq 0) { return }
+            $pins = $sync.PinnedWingetSet
+            $allPinned = ($pins -and (@($sel | Where-Object { -not $pins.Contains((Resolve-WinForgeWingetTarget -RawId $_.WingetId).LookupId) }).Count -eq 0))
+            $wantPin = (-not $allPinned)
+            $ids = @($sel | ForEach-Object { $_.WingetId })
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ Ids = $ids; Pin = $wantPin } -ScriptBlock {
+                param($Ids, $Pin)
+                return (Set-WinForgeWingetPin -WingetIds $Ids -Pin $Pin)
+            } -OnComplete {
+                param($res)
+                if ($sync.StatusText) {
+                    $k = if ($wantPin) { "MsgAppsPinned" } else { "MsgAppsUnpinned" }
+                    $sync.StatusText.Text = Get-WinForgeText -Key $k -FormatArgs @([int]$res.Updated)
+                }
+                Start-WinForgeAutoAppsScan
+            }.GetNewClosure()
+        })
+    }
+    if ($sync.Controls["BtnAppsOfflineDownload"]) {
+        $sync.Controls["BtnAppsOfflineDownload"].Add_Click({
+            $ids = @($sync.AppItems | Where-Object { $_.IsSelected -and $_.WingetId } | ForEach-Object { $_.WingetId })
+            if ($ids.Count -eq 0) { return }
+            $fbd = New-Object System.Windows.Forms.FolderBrowserDialog
+            $dlRoot = Join-Path ([Environment]::GetFolderPath("UserProfile")) "Downloads\WinForge_Offline"
+            $fbd.SelectedPath = $dlRoot
+            if ($fbd.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
+            $dest = $fbd.SelectedPath
+            $sync.CancelSetupRequested = $false
+            Set-WinForgeApplyButtonsEnabled -Enabled $false
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ Ids = $ids; Dest = $dest } -ScriptBlock {
+                param($Ids, $Dest)
+                return (Save-WinForgeOfflineWingetPackages -WingetIds $Ids -DestinationDir $Dest)
+            } -OnComplete {
+                param($res)
+                Set-WinForgeApplyButtonsEnabled -Enabled $true
+                if ($sync.StatusText -and $res) {
+                    $sync.StatusText.Text = Get-WinForgeText -Key "MsgOfflineBundleDone" -FormatArgs @([int]$res.Downloaded, [int]$res.Failed)
+                }
+            }
+        })
+    }
+    if ($sync.Controls["BtnAppsAutoUpgradeTask"]) {
+        $sync.Controls["BtnAppsAutoUpgradeTask"].Add_Click({
+            $nextState = (-not [bool]$sync.AutoUpgradeTaskActive)
+            if (Set-WinForgeAutoUpgradeTask -Enable $nextState) {
+                $sync.AutoUpgradeTaskActive = $nextState
+                Sync-WinForgeAppsScopeAndAutoUpgradeUi
+                if ($sync.StatusText) {
+                    $sync.StatusText.Text = Get-WinForgeText -Key $(if ($nextState) { "MsgAutoUpgradeEnabled" } else { "MsgAutoUpgradeDisabled" })
+                }
             }
         })
     }

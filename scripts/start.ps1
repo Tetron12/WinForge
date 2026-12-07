@@ -8,7 +8,7 @@
 .PARAMETER Config
     Path to an exported JSON profile file to apply headlessly.
 .PARAMETER Preset
-    Built-in setup profile key to apply headlessly (EssentialFresh or DeveloperWorkstation).
+    Built-in setup profile key to apply headlessly (EssentialFresh, DeveloperWorkstation, GamingLowLatency, or MinimalPrivacy).
 .PARAMETER Locale
     Preferred UI/log locale code (for example, en-US, tr-TR, de-DE, ja-JP).
 .PARAMETER NoElevation
@@ -25,6 +25,10 @@
     Lists built-in setup presets with application and tweak counts, then exits.
 .PARAMETER UpgradeAll
     Upgrades all installed Winget applications silently in headless mode.
+.PARAMETER WingetScope
+    Optional Winget installation scope override for headless runs (user or machine).
+.PARAMETER RestoreSnapshot
+    Restores registry entries from the most recent pre-WinForge backup snapshot in headless mode.
 .PARAMETER Help
     Displays concise CLI usage instructions and exits cleanly.
 .EXAMPLE
@@ -42,7 +46,7 @@
 [CmdletBinding()]
 param(
     [string]$Config = "",
-    [ValidateSet("", "EssentialFresh", "DeveloperWorkstation")]
+    [ValidateSet("", "EssentialFresh", "DeveloperWorkstation", "GamingLowLatency", "MinimalPrivacy")]
     [string]$Preset = "",
     [string]$Locale = "",
     [switch]$NoElevation,
@@ -52,6 +56,9 @@ param(
     [switch]$SkipRestorePoint,
     [switch]$ListPresets,
     [switch]$UpgradeAll,
+    [ValidateSet("", "user", "machine")]
+    [string]$WingetScope = "",
+    [switch]$RestoreSnapshot,
     [switch]$Help
 )
 

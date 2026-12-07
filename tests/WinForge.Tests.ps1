@@ -122,7 +122,7 @@ try {
         $cleanHeaderOk = (-not $sync.Controls.ContainsKey("BtnRestorePoint")) -and (-not $sync.Controls.ContainsKey("BtnExportCfg")) -and (-not $sync.Controls.ContainsKey("BtnImportCfg")) -and (-not $sync.Controls.ContainsKey("TxtCultureCode")) -and ($null -ne $sync.Controls["CmbLocale"]) -and (-not $sync.Controls.ContainsKey("BtnBundleEssential")) -and (-not $sync.Controls.ContainsKey("BtnBundleDev")) -and (-not $sync.Controls.ContainsKey("BtnOvRepairWinget")) -and (-not $sync.Controls.ContainsKey("BtnOvRestartExplorer")) -and (-not $sync.Controls.ContainsKey("BtnRestartExplorer")) -and (-not $sync.Controls.ContainsKey("ChkRestartExplorer"))
         New-WinForgeHomeProfiles
         $hpItems = @($sync.Controls["HomeProfileItems"].ItemsSource)
-        $twoProfilesOk = ($hpItems.Count -eq 2) -and ($hpItems[0].PreviewIcons.Count -ge 5) -and ($hpItems[1].PreviewIcons.Count -ge 5) -and ($null -ne $sync.Controls["TxtHomeSelectedMeta"])
+        $twoProfilesOk = ($hpItems.Count -eq 4) -and ($hpItems[0].PreviewIcons.Count -ge 5) -and ($hpItems[1].PreviewIcons.Count -ge 5) -and ($hpItems[2].PreviewIcons.Count -ge 5) -and ($hpItems[3].PreviewIcons.Count -ge 4) -and ($null -ne $sync.Controls["TxtHomeSelectedMeta"])
         $tablessWizardOk = (-not $sync.Controls.ContainsKey("NavOverview")) -and ($null -ne $sync.Controls["WizardNavBar"]) -and ($sync.Controls["WizardNavBar"].Visibility -eq [System.Windows.Visibility]::Collapsed)
         Set-WinForgeWizardStep 1
         $step1BarVis = ($sync.Controls["WizardNavBar"].Visibility -eq [System.Windows.Visibility]::Visible)
@@ -152,7 +152,7 @@ try {
 }
 Assert-True $xamlOk "WPF MainWindow.xaml parses and instantiates cleanly"
 Assert-True $cleanHeaderOk "Header clutter and Quick Bundles bar removed cleanly while keeping Home language selector"
-Assert-True $twoProfilesOk "Home screen shows exactly 2 clear setup profiles (Standart & Developer)"
+Assert-True $twoProfilesOk "Home screen shows all 4 clear setup profiles (Standard, Developer, Gaming & Minimal Privacy)"
 Assert-True $tabCountOk "Tabless wizard layout has Home screen + 5 step-by-step pages (6 views total)"
 Assert-True $wizardNavOk "Top tab bar is removed and WizardNavBar toggles cleanly across Home / Steps / Review"
 Assert-True $liveLocOk "Live UI localization switching works (tr-TR wizard text + ar-SA RTL + en-US LTR)"
@@ -646,6 +646,87 @@ $appsUiSrc34   = Get-Content -LiteralPath (Join-Path $root "functions\UI.Apps.ps
 $phase3CodeOk = ($scannersSrc34 -match 'GpuWuOffline') -and ($scannersSrc34 -match 'ScopeScheduledTask') -and ($appsUiSrc34 -match 'MsgBatchPartialWarn') -and ($appsUiSrc34 -match 'UpdatingAppFilters')
 $phase3XamlOk = ($xamlUxRaw -match 'x:Name="BtnHomeReloadLast"') -and ($xamlUxRaw -match 'x:Name="BorderReviewDiskWarn"') -and ($xamlUxRaw -match 'x:Name="ChkDryRunGui"') -and ($xamlUxRaw -match 'x:Name="BtnPreviewPlan"') -and ($xamlUxRaw -match 'ToolTip="\{Binding CardTooltip\}"')
 Assert-True ($rotDone -and $prevRotExists -and $tipOk -and $dryPrevOk -and $phase3CodeOk -and $phase3XamlOk) "Log rotation, CardTooltip WingetId/Cat, Dry-Run GUI preview, ScheduledTask/Offline GPU, mutual filter guard & batch warnings verified"
+
+# 35. 4 Presets (GamingLowLatency, MinimalPrivacy), CustomApps/Runtime/Scope Export-Import & Granular Headless DryRun
+$gamP = Resolve-WinForgePreset -PresetKey "GamingLowLatency"
+$minP = Resolve-WinForgePreset -PresetKey "MinimalPrivacy"
+$catAppSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+foreach ($ca in $sync.configs.applications) { $null = $catAppSet.Add($ca.Id) }
+$catTwSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+foreach ($ct in $sync.configs.tweaks) { $null = $catTwSet.Add($ct.Id) }
+$presetsValid = ($null -ne $gamP) -and ($null -ne $minP) -and (@($gamP.Apps | Where-Object { -not $catAppSet.Contains($_) }).Count -eq 0) -and (@($minP.Apps | Where-Object { -not $catAppSet.Contains($_) }).Count -eq 0) -and (@($gamP.Tweaks | Where-Object { -not $catTwSet.Contains($_) }).Count -eq 0) -and (@($minP.Tweaks | Where-Object { -not $catTwSet.Contains($_) }).Count -eq 0)
+$list4Out = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -ListPresets 2>&1) -join "`n"
+$list4Ok = ($LASTEXITCODE -eq 0) -and ($list4Out -match 'GamingLowLatency') -and ($list4Out -match 'MinimalPrivacy')
+$custMock = Add-WinForgeCustomAppItem -WingetId "Custom.SnapshotVerifyTool" -Silent
+$sync.WingetScope = "user"
+$sync.SelectedUpdatePolicy = "SecurityOnly"
+$expPath35 = Join-Path (Get-WinForgeTempDir) "phase4_cfg_test.json"
+$null = Export-WinForgeConfig -FilePath $expPath35
+$expJson35 = Get-Content -LiteralPath $expPath35 -Raw | ConvertFrom-Json
+$expMetaOk = ($expJson35.WingetScope -eq "user") -and ($expJson35.UpdatePolicy -eq "SecurityOnly") -and (@($expJson35.CustomApps | Where-Object { $_.WingetId -eq "Custom.SnapshotVerifyTool" }).Count -eq 1)
+$sync.AppItems = @($sync.AppItems | Where-Object { $_.Id -ne "Custom.SnapshotVerifyTool" })
+$sync.WingetScope = ""
+$sync.SelectedUpdatePolicy = "Keep"
+$null = Import-WinForgeConfig -FilePath $expPath35
+$impMetaOk = ($sync.WingetScope -eq "user") -and ($sync.SelectedUpdatePolicy -eq "SecurityOnly") -and (@($sync.AppItems | Where-Object { $_.Id -eq "Custom.SnapshotVerifyTool" -and $_.IsSelected }).Count -eq 1)
+$headDry35 = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Config $expPath35 -DryRun -NoElevation 2>&1) -join "`n"
+$headDry35Ok = ($LASTEXITCODE -eq 0) -and ($headDry35 -match '--scope user') -and ($headDry35 -match 'Custom\.SnapshotVerifyTool') -and ($headDry35 -match 'SecurityOnly')
+Remove-Item -LiteralPath $expPath35 -Force -ErrorAction SilentlyContinue
+$sync.AppItems = @($sync.AppItems | Where-Object { $_.Id -ne "Custom.SnapshotVerifyTool" })
+$sync.WingetScope = ""
+$sync.SelectedUpdatePolicy = "Keep"
+Assert-True ($presetsValid -and $list4Ok -and $expMetaOk -and $impMetaOk -and $headDry35Ok) "Gaming/Minimal presets, -ListPresets x4, CustomApps/Scope/UpdatePolicy config persistence & granular headless DryRun verified"
+
+# 36. Pre-Apply Registry Snapshot & True Original-State Restore Round-Trip
+$snapRegPath = "HKCU:\Software\WinForgeSnapshotRegTest"
+$snapOk = $false
+try {
+    if (Test-Path -LiteralPath $snapRegPath) { Remove-Item -LiteralPath $snapRegPath -Recurse -Force -ErrorAction SilentlyContinue }
+    New-Item -Path $snapRegPath -Force | Out-Null
+    Set-ItemProperty -LiteralPath $snapRegPath -Name "ExistingKeep" -Value 42 -Type DWord
+    $mockTweak = [PSCustomObject]@{
+        Id       = "WinForge_SnapTest"
+        Title    = "Snapshot Test Tweak"
+        Registry = @(
+            [PSCustomObject]@{ Path = $snapRegPath; Name = "ExistingKeep"; ApplyValue = "99"; DefaultValue = "0"; Type = "dword" },
+            [PSCustomObject]@{ Path = $snapRegPath; Name = "NewAddedKey";  ApplyValue = "1";  DefaultValue = "0"; Type = "dword" }
+        )
+    }
+    $snapFile = New-WinForgeTweakSnapshot -Tweaks @($mockTweak)
+    $null = Invoke-WinForgeTweak -Tweak $mockTweak -Action "Apply"
+    $during1 = (Get-ItemProperty -LiteralPath $snapRegPath -Name "ExistingKeep").ExistingKeep
+    $during2 = (Get-ItemProperty -LiteralPath $snapRegPath -Name "NewAddedKey").NewAddedKey
+    $resSnap = Restore-WinForgeTweakSnapshot -SnapshotPath $snapFile
+    $after1 = (Get-ItemProperty -LiteralPath $snapRegPath -Name "ExistingKeep").ExistingKeep
+    $after2Obj = Get-ItemProperty -LiteralPath $snapRegPath -Name "NewAddedKey" -ErrorAction SilentlyContinue
+    $snapOk = ($snapFile -and (Test-Path -LiteralPath $snapFile)) -and ($during1 -eq 99) -and ($during2 -eq 1) -and ($resSnap.Restored -eq 2) -and ($after1 -eq 42) -and ($null -eq $after2Obj)
+    if ($snapFile) { Remove-Item -LiteralPath $snapFile -Force -ErrorAction SilentlyContinue }
+} finally {
+    if (Test-Path -LiteralPath $snapRegPath) { Remove-Item -LiteralPath $snapRegPath -Recurse -Force -ErrorAction SilentlyContinue }
+}
+Assert-True $snapOk "Pre-apply Registry Snapshot & original-value Restore-WinForgeTweakSnapshot round-trip verified"
+
+# 37. Services Manager, Power Plans, Update Policy, Edge Restore, Winget Pin/Offline/AutoUpgrade & RestorePoint Isolation
+$svcItems = @(Get-WinForgeServiceItems)
+$powerPlans = @(Get-WinForgePowerPlans)
+$curUpPol = Get-WinForgeWindowsUpdatePolicy
+$hibState = Get-WinForgeHibernationEnabled
+$fnPhase4Ok = ($svcItems.Count -ge 12) -and ($powerPlans.Count -ge 1) -and ($curUpPol -in @("Default", "SecurityOnly", "ManualNotify")) -and ($hibState -is [bool]) -and ($null -ne (Get-Command Invoke-WinForgeRestoreEdge -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Set-WinForgeServiceStartMode -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Invoke-WinForgeMaintenanceTask -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Set-WinForgeWingetPin -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Save-WinForgeOfflineWingetPackages -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Set-WinForgeAutoUpgradeTask -ErrorAction SilentlyContinue))
+$rpIsoOk = ($wizLiveSrc -match 'restorePointFailed\s*=\s*\$true') -and (-not ($wizLiveSrc -match 'New-WinForgeRestorePoint\)\)\s*\{\s*\$otherFail\+\+'))
+Assert-True ($fnPhase4Ok -and $rpIsoOk) "Services catalog (12+), Power plans, Update policy, Edge restore, Winget Pin/Offline/AutoUpgrade & RestorePoint warning isolation verified"
+
+# 38. Responsive Grid Helper, All New XAML Controls & 24-Locale Full Key Parity
+$phase4XamlOk = ($xamlUxRaw -match 'x:Name="CmbWingetScope"') -and ($xamlUxRaw -match 'x:Name="BtnAppsPinSelected"') -and ($xamlUxRaw -match 'x:Name="BtnAppsOfflineDownload"') -and ($xamlUxRaw -match 'x:Name="BtnAppsAutoUpgradeTask"') -and ($xamlUxRaw -match 'x:Name="BtnRestoreEdge"') -and ($xamlUxRaw -match 'x:Name="BtnStep3TabServices"') -and ($xamlUxRaw -match 'x:Name="PanelStep3Services"') -and ($xamlUxRaw -match 'x:Name="LstServices"') -and ($xamlUxRaw -match 'x:Name="BtnTweaksRestoreSnapshot"') -and ($xamlUxRaw -match 'x:Name="CmbUpdatePolicy"') -and ($xamlUxRaw -match 'x:Name="CmbPowerPlan"') -and ($xamlUxRaw -match 'x:Name="ChkPowerHibernate"') -and ($xamlUxRaw -match 'x:Name="BtnMaintHealth"') -and ($xamlUxRaw -match 'x:Name="BtnMaintWingetReset"') -and ($xamlUxRaw -match 'x:Name="BtnMaintNetFlush"') -and ($xamlUxRaw -match 'x:Name="BtnMaintRestoreSnapshot"')
+$enCount38 = @($sync.configs.locales.'en-US'.PSObject.Properties).Count
+$locParity38Ok = $true
+foreach ($lp38 in @($sync.configs.locales.PSObject.Properties)) {
+    if (@($lp38.Value.PSObject.Properties).Count -ne $enCount38) { $locParity38Ok = $false; break }
+    if ($lp38.Name -ne "en-US" -and $lp38.Name -ne "it-IT" -and ($lp38.Value.PresetMinimalTitle -eq "Minimal Privacy" -or $lp38.Value.BtnMaintHealth -eq "DISM + SFC Repair")) {
+        $locParity38Ok = $false; break
+    }
+}
+$respGridFnOk = ($null -ne (Get-Command Sync-WinForgeAppsGridColumns -ErrorAction SilentlyContinue))
+Assert-True ($phase4XamlOk -and $locParity38Ok -and $respGridFnOk) "Responsive 7/5/4 app grid helper, all Phase 5 XAML controls, and 24-locale key parity ($enCount38 keys) verified"
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

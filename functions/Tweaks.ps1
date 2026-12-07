@@ -419,3 +419,268 @@ function Restart-WinForgeExplorer {
         return $false
     }
 }
+
+function Get-WinForgeTweakSnapshotDir {
+    return (Get-WinForgeTempDir -SubFolder "backups")
+}
+
+function Get-WinForgeLatestTweakSnapshot {
+    $dir = Get-WinForgeTweakSnapshotDir
+    $latest = Join-Path $dir "latest_snapshot.json"
+    if (Test-Path -LiteralPath $latest) { return $latest }
+    return ""
+}
+
+function New-WinForgeTweakSnapshot {
+    <# Captures exact pre-WinForge registry values for queued tweaks so users can revert to their true original state. #>
+    param([Parameter(Mandatory = $true)][object[]]$Tweaks)
+
+    if (-not $Tweaks -or $Tweaks.Count -eq 0) { return "" }
+    try {
+        $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        $entries = @()
+        foreach ($tw in $Tweaks) {
+            if (-not $tw.Registry) { continue }
+            foreach ($r in $tw.Registry) {
+                $path = [string]$r.Path
+                $name = [string]$r.Name
+                if ([string]::IsNullOrWhiteSpace($path) -or [string]::IsNullOrWhiteSpace($name)) { continue }
+                $keyId = "$path|$name"
+                if (-not $seen.Add($keyId)) { continue }
+                Initialize-WinForgeRegistryHive -Path $path
+                $exists = $false
+                $valKind = ""
+                $valStr = ""
+                $keyExists = Test-Path -LiteralPath $path
+                if ($keyExists) {
+                    try {
+                        $item = Get-Item -LiteralPath $path -ErrorAction Stop
+                        $cur = $item.GetValue($name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                        if ($null -ne $cur) {
+                            $exists = $true
+                            $kind = $item.GetValueKind($name)
+                            $valKind = [string]$kind
+                            if ($kind -eq [Microsoft.Win32.RegistryValueKind]::Binary) {
+                                $valStr = ([byte[]]$cur | ForEach-Object { $_.ToString("X2") }) -join " "
+                            } else {
+                                $valStr = [string]$cur
+                            }
+                        }
+                    } catch { }
+                }
+                $entries += [PSCustomObject]@{
+                    TweakId   = [string]$tw.Id
+                    Path      = $path
+                    Name      = $name
+                    Existed   = $exists
+                    ValueKind = $valKind
+                    Value     = $valStr
+                }
+            }
+        }
+        if ($entries.Count -eq 0) { return "" }
+        $dir = Get-WinForgeTweakSnapshotDir
+        $ts = (Get-Date).ToString("yyyyMMdd_HHmmss")
+        $snapPath = Join-Path $dir "snapshot_$ts.json"
+        $latestPath = Join-Path $dir "latest_snapshot.json"
+        $payload = [ordered]@{
+            CreatedAt  = (Get-Date).ToString("o")
+            TweakIds   = @($Tweaks | ForEach-Object { [string]$_.Id })
+            EntryCount = $entries.Count
+            Entries    = $entries
+        }
+        $json = $payload | ConvertTo-Json -Depth 6
+        [System.IO.File]::WriteAllText($snapPath, $json, [System.Text.UTF8Encoding]::new($false))
+        [System.IO.File]::WriteAllText($latestPath, $json, [System.Text.UTF8Encoding]::new($false))
+        Write-WinForgeLog -Level "OK" -Component "Snapshot" -Message "Saved pre-change registry snapshot ($($entries.Count) values) -> $snapPath"
+        return $snapPath
+    } catch {
+        Write-WinForgeLog -Level "WARN" -Component "Snapshot" -Message "Unable to record pre-change snapshot: $($_.Exception.Message)"
+        return ""
+    }
+}
+
+function Restore-WinForgeTweakSnapshot {
+    <# Restores registry entries exactly to the values captured before WinForge applied changes. #>
+    param([string]$SnapshotPath = "")
+
+    if (-not $SnapshotPath) { $SnapshotPath = Get-WinForgeLatestTweakSnapshot }
+    if (-not $SnapshotPath -or -not (Test-Path -LiteralPath $SnapshotPath)) {
+        Write-WinForgeLog -Level "WARN" -Component "Snapshot" -Message "No saved pre-WinForge registry snapshot found."
+        return [PSCustomObject]@{ Restored = 0; Skipped = 0; Failed = 0 }
+    }
+
+    $isAdmin = Test-WinForgeAdmin
+    $ok = 0; $skip = 0; $fail = 0
+    try {
+        $snap = [System.IO.File]::ReadAllText($SnapshotPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        foreach ($ent in $snap.Entries) {
+            $path = [string]$ent.Path
+            $name = [string]$ent.Name
+            if (($path -match '^HKLM:|^HKCR:|\\Policies\\') -and -not $isAdmin) {
+                $skip++
+                continue
+            }
+            try {
+                Initialize-WinForgeRegistryHive -Path $path
+                if (-not [bool]$ent.Existed) {
+                    if (Test-Path -LiteralPath $path) {
+                        Remove-ItemProperty -LiteralPath $path -Name $name -Force -ErrorAction SilentlyContinue
+                    }
+                    $ok++
+                } else {
+                    $kNorm = switch ([string]$ent.ValueKind) {
+                        "DWord"        { "DWord" }
+                        "QWord"        { "QWord" }
+                        "String"       { "String" }
+                        "ExpandString" { "ExpandString" }
+                        "Binary"       { "Binary" }
+                        default        { "String" }
+                    }
+                    $typed = Convert-WinForgeRegValue -ValueText ([string]$ent.Value) -ValueType $kNorm.ToLowerInvariant()
+                    Set-WinForgeRegistryValue -Path $path -Name $name -Value $typed -Type $kNorm
+                    $ok++
+                }
+            } catch {
+                $fail++
+            }
+        }
+        Write-WinForgeLog -Level "OK" -Component "Snapshot" -Message "Snapshot restore finished: $ok restored, $skip skipped (admin needed), $fail failed."
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Snapshot" -Message "Failed reading snapshot '$SnapshotPath': $($_.Exception.Message)"
+        $fail++
+    }
+    return [PSCustomObject]@{ Restored = $ok; Skipped = $skip; Failed = $fail }
+}
+
+function Get-WinForgePowerPlans {
+    <# Parses available Windows power schemes via powercfg /list, highlighting the active plan. #>
+    $plans = @()
+    try {
+        $raw = & powercfg.exe /list 2>$null
+        foreach ($line in $raw) {
+            if ($line -match '([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\s+\((.+?)\)\s*(\*?)\s*$') {
+                $plans += [PSCustomObject]@{
+                    Guid     = $Matches[1].ToLowerInvariant()
+                    Name     = $Matches[2].Trim()
+                    IsActive = ($Matches[3] -eq "*")
+                }
+            }
+        }
+    } catch { }
+    return $plans
+}
+
+function Set-WinForgePowerPlan {
+    <# Switches the active Windows power plan (creating Ultimate Performance on demand when selected). #>
+    param(
+        [Parameter(Mandatory = $true)][string]$PlanGuidOrAlias
+    )
+    try {
+        if ($PlanGuidOrAlias -eq "ULTIMATE") {
+            $existing = Get-WinForgePowerPlans | Where-Object { $_.Name -match 'Ultimate' } | Select-Object -First 1
+            if ($existing) {
+                $PlanGuidOrAlias = $existing.Guid
+            } else {
+                $dupOut = (& powercfg.exe -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61 2>&1) -join " "
+                if ($dupOut -match '([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})') {
+                    $PlanGuidOrAlias = $Matches[1]
+                }
+            }
+        }
+        $null = & powercfg.exe /setactive $PlanGuidOrAlias 2>&1
+        if ($LASTEXITCODE -eq 0) {
+            Write-WinForgeLog -Level "OK" -Component "Power" -Message "Switched active power plan to $PlanGuidOrAlias."
+            return $true
+        }
+    } catch { }
+    Write-WinForgeLog -Level "WARN" -Component "Power" -Message "Failed to switch power plan ($PlanGuidOrAlias)."
+    return $false
+}
+
+function Get-WinForgeHibernationEnabled {
+    try {
+        $p = Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\Power" -Name "HibernateEnabled" -ErrorAction SilentlyContinue
+        if ($p -and $null -ne $p.HibernateEnabled) { return ([int]$p.HibernateEnabled -ne 0) }
+    } catch { }
+    return $true
+}
+
+function Set-WinForgeHibernationEnabled {
+    param([bool]$Enabled)
+    if (-not (Test-WinForgeAdmin)) {
+        Write-WinForgeLog -Level "WARN" -Component "Power" -Message "Administrator rights required to toggle Hibernation."
+        return $false
+    }
+    try {
+        $arg = if ($Enabled) { "on" } else { "off" }
+        $null = & powercfg.exe /hibernate $arg 2>&1
+        if ($LASTEXITCODE -eq 0) {
+            Write-WinForgeLog -Level "OK" -Component "Power" -Message "Set Windows Hibernation -> $arg."
+            return $true
+        }
+    } catch { }
+    return $false
+}
+
+function Get-WinForgeWindowsUpdatePolicy {
+    <# Inspects WinForge-managed Windows Update policy keys and returns Default, SecurityOnly, or ManualNotify. #>
+    try {
+        $wuPol = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate"
+        $auPol = "$wuPol\AU"
+        $wu = if (Test-Path -LiteralPath $wuPol) { Get-ItemProperty -LiteralPath $wuPol -ErrorAction SilentlyContinue } else { $null }
+        $au = if (Test-Path -LiteralPath $auPol) { Get-ItemProperty -LiteralPath $auPol -ErrorAction SilentlyContinue } else { $null }
+        if ($au -and $au.AUOptions -eq 2) { return "ManualNotify" }
+        if ($wu -and ($wu.DeferFeatureUpdates -eq 1 -or $wu.DeferFeatureUpdatesPeriodInDays -ge 90)) { return "SecurityOnly" }
+    } catch { }
+    return "Default"
+}
+
+function Set-WinForgeWindowsUpdatePolicy {
+    <# Applies a clean Windows Update policy preset (Default, SecurityOnly, or ManualNotify). #>
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateSet("Keep", "Default", "SecurityOnly", "ManualNotify")]
+        [string]$PolicyMode
+    )
+    if ($PolicyMode -eq "Keep") { return $true }
+    if (-not (Test-WinForgeAdmin)) {
+        Write-WinForgeLog -Level "WARN" -Component "Updates" -Message "Administrator rights required to update Windows Update policies."
+        return $false
+    }
+    $wuPol = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate"
+    $auPol = "$wuPol\AU"
+    try {
+        if ($PolicyMode -eq "Default") {
+            if (Test-Path -LiteralPath $wuPol) {
+                foreach ($n in @("DeferFeatureUpdates", "DeferFeatureUpdatesPeriodInDays", "DeferQualityUpdates", "DeferQualityUpdatesPeriodInDays", "ExcludeWUDriversInQualityUpdate", "TargetReleaseVersion", "TargetReleaseVersionInfo")) {
+                    Remove-ItemProperty -LiteralPath $wuPol -Name $n -Force -ErrorAction SilentlyContinue
+                }
+            }
+            if (Test-Path -LiteralPath $auPol) {
+                Remove-ItemProperty -LiteralPath $auPol -Name "AUOptions" -Force -ErrorAction SilentlyContinue
+            }
+            Write-WinForgeLog -Level "OK" -Component "Updates" -Message "Reset Windows Update policies back to Windows defaults."
+            return $true
+        }
+        if ($PolicyMode -eq "SecurityOnly") {
+            Set-WinForgeRegistryValue -Path $wuPol -Name "DeferFeatureUpdates" -Value 1 -Type "DWord"
+            Set-WinForgeRegistryValue -Path $wuPol -Name "DeferFeatureUpdatesPeriodInDays" -Value 365 -Type "DWord"
+            Set-WinForgeRegistryValue -Path $wuPol -Name "ExcludeWUDriversInQualityUpdate" -Value 1 -Type "DWord"
+            if (Test-Path -LiteralPath $auPol) { Remove-ItemProperty -LiteralPath $auPol -Name "AUOptions" -Force -ErrorAction SilentlyContinue }
+            Write-WinForgeLog -Level "OK" -Component "Updates" -Message "Applied Windows Update policy: Security updates only (feature updates deferred 365 days)."
+            return $true
+        }
+        if ($PolicyMode -eq "ManualNotify") {
+            Set-WinForgeRegistryValue -Path $auPol -Name "AUOptions" -Value 2 -Type "DWord"
+            Set-WinForgeRegistryValue -Path $auPol -Name "NoAutoUpdate" -Value 0 -Type "DWord"
+            Set-WinForgeRegistryValue -Path $wuPol -Name "ExcludeWUDriversInQualityUpdate" -Value 1 -Type "DWord"
+            Write-WinForgeLog -Level "OK" -Component "Updates" -Message "Applied Windows Update policy: Notify before download/install."
+            return $true
+        }
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Updates" -Message "Failed to update Windows Update policy: $($_.Exception.Message)"
+        return $false
+    }
+    return $false
+}

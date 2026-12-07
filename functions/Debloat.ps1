@@ -231,6 +231,36 @@ function Invoke-WinForgeEdgeUninstall {
     }
 }
 
+function Invoke-WinForgeRestoreEdge {
+    <# Clears Edge block policies and reinstalls Microsoft Edge cleanly via Winget. #>
+    if (-not (Test-WinForgeAdmin)) {
+        Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Administrator rights required to restore Microsoft Edge policies."
+        return $false
+    }
+    try {
+        $euPath = "HKLM:\SOFTWARE\Microsoft\EdgeUpdate"
+        if (Test-Path -LiteralPath $euPath) {
+            Remove-ItemProperty -LiteralPath $euPath -Name "DoNotUpdateToEdgeWithChromium" -ErrorAction SilentlyContinue
+        }
+        $euDevPath = "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdateDev"
+        if (Test-Path -LiteralPath $euDevPath) {
+            Remove-ItemProperty -LiteralPath $euDevPath -Name "AllowUninstall" -ErrorAction SilentlyContinue
+        }
+        if (Get-Command Invoke-WinForgeWingetInstallById -ErrorAction SilentlyContinue) {
+            $code = Invoke-WinForgeWingetInstallById -RawId "Microsoft.Edge" -DisplayName "Microsoft Edge"
+            if (-not (Test-WinForgeWingetSuccessCode -ExitCode ([int]$code))) {
+                Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Edge Winget reinstall exited with code $code."
+                return $false
+            }
+        }
+        Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Microsoft Edge policies cleared and browser restored."
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "Microsoft Edge restore failed: $($_.Exception.Message)"
+        return $false
+    }
+}
+
 function Test-WinForgeDefenderActive {
     <# Checks whether Windows Defender Antivirus real-time protection or WinDefend service is currently active. #>
     try {

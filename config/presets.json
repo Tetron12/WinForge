@@ -101,5 +101,84 @@
       "FC_DoNotRestartDevicesAutomatically"
     ],
     "DebloatDefaultSafe": true
+  },
+  "GamingLowLatency": {
+    "Name": "Gaming",
+    "Extends": "EssentialFresh",
+    "Description": "Everything in Standard plus Steam, Epic Games, GOG Galaxy, Heroic, Discord, OBS Studio, MSI Afterburner, HWiNFO, GPU-Z, VC++/DirectX/.NET & gaming latency optimizations.",
+    "Apps": [
+      "steam",
+      "epicgames",
+      "gog",
+      "heroiclauncher",
+      "discord",
+      "obs",
+      "msiafterburner",
+      "hwinfo",
+      "gpuz",
+      "vc2015_32"
+    ],
+    "Tweaks": [
+      "FC_DisableGameBar",
+      "FC_DisableGameDVR",
+      "FC_DisablePowerThrottling",
+      "FC_OptimizeVisualEffectsforPerformance",
+      "FC_DisableEnhancePointerPrecision",
+      "FC_DisableNetworkThrottling",
+      "FC_OptimizeMultimediaCPUPriority",
+      "WinForge_UltimatePerformance",
+      "FC_DoNotncludeDriversinUpdates"
+    ],
+    "DebloatDefaultSafe": true
+  },
+  "MinimalPrivacy": {
+    "Name": "Minimal Privacy",
+    "Description": "Privacy-first essentials (LibreWolf, KeePassXC, 7-Zip, Everything) with comprehensive Telemetry, AI, Ads, Tracking, and Copilot removal.",
+    "Apps": [
+      "7zip",
+      "everything",
+      "keepassxc",
+      "librewolf"
+    ],
+    "Tweaks": [
+      "FC_DisableFileExplorerAds",
+      "FC_DisableFinishSetupAds",
+      "FC_DisableLockScreenAds",
+      "FC_DisablePersonalizedAds",
+      "FC_DisableSettingsAppAds",
+      "FC_DisableStartMenuAds",
+      "FC_DisableTailoredExperiences",
+      "FC_DisableTipsandSuggestions",
+      "FC_DisableWelcomeExperienceAds",
+      "FC_DisableAServiceAutostart",
+      "FC_DisableClickToDo",
+      "FC_DisableCopilotonTaskbar",
+      "FC_DisableEdgeAFeatures",
+      "FC_DisableNotepadAFeatures",
+      "FC_DisablePaintAFeatures",
+      "FC_DisableRecall",
+      "FC_DisableSearchBoxSuggestions",
+      "FC_DisableBingSearchinStartMenu",
+      "WPFTweaksWindowsAI",
+      "FC_DisableActivityHistory",
+      "FC_DisableAppLaunchTracking",
+      "FC_ReduceDiagnosticData",
+      "FC_DisableFindMyDevice",
+      "FC_DisableLocationTracking",
+      "FC_DisableLockScreenSlideshow",
+      "FC_DisableNarratorOnlineServices",
+      "FC_DisableOnlineSpeechRecognition",
+      "FC_DisableSilentAppnstallation",
+      "FC_DisableWindowsSpotlightLockScreen",
+      "WPFTweaksTelemetry",
+      "WPFTweaksWPBT",
+      "FC_DisableEdgeBrowserSignin",
+      "FC_DisableEdgeDefaultTopSites",
+      "WPFTweaksEdgeDebloat",
+      "FC_ShowFileExtensions",
+      "FC_OpenFileExplorerinThisPC",
+      "FC_HideSettingsHomePage"
+    ],
+    "DebloatDefaultSafe": true
   }
 }

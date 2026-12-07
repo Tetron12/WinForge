@@ -8,7 +8,7 @@
 .PARAMETER Config
     Path to an exported JSON profile file to apply headlessly.
 .PARAMETER Preset
-    Built-in setup profile key to apply headlessly (EssentialFresh or DeveloperWorkstation).
+    Built-in setup profile key to apply headlessly (EssentialFresh, DeveloperWorkstation, GamingLowLatency, or MinimalPrivacy).
 .PARAMETER Locale
     Preferred UI/log locale code (for example, en-US, tr-TR, de-DE, ja-JP).
 .PARAMETER NoElevation
@@ -25,6 +25,10 @@
     Lists built-in setup presets with application and tweak counts, then exits.
 .PARAMETER UpgradeAll
     Upgrades all installed Winget applications silently in headless mode.
+.PARAMETER WingetScope
+    Optional Winget installation scope override for headless runs (user or machine).
+.PARAMETER RestoreSnapshot
+    Restores registry entries from the most recent pre-WinForge backup snapshot in headless mode.
 .PARAMETER Help
     Displays concise CLI usage instructions and exits cleanly.
 .EXAMPLE
@@ -42,7 +46,7 @@
 [CmdletBinding()]
 param(
     [string]$Config = "",
-    [ValidateSet("", "EssentialFresh", "DeveloperWorkstation")]
+    [ValidateSet("", "EssentialFresh", "DeveloperWorkstation", "GamingLowLatency", "MinimalPrivacy")]
     [string]$Preset = "",
     [string]$Locale = "",
     [switch]$NoElevation,
@@ -52,6 +56,9 @@ param(
     [switch]$SkipRestorePoint,
     [switch]$ListPresets,
     [switch]$UpgradeAll,
+    [ValidateSet("", "user", "machine")]
+    [string]$WingetScope = "",
+    [switch]$RestoreSnapshot,
     [switch]$Help
 )
 
@@ -321,17 +328,21 @@ function Invoke-WinForgeWingetCommand {
 }
 
 function Invoke-WinForgeWingetInstallById {
-    <# Installs a single normalized Winget ID (handling msstore: sources cleanly). Returns Winget exit code. #>
+    <# Installs a single normalized Winget ID (handling msstore: sources and optional --scope cleanly). Returns Winget exit code. #>
     param(
         [Parameter(Mandatory = $true)][string]$RawId,
-        [string]$DisplayName = ""
+        [string]$DisplayName = "",
+        [string]$Scope = ""
     )
 
     $target = Resolve-WinForgeWingetTarget -RawId $RawId
     if (-not $target.PackageId) { return -1 }
 
+    $effectiveScope = if ($Scope) { $Scope.Trim().ToLowerInvariant() } elseif ($sync -and $sync.WingetScope) { [string]$sync.WingetScope } else { "" }
+    $scopeArgs = if ($effectiveScope -in @("user", "machine")) { @("--scope", $effectiveScope) } else { @() }
+
     $label = if ($DisplayName) { $DisplayName } else { $target.PackageId }
-    $args = @("install", "--id", $target.PackageId, "--exact") + $target.SourceArgs + @(
+    $args = @("install", "--id", $target.PackageId, "--exact") + $target.SourceArgs + $scopeArgs + @(
         "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"
     )
     Write-WinForgeLog -Component "Apps" -Message "Installing '$label' via Winget ($($target.PackageId))..."
@@ -350,7 +361,8 @@ function Install-WinForgeApps {
         [Parameter(Mandatory = $true)]
         [string[]]$AppIds,
         [int]$ProgressOffset = 0,
-        [int]$ProgressTotal = 0
+        [int]$ProgressTotal = 0,
+        [string]$Scope = ""
     )
 
     if (-not $AppIds -or $AppIds.Count -eq 0) {
@@ -413,7 +425,7 @@ function Install-WinForgeApps {
             continue
         }
 
-        $code = Invoke-WinForgeWingetInstallById -RawId $app.WingetId -DisplayName $app.Name
+        $code = Invoke-WinForgeWingetInstallById -RawId $app.WingetId -DisplayName $app.Name -Scope $Scope
         if (Test-WinForgeWingetSuccessCode -ExitCode $code) {
             if ($code -eq 3010 -or $code -eq 1641) { $rebootNeed = $true }
             Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Completed '$($app.Name)'."
@@ -595,6 +607,109 @@ function Search-WinForgeWingetPackages {
         }
     } catch { }
     return $results
+}
+
+function Get-WinForgePinnedWingetIds {
+    <# Queries Winget pinned package IDs so automatic upgrades can skip locked packages. #>
+    $pins = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    if (-not (Test-WinForgeWinget)) { return $pins }
+    try {
+        $out = & winget.exe pin list --accept-source-agreements --disable-interactivity 2>$null
+        foreach ($line in $out) {
+            if ($line -match '([A-Za-z0-9][A-Za-z0-9_+.-]*\.[A-Za-z0-9_+.-]+|9[A-Z0-9]{11}|XP[A-Z0-9]{12})\s+') {
+                $null = $pins.Add($Matches[1])
+            }
+        }
+    } catch { }
+    return $pins
+}
+
+function Set-WinForgeWingetPin {
+    <# Adds or removes a blocking Winget upgrade pin for selected package IDs. #>
+    param(
+        [Parameter(Mandatory = $true)][string[]]$WingetIds,
+        [bool]$Pin = $true
+    )
+    if (-not (Test-WinForgeWinget)) {
+        return [PSCustomObject]@{ Updated = 0; Failed = $WingetIds.Count }
+    }
+    $ok = 0; $fail = 0
+    foreach ($rawId in $WingetIds) {
+        $target = Resolve-WinForgeWingetTarget -RawId $rawId
+        if (-not $target.PackageId) { $fail++; continue }
+        $args = if ($Pin) {
+            @("pin", "add", "--id", $target.PackageId, "--exact", "--blocking", "--accept-source-agreements", "--disable-interactivity")
+        } else {
+            @("pin", "remove", "--id", $target.PackageId, "--exact", "--accept-source-agreements", "--disable-interactivity")
+        }
+        $code = Invoke-WinForgeWingetCommand -ArgumentList $args -Label $target.PackageId -LogSummary
+        if ($code -eq 0) { $ok++ } else { $fail++ }
+    }
+    return [PSCustomObject]@{ Updated = $ok; Failed = $fail }
+}
+
+function Save-WinForgeOfflineWingetPackages {
+    <# Downloads Winget installers without installing so they can be archived or copied to USB drives. #>
+    param(
+        [Parameter(Mandatory = $true)][string[]]$WingetIds,
+        [Parameter(Mandatory = $true)][string]$DestinationDir
+    )
+    if (-not (Test-WinForgeWinget)) {
+        return [PSCustomObject]@{ Downloaded = 0; Failed = $WingetIds.Count }
+    }
+    if (-not (Test-Path -LiteralPath $DestinationDir)) {
+        New-Item -ItemType Directory -Force -Path $DestinationDir | Out-Null
+    }
+    $ok = 0; $fail = 0; $cur = 0; $tot = $WingetIds.Count
+    foreach ($rawId in $WingetIds) {
+        if ($sync -and $sync.CancelSetupRequested) { break }
+        $cur++
+        $target = Resolve-WinForgeWingetTarget -RawId $rawId
+        if (-not $target.PackageId) { $fail++; continue }
+        Set-WinForgeProgress -Current $cur -Total $tot -Message $target.PackageId
+        $args = @("download", "--id", $target.PackageId, "--exact") + $target.SourceArgs + @(
+            "--directory", $DestinationDir, "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"
+        )
+        Write-WinForgeLog -Component "Apps" -Message "Downloading offline installer for '$($target.PackageId)' -> $DestinationDir"
+        $code = Invoke-WinForgeWingetCommand -ArgumentList $args -Label "Offline:$($target.PackageId)" -LogSummary
+        if ($code -eq 0) { $ok++ } else { $fail++ }
+    }
+    return [PSCustomObject]@{ Downloaded = $ok; Failed = $fail; Directory = $DestinationDir }
+}
+
+function Get-WinForgeAutoUpgradeTaskState {
+    <# Checks whether the WinForge-AutoUpgrade weekly Winget scheduled task is registered. #>
+    try {
+        if (Get-Command Get-ScheduledTask -ErrorAction SilentlyContinue) {
+            $t = Get-ScheduledTask -TaskName "WinForge-AutoUpgrade" -ErrorAction SilentlyContinue
+            return ($null -ne $t)
+        }
+    } catch { }
+    return $false
+}
+
+function Set-WinForgeAutoUpgradeTask {
+    <# Registers or removes the weekly WinForge-AutoUpgrade Winget background scheduled task. #>
+    param([bool]$Enable)
+    try {
+        if (-not (Get-Command Register-ScheduledTask -ErrorAction SilentlyContinue)) { return $false }
+        if ($Enable) {
+            $action = New-ScheduledTaskAction -Execute "winget.exe" -Argument "upgrade --all --silent --accept-package-agreements --accept-source-agreements --disable-interactivity"
+            $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At 3:00AM
+            $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+            Register-ScheduledTask -TaskName "WinForge-AutoUpgrade" -Action $action -Trigger $trigger -Settings $settings -Description "Weekly silent Winget application updates configured by WinForge" -Force -ErrorAction Stop | Out-Null
+            Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Enabled weekly WinForge-AutoUpgrade scheduled task (Sundays 03:00)."
+        } else {
+            if (Get-ScheduledTask -TaskName "WinForge-AutoUpgrade" -ErrorAction SilentlyContinue) {
+                Unregister-ScheduledTask -TaskName "WinForge-AutoUpgrade" -Confirm:$false -ErrorAction Stop
+            }
+            Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Removed weekly WinForge-AutoUpgrade scheduled task."
+        }
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Failed to update AutoUpgrade task: $($_.Exception.Message)"
+        return $false
+    }
 }
 
 # === Module: Automation.ps1 ===
@@ -821,6 +936,7 @@ function Start-WinForgeAutoStartup {
     Start-WinForgeAutoDebloatScan -SmartSelect
     Start-WinForgeAutoAppsScan -SmartSelect
     if (Get-Command Start-WinForgeAutoStartupScan -ErrorAction SilentlyContinue) { Start-WinForgeAutoStartupScan }
+    if (Get-Command Start-WinForgeAutoServicesScan -ErrorAction SilentlyContinue) { Start-WinForgeAutoServicesScan }
     $null = Start-WinForgeAutoDnsBenchmark -DurationSeconds 120 -IntervalSeconds 10
 }
 
@@ -889,6 +1005,7 @@ function Start-WinForgeAutoAppsScan {
         param([bool]$DoSmart)
         $wSet = Get-WinForgeInstalledWingetIds
         $upSet = Get-WinForgeUpgradableWingetIds
+        $pinSet = if (Get-Command Get-WinForgePinnedWingetIds -ErrorAction SilentlyContinue) { Get-WinForgePinnedWingetIds } else { [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase) }
         $extra = @{}
         try {
             $dxVer = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\DirectX" -ErrorAction SilentlyContinue).Version
@@ -912,7 +1029,7 @@ function Start-WinForgeAutoAppsScan {
                 if ($dnDirs | Where-Object { $_.Name -match '^9\.' }) { $extra["dotnet9"] = $true }
             }
         } catch { }
-        return @{ WingetSet = $wSet; UpgradeSet = $upSet; ExtraInstalled = $extra; Smart = $DoSmart }
+        return @{ WingetSet = $wSet; UpgradeSet = $upSet; PinnedSet = $pinSet; ExtraInstalled = $extra; Smart = $DoSmart }
     } -OnComplete {
         param($res)
         Set-WinForgeStepScanning -StepIndex 1 -IsScanning $false
@@ -920,6 +1037,8 @@ function Start-WinForgeAutoAppsScan {
         $sync.InstalledWingetSet = $installedSet
         $upgradeSet = if ($res.UpgradeSet) { $res.UpgradeSet } else { [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase) }
         $sync.UpgradableWingetSet = $upgradeSet
+        $pinSet = if ($res.PinnedSet) { $res.PinnedSet } else { [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase) }
+        $sync.PinnedWingetSet = $pinSet
         $extraMap = if ($res.ExtraInstalled) { $res.ExtraInstalled } else { @{} }
         $doS = [bool]$res.Smart
         $pOk = Get-WinForgeStatusPalette "positive"
@@ -931,8 +1050,13 @@ function Start-WinForgeAutoAppsScan {
             $lookup = (Resolve-WinForgeWingetTarget -RawId $item.WingetId).LookupId
             $isInst = ($lookup -and $installedSet.Contains($lookup)) -or [bool]$extraMap[$item.Id]
             $hasUp  = ($lookup -and $upgradeSet.Contains($lookup))
+            $isPin  = ($lookup -and $pinSet.Contains($lookup))
             $item.IsInstalled = [bool]$isInst
             $item.HasUpdate = [bool]$hasUp
+            $pinTag = if ($isPin) { " [PIN]" } else { "" }
+            if ($item.PSObject.Properties["CardTooltip"]) {
+                $item.CardTooltip = "$($item.Name) · $($item.WingetId)$pinTag`n$($item.CategoryDisplay)`n`n$($item.Description)"
+            }
             if ($hasUp) {
                 $upCount++
                 $item.IsInstalled = $true
@@ -1663,6 +1787,20 @@ function Export-WinForgeConfig {
     try {
         $hasUi = ($sync.Form -and $sync.Controls)
         $appsOut = if ($sync.AppItems) { @($sync.AppItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Id }) } else { @($sync.SelectedAppIds) }
+        $catalogIds = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        if ($sync.configs -and $sync.configs.applications) {
+            foreach ($ca in $sync.configs.applications) { if ($ca.Id) { $null = $catalogIds.Add([string]$ca.Id) } }
+        }
+        $customAppsOut = @()
+        if ($sync.AppItems) {
+            foreach ($ap in $sync.AppItems) {
+                $isCustom = ($ap.PSObject.Properties["CustomWingetDescId"] -and $ap.CustomWingetDescId) -or (-not $catalogIds.Contains([string]$ap.Id))
+                if ($isCustom -and $ap.IsSelected) {
+                    $customAppsOut += [PSCustomObject]@{ Id = [string]$ap.Id; Name = [string]$ap.Name; WingetId = [string]$ap.WingetId; Category = [string]$ap.Category }
+                }
+            }
+        }
+        $runtimesOut = if ($sync.RuntimeItems) { @($sync.RuntimeItems | Where-Object { $_.IsSelected } | ForEach-Object { [string]$_.Id }) } else { @() }
         $tweaksOut = if ($sync.TweakItems) { @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Id }) } else { @($sync.SelectedTweakIds) }
         $debloatOut = if ($sync.DebloatItems) { @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.PackageId }) } else { @($sync.SelectedDebloatIds) }
         $oneDriveOut   = if ($hasUi -and $sync.Controls["ChkQueueOneDrive"]) { [bool]$sync.Controls["ChkQueueOneDrive"].IsChecked } else { [bool]$sync.SelectedOneDrive }
@@ -1671,6 +1809,12 @@ function Export-WinForgeConfig {
         $xboxOut       = if ($hasUi -and $sync.Controls["ChkQueueRemoveXbox"]) { [bool]$sync.Controls["ChkQueueRemoveXbox"].IsChecked } else { [bool]$sync.SelectedRemoveXbox }
         $cleanCacheOut = if ($hasUi -and $sync.Controls["ChkPostCleanup"]) { [bool]$sync.Controls["ChkPostCleanup"].IsChecked } else { [bool]$sync.SelectedCleanCache }
         $wizardStepOut = if ($hasUi -and $null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
+        $wingetScopeOut = if ($hasUi -and $sync.Controls["CmbWingetScope"] -and $sync.Controls["CmbWingetScope"].SelectedItem) {
+            [string]$sync.Controls["CmbWingetScope"].SelectedItem.RawKey
+        } elseif ($sync.WingetScope) { [string]$sync.WingetScope } else { "" }
+        $updatePolicyOut = if ($hasUi -and $sync.Controls["CmbUpdatePolicy"] -and $sync.Controls["CmbUpdatePolicy"].SelectedItem) {
+            [string]$sync.Controls["CmbUpdatePolicy"].SelectedItem.RawKey
+        } elseif ($sync.SelectedUpdatePolicy) { [string]$sync.SelectedUpdatePolicy } else { "Keep" }
         $dnsOut = if ($hasUi -and $sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) {
             [string]$sync.Controls["CmbDnsProvider"].SelectedItem.RawKey
         } elseif ($sync.SelectedDns) {
@@ -1689,15 +1833,19 @@ function Export-WinForgeConfig {
             Locale          = $sync.CurrentLocale
             Profile         = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
             WizardStep      = $wizardStepOut
-            Apps            = $appsOut
-            Tweaks          = $tweaksOut
-            Debloat         = $debloatOut
+            Apps            = @($appsOut | Where-Object { $_ })
+            CustomApps      = @($customAppsOut | Where-Object { $_ })
+            RuntimeIds      = @($runtimesOut | Where-Object { $_ })
+            WingetScope     = $wingetScopeOut
+            Tweaks          = @($tweaksOut | Where-Object { $_ })
+            Debloat         = @($debloatOut | Where-Object { $_ })
             OneDrive        = $oneDriveOut
             RemoveEdge      = $edgeOut
             DisableDefender = $defenderOut
             RemoveXbox      = $xboxOut
             CleanCache      = $cleanCacheOut
             Dns             = $dnsOut
+            UpdatePolicy    = $updatePolicyOut
             GpuPrimaryTool  = $gpuToolOut
             GpuDdu          = $gpuDduOut
         }
@@ -1739,8 +1887,28 @@ function Import-WinForgeConfig {
         $sync.SelectedCleanCache      = [bool]($cfg.PSObject.Properties["CleanCache"] -and $cfg.CleanCache)
         $sync.ImportedWizardStep      = if ($cfg.PSObject.Properties["WizardStep"]) { [Math]::Max(0, [Math]::Min(5, [int]$cfg.WizardStep)) } else { $null }
         $sync.SelectedDns             = if ($cfg.PSObject.Properties["Dns"] -and $cfg.Dns) { [string]$cfg.Dns } else { "__KEEP__" }
+        $sync.WingetScope             = if ($cfg.PSObject.Properties["WingetScope"] -and $cfg.WingetScope) { [string]$cfg.WingetScope } else { "" }
+        $sync.SelectedUpdatePolicy    = if ($cfg.PSObject.Properties["UpdatePolicy"] -and $cfg.UpdatePolicy) { [string]$cfg.UpdatePolicy } else { "Keep" }
+        $rawRt = if ($cfg.PSObject.Properties["RuntimeIds"] -and $cfg.RuntimeIds -and ($cfg.RuntimeIds -is [System.Collections.IEnumerable]) -and -not ($cfg.RuntimeIds -is [string])) { @($cfg.RuntimeIds | Where-Object { $_ } | ForEach-Object { [string]$_ }) } else { @() }
+        $rawCust = if ($cfg.PSObject.Properties["CustomApps"] -and $cfg.CustomApps -and (($cfg.CustomApps -is [System.Collections.IEnumerable]) -or $cfg.CustomApps.PSObject.Properties["WingetId"])) { @($cfg.CustomApps | Where-Object { $_ -and ($_.WingetId -or $_.Id) }) } else { @() }
+        $sync.SelectedRuntimeIds      = $rawRt
+        $sync.SelectedCustomApps      = $rawCust
 
         $hasUi = ($sync.Form -and $sync.Controls)
+        if ($hasUi -and $sync.Controls["CmbWingetScope"] -and $sync.WingetScopeItems) {
+            for ($si = 0; $si -lt $sync.WingetScopeItems.Count; $si++) {
+                if ($sync.WingetScopeItems[$si].RawKey -eq $sync.WingetScope) {
+                    $sync.Controls["CmbWingetScope"].SelectedIndex = $si; break
+                }
+            }
+        }
+        if ($hasUi -and $sync.Controls["CmbUpdatePolicy"] -and $sync.UpdatePolicyItems) {
+            for ($ui = 0; $ui -lt $sync.UpdatePolicyItems.Count; $ui++) {
+                if ($sync.UpdatePolicyItems[$ui].RawKey -eq $sync.SelectedUpdatePolicy) {
+                    $sync.Controls["CmbUpdatePolicy"].SelectedIndex = $ui; break
+                }
+            }
+        }
         if ($hasUi -and $sync.Controls["ChkQueueOneDrive"] -and $cfg.PSObject.Properties["OneDrive"]) {
             $sync.Controls["ChkQueueOneDrive"].IsChecked = $sync.SelectedOneDrive
         }
@@ -1776,10 +1944,23 @@ function Import-WinForgeConfig {
                     if ($a.WingetId) { $null = $knownAppIds.Add($a.WingetId) }
                 }
                 if (Get-Command Add-WinForgeCustomAppItem -ErrorAction SilentlyContinue) {
+                    foreach ($ca in $sync.SelectedCustomApps) {
+                        $cWid = if ($ca.WingetId) { [string]$ca.WingetId } else { [string]$ca.Id }
+                        if ($cWid -and -not $knownAppIds.Contains($cWid)) {
+                            $addedC = Add-WinForgeCustomAppItem -WingetId $cWid -Silent
+                            if ($addedC -and $ca.Name) { $addedC.Name = [string]$ca.Name }
+                            $null = $knownAppIds.Add($cWid)
+                        }
+                    }
                     foreach ($reqId in $appSet) {
                         if (-not $knownAppIds.Contains($reqId)) {
                             $null = Add-WinForgeCustomAppItem -WingetId $reqId -Silent
                         }
+                    }
+                }
+                if ($sync.RuntimeItems -and $sync.SelectedRuntimeIds.Count -gt 0) {
+                    foreach ($rt in $sync.RuntimeItems) {
+                        $rt.IsSelected = ($sync.SelectedRuntimeIds -contains $rt.Id)
                     }
                 }
                 if (Get-Command Sync-WinForgeRuntimeSelection -ErrorAction SilentlyContinue) {
@@ -1797,7 +1978,8 @@ function Import-WinForgeConfig {
                 Update-WinForgeDebloatView
             }
         }
-        if ($cfg.PSObject.Properties["Profile"] -and $cfg.Profile -in @("EssentialFresh", "DeveloperWorkstation")) {
+        $presetNames = if ($sync.configs -and $sync.configs.presets) { @($sync.configs.presets.PSObject.Properties.Name) } else { @("EssentialFresh", "DeveloperWorkstation", "GamingLowLatency", "MinimalPrivacy") }
+        if ($cfg.PSObject.Properties["Profile"] -and ($presetNames -contains [string]$cfg.Profile)) {
             $sync.SelectedHomeProfile = [string]$cfg.Profile
             if (Get-Command New-WinForgeHomeProfiles -ErrorAction SilentlyContinue) { New-WinForgeHomeProfiles }
         }
@@ -2056,6 +2238,36 @@ function Invoke-WinForgeEdgeUninstall {
         return $true
     } catch {
         Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "Microsoft Edge removal failed: $($_.Exception.Message)"
+        return $false
+    }
+}
+
+function Invoke-WinForgeRestoreEdge {
+    <# Clears Edge block policies and reinstalls Microsoft Edge cleanly via Winget. #>
+    if (-not (Test-WinForgeAdmin)) {
+        Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Administrator rights required to restore Microsoft Edge policies."
+        return $false
+    }
+    try {
+        $euPath = "HKLM:\SOFTWARE\Microsoft\EdgeUpdate"
+        if (Test-Path -LiteralPath $euPath) {
+            Remove-ItemProperty -LiteralPath $euPath -Name "DoNotUpdateToEdgeWithChromium" -ErrorAction SilentlyContinue
+        }
+        $euDevPath = "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdateDev"
+        if (Test-Path -LiteralPath $euDevPath) {
+            Remove-ItemProperty -LiteralPath $euDevPath -Name "AllowUninstall" -ErrorAction SilentlyContinue
+        }
+        if (Get-Command Invoke-WinForgeWingetInstallById -ErrorAction SilentlyContinue) {
+            $code = Invoke-WinForgeWingetInstallById -RawId "Microsoft.Edge" -DisplayName "Microsoft Edge"
+            if (-not (Test-WinForgeWingetSuccessCode -ExitCode ([int]$code))) {
+                Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Edge Winget reinstall exited with code $code."
+                return $false
+            }
+        }
+        Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Microsoft Edge policies cleared and browser restored."
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "Microsoft Edge restore failed: $($_.Exception.Message)"
         return $false
     }
 }
@@ -2666,6 +2878,9 @@ function Get-WinForgeCategoryText {
         "Microsoft Ecosystem"        = "Cat_MicrosoftEcosystem"
         "Selfhosted Tools"           = "Cat_SelfhostedTools"
         "Security"                   = "Cat_Security"
+        "Telemetry"                  = "Cat_Telemetry"
+        "Background"                 = "Cat_Background"
+        "Legacy"                     = "Cat_Legacy"
     }
 
     if ($catMap.ContainsKey($RawCategory)) {
@@ -2780,6 +2995,216 @@ function Set-WinForgeLocale {
     }
 
     return $resolved
+}
+
+# === Module: ServicesManager.ps1 ===
+# WinForge Windows Services Manager & System Maintenance Engine
+
+function Get-WinForgeServicesBackupPath {
+    $dir = Get-WinForgeTempDir -SubFolder "backups"
+    return (Join-Path $dir "services_snapshot.json")
+}
+
+function Save-WinForgeServiceOriginalMode {
+    <# Persists each service's initial StartMode once before WinForge modifies it so defaults can be restored cleanly. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$ServiceName,
+        [Parameter(Mandatory = $true)][string]$OriginalMode
+    )
+    if ([string]::IsNullOrWhiteSpace($ServiceName) -or [string]::IsNullOrWhiteSpace($OriginalMode)) { return }
+    try {
+        $path = Get-WinForgeServicesBackupPath
+        $map = @{}
+        if (Test-Path -LiteralPath $path) {
+            $raw = [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+            if ($raw) {
+                foreach ($p in $raw.PSObject.Properties) { $map[$p.Name] = [string]$p.Value }
+            }
+        }
+        if (-not $map.ContainsKey($ServiceName)) {
+            $map[$ServiceName] = $OriginalMode
+            $json = $map | ConvertTo-Json -Depth 4
+            [System.IO.File]::WriteAllText($path, $json, [System.Text.UTF8Encoding]::new($false))
+        }
+    } catch { }
+}
+
+function Get-WinForgeServiceItems {
+    <# Scans configured Windows optional services for live status and startup mode. #>
+    $results = @()
+    if (-not ($sync -and $sync.configs -and $sync.configs.services)) { return $results }
+
+    $liveByName = @{}
+    try {
+        $cimSvcs = Get-CimInstance Win32_Service -ErrorAction Stop
+        foreach ($cs in $cimSvcs) {
+            if ($cs.Name) { $liveByName[$cs.Name] = $cs }
+        }
+    } catch {
+        try {
+            foreach ($gs in (Get-Service -ErrorAction SilentlyContinue)) {
+                $sm = try { [string]$gs.StartType } catch { "Unknown" }
+                if ($sm -eq "Automatic") { $sm = "Auto" }
+                $liveByName[$gs.Name] = [PSCustomObject]@{
+                    Name        = $gs.Name
+                    DisplayName = $gs.DisplayName
+                    State       = [string]$gs.Status
+                    StartMode   = $sm
+                }
+            }
+        } catch { }
+    }
+
+    foreach ($svcDef in $sync.configs.services) {
+        $live = $liveByName[$svcDef.Name]
+        $present = ($null -ne $live)
+        $rawMode = if ($present -and $live.StartMode) { [string]$live.StartMode } else { "Absent" }
+        $normMode = switch ($rawMode) {
+            "Auto"      { "Automatic" }
+            "Automatic" { "Automatic" }
+            "Manual"    { "Manual" }
+            "Disabled"  { "Disabled" }
+            default     { $rawMode }
+        }
+        $stateText = if ($present -and $live.State) { [string]$live.State } else { "Absent" }
+        $results += [PSCustomObject]@{
+            Name           = [string]$svcDef.Name
+            DisplayName    = if ($present -and $live.DisplayName) { [string]$live.DisplayName } else { [string]$svcDef.DisplayName }
+            Category       = [string]$svcDef.Category
+            TargetMode     = [string]$svcDef.TargetMode
+            Recommendation = [string]$svcDef.Recommendation
+            DescKey        = [string]$svcDef.DescKey
+            Present        = $present
+            IsRunning      = ($stateText -eq "Running")
+            StateText      = $stateText
+            StartMode      = $normMode
+        }
+    }
+    return $results
+}
+
+function Set-WinForgeServiceStartMode {
+    <# Changes a Windows service StartupType safely (recording pre-WinForge StartMode) and stops it when disabling. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$ServiceName,
+        [Parameter(Mandatory = $true)][ValidateSet("Automatic", "Manual", "Disabled")][string]$StartMode
+    )
+
+    if (-not (Test-WinForgeAdmin)) {
+        Write-WinForgeLog -Level "WARN" -Component "Services" -Message "Administrator rights required to change service '$ServiceName'."
+        return $false
+    }
+
+    try {
+        $cim = Get-CimInstance Win32_Service -Filter "Name='$($ServiceName -replace "'", "''")'" -ErrorAction SilentlyContinue
+        if (-not $cim) {
+            Write-WinForgeLog -Level "WARN" -Component "Services" -Message "Service '$ServiceName' not present on this Windows build."
+            return $false
+        }
+        $orig = switch ([string]$cim.StartMode) { "Auto" { "Automatic" } default { [string]$cim.StartMode } }
+        if ($orig -in @("Automatic", "Manual", "Disabled")) {
+            Save-WinForgeServiceOriginalMode -ServiceName $ServiceName -OriginalMode $orig
+        }
+        Set-Service -Name $ServiceName -StartupType $StartMode -ErrorAction Stop
+        if ($StartMode -eq "Disabled") {
+            $svc = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+            if ($svc -and $svc.Status -eq "Running") {
+                try { Stop-Service -Name $ServiceName -Force -ErrorAction SilentlyContinue } catch { }
+            }
+        }
+        Write-WinForgeLog -Level "OK" -Component "Services" -Message "Set service '$ServiceName' startup mode to '$StartMode'."
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Services" -Message "Failed to update service '$ServiceName': $($_.Exception.Message)"
+        return $false
+    }
+}
+
+function Restore-WinForgeServicesSnapshot {
+    <# Restores previously modified Windows services back to their pre-WinForge StartMode snapshot. #>
+    if (-not (Test-WinForgeAdmin)) {
+        Write-WinForgeLog -Level "WARN" -Component "Services" -Message "Administrator rights required to restore service startup defaults."
+        return $false
+    }
+    $path = Get-WinForgeServicesBackupPath
+    if (-not (Test-Path -LiteralPath $path)) {
+        Write-WinForgeLog -Level "WARN" -Component "Services" -Message "No Windows service snapshot found yet."
+        return $false
+    }
+    try {
+        $raw = [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        $restored = 0
+        foreach ($p in $raw.PSObject.Properties) {
+            if ($p.Value -in @("Automatic", "Manual", "Disabled")) {
+                if (Set-WinForgeServiceStartMode -ServiceName $p.Name -StartMode ([string]$p.Value)) { $restored++ }
+            }
+        }
+        Write-WinForgeLog -Level "OK" -Component "Services" -Message "Restored startup modes for $restored services from snapshot."
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Services" -Message "Service snapshot restore failed: $($_.Exception.Message)"
+        return $false
+    }
+}
+
+function Invoke-WinForgeMaintenanceTask {
+    <# Runs built-in Windows maintenance repairs (SystemHealth DISM/SFC, WingetReset, or NetworkFlush) cleanly. #>
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateSet("SystemHealth", "WingetReset", "NetworkFlush")]
+        [string]$TaskKind
+    )
+
+    try {
+        switch ($TaskKind) {
+            "SystemHealth" {
+                if (-not (Test-WinForgeAdmin)) {
+                    Write-WinForgeLog -Level "WARN" -Component "Maintenance" -Message "Administrator rights required for DISM and SFC system repair."
+                    return $false
+                }
+                Write-WinForgeLog -Component "Maintenance" -Message "Running DISM /Online /Cleanup-Image /RestoreHealth..."
+                $dismOut = & dism.exe /Online /Cleanup-Image /RestoreHealth 2>&1
+                $dismCode = $LASTEXITCODE
+                if ($dismCode -ne 0) {
+                    Write-WinForgeLog -Level "WARN" -Component "Maintenance" -Message "DISM exited with code $dismCode."
+                } else {
+                    Write-WinForgeLog -Level "OK" -Component "Maintenance" -Message "DISM image repair completed."
+                }
+                Write-WinForgeLog -Component "Maintenance" -Message "Running sfc /scannow..."
+                $null = & sfc.exe /scannow 2>&1
+                Write-WinForgeLog -Level "OK" -Component "Maintenance" -Message "SFC system file verification finished (ExitCode: $LASTEXITCODE)."
+                return $true
+            }
+            "WingetReset" {
+                if (-not (Test-WinForgeWinget)) {
+                    $null = Resolve-WinForgeAutoWinget
+                }
+                if (-not (Test-WinForgeWinget)) {
+                    Write-WinForgeLog -Level "ERROR" -Component "Maintenance" -Message "Winget is not available to reset."
+                    return $false
+                }
+                Write-WinForgeLog -Component "Maintenance" -Message "Resetting and updating Winget package sources..."
+                $null = Invoke-WinForgeWingetCommand -ArgumentList @("source", "reset", "--force", "--disable-interactivity") -Label "WingetReset" -LogSummary
+                $code = Invoke-WinForgeWingetCommand -ArgumentList @("source", "update", "--disable-interactivity") -Label "WingetSourceUpdate" -LogSummary
+                Write-WinForgeLog -Level "OK" -Component "Maintenance" -Message "Winget sources reset and refreshed."
+                return ($code -eq 0)
+            }
+            "NetworkFlush" {
+                Write-WinForgeLog -Component "Maintenance" -Message "Flushing DNS resolver cache..."
+                $null = & ipconfig.exe /flushdns 2>&1
+                if (Test-WinForgeAdmin) {
+                    Write-WinForgeLog -Component "Maintenance" -Message "Resetting Winsock catalog..."
+                    $null = & netsh.exe winsock reset 2>&1
+                }
+                Write-WinForgeLog -Level "OK" -Component "Maintenance" -Message "DNS cache & network stack reset finished."
+                return $true
+            }
+        }
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Maintenance" -Message "Maintenance task '$TaskKind' failed: $($_.Exception.Message)"
+        return $false
+    }
+    return $false
 }
 
 # === Module: StartupManager.ps1 ===
@@ -3455,6 +3880,271 @@ function Restart-WinForgeExplorer {
     }
 }
 
+function Get-WinForgeTweakSnapshotDir {
+    return (Get-WinForgeTempDir -SubFolder "backups")
+}
+
+function Get-WinForgeLatestTweakSnapshot {
+    $dir = Get-WinForgeTweakSnapshotDir
+    $latest = Join-Path $dir "latest_snapshot.json"
+    if (Test-Path -LiteralPath $latest) { return $latest }
+    return ""
+}
+
+function New-WinForgeTweakSnapshot {
+    <# Captures exact pre-WinForge registry values for queued tweaks so users can revert to their true original state. #>
+    param([Parameter(Mandatory = $true)][object[]]$Tweaks)
+
+    if (-not $Tweaks -or $Tweaks.Count -eq 0) { return "" }
+    try {
+        $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        $entries = @()
+        foreach ($tw in $Tweaks) {
+            if (-not $tw.Registry) { continue }
+            foreach ($r in $tw.Registry) {
+                $path = [string]$r.Path
+                $name = [string]$r.Name
+                if ([string]::IsNullOrWhiteSpace($path) -or [string]::IsNullOrWhiteSpace($name)) { continue }
+                $keyId = "$path|$name"
+                if (-not $seen.Add($keyId)) { continue }
+                Initialize-WinForgeRegistryHive -Path $path
+                $exists = $false
+                $valKind = ""
+                $valStr = ""
+                $keyExists = Test-Path -LiteralPath $path
+                if ($keyExists) {
+                    try {
+                        $item = Get-Item -LiteralPath $path -ErrorAction Stop
+                        $cur = $item.GetValue($name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                        if ($null -ne $cur) {
+                            $exists = $true
+                            $kind = $item.GetValueKind($name)
+                            $valKind = [string]$kind
+                            if ($kind -eq [Microsoft.Win32.RegistryValueKind]::Binary) {
+                                $valStr = ([byte[]]$cur | ForEach-Object { $_.ToString("X2") }) -join " "
+                            } else {
+                                $valStr = [string]$cur
+                            }
+                        }
+                    } catch { }
+                }
+                $entries += [PSCustomObject]@{
+                    TweakId   = [string]$tw.Id
+                    Path      = $path
+                    Name      = $name
+                    Existed   = $exists
+                    ValueKind = $valKind
+                    Value     = $valStr
+                }
+            }
+        }
+        if ($entries.Count -eq 0) { return "" }
+        $dir = Get-WinForgeTweakSnapshotDir
+        $ts = (Get-Date).ToString("yyyyMMdd_HHmmss")
+        $snapPath = Join-Path $dir "snapshot_$ts.json"
+        $latestPath = Join-Path $dir "latest_snapshot.json"
+        $payload = [ordered]@{
+            CreatedAt  = (Get-Date).ToString("o")
+            TweakIds   = @($Tweaks | ForEach-Object { [string]$_.Id })
+            EntryCount = $entries.Count
+            Entries    = $entries
+        }
+        $json = $payload | ConvertTo-Json -Depth 6
+        [System.IO.File]::WriteAllText($snapPath, $json, [System.Text.UTF8Encoding]::new($false))
+        [System.IO.File]::WriteAllText($latestPath, $json, [System.Text.UTF8Encoding]::new($false))
+        Write-WinForgeLog -Level "OK" -Component "Snapshot" -Message "Saved pre-change registry snapshot ($($entries.Count) values) -> $snapPath"
+        return $snapPath
+    } catch {
+        Write-WinForgeLog -Level "WARN" -Component "Snapshot" -Message "Unable to record pre-change snapshot: $($_.Exception.Message)"
+        return ""
+    }
+}
+
+function Restore-WinForgeTweakSnapshot {
+    <# Restores registry entries exactly to the values captured before WinForge applied changes. #>
+    param([string]$SnapshotPath = "")
+
+    if (-not $SnapshotPath) { $SnapshotPath = Get-WinForgeLatestTweakSnapshot }
+    if (-not $SnapshotPath -or -not (Test-Path -LiteralPath $SnapshotPath)) {
+        Write-WinForgeLog -Level "WARN" -Component "Snapshot" -Message "No saved pre-WinForge registry snapshot found."
+        return [PSCustomObject]@{ Restored = 0; Skipped = 0; Failed = 0 }
+    }
+
+    $isAdmin = Test-WinForgeAdmin
+    $ok = 0; $skip = 0; $fail = 0
+    try {
+        $snap = [System.IO.File]::ReadAllText($SnapshotPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        foreach ($ent in $snap.Entries) {
+            $path = [string]$ent.Path
+            $name = [string]$ent.Name
+            if (($path -match '^HKLM:|^HKCR:|\\Policies\\') -and -not $isAdmin) {
+                $skip++
+                continue
+            }
+            try {
+                Initialize-WinForgeRegistryHive -Path $path
+                if (-not [bool]$ent.Existed) {
+                    if (Test-Path -LiteralPath $path) {
+                        Remove-ItemProperty -LiteralPath $path -Name $name -Force -ErrorAction SilentlyContinue
+                    }
+                    $ok++
+                } else {
+                    $kNorm = switch ([string]$ent.ValueKind) {
+                        "DWord"        { "DWord" }
+                        "QWord"        { "QWord" }
+                        "String"       { "String" }
+                        "ExpandString" { "ExpandString" }
+                        "Binary"       { "Binary" }
+                        default        { "String" }
+                    }
+                    $typed = Convert-WinForgeRegValue -ValueText ([string]$ent.Value) -ValueType $kNorm.ToLowerInvariant()
+                    Set-WinForgeRegistryValue -Path $path -Name $name -Value $typed -Type $kNorm
+                    $ok++
+                }
+            } catch {
+                $fail++
+            }
+        }
+        Write-WinForgeLog -Level "OK" -Component "Snapshot" -Message "Snapshot restore finished: $ok restored, $skip skipped (admin needed), $fail failed."
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Snapshot" -Message "Failed reading snapshot '$SnapshotPath': $($_.Exception.Message)"
+        $fail++
+    }
+    return [PSCustomObject]@{ Restored = $ok; Skipped = $skip; Failed = $fail }
+}
+
+function Get-WinForgePowerPlans {
+    <# Parses available Windows power schemes via powercfg /list, highlighting the active plan. #>
+    $plans = @()
+    try {
+        $raw = & powercfg.exe /list 2>$null
+        foreach ($line in $raw) {
+            if ($line -match '([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\s+\((.+?)\)\s*(\*?)\s*$') {
+                $plans += [PSCustomObject]@{
+                    Guid     = $Matches[1].ToLowerInvariant()
+                    Name     = $Matches[2].Trim()
+                    IsActive = ($Matches[3] -eq "*")
+                }
+            }
+        }
+    } catch { }
+    return $plans
+}
+
+function Set-WinForgePowerPlan {
+    <# Switches the active Windows power plan (creating Ultimate Performance on demand when selected). #>
+    param(
+        [Parameter(Mandatory = $true)][string]$PlanGuidOrAlias
+    )
+    try {
+        if ($PlanGuidOrAlias -eq "ULTIMATE") {
+            $existing = Get-WinForgePowerPlans | Where-Object { $_.Name -match 'Ultimate' } | Select-Object -First 1
+            if ($existing) {
+                $PlanGuidOrAlias = $existing.Guid
+            } else {
+                $dupOut = (& powercfg.exe -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61 2>&1) -join " "
+                if ($dupOut -match '([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})') {
+                    $PlanGuidOrAlias = $Matches[1]
+                }
+            }
+        }
+        $null = & powercfg.exe /setactive $PlanGuidOrAlias 2>&1
+        if ($LASTEXITCODE -eq 0) {
+            Write-WinForgeLog -Level "OK" -Component "Power" -Message "Switched active power plan to $PlanGuidOrAlias."
+            return $true
+        }
+    } catch { }
+    Write-WinForgeLog -Level "WARN" -Component "Power" -Message "Failed to switch power plan ($PlanGuidOrAlias)."
+    return $false
+}
+
+function Get-WinForgeHibernationEnabled {
+    try {
+        $p = Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\Power" -Name "HibernateEnabled" -ErrorAction SilentlyContinue
+        if ($p -and $null -ne $p.HibernateEnabled) { return ([int]$p.HibernateEnabled -ne 0) }
+    } catch { }
+    return $true
+}
+
+function Set-WinForgeHibernationEnabled {
+    param([bool]$Enabled)
+    if (-not (Test-WinForgeAdmin)) {
+        Write-WinForgeLog -Level "WARN" -Component "Power" -Message "Administrator rights required to toggle Hibernation."
+        return $false
+    }
+    try {
+        $arg = if ($Enabled) { "on" } else { "off" }
+        $null = & powercfg.exe /hibernate $arg 2>&1
+        if ($LASTEXITCODE -eq 0) {
+            Write-WinForgeLog -Level "OK" -Component "Power" -Message "Set Windows Hibernation -> $arg."
+            return $true
+        }
+    } catch { }
+    return $false
+}
+
+function Get-WinForgeWindowsUpdatePolicy {
+    <# Inspects WinForge-managed Windows Update policy keys and returns Default, SecurityOnly, or ManualNotify. #>
+    try {
+        $wuPol = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate"
+        $auPol = "$wuPol\AU"
+        $wu = if (Test-Path -LiteralPath $wuPol) { Get-ItemProperty -LiteralPath $wuPol -ErrorAction SilentlyContinue } else { $null }
+        $au = if (Test-Path -LiteralPath $auPol) { Get-ItemProperty -LiteralPath $auPol -ErrorAction SilentlyContinue } else { $null }
+        if ($au -and $au.AUOptions -eq 2) { return "ManualNotify" }
+        if ($wu -and ($wu.DeferFeatureUpdates -eq 1 -or $wu.DeferFeatureUpdatesPeriodInDays -ge 90)) { return "SecurityOnly" }
+    } catch { }
+    return "Default"
+}
+
+function Set-WinForgeWindowsUpdatePolicy {
+    <# Applies a clean Windows Update policy preset (Default, SecurityOnly, or ManualNotify). #>
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateSet("Keep", "Default", "SecurityOnly", "ManualNotify")]
+        [string]$PolicyMode
+    )
+    if ($PolicyMode -eq "Keep") { return $true }
+    if (-not (Test-WinForgeAdmin)) {
+        Write-WinForgeLog -Level "WARN" -Component "Updates" -Message "Administrator rights required to update Windows Update policies."
+        return $false
+    }
+    $wuPol = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate"
+    $auPol = "$wuPol\AU"
+    try {
+        if ($PolicyMode -eq "Default") {
+            if (Test-Path -LiteralPath $wuPol) {
+                foreach ($n in @("DeferFeatureUpdates", "DeferFeatureUpdatesPeriodInDays", "DeferQualityUpdates", "DeferQualityUpdatesPeriodInDays", "ExcludeWUDriversInQualityUpdate", "TargetReleaseVersion", "TargetReleaseVersionInfo")) {
+                    Remove-ItemProperty -LiteralPath $wuPol -Name $n -Force -ErrorAction SilentlyContinue
+                }
+            }
+            if (Test-Path -LiteralPath $auPol) {
+                Remove-ItemProperty -LiteralPath $auPol -Name "AUOptions" -Force -ErrorAction SilentlyContinue
+            }
+            Write-WinForgeLog -Level "OK" -Component "Updates" -Message "Reset Windows Update policies back to Windows defaults."
+            return $true
+        }
+        if ($PolicyMode -eq "SecurityOnly") {
+            Set-WinForgeRegistryValue -Path $wuPol -Name "DeferFeatureUpdates" -Value 1 -Type "DWord"
+            Set-WinForgeRegistryValue -Path $wuPol -Name "DeferFeatureUpdatesPeriodInDays" -Value 365 -Type "DWord"
+            Set-WinForgeRegistryValue -Path $wuPol -Name "ExcludeWUDriversInQualityUpdate" -Value 1 -Type "DWord"
+            if (Test-Path -LiteralPath $auPol) { Remove-ItemProperty -LiteralPath $auPol -Name "AUOptions" -Force -ErrorAction SilentlyContinue }
+            Write-WinForgeLog -Level "OK" -Component "Updates" -Message "Applied Windows Update policy: Security updates only (feature updates deferred 365 days)."
+            return $true
+        }
+        if ($PolicyMode -eq "ManualNotify") {
+            Set-WinForgeRegistryValue -Path $auPol -Name "AUOptions" -Value 2 -Type "DWord"
+            Set-WinForgeRegistryValue -Path $auPol -Name "NoAutoUpdate" -Value 0 -Type "DWord"
+            Set-WinForgeRegistryValue -Path $wuPol -Name "ExcludeWUDriversInQualityUpdate" -Value 1 -Type "DWord"
+            Write-WinForgeLog -Level "OK" -Component "Updates" -Message "Applied Windows Update policy: Notify before download/install."
+            return $true
+        }
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Updates" -Message "Failed to update Windows Update policy: $($_.Exception.Message)"
+        return $false
+    }
+    return $false
+}
+
 # === Module: UI.Apps.ps1 ===
 # WinForge App Installer UI Module - App Brand Icons, Filtering, Selection & Catalog View
 
@@ -3670,6 +4360,12 @@ function Update-WinForgeAppSelectionCount {
     if (-not $sync.AppItems -or -not $sync.Controls) { return }
     $count = @($sync.AppItems | Where-Object { $_.IsSelected }).Count
     Update-WinForgeSelectionCounter -ControlName "TxtAppSelectionCount" -Count $count
+    if ($sync.Controls["BtnAppsPinSelected"]) {
+        if (-not $sync.IsApplyingSetup) { $sync.Controls["BtnAppsPinSelected"].IsEnabled = ($count -gt 0) }
+    }
+    if ($sync.Controls["BtnAppsOfflineDownload"]) {
+        if (-not $sync.IsApplyingSetup) { $sync.Controls["BtnAppsOfflineDownload"].IsEnabled = ($count -gt 0) }
+    }
     if ($sync.Controls["BtnAppsUpgradeSelected"]) {
         $upSelCount = @($sync.AppItems | Where-Object { $_.IsSelected -and $_.HasUpdate }).Count
         $baseLbl = Get-WinForgeText -Key "BtnUpgradeSelected"
@@ -3723,10 +4419,70 @@ function Update-WinForgeAppsView {
     Update-WinForgeAppSelectionCount
 }
 
+function Sync-WinForgeAppsGridColumns {
+    <# Keeps 7 app cards per row at normal desktop width and steps down cleanly to 5 or 4 on narrow/high-DPI windows. #>
+    if (-not ($sync -and $sync.Controls -and $sync.Controls["LstApps"])) { return }
+    $lb = $sync.Controls["LstApps"]
+    $ug = Find-WinForgeVisualChild -Parent $lb -TargetType ([System.Windows.Controls.Primitives.UniformGrid])
+    if ($ug) {
+        $w = [double]$lb.ActualWidth
+        $cols = if ($w -le 0 -or $w -ge 920) { 7 } elseif ($w -ge 680) { 5 } else { 4 }
+        if ($ug.Columns -ne $cols) { $ug.Columns = $cols }
+    }
+}
+
+function Sync-WinForgeAppsScopeAndAutoUpgradeUi {
+    <# Refreshes localized Winget scope dropdown labels and weekly Auto-Upgrade toggle label. #>
+    if (-not ($sync -and $sync.Controls)) { return }
+    if ($sync.Controls["CmbWingetScope"]) {
+        $scopeList = @(
+            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "";        Display = (Get-WinForgeText -Key "ScopeDefault") })),
+            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "user";    Display = (Get-WinForgeText -Key "ScopeUser") })),
+            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "machine"; Display = (Get-WinForgeText -Key "ScopeMachine") }))
+        )
+        $cur = if ($sync.WingetScope) { [string]$sync.WingetScope } else { "" }
+        $sync.WingetScopeItems = $scopeList
+        $sync.UpdatingScopeCombo = $true
+        try {
+            $sync.Controls["CmbWingetScope"].ItemsSource = $scopeList
+            $selIdx = 0
+            for ($i = 0; $i -lt $scopeList.Count; $i++) {
+                if ($scopeList[$i].RawKey -eq $cur) { $selIdx = $i; break }
+            }
+            $sync.Controls["CmbWingetScope"].SelectedIndex = $selIdx
+        } finally {
+            $sync.UpdatingScopeCombo = $false
+        }
+    }
+    if ($sync.Controls["BtnAppsAutoUpgradeTask"] -and (Get-Command Get-WinForgeAutoUpgradeTaskState -ErrorAction SilentlyContinue)) {
+        $on = [bool]$sync.AutoUpgradeTaskActive
+        $key = if ($on) { "BtnAutoUpgradeOn" } else { "BtnAutoUpgradeOff" }
+        $sync.Controls["BtnAppsAutoUpgradeTask"].Content = Get-WinForgeText -Key $key
+        $bc = [System.Windows.Media.BrushConverter]::new()
+        $sync.Controls["BtnAppsAutoUpgradeTask"].BorderBrush = $bc.ConvertFromString($(if ($on) { "#235334" } else { "#34343D" }))
+        $sync.Controls["BtnAppsAutoUpgradeTask"].Foreground = $bc.ConvertFromString($(if ($on) { "#86EFAC" } else { "#E4E4E7" }))
+    }
+}
+
 function Register-WinForgeAppsEvents {
     <# Wires all Step 1 App Installer filters, actions, and row selection interactions. #>
     $sync.Controls["CmbAppCategory"].ItemsSource = $sync.AppCatItems
     $sync.Controls["CmbAppCategory"].SelectedIndex = 0
+    if ($sync.Controls["LstApps"]) {
+        $sync.Controls["LstApps"].Add_SizeChanged({ Sync-WinForgeAppsGridColumns })
+        $sync.Controls["LstApps"].Add_Loaded({ Sync-WinForgeAppsGridColumns })
+    }
+    if (Get-Command Get-WinForgeAutoUpgradeTaskState -ErrorAction SilentlyContinue) {
+        $sync.AutoUpgradeTaskActive = (Get-WinForgeAutoUpgradeTaskState)
+    }
+    Sync-WinForgeAppsScopeAndAutoUpgradeUi
+    if ($sync.Controls["CmbWingetScope"]) {
+        $sync.Controls["CmbWingetScope"].Add_SelectionChanged({
+            if ($sync.UpdatingScopeCombo) { return }
+            $sel = $sync.Controls["CmbWingetScope"].SelectedItem
+            $sync.WingetScope = if ($sel) { [string]$sel.RawKey } else { "" }
+        })
+    }
     $sync.Controls["TxtAppSearch"].Add_TextChanged({ Update-WinForgeAppsView })
     if ($sync.Controls["BtnAppSearchClear"]) {
         $sync.Controls["BtnAppSearchClear"].Add_Click({
@@ -3939,6 +4695,62 @@ function Register-WinForgeAppsEvents {
             }
         })
     }
+    if ($sync.Controls["BtnAppsPinSelected"]) {
+        $sync.Controls["BtnAppsPinSelected"].Add_Click({
+            $sel = @($sync.AppItems | Where-Object { $_.IsSelected -and $_.WingetId })
+            if ($sel.Count -eq 0) { return }
+            $pins = $sync.PinnedWingetSet
+            $allPinned = ($pins -and (@($sel | Where-Object { -not $pins.Contains((Resolve-WinForgeWingetTarget -RawId $_.WingetId).LookupId) }).Count -eq 0))
+            $wantPin = (-not $allPinned)
+            $ids = @($sel | ForEach-Object { $_.WingetId })
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ Ids = $ids; Pin = $wantPin } -ScriptBlock {
+                param($Ids, $Pin)
+                return (Set-WinForgeWingetPin -WingetIds $Ids -Pin $Pin)
+            } -OnComplete {
+                param($res)
+                if ($sync.StatusText) {
+                    $k = if ($wantPin) { "MsgAppsPinned" } else { "MsgAppsUnpinned" }
+                    $sync.StatusText.Text = Get-WinForgeText -Key $k -FormatArgs @([int]$res.Updated)
+                }
+                Start-WinForgeAutoAppsScan
+            }.GetNewClosure()
+        })
+    }
+    if ($sync.Controls["BtnAppsOfflineDownload"]) {
+        $sync.Controls["BtnAppsOfflineDownload"].Add_Click({
+            $ids = @($sync.AppItems | Where-Object { $_.IsSelected -and $_.WingetId } | ForEach-Object { $_.WingetId })
+            if ($ids.Count -eq 0) { return }
+            $fbd = New-Object System.Windows.Forms.FolderBrowserDialog
+            $dlRoot = Join-Path ([Environment]::GetFolderPath("UserProfile")) "Downloads\WinForge_Offline"
+            $fbd.SelectedPath = $dlRoot
+            if ($fbd.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
+            $dest = $fbd.SelectedPath
+            $sync.CancelSetupRequested = $false
+            Set-WinForgeApplyButtonsEnabled -Enabled $false
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ Ids = $ids; Dest = $dest } -ScriptBlock {
+                param($Ids, $Dest)
+                return (Save-WinForgeOfflineWingetPackages -WingetIds $Ids -DestinationDir $Dest)
+            } -OnComplete {
+                param($res)
+                Set-WinForgeApplyButtonsEnabled -Enabled $true
+                if ($sync.StatusText -and $res) {
+                    $sync.StatusText.Text = Get-WinForgeText -Key "MsgOfflineBundleDone" -FormatArgs @([int]$res.Downloaded, [int]$res.Failed)
+                }
+            }
+        })
+    }
+    if ($sync.Controls["BtnAppsAutoUpgradeTask"]) {
+        $sync.Controls["BtnAppsAutoUpgradeTask"].Add_Click({
+            $nextState = (-not [bool]$sync.AutoUpgradeTaskActive)
+            if (Set-WinForgeAutoUpgradeTask -Enable $nextState) {
+                $sync.AutoUpgradeTaskActive = $nextState
+                Sync-WinForgeAppsScopeAndAutoUpgradeUi
+                if ($sync.StatusText) {
+                    $sync.StatusText.Text = Get-WinForgeText -Key $(if ($nextState) { "MsgAutoUpgradeEnabled" } else { "MsgAutoUpgradeDisabled" })
+                }
+            }
+        })
+    }
 }
 
 # === Module: UI.Chrome.ps1 ===
@@ -4080,7 +4892,7 @@ function Update-WinForgeTelemetry {
             }
             if (-not $t) { return }
             Set-WinForgeTelemetryView -Telemetry $t
-            if ((-not $sync.UserOverrodeSelections) -and $sync.SelectedHomeProfile -eq "DeveloperWorkstation" -and (-not $t.HasBattery) -and $sync.TweakItems) {
+            if ((-not $sync.UserOverrodeSelections) -and ($sync.SelectedHomeProfile -in @("DeveloperWorkstation", "GamingLowLatency")) -and (-not $t.HasBattery) -and $sync.TweakItems) {
                 $tw = $sync.TweakItems | Where-Object { $_.Id -eq "WinForge_UltimatePerformance" } | Select-Object -First 1
                 if ($tw -and $tw.StateKey -ne "StatusApplied") {
                     $tw.IsSelected = $true
@@ -4559,6 +5371,7 @@ function Show-WinForgeUI {
     }
     & $wireStep3Restore "BtnRestoreDefender" "MsgConfirmRestoreDefender" "MsgDefenderRestored" "Invoke-WinForgeEnableDefender"
     & $wireStep3Restore "BtnRestoreOneDrive" "MsgConfirmRestoreOneDrive" "MsgOneDriveRestored" "Invoke-WinForgeRestoreOneDrive"
+    & $wireStep3Restore "BtnRestoreEdge"     "MsgConfirmRestoreEdge"     "MsgEdgeRestored"     "Invoke-WinForgeRestoreEdge"
     & $wireStep3Restore "BtnRestoreXbox"     "MsgConfirmRestoreXbox"     "MsgXboxRestored"     "Invoke-WinForgeRestoreXbox"
     if ($sync.Controls["BtnStep3TabAppx"]) {
         $sync.Controls["BtnStep3TabAppx"].Add_Click({
@@ -4572,6 +5385,79 @@ function Show-WinForgeUI {
             if (-not $sync.StartupItems) { Start-WinForgeAutoStartupScan }
             Sync-WinForgeStep3TabsUi
         })
+    }
+    if ($sync.Controls["BtnStep3TabServices"]) {
+        $sync.Controls["BtnStep3TabServices"].Add_Click({
+            $sync.Step3ActiveTab = "Services"
+            if (-not $sync.ServiceItems) { Start-WinForgeAutoServicesScan }
+            Sync-WinForgeStep3TabsUi
+        })
+    }
+    if ($sync.Controls["TxtServicesSearch"]) {
+        $sync.Controls["TxtServicesSearch"].Add_TextChanged({ Update-WinForgeServicesView })
+    }
+    if ($sync.Controls["BtnServicesSearchClear"]) {
+        $sync.Controls["BtnServicesSearchClear"].Add_Click({
+            $sync.Controls["TxtServicesSearch"].Text = ""
+            Update-WinForgeServicesView
+        })
+    }
+    if ($sync.Controls["BtnServicesResetFilters"]) {
+        $sync.Controls["BtnServicesResetFilters"].Add_Click({
+            $sync.Controls["TxtServicesSearch"].Text = ""
+            Update-WinForgeServicesView
+        })
+    }
+    if ($sync.Controls["BtnServicesRefresh"]) {
+        $sync.Controls["BtnServicesRefresh"].Add_Click({ Start-WinForgeAutoServicesScan })
+    }
+    if ($sync.Controls["BtnServicesApplySafe"]) {
+        $sync.Controls["BtnServicesApplySafe"].Add_Click({
+            if (-not $sync.ServiceItems) { return }
+            $targets = @($sync.ServiceItems | Where-Object { $_.Present -and $_.Recommendation -eq "safe" -and $_.StartMode -ne $_.TargetMode })
+            if ($targets.Count -eq 0) { return }
+            $msg = Get-WinForgeText -Key "MsgConfirmServicesSafe" -FormatArgs @($targets.Count)
+            if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) { return }
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ Items = $targets } -ScriptBlock {
+                param($Items)
+                foreach ($it in $Items) { $null = Set-WinForgeServiceStartMode -ServiceName $it.Name -StartMode $it.TargetMode }
+            } -OnComplete { Start-WinForgeAutoServicesScan }
+        })
+    }
+    if ($sync.Controls["BtnServicesRestoreDefaults"]) {
+        $sync.Controls["BtnServicesRestoreDefaults"].Add_Click({
+            $msg = Get-WinForgeText -Key "MsgConfirmServicesRestore"
+            if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) { return }
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+                return (Restore-WinForgeServicesSnapshot)
+            } -OnComplete {
+                param($ok)
+                if ($ok -and $sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgServicesRestored" }
+                Start-WinForgeAutoServicesScan
+            }
+        })
+    }
+    if ($sync.Controls["LstServices"]) {
+        $sync.Controls["LstServices"].AddHandler(
+            [System.Windows.Controls.Primitives.ButtonBase]::ClickEvent,
+            [System.Windows.RoutedEventHandler]{
+                param($sender, $e)
+                $btn = $e.OriginalSource -as [System.Windows.Controls.Button]
+                if ($btn -and $btn.DataContext -and $btn.DataContext.Raw) {
+                    $svc = $btn.DataContext.Raw
+                    $newMode = switch ($btn.Name) {
+                        "BtnSvcAuto"    { "Automatic" }
+                        "BtnSvcManual"  { "Manual" }
+                        "BtnSvcDisable" { "Disabled" }
+                        default         { "" }
+                    }
+                    if ($newMode) {
+                        $null = Set-WinForgeServiceStartMode -ServiceName $svc.Name -StartMode $newMode
+                        Start-WinForgeAutoServicesScan
+                    }
+                }
+            }
+        )
     }
     if ($sync.Controls["TxtStartupSearch"]) {
         $sync.Controls["TxtStartupSearch"].Add_TextChanged({ Update-WinForgeStartupView })
@@ -4759,6 +5645,77 @@ function Show-WinForgeUI {
         $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock { Invoke-WinForgePhysicalAdaptersDns -Reset }
     })
 
+    Sync-WinForgeUpdateAndPowerUi
+
+    if ($sync.Controls["CmbUpdatePolicy"]) {
+        $sync.Controls["CmbUpdatePolicy"].Add_SelectionChanged({
+            if ($sync.UpdatingUpdateCombo) { return }
+            $sel = $sync.Controls["CmbUpdatePolicy"].SelectedItem
+            $sync.SelectedUpdatePolicy = if ($sel) { [string]$sel.RawKey } else { "Keep" }
+            if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+        })
+    }
+    if ($sync.Controls["BtnApplyPowerPlan"]) {
+        $sync.Controls["BtnApplyPowerPlan"].Add_Click({
+            $sel = if ($sync.Controls["CmbPowerPlan"]) { $sync.Controls["CmbPowerPlan"].SelectedItem } else { $null }
+            if ($sel -and $sel.RawKey) {
+                if (Set-WinForgePowerPlan -PlanGuidOrAlias ([string]$sel.RawKey)) {
+                    Sync-WinForgeUpdateAndPowerUi
+                    if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgPowerPlanApplied" }
+                }
+            }
+        })
+    }
+    if ($sync.Controls["ChkPowerHibernate"]) {
+        Register-WinForgeCheckBoxChanged -ControlName "ChkPowerHibernate" -Handler {
+            if ($sync.UpdatingHiber) { return }
+            $want = [bool]$sync.Controls["ChkPowerHibernate"].IsChecked
+            if (-not (Set-WinForgeHibernationEnabled -Enabled $want)) {
+                $sync.UpdatingHiber = $true
+                try { $sync.Controls["ChkPowerHibernate"].IsChecked = (Get-WinForgeHibernationEnabled) } finally { $sync.UpdatingHiber = $false }
+            }
+        }
+    }
+
+    $restoreSnapAction = {
+        $msg = Get-WinForgeText -Key "MsgConfirmRestoreSnapshot"
+        if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) { return }
+        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+            $res = Restore-WinForgeTweakSnapshot
+            Invoke-WinForgeAutoShellRefresh
+            return $res
+        } -OnComplete {
+            param($res)
+            if ($sync.StatusText -and $res) {
+                $sync.StatusText.Text = Get-WinForgeText -Key "MsgSnapshotRestored" -FormatArgs @([int]$res.Restored, [int]$res.Failed)
+            }
+            Start-WinForgeAutoTweaksScan
+        }
+    }
+    if ($sync.Controls["BtnTweaksRestoreSnapshot"]) { $sync.Controls["BtnTweaksRestoreSnapshot"].Add_Click($restoreSnapAction) }
+    if ($sync.Controls["BtnMaintRestoreSnapshot"])  { $sync.Controls["BtnMaintRestoreSnapshot"].Add_Click($restoreSnapAction) }
+
+    $runMaintAction = {
+        param([string]$BtnName, [string]$TaskKind, [string]$DoneKey)
+        if (-not $sync.Controls[$BtnName]) { return }
+        $sync.Controls[$BtnName].Add_Click({
+            if ($sync.Controls["BorderLogContainer"]) { $sync.Controls["BorderLogContainer"].Visibility = [System.Windows.Visibility]::Visible }
+            if ($sync.Controls["BtnToggleLogs"]) { $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key "BtnHideLogs" }
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ Kind = $TaskKind } -ScriptBlock {
+                param($Kind)
+                return (Invoke-WinForgeMaintenanceTask -TaskKind $Kind)
+            } -OnComplete ({
+                param($ok)
+                if ($sync.StatusText) {
+                    $sync.StatusText.Text = Get-WinForgeText -Key $(if ($ok) { $DoneKey } else { "StatusReady" })
+                }
+            }.GetNewClosure())
+        }.GetNewClosure())
+    }
+    & $runMaintAction "BtnMaintHealth"      "SystemHealth" "MsgMaintDone"
+    & $runMaintAction "BtnMaintWingetReset" "WingetReset"  "MsgMaintDone"
+    & $runMaintAction "BtnMaintNetFlush"    "NetworkFlush" "MsgMaintDone"
+
     $timer = New-Object System.Windows.Threading.DispatcherTimer
     $timer.Interval = [TimeSpan]::FromMilliseconds(120)
     $timer.Add_Tick({
@@ -4846,7 +5803,7 @@ function Show-WinForgeUI {
         param($sender, $e)
         $mods = [System.Windows.Input.Keyboard]::Modifiers
         if ($e.Key -eq [System.Windows.Input.Key]::F -and (($mods -band [System.Windows.Input.ModifierKeys]::Control) -eq [System.Windows.Input.ModifierKeys]::Control)) {
-            $step3Box = if ($sync.Step3ActiveTab -eq "Startup") { "TxtStartupSearch" } else { "TxtDebloatSearch" }
+            $step3Box = switch ($sync.Step3ActiveTab) { "Startup" { "TxtStartupSearch" } "Services" { "TxtServicesSearch" } default { "TxtDebloatSearch" } }
             $map = @{ 1 = "TxtAppSearch"; 3 = $step3Box; 4 = "TxtTweakSearch" }
             $step = [int]$sync.CurrentWizardStep
             if ($map.ContainsKey($step) -and $sync.Controls[$map[$step]]) {
@@ -4855,7 +5812,7 @@ function Show-WinForgeUI {
             }
         } elseif ($e.Key -eq [System.Windows.Input.Key]::Escape) {
             $focused = [System.Windows.Input.Keyboard]::FocusedElement
-            if ($focused -is [System.Windows.Controls.TextBox] -and ($focused.Name -in @("TxtAppSearch", "TxtDebloatSearch", "TxtTweakSearch", "TxtStartupSearch")) -and -not [string]::IsNullOrEmpty($focused.Text)) {
+            if ($focused -is [System.Windows.Controls.TextBox] -and ($focused.Name -in @("TxtAppSearch", "TxtDebloatSearch", "TxtTweakSearch", "TxtStartupSearch", "TxtServicesSearch")) -and -not [string]::IsNullOrEmpty($focused.Text)) {
                 $focused.Text = ""
                 $e.Handled = $true
             }
@@ -5110,6 +6067,9 @@ function Sync-WinForgeTopCleanupBadges {
         if ($sync.Controls["BtnRestoreOneDrive"]) {
             $sync.Controls["BtnRestoreOneDrive"].Visibility = if (-not [bool]$sync.OneDrivePresent) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
         }
+        if ($sync.Controls["BtnRestoreEdge"]) {
+            $sync.Controls["BtnRestoreEdge"].Visibility = if (-not [bool]$sync.EdgePresent) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        }
         if ($sync.Controls["BtnRestoreXbox"]) {
             $sync.Controls["BtnRestoreXbox"].Visibility = if (-not [bool]$sync.XboxPresent) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
         }
@@ -5118,32 +6078,109 @@ function Sync-WinForgeTopCleanupBadges {
 }
 
 function Sync-WinForgeStep3TabsUi {
-    <# Switches Step 3 between Pre-Installed Apps debloat grid and Windows Startup Manager view. #>
+    <# Switches Step 3 between Pre-Installed Apps, Startup Manager, and Windows Services views. #>
     if (-not $sync -or -not $sync.Controls) { return }
-    $mode = if ($sync.Step3ActiveTab -eq "Startup") { "Startup" } else { "Appx" }
-    $isStartup = ($mode -eq "Startup")
+    $mode = switch ($sync.Step3ActiveTab) {
+        "Startup"  { "Startup" }
+        "Services" { "Services" }
+        default    { "Appx" }
+    }
 
     if ($sync.Controls["PanelStep3Appx"]) {
-        $sync.Controls["PanelStep3Appx"].Visibility = if ($isStartup) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+        $sync.Controls["PanelStep3Appx"].Visibility = if ($mode -eq "Appx") { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
     }
     if ($sync.Controls["PanelStep3Startup"]) {
-        $sync.Controls["PanelStep3Startup"].Visibility = if ($isStartup) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        $sync.Controls["PanelStep3Startup"].Visibility = if ($mode -eq "Startup") { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
+    if ($sync.Controls["PanelStep3Services"]) {
+        $sync.Controls["PanelStep3Services"].Visibility = if ($mode -eq "Services") { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
     }
 
     $appxCnt = if ($sync.DebloatItems) { $sync.DebloatItems.Count } else { 0 }
-    $stCnt = if ($sync.StartupItems) { $sync.StartupItems.Count } else { 0 }
+    $stCnt   = if ($sync.StartupItems) { $sync.StartupItems.Count } else { 0 }
+    $svcCnt  = if ($sync.ServiceItems) { $sync.ServiceItems.Count } else { 0 }
     $bc = [System.Windows.Media.BrushConverter]::new()
-    if ($sync.Controls["BtnStep3TabAppx"]) {
-        $sync.Controls["BtnStep3TabAppx"].Content = Get-WinForgeText -Key "BtnStep3AppxTab" -FormatArgs @($appxCnt)
-        $sync.Controls["BtnStep3TabAppx"].Background = $bc.ConvertFromString($(if (-not $isStartup) { "#1E293B" } else { "#1B1B20" }))
-        $sync.Controls["BtnStep3TabAppx"].BorderBrush = $bc.ConvertFromString($(if (-not $isStartup) { "#38BDF8" } else { "#303039" }))
-        $sync.Controls["BtnStep3TabAppx"].Foreground = $bc.ConvertFromString($(if (-not $isStartup) { "#F4F4F5" } else { "#A1A1AA" }))
+    $tabSpecs = @(
+        @{ Ctrl = "BtnStep3TabAppx";     Active = ($mode -eq "Appx");     Text = (Get-WinForgeText -Key "BtnStep3AppxTab" -FormatArgs @($appxCnt)) },
+        @{ Ctrl = "BtnStep3TabStartup";  Active = ($mode -eq "Startup");  Text = (Get-WinForgeText -Key "BtnStep3StartupTab" -FormatArgs @($stCnt)) },
+        @{ Ctrl = "BtnStep3TabServices"; Active = ($mode -eq "Services"); Text = (Get-WinForgeText -Key "BtnStep3ServicesTab" -FormatArgs @($svcCnt)) }
+    )
+    foreach ($ts in $tabSpecs) {
+        $b = $sync.Controls[$ts.Ctrl]
+        if (-not $b) { continue }
+        $b.Content = $ts.Text
+        $b.Background = $bc.ConvertFromString($(if ($ts.Active) { "#1E293B" } else { "#1B1B20" }))
+        $b.BorderBrush = $bc.ConvertFromString($(if ($ts.Active) { "#38BDF8" } else { "#303039" }))
+        $b.Foreground = $bc.ConvertFromString($(if ($ts.Active) { "#F4F4F5" } else { "#A1A1AA" }))
     }
-    if ($sync.Controls["BtnStep3TabStartup"]) {
-        $sync.Controls["BtnStep3TabStartup"].Content = Get-WinForgeText -Key "BtnStep3StartupTab" -FormatArgs @($stCnt)
-        $sync.Controls["BtnStep3TabStartup"].Background = $bc.ConvertFromString($(if ($isStartup) { "#1E293B" } else { "#1B1B20" }))
-        $sync.Controls["BtnStep3TabStartup"].BorderBrush = $bc.ConvertFromString($(if ($isStartup) { "#38BDF8" } else { "#303039" }))
-        $sync.Controls["BtnStep3TabStartup"].Foreground = $bc.ConvertFromString($(if ($isStartup) { "#F4F4F5" } else { "#A1A1AA" }))
+}
+
+function Update-WinForgeServicesView {
+    <# Filters and binds Windows Services Manager cards into LstServices. #>
+    if (-not $sync -or -not ($sync.Controls -and $sync.Controls["LstServices"])) { return }
+    $rawItems = if ($sync.ServiceItems) { @($sync.ServiceItems) } else { @() }
+    $pOk = Get-WinForgeStatusPalette "positive"
+    $pWarn = Get-WinForgeStatusPalette "warn"
+    $pNeu = Get-WinForgeStatusPalette "neutral"
+
+    $st = Get-WinForgeSearchFilterState -TextBoxName "TxtServicesSearch" -HintName "HintServicesSearch"
+    $q = $st.Search
+    $lblAuto = Get-WinForgeText -Key "SvcModeAuto"
+    $lblMan  = Get-WinForgeText -Key "SvcModeManual"
+    $lblDis  = Get-WinForgeText -Key "SvcModeDisabled"
+    $lblRun  = Get-WinForgeText -Key "SvcStateRunning"
+    $lblStop = Get-WinForgeText -Key "SvcStateStopped"
+    $models = @()
+
+    foreach ($it in $rawItems) {
+        $descLoc = if ($it.DescKey) { Get-WinForgeText -Key $it.DescKey } else { $it.DisplayName }
+        if (-not [string]::IsNullOrWhiteSpace($q) -and ($it.Name -notlike "*$q*") -and ($it.DisplayName -notlike "*$q*") -and ($it.Category -notlike "*$q*") -and ($descLoc -notlike "*$q*")) {
+            continue
+        }
+        $pal = switch ($it.StartMode) {
+            "Disabled" { $pWarn }
+            "Manual"   { $pOk }
+            default    { $pNeu }
+        }
+        $modeDisp = switch ($it.StartMode) {
+            "Automatic" { $lblAuto }
+            "Manual"    { $lblMan }
+            "Disabled"  { $lblDis }
+            default     { $it.StartMode }
+        }
+        $models += [PSCustomObject]@{
+            Name        = $it.Name
+            DisplayName = $it.DisplayName
+            Category    = Get-WinForgeCategoryText -RawCategory $it.Category
+            Description = $descLoc
+            ModeLabel   = $modeDisp
+            StateLabel  = if ($it.IsRunning) { $lblRun } else { $lblStop }
+            StatusBg    = $pal.Bg; StatusDot = $pal.Dot; StatusFg = $pal.Fg
+            LblAuto     = $lblAuto
+            LblManual   = $lblMan
+            LblDisabled = $lblDis
+            Raw         = $it
+        }
+    }
+    $sync.Controls["LstServices"].ItemsSource = $models
+    if ($sync.Controls["BtnServicesSearchClear"]) {
+        $sync.Controls["BtnServicesSearchClear"].Visibility = if ([string]::IsNullOrEmpty($q)) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+    }
+    if ($sync.Controls["EmptyServicesPanel"]) {
+        $sync.Controls["EmptyServicesPanel"].Visibility = if ($models.Count -eq 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
+    Sync-WinForgeStep3TabsUi
+}
+
+function Start-WinForgeAutoServicesScan {
+    <# Scans optional Windows services asynchronously for the Step 3 Services Manager tab. #>
+    if (-not (Get-Command Get-WinForgeServiceItems -ErrorAction SilentlyContinue)) { return }
+    $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+        return @(Get-WinForgeServiceItems)
+    } -OnComplete {
+        param($items)
+        $sync.ServiceItems = @($items)
+        Update-WinForgeServicesView
     }
 }
 
@@ -5427,7 +6464,7 @@ function Set-WinForgePresetSelections {
         $isDesktop = ($sync.LastTelemetry -and (-not $sync.LastTelemetry.HasBattery))
         foreach ($t in $sync.TweakItems) {
             $want = ($preset.Tweaks -contains $t.Id)
-            if ($ProfileKey -eq "DeveloperWorkstation" -and $t.Id -eq "WinForge_UltimatePerformance" -and $isDesktop) {
+            if (($ProfileKey -in @("DeveloperWorkstation", "GamingLowLatency")) -and $t.Id -eq "WinForge_UltimatePerformance" -and $isDesktop) {
                 $want = $true
             }
             $t.IsSelected = ($want -and ($t.StateKey -ne "StatusApplied"))
@@ -5448,7 +6485,9 @@ function Set-WinForgePresetSelections {
 function New-WinForgeHomeProfiles {
     $metaMap = [ordered]@{
         "EssentialFresh"       = @{ Keys = @("PresetEssentialTitle", "PresetEssentialDesc", "PresetStandardBadge"); Icon = [char]0xE71D; Accent = "#4CC2FF"; CardSelBg = "#17202C"; Bg = "#15263B"; Border = "#255080" }
-        "DeveloperWorkstation" = @{ Keys = @("PresetDevTitle", "PresetDevDesc", "PresetDevBadge");             Icon = [char]0xE943; Accent = "#A78BFA"; CardSelBg = "#1F1A2E"; Bg = "#231B3A"; Border = "#4C3B82" }
+        "DeveloperWorkstation" = @{ Keys = @("PresetDevTitle",       "PresetDevDesc",       "PresetDevBadge");      Icon = [char]0xE943; Accent = "#A78BFA"; CardSelBg = "#1F1A2E"; Bg = "#231B3A"; Border = "#4C3B82" }
+        "GamingLowLatency"     = @{ Keys = @("PresetGamingTitle",    "PresetGamingDesc",    "PresetGamingBadge");   Icon = [char]0xE7FC; Accent = "#34D399"; CardSelBg = "#142620"; Bg = "#152E24"; Border = "#245C46" }
+        "MinimalPrivacy"       = @{ Keys = @("PresetMinimalTitle",   "PresetMinimalDesc",   "PresetMinimalBadge");  Icon = [char]0xE72E; Accent = "#FBBF24"; CardSelBg = "#272013"; Bg = "#2E2212"; Border = "#6E4D19" }
     }
     if (-not $sync.SelectedHomeProfile -or -not $metaMap.Contains($sync.SelectedHomeProfile)) {
         $sync.SelectedHomeProfile = "EssentialFresh"
@@ -5480,7 +6519,7 @@ function New-WinForgeHomeProfiles {
             $twCnt = @($sync.TweakItems | Where-Object { ($v.Tweaks -contains $_.Id) -and ($_.StateKey -ne "StatusApplied") }).Count
         }
 
-        $orderedIds = if ($k -eq "DeveloperWorkstation") {
+        $orderedIds = if ($k -in @("DeveloperWorkstation", "GamingLowLatency")) {
             @($v.Apps | Where-Object { -not $stdAppSet.Contains($_) }) + @($v.Apps | Where-Object { $stdAppSet.Contains($_) })
         } else {
             @($v.Apps)
@@ -5615,8 +6654,9 @@ function New-WinForgeLocalizedGpuCards {
 }
 
 function Sync-WinForgeDriverGuardCheckbox {
+    if (-not ($sync -and $sync.Controls -and $sync.TweakItems)) { return }
     $chk = $sync.Controls["ChkBlockWuDrivers"]
-    if (-not $chk -or -not $sync.TweakItems) { return }
+    if (-not $chk) { return }
     $tw = $sync.TweakItems | Where-Object { $_.Id -eq "FC_DoNotncludeDriversinUpdates" } | Select-Object -First 1
     if ($tw) {
         $sync.UpdatingDriverGuard = $true
@@ -5681,6 +6721,61 @@ function Update-WinForgeCategoryComboDisplay {
     $sync.Controls[$ComboName].SelectedIndex = $selIdx
 }
 
+function Sync-WinForgeUpdateAndPowerUi {
+    <# Refreshes localized Windows Update policy selector, Power Plan selector, Hibernation toggle, and Snapshot buttons. #>
+    if (-not ($sync -and $sync.Controls)) { return }
+    if ($sync.Controls["CmbUpdatePolicy"]) {
+        $upList = @(
+            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "Keep";         Display = (Get-WinForgeText -Key "UpPolKeep") })),
+            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "SecurityOnly"; Display = (Get-WinForgeText -Key "UpPolSecurity") })),
+            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "ManualNotify"; Display = (Get-WinForgeText -Key "UpPolManual") })),
+            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "Default";      Display = (Get-WinForgeText -Key "UpPolDefault") }))
+        )
+        $curPol = if ($sync.SelectedUpdatePolicy) { [string]$sync.SelectedUpdatePolicy } else { "Keep" }
+        $sync.UpdatePolicyItems = $upList
+        $sync.UpdatingUpdateCombo = $true
+        try {
+            $sync.Controls["CmbUpdatePolicy"].ItemsSource = $upList
+            $sIdx = 0
+            for ($i = 0; $i -lt $upList.Count; $i++) { if ($upList[$i].RawKey -eq $curPol) { $sIdx = $i; break } }
+            $sync.Controls["CmbUpdatePolicy"].SelectedIndex = $sIdx
+        } finally { $sync.UpdatingUpdateCombo = $false }
+    }
+    if ($sync.Controls["CmbPowerPlan"] -and (Get-Command Get-WinForgePowerPlans -ErrorAction SilentlyContinue)) {
+        $plans = @(Get-WinForgePowerPlans)
+        $ppList = @()
+        $activeIdx = 0
+        $idx = 0
+        $hasUlt = $false
+        foreach ($p in $plans) {
+            if ($p.Name -match 'Ultimate') { $hasUlt = $true }
+            $lbl = if ($p.IsActive) { "$($p.Name) *" } else { $p.Name }
+            $ppList += Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = $p.Guid; Display = $lbl })
+            if ($p.IsActive) { $activeIdx = $idx }
+            $idx++
+        }
+        if (-not $hasUlt) {
+            $ppList += Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "ULTIMATE"; Display = (Get-WinForgeText -Key "PowerPlanUltimate") })
+        }
+        if ($ppList.Count -gt 0) {
+            $sync.PowerPlanItems = $ppList
+            $sync.Controls["CmbPowerPlan"].ItemsSource = $ppList
+            $sync.Controls["CmbPowerPlan"].SelectedIndex = $activeIdx
+        }
+    }
+    if ($sync.Controls["ChkPowerHibernate"] -and (Get-Command Get-WinForgeHibernationEnabled -ErrorAction SilentlyContinue)) {
+        $sync.UpdatingHiber = $true
+        try { $sync.Controls["ChkPowerHibernate"].IsChecked = (Get-WinForgeHibernationEnabled) } finally { $sync.UpdatingHiber = $false }
+    }
+    $hasSnap = if (Get-Command Get-WinForgeLatestTweakSnapshot -ErrorAction SilentlyContinue) { [bool](Get-WinForgeLatestTweakSnapshot) } else { $false }
+    if ($sync.Controls["BtnTweaksRestoreSnapshot"]) {
+        $sync.Controls["BtnTweaksRestoreSnapshot"].Visibility = if ($hasSnap) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
+    if ($sync.Controls["BtnMaintRestoreSnapshot"]) {
+        $sync.Controls["BtnMaintRestoreSnapshot"].IsEnabled = $hasSnap
+    }
+}
+
 function Update-WinForgeLocalizedDynamicContent {
     New-WinForgeHomeProfiles
     New-WinForgeLocalizedGpuCards
@@ -5742,8 +6837,11 @@ function Update-WinForgeLocalizedDynamicContent {
         $sync.Controls["TelWinget"].Text = if ($sync.LastTelemetry.WingetReady) { Get-WinForgeText -Key "TelWingetReady" } else { Get-WinForgeText -Key "TelWingetMissing" }
     }
     Sync-WinForgeTopCleanupBadges
+    if (Get-Command Sync-WinForgeAppsScopeAndAutoUpgradeUi -ErrorAction SilentlyContinue) { Sync-WinForgeAppsScopeAndAutoUpgradeUi }
+    if (Get-Command Sync-WinForgeUpdateAndPowerUi -ErrorAction SilentlyContinue) { Sync-WinForgeUpdateAndPowerUi }
     if (Get-Command Sync-WinForgeStep3TabsUi -ErrorAction SilentlyContinue) { Sync-WinForgeStep3TabsUi }
     if (Get-Command Update-WinForgeStartupView -ErrorAction SilentlyContinue) { Update-WinForgeStartupView }
+    if (Get-Command Update-WinForgeServicesView -ErrorAction SilentlyContinue) { Update-WinForgeServicesView }
     if ($sync.Controls["BorderLogContainer"] -and $sync.Controls["BtnToggleLogs"]) {
         $isVis = ($sync.Controls["BorderLogContainer"].Visibility -eq [System.Windows.Visibility]::Visible)
         $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key $(if ($isVis) { "BtnHideLogs" } else { "BtnShowLogs" })
@@ -5839,6 +6937,8 @@ function Update-WinForgeReviewSummary {
     $tweakLabels = @($selectedTweakItems | ForEach-Object { $_.Title })
     $dnsSel = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { $sync.Controls["CmbDnsProvider"].SelectedItem } else { $null }
     if ($dnsSel -and $dnsSel.RawKey -and $dnsSel.RawKey -ne "__KEEP__") { $tweakLabels += "DNS: $($dnsSel.Display)" }
+    $upPolSel = if ($sync.Controls["CmbUpdatePolicy"] -and $sync.Controls["CmbUpdatePolicy"].SelectedItem) { $sync.Controls["CmbUpdatePolicy"].SelectedItem } else { $null }
+    if ($upPolSel -and $upPolSel.RawKey -and $upPolSel.RawKey -ne "Keep") { $tweakLabels += "Update: $($upPolSel.Display)" }
     Set-WinForgeReviewCard -CountCtrl "TxtReviewTweaksCount" -ListCtrl "TxtReviewTweaksList" -Labels $tweakLabels -MaxPreview 5 -NoneText $noneTxt
 
     $totalActions = $newApps.Count + $gpuLabels.Count + $cleanupLabels.Count + $tweakLabels.Count
@@ -6069,6 +7169,8 @@ function New-WinForgeDryRunCommandReport {
     $tweakList  = @($sync.TweakItems | Where-Object { $_.IsSelected })
     $hasCtrl = ($null -ne $sync -and $null -ne $sync.Controls)
     $dnsSel = if ($hasCtrl -and $sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { $sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "__KEEP__" }
+    $upPolSel = if ($hasCtrl -and $sync.Controls["CmbUpdatePolicy"] -and $sync.Controls["CmbUpdatePolicy"].SelectedItem) { [string]$sync.Controls["CmbUpdatePolicy"].SelectedItem.RawKey } else { "Keep" }
+    $scopeStr = if ($sync.WingetScope) { " --scope $($sync.WingetScope)" } else { "" }
 
     $lines = @(
         "[DRY-RUN] " + (Get-WinForgeText -Key "MsgDryRunDone"),
@@ -6076,6 +7178,9 @@ function New-WinForgeDryRunCommandReport {
     )
     if ($hasCtrl -and $sync.Controls["ChkRestorePoint"] -and $sync.Controls["ChkRestorePoint"].IsChecked) {
         $lines += "-> Checkpoint-Computer / SystemRestore::CreateRestorePoint"
+    }
+    if ($tweakList.Count -gt 0) {
+        $lines += "-> [Snapshot] Backup pre-change Registry values -> %TEMP%\WinForge\backups\latest_snapshot.json"
     }
     foreach ($tw in $tweakList) {
         $lines += "-> [Tweak] $($tw.Title) ($($tw.Id))"
@@ -6085,6 +7190,9 @@ function New-WinForgeDryRunCommandReport {
                 $lines += "     REG $($r.Path)\$($r.Name) = $valStr"
             }
         }
+    }
+    if ($upPolSel -and $upPolSel -ne "Keep") {
+        $lines += "-> [UpdatePolicy] Set-WinForgeWindowsUpdatePolicy -PolicyMode $upPolSel"
     }
     if ($dnsSel -eq "__DHCP__") {
         $lines += "-> [DNS] Set-DnsClientServerAddress -ResetServerAddresses"
@@ -6100,11 +7208,11 @@ function New-WinForgeDryRunCommandReport {
     }
     foreach ($gid in $gpuWingetIds) {
         $t = Resolve-WinForgeWingetTarget -RawId $gid
-        $lines += "-> winget install --id $($t.PackageId) --exact --silent"
+        $lines += "-> winget install --id $($t.PackageId) --exact$scopeStr --silent"
     }
     foreach ($ap in $selectedApps) {
         $t = Resolve-WinForgeWingetTarget -RawId $ap.WingetId
-        $lines += "-> winget install --id $($t.PackageId) --exact $($t.SourceArgs -join ' ') --silent"
+        $lines += "-> winget install --id $($t.PackageId) --exact $($t.SourceArgs -join ' ')$scopeStr --silent"
     }
     if ($hasCtrl -and $sync.Controls["ChkPostCleanup"] -and $sync.Controls["ChkPostCleanup"].IsChecked) {
         $lines += "-> [Post] Clear %TEMP% & SoftwareDistribution\Download"
@@ -6155,7 +7263,7 @@ function Invoke-WinForgeQueuedSetup {
         $debloatIds = @()
         $tweakList = @()
         $removeOneDrive = $false; $removeEdge = $false; $disableDefender = $false; $removeXbox = $false
-        $createRestore = $false; $cleanCache = $false; $dnsSel = "__KEEP__"
+        $createRestore = $false; $cleanCache = $false; $dnsSel = "__KEEP__"; $upPolicy = "Keep"
     } else {
         $selectedApps = @($sync.AppItems | Where-Object { $_.IsSelected })
         $appIds = @($selectedApps | ForEach-Object { $_.Id })
@@ -6178,11 +7286,12 @@ function Invoke-WinForgeQueuedSetup {
         $cleanCache      = [bool]($sync.Controls["ChkPostCleanup"] -and $sync.Controls["ChkPostCleanup"].IsChecked)
         $createRestore = [bool]($sync.Controls["ChkRestorePoint"] -and $sync.Controls["ChkRestorePoint"].IsChecked)
         $dnsSel = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { $sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "__KEEP__" }
+        $upPolicy = if ($sync.Controls["CmbUpdatePolicy"] -and $sync.Controls["CmbUpdatePolicy"].SelectedItem) { [string]$sync.Controls["CmbUpdatePolicy"].SelectedItem.RawKey } else { "Keep" }
 
         $newAppCnt = @($selectedApps | Where-Object { -not (Test-WinForgeAppInstalled $_) }).Count
         $topCleanCnt = $(if ($removeOneDrive) { 1 } else { 0 }) + $(if ($removeEdge) { 1 } else { 0 }) + $(if ($disableDefender) { 1 } else { 0 }) + $(if ($removeXbox) { 1 } else { 0 }) + $(if ($cleanCache) { 1 } else { 0 })
         $cleanCnt = $debloatIds.Count + $topCleanCnt
-        $tweakCnt = $tweakList.Count + $(if ($dnsSel -and $dnsSel -ne "__KEEP__") { 1 } else { 0 })
+        $tweakCnt = $tweakList.Count + $(if ($dnsSel -and $dnsSel -ne "__KEEP__") { 1 } else { 0 }) + $(if ($upPolicy -and $upPolicy -ne "Keep") { 1 } else { 0 })
         if (($newAppCnt + $gpuWingetIds.Count + $cleanCnt + $tweakCnt) -le 0) { return }
 
         if (-not $SkipConfirm -and $sync.Form) {
@@ -6205,24 +7314,28 @@ function Invoke-WinForgeQueuedSetup {
         $sync.Controls["BorderReviewResult"].Visibility = [System.Windows.Visibility]::Collapsed
     }
 
+    $wingetScope = if ($sync.WingetScope) { [string]$sync.WingetScope } else { "" }
     $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{
         AppIds = $appIds; GpuIds = $gpuWingetIds; DebloatIds = $debloatIds; Tweaks = $tweakList
         RemoveOneDrive = $removeOneDrive; RemoveEdge = $removeEdge; DisableDefender = $disableDefender; RemoveXbox = $removeXbox
-        CleanCache = $cleanCache; CreateRestore = $createRestore; DnsMode = $dnsSel
+        CleanCache = $cleanCache; CreateRestore = $createRestore; DnsMode = $dnsSel; UpdatePolicy = $upPolicy; WingetScope = $wingetScope
     } -ScriptBlock {
-        param($AppIds, $GpuIds, $DebloatIds, $Tweaks, $RemoveOneDrive, $RemoveEdge, $DisableDefender, $RemoveXbox, $CleanCache, $CreateRestore, $DnsMode)
+        param($AppIds, $GpuIds, $DebloatIds, $Tweaks, $RemoveOneDrive, $RemoveEdge, $DisableDefender, $RemoveXbox, $CleanCache, $CreateRestore, $DnsMode, $UpdatePolicy, $WingetScope)
         $setupSw = [System.Diagnostics.Stopwatch]::StartNew()
-        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $installedAppNames = @(); $skippedAppNames = @(); $failedAppNames = @(); $failedAppIds = @(); $twOk = 0; $twFail = 0; $appliedTweakTitles = @(); $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false; $defChanged = $false
+        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $installedAppNames = @(); $skippedAppNames = @(); $failedAppNames = @(); $failedAppIds = @(); $twOk = 0; $twFail = 0; $appliedTweakTitles = @(); $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false; $defChanged = $false; $restorePointFailed = $false; $snapshotPath = ""
         $null = Set-WinForgeSleepPrevention -Enable $true
         try {
 
-        $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 }) + $(if ($RemoveEdge) { 1 } else { 0 }) + $(if ($DisableDefender) { 1 } else { 0 }) + $(if ($RemoveXbox) { 1 } else { 0 }) + $(if ($CleanCache) { 1 } else { 0 })
+        $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($UpdatePolicy -and $UpdatePolicy -ne "Keep") { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 }) + $(if ($RemoveEdge) { 1 } else { 0 }) + $(if ($DisableDefender) { 1 } else { 0 }) + $(if ($RemoveXbox) { 1 } else { 0 }) + $(if ($CleanCache) { 1 } else { 0 })
         $progCur = 0
 
         if ($CreateRestore) {
-            if (-not (New-WinForgeRestorePoint)) { $otherFail++ }
+            if (-not (New-WinForgeRestorePoint)) { $restorePointFailed = $true }
         }
         if ($Tweaks -and $Tweaks.Count -gt 0 -and -not $sync.CancelSetupRequested) {
+            if (Get-Command New-WinForgeTweakSnapshot -ErrorAction SilentlyContinue) {
+                $snapshotPath = New-WinForgeTweakSnapshot -Tweaks $Tweaks
+            }
             $twMsg = Get-WinForgeText -Key "ProgressApplyingTweaks"
             foreach ($tw in $Tweaks) {
                 if ($sync.CancelSetupRequested) {
@@ -6238,6 +7351,11 @@ function Invoke-WinForgeQueuedSetup {
                     $twFail++
                 }
             }
+        }
+        if ($UpdatePolicy -and $UpdatePolicy -ne "Keep" -and -not $sync.CancelSetupRequested) {
+            $progCur++
+            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Windows Update: $UpdatePolicy"
+            if (Set-WinForgeWindowsUpdatePolicy -PolicyMode $UpdatePolicy) { $twOk++ } else { $otherFail++ }
         }
         if (-not $sync.CancelSetupRequested) {
             if ($DnsMode -eq "__DHCP__") {
@@ -6298,7 +7416,7 @@ function Invoke-WinForgeQueuedSetup {
                         $appsSkip++
                         continue
                     }
-                    $code = Invoke-WinForgeWingetInstallById -RawId $pkg
+                    $code = Invoke-WinForgeWingetInstallById -RawId $pkg -Scope $WingetScope
                     if (Test-WinForgeWingetSuccessCode -ExitCode $code) {
                         if ($code -eq 3010 -or $code -eq 1641) { $wingetReboot = $true }
                         $appsOk++
@@ -6309,7 +7427,7 @@ function Invoke-WinForgeQueuedSetup {
                 }
             }
             if ($AppIds -and $AppIds.Count -gt 0 -and -not $sync.CancelSetupRequested) {
-                $appRes = Install-WinForgeApps -AppIds $AppIds -ProgressOffset $progCur -ProgressTotal $progTotal
+                $appRes = Install-WinForgeApps -AppIds $AppIds -ProgressOffset $progCur -ProgressTotal $progTotal -Scope $WingetScope
                 $progCur += $AppIds.Count
                 if ($appRes) {
                     $appsOk += $appRes.Installed
@@ -6353,6 +7471,8 @@ function Invoke-WinForgeQueuedSetup {
         if ($skippedAppNames.Count -gt 0)   { $repLines += (Get-WinForgeText -Key "ReportLineSkipped" -FormatArgs @(($skippedAppNames -join ', '))) }
         if ($failedAppNames.Count -gt 0)    { $repLines += (Get-WinForgeText -Key "ReportLineFailed" -FormatArgs @(($failedAppNames -join ', '))) }
         if ($appliedTweakTitles.Count -gt 0){ $repLines += (Get-WinForgeText -Key "ReportLineAppliedTw" -FormatArgs @(($appliedTweakTitles -join ', '))) }
+        if ($snapshotPath)                   { $repLines += (Get-WinForgeText -Key "ReportLineSnapshot" -FormatArgs @($snapshotPath)) }
+        if ($restorePointFailed)             { $repLines += (Get-WinForgeText -Key "ReviewRestorePointSkippedNote") }
         $repText = $repLines -join [Environment]::NewLine
 
         return [PSCustomObject]@{
@@ -6369,6 +7489,8 @@ function Invoke-WinForgeQueuedSetup {
             OtherFailed       = $otherFail
             DebloatRemoved    = $debCount
             OfflineSkipped    = $offlineSkip
+            RestorePointFailed= $restorePointFailed
+            SnapshotPath      = $snapshotPath
             Cancelled         = $wasCancelled
             ElapsedSeconds    = $elapsedSec
             DetailedReport    = $repText
@@ -6381,6 +7503,11 @@ function Invoke-WinForgeQueuedSetup {
         param($res)
         Set-WinForgeApplyButtonsEnabled -Enabled $true
         $sync.LastFailedAppIds = if ($res -and $res.FailedAppIds) { @($res.FailedAppIds) } else { @() }
+        if ($sync.Controls -and $sync.Controls["BtnTweaksRestoreSnapshot"] -and (Get-Command Get-WinForgeLatestTweakSnapshot -ErrorAction SilentlyContinue)) {
+            $hasSnap = [bool](Get-WinForgeLatestTweakSnapshot)
+            $sync.Controls["BtnTweaksRestoreSnapshot"].Visibility = if ($hasSnap) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+            if ($sync.Controls["BtnMaintRestoreSnapshot"]) { $sync.Controls["BtnMaintRestoreSnapshot"].IsEnabled = $hasSnap }
+        }
         if ($res -and $sync.Controls["BorderReviewResult"]) {
             $totalFail = $res.AppsFailed + $res.TweaksFailed + $res.OtherFailed
             $hasWarn = ($totalFail -gt 0 -or $res.OfflineSkipped -or $res.Cancelled)
@@ -6394,6 +7521,7 @@ function Invoke-WinForgeQueuedSetup {
             if ($res.FailedAppNames -and $res.FailedAppNames.Count -gt 0) {
                 $body += "  |  " + (Get-WinForgeText -Key "ReviewFailedAppsNote" -FormatArgs @(($res.FailedAppNames -join ", ")))
             }
+            if ($res.RestorePointFailed) { $body += "  |  " + (Get-WinForgeText -Key "ReviewRestorePointSkippedNote") }
             if ($res.Cancelled) { $body += "  |  " + (Get-WinForgeText -Key "ReviewCancelledNote") }
             if ($res.OfflineSkipped) { $body += "  |  " + (Get-WinForgeText -Key "ReviewOfflineNote") }
             if ($res.NeedReboot) { $body += "  |  " + (Get-WinForgeText -Key "ReviewRebootNote") }
@@ -10156,7 +11284,75 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "Preview Commands",
     "MsgDryRunDone": "Simulation preview generated (no changes applied to Windows).",
     "ReviewDiskWarnText": "Low free space on system drive ({0} GB free). Large development tools may require more disk space.",
-    "BtnHomeReloadLast": "Last Profile"
+    "BtnHomeReloadLast": "Last Profile",
+    "BtnApplyPowerPlan": "Set Active",
+    "BtnAppsOffline": "Offline Bundle",
+    "BtnAppsPin": "Pin / Unpin",
+    "BtnAutoUpgradeOff": "Auto-Upgrade: Off",
+    "BtnAutoUpgradeOn": "Auto-Upgrade: On",
+    "BtnMaintHealth": "DISM + SFC Repair",
+    "BtnMaintNetFlush": "Flush DNS & Winsock",
+    "BtnMaintWingetReset": "Reset Winget Sources",
+    "BtnRestoreEdge": "Restore",
+    "BtnRestoreSnapshot": "Restore Snapshot",
+    "BtnServicesApplySafe": "Apply Safe Defaults",
+    "BtnServicesRestore": "Restore Snapshot",
+    "BtnStep3ServicesTab": "Windows Services ({0})",
+    "Cat_Background": "Background",
+    "Cat_Legacy": "Legacy",
+    "Cat_Telemetry": "Telemetry",
+    "ChkPowerHibernate": "Hibernation",
+    "LblMaintTools": "Quick System Maintenance & Recovery",
+    "LblPowerPlanTitle": "Power Plan:",
+    "LblServicesHint": "Manage optional background Windows services with snapshot restore.",
+    "LblUpdatePolicyTitle": "Windows Update:",
+    "MsgAppsPinned": "Pinned {0} package(s) against automatic upgrades.",
+    "MsgAppsUnpinned": "Unpinned {0} package(s).",
+    "MsgAutoUpgradeDisabled": "Disabled weekly WinForge auto-upgrade task.",
+    "MsgAutoUpgradeEnabled": "Enabled weekly WinForge auto-upgrade task.",
+    "MsgConfirmRestoreEdge": "Clear Edge block policies and reinstall Microsoft Edge via Winget?",
+    "MsgConfirmRestoreSnapshot": "Restore registry settings back to the pre-WinForge snapshot?",
+    "MsgConfirmServicesRestore": "Restore modified Windows services to their pre-WinForge startup modes?",
+    "MsgConfirmServicesSafe": "Apply recommended startup modes to {0} safe optional services?",
+    "MsgEdgeRestored": "Microsoft Edge policies cleared and browser restored.",
+    "MsgMaintDone": "Maintenance task completed.",
+    "MsgOfflineBundleDone": "Offline download finished: {0} downloaded, {1} failed.",
+    "MsgPowerPlanApplied": "Active Windows power plan updated.",
+    "MsgServicesRestored": "Windows service startup snapshot restored.",
+    "MsgSnapshotRestored": "Registry snapshot restored: {0} restored, {1} failed.",
+    "PowerPlanUltimate": "Ultimate Performance",
+    "PresetGamingBadge": "GAMING",
+    "PresetGamingDesc": "Everything in Standard plus Steam, Epic, GOG, Heroic, Discord, OBS, MSI Afterburner, HWiNFO, GPU-Z, VC++/DirectX & low-latency tweaks.",
+    "PresetGamingTitle": "Gaming",
+    "PresetMinimalBadge": "PRIVACY",
+    "PresetMinimalDesc": "Privacy-first essentials (LibreWolf, KeePassXC, 7-Zip, Everything) with comprehensive Telemetry, AI, Ads, Tracking & Copilot cleanup.",
+    "PresetMinimalTitle": "Minimal Privacy",
+    "ReportLineSnapshot": "Pre-Change Snapshot: {0}",
+    "ReviewRestorePointSkippedNote": "Restore Point skipped (VSS unavailable or limit active)",
+    "ScopeDefault": "Scope: Default",
+    "ScopeMachine": "Scope: Machine",
+    "ScopeUser": "Scope: User",
+    "SvcDesc_DiagTrack": "Collects and transmits Windows diagnostic and telemetry usage data.",
+    "SvcDesc_Fax": "Enables sending and receiving faxes via attached fax modems.",
+    "SvcDesc_MapsBroker": "Coordinates background downloads of offline Windows maps.",
+    "SvcDesc_RemoteRegistry": "Allows remote users to modify registry settings on this computer.",
+    "SvcDesc_RetailDemo": "Controls Windows retail store demonstration mode.",
+    "SvcDesc_SysMain": "Maintains and improves system performance by preloading frequently used apps.",
+    "SvcDesc_WSearch": "Provides content indexing and fast file search across Windows libraries.",
+    "SvcDesc_WerSvc": "Allows errors to be reported when programs stop working.",
+    "SvcDesc_XblAuthManager": "Provides authentication and authorization services for Xbox Live.",
+    "SvcDesc_XblGameSave": "Synchronizes Xbox Live save game data across devices.",
+    "SvcDesc_XboxNetApiSvc": "Supports Windows Store applications using Xbox Live network features.",
+    "SvcDesc_dmwappushservice": "Routes Wireless Application Protocol (WAP) telemetry push messages.",
+    "SvcModeAuto": "Automatic",
+    "SvcModeDisabled": "Disabled",
+    "SvcModeManual": "Manual",
+    "SvcStateRunning": "Running",
+    "SvcStateStopped": "Stopped",
+    "UpPolDefault": "Windows Defaults",
+    "UpPolKeep": "Keep Current",
+    "UpPolManual": "Notify Only (Manual)",
+    "UpPolSecurity": "Security Only (Defer Feature)"
   },
   "tr-TR": {
     "_meta": {
@@ -10417,7 +11613,75 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "Komutları Önizle",
     "MsgDryRunDone": "Simülasyon önizlemesi oluşturuldu (Windows'ta değişiklik yapılmadı).",
     "ReviewDiskWarnText": "Sistem sürücüsünde boş alan az ({0} GB boş). Büyük geliştirici paketleri daha fazla disk alanı gerektirebilir.",
-    "BtnHomeReloadLast": "Son Profil"
+    "BtnHomeReloadLast": "Son Profil",
+    "BtnApplyPowerPlan": "Etkinleştir",
+    "BtnAppsOffline": "Çevrimdışı Paket",
+    "BtnAppsPin": "Sabitle / Kaldır",
+    "BtnAutoUpgradeOff": "Oto-Güncelleme: Kapalı",
+    "BtnAutoUpgradeOn": "Oto-Güncelleme: Açık",
+    "BtnMaintHealth": "DISM + SFC Onarım",
+    "BtnMaintNetFlush": "DNS & Winsock Sıfırla",
+    "BtnMaintWingetReset": "Winget Kaynaklarını Sıfırla",
+    "BtnRestoreEdge": "Geri Yükle",
+    "BtnRestoreSnapshot": "Yedeğe Dön",
+    "BtnServicesApplySafe": "Güvenli Varsayılanları Uygula",
+    "BtnServicesRestore": "Yedeğe Dön",
+    "BtnStep3ServicesTab": "Windows Servisleri ({0})",
+    "Cat_Background": "Arka Plan",
+    "Cat_Legacy": "Eski Bileşenler",
+    "Cat_Telemetry": "Telemetri",
+    "ChkPowerHibernate": "Hazırda Beklet",
+    "LblMaintTools": "Hızlı Sistem Bakım ve Onarım",
+    "LblPowerPlanTitle": "Güç Planı:",
+    "LblServicesHint": "İsteğe bağlı arka plan Windows servislerini anlık yedekle yönetin.",
+    "LblUpdatePolicyTitle": "Windows Update:",
+    "MsgAppsPinned": "{0} paket otomatik güncellemeye karşı sabitlendi.",
+    "MsgAppsUnpinned": "{0} paketin sabitlemesi kaldırıldı.",
+    "MsgAutoUpgradeDisabled": "Haftalık WinForge otomatik güncelleme görevi kapatıldı.",
+    "MsgAutoUpgradeEnabled": "Haftalık WinForge otomatik güncelleme görevi açıldı.",
+    "MsgConfirmRestoreEdge": "Edge engelleme politikaları temizlenip Microsoft Edge Winget ile yeniden kurulsun mu?",
+    "MsgConfirmRestoreSnapshot": "Kayıt defteri ayarları WinForge öncesi anlık yedeğe geri döndürülsün mü?",
+    "MsgConfirmServicesRestore": "Değiştirilen Windows servisleri WinForge öncesi başlangıç türlerine döndürülsün mü?",
+    "MsgConfirmServicesSafe": "{0} güvenli isteğe bağlı servise önerilen başlangıç türü uygulansın mı?",
+    "MsgEdgeRestored": "Microsoft Edge politikaları temizlendi ve tarayıcı geri yüklendi.",
+    "MsgMaintDone": "Bakım görevi tamamlandı.",
+    "MsgOfflineBundleDone": "Çevrimdışı indirme bitti: {0} indirildi, {1} başarısız.",
+    "MsgPowerPlanApplied": "Etkin Windows güç planı güncellendi.",
+    "MsgServicesRestored": "Windows servis başlangıç yedeği geri yüklendi.",
+    "MsgSnapshotRestored": "Kayıt defteri yedeği geri yüklendi: {0} geri alındı, {1} başarısız.",
+    "PowerPlanUltimate": "Nihai Performans",
+    "PresetGamingBadge": "OYUN",
+    "PresetGamingDesc": "Standart paketteki her şeye ek olarak Steam, Epic, GOG, Heroic, Discord, OBS, MSI Afterburner, HWiNFO, GPU-Z ve düşük gecikme ayarları.",
+    "PresetGamingTitle": "Oyun",
+    "PresetMinimalBadge": "GİZLİLİK",
+    "PresetMinimalDesc": "Gizlilik odaklı temel araçlar (LibreWolf, KeePassXC, 7-Zip, Everything) ile kapsamlı Telemetri, AI, Reklam ve Copilot temizliği.",
+    "PresetMinimalTitle": "Minimal Gizlilik",
+    "ReportLineSnapshot": "İşlem Öncesi Yedek: {0}",
+    "ReviewRestorePointSkippedNote": "Geri yükleme noktası atlandı (VSS kapalı veya limit etkin)",
+    "ScopeDefault": "Kapsam: Varsayılan",
+    "ScopeMachine": "Kapsam: Sistem",
+    "ScopeUser": "Kapsam: Kullanıcı",
+    "SvcDesc_DiagTrack": "Windows tanılama ve telemetri kullanım verilerini toplar ve gönderir.",
+    "SvcDesc_Fax": "Bağlı faks modemleri üzerinden faks gönderip almayı sağlar.",
+    "SvcDesc_MapsBroker": "Çevrimdışı Windows haritalarının arka plan indirmelerini yönetir.",
+    "SvcDesc_RemoteRegistry": "Uzak kullanıcıların bu bilgisayardaki kayıt defterini düzenlemesine izin verir.",
+    "SvcDesc_RetailDemo": "Windows mağaza içi tanıtım modunu kontrol eder.",
+    "SvcDesc_SysMain": "Sık kullanılan uygulamaları önceden belleğe yükleyerek performansı yönetir.",
+    "SvcDesc_WSearch": "Windows kitaplıklarında içerik dizinleme ve hızlı dosya araması sağlar.",
+    "SvcDesc_WerSvc": "Programlar çalışmayı durdurduğunda hata raporlarının gönderilmesini sağlar.",
+    "SvcDesc_XblAuthManager": "Xbox Live için kimlik doğrulama ve yetkilendirme hizmeti sunar.",
+    "SvcDesc_XblGameSave": "Xbox Live oyun kayıt verilerini cihazlar arasında eşitler.",
+    "SvcDesc_XboxNetApiSvc": "Xbox Live ağ özelliklerini kullanan Mağaza uygulamalarını destekler.",
+    "SvcDesc_dmwappushservice": "Kablosuz Uygulama Protokolü (WAP) telemetri iletilerini yönlendirir.",
+    "SvcModeAuto": "Otomatik",
+    "SvcModeDisabled": "Devre Dışı",
+    "SvcModeManual": "Elle",
+    "SvcStateRunning": "Çalışıyor",
+    "SvcStateStopped": "Durdu",
+    "UpPolDefault": "Windows Varsayılanı",
+    "UpPolKeep": "Mevcudu Koru",
+    "UpPolManual": "Yalnızca Bildir (Elle)",
+    "UpPolSecurity": "Yalnızca Güvenlik (Özellik Ertele)"
   },
   "de-DE": {
     "_meta": {
@@ -10678,7 +11942,75 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "Vorschaubefehle",
     "MsgDryRunDone": "Simulationsvorschau generiert (keine Änderungen auf Windows angewendet).",
     "ReviewDiskWarnText": "Wenig freier Speicherplatz auf dem Systemlaufwerk ({0} GB frei). Große Entwicklungstools benötigen möglicherweise mehr Speicherplatz.",
-    "BtnHomeReloadLast": "Letztes Profil"
+    "BtnHomeReloadLast": "Letztes Profil",
+    "BtnApplyPowerPlan": "Aktivieren",
+    "BtnAppsOffline": "Offline-Paket",
+    "BtnAppsPin": "Anheften / Lösen",
+    "BtnAutoUpgradeOff": "Auto-Update: Aus",
+    "BtnAutoUpgradeOn": "Auto-Update: Ein",
+    "BtnMaintHealth": "DISM + SFC Reparatur",
+    "BtnMaintNetFlush": "DNS & Winsock leeren",
+    "BtnMaintWingetReset": "Winget-Quellen zurücksetzen",
+    "BtnRestoreEdge": "Wiederherstellen",
+    "BtnRestoreSnapshot": "Snapshot wiederherstellen",
+    "BtnServicesApplySafe": "Sichere Standards anwenden",
+    "BtnServicesRestore": "Snapshot wiederherstellen",
+    "BtnStep3ServicesTab": "Windows-Dienste ({0})",
+    "Cat_Background": "Hintergrund",
+    "Cat_Legacy": "Veraltet",
+    "Cat_Telemetry": "Telemetrie",
+    "ChkPowerHibernate": "Ruhezustand",
+    "LblMaintTools": "Schnelle Systemwartung & Wiederherstellung",
+    "LblPowerPlanTitle": "Energiesparplan:",
+    "LblServicesHint": "Optionale Windows-Hintergrunddienste sicher mit Snapshot-Wiederherstellung verwalten.",
+    "LblUpdatePolicyTitle": "Windows Update:",
+    "MsgAppsPinned": "{0} Paket(e) gegen automatische Updates angeheftet.",
+    "MsgAppsUnpinned": "Anheftung für {0} Paket(e) aufgehoben.",
+    "MsgAutoUpgradeDisabled": "Wöchentliche WinForge-Auto-Update-Aufgabe deaktiviert.",
+    "MsgAutoUpgradeEnabled": "Wöchentliche WinForge-Auto-Update-Aufgabe aktiviert.",
+    "MsgConfirmRestoreEdge": "Edge-Sperrrichtlinien entfernen und Microsoft Edge über Winget neu installieren?",
+    "MsgConfirmRestoreSnapshot": "Registrierungseinstellungen auf den Vorher-Snapshot zurücksetzen?",
+    "MsgConfirmServicesRestore": "Geänderte Windows-Dienste auf ihre ursprünglichen Starttypen zurücksetzen?",
+    "MsgConfirmServicesSafe": "Empfohlene Starttypen auf {0} sichere optionale Dienste anwenden?",
+    "MsgEdgeRestored": "Microsoft Edge-Richtlinien entfernt und Browser wiederhergestellt.",
+    "MsgMaintDone": "Wartungsaufgabe abgeschlossen.",
+    "MsgOfflineBundleDone": "Offline-Download abgeschlossen: {0} geladen, {1} fehlgeschlagen.",
+    "MsgPowerPlanApplied": "Aktiver Windows-Energiesparplan aktualisiert.",
+    "MsgServicesRestored": "Dienst-Starttyp-Snapshot wiederhergestellt.",
+    "MsgSnapshotRestored": "Registrierungs-Snapshot wiederhergestellt: {0} OK, {1} fehlgeschlagen.",
+    "PowerPlanUltimate": "Ultimative Leistung",
+    "PresetGamingBadge": "GAMING",
+    "PresetGamingDesc": "Alles aus Standard plus Steam, Epic, GOG, Heroic, Discord, OBS, MSI Afterburner, HWiNFO, GPU-Z & Low-Latency-Tweaks.",
+    "PresetGamingTitle": "Gaming",
+    "PresetMinimalBadge": "DATENSCHUTZ",
+    "PresetMinimalDesc": "Datenschutz-Basis (LibreWolf, KeePassXC, 7-Zip, Everything) plus umfassende Telemetrie-, KI-, Werbe- und Copilot-Bereinigung.",
+    "PresetMinimalTitle": "Minimal Datenschutz",
+    "ReportLineSnapshot": "Vorher-Snapshot: {0}",
+    "ReviewRestorePointSkippedNote": "Wiederherstellungspunkt übersprungen (VSS nicht verfügbar oder Limit aktiv)",
+    "ScopeDefault": "Bereich: Standard",
+    "ScopeMachine": "Bereich: System",
+    "ScopeUser": "Bereich: Benutzer",
+    "SvcDesc_DiagTrack": "Erfasst und übermittelt Windows-Diagnose- und Telemetriedaten.",
+    "SvcDesc_Fax": "Ermöglicht das Senden und Empfangen von Faxen.",
+    "SvcDesc_MapsBroker": "Koordiniert Hintergrunddownloads von Offline-Karten.",
+    "SvcDesc_RemoteRegistry": "Ermöglicht Remotebenutzern das Ändern der Registrierung.",
+    "SvcDesc_RetailDemo": "Steuert den Einzelhandels-Demomodus von Windows.",
+    "SvcDesc_SysMain": "Optimiert die Systemleistung durch Vorabladen häufiger Apps.",
+    "SvcDesc_WSearch": "Bietet Inhaltsindizierung und schnelle Dateisuche.",
+    "SvcDesc_WerSvc": "Ermöglicht Fehlerberichte bei Programmabstürzen.",
+    "SvcDesc_XblAuthManager": "Stellt Authentifizierung für Xbox Live bereit.",
+    "SvcDesc_XblGameSave": "Synchronisiert Xbox Live-Spielstände.",
+    "SvcDesc_XboxNetApiSvc": "Unterstützt Store-Apps mit Xbox Live-Netzwerkfunktionen.",
+    "SvcDesc_dmwappushservice": "Leitet WAP-Push-Telemetrienachrichten weiter.",
+    "SvcModeAuto": "Automatisch",
+    "SvcModeDisabled": "Deaktiviert",
+    "SvcModeManual": "Manuell",
+    "SvcStateRunning": "Wird ausgeführt",
+    "SvcStateStopped": "Beendet",
+    "UpPolDefault": "Windows-Standard",
+    "UpPolKeep": "Aktuell behalten",
+    "UpPolManual": "Nur benachrichtigen (Manuell)",
+    "UpPolSecurity": "Nur Sicherheit (Features verzögern)"
   },
   "fr-FR": {
     "_meta": {
@@ -10939,7 +12271,75 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "Commandes d'aperçu",
     "MsgDryRunDone": "Aperçu de la simulation généré (aucune modification appliquée à Windows).",
     "ReviewDiskWarnText": "Espace libre faible sur le lecteur système ({0} Go d'espace libre). Les outils de développement volumineux peuvent nécessiter plus d'espace disque.",
-    "BtnHomeReloadLast": "Dernier profil"
+    "BtnHomeReloadLast": "Dernier profil",
+    "BtnApplyPowerPlan": "Activer",
+    "BtnAppsOffline": "Pack hors ligne",
+    "BtnAppsPin": "Épingler / Détacher",
+    "BtnAutoUpgradeOff": "MàJ auto : Désactivée",
+    "BtnAutoUpgradeOn": "MàJ auto : Activée",
+    "BtnMaintHealth": "Réparation DISM + SFC",
+    "BtnMaintNetFlush": "Vider DNS & Winsock",
+    "BtnMaintWingetReset": "Réinitialiser sources Winget",
+    "BtnRestoreEdge": "Restaurer",
+    "BtnRestoreSnapshot": "Restaurer l'instantané",
+    "BtnServicesApplySafe": "Appliquer défauts sûrs",
+    "BtnServicesRestore": "Restaurer l'instantané",
+    "BtnStep3ServicesTab": "Services Windows ({0})",
+    "Cat_Background": "Arrière-plan",
+    "Cat_Legacy": "Hérité",
+    "Cat_Telemetry": "Télémétrie",
+    "ChkPowerHibernate": "Veille prolongée",
+    "LblMaintTools": "Maintenance système rapide & récupération",
+    "LblPowerPlanTitle": "Mode d'alimentation :",
+    "LblServicesHint": "Gérez les services Windows optionnels en arrière-plan avec instantané.",
+    "LblUpdatePolicyTitle": "Windows Update :",
+    "MsgAppsPinned": "{0} paquet(s) épinglé(s) contre les mises à jour auto.",
+    "MsgAppsUnpinned": "{0} paquet(s) détaché(s).",
+    "MsgAutoUpgradeDisabled": "Tâche hebdomadaire de mise à jour WinForge désactivée.",
+    "MsgAutoUpgradeEnabled": "Tâche hebdomadaire de mise à jour WinForge activée.",
+    "MsgConfirmRestoreEdge": "Supprimer les blocages Edge et réinstaller Microsoft Edge via Winget ?",
+    "MsgConfirmRestoreSnapshot": "Restaurer les clés de registre vers l'instantané pré-WinForge ?",
+    "MsgConfirmServicesRestore": "Restaurer les services Windows modifiés à leur mode initial ?",
+    "MsgConfirmServicesSafe": "Appliquer le mode recommandé à {0} services optionnels sûrs ?",
+    "MsgEdgeRestored": "Stratégies Edge effacées et navigateur restauré.",
+    "MsgMaintDone": "Tâche de maintenance terminée.",
+    "MsgOfflineBundleDone": "Téléchargement hors ligne terminé : {0} réussi(s), {1} échoué(s).",
+    "MsgPowerPlanApplied": "Mode d'alimentation Windows actif mis à jour.",
+    "MsgServicesRestored": "Instantané des services Windows restauré.",
+    "MsgSnapshotRestored": "Instantané registre restauré : {0} restauré(s), {1} échoué(s).",
+    "PowerPlanUltimate": "Performances optimales",
+    "PresetGamingBadge": "JEU",
+    "PresetGamingDesc": "Tout Standard plus Steam, Epic, GOG, Heroic, Discord, OBS, MSI Afterburner, HWiNFO, GPU-Z et réglages faible latence.",
+    "PresetGamingTitle": "Gaming",
+    "PresetMinimalBadge": "VIE PRIVÉE",
+    "PresetMinimalDesc": "Essentiels confidentialité (LibreWolf, KeePassXC, 7-Zip, Everything) et suppression complète Télémétrie, IA, Pubs et Copilot.",
+    "PresetMinimalTitle": "Minimal Confidentialité",
+    "ReportLineSnapshot": "Instantané préalable : {0}",
+    "ReviewRestorePointSkippedNote": "Point de restauration ignoré (VSS indisponible ou limite active)",
+    "ScopeDefault": "Portée : Défaut",
+    "ScopeMachine": "Portée : Machine",
+    "ScopeUser": "Portée : Utilisateur",
+    "SvcDesc_DiagTrack": "Collecte et envoie les données de diagnostic et de télémétrie Windows.",
+    "SvcDesc_Fax": "Permet d'envoyer et de recevoir des télécopies.",
+    "SvcDesc_MapsBroker": "Gère le téléchargement en arrière-plan des cartes hors ligne.",
+    "SvcDesc_RemoteRegistry": "Autorise les utilisateurs distants à modifier le registre.",
+    "SvcDesc_RetailDemo": "Contrôle le mode démonstration magasin de Windows.",
+    "SvcDesc_SysMain": "Améliore les performances en préchargeant les applications fréquentes.",
+    "SvcDesc_WSearch": "Fournit l'indexation et la recherche rapide de fichiers.",
+    "SvcDesc_WerSvc": "Permet le signalement des erreurs lors des plantages.",
+    "SvcDesc_XblAuthManager": "Fournit l'authentification pour Xbox Live.",
+    "SvcDesc_XblGameSave": "Synchronise les sauvegardes Xbox Live.",
+    "SvcDesc_XboxNetApiSvc": "Prend en charge les fonctions réseau Xbox Live.",
+    "SvcDesc_dmwappushservice": "Achemine les messages push de télémétrie WAP.",
+    "SvcModeAuto": "Automatique",
+    "SvcModeDisabled": "Désactivé",
+    "SvcModeManual": "Manuel",
+    "SvcStateRunning": "En cours",
+    "SvcStateStopped": "Arrêté",
+    "UpPolDefault": "Défaut Windows",
+    "UpPolKeep": "Conserver l'actuel",
+    "UpPolManual": "Notifier uniquement (Manuel)",
+    "UpPolSecurity": "Sécurité uniquement (Reporter)"
   },
   "es-ES": {
     "_meta": {
@@ -11200,7 +12600,75 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "Comandos de vista previa",
     "MsgDryRunDone": "Vista previa de la simulación generada (no se aplicaron cambios a Windows).",
     "ReviewDiskWarnText": "Poco espacio libre en la unidad del sistema ({0} GB libres). Las herramientas de desarrollo grandes pueden requerir más espacio en disco.",
-    "BtnHomeReloadLast": "Último perfil"
+    "BtnHomeReloadLast": "Último perfil",
+    "BtnApplyPowerPlan": "Activar",
+    "BtnAppsOffline": "Paquete sin conexión",
+    "BtnAppsPin": "Fijar / Soltar",
+    "BtnAutoUpgradeOff": "Auto-actualización: No",
+    "BtnAutoUpgradeOn": "Auto-actualización: Sí",
+    "BtnMaintHealth": "Reparar DISM + SFC",
+    "BtnMaintNetFlush": "Limpiar DNS y Winsock",
+    "BtnMaintWingetReset": "Restablecer fuentes Winget",
+    "BtnRestoreEdge": "Restaurar",
+    "BtnRestoreSnapshot": "Restaurar instantánea",
+    "BtnServicesApplySafe": "Aplicar seguros",
+    "BtnServicesRestore": "Restaurar instantánea",
+    "BtnStep3ServicesTab": "Servicios Windows ({0})",
+    "Cat_Background": "Segundo plano",
+    "Cat_Legacy": "Heredado",
+    "Cat_Telemetry": "Telemetría",
+    "ChkPowerHibernate": "Hibernación",
+    "LblMaintTools": "Mantenimiento rápido y recuperación",
+    "LblPowerPlanTitle": "Plan de energía:",
+    "LblServicesHint": "Administre servicios opcionales de Windows con instantánea.",
+    "LblUpdatePolicyTitle": "Windows Update:",
+    "MsgAppsPinned": "{0} paquete(s) fijado(s) contra actualizaciones automáticas.",
+    "MsgAppsUnpinned": "{0} paquete(s) liberado(s).",
+    "MsgAutoUpgradeDisabled": "Tarea semanal de actualización automática desactivada.",
+    "MsgAutoUpgradeEnabled": "Tarea semanal de actualización automática activada.",
+    "MsgConfirmRestoreEdge": "¿Quitar bloqueos de Edge y reinstalar Microsoft Edge con Winget?",
+    "MsgConfirmRestoreSnapshot": "¿Restaurar el registro a la instantánea previa a WinForge?",
+    "MsgConfirmServicesRestore": "¿Restaurar servicios modificados a su inicio original?",
+    "MsgConfirmServicesSafe": "¿Aplicar inicio recomendado a {0} servicios opcionales seguros?",
+    "MsgEdgeRestored": "Políticas de Edge borradas y navegador restaurado.",
+    "MsgMaintDone": "Tarea de mantenimiento completada.",
+    "MsgOfflineBundleDone": "Descarga sin conexión lista: {0} ok, {1} fallidos.",
+    "MsgPowerPlanApplied": "Plan de energía activo actualizado.",
+    "MsgServicesRestored": "Instantánea de servicios restaurada.",
+    "MsgSnapshotRestored": "Instantánea de registro restaurada: {0} ok, {1} fallidos.",
+    "PowerPlanUltimate": "Máximo rendimiento",
+    "PresetGamingBadge": "JUEGOS",
+    "PresetGamingDesc": "Todo Standard más Steam, Epic, GOG, Heroic, Discord, OBS, MSI Afterburner, HWiNFO, GPU-Z y ajustes de baja latencia.",
+    "PresetGamingTitle": "Gaming",
+    "PresetMinimalBadge": "PRIVACIDAD",
+    "PresetMinimalDesc": "Esenciales de privacidad (LibreWolf, KeePassXC, 7-Zip, Everything) con limpieza completa de Telemetría, IA, Anuncios y Copilot.",
+    "PresetMinimalTitle": "Mínimo Privacidad",
+    "ReportLineSnapshot": "Instantánea previa: {0}",
+    "ReviewRestorePointSkippedNote": "Punto de restauración omitido (VSS no disponible o límite activo)",
+    "ScopeDefault": "Ámbito: Predeterminado",
+    "ScopeMachine": "Ámbito: Sistema",
+    "ScopeUser": "Ámbito: Usuario",
+    "SvcDesc_DiagTrack": "Recopila y envía datos de diagnóstico y telemetría de Windows.",
+    "SvcDesc_Fax": "Permite enviar y recibir faxes.",
+    "SvcDesc_MapsBroker": "Coordina descargas en segundo plano de mapas sin conexión.",
+    "SvcDesc_RemoteRegistry": "Permite modificar el registro de forma remota.",
+    "SvcDesc_RetailDemo": "Controla el modo de demostración comercial.",
+    "SvcDesc_SysMain": "Precarga aplicaciones frecuentes para mejorar el rendimiento.",
+    "SvcDesc_WSearch": "Proporciona indexación y búsqueda rápida de archivos.",
+    "SvcDesc_WerSvc": "Informa errores cuando los programas dejan de funcionar.",
+    "SvcDesc_XblAuthManager": "Proporciona autenticación para Xbox Live.",
+    "SvcDesc_XblGameSave": "Sincroniza partidas guardadas de Xbox Live.",
+    "SvcDesc_XboxNetApiSvc": "Admite funciones de red de Xbox Live.",
+    "SvcDesc_dmwappushservice": "Enruta mensajes push de telemetría WAP.",
+    "SvcModeAuto": "Automático",
+    "SvcModeDisabled": "Deshabilitado",
+    "SvcModeManual": "Manual",
+    "SvcStateRunning": "En ejecución",
+    "SvcStateStopped": "Detenido",
+    "UpPolDefault": "Predeterminado Windows",
+    "UpPolKeep": "Mantener actual",
+    "UpPolManual": "Solo notificar (Manual)",
+    "UpPolSecurity": "Solo seguridad (Aplazar)"
   },
   "pt-BR": {
     "_meta": {
@@ -11461,7 +12929,75 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "Comandos de visualização",
     "MsgDryRunDone": "Visualização da simulação gerada (nenhuma alteração aplicada ao Windows).",
     "ReviewDiskWarnText": "Pouco espaço livre na unidade do sistema ({0} GB livre). Grandes ferramentas de desenvolvimento podem exigir mais espaço em disco.",
-    "BtnHomeReloadLast": "Último perfil"
+    "BtnHomeReloadLast": "Último perfil",
+    "BtnApplyPowerPlan": "Ativar",
+    "BtnAppsOffline": "Pacote offline",
+    "BtnAppsPin": "Fixar / Desafixar",
+    "BtnAutoUpgradeOff": "Auto-Atualização: Off",
+    "BtnAutoUpgradeOn": "Auto-Atualização: On",
+    "BtnMaintHealth": "Reparo DISM + SFC",
+    "BtnMaintNetFlush": "Limpar DNS e Winsock",
+    "BtnMaintWingetReset": "Redefinir fontes Winget",
+    "BtnRestoreEdge": "Restaurar",
+    "BtnRestoreSnapshot": "Restaurar snapshot",
+    "BtnServicesApplySafe": "Aplicar seguros",
+    "BtnServicesRestore": "Restaurar snapshot",
+    "BtnStep3ServicesTab": "Serviços Windows ({0})",
+    "Cat_Background": "Segundo plano",
+    "Cat_Legacy": "Legado",
+    "Cat_Telemetry": "Telemetria",
+    "ChkPowerHibernate": "Hibernação",
+    "LblMaintTools": "Manutenção rápida e recuperação",
+    "LblPowerPlanTitle": "Plano de energia:",
+    "LblServicesHint": "Gerencie serviços opcionais do Windows com backup instantâneo.",
+    "LblUpdatePolicyTitle": "Windows Update:",
+    "MsgAppsPinned": "{0} pacote(s) fixado(s) contra atualizações automáticas.",
+    "MsgAppsUnpinned": "{0} pacote(s) desafixado(s).",
+    "MsgAutoUpgradeDisabled": "Tarefa semanal de atualização automática desativada.",
+    "MsgAutoUpgradeEnabled": "Tarefa semanal de atualização automática ativada.",
+    "MsgConfirmRestoreEdge": "Remover políticas de bloqueio do Edge e reinstalar via Winget?",
+    "MsgConfirmRestoreSnapshot": "Restaurar o registro para o snapshot anterior ao WinForge?",
+    "MsgConfirmServicesRestore": "Restaurar os serviços modificados para o modo original?",
+    "MsgConfirmServicesSafe": "Aplicar modo recomendado a {0} serviços opcionais seguros?",
+    "MsgEdgeRestored": "Políticas do Edge removidas e navegador restaurado.",
+    "MsgMaintDone": "Tarefa de manutenção concluída.",
+    "MsgOfflineBundleDone": "Download offline concluído: {0} baixado(s), {1} falha(s).",
+    "MsgPowerPlanApplied": "Plano de energia ativo atualizado.",
+    "MsgServicesRestored": "Snapshot dos serviços restaurado.",
+    "MsgSnapshotRestored": "Snapshot do registro restaurado: {0} ok, {1} falha(s).",
+    "PowerPlanUltimate": "Desempenho Máximo",
+    "PresetGamingBadge": "JOGOS",
+    "PresetGamingDesc": "Tudo do Padrão mais Steam, Epic, GOG, Heroic, Discord, OBS, MSI Afterburner, HWiNFO, GPU-Z e ajustes de baixa latência.",
+    "PresetGamingTitle": "Gaming",
+    "PresetMinimalBadge": "PRIVACIDADE",
+    "PresetMinimalDesc": "Essenciais de privacidade (LibreWolf, KeePassXC, 7-Zip, Everything) com remoção completa de Telemetria, IA, Anúncios e Copilot.",
+    "PresetMinimalTitle": "Minimal Privacidade",
+    "ReportLineSnapshot": "Snapshot prévio: {0}",
+    "ReviewRestorePointSkippedNote": "Ponto de restauração ignorado (VSS indisponível ou limite ativo)",
+    "ScopeDefault": "Escopo: Padrão",
+    "ScopeMachine": "Escopo: Máquina",
+    "ScopeUser": "Escopo: Usuário",
+    "SvcDesc_DiagTrack": "Coleta e envia dados de diagnóstico e telemetria do Windows.",
+    "SvcDesc_Fax": "Permite enviar e receber faxes.",
+    "SvcDesc_MapsBroker": "Coordena downloads de mapas offline em segundo plano.",
+    "SvcDesc_RemoteRegistry": "Permite que usuários remotos modifiquem o registro.",
+    "SvcDesc_RetailDemo": "Controla o modo de demonstração em loja do Windows.",
+    "SvcDesc_SysMain": "Pré-carrega apps frequentes para melhorar o desempenho.",
+    "SvcDesc_WSearch": "Fornece indexação e pesquisa rápida de arquivos.",
+    "SvcDesc_WerSvc": "Permite envio de relatórios de erro quando programas travam.",
+    "SvcDesc_XblAuthManager": "Fornece autenticação para o Xbox Live.",
+    "SvcDesc_XblGameSave": "Sincroniza jogos salvos do Xbox Live.",
+    "SvcDesc_XboxNetApiSvc": "Dá suporte a recursos de rede do Xbox Live.",
+    "SvcDesc_dmwappushservice": "Roteia mensagens push de telemetria WAP.",
+    "SvcModeAuto": "Automático",
+    "SvcModeDisabled": "Desativado",
+    "SvcModeManual": "Manual",
+    "SvcStateRunning": "Em execução",
+    "SvcStateStopped": "Parado",
+    "UpPolDefault": "Padrão do Windows",
+    "UpPolKeep": "Manter atual",
+    "UpPolManual": "Apenas notificar (Manual)",
+    "UpPolSecurity": "Somente segurança (Adiar recursos)"
   },
   "ru-RU": {
     "_meta": {
@@ -11722,7 +13258,75 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "Команды предварительного просмотра",
     "MsgDryRunDone": "Создан предварительный просмотр моделирования (в Windows изменения не применяются).",
     "ReviewDiskWarnText": "Недостаточно свободного места на системном диске ({0} ГБ свободно). Большим инструментам разработки может потребоваться больше места на диске.",
-    "BtnHomeReloadLast": "Последний профиль"
+    "BtnHomeReloadLast": "Последний профиль",
+    "BtnApplyPowerPlan": "Применить",
+    "BtnAppsOffline": "Офлайн-пакет",
+    "BtnAppsPin": "Закрепить / Снять",
+    "BtnAutoUpgradeOff": "Автообновление: Выкл",
+    "BtnAutoUpgradeOn": "Автообновление: Вкл",
+    "BtnMaintHealth": "Ремонт DISM + SFC",
+    "BtnMaintNetFlush": "Сброс DNS и Winsock",
+    "BtnMaintWingetReset": "Сброс источников Winget",
+    "BtnRestoreEdge": "Восстановить",
+    "BtnRestoreSnapshot": "Восстановить снимок",
+    "BtnServicesApplySafe": "Безопасные по умолчанию",
+    "BtnServicesRestore": "Восстановить снимок",
+    "BtnStep3ServicesTab": "Службы Windows ({0})",
+    "Cat_Background": "Фоновые",
+    "Cat_Legacy": "Устаревшие",
+    "Cat_Telemetry": "Телеметрия",
+    "ChkPowerHibernate": "Гибернация",
+    "LblMaintTools": "Быстрое обслуживание и восстановление",
+    "LblPowerPlanTitle": "Питание:",
+    "LblServicesHint": "Безопасное управление фоновыми службами Windows со снимками.",
+    "LblUpdatePolicyTitle": "Windows Update:",
+    "MsgAppsPinned": "Закреплено пакетов: {0}.",
+    "MsgAppsUnpinned": "Откреплено пакетов: {0}.",
+    "MsgAutoUpgradeDisabled": "Еженедельное автообновление отключено.",
+    "MsgAutoUpgradeEnabled": "Еженедельное автообновление включено.",
+    "MsgConfirmRestoreEdge": "Снять блокировки Edge и переустановить Microsoft Edge через Winget?",
+    "MsgConfirmRestoreSnapshot": "Восстановить реестр к снимку до WinForge?",
+    "MsgConfirmServicesRestore": "Восстановить исходный тип запуска изменённых служб?",
+    "MsgConfirmServicesSafe": "Применить рекомендуемый запуск к {0} безопасным службам?",
+    "MsgEdgeRestored": "Политики Edge очищены, браузер восстановлен.",
+    "MsgMaintDone": "Задача обслуживания выполнена.",
+    "MsgOfflineBundleDone": "Офлайн-загрузка: {0} готово, {1} ошибок.",
+    "MsgPowerPlanApplied": "Схема электропитания обновлена.",
+    "MsgServicesRestored": "Снимок служб восстановлен.",
+    "MsgSnapshotRestored": "Снимок реестра восстановлен: {0} успешно, {1} ошибок.",
+    "PowerPlanUltimate": "Максимальная производительность",
+    "PresetGamingBadge": "ИГРЫ",
+    "PresetGamingDesc": "База Стандарт + Steam, Epic, GOG, Heroic, Discord, OBS, MSI Afterburner, HWiNFO, GPU-Z и низкая задержка.",
+    "PresetGamingTitle": "Игровой",
+    "PresetMinimalBadge": "ПРИВАТНОСТЬ",
+    "PresetMinimalDesc": "Минимум для приватности (LibreWolf, KeePassXC, 7-Zip, Everything) и полная очистка телеметрии, ИИ и рекламы.",
+    "PresetMinimalTitle": "Минимум Приватность",
+    "ReportLineSnapshot": "Снимок до изменений: {0}",
+    "ReviewRestorePointSkippedNote": "Точка восстановления пропущена (VSS отключена или активен лимит)",
+    "ScopeDefault": "Область: По умолч.",
+    "ScopeMachine": "Область: Система",
+    "ScopeUser": "Область: Пользователь",
+    "SvcDesc_DiagTrack": "Сбор и отправка данных диагностики и телеметрии Windows.",
+    "SvcDesc_Fax": "Отправка и приём факсов через модем.",
+    "SvcDesc_MapsBroker": "Фоновая загрузка офлайн-карт Windows.",
+    "SvcDesc_RemoteRegistry": "Удалённое изменение реестра.",
+    "SvcDesc_RetailDemo": "Демонстрационный режим Windows для магазинов.",
+    "SvcDesc_SysMain": "Ускорение запуска за счёт предзагрузки частых программ.",
+    "SvcDesc_WSearch": "Индексирование содержимого и быстрый поиск файлов.",
+    "SvcDesc_WerSvc": "Отправка отчётов о сбоях программ.",
+    "SvcDesc_XblAuthManager": "Аутентификация в Xbox Live.",
+    "SvcDesc_XblGameSave": "Синхронизация сохранений Xbox Live.",
+    "SvcDesc_XboxNetApiSvc": "Сетевые функции Xbox Live для приложений.",
+    "SvcDesc_dmwappushservice": "Маршрутизация push-сообщений телеметрии WAP.",
+    "SvcModeAuto": "Автоматически",
+    "SvcModeDisabled": "Отключена",
+    "SvcModeManual": "Вручную",
+    "SvcStateRunning": "Выполняется",
+    "SvcStateStopped": "Остановлена",
+    "UpPolDefault": "По умолчанию Windows",
+    "UpPolKeep": "Оставить текущую",
+    "UpPolManual": "Только уведомлять",
+    "UpPolSecurity": "Только безопасность"
   },
   "zh-CN": {
     "_meta": {
@@ -11983,7 +13587,75 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "预览命令",
     "MsgDryRunDone": "生成模拟预览（未对 Windows 应用任何更改）。",
     "ReviewDiskWarnText": "系统驱动器上的可用空间不足（{0} GB 可用空间）。大型开发工具可能需要更多磁盘空间。",
-    "BtnHomeReloadLast": "最后的简介"
+    "BtnHomeReloadLast": "最后的简介",
+    "BtnApplyPowerPlan": "启用",
+    "BtnAppsOffline": "离线安装包",
+    "BtnAppsPin": "锁定 / 解锁",
+    "BtnAutoUpgradeOff": "自动更新：关",
+    "BtnAutoUpgradeOn": "自动更新：开",
+    "BtnMaintHealth": "DISM + SFC 修复",
+    "BtnMaintNetFlush": "刷新 DNS 与 Winsock",
+    "BtnMaintWingetReset": "重置 Winget 源",
+    "BtnRestoreEdge": "恢复",
+    "BtnRestoreSnapshot": "还原快照",
+    "BtnServicesApplySafe": "应用安全默认",
+    "BtnServicesRestore": "还原快照",
+    "BtnStep3ServicesTab": "Windows 服务 ({0})",
+    "Cat_Background": "后台",
+    "Cat_Legacy": "传统组件",
+    "Cat_Telemetry": "遥测",
+    "ChkPowerHibernate": "休眠",
+    "LblMaintTools": "快速系统维护与恢复",
+    "LblPowerPlanTitle": "电源计划：",
+    "LblServicesHint": "通过快照安全管理可选 Windows 后台服务。",
+    "LblUpdatePolicyTitle": "Windows 更新：",
+    "MsgAppsPinned": "已锁定 {0} 个软件包以免自动升级。",
+    "MsgAppsUnpinned": "已解锁 {0} 个软件包。",
+    "MsgAutoUpgradeDisabled": "已关闭每周 WinForge 自动更新任务。",
+    "MsgAutoUpgradeEnabled": "已开启每周 WinForge 自动更新任务。",
+    "MsgConfirmRestoreEdge": "清除 Edge 拦截策略并通过 Winget 重新安装 Microsoft Edge？",
+    "MsgConfirmRestoreSnapshot": "将注册表设置还原到 WinForge 运行前快照？",
+    "MsgConfirmServicesRestore": "将修改过的 Windows 服务还原到原始启动模式？",
+    "MsgConfirmServicesSafe": "对 {0} 个安全可选服务应用推荐启动模式？",
+    "MsgEdgeRestored": "已清除 Edge 策略并恢复浏览器。",
+    "MsgMaintDone": "维护任务已完成。",
+    "MsgOfflineBundleDone": "离线下载完成：{0} 成功，{1} 失败。",
+    "MsgPowerPlanApplied": "已切换当前 Windows 电源计划。",
+    "MsgServicesRestored": "已还原 Windows 服务快照。",
+    "MsgSnapshotRestored": "注册表快照已还原：{0} 项成功，{1} 项失败。",
+    "PowerPlanUltimate": "卓越性能",
+    "PresetGamingBadge": "游戏",
+    "PresetGamingDesc": "包含标准版全部内容，并新增 Steam、Epic、GOG、Heroic、Discord、OBS、MSI Afterburner、HWiNFO、GPU-Z 及低延迟优化。",
+    "PresetGamingTitle": "游戏优化",
+    "PresetMinimalBadge": "隐私",
+    "PresetMinimalDesc": "隐私核心工具（LibreWolf、KeePassXC、7-Zip、Everything），全面清理遥测、AI、广告与 Copilot。",
+    "PresetMinimalTitle": "极简隐私",
+    "ReportLineSnapshot": "变更前快照：{0}",
+    "ReviewRestorePointSkippedNote": "已跳过还原点（VSS 不可用或受冷却限制）",
+    "ScopeDefault": "范围：默认",
+    "ScopeMachine": "范围：系统",
+    "ScopeUser": "范围：用户",
+    "SvcDesc_DiagTrack": "收集并发送 Windows 诊断与遥测使用数据。",
+    "SvcDesc_Fax": "通过传真调制解调器收发传真。",
+    "SvcDesc_MapsBroker": "在后台下载离线 Windows 地图。",
+    "SvcDesc_RemoteRegistry": "允许远程用户修改本机注册表。",
+    "SvcDesc_RetailDemo": "控制 Windows 零售店演示模式。",
+    "SvcDesc_SysMain": "预加载常用应用以提升系统响应速度。",
+    "SvcDesc_WSearch": "为文件和库提供内容索引与快速搜索。",
+    "SvcDesc_WerSvc": "程序停止响应时发送错误报告。",
+    "SvcDesc_XblAuthManager": "为 Xbox Live 提供身份验证服务。",
+    "SvcDesc_XblGameSave": "跨设备同步 Xbox Live 游戏存档。",
+    "SvcDesc_XboxNetApiSvc": "支持应用的 Xbox Live 网络功能。",
+    "SvcDesc_dmwappushservice": "路由 WAP 遥测推送消息。",
+    "SvcModeAuto": "自动",
+    "SvcModeDisabled": "已禁用",
+    "SvcModeManual": "手动",
+    "SvcStateRunning": "正在运行",
+    "SvcStateStopped": "已停止",
+    "UpPolDefault": "Windows 默认",
+    "UpPolKeep": "保持当前",
+    "UpPolManual": "仅通知（手动）",
+    "UpPolSecurity": "仅安全更新（推迟功能）"
   },
   "zh-TW": {
     "_meta": {
@@ -12244,7 +13916,75 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "預覽命令",
     "MsgDryRunDone": "產生模擬預覽（未對 Windows 套用任何變更）。",
     "ReviewDiskWarnText": "系統磁碟機上的可用空間不足（{0} GB 可用空間）。大型開發工具可能需要更多磁碟空間。",
-    "BtnHomeReloadLast": "最後的簡介"
+    "BtnHomeReloadLast": "最後的簡介",
+    "BtnApplyPowerPlan": "套用",
+    "BtnAppsOffline": "離線封裝",
+    "BtnAppsPin": "鎖定 / 解鎖",
+    "BtnAutoUpgradeOff": "自動更新：關",
+    "BtnAutoUpgradeOn": "自動更新：開",
+    "BtnMaintHealth": "DISM + SFC 修復",
+    "BtnMaintNetFlush": "重設 DNS 與 Winsock",
+    "BtnMaintWingetReset": "重設 Winget 來源",
+    "BtnRestoreEdge": "還原",
+    "BtnRestoreSnapshot": "還原快照",
+    "BtnServicesApplySafe": "套用安全預設",
+    "BtnServicesRestore": "還原快照",
+    "BtnStep3ServicesTab": "Windows 服務 ({0})",
+    "Cat_Background": "背景",
+    "Cat_Legacy": "傳統元件",
+    "Cat_Telemetry": "遙測",
+    "ChkPowerHibernate": "休眠",
+    "LblMaintTools": "快速系統維護與復原",
+    "LblPowerPlanTitle": "電源計畫：",
+    "LblServicesHint": "透過快照安全管理可選 Windows 背景服務。",
+    "LblUpdatePolicyTitle": "Windows 更新：",
+    "MsgAppsPinned": "已鎖定 {0} 個套件避免自動升級。",
+    "MsgAppsUnpinned": "已解除鎖定 {0} 個套件。",
+    "MsgAutoUpgradeDisabled": "已停用每週 WinForge 自動更新工作。",
+    "MsgAutoUpgradeEnabled": "已啟用每週 WinForge 自動更新工作。",
+    "MsgConfirmRestoreEdge": "清除 Edge 封鎖原則並透過 Winget 重新安裝 Microsoft Edge？",
+    "MsgConfirmRestoreSnapshot": "將登錄設定還原至 WinForge 執行前快照？",
+    "MsgConfirmServicesRestore": "將修改過的 Windows 服務還原至原始啟動模式？",
+    "MsgConfirmServicesSafe": "套用建議啟動模式至 {0} 個安全可選服務？",
+    "MsgEdgeRestored": "已清除 Edge 原則並還原瀏覽器。",
+    "MsgMaintDone": "維護工作已完成。",
+    "MsgOfflineBundleDone": "離線下載完成：{0} 成功，{1} 失敗。",
+    "MsgPowerPlanApplied": "已更新作用中的 Windows 電源計畫。",
+    "MsgServicesRestored": "已還原 Windows 服務快照。",
+    "MsgSnapshotRestored": "登錄快照已還原：{0} 成功，{1} 失敗。",
+    "PowerPlanUltimate": "終極效能",
+    "PresetGamingBadge": "遊戲",
+    "PresetGamingDesc": "包含標準版全部內容，並加入 Steam、Epic、GOG、Heroic、Discord、OBS、MSI Afterburner、HWiNFO、GPU-Z 與低延遲最佳化。",
+    "PresetGamingTitle": "遊戲效能",
+    "PresetMinimalBadge": "隱私",
+    "PresetMinimalDesc": "隱私優先必備（LibreWolf、KeePassXC、7-Zip、Everything）與全面清理遙測、AI、廣告與 Copilot。",
+    "PresetMinimalTitle": "極簡隱私",
+    "ReportLineSnapshot": "變更前快照：{0}",
+    "ReviewRestorePointSkippedNote": "已略過還原點（VSS 無法使用或冷卻限制中）",
+    "ScopeDefault": "範圍：預設",
+    "ScopeMachine": "範圍：系統",
+    "ScopeUser": "範圍：使用者",
+    "SvcDesc_DiagTrack": "收集並傳送 Windows 診斷與遙測資料。",
+    "SvcDesc_Fax": "透過傳真數據機收發傳真。",
+    "SvcDesc_MapsBroker": "在背景協調下載離線 Windows 地圖。",
+    "SvcDesc_RemoteRegistry": "允許遠端使用者修改本機登錄。",
+    "SvcDesc_RetailDemo": "控制 Windows 零售示範模式。",
+    "SvcDesc_SysMain": "預先載入常用應用程式以提升效能。",
+    "SvcDesc_WSearch": "提供檔案內容索引與快速搜尋。",
+    "SvcDesc_WerSvc": "程式停止運作時回報錯誤。",
+    "SvcDesc_XblAuthManager": "提供 Xbox Live 驗證服務。",
+    "SvcDesc_XblGameSave": "跨裝置同步 Xbox Live 遊戲存檔。",
+    "SvcDesc_XboxNetApiSvc": "支援應用程式的 Xbox Live 網路功能。",
+    "SvcDesc_dmwappushservice": "路由 WAP 遙測推送訊息。",
+    "SvcModeAuto": "自動",
+    "SvcModeDisabled": "已停用",
+    "SvcModeManual": "手動",
+    "SvcStateRunning": "執行中",
+    "SvcStateStopped": "已停止",
+    "UpPolDefault": "Windows 預設",
+    "UpPolKeep": "保留目前設定",
+    "UpPolManual": "僅通知（手動）",
+    "UpPolSecurity": "僅安全性更新（延後功能）"
   },
   "ja-JP": {
     "_meta": {
@@ -12505,7 +14245,75 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "プレビューコマンド",
     "MsgDryRunDone": "シミュレーション プレビューが生成されました (Windows には変更は適用されません)。",
     "ReviewDiskWarnText": "システム ドライブの空き容量が少なくなっています ({0} GB の空き容量)。大規模な開発ツールでは、より多くのディスク容量が必要になる場合があります。",
-    "BtnHomeReloadLast": "最後のプロフィール"
+    "BtnHomeReloadLast": "最後のプロフィール",
+    "BtnApplyPowerPlan": "有効化",
+    "BtnAppsOffline": "オフライン取得",
+    "BtnAppsPin": "固定 / 解除",
+    "BtnAutoUpgradeOff": "自動更新: オフ",
+    "BtnAutoUpgradeOn": "自動更新: オン",
+    "BtnMaintHealth": "DISM + SFC 修復",
+    "BtnMaintNetFlush": "DNS・Winsock 初期化",
+    "BtnMaintWingetReset": "Winget ソース初期化",
+    "BtnRestoreEdge": "復元",
+    "BtnRestoreSnapshot": "スナップショット復元",
+    "BtnServicesApplySafe": "安全な既定値を適用",
+    "BtnServicesRestore": "スナップショット復元",
+    "BtnStep3ServicesTab": "Windows サービス ({0})",
+    "Cat_Background": "バックグラウンド",
+    "Cat_Legacy": "レガシ",
+    "Cat_Telemetry": "テレメトリ",
+    "ChkPowerHibernate": "休止状態",
+    "LblMaintTools": "クイックシステム保守・修復",
+    "LblPowerPlanTitle": "電源プラン:",
+    "LblServicesHint": "スナップショット付きでオプションのバックグラウンドサービスを管理します。",
+    "LblUpdatePolicyTitle": "Windows Update:",
+    "MsgAppsPinned": "{0} 個のパッケージを自動更新から固定しました。",
+    "MsgAppsUnpinned": "{0} 個の固定を解除しました。",
+    "MsgAutoUpgradeDisabled": "週次 WinForge 自動更新タスクを無効にしました。",
+    "MsgAutoUpgradeEnabled": "週次 WinForge 自動更新タスクを有効にしました。",
+    "MsgConfirmRestoreEdge": "Edge ブロックポリシーを解除して Microsoft Edge を再インストールしますか？",
+    "MsgConfirmRestoreSnapshot": "レジストリを WinForge 実行前のスナップショットに戻しますか？",
+    "MsgConfirmServicesRestore": "変更した Windows サービスを元のスタートアップ種類に戻しますか？",
+    "MsgConfirmServicesSafe": "{0} 個の安全なサービスに推奨スタートアップ設定を適用しますか？",
+    "MsgEdgeRestored": "Edge ポリシーを解除しブラウザーを復元しました。",
+    "MsgMaintDone": "メンテナンス作業が完了しました。",
+    "MsgOfflineBundleDone": "オフライン取得完了: {0} 成功、{1} 失敗。",
+    "MsgPowerPlanApplied": "アクティブな電源プランを更新しました。",
+    "MsgServicesRestored": "サービスのスナップショットを復元しました。",
+    "MsgSnapshotRestored": "レジストリスナップショットを復元: {0} 件成功、{1} 件失敗。",
+    "PowerPlanUltimate": "究極のパフォーマンス",
+    "PresetGamingBadge": "ゲーム",
+    "PresetGamingDesc": "標準構成に加えて Steam、Epic、GOG、Heroic、Discord、OBS、MSI Afterburner、HWiNFO、GPU-Z と低遅延最適化を適用。",
+    "PresetGamingTitle": "ゲーミング",
+    "PresetMinimalBadge": "プライバシー",
+    "PresetMinimalDesc": "プライバシー重視の基本アプリ（LibreWolf、KeePassXC、7-Zip、Everything）とテレメトリ・AI・広告の徹底削減。",
+    "PresetMinimalTitle": "ミニマル プライバシー",
+    "ReportLineSnapshot": "変更前スナップショット: {0}",
+    "ReviewRestorePointSkippedNote": "復元ポイントをスキップ（VSS無効または制限中）",
+    "ScopeDefault": "範囲: 既定",
+    "ScopeMachine": "範囲: システム",
+    "ScopeUser": "範囲: ユーザー",
+    "SvcDesc_DiagTrack": "Windows の診断および利用状況テレメトリを収集・送信します。",
+    "SvcDesc_Fax": "FAX モデムでの送受信を可能にします。",
+    "SvcDesc_MapsBroker": "オフラインマップのバックグラウンド取得を管理します。",
+    "SvcDesc_RemoteRegistry": "リモートユーザーによるレジストリ変更を許可します。",
+    "SvcDesc_RetailDemo": "Windows の店頭デモモードを制御します。",
+    "SvcDesc_SysMain": "頻繁に使うアプリを事前読み込みして応答性を向上させます。",
+    "SvcDesc_WSearch": "ファイル内容のインデックス作成と高速検索を提供します。",
+    "SvcDesc_WerSvc": "アプリ停止時のエラー報告を送信します。",
+    "SvcDesc_XblAuthManager": "Xbox Live の認証サービスを提供します。",
+    "SvcDesc_XblGameSave": "Xbox Live のセーブデータを同期します。",
+    "SvcDesc_XboxNetApiSvc": "Xbox Live ネットワーク機能をサポートします。",
+    "SvcDesc_dmwappushservice": "WAP テレメトリプッシュメッセージを転送します。",
+    "SvcModeAuto": "自動",
+    "SvcModeDisabled": "無効",
+    "SvcModeManual": "手動",
+    "SvcStateRunning": "実行中",
+    "SvcStateStopped": "停止",
+    "UpPolDefault": "Windows 既定",
+    "UpPolKeep": "現在のまま",
+    "UpPolManual": "通知のみ（手動）",
+    "UpPolSecurity": "セキュリティ更新のみ"
   },
   "ko-KR": {
     "_meta": {
@@ -12766,7 +14574,75 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "미리보기 명령",
     "MsgDryRunDone": "시뮬레이션 미리보기가 생성되었습니다(Windows에는 변경 사항이 적용되지 않음).",
     "ReviewDiskWarnText": "시스템 드라이브의 여유 공간이 부족합니다({0} GB 여유 공간). 대규모 개발 도구에는 더 많은 디스크 공간이 필요할 수 있습니다.",
-    "BtnHomeReloadLast": "마지막 프로필"
+    "BtnHomeReloadLast": "마지막 프로필",
+    "BtnApplyPowerPlan": "적용",
+    "BtnAppsOffline": "오프라인 번들",
+    "BtnAppsPin": "고정 / 해제",
+    "BtnAutoUpgradeOff": "자동 업그레이드: 끔",
+    "BtnAutoUpgradeOn": "자동 업그레이드: 켬",
+    "BtnMaintHealth": "DISM + SFC 복구",
+    "BtnMaintNetFlush": "DNS 및 Winsock 초기화",
+    "BtnMaintWingetReset": "Winget 원본 초기화",
+    "BtnRestoreEdge": "복원",
+    "BtnRestoreSnapshot": "스냅샷 복원",
+    "BtnServicesApplySafe": "안전 기본값 적용",
+    "BtnServicesRestore": "스냅샷 복원",
+    "BtnStep3ServicesTab": "Windows 서비스 ({0})",
+    "Cat_Background": "백그라운드",
+    "Cat_Legacy": "레거시",
+    "Cat_Telemetry": "원격 분석",
+    "ChkPowerHibernate": "최대 절전 모드",
+    "LblMaintTools": "빠른 시스템 유지 관리 및 복구",
+    "LblPowerPlanTitle": "전원 관리 옵션:",
+    "LblServicesHint": "스냅샷 백업으로 선택적 Windows 백그라운드 서비스를 관리합니다.",
+    "LblUpdatePolicyTitle": "Windows 업데이트:",
+    "MsgAppsPinned": "{0}개 패키지를 자동 업그레이드에서 고정했습니다.",
+    "MsgAppsUnpinned": "{0}개 패키지 고정을 해제했습니다.",
+    "MsgAutoUpgradeDisabled": "주간 WinForge 자동 업그레이드 작업을 비활성화했습니다.",
+    "MsgAutoUpgradeEnabled": "주간 WinForge 자동 업그레이드 작업을 활성화했습니다.",
+    "MsgConfirmRestoreEdge": "Edge 차단 정책을 지우고 Winget으로 Microsoft Edge를 다시 설치할까요?",
+    "MsgConfirmRestoreSnapshot": "WinForge 이전 레지스트리 스냅샷으로 복원할까요?",
+    "MsgConfirmServicesRestore": "변경된 Windows 서비스를 원래 시작 유형으로 복원할까요?",
+    "MsgConfirmServicesSafe": "{0}개의 안전한 서비스에 권장 시작 모드를 적용할까요?",
+    "MsgEdgeRestored": "Microsoft Edge 정책을 지우고 브라우저를 복원했습니다.",
+    "MsgMaintDone": "유지 관리 작업이 완료되었습니다.",
+    "MsgOfflineBundleDone": "오프라인 다운로드 완료: {0}개 성공, {1}개 실패.",
+    "MsgPowerPlanApplied": "활성 전원 관리 옵션이 업데이트되었습니다.",
+    "MsgServicesRestored": "서비스 스냅샷이 복원되었습니다.",
+    "MsgSnapshotRestored": "레지스트리 스냅샷 복원 완료: {0}개 복원, {1}개 실패.",
+    "PowerPlanUltimate": "최고의 성능",
+    "PresetGamingBadge": "게이밍",
+    "PresetGamingDesc": "표준 구성에 Steam, Epic, GOG, Heroic, Discord, OBS, MSI Afterburner, HWiNFO, GPU-Z 및 저지연 최적화를 추가합니다.",
+    "PresetGamingTitle": "게이밍",
+    "PresetMinimalBadge": "개인정보",
+    "PresetMinimalDesc": "개인정보 중심 필수 앱(LibreWolf, KeePassXC, 7-Zip, Everything)과 원격 분석·AI·광고·Copilot 정리.",
+    "PresetMinimalTitle": "미니멀 프라이버시",
+    "ReportLineSnapshot": "변경 전 스냅샷: {0}",
+    "ReviewRestorePointSkippedNote": "복원 지점 건너뜀(VSS 비활성 또는 제한 중)",
+    "ScopeDefault": "범위: 기본",
+    "ScopeMachine": "범위: 시스템",
+    "ScopeUser": "범위: 사용자",
+    "SvcDesc_DiagTrack": "Windows 진단 및 원격 분석 사용 데이터를 수집해 전송합니다.",
+    "SvcDesc_Fax": "팩스 모뎀으로 팩스 송수신을 지원합니다.",
+    "SvcDesc_MapsBroker": "오프라인 Windows 지도의 백그라운드 다운로드를 조정합니다.",
+    "SvcDesc_RemoteRegistry": "원격 사용자가 레지스트리를 수정할 수 있도록 합니다.",
+    "SvcDesc_RetailDemo": "Windows 매장 데모 모드를 제어합니다.",
+    "SvcDesc_SysMain": "자주 쓰는 앱을 미리 로드해 성능을 개선합니다.",
+    "SvcDesc_WSearch": "파일 콘텐츠 색인 및 빠른 검색을 제공합니다.",
+    "SvcDesc_WerSvc": "프로그램 중지 시 오류 보고를 허용합니다.",
+    "SvcDesc_XblAuthManager": "Xbox Live 인증 서비스를 제공합니다.",
+    "SvcDesc_XblGameSave": "Xbox Live 게임 저장 데이터를 동기화합니다.",
+    "SvcDesc_XboxNetApiSvc": "Xbox Live 네트워크 기능을 지원합니다.",
+    "SvcDesc_dmwappushservice": "WAP 원격 분석 푸시 메시지를 라우팅합니다.",
+    "SvcModeAuto": "자동",
+    "SvcModeDisabled": "사용 안 함",
+    "SvcModeManual": "수동",
+    "SvcStateRunning": "실행 중",
+    "SvcStateStopped": "중지됨",
+    "UpPolDefault": "Windows 기본값",
+    "UpPolKeep": "현재 유지",
+    "UpPolManual": "알림만 받기(수동)",
+    "UpPolSecurity": "보안 업데이트만(기능 연기)"
   },
   "it-IT": {
     "_meta": {
@@ -13027,7 +14903,75 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "Comandi di anteprima",
     "MsgDryRunDone": "Anteprima della simulazione generata (nessuna modifica applicata a Windows).",
     "ReviewDiskWarnText": "Spazio libero insufficiente sull'unità di sistema ({0} GB liberi). Strumenti di sviluppo di grandi dimensioni potrebbero richiedere più spazio su disco.",
-    "BtnHomeReloadLast": "Ultimo profilo"
+    "BtnHomeReloadLast": "Ultimo profilo",
+    "BtnApplyPowerPlan": "Attiva",
+    "BtnAppsOffline": "Pacchetto offline",
+    "BtnAppsPin": "Blocca / Sblocca",
+    "BtnAutoUpgradeOff": "Agg. auto: No",
+    "BtnAutoUpgradeOn": "Agg. auto: Sì",
+    "BtnMaintHealth": "Ripara DISM + SFC",
+    "BtnMaintNetFlush": "Svuota DNS e Winsock",
+    "BtnMaintWingetReset": "Ripristina fonti Winget",
+    "BtnRestoreEdge": "Ripristina",
+    "BtnRestoreSnapshot": "Ripristina snapshot",
+    "BtnServicesApplySafe": "Applica sicuri",
+    "BtnServicesRestore": "Ripristina snapshot",
+    "BtnStep3ServicesTab": "Servizi Windows ({0})",
+    "Cat_Background": "Background",
+    "Cat_Legacy": "Legacy",
+    "Cat_Telemetry": "Telemetria",
+    "ChkPowerHibernate": "Ibernazione",
+    "LblMaintTools": "Manutenzione rapida e ripristino",
+    "LblPowerPlanTitle": "Risparmio energia:",
+    "LblServicesHint": "Gestisci i servizi Windows opzionali con snapshot di ripristino.",
+    "LblUpdatePolicyTitle": "Windows Update:",
+    "MsgAppsPinned": "{0} pacchetto/i bloccato/i dagli aggiornamenti automatici.",
+    "MsgAppsUnpinned": "{0} pacchetto/i sbloccato/i.",
+    "MsgAutoUpgradeDisabled": "Attività settimanale di aggiornamento WinForge disattivata.",
+    "MsgAutoUpgradeEnabled": "Attività settimanale di aggiornamento WinForge attivata.",
+    "MsgConfirmRestoreEdge": "Rimuovere i blocchi di Edge e reinstallare Microsoft Edge via Winget?",
+    "MsgConfirmRestoreSnapshot": "Ripristinare il registro allo snapshot precedente a WinForge?",
+    "MsgConfirmServicesRestore": "Ripristinare i servizi Windows modificati all'avvio originale?",
+    "MsgConfirmServicesSafe": "Applicare la modalità consigliata a {0} servizi opzionali sicuri?",
+    "MsgEdgeRestored": "Criteri Edge rimossi e browser ripristinato.",
+    "MsgMaintDone": "Manutenzione completata.",
+    "MsgOfflineBundleDone": "Download offline completato: {0} riusciti, {1} falliti.",
+    "MsgPowerPlanApplied": "Combinazione risparmio energia aggiornata.",
+    "MsgServicesRestored": "Snapshot servizi Windows ripristinato.",
+    "MsgSnapshotRestored": "Snapshot registro ripristinato: {0} OK, {1} falliti.",
+    "PowerPlanUltimate": "Prestazioni eccellenti",
+    "PresetGamingBadge": "GAMING",
+    "PresetGamingDesc": "Tutto Standard più Steam, Epic, GOG, Heroic, Discord, OBS, MSI Afterburner, HWiNFO, GPU-Z e ottimizzazioni a bassa latenza.",
+    "PresetGamingTitle": "Gaming",
+    "PresetMinimalBadge": "PRIVACY",
+    "PresetMinimalDesc": "Essenziali privacy (LibreWolf, KeePassXC, 7-Zip, Everything) con rimozione completa di Telemetria, IA, Pubblicità e Copilot.",
+    "PresetMinimalTitle": "Minimal Privacy",
+    "ReportLineSnapshot": "Snapshot iniziale: {0}",
+    "ReviewRestorePointSkippedNote": "Punto di ripristino saltato (VSS non disponibile o limite attivo)",
+    "ScopeDefault": "Ambito: Predefinito",
+    "ScopeMachine": "Ambito: Sistema",
+    "ScopeUser": "Ambito: Utente",
+    "SvcDesc_DiagTrack": "Raccoglie e invia dati diagnostici e di telemetria Windows.",
+    "SvcDesc_Fax": "Consente di inviare e ricevere fax.",
+    "SvcDesc_MapsBroker": "Coordina i download in background delle mappe offline.",
+    "SvcDesc_RemoteRegistry": "Consente agli utenti remoti di modificare il registro.",
+    "SvcDesc_RetailDemo": "Controlla la modalità demo punto vendita Windows.",
+    "SvcDesc_SysMain": "Precarica le app frequenti per migliorare le prestazioni.",
+    "SvcDesc_WSearch": "Fornisce indicizzazione e ricerca rapida dei file.",
+    "SvcDesc_WerSvc": "Consente la segnalazione degli errori dei programmi.",
+    "SvcDesc_XblAuthManager": "Fornisce autenticazione per Xbox Live.",
+    "SvcDesc_XblGameSave": "Sincronizza i salvataggi Xbox Live.",
+    "SvcDesc_XboxNetApiSvc": "Supporta le funzionalità di rete Xbox Live.",
+    "SvcDesc_dmwappushservice": "Instrada i messaggi push di telemetria WAP.",
+    "SvcModeAuto": "Automatico",
+    "SvcModeDisabled": "Disabilitato",
+    "SvcModeManual": "Manuale",
+    "SvcStateRunning": "In esecuzione",
+    "SvcStateStopped": "Arrestato",
+    "UpPolDefault": "Predefinito Windows",
+    "UpPolKeep": "Mantieni attuale",
+    "UpPolManual": "Solo notifica (Manuale)",
+    "UpPolSecurity": "Solo sicurezza (Rinvia)"
   },
   "ar-SA": {
     "_meta": {
@@ -13288,7 +15232,75 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "أوامر المعاينة",
     "MsgDryRunDone": "تم إنشاء معاينة المحاكاة (لم يتم تطبيق أي تغييرات على نظام التشغيل Windows).",
     "ReviewDiskWarnText": "مساحة حرة منخفضة على محرك أقراص النظام ({0} جيجابايت خالية). قد تتطلب أدوات التطوير الكبيرة مساحة أكبر على القرص.",
-    "BtnHomeReloadLast": "الملف الشخصي الأخير"
+    "BtnHomeReloadLast": "الملف الشخصي الأخير",
+    "BtnApplyPowerPlan": "تفعيل",
+    "BtnAppsOffline": "حزمة غير متصلة",
+    "BtnAppsPin": "تثبيت / إلغاء",
+    "BtnAutoUpgradeOff": "تحديث تلقائي: متوقف",
+    "BtnAutoUpgradeOn": "تحديث تلقائي: مفعّل",
+    "BtnMaintHealth": "إصلاح DISM + SFC",
+    "BtnMaintNetFlush": "تنظيف DNS و Winsock",
+    "BtnMaintWingetReset": "إعادة تعيين مصادر Winget",
+    "BtnRestoreEdge": "استعادة",
+    "BtnRestoreSnapshot": "استعادة اللقطة",
+    "BtnServicesApplySafe": "تطبيق الآمنة",
+    "BtnServicesRestore": "استعادة اللقطة",
+    "BtnStep3ServicesTab": "خدمات Windows ({0})",
+    "Cat_Background": "الخلفية",
+    "Cat_Legacy": "قديمة",
+    "Cat_Telemetry": "القياس",
+    "ChkPowerHibernate": "الإسبات",
+    "LblMaintTools": "صيانة سريعة واستعادة النظام",
+    "LblPowerPlanTitle": "خطة الطاقة:",
+    "LblServicesHint": "إدارة خدمات Windows الاختيارية مع لقطة استعادة.",
+    "LblUpdatePolicyTitle": "Windows Update:",
+    "MsgAppsPinned": "تم تثبيت {0} حزمة ضد التحديث التلقائي.",
+    "MsgAppsUnpinned": "تم فك تثبيت {0} حزمة.",
+    "MsgAutoUpgradeDisabled": "تم تعطيل مهمة التحديث الأسبوعية.",
+    "MsgAutoUpgradeEnabled": "تم تفعيل مهمة التحديث الأسبوعية.",
+    "MsgConfirmRestoreEdge": "مسح سياسات حظر Edge وإعادة تثبيت Microsoft Edge عبر Winget؟",
+    "MsgConfirmRestoreSnapshot": "استعادة السجل إلى اللقطة السابقة لـ WinForge؟",
+    "MsgConfirmServicesRestore": "استعادة خدمات Windows المعدلة إلى وضع البدء الأصلي؟",
+    "MsgConfirmServicesSafe": "تطبيق البدء الموصى به على {0} خدمة آمنة؟",
+    "MsgEdgeRestored": "تمت إزالة حظر Edge واستعادة المتصفح.",
+    "MsgMaintDone": "اكتملت مهمة الصيانة.",
+    "MsgOfflineBundleDone": "انتهى التنزيل غير المتصل: {0} نجح، {1} فشل.",
+    "MsgPowerPlanApplied": "تم تحديث خطة الطاقة النشطة.",
+    "MsgServicesRestored": "تمت استعادة لقطة الخدمات.",
+    "MsgSnapshotRestored": "تمت استعادة لقطة السجل: {0} نجح، {1} فشل.",
+    "PowerPlanUltimate": "الأداء الفائق",
+    "PresetGamingBadge": "ألعاب",
+    "PresetGamingDesc": "كل ميزات القياسي بالإضافة إلى Steam وEpic وGOG وHeroic وDiscord وOBS وMSI Afterburner وHWiNFO وGPU-Z وتحسينات زمن الاستجابة.",
+    "PresetGamingTitle": "الألعاب",
+    "PresetMinimalBadge": "الخصوصية",
+    "PresetMinimalDesc": "أدوات الخصوصية (LibreWolf وKeePassXC و7-Zip وEverything) مع إزالة شاملة للتتبع والذكاء الاصطناعي والإعلانات.",
+    "PresetMinimalTitle": "الحد الأدنى للخصوصية",
+    "ReportLineSnapshot": "اللقطة السابقة: {0}",
+    "ReviewRestorePointSkippedNote": "تم تخطي نقطة الاستعادة (VSS غير متاح أو مقيد)",
+    "ScopeDefault": "النطاق: افتراضي",
+    "ScopeMachine": "النطاق: الجهاز",
+    "ScopeUser": "النطاق: المستخدم",
+    "SvcDesc_DiagTrack": "يجمع بيانات تشخيص Windows واستخدامها ويرسلها.",
+    "SvcDesc_Fax": "يمكّن إرسال الفاكس واستلامه.",
+    "SvcDesc_MapsBroker": "يدير تنزيل خرائط Windows بلا اتصال في الخلفية.",
+    "SvcDesc_RemoteRegistry": "يسمح بتعديل السجل عن بُعد.",
+    "SvcDesc_RetailDemo": "يتحكم في وضع العرض التجريبي للمتاجر.",
+    "SvcDesc_SysMain": "يحسن الأداء بتحميل التطبيقات المتكررة مسبقاً.",
+    "SvcDesc_WSearch": "يوفر فهرسة المحتوى والبحث السريع في الملفات.",
+    "SvcDesc_WerSvc": "يرسل تقارير الأخطاء عند توقف البرامج.",
+    "SvcDesc_XblAuthManager": "يوفر مصادقة Xbox Live.",
+    "SvcDesc_XblGameSave": "يزامن حفظ ألعاب Xbox Live.",
+    "SvcDesc_XboxNetApiSvc": "يدعم ميزات شبكة Xbox Live.",
+    "SvcDesc_dmwappushservice": "يوجه رسائل دفع قياس WAP.",
+    "SvcModeAuto": "تلقائي",
+    "SvcModeDisabled": "معطّل",
+    "SvcModeManual": "يدوي",
+    "SvcStateRunning": "قيد التشغيل",
+    "SvcStateStopped": "متوقف",
+    "UpPolDefault": "افتراضي Windows",
+    "UpPolKeep": "إبقاء الحالي",
+    "UpPolManual": "إشعار فقط (يدوي)",
+    "UpPolSecurity": "الأمان فقط (تأجيل الميزات)"
   },
   "nl-NL": {
     "_meta": {
@@ -13549,7 +15561,75 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "Voorbeeldopdrachten",
     "MsgDryRunDone": "Simulatievoorbeeld gegenereerd (geen wijzigingen toegepast op Windows).",
     "ReviewDiskWarnText": "Weinig vrije ruimte op systeemschijf ({0} GB vrij). Grote ontwikkeltools hebben mogelijk meer schijfruimte nodig.",
-    "BtnHomeReloadLast": "Laatste profiel"
+    "BtnHomeReloadLast": "Laatste profiel",
+    "BtnApplyPowerPlan": "Activeren",
+    "BtnAppsOffline": "Offline bundel",
+    "BtnAppsPin": "Vastpinnen / Los",
+    "BtnAutoUpgradeOff": "Auto-update: Uit",
+    "BtnAutoUpgradeOn": "Auto-update: Aan",
+    "BtnMaintHealth": "DISM + SFC herstel",
+    "BtnMaintNetFlush": "DNS & Winsock legen",
+    "BtnMaintWingetReset": "Winget-bronnen resetten",
+    "BtnRestoreEdge": "Herstellen",
+    "BtnRestoreSnapshot": "Snapshot herstellen",
+    "BtnServicesApplySafe": "Veilige standaarden",
+    "BtnServicesRestore": "Snapshot herstellen",
+    "BtnStep3ServicesTab": "Windows-services ({0})",
+    "Cat_Background": "Achtergrond",
+    "Cat_Legacy": "Verouderd",
+    "Cat_Telemetry": "Telemetrie",
+    "ChkPowerHibernate": "Sluimerstand",
+    "LblMaintTools": "Snel systeemonderhoud & herstel",
+    "LblPowerPlanTitle": "Energiebeheer:",
+    "LblServicesHint": "Beheer optionele Windows-achtergrondservices met snapshot.",
+    "LblUpdatePolicyTitle": "Windows Update:",
+    "MsgAppsPinned": "{0} pakket(ten) vastgezet tegen automatische updates.",
+    "MsgAppsUnpinned": "{0} pakket(ten) losgemaakt.",
+    "MsgAutoUpgradeDisabled": "Wekelijkse WinForge auto-updatetaak uitgeschakeld.",
+    "MsgAutoUpgradeEnabled": "Wekelijkse WinForge auto-updatetaak ingeschakeld.",
+    "MsgConfirmRestoreEdge": "Edge-blokkades wissen en Microsoft Edge opnieuw installeren via Winget?",
+    "MsgConfirmRestoreSnapshot": "Register herstellen naar snapshot vóór WinForge?",
+    "MsgConfirmServicesRestore": "Gewijzigde Windows-services herstellen naar oorspronkelijke startmodus?",
+    "MsgConfirmServicesSafe": "Aanbevolen startmodus toepassen op {0} veilige services?",
+    "MsgEdgeRestored": "Edge-beleid gewist en browser hersteld.",
+    "MsgMaintDone": "Onderhoudstaak voltooid.",
+    "MsgOfflineBundleDone": "Offline download voltooid: {0} gelukt, {1} mislukt.",
+    "MsgPowerPlanApplied": "Actief energiebeheerschema bijgewerkt.",
+    "MsgServicesRestored": "Snapshot van Windows-services hersteld.",
+    "MsgSnapshotRestored": "Registersnapshot hersteld: {0} hersteld, {1} mislukt.",
+    "PowerPlanUltimate": "Ultieme prestaties",
+    "PresetGamingBadge": "GAMING",
+    "PresetGamingDesc": "Alles in Standaard plus Steam, Epic, GOG, Heroic, Discord, OBS, MSI Afterburner, HWiNFO, GPU-Z & low-latency tweaks.",
+    "PresetGamingTitle": "Gaming",
+    "PresetMinimalBadge": "PRIVACY",
+    "PresetMinimalDesc": "Privacy-essentials (LibreWolf, KeePassXC, 7-Zip, Everything) met volledige telemetrie-, AI-, advertentie- en Copilot-opschoning.",
+    "PresetMinimalTitle": "Minimaal Privacy",
+    "ReportLineSnapshot": "Snapshot vooraf: {0}",
+    "ReviewRestorePointSkippedNote": "Herstelpunt overgeslagen (VSS niet beschikbaar of limiet actief)",
+    "ScopeDefault": "Bereik: Standaard",
+    "ScopeMachine": "Bereik: Machine",
+    "ScopeUser": "Bereik: Gebruiker",
+    "SvcDesc_DiagTrack": "Verzamelt en verzendt Windows-diagnose- en telemetriegegevens.",
+    "SvcDesc_Fax": "Maakt faxen verzenden en ontvangen mogelijk.",
+    "SvcDesc_MapsBroker": "Coördineert downloads van offline Windows-kaarten.",
+    "SvcDesc_RemoteRegistry": "Staat extern aanpassen van het register toe.",
+    "SvcDesc_RetailDemo": "Beheert de Windows-winkeldemomodus.",
+    "SvcDesc_SysMain": "Laadt veelgebruikte apps vooraf voor betere prestaties.",
+    "SvcDesc_WSearch": "Biedt inhoudsindexering en snel zoeken naar bestanden.",
+    "SvcDesc_WerSvc": "Rapporteert fouten wanneer programma's vastlopen.",
+    "SvcDesc_XblAuthManager": "Biedt authenticatie voor Xbox Live.",
+    "SvcDesc_XblGameSave": "Synchroniseert Xbox Live-opslaggegevens.",
+    "SvcDesc_XboxNetApiSvc": "Ondersteunt Xbox Live-netwerkfuncties.",
+    "SvcDesc_dmwappushservice": "Routeert WAP-telemetrie pushberichten.",
+    "SvcModeAuto": "Automatisch",
+    "SvcModeDisabled": "Uitgeschakeld",
+    "SvcModeManual": "Handmatig",
+    "SvcStateRunning": "Actief",
+    "SvcStateStopped": "Gestopt",
+    "UpPolDefault": "Windows-standaard",
+    "UpPolKeep": "Huidige behouden",
+    "UpPolManual": "Alleen melden (Handmatig)",
+    "UpPolSecurity": "Alleen beveiliging (Functies uitstellen)"
   },
   "pl-PL": {
     "_meta": {
@@ -13810,7 +15890,75 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "Podgląd poleceń",
     "MsgDryRunDone": "Wygenerowano podgląd symulacji (żadne zmiany nie zostały zastosowane w systemie Windows).",
     "ReviewDiskWarnText": "Mało wolnego miejsca na dysku systemowym ({0} GB wolnego miejsca). Duże narzędzia programistyczne mogą wymagać więcej miejsca na dysku.",
-    "BtnHomeReloadLast": "Ostatni profil"
+    "BtnHomeReloadLast": "Ostatni profil",
+    "BtnApplyPowerPlan": "Aktywuj",
+    "BtnAppsOffline": "Paczka offline",
+    "BtnAppsPin": "Przypnij / Odepnij",
+    "BtnAutoUpgradeOff": "Auto-aktual.: Wył",
+    "BtnAutoUpgradeOn": "Auto-aktual.: Wł",
+    "BtnMaintHealth": "Naprawa DISM + SFC",
+    "BtnMaintNetFlush": "Wyczyść DNS i Winsock",
+    "BtnMaintWingetReset": "Reset źródeł Winget",
+    "BtnRestoreEdge": "Przywróć",
+    "BtnRestoreSnapshot": "Przywróć migawkę",
+    "BtnServicesApplySafe": "Zastosuj bezpieczne",
+    "BtnServicesRestore": "Przywróć migawkę",
+    "BtnStep3ServicesTab": "Usługi Windows ({0})",
+    "Cat_Background": "W tle",
+    "Cat_Legacy": "Starsze",
+    "Cat_Telemetry": "Telemetria",
+    "ChkPowerHibernate": "Hibernacja",
+    "LblMaintTools": "Szybka konserwacja i odzyskiwanie",
+    "LblPowerPlanTitle": "Plan zasilania:",
+    "LblServicesHint": "Bezpiecznie zarządzaj opcjonalnymi usługami Windows z migawką.",
+    "LblUpdatePolicyTitle": "Windows Update:",
+    "MsgAppsPinned": "Przypięto {0} pakiet(ów) przed auto-aktualizacją.",
+    "MsgAppsUnpinned": "Odpięto {0} pakiet(ów).",
+    "MsgAutoUpgradeDisabled": "Wyłączono cotygodniowe zadanie auto-aktualizacji.",
+    "MsgAutoUpgradeEnabled": "Włączono cotygodniowe zadanie auto-aktualizacji.",
+    "MsgConfirmRestoreEdge": "Usunąć blokady Edge i zainstalować Microsoft Edge przez Winget?",
+    "MsgConfirmRestoreSnapshot": "Przywrócić rejestr do migawki sprzed WinForge?",
+    "MsgConfirmServicesRestore": "Przywrócić zmodyfikowane usługi Windows do pierwotnego uruchomienia?",
+    "MsgConfirmServicesSafe": "Zastosować zalecany tryb do {0} bezpiecznych usług?",
+    "MsgEdgeRestored": "Zasady Edge usunięte, przeglądarka przywrócona.",
+    "MsgMaintDone": "Zadanie konserwacji zakończone.",
+    "MsgOfflineBundleDone": "Pobieranie offline zakończone: {0} pobrano, {1} błędów.",
+    "MsgPowerPlanApplied": "Aktywny plan zasilania zaktualizowany.",
+    "MsgServicesRestored": "Przywrócono migawkę usług Windows.",
+    "MsgSnapshotRestored": "Migawka rejestru przywrócona: {0} OK, {1} błędów.",
+    "PowerPlanUltimate": "Najwyższa wydajność",
+    "PresetGamingBadge": "GRY",
+    "PresetGamingDesc": "Wszystko ze Standardu plus Steam, Epic, GOG, Heroic, Discord, OBS, MSI Afterburner, HWiNFO, GPU-Z i poprawki niskich opóźnień.",
+    "PresetGamingTitle": "Gaming",
+    "PresetMinimalBadge": "PRYWATNOŚĆ",
+    "PresetMinimalDesc": "Niezbędniki prywatności (LibreWolf, KeePassXC, 7-Zip, Everything) z pełnym czyszczeniem Telemetrii, AI, Reklam i Copilota.",
+    "PresetMinimalTitle": "Minimal Prywatność",
+    "ReportLineSnapshot": "Migawka przed zmianą: {0}",
+    "ReviewRestorePointSkippedNote": "Pominięto punkt przywracania (VSS niedostępny lub limit)",
+    "ScopeDefault": "Zakres: Domyślny",
+    "ScopeMachine": "Zakres: System",
+    "ScopeUser": "Zakres: Użytkownik",
+    "SvcDesc_DiagTrack": "Zbiera i wysyła dane diagnostyczne oraz telemetryczne Windows.",
+    "SvcDesc_Fax": "Umożliwia wysyłanie i odbieranie faksów.",
+    "SvcDesc_MapsBroker": "Zarządza pobieraniem map offline w tle.",
+    "SvcDesc_RemoteRegistry": "Zezwala na zdalną modyfikację rejestru.",
+    "SvcDesc_RetailDemo": "Steruje trybem demonstracyjnym Windows.",
+    "SvcDesc_SysMain": "Wstępnie ładuje częste aplikacje dla lepszej wydajności.",
+    "SvcDesc_WSearch": "Zapewnia indeksowanie i szybkie wyszukiwanie plików.",
+    "SvcDesc_WerSvc": "Wysyła raporty błędów po awarii programów.",
+    "SvcDesc_XblAuthManager": "Zapewnia uwierzytelnianie Xbox Live.",
+    "SvcDesc_XblGameSave": "Synchronizuje zapisy gier Xbox Live.",
+    "SvcDesc_XboxNetApiSvc": "Obsługuje funkcje sieciowe Xbox Live.",
+    "SvcDesc_dmwappushservice": "Przekazuje komunikaty push telemetrii WAP.",
+    "SvcModeAuto": "Automatyczny",
+    "SvcModeDisabled": "Wyłączony",
+    "SvcModeManual": "Ręczny",
+    "SvcStateRunning": "Działa",
+    "SvcStateStopped": "Zatrzymana",
+    "UpPolDefault": "Domyślne Windows",
+    "UpPolKeep": "Zachowaj obecne",
+    "UpPolManual": "Tylko powiadom (Ręcznie)",
+    "UpPolSecurity": "Tylko zabezpieczenia"
   },
   "uk-UA": {
     "_meta": {
@@ -14071,7 +16219,75 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "Команди попереднього перегляду",
     "MsgDryRunDone": "Створено попередній перегляд симуляції (до Windows не застосовано жодних змін).",
     "ReviewDiskWarnText": "Мало вільного місця на системному диску ({0} Гб вільного місця). Для великих засобів розробки може знадобитися більше дискового простору.",
-    "BtnHomeReloadLast": "Останній профіль"
+    "BtnHomeReloadLast": "Останній профіль",
+    "BtnApplyPowerPlan": "Активувати",
+    "BtnAppsOffline": "Офлайн-пакет",
+    "BtnAppsPin": "Закріпити / Зняти",
+    "BtnAutoUpgradeOff": "Автооновлення: Вимк",
+    "BtnAutoUpgradeOn": "Автооновлення: Увімк",
+    "BtnMaintHealth": "Ремонт DISM + SFC",
+    "BtnMaintNetFlush": "Скинути DNS і Winsock",
+    "BtnMaintWingetReset": "Скинути джерела Winget",
+    "BtnRestoreEdge": "Відновити",
+    "BtnRestoreSnapshot": "Відновити знімок",
+    "BtnServicesApplySafe": "Безпечні за замовчуванням",
+    "BtnServicesRestore": "Відновити знімок",
+    "BtnStep3ServicesTab": "Служби Windows ({0})",
+    "Cat_Background": "Фонові",
+    "Cat_Legacy": "Застарілі",
+    "Cat_Telemetry": "Телеметрія",
+    "ChkPowerHibernate": "Гібернація",
+    "LblMaintTools": "Швидке обслуговування та відновлення",
+    "LblPowerPlanTitle": "План живлення:",
+    "LblServicesHint": "Керуйте додатковими фоновими службами Windows зі знімком.",
+    "LblUpdatePolicyTitle": "Windows Update:",
+    "MsgAppsPinned": "Закріплено пакетів від автооновлення: {0}.",
+    "MsgAppsUnpinned": "Відкріплено пакетів: {0}.",
+    "MsgAutoUpgradeDisabled": "Щотижневе автооновлення WinForge вимкнено.",
+    "MsgAutoUpgradeEnabled": "Щотижневе автооновлення WinForge увімкнено.",
+    "MsgConfirmRestoreEdge": "Очистити блокування Edge та перевстановити Microsoft Edge через Winget?",
+    "MsgConfirmRestoreSnapshot": "Відновити реєстр до знімка до WinForge?",
+    "MsgConfirmServicesRestore": "Відновити змінені служби Windows до початкового запуску?",
+    "MsgConfirmServicesSafe": "Застосувати рекомендований запуск до {0} безпечних служб?",
+    "MsgEdgeRestored": "Політики Edge очищено, браузер відновлено.",
+    "MsgMaintDone": "Завдання обслуговування виконано.",
+    "MsgOfflineBundleDone": "Офлайн-завантаження завершено: {0} успішно, {1} помилок.",
+    "MsgPowerPlanApplied": "Активний план живлення оновлено.",
+    "MsgServicesRestored": "Знімок служб Windows відновлено.",
+    "MsgSnapshotRestored": "Знімок реєстру відновлено: {0} успішно, {1} помилок.",
+    "PowerPlanUltimate": "Максимальна продуктивність",
+    "PresetGamingBadge": "ІГРИ",
+    "PresetGamingDesc": "Усе зі Стандарту плюс Steam, Epic, GOG, Heroic, Discord, OBS, MSI Afterburner, HWiNFO, GPU-Z та низька затримка.",
+    "PresetGamingTitle": "Ігровий",
+    "PresetMinimalBadge": "ПРИВАТНІСТЬ",
+    "PresetMinimalDesc": "Мінімум приватності (LibreWolf, KeePassXC, 7-Zip, Everything) з повним очищенням телеметрії, ШІ, реклами та Copilot.",
+    "PresetMinimalTitle": "Мінімум Приватність",
+    "ReportLineSnapshot": "Знімок до змін: {0}",
+    "ReviewRestorePointSkippedNote": "Точку відновлення пропущено (VSS недоступна або діє ліміт)",
+    "ScopeDefault": "Область: Типова",
+    "ScopeMachine": "Область: Система",
+    "ScopeUser": "Область: Користувач",
+    "SvcDesc_DiagTrack": "Збирає та надсилає дані діагностики й телеметрії Windows.",
+    "SvcDesc_Fax": "Дозволяє надсилати й отримувати факси.",
+    "SvcDesc_MapsBroker": "Координує фонове завантаження офлайн-карт.",
+    "SvcDesc_RemoteRegistry": "Дозволяє віддаленим користувачам змінювати реєстр.",
+    "SvcDesc_RetailDemo": "Керує демонстраційним режимом Windows.",
+    "SvcDesc_SysMain": "Попередньо завантажує часті програми для швидкої роботи.",
+    "SvcDesc_WSearch": "Забезпечує індексацію та швидкий пошук файлів.",
+    "SvcDesc_WerSvc": "Надсилає звіти про помилки при збоях програм.",
+    "SvcDesc_XblAuthManager": "Надає автентифікацію Xbox Live.",
+    "SvcDesc_XblGameSave": "Синхронізує збереження Xbox Live.",
+    "SvcDesc_XboxNetApiSvc": "Підтримує мережеві функції Xbox Live.",
+    "SvcDesc_dmwappushservice": "Маршрутизує push-повідомлення телеметрії WAP.",
+    "SvcModeAuto": "Автоматично",
+    "SvcModeDisabled": "Вимкнено",
+    "SvcModeManual": "Вручну",
+    "SvcStateRunning": "Виконується",
+    "SvcStateStopped": "Зупинено",
+    "UpPolDefault": "Типово Windows",
+    "UpPolKeep": "Залишити поточну",
+    "UpPolManual": "Лише сповіщати",
+    "UpPolSecurity": "Лише безпека"
   },
   "hi-IN": {
     "_meta": {
@@ -14332,7 +16548,75 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "पूर्वावलोकन आदेश",
     "MsgDryRunDone": "सिमुलेशन पूर्वावलोकन उत्पन्न हुआ (विंडोज़ पर कोई परिवर्तन लागू नहीं हुआ)।",
     "ReviewDiskWarnText": "सिस्टम ड्राइव पर कम खाली स्थान ({0} जीबी मुक्त)। बड़े विकास उपकरणों के लिए अधिक डिस्क स्थान की आवश्यकता हो सकती है।",
-    "BtnHomeReloadLast": "अंतिम प्रोफ़ाइल"
+    "BtnHomeReloadLast": "अंतिम प्रोफ़ाइल",
+    "BtnApplyPowerPlan": "सक्रिय करें",
+    "BtnAppsOffline": "ऑफ़लाइन बंडल",
+    "BtnAppsPin": "पिन / अनपिन",
+    "BtnAutoUpgradeOff": "ऑटो-अपग्रेड: बंद",
+    "BtnAutoUpgradeOn": "ऑटो-अपग्रेड: चालू",
+    "BtnMaintHealth": "DISM + SFC मरम्मत",
+    "BtnMaintNetFlush": "DNS और Winsock रीसेट",
+    "BtnMaintWingetReset": "Winget स्रोत रीसेट",
+    "BtnRestoreEdge": "पुनर्स्थापित करें",
+    "BtnRestoreSnapshot": "स्नैपशॉट पुनर्स्थापित करें",
+    "BtnServicesApplySafe": "सुरक्षित डिफ़ॉल्ट लागू करें",
+    "BtnServicesRestore": "स्नैपशॉट पुनर्स्थापित करें",
+    "BtnStep3ServicesTab": "Windows सेवाएं ({0})",
+    "Cat_Background": "पृष्ठभूमि",
+    "Cat_Legacy": "पुराने",
+    "Cat_Telemetry": "टेलीमेट्री",
+    "ChkPowerHibernate": "हाइबरनेशन",
+    "LblMaintTools": "त्वरित सिस्टम रखरखाव और रिकवरी",
+    "LblPowerPlanTitle": "पावर प्लान:",
+    "LblServicesHint": "स्नैपशॉट बैकअप के साथ वैकल्पिक Windows सेवाओं को प्रबंधित करें।",
+    "LblUpdatePolicyTitle": "Windows अपडेट:",
+    "MsgAppsPinned": "{0} पैकेज स्वचालित अपडेट से पिन किए गए।",
+    "MsgAppsUnpinned": "{0} पैकेज अनपिन किए गए।",
+    "MsgAutoUpgradeDisabled": "साप्ताहिक WinForge ऑटो-अपग्रेड कार्य अक्षम किया गया।",
+    "MsgAutoUpgradeEnabled": "साप्ताहिक WinForge ऑटो-अपग्रेड कार्य सक्षम किया गया।",
+    "MsgConfirmRestoreEdge": "Edge ब्लॉक नीतियां हटाएं और Winget से Microsoft Edge फिर इंस्टॉल करें?",
+    "MsgConfirmRestoreSnapshot": "WinForge से पहले के स्नैपशॉट पर रजिस्ट्री वापस करें?",
+    "MsgConfirmServicesRestore": "संशोधित Windows सेवाओं को मूल स्टार्टअप मोड पर वापस लाएं?",
+    "MsgConfirmServicesSafe": "{0} सुरक्षित वैकल्पिक सेवाओं पर अनुशंसित मोड लागू करें?",
+    "MsgEdgeRestored": "Edge नीतियां साफ़ की गईं और ब्राउज़र पुनर्स्थापित हुआ।",
+    "MsgMaintDone": "रखरखाव कार्य पूरा हुआ।",
+    "MsgOfflineBundleDone": "ऑफ़लाइन डाउनलोड समाप्त: {0} पूर्ण, {1} विफल।",
+    "MsgPowerPlanApplied": "सक्रिय पावर प्लान अपडेट किया गया।",
+    "MsgServicesRestored": "सेवा स्नैपशॉट पुनर्स्थापित किया गया।",
+    "MsgSnapshotRestored": "रजिस्ट्री स्नैपशॉट पुनर्स्थापित: {0} पूर्ण, {1} विफल।",
+    "PowerPlanUltimate": "अल्टीमेट परफॉर्मेंस",
+    "PresetGamingBadge": "गेमिंग",
+    "PresetGamingDesc": "स्टैंडर्ड के साथ Steam, Epic, GOG, Heroic, Discord, OBS, MSI Afterburner, HWiNFO, GPU-Z और कम-विलंबता सेटिंग्स।",
+    "PresetGamingTitle": "गेमिंग",
+    "PresetMinimalBadge": "गोपनीयता",
+    "PresetMinimalDesc": "गोपनीयता-केंद्रित ऐप्स (LibreWolf, KeePassXC, 7-Zip, Everything) और टेलीमेट्री, AI, विज्ञापन व Copilot की पूर्ण सफ़ाई।",
+    "PresetMinimalTitle": "न्यूनतम गोपनीयता",
+    "ReportLineSnapshot": "परिवर्तन-पूर्व स्नैपशॉट: {0}",
+    "ReviewRestorePointSkippedNote": "पुनर्स्थापना बिंदु छोड़ा गया (VSS अनुपलब्ध या सीमा सक्रिय)",
+    "ScopeDefault": "स्कोप: डिफ़ॉल्ट",
+    "ScopeMachine": "स्कोप: मशीन",
+    "ScopeUser": "स्कोप: उपयोगकर्ता",
+    "SvcDesc_DiagTrack": "Windows निदान और टेलीमेट्री डेटा एकत्र कर भेजता है।",
+    "SvcDesc_Fax": "फैक्स भेजने और प्राप्त करने में सक्षम बनाता है।",
+    "SvcDesc_MapsBroker": "पृष्ठभूमि में ऑफ़लाइन मानचित्र डाउनलोड प्रबंधित करता है।",
+    "SvcDesc_RemoteRegistry": "दूरस्थ उपयोगकर्ताओं को रजिस्ट्री बदलने की अनुमति देता है।",
+    "SvcDesc_RetailDemo": "Windows रिटेल डेमो मोड नियंत्रित करता है।",
+    "SvcDesc_SysMain": "बार-बार उपयोग होने वाले ऐप्स को प्रीलोड कर प्रदर्शन सुधारता है।",
+    "SvcDesc_WSearch": "फ़ाइल इंडेक्सिंग और त्वरित खोज प्रदान करता है।",
+    "SvcDesc_WerSvc": "प्रोग्राम बंद होने पर त्रुटि रिपोर्ट भेजता है।",
+    "SvcDesc_XblAuthManager": "Xbox Live प्रमाणीकरण सेवा प्रदान करता है।",
+    "SvcDesc_XblGameSave": "Xbox Live गेम सेव सिंक करता है।",
+    "SvcDesc_XboxNetApiSvc": "Xbox Live नेटवर्क सुविधाओं का समर्थन करता है।",
+    "SvcDesc_dmwappushservice": "WAP टेलीमेट्री पुश संदेश रूट करता है।",
+    "SvcModeAuto": "स्वचालित",
+    "SvcModeDisabled": "अक्षम",
+    "SvcModeManual": "मैनुअल",
+    "SvcStateRunning": "चालू",
+    "SvcStateStopped": "रुका हुआ",
+    "UpPolDefault": "Windows डिफ़ॉल्ट",
+    "UpPolKeep": "वर्तमान रखें",
+    "UpPolManual": "केवल सूचित करें",
+    "UpPolSecurity": "केवल सुरक्षा अपडेट"
   },
   "id-ID": {
     "_meta": {
@@ -14593,7 +16877,75 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "Perintah Pratinjau",
     "MsgDryRunDone": "Pratinjau simulasi dihasilkan (tidak ada perubahan yang diterapkan pada Windows).",
     "ReviewDiskWarnText": "Ruang kosong rendah pada drive sistem ({0} GB gratis). Alat pengembangan yang besar mungkin memerlukan lebih banyak ruang disk.",
-    "BtnHomeReloadLast": "Profil Terakhir"
+    "BtnHomeReloadLast": "Profil Terakhir",
+    "BtnApplyPowerPlan": "Aktifkan",
+    "BtnAppsOffline": "Bundel Offline",
+    "BtnAppsPin": "Sematkan / Lepas",
+    "BtnAutoUpgradeOff": "Auto-Upgrade: Mati",
+    "BtnAutoUpgradeOn": "Auto-Upgrade: Hidup",
+    "BtnMaintHealth": "Perbaikan DISM + SFC",
+    "BtnMaintNetFlush": "Bersihkan DNS & Winsock",
+    "BtnMaintWingetReset": "Reset Sumber Winget",
+    "BtnRestoreEdge": "Pulihkan",
+    "BtnRestoreSnapshot": "Pulihkan Snapshot",
+    "BtnServicesApplySafe": "Terapkan Aman",
+    "BtnServicesRestore": "Pulihkan Snapshot",
+    "BtnStep3ServicesTab": "Layanan Windows ({0})",
+    "Cat_Background": "Latar Belakang",
+    "Cat_Legacy": "Lama",
+    "Cat_Telemetry": "Telemetri",
+    "ChkPowerHibernate": "Hibernasi",
+    "LblMaintTools": "Pemeliharaan & Pemulihan Cepat",
+    "LblPowerPlanTitle": "Paket Daya:",
+    "LblServicesHint": "Kelola layanan latar belakang Windows opsional dengan snapshot.",
+    "LblUpdatePolicyTitle": "Windows Update:",
+    "MsgAppsPinned": "{0} paket disematkan terhadap pembaruan otomatis.",
+    "MsgAppsUnpinned": "{0} paket dilepas sematannya.",
+    "MsgAutoUpgradeDisabled": "Tugas auto-upgrade mingguan dinonaktifkan.",
+    "MsgAutoUpgradeEnabled": "Tugas auto-upgrade mingguan diaktifkan.",
+    "MsgConfirmRestoreEdge": "Hapus kebijakan blokir Edge dan pasang ulang Microsoft Edge via Winget?",
+    "MsgConfirmRestoreSnapshot": "Pulihkan registri ke snapshot sebelum WinForge?",
+    "MsgConfirmServicesRestore": "Pulihkan layanan Windows yang diubah ke mode awal?",
+    "MsgConfirmServicesSafe": "Terapkan mode disarankan ke {0} layanan aman?",
+    "MsgEdgeRestored": "Kebijakan Edge dihapus dan browser dipulihkan.",
+    "MsgMaintDone": "Tugas pemeliharaan selesai.",
+    "MsgOfflineBundleDone": "Unduhan offline selesai: {0} berhasil, {1} gagal.",
+    "MsgPowerPlanApplied": "Paket daya aktif diperbarui.",
+    "MsgServicesRestored": "Snapshot layanan dipulihkan.",
+    "MsgSnapshotRestored": "Snapshot registri dipulihkan: {0} berhasil, {1} gagal.",
+    "PowerPlanUltimate": "Performa Tertinggi",
+    "PresetGamingBadge": "GAMING",
+    "PresetGamingDesc": "Semua dari Standar plus Steam, Epic, GOG, Heroic, Discord, OBS, MSI Afterburner, HWiNFO, GPU-Z & tweak latensi rendah.",
+    "PresetGamingTitle": "Gaming",
+    "PresetMinimalBadge": "PRIVASI",
+    "PresetMinimalDesc": "Esensial privasi (LibreWolf, KeePassXC, 7-Zip, Everything) dengan pembersihan menyeluruh Telemetri, AI, Iklan & Copilot.",
+    "PresetMinimalTitle": "Minimal Privasi",
+    "ReportLineSnapshot": "Snapshot Sebelumnya: {0}",
+    "ReviewRestorePointSkippedNote": "Titik pemulihan dilewati (VSS tidak tersedia atau batas aktif)",
+    "ScopeDefault": "Cakupan: Default",
+    "ScopeMachine": "Cakupan: Sistem",
+    "ScopeUser": "Cakupan: Pengguna",
+    "SvcDesc_DiagTrack": "Mengumpulkan dan mengirim data diagnostik dan telemetri Windows.",
+    "SvcDesc_Fax": "Mengaktifkan pengiriman dan penerimaan faks.",
+    "SvcDesc_MapsBroker": "Mengelola unduhan peta offline di latar belakang.",
+    "SvcDesc_RemoteRegistry": "Mengizinkan pengguna jarak jauh mengubah registri.",
+    "SvcDesc_RetailDemo": "Mengontrol mode demo toko ritel Windows.",
+    "SvcDesc_SysMain": "Memuat awal aplikasi yang sering dipakai untuk performa.",
+    "SvcDesc_WSearch": "Menyediakan pengindeksan dan pencarian file cepat.",
+    "SvcDesc_WerSvc": "Melaporkan kesalahan saat program berhenti bekerja.",
+    "SvcDesc_XblAuthManager": "Menyediakan autentikasi untuk Xbox Live.",
+    "SvcDesc_XblGameSave": "Menyinkronkan data simpanan Xbox Live.",
+    "SvcDesc_XboxNetApiSvc": "Mendukung fitur jaringan Xbox Live.",
+    "SvcDesc_dmwappushservice": "Merutekan pesan push telemetri WAP.",
+    "SvcModeAuto": "Otomatis",
+    "SvcModeDisabled": "Dinonaktifkan",
+    "SvcModeManual": "Manual",
+    "SvcStateRunning": "Berjalan",
+    "SvcStateStopped": "Berhenti",
+    "UpPolDefault": "Default Windows",
+    "UpPolKeep": "Pertahankan",
+    "UpPolManual": "Beri tahu saja (Manual)",
+    "UpPolSecurity": "Khusus Keamanan (Tunda Fitur)"
   },
   "vi-VN": {
     "_meta": {
@@ -14854,7 +17206,75 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "Lệnh xem trước",
     "MsgDryRunDone": "Đã tạo bản xem trước mô phỏng (không có thay đổi nào được áp dụng cho Windows).",
     "ReviewDiskWarnText": "Dung lượng trống trên ổ đĩa hệ thống thấp ({0} GB miễn phí). Các công cụ phát triển lớn có thể yêu cầu nhiều dung lượng ổ đĩa hơn.",
-    "BtnHomeReloadLast": "Hồ sơ cuối cùng"
+    "BtnHomeReloadLast": "Hồ sơ cuối cùng",
+    "BtnApplyPowerPlan": "Kích hoạt",
+    "BtnAppsOffline": "Gói Ngoại tuyến",
+    "BtnAppsPin": "Ghim / Bỏ ghim",
+    "BtnAutoUpgradeOff": "Tự nâng cấp: Tắt",
+    "BtnAutoUpgradeOn": "Tự nâng cấp: Bật",
+    "BtnMaintHealth": "Sửa DISM + SFC",
+    "BtnMaintNetFlush": "Xóa DNS & Winsock",
+    "BtnMaintWingetReset": "Đặt lại nguồn Winget",
+    "BtnRestoreEdge": "Khôi phục",
+    "BtnRestoreSnapshot": "Khôi phục Snapshot",
+    "BtnServicesApplySafe": "Áp dụng an toàn",
+    "BtnServicesRestore": "Khôi phục Snapshot",
+    "BtnStep3ServicesTab": "Dịch vụ Windows ({0})",
+    "Cat_Background": "Nền",
+    "Cat_Legacy": "Cũ",
+    "Cat_Telemetry": "Đo từ xa",
+    "ChkPowerHibernate": "Ngủ đông",
+    "LblMaintTools": "Bảo trì & Khôi phục Hệ thống Nhanh",
+    "LblPowerPlanTitle": "Gói nguồn:",
+    "LblServicesHint": "Quản lý an toàn các dịch vụ nền Windows với ảnh chụp khôi phục.",
+    "LblUpdatePolicyTitle": "Windows Update:",
+    "MsgAppsPinned": "Đã ghim {0} gói khỏi cập nhật tự động.",
+    "MsgAppsUnpinned": "Đã bỏ ghim {0} gói.",
+    "MsgAutoUpgradeDisabled": "Đã tắt tác vụ tự nâng cấp hàng tuần.",
+    "MsgAutoUpgradeEnabled": "Đã bật tác vụ tự nâng cấp hàng tuần.",
+    "MsgConfirmRestoreEdge": "Xóa chính sách chặn Edge và cài lại Microsoft Edge qua Winget?",
+    "MsgConfirmRestoreSnapshot": "Khôi phục registry về ảnh chụp trước WinForge?",
+    "MsgConfirmServicesRestore": "Khôi phục các dịch vụ đã chỉnh về chế độ ban đầu?",
+    "MsgConfirmServicesSafe": "Áp dụng chế độ khuyến nghị cho {0} dịch vụ an toàn?",
+    "MsgEdgeRestored": "Đã xóa chính sách Edge và khôi phục trình duyệt.",
+    "MsgMaintDone": "Đã hoàn tất tác vụ bảo trì.",
+    "MsgOfflineBundleDone": "Tải ngoại tuyến xong: {0} thành công, {1} lỗi.",
+    "MsgPowerPlanApplied": "Đã cập nhật gói nguồn hoạt động.",
+    "MsgServicesRestored": "Đã khôi phục ảnh chụp dịch vụ.",
+    "MsgSnapshotRestored": "Đã khôi phục ảnh chụp registry: {0} thành công, {1} lỗi.",
+    "PowerPlanUltimate": "Hiệu năng Tối đa",
+    "PresetGamingBadge": "GAMING",
+    "PresetGamingDesc": "Gồm Tiêu chuẩn cộng Steam, Epic, GOG, Heroic, Discord, OBS, MSI Afterburner, HWiNFO, GPU-Z & tinh chỉnh độ trễ thấp.",
+    "PresetGamingTitle": "Gaming",
+    "PresetMinimalBadge": "RIÊNG TƯ",
+    "PresetMinimalDesc": "Công cụ riêng tư (LibreWolf, KeePassXC, 7-Zip, Everything) và dọn sạch Đo từ xa, AI, Quảng cáo & Copilot.",
+    "PresetMinimalTitle": "Tối giản Riêng tư",
+    "ReportLineSnapshot": "Ảnh chụp trước thay đổi: {0}",
+    "ReviewRestorePointSkippedNote": "Đã bỏ qua điểm khôi phục (VSS tắt hoặc giới hạn)",
+    "ScopeDefault": "Phạm vi: Mặc định",
+    "ScopeMachine": "Phạm vi: Máy",
+    "ScopeUser": "Phạm vi: Người dùng",
+    "SvcDesc_DiagTrack": "Thu thập và gửi dữ liệu chẩn đoán, đo từ xa Windows.",
+    "SvcDesc_Fax": "Cho phép gửi và nhận fax.",
+    "SvcDesc_MapsBroker": "Điều phối tải bản đồ ngoại tuyến ở chế độ nền.",
+    "SvcDesc_RemoteRegistry": "Cho phép người dùng từ xa sửa đổi registry.",
+    "SvcDesc_RetailDemo": "Điều khiển chế độ trưng bày bán lẻ Windows.",
+    "SvcDesc_SysMain": "Tải trước ứng dụng hay dùng để tăng tốc độ.",
+    "SvcDesc_WSearch": "Lập chỉ mục nội dung và tìm kiếm tệp nhanh.",
+    "SvcDesc_WerSvc": "Gửi báo cáo lỗi khi chương trình ngừng chạy.",
+    "SvcDesc_XblAuthManager": "Xác thực cho Xbox Live.",
+    "SvcDesc_XblGameSave": "Đồng bộ dữ liệu lưu game Xbox Live.",
+    "SvcDesc_XboxNetApiSvc": "Hỗ trợ tính năng mạng Xbox Live.",
+    "SvcDesc_dmwappushservice": "Định tuyến thông điệp đẩy đo từ xa WAP.",
+    "SvcModeAuto": "Tự động",
+    "SvcModeDisabled": "Đã tắt",
+    "SvcModeManual": "Thủ công",
+    "SvcStateRunning": "Đang chạy",
+    "SvcStateStopped": "Đã dừng",
+    "UpPolDefault": "Mặc định Windows",
+    "UpPolKeep": "Giữ nguyên",
+    "UpPolManual": "Chỉ thông báo (Thủ công)",
+    "UpPolSecurity": "Chỉ bảo mật (Hoãn tính năng)"
   },
   "th-TH": {
     "_meta": {
@@ -15115,7 +17535,75 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "ดูตัวอย่างคำสั่ง",
     "MsgDryRunDone": "สร้างตัวอย่างการจำลองแล้ว (ไม่มีการเปลี่ยนแปลงกับ Windows)",
     "ReviewDiskWarnText": "พื้นที่ว่างบนไดรฟ์ระบบเหลือน้อย ({0} GB ฟรี) เครื่องมือพัฒนาขนาดใหญ่อาจต้องใช้พื้นที่ดิสก์มากขึ้น",
-    "BtnHomeReloadLast": "โปรไฟล์ล่าสุด"
+    "BtnHomeReloadLast": "โปรไฟล์ล่าสุด",
+    "BtnApplyPowerPlan": "ใช้งาน",
+    "BtnAppsOffline": "ชุดออฟไลน์",
+    "BtnAppsPin": "ปักหมุด / เลิก",
+    "BtnAutoUpgradeOff": "อัปเกรดอัตโนมัติ: ปิด",
+    "BtnAutoUpgradeOn": "อัปเกรดอัตโนมัติ: เปิด",
+    "BtnMaintHealth": "ซ่อม DISM + SFC",
+    "BtnMaintNetFlush": "ล้าง DNS และ Winsock",
+    "BtnMaintWingetReset": "รีเซ็ตแหล่ง Winget",
+    "BtnRestoreEdge": "กู้คืน",
+    "BtnRestoreSnapshot": "กู้คืนสแนปช็อต",
+    "BtnServicesApplySafe": "ใช้ค่าเริ่มต้นที่ปลอดภัย",
+    "BtnServicesRestore": "กู้คืนสแนปช็อต",
+    "BtnStep3ServicesTab": "บริการ Windows ({0})",
+    "Cat_Background": "เบื้องหลัง",
+    "Cat_Legacy": "รุ่นเก่า",
+    "Cat_Telemetry": "เทเลเมทรี",
+    "ChkPowerHibernate": "โหมดไฮเบอร์เนต",
+    "LblMaintTools": "การบำรุงรักษาและกู้คืนระบบด่วน",
+    "LblPowerPlanTitle": "แผนพลังงาน:",
+    "LblServicesHint": "จัดการบริการเบื้องหลัง Windows เสริมอย่างปลอดภัยพร้อมสแนปช็อต",
+    "LblUpdatePolicyTitle": "Windows Update:",
+    "MsgAppsPinned": "ปักหมุด {0} แพ็กเกจไม่ให้อัปเดตอัตโนมัติแล้ว",
+    "MsgAppsUnpinned": "เลิกปักหมุด {0} แพ็กเกจแล้ว",
+    "MsgAutoUpgradeDisabled": "ปิดงานอัปเกรดอัตโนมัติรายสัปดาห์แล้ว",
+    "MsgAutoUpgradeEnabled": "เปิดงานอัปเกรดอัตโนมัติรายสัปดาห์แล้ว",
+    "MsgConfirmRestoreEdge": "ล้างนโยบายบล็อก Edge และติดตั้ง Microsoft Edge ใหม่ผ่าน Winget หรือไม่?",
+    "MsgConfirmRestoreSnapshot": "กู้คืนรีจิสตรีกลับไปยังสแนปช็อตก่อน WinForge หรือไม่?",
+    "MsgConfirmServicesRestore": "กู้คืนบริการ Windows ที่แก้ไขกลับสู่โหมดเริ่มต้นเดิมหรือไม่?",
+    "MsgConfirmServicesSafe": "ใช้โหมดเริ่มต้นที่แนะนำกับ {0} บริการที่ปลอดภัยหรือไม่?",
+    "MsgEdgeRestored": "ล้างนโยบาย Edge และกู้คืนเบราว์เซอร์แล้ว",
+    "MsgMaintDone": "งานบำรุงรักษาเสร็จสมบูรณ์",
+    "MsgOfflineBundleDone": "ดาวน์โหลดออฟไลน์เสร็จสิ้น: สำเร็จ {0}, ล้มเหลว {1}",
+    "MsgPowerPlanApplied": "อัปเดตแผนพลังงานที่ใช้งานอยู่แล้ว",
+    "MsgServicesRestored": "กู้คืนสแนปช็อตบริการแล้ว",
+    "MsgSnapshotRestored": "กู้คืนสแนปช็อตรีจิสตรี: สำเร็จ {0}, ล้มเหลว {1}",
+    "PowerPlanUltimate": "ประสิทธิภาพสูงสุด",
+    "PresetGamingBadge": "เกมมิ่ง",
+    "PresetGamingDesc": "รวมทุกอย่างในมาตรฐาน พร้อม Steam, Epic, GOG, Heroic, Discord, OBS, MSI Afterburner, HWiNFO, GPU-Z และการปรับลดความหน่วง",
+    "PresetGamingTitle": "เกมมิ่ง",
+    "PresetMinimalBadge": "ความเป็นส่วนตัว",
+    "PresetMinimalDesc": "แอปเน้นความเป็นส่วนตัว (LibreWolf, KeePassXC, 7-Zip, Everything) พร้อมลบเทเลเมทรี AI โฆษณา และ Copilot",
+    "PresetMinimalTitle": "มินิมอล ความเป็นส่วนตัว",
+    "ReportLineSnapshot": "สแนปช็อตก่อนแก้ไข: {0}",
+    "ReviewRestorePointSkippedNote": "ข้ามจุดคืนค่า (VSS ไม่พร้อมใช้งานหรือติดจำกัด)",
+    "ScopeDefault": "ขอบเขต: ค่าเริ่มต้น",
+    "ScopeMachine": "ขอบเขต: เครื่อง",
+    "ScopeUser": "ขอบเขต: ผู้ใช้",
+    "SvcDesc_DiagTrack": "รวบรวมและส่งข้อมูลการวินิจฉัยและเทเลเมทรีของ Windows",
+    "SvcDesc_Fax": "เปิดใช้งานการรับส่งแฟกซ์",
+    "SvcDesc_MapsBroker": "ประสานการดาวน์โหลดแผนที่ออฟไลน์เบื้องหลัง",
+    "SvcDesc_RemoteRegistry": "อนุญาตให้ผู้ใช้ระยะไกลแก้ไขรีจิสตรี",
+    "SvcDesc_RetailDemo": "ควบคุมโหมดสาธิตหน้าร้านของ Windows",
+    "SvcDesc_SysMain": "โหลดแอปที่ใช้บ่อยล่วงหน้าเพื่อเพิ่มประสิทธิภาพ",
+    "SvcDesc_WSearch": "จัดทำดัชนีเนื้อหาและค้นหาไฟล์อย่างรวดเร็ว",
+    "SvcDesc_WerSvc": "รายงานข้อผิดพลาดเมื่อโปรแกรมหยุดทำงาน",
+    "SvcDesc_XblAuthManager": "ให้บริการยืนยันตัวตน Xbox Live",
+    "SvcDesc_XblGameSave": "ซิงค์ข้อมูลบันทึกเกม Xbox Live",
+    "SvcDesc_XboxNetApiSvc": "รองรับฟีเจอร์เครือข่าย Xbox Live",
+    "SvcDesc_dmwappushservice": "กำหนดเส้นทางข้อความพุชเทเลเมทรี WAP",
+    "SvcModeAuto": "อัตโนมัติ",
+    "SvcModeDisabled": "ปิดใช้งาน",
+    "SvcModeManual": "ด้วยตนเอง",
+    "SvcStateRunning": "กำลังทำงาน",
+    "SvcStateStopped": "หยุดอยู่",
+    "UpPolDefault": "ค่าเริ่มต้น Windows",
+    "UpPolKeep": "คงค่าปัจจุบัน",
+    "UpPolManual": "แจ้งเตือนเท่านั้น (ด้วยตนเอง)",
+    "UpPolSecurity": "เฉพาะความปลอดภัย (เลื่อนฟีเจอร์)"
   },
   "sv-SE": {
     "_meta": {
@@ -15376,7 +17864,75 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "Förhandsgranska kommandon",
     "MsgDryRunDone": "Simuleringsförhandsvisning genererad (inga ändringar tillämpas på Windows).",
     "ReviewDiskWarnText": "Lite ledigt utrymme på systemenheten ({0} GB ledigt). Stora utvecklingsverktyg kan kräva mer diskutrymme.",
-    "BtnHomeReloadLast": "Senaste profilen"
+    "BtnHomeReloadLast": "Senaste profilen",
+    "BtnApplyPowerPlan": "Aktivera",
+    "BtnAppsOffline": "Offlinepaket",
+    "BtnAppsPin": "Fäst / Lossa",
+    "BtnAutoUpgradeOff": "Auto-uppdatering: Av",
+    "BtnAutoUpgradeOn": "Auto-uppdatering: På",
+    "BtnMaintHealth": "DISM + SFC-reparation",
+    "BtnMaintNetFlush": "Rensa DNS & Winsock",
+    "BtnMaintWingetReset": "Återställ Winget-källor",
+    "BtnRestoreEdge": "Återställ",
+    "BtnRestoreSnapshot": "Återställ ögonblicksbild",
+    "BtnServicesApplySafe": "Tillämpa säkra standarder",
+    "BtnServicesRestore": "Återställ ögonblicksbild",
+    "BtnStep3ServicesTab": "Windows-tjänster ({0})",
+    "Cat_Background": "Bakgrund",
+    "Cat_Legacy": "Äldre",
+    "Cat_Telemetry": "Telemetri",
+    "ChkPowerHibernate": "Viloläge",
+    "LblMaintTools": "Snabbt systemunderhåll & återställning",
+    "LblPowerPlanTitle": "Energischema:",
+    "LblServicesHint": "Hantera valfria Windows-bakgrundstjänster säkert med ögonblicksbild.",
+    "LblUpdatePolicyTitle": "Windows Update:",
+    "MsgAppsPinned": "Fäste {0} paket mot automatiska uppdateringar.",
+    "MsgAppsUnpinned": "Lossade {0} paket.",
+    "MsgAutoUpgradeDisabled": "Inaktiverade veckovis WinForge auto-uppdatering.",
+    "MsgAutoUpgradeEnabled": "Aktiverade veckovis WinForge auto-uppdatering.",
+    "MsgConfirmRestoreEdge": "Ta bort Edge-blockering och installera om Microsoft Edge via Winget?",
+    "MsgConfirmRestoreSnapshot": "Återställ registret till ögonblicksbilden före WinForge?",
+    "MsgConfirmServicesRestore": "Återställ ändrade tjänster till ursprungliga startlägen?",
+    "MsgConfirmServicesSafe": "Tillämpa rekommenderat läge på {0} säkra tjänster?",
+    "MsgEdgeRestored": "Edge-principer rensade och webbläsaren återställd.",
+    "MsgMaintDone": "Underhållsuppgift slutförd.",
+    "MsgOfflineBundleDone": "Offlinenedladdning klar: {0} lyckades, {1} misslyckades.",
+    "MsgPowerPlanApplied": "Aktivt energischema uppdaterat.",
+    "MsgServicesRestored": "Tjänsternas ögonblicksbild återställd.",
+    "MsgSnapshotRestored": "Registerbild återställd: {0} OK, {1} misslyckades.",
+    "PowerPlanUltimate": "Ultimat prestanda",
+    "PresetGamingBadge": "SPEL",
+    "PresetGamingDesc": "Allt i Standard plus Steam, Epic, GOG, Heroic, Discord, OBS, MSI Afterburner, HWiNFO, GPU-Z och låg-latensjusteringar.",
+    "PresetGamingTitle": "Gaming",
+    "PresetMinimalBadge": "INTEGRITET",
+    "PresetMinimalDesc": "Integritetsverktyg (LibreWolf, KeePassXC, 7-Zip, Everything) med fullständig rensning av Telemetri, AI, Annonser & Copilot.",
+    "PresetMinimalTitle": "Minimal Integritet",
+    "ReportLineSnapshot": "Föregående ögonblicksbild: {0}",
+    "ReviewRestorePointSkippedNote": "Återställningspunkt hoppades över (VSS ej tillgänglig eller gräns aktiv)",
+    "ScopeDefault": "Omfång: Standard",
+    "ScopeMachine": "Omfång: Dator",
+    "ScopeUser": "Omfång: Användare",
+    "SvcDesc_DiagTrack": "Samlar in och skickar Windows diagnostik- och telemetridata.",
+    "SvcDesc_Fax": "Gör det möjligt att skicka och ta emot fax.",
+    "SvcDesc_MapsBroker": "Hanterar bakgrundsnedladdning av offlinekartor.",
+    "SvcDesc_RemoteRegistry": "Tillåter fjärranvändare att ändra registret.",
+    "SvcDesc_RetailDemo": "Styr Windows butiksdemoläge.",
+    "SvcDesc_SysMain": "Förladdar vanliga appar för bättre prestanda.",
+    "SvcDesc_WSearch": "Ger innehållsindexering och snabb filsökning.",
+    "SvcDesc_WerSvc": "Rapporterar fel när program slutar svara.",
+    "SvcDesc_XblAuthManager": "Tillhandahåller autentisering för Xbox Live.",
+    "SvcDesc_XblGameSave": "Synkroniserar Xbox Live-sparningar.",
+    "SvcDesc_XboxNetApiSvc": "Stöder nätverksfunktioner för Xbox Live.",
+    "SvcDesc_dmwappushservice": "Dirigerar WAP-telemetri push-meddelanden.",
+    "SvcModeAuto": "Automatisk",
+    "SvcModeDisabled": "Inaktiverad",
+    "SvcModeManual": "Manuell",
+    "SvcStateRunning": "Körs",
+    "SvcStateStopped": "Stoppad",
+    "UpPolDefault": "Windows standard",
+    "UpPolKeep": "Behåll nuvarande",
+    "UpPolManual": "Meddela endast (Manuell)",
+    "UpPolSecurity": "Endast säkerhet (Skjut upp)"
   },
   "cs-CZ": {
     "_meta": {
@@ -15637,7 +18193,75 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "Náhled příkazů",
     "MsgDryRunDone": "Vygenerován náhled simulace (pro Windows nebyly použity žádné změny).",
     "ReviewDiskWarnText": "Málo volného místa na systémové jednotce ({0} GB volného místa). Velké vývojové nástroje mohou vyžadovat více místa na disku.",
-    "BtnHomeReloadLast": "Poslední profil"
+    "BtnHomeReloadLast": "Poslední profil",
+    "BtnApplyPowerPlan": "Aktivovat",
+    "BtnAppsOffline": "Offline balíček",
+    "BtnAppsPin": "Připnout / Odepnout",
+    "BtnAutoUpgradeOff": "Auto-aktualizace: Vyp",
+    "BtnAutoUpgradeOn": "Auto-aktualizace: Zap",
+    "BtnMaintHealth": "Oprava DISM + SFC",
+    "BtnMaintNetFlush": "Vyčistit DNS a Winsock",
+    "BtnMaintWingetReset": "Reset zdrojů Winget",
+    "BtnRestoreEdge": "Obnovit",
+    "BtnRestoreSnapshot": "Obnovit snímek",
+    "BtnServicesApplySafe": "Použít bezpečné",
+    "BtnServicesRestore": "Obnovit snímek",
+    "BtnStep3ServicesTab": "Služby Windows ({0})",
+    "Cat_Background": "Pozadí",
+    "Cat_Legacy": "Starší",
+    "Cat_Telemetry": "Telemetrie",
+    "ChkPowerHibernate": "Hibernace",
+    "LblMaintTools": "Rychlá údržba a obnova systému",
+    "LblPowerPlanTitle": "Schéma napájení:",
+    "LblServicesHint": "Bezpečná správa volitelných služeb Windows se snímkem.",
+    "LblUpdatePolicyTitle": "Windows Update:",
+    "MsgAppsPinned": "Připnuto {0} balíčků proti automatické aktualizaci.",
+    "MsgAppsUnpinned": "Odepnuto {0} balíčků.",
+    "MsgAutoUpgradeDisabled": "Týdenní automatická aktualizace WinForge zakázána.",
+    "MsgAutoUpgradeEnabled": "Týdenní automatická aktualizace WinForge povolena.",
+    "MsgConfirmRestoreEdge": "Odstranit blokace Edge a přeinstalovat Microsoft Edge přes Winget?",
+    "MsgConfirmRestoreSnapshot": "Obnovit registr ze snímku před WinForge?",
+    "MsgConfirmServicesRestore": "Obnovit upravené služby Windows do původního spouštění?",
+    "MsgConfirmServicesSafe": "Použít doporučený režim pro {0} bezpečných služeb?",
+    "MsgEdgeRestored": "Zásady Edge smazány a prohlížeč obnoven.",
+    "MsgMaintDone": "Úkol údržby dokončen.",
+    "MsgOfflineBundleDone": "Offline stahování hotovo: {0} staženo, {1} selhalo.",
+    "MsgPowerPlanApplied": "Aktivní schéma napájení aktualizováno.",
+    "MsgServicesRestored": "Snímek služeb Windows obnoven.",
+    "MsgSnapshotRestored": "Snímek registru obnoven: {0} OK, {1} selhalo.",
+    "PowerPlanUltimate": "Maximální výkon",
+    "PresetGamingBadge": "HRY",
+    "PresetGamingDesc": "Vše ze Standardu plus Steam, Epic, GOG, Heroic, Discord, OBS, MSI Afterburner, HWiNFO, GPU-Z a úpravy pro nízkou latenci.",
+    "PresetGamingTitle": "Gaming",
+    "PresetMinimalBadge": "SOUKROMÍ",
+    "PresetMinimalDesc": "Základ soukromí (LibreWolf, KeePassXC, 7-Zip, Everything) s kompletním vyčištěním Telemetrie, AI, Reklam a Copilota.",
+    "PresetMinimalTitle": "Minimální Soukromí",
+    "ReportLineSnapshot": "Snímek před změnou: {0}",
+    "ReviewRestorePointSkippedNote": "Bod obnovení přeskočen (VSS nedostupné nebo aktivní limit)",
+    "ScopeDefault": "Rozsah: Výchozí",
+    "ScopeMachine": "Rozsah: Počítač",
+    "ScopeUser": "Rozsah: Uživatel",
+    "SvcDesc_DiagTrack": "Shromažďuje a odesílá diagnostická a telemetrická data Windows.",
+    "SvcDesc_Fax": "Umožňuje odesílat a přijímat faxy.",
+    "SvcDesc_MapsBroker": "Zajišťuje stahování offline map na pozadí.",
+    "SvcDesc_RemoteRegistry": "Umožňuje vzdáleným uživatelům měnit registr.",
+    "SvcDesc_RetailDemo": "Ovládá režim ukázky v obchodě Windows.",
+    "SvcDesc_SysMain": "Přednačítá časté aplikace pro lepší výkon.",
+    "SvcDesc_WSearch": "Poskytuje indexování a rychlé vyhledávání souborů.",
+    "SvcDesc_WerSvc": "Odesílá hlášení o chybách při pádu programů.",
+    "SvcDesc_XblAuthManager": "Poskytuje ověřování pro Xbox Live.",
+    "SvcDesc_XblGameSave": "Synchronizuje uložené hry Xbox Live.",
+    "SvcDesc_XboxNetApiSvc": "Podporuje síťové funkce Xbox Live.",
+    "SvcDesc_dmwappushservice": "Směruje push zprávy telemetrie WAP.",
+    "SvcModeAuto": "Automaticky",
+    "SvcModeDisabled": "Zakázáno",
+    "SvcModeManual": "Ručně",
+    "SvcStateRunning": "Spuštěno",
+    "SvcStateStopped": "Zastaveno",
+    "UpPolDefault": "Výchozí Windows",
+    "UpPolKeep": "Ponechat aktuální",
+    "UpPolManual": "Pouze upozornit (Ručně)",
+    "UpPolSecurity": "Pouze zabezpečení (Odložit)"
   },
   "ro-RO": {
     "_meta": {
@@ -15898,7 +18522,75 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "Previzualizare comenzi",
     "MsgDryRunDone": "Previzualizare simulare generată (nicio modificare aplicată Windows).",
     "ReviewDiskWarnText": "Spațiu liber redus pe unitatea de sistem ({0} GB liber). Instrumentele de dezvoltare mari pot necesita mai mult spațiu pe disc.",
-    "BtnHomeReloadLast": "Ultimul profil"
+    "BtnHomeReloadLast": "Ultimul profil",
+    "BtnApplyPowerPlan": "Activează",
+    "BtnAppsOffline": "Pachet Offline",
+    "BtnAppsPin": "Fixează / Eliberează",
+    "BtnAutoUpgradeOff": "Auto-actualizare: Oprit",
+    "BtnAutoUpgradeOn": "Auto-actualizare: Pornit",
+    "BtnMaintHealth": "Reparare DISM + SFC",
+    "BtnMaintNetFlush": "Golire DNS & Winsock",
+    "BtnMaintWingetReset": "Reset surse Winget",
+    "BtnRestoreEdge": "Restaurează",
+    "BtnRestoreSnapshot": "Restaurează instantaneu",
+    "BtnServicesApplySafe": "Aplică sigure",
+    "BtnServicesRestore": "Restaurează instantaneu",
+    "BtnStep3ServicesTab": "Servicii Windows ({0})",
+    "Cat_Background": "Fundal",
+    "Cat_Legacy": "Moștenite",
+    "Cat_Telemetry": "Telemetrie",
+    "ChkPowerHibernate": "Hibernare",
+    "LblMaintTools": "Mentenanță și recuperare rapidă",
+    "LblPowerPlanTitle": "Plan energie:",
+    "LblServicesHint": "Gestionați în siguranță serviciile opționale Windows cu instantaneu.",
+    "LblUpdatePolicyTitle": "Windows Update:",
+    "MsgAppsPinned": "{0} pachet(e) fixat(e) împotriva actualizării automate.",
+    "MsgAppsUnpinned": "{0} pachet(e) eliberat(e).",
+    "MsgAutoUpgradeDisabled": "Sarcina săptămânală de auto-actualizare dezactivată.",
+    "MsgAutoUpgradeEnabled": "Sarcina săptămânală de auto-actualizare activată.",
+    "MsgConfirmRestoreEdge": "Ștergeți blocările Edge și reinstalați Microsoft Edge prin Winget?",
+    "MsgConfirmRestoreSnapshot": "Restaurați registrul la instantaneul de dinainte de WinForge?",
+    "MsgConfirmServicesRestore": "Restaurați serviciile modificate la modul inițial de pornire?",
+    "MsgConfirmServicesSafe": "Aplicați modul recomandat pentru {0} servicii sigure?",
+    "MsgEdgeRestored": "Politicile Edge șterse și browserul restaurat.",
+    "MsgMaintDone": "Sarcina de mentenanță a fost finalizată.",
+    "MsgOfflineBundleDone": "Descărcare offline gata: {0} reușite, {1} eșuate.",
+    "MsgPowerPlanApplied": "Planul activ de energie actualizat.",
+    "MsgServicesRestored": "Instantaneul serviciilor restaurat.",
+    "MsgSnapshotRestored": "Instantaneul registrului restaurat: {0} OK, {1} eșuate.",
+    "PowerPlanUltimate": "Performanță Maximă",
+    "PresetGamingBadge": "GAMING",
+    "PresetGamingDesc": "Tot ce e în Standard plus Steam, Epic, GOG, Heroic, Discord, OBS, MSI Afterburner, HWiNFO, GPU-Z și reglaje latență redusă.",
+    "PresetGamingTitle": "Gaming",
+    "PresetMinimalBadge": "CONFIDENȚIALITATE",
+    "PresetMinimalDesc": "Esențiale confidențialitate (LibreWolf, KeePassXC, 7-Zip, Everything) și curățare completă Telemetrie, AI, Reclame & Copilot.",
+    "PresetMinimalTitle": "Minimal Confidențialitate",
+    "ReportLineSnapshot": "Instantaneu anterior: {0}",
+    "ReviewRestorePointSkippedNote": "Punct de restaurare omis (VSS indisponibil sau limită activă)",
+    "ScopeDefault": "Domeniu: Implicit",
+    "ScopeMachine": "Domeniu: Sistem",
+    "ScopeUser": "Domeniu: Utilizator",
+    "SvcDesc_DiagTrack": "Colectează și transmite date de diagnostic și telemetrie Windows.",
+    "SvcDesc_Fax": "Permite trimiterea și primirea faxurilor.",
+    "SvcDesc_MapsBroker": "Gestionează descărcarea în fundal a hărților offline.",
+    "SvcDesc_RemoteRegistry": "Permite modificarea registrului de la distanță.",
+    "SvcDesc_RetailDemo": "Controlează modul demonstrativ din magazine.",
+    "SvcDesc_SysMain": "Preîncarcă aplicațiile frecvente pentru performanță.",
+    "SvcDesc_WSearch": "Oferă indexare și căutare rapidă de fișiere.",
+    "SvcDesc_WerSvc": "Raportează erorile când programele se opresc.",
+    "SvcDesc_XblAuthManager": "Oferă autentificare pentru Xbox Live.",
+    "SvcDesc_XblGameSave": "Sincronizează salvările Xbox Live.",
+    "SvcDesc_XboxNetApiSvc": "Susține funcțiile de rețea Xbox Live.",
+    "SvcDesc_dmwappushservice": "Direcționează mesajele push de telemetrie WAP.",
+    "SvcModeAuto": "Automat",
+    "SvcModeDisabled": "Dezactivat",
+    "SvcModeManual": "Manual",
+    "SvcStateRunning": "Rulează",
+    "SvcStateStopped": "Oprit",
+    "UpPolDefault": "Implicit Windows",
+    "UpPolKeep": "Păstrează actual",
+    "UpPolManual": "Doar notificare (Manual)",
+    "UpPolSecurity": "Doar securitate (Amână funcții)"
   },
   "el-GR": {
     "_meta": {
@@ -16159,9 +18851,78 @@ $sync.configs.locales = @'
     "BtnPreviewPlan": "Εντολές προεπισκόπησης",
     "MsgDryRunDone": "Δημιουργήθηκε προεπισκόπηση προσομοίωσης (δεν εφαρμόστηκαν αλλαγές στα Windows).",
     "ReviewDiskWarnText": "Χαμηλό ελεύθερο χώρο στη μονάδα δίσκου συστήματος ({0} GB δωρεάν). Τα μεγάλα εργαλεία ανάπτυξης ενδέχεται να απαιτούν περισσότερο χώρο στο δίσκο.",
-    "BtnHomeReloadLast": "Τελευταίο προφίλ"
+    "BtnHomeReloadLast": "Τελευταίο προφίλ",
+    "BtnApplyPowerPlan": "Ενεργοποίηση",
+    "BtnAppsOffline": "Πακέτο Offline",
+    "BtnAppsPin": "Καρφίτσωμα / Άρση",
+    "BtnAutoUpgradeOff": "Αυτ. αναβάθμιση: Όχι",
+    "BtnAutoUpgradeOn": "Αυτ. αναβάθμιση: Ναι",
+    "BtnMaintHealth": "Επισκευή DISM + SFC",
+    "BtnMaintNetFlush": "Εκκαθάριση DNS & Winsock",
+    "BtnMaintWingetReset": "Επαναφορά πηγών Winget",
+    "BtnRestoreEdge": "Επαναφορά",
+    "BtnRestoreSnapshot": "Επαναφορά στιγμιότυπου",
+    "BtnServicesApplySafe": "Εφαρμογή ασφαλών",
+    "BtnServicesRestore": "Επαναφορά στιγμιότυπου",
+    "BtnStep3ServicesTab": "Υπηρεσίες Windows ({0})",
+    "Cat_Background": "Παρασκήνιο",
+    "Cat_Legacy": "Παλαιά",
+    "Cat_Telemetry": "Τηλεμετρία",
+    "ChkPowerHibernate": "Αδρανοποίηση",
+    "LblMaintTools": "Γρήγορη συντήρηση & αποκατάσταση",
+    "LblPowerPlanTitle": "Σχέδιο ενέργειας:",
+    "LblServicesHint": "Ασφαλής διαχείριση προαιρετικών υπηρεσιών Windows με στιγμιότυπο.",
+    "LblUpdatePolicyTitle": "Windows Update:",
+    "MsgAppsPinned": "Καρφιτσώθηκαν {0} πακέτα έναντι αυτόματης αναβάθμισης.",
+    "MsgAppsUnpinned": "Αφαιρέθηκαν {0} πακέτα.",
+    "MsgAutoUpgradeDisabled": "Απενεργοποιήθηκε η εβδομαδιαία αυτόματη αναβάθμιση.",
+    "MsgAutoUpgradeEnabled": "Ενεργοποιήθηκε η εβδομαδιαία αυτόματη αναβάθμιση.",
+    "MsgConfirmRestoreEdge": "Κατάργηση αποκλεισμού Edge και επανεγκατάσταση Microsoft Edge μέσω Winget;",
+    "MsgConfirmRestoreSnapshot": "Επαναφορά μητρώου στο στιγμιότυπο πριν το WinForge;",
+    "MsgConfirmServicesRestore": "Επαναφορά τροποποιημένων υπηρεσιών στον αρχικό τρόπο εκκίνησης;",
+    "MsgConfirmServicesSafe": "Εφαρμογή προτεινόμενης λειτουργίας σε {0} ασφαλείς υπηρεσίες;",
+    "MsgEdgeRestored": "Οι πολιτικές Edge καθαρίστηκαν και ο browser αποκαταστάθηκε.",
+    "MsgMaintDone": "Η συντήρηση ολοκληρώθηκε.",
+    "MsgOfflineBundleDone": "Λήψη offline έτοιμη: {0} επιτυχείς, {1} αποτυχίες.",
+    "MsgPowerPlanApplied": "Ενημερώθηκε το ενεργό σχέδιο ενέργειας.",
+    "MsgServicesRestored": "Αποκαταστάθηκε το στιγμιότυπο υπηρεσιών.",
+    "MsgSnapshotRestored": "Αποκαταστάθηκε το στιγμιότυπο μητρώου: {0} ΟΚ, {1} αποτυχίες.",
+    "PowerPlanUltimate": "Υπέρτατη Απόδοση",
+    "PresetGamingBadge": "ΠΑΙΧΝΙΔΙΑ",
+    "PresetGamingDesc": "Όλα τα Βασικά συν Steam, Epic, GOG, Heroic, Discord, OBS, MSI Afterburner, HWiNFO, GPU-Z & βελτιστοποιήσεις χαμηλής καθυστέρησης.",
+    "PresetGamingTitle": "Gaming",
+    "PresetMinimalBadge": "ΑΠΟΡΡΗΤΟ",
+    "PresetMinimalDesc": "Βασικά εργαλεία απορρήτου (LibreWolf, KeePassXC, 7-Zip, Everything) με πλήρη αφαίρεση τηλεμετρίας, AI, διαφημίσεων & Copilot.",
+    "PresetMinimalTitle": "Ελάχιστο Απόρρητο",
+    "ReportLineSnapshot": "Στιγμιότυπο πριν την αλλαγή: {0}",
+    "ReviewRestorePointSkippedNote": "Παράλειψη σημείου επαναφοράς (VSS ανενεργό ή όριο ενεργό)",
+    "ScopeDefault": "Εμβέλεια: Προεπιλογή",
+    "ScopeMachine": "Εμβέλεια: Σύστημα",
+    "ScopeUser": "Εμβέλεια: Χρήστης",
+    "SvcDesc_DiagTrack": "Συλλέγει και αποστέλλει δεδομένα διαγνωστικών και τηλεμετρίας Windows.",
+    "SvcDesc_Fax": "Επιτρέπει αποστολή και λήψη φαξ.",
+    "SvcDesc_MapsBroker": "Διαχειρίζεται λήψεις χαρτών offline στο παρασκήνιο.",
+    "SvcDesc_RemoteRegistry": "Επιτρέπει απομακρυσμένη τροποποίηση του μητρώου.",
+    "SvcDesc_RetailDemo": "Ελέγχει τη λειτουργία επίδειξης καταστήματος Windows.",
+    "SvcDesc_SysMain": "Προφορτώνει συχνές εφαρμογές για καλύτερη απόδοση.",
+    "SvcDesc_WSearch": "Παρέχει ευρετηρίαση και γρήγορη αναζήτηση αρχείων.",
+    "SvcDesc_WerSvc": "Αναφέρει σφάλματα όταν τα προγράμματα σταματούν.",
+    "SvcDesc_XblAuthManager": "Παρέχει έλεγχο ταυτότητας για Xbox Live.",
+    "SvcDesc_XblGameSave": "Συγχρονίζει αποθηκεύσεις παιχνιδιών Xbox Live.",
+    "SvcDesc_XboxNetApiSvc": "Υποστηρίζει λειτουργίες δικτύου Xbox Live.",
+    "SvcDesc_dmwappushservice": "Δρομολογεί μηνύματα push τηλεμετρίας WAP.",
+    "SvcModeAuto": "Αυτόματα",
+    "SvcModeDisabled": "Απενεργοποιημένη",
+    "SvcModeManual": "Χειροκίνητα",
+    "SvcStateRunning": "Εκτελείται",
+    "SvcStateStopped": "Σταματημένη",
+    "UpPolDefault": "Προεπιλογή Windows",
+    "UpPolKeep": "Διατήρηση τρέχουσας",
+    "UpPolManual": "Μόνο ειδοποίηση (Χειροκίνητα)",
+    "UpPolSecurity": "Μόνο ασφάλεια (Αναβολή)"
   }
 }
+
 '@ | ConvertFrom-Json
 $sync.configs.presets = @'
 {
@@ -16267,8 +19028,188 @@ $sync.configs.presets = @'
       "FC_DoNotRestartDevicesAutomatically"
     ],
     "DebloatDefaultSafe": true
+  },
+  "GamingLowLatency": {
+    "Name": "Gaming",
+    "Extends": "EssentialFresh",
+    "Description": "Everything in Standard plus Steam, Epic Games, GOG Galaxy, Heroic, Discord, OBS Studio, MSI Afterburner, HWiNFO, GPU-Z, VC++/DirectX/.NET & gaming latency optimizations.",
+    "Apps": [
+      "steam",
+      "epicgames",
+      "gog",
+      "heroiclauncher",
+      "discord",
+      "obs",
+      "msiafterburner",
+      "hwinfo",
+      "gpuz",
+      "vc2015_32"
+    ],
+    "Tweaks": [
+      "FC_DisableGameBar",
+      "FC_DisableGameDVR",
+      "FC_DisablePowerThrottling",
+      "FC_OptimizeVisualEffectsforPerformance",
+      "FC_DisableEnhancePointerPrecision",
+      "FC_DisableNetworkThrottling",
+      "FC_OptimizeMultimediaCPUPriority",
+      "WinForge_UltimatePerformance",
+      "FC_DoNotncludeDriversinUpdates"
+    ],
+    "DebloatDefaultSafe": true
+  },
+  "MinimalPrivacy": {
+    "Name": "Minimal Privacy",
+    "Description": "Privacy-first essentials (LibreWolf, KeePassXC, 7-Zip, Everything) with comprehensive Telemetry, AI, Ads, Tracking, and Copilot removal.",
+    "Apps": [
+      "7zip",
+      "everything",
+      "keepassxc",
+      "librewolf"
+    ],
+    "Tweaks": [
+      "FC_DisableFileExplorerAds",
+      "FC_DisableFinishSetupAds",
+      "FC_DisableLockScreenAds",
+      "FC_DisablePersonalizedAds",
+      "FC_DisableSettingsAppAds",
+      "FC_DisableStartMenuAds",
+      "FC_DisableTailoredExperiences",
+      "FC_DisableTipsandSuggestions",
+      "FC_DisableWelcomeExperienceAds",
+      "FC_DisableAServiceAutostart",
+      "FC_DisableClickToDo",
+      "FC_DisableCopilotonTaskbar",
+      "FC_DisableEdgeAFeatures",
+      "FC_DisableNotepadAFeatures",
+      "FC_DisablePaintAFeatures",
+      "FC_DisableRecall",
+      "FC_DisableSearchBoxSuggestions",
+      "FC_DisableBingSearchinStartMenu",
+      "WPFTweaksWindowsAI",
+      "FC_DisableActivityHistory",
+      "FC_DisableAppLaunchTracking",
+      "FC_ReduceDiagnosticData",
+      "FC_DisableFindMyDevice",
+      "FC_DisableLocationTracking",
+      "FC_DisableLockScreenSlideshow",
+      "FC_DisableNarratorOnlineServices",
+      "FC_DisableOnlineSpeechRecognition",
+      "FC_DisableSilentAppnstallation",
+      "FC_DisableWindowsSpotlightLockScreen",
+      "WPFTweaksTelemetry",
+      "WPFTweaksWPBT",
+      "FC_DisableEdgeBrowserSignin",
+      "FC_DisableEdgeDefaultTopSites",
+      "WPFTweaksEdgeDebloat",
+      "FC_ShowFileExtensions",
+      "FC_OpenFileExplorerinThisPC",
+      "FC_HideSettingsHomePage"
+    ],
+    "DebloatDefaultSafe": true
   }
 }
+
+'@ | ConvertFrom-Json
+$sync.configs.services = @'
+[
+  {
+    "Name": "DiagTrack",
+    "DisplayName": "Connected User Experiences and Telemetry",
+    "Category": "Telemetry",
+    "TargetMode": "Disabled",
+    "Recommendation": "safe",
+    "DescKey": "SvcDesc_DiagTrack"
+  },
+  {
+    "Name": "dmwappushservice",
+    "DisplayName": "WAP Push Message Routing Service",
+    "Category": "Telemetry",
+    "TargetMode": "Disabled",
+    "Recommendation": "safe",
+    "DescKey": "SvcDesc_dmwappushservice"
+  },
+  {
+    "Name": "WerSvc",
+    "DisplayName": "Windows Error Reporting Service",
+    "Category": "Telemetry",
+    "TargetMode": "Manual",
+    "Recommendation": "safe",
+    "DescKey": "SvcDesc_WerSvc"
+  },
+  {
+    "Name": "MapsBroker",
+    "DisplayName": "Downloaded Maps Manager",
+    "Category": "Background",
+    "TargetMode": "Disabled",
+    "Recommendation": "safe",
+    "DescKey": "SvcDesc_MapsBroker"
+  },
+  {
+    "Name": "Fax",
+    "DisplayName": "Fax Service",
+    "Category": "Legacy",
+    "TargetMode": "Disabled",
+    "Recommendation": "safe",
+    "DescKey": "SvcDesc_Fax"
+  },
+  {
+    "Name": "RetailDemo",
+    "DisplayName": "Retail Demo Service",
+    "Category": "Legacy",
+    "TargetMode": "Disabled",
+    "Recommendation": "safe",
+    "DescKey": "SvcDesc_RetailDemo"
+  },
+  {
+    "Name": "RemoteRegistry",
+    "DisplayName": "Remote Registry",
+    "Category": "Security",
+    "TargetMode": "Disabled",
+    "Recommendation": "safe",
+    "DescKey": "SvcDesc_RemoteRegistry"
+  },
+  {
+    "Name": "SysMain",
+    "DisplayName": "SysMain (Superfetch)",
+    "Category": "Performance",
+    "TargetMode": "Manual",
+    "Recommendation": "caution",
+    "DescKey": "SvcDesc_SysMain"
+  },
+  {
+    "Name": "XblAuthManager",
+    "DisplayName": "Xbox Live Auth Manager",
+    "Category": "Gaming",
+    "TargetMode": "Manual",
+    "Recommendation": "caution",
+    "DescKey": "SvcDesc_XblAuthManager"
+  },
+  {
+    "Name": "XblGameSave",
+    "DisplayName": "Xbox Live Game Save",
+    "Category": "Gaming",
+    "TargetMode": "Manual",
+    "Recommendation": "caution",
+    "DescKey": "SvcDesc_XblGameSave"
+  },
+  {
+    "Name": "XboxNetApiSvc",
+    "DisplayName": "Xbox Live Networking Service",
+    "Category": "Gaming",
+    "TargetMode": "Manual",
+    "Recommendation": "caution",
+    "DescKey": "SvcDesc_XboxNetApiSvc"
+  },
+  {
+    "Name": "WSearch",
+    "DisplayName": "Windows Search Indexer",
+    "Category": "Performance",
+    "TargetMode": "Manual",
+    "Recommendation": "caution",
+    "DescKey": "SvcDesc_WSearch"
+  }
+]
 
 '@ | ConvertFrom-Json
 $sync.configs.tweaks = @'
@@ -19453,7 +22394,7 @@ $sync.XamlText = @'
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Tag="{Binding Key}" AutomationProperties.AutomationId="{Binding AutomationId}" AutomationProperties.Name="{Binding Name}" Margin="6,0" Cursor="Hand" FocusVisualStyle="{x:Null}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                                        <Button Tag="{Binding Key}" AutomationProperties.AutomationId="{Binding AutomationId}" AutomationProperties.Name="{Binding Name}" Margin="6,0,6,10" Cursor="Hand" FocusVisualStyle="{x:Null}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
                                             <Button.Template>
                                                 <ControlTemplate TargetType="Button">
                                                     <Border x:Name="cardBd" Background="{Binding CardBg}" BorderBrush="{Binding CardBorder}" BorderThickness="1.3" CornerRadius="10" Padding="0">
@@ -19463,32 +22404,32 @@ $sync.XamlText = @'
                                                                 <RowDefinition Height="*"/>
                                                             </Grid.RowDefinitions>
                                                             <Border Grid.Row="0" Background="{Binding TopStripeBrush}" CornerRadius="9,9,0,0"/>
-                                                            <Grid Grid.Row="1" Margin="20,18,20,18">
+                                                            <Grid Grid.Row="1" Margin="18,14,18,14">
                                                                 <Grid.RowDefinitions>
                                                                     <RowDefinition Height="Auto"/>
                                                                     <RowDefinition Height="*"/>
                                                                     <RowDefinition Height="Auto"/>
                                                                     <RowDefinition Height="Auto"/>
                                                                 </Grid.RowDefinitions>
-                                                                <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                                                                <DockPanel Grid.Row="0" Margin="0,0,0,10">
                                                                     <Grid DockPanel.Dock="Right" Width="20" Height="20" VerticalAlignment="Top" Margin="8,2,0,0">
                                                                         <Ellipse Stroke="{Binding RingBrush}" StrokeThickness="1.8" Fill="#141418"/>
                                                                         <Ellipse Width="10" Height="10" Fill="{Binding AccentColor}" Visibility="{Binding DotVisibility}"/>
                                                                     </Grid>
                                                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                                        <Border Width="42" Height="42" CornerRadius="9" Background="{Binding BadgeBg}" BorderBrush="{Binding BadgeBorder}" BorderThickness="1" Margin="0,0,13,0">
-                                                                            <TextBlock Text="{Binding IconGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="18" Foreground="{Binding AccentColor}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                        <Border Width="40" Height="40" CornerRadius="9" Background="{Binding BadgeBg}" BorderBrush="{Binding BadgeBorder}" BorderThickness="1" Margin="0,0,12,0">
+                                                                            <TextBlock Text="{Binding IconGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="17" Foreground="{Binding AccentColor}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                                         </Border>
                                                                         <StackPanel VerticalAlignment="Center">
-                                                                            <TextBlock Text="{Binding Name}" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                                                            <Border Background="{Binding BadgeBg}" BorderBrush="{Binding BadgeBorder}" BorderThickness="1" CornerRadius="4" Padding="7,2" HorizontalAlignment="Left" Margin="0,4,0,0">
+                                                                            <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                                                            <Border Background="{Binding BadgeBg}" BorderBrush="{Binding BadgeBorder}" BorderThickness="1" CornerRadius="4" Padding="7,2" HorizontalAlignment="Left" Margin="0,3,0,0">
                                                                                 <TextBlock Text="{Binding RoleBadge}" FontSize="10" FontWeight="Bold" Foreground="{Binding AccentColor}"/>
                                                                             </Border>
                                                                         </StackPanel>
                                                                     </StackPanel>
                                                                 </DockPanel>
-                                                                <TextBlock Grid.Row="1" Text="{Binding Description}" FontSize="12.5" Foreground="#B4B4BE" LineHeight="19" TextWrapping="Wrap" MinHeight="42" VerticalAlignment="Top"/>
-                                                                <Border Grid.Row="2" Background="#141418" BorderBrush="#262630" BorderThickness="1" CornerRadius="7" Padding="10,8" Margin="0,14,0,12">
+                                                                <TextBlock Grid.Row="1" Text="{Binding Description}" FontSize="12" Foreground="#B4B4BE" LineHeight="18" TextWrapping="Wrap" MinHeight="34" VerticalAlignment="Top"/>
+                                                                <Border Grid.Row="2" Background="#141418" BorderBrush="#262630" BorderThickness="1" CornerRadius="7" Padding="10,7" Margin="0,10,0,10">
                                                                     <DockPanel>
                                                                         <TextBlock DockPanel.Dock="Right" Text="{Binding ExtraAppsLabel}" Visibility="{Binding ExtraAppsVis}" FontSize="11.5" FontWeight="SemiBold" Foreground="#8E8E9B" VerticalAlignment="Center" Margin="6,0,0,0"/>
                                                                         <ItemsControl ItemsSource="{Binding PreviewIcons}">
@@ -19600,7 +22541,7 @@ $sync.XamlText = @'
                                     </CheckBox>
                                 </WrapPanel>
                             </DockPanel>
-                            <DockPanel LastChildFill="False">
+                            <DockPanel LastChildFill="True">
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                                     <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" FontSize="11.5" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,6,0"/>
                                     <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" FontSize="11.5" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,0,6,0"/>
@@ -19611,6 +22552,12 @@ $sync.XamlText = @'
                                         <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                     </Button>
                                 </StackPanel>
+                                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <ComboBox x:Name="CmbWingetScope" Style="{StaticResource DarkComboBox}" Height="27" Width="128" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,6,0"/>
+                                    <Button x:Name="BtnAppsPinSelected" Style="{StaticResource SecondaryBtn}" Height="27" Padding="9,0" FontSize="11.5" Tag="loc:BtnAppsPin" Content="Pin / Unpin" IsEnabled="False" Margin="0,0,6,0"/>
+                                    <Button x:Name="BtnAppsOfflineDownload" Style="{StaticResource SecondaryBtn}" Height="27" Padding="9,0" FontSize="11.5" Tag="loc:BtnAppsOffline" Content="Offline Bundle" IsEnabled="False" Margin="0,0,6,0"/>
+                                    <Button x:Name="BtnAppsAutoUpgradeTask" Style="{StaticResource SecondaryBtn}" Height="27" Padding="9,0" FontSize="11.5" Content="Auto-Upgrade: Off"/>
+                                </WrapPanel>
                             </DockPanel>
                         </StackPanel>
 
@@ -19828,9 +22775,12 @@ $sync.XamlText = @'
 
                             <Border Background="#18181E" BorderBrush="#2A2A34" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,8,0">
                                 <DockPanel LastChildFill="True">
-                                    <Border x:Name="BadgeEdgeState" DockPanel.Dock="Right" Background="#26262C" CornerRadius="4" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock x:Name="TxtEdgeState" Text="-" FontSize="10.5" FontWeight="Medium" Foreground="#A1A1AA"/>
-                                    </Border>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                                        <Button x:Name="BtnRestoreEdge" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="22" Padding="7,0" Margin="0,0,5,0" FontSize="10.5" Foreground="#86EFAC" BorderBrush="#235334" Tag="loc:BtnRestoreEdge" Content="Restore"/>
+                                        <Border x:Name="BadgeEdgeState" Background="#26262C" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
+                                            <TextBlock x:Name="TxtEdgeState" Text="-" FontSize="10.5" FontWeight="Medium" Foreground="#A1A1AA"/>
+                                        </Border>
+                                    </StackPanel>
                                     <CheckBox x:Name="ChkQueueRemoveEdge" IsChecked="False" VerticalAlignment="Center">
                                         <TextBlock Tag="loc:ChkQueueRemoveEdge" Text="Uninstall Microsoft Edge" TextWrapping="Wrap" Foreground="#E4E4E7" FontSize="12" FontWeight="Medium"/>
                                     </CheckBox>
@@ -19875,7 +22825,8 @@ $sync.XamlText = @'
 
                         <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,0,0,8">
                             <Button x:Name="BtnStep3TabAppx" Style="{StaticResource SecondaryBtn}" Height="28" Padding="12,0" Margin="0,0,8,0" Background="#1E293B" BorderBrush="#38BDF8" Foreground="#F4F4F5" Content="Pre-Installed Apps (0)"/>
-                            <Button x:Name="BtnStep3TabStartup" Style="{StaticResource SecondaryBtn}" Height="28" Padding="12,0" Content="Startup Manager (0)"/>
+                            <Button x:Name="BtnStep3TabStartup" Style="{StaticResource SecondaryBtn}" Height="28" Padding="12,0" Margin="0,0,8,0" Content="Startup Manager (0)"/>
+                            <Button x:Name="BtnStep3TabServices" Style="{StaticResource SecondaryBtn}" Height="28" Padding="12,0" Content="Windows Services (0)"/>
                         </StackPanel>
 
                         <Grid x:Name="PanelStep3Appx" Grid.Row="4">
@@ -20007,6 +22958,70 @@ $sync.XamlText = @'
                                 <Button x:Name="BtnStartupResetFilters" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetFilters" Content="Reset Filters" HorizontalAlignment="Center"/>
                             </StackPanel>
                         </Grid>
+
+                        <Grid x:Name="PanelStep3Services" Grid.Row="4" Visibility="Collapsed">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <DockPanel Grid.Row="0" Margin="0,0,0,8" LastChildFill="True">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,4">
+                                    <Button x:Name="BtnServicesApplySafe" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnServicesApplySafe" Content="Apply Safe Defaults" Margin="0,0,6,0"/>
+                                    <Button x:Name="BtnServicesRestoreDefaults" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnServicesRestore" Content="Restore Snapshot" Margin="0,0,6,0"/>
+                                    <Button x:Name="BtnServicesRefresh" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnStartupRefresh" Content="Refresh"/>
+                                </StackPanel>
+                                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Grid Width="210" Margin="0,0,10,4">
+                                        <TextBox x:Name="TxtServicesSearch" Style="{StaticResource DarkTextBox}" Width="210"/>
+                                        <TextBlock x:Name="HintServicesSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
+                                        <Button x:Name="BtnServicesSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
+                                    </Grid>
+                                    <TextBlock Tag="loc:LblServicesHint" Text="Manage optional background Windows services with snapshot restore." Foreground="#A1A1AA" FontSize="12" VerticalAlignment="Center" Margin="0,0,0,4"/>
+                                </WrapPanel>
+                            </DockPanel>
+                            <ListBox x:Name="LstServices" Grid.Row="1" Style="{StaticResource CardGridListBox}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border x:Name="card" Background="#1C1C22" BorderBrush="#2C2C36" BorderThickness="1" CornerRadius="8" Padding="11,9" Margin="0,0,7,7" ToolTip="{Binding Description}">
+                                            <StackPanel>
+                                                <DockPanel Margin="0,0,0,4">
+                                                    <Border DockPanel.Dock="Right" Background="{Binding StatusBg}" CornerRadius="4" Padding="7,2" VerticalAlignment="Center" Margin="6,0,0,0">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Ellipse Width="5.5" Height="5.5" Fill="{Binding StatusDot}" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="{Binding ModeLabel}" FontSize="10.5" FontWeight="Medium" Foreground="{Binding StatusFg}"/>
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="13" Foreground="#F4F4F5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                </DockPanel>
+                                                <TextBlock FontSize="10.5" Foreground="#7DD3FC" Margin="0,0,0,4">
+                                                    <Run Text="{Binding Name}" FontFamily="Consolas"/>
+                                                    <Run Text=" · " Foreground="#52525B"/>
+                                                    <Run Text="{Binding Category}" Foreground="#9CA3AF"/>
+                                                    <Run Text=" · " Foreground="#52525B"/>
+                                                    <Run Text="{Binding StateLabel}" Foreground="#D4D4D8"/>
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding Description}" Foreground="#A1A1AA" FontSize="11" TextWrapping="Wrap" MaxHeight="30" TextTrimming="CharacterEllipsis" Margin="0,0,0,8"/>
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                    <Button x:Name="BtnSvcAuto" Style="{StaticResource SecondaryBtn}" Height="24" Padding="8,0" FontSize="11" Content="{Binding LblAuto}" Margin="0,0,5,0"/>
+                                                    <Button x:Name="BtnSvcManual" Style="{StaticResource SecondaryBtn}" Height="24" Padding="8,0" FontSize="11" Content="{Binding LblManual}" Margin="0,0,5,0"/>
+                                                    <Button x:Name="BtnSvcDisable" Style="{StaticResource SecondaryBtn}" Height="24" Padding="8,0" FontSize="11" Content="{Binding LblDisabled}" Foreground="#FDE68A" BorderBrush="#784F16"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+                                        <DataTemplate.Triggers>
+                                            <Trigger SourceName="card" Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="card" Property="BorderBrush" Value="#4B4B5C"/>
+                                            </Trigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <StackPanel x:Name="EmptyServicesPanel" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                                <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="#52525B" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                                <TextBlock Tag="loc:LblNoSearchResults" Text="No matching items found." FontSize="13.5" FontWeight="SemiBold" Foreground="#A1A1AA" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                                <Button x:Name="BtnServicesResetFilters" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetFilters" Content="Reset Filters" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Grid>
                     </Grid>
                 </TabItem>
 
@@ -20033,6 +23048,7 @@ $sync.XamlText = @'
                                 <Button x:Name="BtnTweaksScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0" Margin="0,0,5,0">
                                     <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                 </Button>
+                                <Button x:Name="BtnTweaksRestoreSnapshot" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnRestoreSnapshot" Content="Restore Snapshot" Visibility="Collapsed" BorderBrush="#264D73" Foreground="#7DD3FC" Margin="0,0,5,0"/>
                                 <Button x:Name="BtnTweaksRevert" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnRevertSelected" Content="Revert Selected"/>
                             </StackPanel>
                             <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -20095,24 +23111,43 @@ $sync.XamlText = @'
                         </StackPanel>
 
                         <Border Grid.Row="3" Style="{StaticResource CardBorder}" Margin="0,10,0,0" Padding="12,9">
-                            <DockPanel>
-                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button x:Name="BtnVerifyDns" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnVerifyDns" Content="Verify DNS" Margin="0,0,6,0"/>
-                                    <Button x:Name="BtnBenchmarkDnsNow" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnRetestDns" Content="Re-test DNS" Margin="0,0,6,0"/>
-                                    <Button x:Name="BtnResetDns" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetDns" Content="Reset DHCP"/>
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#4CC2FF" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <TextBlock Tag="loc:LblDnsTitle" Text="DNS &amp; Network" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                    <ComboBox x:Name="CmbDnsProvider" Style="{StaticResource DarkComboBox}" Width="330" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
-                                    <Border x:Name="BadgeDnsDoh" Background="#16261D" BorderBrush="#235334" BorderThickness="1" CornerRadius="4" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
-                                        <TextBlock x:Name="TxtDnsDohBadge" Text="DoH" FontSize="10.5" FontWeight="SemiBold" Foreground="#86EFAC"/>
-                                    </Border>
-                                    <Button x:Name="BtnDnsRecommended" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" Margin="8,0,0,0" BorderBrush="#264D73" Background="#152436" Visibility="Collapsed">
-                                        <TextBlock x:Name="TxtDnsRecommendedLabel" Text="" FontSize="11.5" FontWeight="SemiBold" Foreground="#7DD3FC"/>
-                                    </Button>
-                                </StackPanel>
-                            </DockPanel>
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,8">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button x:Name="BtnVerifyDns" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnVerifyDns" Content="Verify DNS" Margin="0,0,6,0"/>
+                                        <Button x:Name="BtnBenchmarkDnsNow" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnRetestDns" Content="Re-test DNS" Margin="0,0,6,0"/>
+                                        <Button x:Name="BtnResetDns" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetDns" Content="Reset DHCP"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#4CC2FF" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                        <TextBlock Tag="loc:LblDnsTitle" Text="DNS &amp; Network" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <ComboBox x:Name="CmbDnsProvider" Style="{StaticResource DarkComboBox}" Width="310" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                                        <Border x:Name="BadgeDnsDoh" Background="#16261D" BorderBrush="#235334" BorderThickness="1" CornerRadius="4" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
+                                            <TextBlock x:Name="TxtDnsDohBadge" Text="DoH" FontSize="10.5" FontWeight="SemiBold" Foreground="#86EFAC"/>
+                                        </Border>
+                                        <Button x:Name="BtnDnsRecommended" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" Margin="8,0,0,0" BorderBrush="#264D73" Background="#152436" Visibility="Collapsed">
+                                            <TextBlock x:Name="TxtDnsRecommendedLabel" Text="" FontSize="11.5" FontWeight="SemiBold" Foreground="#7DD3FC"/>
+                                        </Button>
+                                    </StackPanel>
+                                </DockPanel>
+                                <Border Height="1" Background="#2A2A33" Margin="0,0,0,8"/>
+                                <DockPanel LastChildFill="False">
+                                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,18,0">
+                                        <TextBlock Text="&#xE895;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#A78BFA" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                        <TextBlock Tag="loc:LblUpdatePolicyTitle" Text="Windows Update:" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <ComboBox x:Name="CmbUpdatePolicy" Style="{StaticResource DarkComboBox}" Height="27" Width="210" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                                    </StackPanel>
+                                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="&#xE945;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#34D399" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                        <TextBlock Tag="loc:LblPowerPlanTitle" Text="Power Plan:" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <ComboBox x:Name="CmbPowerPlan" Style="{StaticResource DarkComboBox}" Height="27" Width="195" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,6,0"/>
+                                        <Button x:Name="BtnApplyPowerPlan" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" FontSize="11.5" Tag="loc:BtnApplyPowerPlan" Content="Set Active" Margin="0,0,10,0"/>
+                                        <CheckBox x:Name="ChkPowerHibernate" VerticalAlignment="Center">
+                                            <TextBlock Tag="loc:ChkPowerHibernate" Text="Hibernation" Foreground="#D4D4D8" FontSize="12"/>
+                                        </CheckBox>
+                                    </StackPanel>
+                                </DockPanel>
+                            </StackPanel>
                         </Border>
                     </Grid>
                 </TabItem>
@@ -20261,6 +23296,21 @@ $sync.XamlText = @'
                                     <TextBox x:Name="TxtReviewDetailedReport" Visibility="Collapsed" IsReadOnly="True" VerticalScrollBarVisibility="Auto" MaxHeight="135" Margin="0,8,0,0" Padding="8,6" Background="#101B15" Foreground="#D4D4D8" BorderBrush="#235334" BorderThickness="1" FontFamily="Consolas" FontSize="11.5" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
+
+                            <Border Style="{StaticResource CardBorder}" Padding="12,9" Margin="0,10,0,0">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button x:Name="BtnMaintHealth" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11.5" Tag="loc:BtnMaintHealth" Content="DISM + SFC Repair" Margin="0,0,6,0"/>
+                                        <Button x:Name="BtnMaintWingetReset" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11.5" Tag="loc:BtnMaintWingetReset" Content="Reset Winget Sources" Margin="0,0,6,0"/>
+                                        <Button x:Name="BtnMaintNetFlush" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11.5" Tag="loc:BtnMaintNetFlush" Content="Flush DNS &amp; Winsock" Margin="0,0,6,0"/>
+                                        <Button x:Name="BtnMaintRestoreSnapshot" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11.5" Tag="loc:BtnRestoreSnapshot" Content="Restore Snapshot" BorderBrush="#264D73" Foreground="#7DD3FC"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#38BDF8" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                        <TextBlock Tag="loc:LblMaintTools" Text="Quick System Maintenance &amp; Recovery" FontSize="12.5" FontWeight="SemiBold" Foreground="#E4E4E7" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
                         </StackPanel>
                     </ScrollViewer>
                 </TabItem>
@@ -20382,6 +23432,8 @@ if (-not $sync.IsCompiled) {
 function Invoke-WinForgeHeadlessPlan {
     param(
         [string[]]$Apps = @(),
+        [object[]]$CustomApps = @(),
+        [string[]]$RuntimeIds = @(),
         [string[]]$Tweaks = @(),
         [string[]]$DebloatIds = @(),
         [bool]$DebloatSafe = $false,
@@ -20390,6 +23442,10 @@ function Invoke-WinForgeHeadlessPlan {
         [bool]$DisableDefender = $false,
         [bool]$RemoveXbox = $false,
         [bool]$CleanCache = $false,
+        [bool]$GpuPrimaryTool = $false,
+        [bool]$GpuDdu = $false,
+        [string]$WingetScope = "",
+        [string]$UpdatePolicy = "Keep",
         [string]$Dns = "__KEEP__",
         [switch]$DryRun,
         [switch]$Revert,
@@ -20400,13 +23456,65 @@ function Invoke-WinForgeHeadlessPlan {
     if ($targetDebloat.Count -eq 0 -and $DebloatSafe) {
         $targetDebloat = @($sync.configs.appx_debloat | Where-Object { $_.SelectedByDefault } | ForEach-Object { $_.PackageId })
     }
+    $resolvedAppIds = @($Apps | Where-Object { $_ })
+    foreach ($ca in $CustomApps) {
+        $wid = if ($ca -is [string]) { $ca } elseif ($ca.WingetId) { [string]$ca.WingetId } elseif ($ca.Id) { [string]$ca.Id } else { "" }
+        if ($wid -and ($resolvedAppIds -notcontains $wid)) { $resolvedAppIds += $wid }
+    }
+    $extraWingetIds = @()
+    if ($GpuPrimaryTool -and (Get-Command Get-WinForgeGpuInfo -ErrorAction SilentlyContinue)) {
+        foreach ($g in (Get-WinForgeGpuInfo)) {
+            if ($g.PrimaryTool -and ($extraWingetIds -notcontains $g.PrimaryTool)) { $extraWingetIds += [string]$g.PrimaryTool }
+        }
+    }
+    if ($GpuDdu -and ($extraWingetIds -notcontains "Wagnardsoft.DisplayDriverUninstaller")) {
+        $extraWingetIds += "Wagnardsoft.DisplayDriverUninstaller"
+    }
+    if ($RuntimeIds -and $RuntimeIds.Count -gt 0 -and $sync.configs.gpu_drivers -and $sync.configs.gpu_drivers.CoreRuntimes) {
+        foreach ($rt in $sync.configs.gpu_drivers.CoreRuntimes) {
+            if (($RuntimeIds -contains $rt.Id) -and $rt.WingetId -and ($extraWingetIds -notcontains $rt.WingetId)) {
+                $extraWingetIds += [string]$rt.WingetId
+            }
+        }
+    }
+
+    $targetTweakObjs = @()
+    foreach ($twId in @($Tweaks | Where-Object { $_ })) {
+        $twObj = $sync.configs.tweaks | Where-Object { $_.Id -eq $twId } | Select-Object -First 1
+        if ($twObj) { $targetTweakObjs += $twObj }
+    }
+
     if ($DryRun) {
-        $appList = @($Apps | Where-Object { $_ })
-        $twList = @($Tweaks | Where-Object { $_ })
-        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Previewing plan without modifying Windows (TweakAction=$tweakAction):"
-        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Apps ($($appList.Count)): $($appList -join ', ')"
-        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Tweaks ($($twList.Count) - $tweakAction): $($twList -join ', ')"
-        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Cleanup Appx ($($targetDebloat.Count)): $($targetDebloat -join ', ') | OneDrive=$OneDrive | Edge=$RemoveEdge | Defender=$DisableDefender | Xbox=$RemoveXbox | Cache=$CleanCache | DNS=$Dns"
+        $scopeNote = if ($WingetScope) { " --scope $WingetScope" } else { "" }
+        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Previewing command plan without modifying Windows (TweakAction=$tweakAction):"
+        foreach ($gid in $extraWingetIds) {
+            $t = Resolve-WinForgeWingetTarget -RawId $gid
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] winget install --id $($t.PackageId) --exact$scopeNote --silent"
+        }
+        foreach ($aid in $resolvedAppIds) {
+            $appDef = $sync.configs.applications | Where-Object { $_.Id -eq $aid -or $_.WingetId -eq $aid } | Select-Object -First 1
+            $wid = if ($appDef -and $appDef.WingetId) { $appDef.WingetId } else { $aid }
+            $t = Resolve-WinForgeWingetTarget -RawId $wid
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] winget install --id $($t.PackageId) --exact$scopeNote --silent ($aid)"
+        }
+        foreach ($tw in $targetTweakObjs) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [$tweakAction Tweak] $($tw.Title) ($($tw.Id))"
+            if ($tw.Registry) {
+                foreach ($r in $tw.Registry) {
+                    $valStr = if ($Revert) { [string]$r.DefaultValue } else { [string]$r.ApplyValue }
+                    Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN]   REG $($r.Path)\$($r.Name) = $valStr"
+                }
+            }
+        }
+        if ($UpdatePolicy -and $UpdatePolicy -ne "Keep") {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [UpdatePolicy] Set-WinForgeWindowsUpdatePolicy -PolicyMode $UpdatePolicy"
+        }
+        if ($Dns -eq "__DHCP__") {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [DNS] Set-DnsClientServerAddress -ResetServerAddresses"
+        } elseif ($Dns -and $Dns -ne "__KEEP__") {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [DNS] Set-DnsClientServerAddress + DoH ($Dns)"
+        }
+        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Cleanup Appx ($($targetDebloat.Count)): $($targetDebloat -join ', ') | OneDrive=$OneDrive | Edge=$RemoveEdge | Defender=$DisableDefender | Xbox=$RemoveXbox | Cache=$CleanCache"
         return $true
     }
     if (Get-Command Set-WinForgeSleepPrevention -ErrorAction SilentlyContinue) { $null = Set-WinForgeSleepPrevention -Enable $true }
@@ -20415,20 +23523,29 @@ function Invoke-WinForgeHeadlessPlan {
         if (-not $SkipRestorePoint -and (Test-WinForgeAdmin)) {
             $null = New-WinForgeRestorePoint
         }
-        if (-not $Revert -and $Apps -and $Apps.Count -gt 0) {
-            $appRes = Install-WinForgeApps -AppIds $Apps
+        if (-not $Revert -and $extraWingetIds.Count -gt 0) {
+            foreach ($gPkg in $extraWingetIds) {
+                $gCode = Invoke-WinForgeWingetInstallById -RawId $gPkg -Scope $WingetScope
+                if (-not (Test-WinForgeWingetSuccessCode -ExitCode ([int]$gCode))) { $hadFailure = $true }
+            }
+        }
+        if (-not $Revert -and $resolvedAppIds.Count -gt 0) {
+            $appRes = Install-WinForgeApps -AppIds $resolvedAppIds -Scope $WingetScope
             if ($appRes -and $appRes.Failed -gt 0) { $hadFailure = $true }
         }
         $appliedTweaks = @()
-        if ($Tweaks -and $Tweaks.Count -gt 0) {
-            foreach ($twId in $Tweaks) {
-                $tw = $sync.configs.tweaks | Where-Object { $_.Id -eq $twId } | Select-Object -First 1
-                if ($tw) {
-                    $appliedTweaks += $tw
-                    $twOk = Invoke-WinForgeTweak -Tweak $tw -Action $tweakAction
-                    if (-not $twOk) { $hadFailure = $true }
-                }
+        if ($targetTweakObjs.Count -gt 0) {
+            if ($tweakAction -eq "Apply" -and (Get-Command New-WinForgeTweakSnapshot -ErrorAction SilentlyContinue)) {
+                $null = New-WinForgeTweakSnapshot -Tweaks $targetTweakObjs
             }
+            foreach ($tw in $targetTweakObjs) {
+                $appliedTweaks += $tw
+                $twOk = Invoke-WinForgeTweak -Tweak $tw -Action $tweakAction
+                if (-not $twOk) { $hadFailure = $true }
+            }
+        }
+        if (-not $Revert -and $UpdatePolicy -and $UpdatePolicy -ne "Keep" -and (Get-Command Set-WinForgeWindowsUpdatePolicy -ErrorAction SilentlyContinue)) {
+            if (-not (Set-WinForgeWindowsUpdatePolicy -PolicyMode $UpdatePolicy)) { $hadFailure = $true }
         }
         if (-not $Revert) {
             if ($Dns -eq "__DHCP__") {
@@ -20460,18 +23577,20 @@ WinForge CLI Usage:
   .\WinForge.ps1                                              Launch WPF Wizard GUI
   .\WinForge.ps1 -ListPresets                                 List built-in setup presets
   .\WinForge.ps1 -Headless -Preset DeveloperWorkstation         Apply Developer preset headlessly
-  .\WinForge.ps1 -Headless -Preset EssentialFresh -DryRun     Preview Standard preset safely
+  .\WinForge.ps1 -Headless -Preset GamingLowLatency -DryRun   Preview Gaming preset safely
   .\WinForge.ps1 -Headless -Preset EssentialFresh -Revert     Revert tweaks in a preset
   .\WinForge.ps1 -Headless -Config .\profile.json             Apply custom JSON profile
   .\WinForge.ps1 -Headless -UpgradeAll                        Upgrade all installed Winget apps
-  Flags: -Locale <code> | -SkipRestorePoint | -NoElevation | -Help
+  .\WinForge.ps1 -Headless -RestoreSnapshot                   Restore pre-WinForge registry snapshot
+  Flags: -Locale <code> | -WingetScope user|machine | -SkipRestorePoint | -NoElevation | -Help
 "@
     if ($env:WINFORGE_HEADLESS_CHILD -eq "1" -or $script:WinForgeIsFileProcess) { exit 0 }
     return
 }
 
 if ($ListPresets) {
-    foreach ($pk in @("EssentialFresh", "DeveloperWorkstation")) {
+    $presetKeys = if ($sync.configs -and $sync.configs.presets) { @($sync.configs.presets.PSObject.Properties.Name) } else { @("EssentialFresh", "DeveloperWorkstation", "GamingLowLatency", "MinimalPrivacy") }
+    foreach ($pk in $presetKeys) {
         $pr = Resolve-WinForgePreset -PresetKey $pk
         if ($pr) {
             Write-Host ("{0,-22} Apps: {1,3}  Tweaks: {2,3}  CleanupSafe: {3}" -f $pk, $pr.Apps.Count, $pr.Tweaks.Count, [bool]$pr.DebloatDefaultSafe)
@@ -20482,11 +23601,16 @@ if ($ListPresets) {
 }
 
 # Headless CLI Execution Mode
-if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $UpgradeAll) {
+if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $UpgradeAll -or $RestoreSnapshot) {
     $sync.CurrentLocale = Resolve-WinForgeLocale -RequestedLocale $Locale
-    Write-WinForgeLog -Component "Headless" -Message "Starting headless WinForge execution (Locale: $($sync.CurrentLocale), DryRun: $([bool]$DryRun), Revert: $([bool]$Revert), UpgradeAll: $([bool]$UpgradeAll))..."
+    if ($WingetScope) { $sync.WingetScope = $WingetScope }
+    Write-WinForgeLog -Component "Headless" -Message "Starting headless WinForge execution (Locale: $($sync.CurrentLocale), DryRun: $([bool]$DryRun), Revert: $([bool]$Revert), UpgradeAll: $([bool]$UpgradeAll), RestoreSnapshot: $([bool]$RestoreSnapshot))..."
 
     $headlessOk = $true
+    if ($RestoreSnapshot) {
+        $sr = Restore-WinForgeTweakSnapshot
+        if ($sr -and $sr.Failed -gt 0) { $headlessOk = $false }
+    }
     if ($UpgradeAll) {
         if ($DryRun) {
             Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Would run silent 'winget upgrade --all' for installed applications."
@@ -20495,11 +23619,11 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $UpgradeAll) {
             if (-not (Test-WinForgeWingetSuccessCode -ExitCode ([int]$upCode))) { $headlessOk = $false }
         }
     }
-    $targetPreset = if ($Preset) { $Preset } elseif (($DryRun -or $Revert) -and -not $Config -and -not $UpgradeAll) { "EssentialFresh" } else { "" }
+    $targetPreset = if ($Preset) { $Preset } elseif (($DryRun -or $Revert) -and -not $Config -and -not $UpgradeAll -and -not $RestoreSnapshot) { "EssentialFresh" } else { "" }
     if ($targetPreset) {
         $pObj = Resolve-WinForgePreset -PresetKey $targetPreset
         if (-not $pObj) { throw "Unknown preset '$targetPreset'." }
-        if (-not (Invoke-WinForgeHeadlessPlan -Apps ([string[]]$pObj.Apps) -Tweaks ([string[]]$pObj.Tweaks) -DebloatSafe ([bool]$pObj.DebloatDefaultSafe) -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
+        if (-not (Invoke-WinForgeHeadlessPlan -Apps ([string[]]$pObj.Apps) -Tweaks ([string[]]$pObj.Tweaks) -DebloatSafe ([bool]$pObj.DebloatDefaultSafe) -WingetScope $WingetScope -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
             $headlessOk = $false
         }
     }
@@ -20509,13 +23633,19 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $UpgradeAll) {
         if (-not $Locale -and $cfgObj.PSObject.Properties["Locale"] -and $cfgObj.Locale) {
             $sync.CurrentLocale = Resolve-WinForgeLocale -RequestedLocale ([string]$cfgObj.Locale)
         }
-        $cfgDns = if ($cfgObj.PSObject.Properties["Dns"] -and $cfgObj.Dns) { [string]$cfgObj.Dns } else { "__KEEP__" }
-        $cfgOd  = [bool]($cfgObj.PSObject.Properties["OneDrive"] -and $cfgObj.OneDrive)
-        $cfgEdge = [bool]($cfgObj.PSObject.Properties["RemoveEdge"] -and $cfgObj.RemoveEdge)
-        $cfgDef  = [bool]($cfgObj.PSObject.Properties["DisableDefender"] -and $cfgObj.DisableDefender)
-        $cfgXbox  = [bool]($cfgObj.PSObject.Properties["RemoveXbox"] -and $cfgObj.RemoveXbox)
-        $cfgCache = [bool]($cfgObj.PSObject.Properties["CleanCache"] -and $cfgObj.CleanCache)
-        if (-not (Invoke-WinForgeHeadlessPlan -Apps ([string[]]$cfgObj.Apps) -Tweaks ([string[]]$cfgObj.Tweaks) -DebloatIds ([string[]]$cfgObj.Debloat) -OneDrive $cfgOd -RemoveEdge $cfgEdge -DisableDefender $cfgDef -RemoveXbox $cfgXbox -CleanCache $cfgCache -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
+        $cfgDns    = if ($cfgObj.PSObject.Properties["Dns"] -and $cfgObj.Dns) { [string]$cfgObj.Dns } else { "__KEEP__" }
+        $cfgOd     = [bool]($cfgObj.PSObject.Properties["OneDrive"] -and $cfgObj.OneDrive)
+        $cfgEdge   = [bool]($cfgObj.PSObject.Properties["RemoveEdge"] -and $cfgObj.RemoveEdge)
+        $cfgDef    = [bool]($cfgObj.PSObject.Properties["DisableDefender"] -and $cfgObj.DisableDefender)
+        $cfgXbox   = [bool]($cfgObj.PSObject.Properties["RemoveXbox"] -and $cfgObj.RemoveXbox)
+        $cfgCache  = [bool]($cfgObj.PSObject.Properties["CleanCache"] -and $cfgObj.CleanCache)
+        $cfgGpuP   = [bool]($cfgObj.PSObject.Properties["GpuPrimaryTool"] -and $cfgObj.GpuPrimaryTool)
+        $cfgGpuDdu = [bool]($cfgObj.PSObject.Properties["GpuDdu"] -and $cfgObj.GpuDdu)
+        $cfgRtIds  = if ($cfgObj.PSObject.Properties["RuntimeIds"] -and $cfgObj.RuntimeIds) { @($cfgObj.RuntimeIds | ForEach-Object { [string]$_ }) } else { @() }
+        $cfgCust   = if ($cfgObj.PSObject.Properties["CustomApps"] -and $cfgObj.CustomApps) { @($cfgObj.CustomApps) } else { @() }
+        $cfgScope  = if ($WingetScope) { $WingetScope } elseif ($cfgObj.PSObject.Properties["WingetScope"] -and $cfgObj.WingetScope) { [string]$cfgObj.WingetScope } else { "" }
+        $cfgUpPol  = if ($cfgObj.PSObject.Properties["UpdatePolicy"] -and $cfgObj.UpdatePolicy) { [string]$cfgObj.UpdatePolicy } else { "Keep" }
+        if (-not (Invoke-WinForgeHeadlessPlan -Apps ([string[]]$cfgObj.Apps) -CustomApps $cfgCust -RuntimeIds $cfgRtIds -Tweaks ([string[]]$cfgObj.Tweaks) -DebloatIds ([string[]]$cfgObj.Debloat) -OneDrive $cfgOd -RemoveEdge $cfgEdge -DisableDefender $cfgDef -RemoveXbox $cfgXbox -CleanCache $cfgCache -GpuPrimaryTool $cfgGpuP -GpuDdu $cfgGpuDdu -WingetScope $cfgScope -UpdatePolicy $cfgUpPol -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
             $headlessOk = $false
         }
     }

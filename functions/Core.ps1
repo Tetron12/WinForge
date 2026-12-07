@@ -582,6 +582,20 @@ function Export-WinForgeConfig {
     try {
         $hasUi = ($sync.Form -and $sync.Controls)
         $appsOut = if ($sync.AppItems) { @($sync.AppItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Id }) } else { @($sync.SelectedAppIds) }
+        $catalogIds = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        if ($sync.configs -and $sync.configs.applications) {
+            foreach ($ca in $sync.configs.applications) { if ($ca.Id) { $null = $catalogIds.Add([string]$ca.Id) } }
+        }
+        $customAppsOut = @()
+        if ($sync.AppItems) {
+            foreach ($ap in $sync.AppItems) {
+                $isCustom = ($ap.PSObject.Properties["CustomWingetDescId"] -and $ap.CustomWingetDescId) -or (-not $catalogIds.Contains([string]$ap.Id))
+                if ($isCustom -and $ap.IsSelected) {
+                    $customAppsOut += [PSCustomObject]@{ Id = [string]$ap.Id; Name = [string]$ap.Name; WingetId = [string]$ap.WingetId; Category = [string]$ap.Category }
+                }
+            }
+        }
+        $runtimesOut = if ($sync.RuntimeItems) { @($sync.RuntimeItems | Where-Object { $_.IsSelected } | ForEach-Object { [string]$_.Id }) } else { @() }
         $tweaksOut = if ($sync.TweakItems) { @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Id }) } else { @($sync.SelectedTweakIds) }
         $debloatOut = if ($sync.DebloatItems) { @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.PackageId }) } else { @($sync.SelectedDebloatIds) }
         $oneDriveOut   = if ($hasUi -and $sync.Controls["ChkQueueOneDrive"]) { [bool]$sync.Controls["ChkQueueOneDrive"].IsChecked } else { [bool]$sync.SelectedOneDrive }
@@ -590,6 +604,12 @@ function Export-WinForgeConfig {
         $xboxOut       = if ($hasUi -and $sync.Controls["ChkQueueRemoveXbox"]) { [bool]$sync.Controls["ChkQueueRemoveXbox"].IsChecked } else { [bool]$sync.SelectedRemoveXbox }
         $cleanCacheOut = if ($hasUi -and $sync.Controls["ChkPostCleanup"]) { [bool]$sync.Controls["ChkPostCleanup"].IsChecked } else { [bool]$sync.SelectedCleanCache }
         $wizardStepOut = if ($hasUi -and $null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
+        $wingetScopeOut = if ($hasUi -and $sync.Controls["CmbWingetScope"] -and $sync.Controls["CmbWingetScope"].SelectedItem) {
+            [string]$sync.Controls["CmbWingetScope"].SelectedItem.RawKey
+        } elseif ($sync.WingetScope) { [string]$sync.WingetScope } else { "" }
+        $updatePolicyOut = if ($hasUi -and $sync.Controls["CmbUpdatePolicy"] -and $sync.Controls["CmbUpdatePolicy"].SelectedItem) {
+            [string]$sync.Controls["CmbUpdatePolicy"].SelectedItem.RawKey
+        } elseif ($sync.SelectedUpdatePolicy) { [string]$sync.SelectedUpdatePolicy } else { "Keep" }
         $dnsOut = if ($hasUi -and $sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) {
             [string]$sync.Controls["CmbDnsProvider"].SelectedItem.RawKey
         } elseif ($sync.SelectedDns) {
@@ -608,15 +628,19 @@ function Export-WinForgeConfig {
             Locale          = $sync.CurrentLocale
             Profile         = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
             WizardStep      = $wizardStepOut
-            Apps            = $appsOut
-            Tweaks          = $tweaksOut
-            Debloat         = $debloatOut
+            Apps            = @($appsOut | Where-Object { $_ })
+            CustomApps      = @($customAppsOut | Where-Object { $_ })
+            RuntimeIds      = @($runtimesOut | Where-Object { $_ })
+            WingetScope     = $wingetScopeOut
+            Tweaks          = @($tweaksOut | Where-Object { $_ })
+            Debloat         = @($debloatOut | Where-Object { $_ })
             OneDrive        = $oneDriveOut
             RemoveEdge      = $edgeOut
             DisableDefender = $defenderOut
             RemoveXbox      = $xboxOut
             CleanCache      = $cleanCacheOut
             Dns             = $dnsOut
+            UpdatePolicy    = $updatePolicyOut
             GpuPrimaryTool  = $gpuToolOut
             GpuDdu          = $gpuDduOut
         }
@@ -658,8 +682,28 @@ function Import-WinForgeConfig {
         $sync.SelectedCleanCache      = [bool]($cfg.PSObject.Properties["CleanCache"] -and $cfg.CleanCache)
         $sync.ImportedWizardStep      = if ($cfg.PSObject.Properties["WizardStep"]) { [Math]::Max(0, [Math]::Min(5, [int]$cfg.WizardStep)) } else { $null }
         $sync.SelectedDns             = if ($cfg.PSObject.Properties["Dns"] -and $cfg.Dns) { [string]$cfg.Dns } else { "__KEEP__" }
+        $sync.WingetScope             = if ($cfg.PSObject.Properties["WingetScope"] -and $cfg.WingetScope) { [string]$cfg.WingetScope } else { "" }
+        $sync.SelectedUpdatePolicy    = if ($cfg.PSObject.Properties["UpdatePolicy"] -and $cfg.UpdatePolicy) { [string]$cfg.UpdatePolicy } else { "Keep" }
+        $rawRt = if ($cfg.PSObject.Properties["RuntimeIds"] -and $cfg.RuntimeIds -and ($cfg.RuntimeIds -is [System.Collections.IEnumerable]) -and -not ($cfg.RuntimeIds -is [string])) { @($cfg.RuntimeIds | Where-Object { $_ } | ForEach-Object { [string]$_ }) } else { @() }
+        $rawCust = if ($cfg.PSObject.Properties["CustomApps"] -and $cfg.CustomApps -and (($cfg.CustomApps -is [System.Collections.IEnumerable]) -or $cfg.CustomApps.PSObject.Properties["WingetId"])) { @($cfg.CustomApps | Where-Object { $_ -and ($_.WingetId -or $_.Id) }) } else { @() }
+        $sync.SelectedRuntimeIds      = $rawRt
+        $sync.SelectedCustomApps      = $rawCust
 
         $hasUi = ($sync.Form -and $sync.Controls)
+        if ($hasUi -and $sync.Controls["CmbWingetScope"] -and $sync.WingetScopeItems) {
+            for ($si = 0; $si -lt $sync.WingetScopeItems.Count; $si++) {
+                if ($sync.WingetScopeItems[$si].RawKey -eq $sync.WingetScope) {
+                    $sync.Controls["CmbWingetScope"].SelectedIndex = $si; break
+                }
+            }
+        }
+        if ($hasUi -and $sync.Controls["CmbUpdatePolicy"] -and $sync.UpdatePolicyItems) {
+            for ($ui = 0; $ui -lt $sync.UpdatePolicyItems.Count; $ui++) {
+                if ($sync.UpdatePolicyItems[$ui].RawKey -eq $sync.SelectedUpdatePolicy) {
+                    $sync.Controls["CmbUpdatePolicy"].SelectedIndex = $ui; break
+                }
+            }
+        }
         if ($hasUi -and $sync.Controls["ChkQueueOneDrive"] -and $cfg.PSObject.Properties["OneDrive"]) {
             $sync.Controls["ChkQueueOneDrive"].IsChecked = $sync.SelectedOneDrive
         }
@@ -695,10 +739,23 @@ function Import-WinForgeConfig {
                     if ($a.WingetId) { $null = $knownAppIds.Add($a.WingetId) }
                 }
                 if (Get-Command Add-WinForgeCustomAppItem -ErrorAction SilentlyContinue) {
+                    foreach ($ca in $sync.SelectedCustomApps) {
+                        $cWid = if ($ca.WingetId) { [string]$ca.WingetId } else { [string]$ca.Id }
+                        if ($cWid -and -not $knownAppIds.Contains($cWid)) {
+                            $addedC = Add-WinForgeCustomAppItem -WingetId $cWid -Silent
+                            if ($addedC -and $ca.Name) { $addedC.Name = [string]$ca.Name }
+                            $null = $knownAppIds.Add($cWid)
+                        }
+                    }
                     foreach ($reqId in $appSet) {
                         if (-not $knownAppIds.Contains($reqId)) {
                             $null = Add-WinForgeCustomAppItem -WingetId $reqId -Silent
                         }
+                    }
+                }
+                if ($sync.RuntimeItems -and $sync.SelectedRuntimeIds.Count -gt 0) {
+                    foreach ($rt in $sync.RuntimeItems) {
+                        $rt.IsSelected = ($sync.SelectedRuntimeIds -contains $rt.Id)
                     }
                 }
                 if (Get-Command Sync-WinForgeRuntimeSelection -ErrorAction SilentlyContinue) {
@@ -716,7 +773,8 @@ function Import-WinForgeConfig {
                 Update-WinForgeDebloatView
             }
         }
-        if ($cfg.PSObject.Properties["Profile"] -and $cfg.Profile -in @("EssentialFresh", "DeveloperWorkstation")) {
+        $presetNames = if ($sync.configs -and $sync.configs.presets) { @($sync.configs.presets.PSObject.Properties.Name) } else { @("EssentialFresh", "DeveloperWorkstation", "GamingLowLatency", "MinimalPrivacy") }
+        if ($cfg.PSObject.Properties["Profile"] -and ($presetNames -contains [string]$cfg.Profile)) {
             $sync.SelectedHomeProfile = [string]$cfg.Profile
             if (Get-Command New-WinForgeHomeProfiles -ErrorAction SilentlyContinue) { New-WinForgeHomeProfiles }
         }

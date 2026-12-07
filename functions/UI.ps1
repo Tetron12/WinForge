@@ -418,6 +418,7 @@ function Show-WinForgeUI {
     }
     & $wireStep3Restore "BtnRestoreDefender" "MsgConfirmRestoreDefender" "MsgDefenderRestored" "Invoke-WinForgeEnableDefender"
     & $wireStep3Restore "BtnRestoreOneDrive" "MsgConfirmRestoreOneDrive" "MsgOneDriveRestored" "Invoke-WinForgeRestoreOneDrive"
+    & $wireStep3Restore "BtnRestoreEdge"     "MsgConfirmRestoreEdge"     "MsgEdgeRestored"     "Invoke-WinForgeRestoreEdge"
     & $wireStep3Restore "BtnRestoreXbox"     "MsgConfirmRestoreXbox"     "MsgXboxRestored"     "Invoke-WinForgeRestoreXbox"
     if ($sync.Controls["BtnStep3TabAppx"]) {
         $sync.Controls["BtnStep3TabAppx"].Add_Click({
@@ -431,6 +432,79 @@ function Show-WinForgeUI {
             if (-not $sync.StartupItems) { Start-WinForgeAutoStartupScan }
             Sync-WinForgeStep3TabsUi
         })
+    }
+    if ($sync.Controls["BtnStep3TabServices"]) {
+        $sync.Controls["BtnStep3TabServices"].Add_Click({
+            $sync.Step3ActiveTab = "Services"
+            if (-not $sync.ServiceItems) { Start-WinForgeAutoServicesScan }
+            Sync-WinForgeStep3TabsUi
+        })
+    }
+    if ($sync.Controls["TxtServicesSearch"]) {
+        $sync.Controls["TxtServicesSearch"].Add_TextChanged({ Update-WinForgeServicesView })
+    }
+    if ($sync.Controls["BtnServicesSearchClear"]) {
+        $sync.Controls["BtnServicesSearchClear"].Add_Click({
+            $sync.Controls["TxtServicesSearch"].Text = ""
+            Update-WinForgeServicesView
+        })
+    }
+    if ($sync.Controls["BtnServicesResetFilters"]) {
+        $sync.Controls["BtnServicesResetFilters"].Add_Click({
+            $sync.Controls["TxtServicesSearch"].Text = ""
+            Update-WinForgeServicesView
+        })
+    }
+    if ($sync.Controls["BtnServicesRefresh"]) {
+        $sync.Controls["BtnServicesRefresh"].Add_Click({ Start-WinForgeAutoServicesScan })
+    }
+    if ($sync.Controls["BtnServicesApplySafe"]) {
+        $sync.Controls["BtnServicesApplySafe"].Add_Click({
+            if (-not $sync.ServiceItems) { return }
+            $targets = @($sync.ServiceItems | Where-Object { $_.Present -and $_.Recommendation -eq "safe" -and $_.StartMode -ne $_.TargetMode })
+            if ($targets.Count -eq 0) { return }
+            $msg = Get-WinForgeText -Key "MsgConfirmServicesSafe" -FormatArgs @($targets.Count)
+            if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) { return }
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ Items = $targets } -ScriptBlock {
+                param($Items)
+                foreach ($it in $Items) { $null = Set-WinForgeServiceStartMode -ServiceName $it.Name -StartMode $it.TargetMode }
+            } -OnComplete { Start-WinForgeAutoServicesScan }
+        })
+    }
+    if ($sync.Controls["BtnServicesRestoreDefaults"]) {
+        $sync.Controls["BtnServicesRestoreDefaults"].Add_Click({
+            $msg = Get-WinForgeText -Key "MsgConfirmServicesRestore"
+            if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) { return }
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+                return (Restore-WinForgeServicesSnapshot)
+            } -OnComplete {
+                param($ok)
+                if ($ok -and $sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgServicesRestored" }
+                Start-WinForgeAutoServicesScan
+            }
+        })
+    }
+    if ($sync.Controls["LstServices"]) {
+        $sync.Controls["LstServices"].AddHandler(
+            [System.Windows.Controls.Primitives.ButtonBase]::ClickEvent,
+            [System.Windows.RoutedEventHandler]{
+                param($sender, $e)
+                $btn = $e.OriginalSource -as [System.Windows.Controls.Button]
+                if ($btn -and $btn.DataContext -and $btn.DataContext.Raw) {
+                    $svc = $btn.DataContext.Raw
+                    $newMode = switch ($btn.Name) {
+                        "BtnSvcAuto"    { "Automatic" }
+                        "BtnSvcManual"  { "Manual" }
+                        "BtnSvcDisable" { "Disabled" }
+                        default         { "" }
+                    }
+                    if ($newMode) {
+                        $null = Set-WinForgeServiceStartMode -ServiceName $svc.Name -StartMode $newMode
+                        Start-WinForgeAutoServicesScan
+                    }
+                }
+            }
+        )
     }
     if ($sync.Controls["TxtStartupSearch"]) {
         $sync.Controls["TxtStartupSearch"].Add_TextChanged({ Update-WinForgeStartupView })
@@ -618,6 +692,77 @@ function Show-WinForgeUI {
         $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock { Invoke-WinForgePhysicalAdaptersDns -Reset }
     })
 
+    Sync-WinForgeUpdateAndPowerUi
+
+    if ($sync.Controls["CmbUpdatePolicy"]) {
+        $sync.Controls["CmbUpdatePolicy"].Add_SelectionChanged({
+            if ($sync.UpdatingUpdateCombo) { return }
+            $sel = $sync.Controls["CmbUpdatePolicy"].SelectedItem
+            $sync.SelectedUpdatePolicy = if ($sel) { [string]$sel.RawKey } else { "Keep" }
+            if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+        })
+    }
+    if ($sync.Controls["BtnApplyPowerPlan"]) {
+        $sync.Controls["BtnApplyPowerPlan"].Add_Click({
+            $sel = if ($sync.Controls["CmbPowerPlan"]) { $sync.Controls["CmbPowerPlan"].SelectedItem } else { $null }
+            if ($sel -and $sel.RawKey) {
+                if (Set-WinForgePowerPlan -PlanGuidOrAlias ([string]$sel.RawKey)) {
+                    Sync-WinForgeUpdateAndPowerUi
+                    if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgPowerPlanApplied" }
+                }
+            }
+        })
+    }
+    if ($sync.Controls["ChkPowerHibernate"]) {
+        Register-WinForgeCheckBoxChanged -ControlName "ChkPowerHibernate" -Handler {
+            if ($sync.UpdatingHiber) { return }
+            $want = [bool]$sync.Controls["ChkPowerHibernate"].IsChecked
+            if (-not (Set-WinForgeHibernationEnabled -Enabled $want)) {
+                $sync.UpdatingHiber = $true
+                try { $sync.Controls["ChkPowerHibernate"].IsChecked = (Get-WinForgeHibernationEnabled) } finally { $sync.UpdatingHiber = $false }
+            }
+        }
+    }
+
+    $restoreSnapAction = {
+        $msg = Get-WinForgeText -Key "MsgConfirmRestoreSnapshot"
+        if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) { return }
+        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+            $res = Restore-WinForgeTweakSnapshot
+            Invoke-WinForgeAutoShellRefresh
+            return $res
+        } -OnComplete {
+            param($res)
+            if ($sync.StatusText -and $res) {
+                $sync.StatusText.Text = Get-WinForgeText -Key "MsgSnapshotRestored" -FormatArgs @([int]$res.Restored, [int]$res.Failed)
+            }
+            Start-WinForgeAutoTweaksScan
+        }
+    }
+    if ($sync.Controls["BtnTweaksRestoreSnapshot"]) { $sync.Controls["BtnTweaksRestoreSnapshot"].Add_Click($restoreSnapAction) }
+    if ($sync.Controls["BtnMaintRestoreSnapshot"])  { $sync.Controls["BtnMaintRestoreSnapshot"].Add_Click($restoreSnapAction) }
+
+    $runMaintAction = {
+        param([string]$BtnName, [string]$TaskKind, [string]$DoneKey)
+        if (-not $sync.Controls[$BtnName]) { return }
+        $sync.Controls[$BtnName].Add_Click({
+            if ($sync.Controls["BorderLogContainer"]) { $sync.Controls["BorderLogContainer"].Visibility = [System.Windows.Visibility]::Visible }
+            if ($sync.Controls["BtnToggleLogs"]) { $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key "BtnHideLogs" }
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ Kind = $TaskKind } -ScriptBlock {
+                param($Kind)
+                return (Invoke-WinForgeMaintenanceTask -TaskKind $Kind)
+            } -OnComplete ({
+                param($ok)
+                if ($sync.StatusText) {
+                    $sync.StatusText.Text = Get-WinForgeText -Key $(if ($ok) { $DoneKey } else { "StatusReady" })
+                }
+            }.GetNewClosure())
+        }.GetNewClosure())
+    }
+    & $runMaintAction "BtnMaintHealth"      "SystemHealth" "MsgMaintDone"
+    & $runMaintAction "BtnMaintWingetReset" "WingetReset"  "MsgMaintDone"
+    & $runMaintAction "BtnMaintNetFlush"    "NetworkFlush" "MsgMaintDone"
+
     $timer = New-Object System.Windows.Threading.DispatcherTimer
     $timer.Interval = [TimeSpan]::FromMilliseconds(120)
     $timer.Add_Tick({
@@ -705,7 +850,7 @@ function Show-WinForgeUI {
         param($sender, $e)
         $mods = [System.Windows.Input.Keyboard]::Modifiers
         if ($e.Key -eq [System.Windows.Input.Key]::F -and (($mods -band [System.Windows.Input.ModifierKeys]::Control) -eq [System.Windows.Input.ModifierKeys]::Control)) {
-            $step3Box = if ($sync.Step3ActiveTab -eq "Startup") { "TxtStartupSearch" } else { "TxtDebloatSearch" }
+            $step3Box = switch ($sync.Step3ActiveTab) { "Startup" { "TxtStartupSearch" } "Services" { "TxtServicesSearch" } default { "TxtDebloatSearch" } }
             $map = @{ 1 = "TxtAppSearch"; 3 = $step3Box; 4 = "TxtTweakSearch" }
             $step = [int]$sync.CurrentWizardStep
             if ($map.ContainsKey($step) -and $sync.Controls[$map[$step]]) {
@@ -714,7 +859,7 @@ function Show-WinForgeUI {
             }
         } elseif ($e.Key -eq [System.Windows.Input.Key]::Escape) {
             $focused = [System.Windows.Input.Keyboard]::FocusedElement
-            if ($focused -is [System.Windows.Controls.TextBox] -and ($focused.Name -in @("TxtAppSearch", "TxtDebloatSearch", "TxtTweakSearch", "TxtStartupSearch")) -and -not [string]::IsNullOrEmpty($focused.Text)) {
+            if ($focused -is [System.Windows.Controls.TextBox] -and ($focused.Name -in @("TxtAppSearch", "TxtDebloatSearch", "TxtTweakSearch", "TxtStartupSearch", "TxtServicesSearch")) -and -not [string]::IsNullOrEmpty($focused.Text)) {
                 $focused.Text = ""
                 $e.Handled = $true
             }

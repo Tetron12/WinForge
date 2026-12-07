@@ -1,4 +1,4 @@
-# WinForge Automation Hub - Centralized Startup Scanners, Self-Healing & DNS Benchmark
+﻿# WinForge Automation Hub - Centralized Startup Scanners, Self-Healing & DNS Benchmark
 
 function Get-WinForgeDnsRootProviders {
     <# Returns the 5 distinct root DNS resolver providers and their family mappings from dns.json. #>
@@ -221,6 +221,7 @@ function Start-WinForgeAutoStartup {
     Start-WinForgeAutoDebloatScan -SmartSelect
     Start-WinForgeAutoAppsScan -SmartSelect
     if (Get-Command Start-WinForgeAutoStartupScan -ErrorAction SilentlyContinue) { Start-WinForgeAutoStartupScan }
+    if (Get-Command Start-WinForgeAutoServicesScan -ErrorAction SilentlyContinue) { Start-WinForgeAutoServicesScan }
     $null = Start-WinForgeAutoDnsBenchmark -DurationSeconds 120 -IntervalSeconds 10
 }
 
@@ -289,6 +290,7 @@ function Start-WinForgeAutoAppsScan {
         param([bool]$DoSmart)
         $wSet = Get-WinForgeInstalledWingetIds
         $upSet = Get-WinForgeUpgradableWingetIds
+        $pinSet = if (Get-Command Get-WinForgePinnedWingetIds -ErrorAction SilentlyContinue) { Get-WinForgePinnedWingetIds } else { [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase) }
         $extra = @{}
         try {
             $dxVer = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\DirectX" -ErrorAction SilentlyContinue).Version
@@ -312,7 +314,7 @@ function Start-WinForgeAutoAppsScan {
                 if ($dnDirs | Where-Object { $_.Name -match '^9\.' }) { $extra["dotnet9"] = $true }
             }
         } catch { }
-        return @{ WingetSet = $wSet; UpgradeSet = $upSet; ExtraInstalled = $extra; Smart = $DoSmart }
+        return @{ WingetSet = $wSet; UpgradeSet = $upSet; PinnedSet = $pinSet; ExtraInstalled = $extra; Smart = $DoSmart }
     } -OnComplete {
         param($res)
         Set-WinForgeStepScanning -StepIndex 1 -IsScanning $false
@@ -320,6 +322,8 @@ function Start-WinForgeAutoAppsScan {
         $sync.InstalledWingetSet = $installedSet
         $upgradeSet = if ($res.UpgradeSet) { $res.UpgradeSet } else { [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase) }
         $sync.UpgradableWingetSet = $upgradeSet
+        $pinSet = if ($res.PinnedSet) { $res.PinnedSet } else { [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase) }
+        $sync.PinnedWingetSet = $pinSet
         $extraMap = if ($res.ExtraInstalled) { $res.ExtraInstalled } else { @{} }
         $doS = [bool]$res.Smart
         $pOk = Get-WinForgeStatusPalette "positive"
@@ -331,8 +335,13 @@ function Start-WinForgeAutoAppsScan {
             $lookup = (Resolve-WinForgeWingetTarget -RawId $item.WingetId).LookupId
             $isInst = ($lookup -and $installedSet.Contains($lookup)) -or [bool]$extraMap[$item.Id]
             $hasUp  = ($lookup -and $upgradeSet.Contains($lookup))
+            $isPin  = ($lookup -and $pinSet.Contains($lookup))
             $item.IsInstalled = [bool]$isInst
             $item.HasUpdate = [bool]$hasUp
+            $pinTag = if ($isPin) { " [PIN]" } else { "" }
+            if ($item.PSObject.Properties["CardTooltip"]) {
+                $item.CardTooltip = "$($item.Name) · $($item.WingetId)$pinTag`n$($item.CategoryDisplay)`n`n$($item.Description)"
+            }
             if ($hasUp) {
                 $upCount++
                 $item.IsInstalled = $true

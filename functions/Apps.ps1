@@ -89,17 +89,21 @@ function Invoke-WinForgeWingetCommand {
 }
 
 function Invoke-WinForgeWingetInstallById {
-    <# Installs a single normalized Winget ID (handling msstore: sources cleanly). Returns Winget exit code. #>
+    <# Installs a single normalized Winget ID (handling msstore: sources and optional --scope cleanly). Returns Winget exit code. #>
     param(
         [Parameter(Mandatory = $true)][string]$RawId,
-        [string]$DisplayName = ""
+        [string]$DisplayName = "",
+        [string]$Scope = ""
     )
 
     $target = Resolve-WinForgeWingetTarget -RawId $RawId
     if (-not $target.PackageId) { return -1 }
 
+    $effectiveScope = if ($Scope) { $Scope.Trim().ToLowerInvariant() } elseif ($sync -and $sync.WingetScope) { [string]$sync.WingetScope } else { "" }
+    $scopeArgs = if ($effectiveScope -in @("user", "machine")) { @("--scope", $effectiveScope) } else { @() }
+
     $label = if ($DisplayName) { $DisplayName } else { $target.PackageId }
-    $args = @("install", "--id", $target.PackageId, "--exact") + $target.SourceArgs + @(
+    $args = @("install", "--id", $target.PackageId, "--exact") + $target.SourceArgs + $scopeArgs + @(
         "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"
     )
     Write-WinForgeLog -Component "Apps" -Message "Installing '$label' via Winget ($($target.PackageId))..."
@@ -118,7 +122,8 @@ function Install-WinForgeApps {
         [Parameter(Mandatory = $true)]
         [string[]]$AppIds,
         [int]$ProgressOffset = 0,
-        [int]$ProgressTotal = 0
+        [int]$ProgressTotal = 0,
+        [string]$Scope = ""
     )
 
     if (-not $AppIds -or $AppIds.Count -eq 0) {
@@ -181,7 +186,7 @@ function Install-WinForgeApps {
             continue
         }
 
-        $code = Invoke-WinForgeWingetInstallById -RawId $app.WingetId -DisplayName $app.Name
+        $code = Invoke-WinForgeWingetInstallById -RawId $app.WingetId -DisplayName $app.Name -Scope $Scope
         if (Test-WinForgeWingetSuccessCode -ExitCode $code) {
             if ($code -eq 3010 -or $code -eq 1641) { $rebootNeed = $true }
             Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Completed '$($app.Name)'."
@@ -363,4 +368,107 @@ function Search-WinForgeWingetPackages {
         }
     } catch { }
     return $results
+}
+
+function Get-WinForgePinnedWingetIds {
+    <# Queries Winget pinned package IDs so automatic upgrades can skip locked packages. #>
+    $pins = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    if (-not (Test-WinForgeWinget)) { return $pins }
+    try {
+        $out = & winget.exe pin list --accept-source-agreements --disable-interactivity 2>$null
+        foreach ($line in $out) {
+            if ($line -match '([A-Za-z0-9][A-Za-z0-9_+.-]*\.[A-Za-z0-9_+.-]+|9[A-Z0-9]{11}|XP[A-Z0-9]{12})\s+') {
+                $null = $pins.Add($Matches[1])
+            }
+        }
+    } catch { }
+    return $pins
+}
+
+function Set-WinForgeWingetPin {
+    <# Adds or removes a blocking Winget upgrade pin for selected package IDs. #>
+    param(
+        [Parameter(Mandatory = $true)][string[]]$WingetIds,
+        [bool]$Pin = $true
+    )
+    if (-not (Test-WinForgeWinget)) {
+        return [PSCustomObject]@{ Updated = 0; Failed = $WingetIds.Count }
+    }
+    $ok = 0; $fail = 0
+    foreach ($rawId in $WingetIds) {
+        $target = Resolve-WinForgeWingetTarget -RawId $rawId
+        if (-not $target.PackageId) { $fail++; continue }
+        $args = if ($Pin) {
+            @("pin", "add", "--id", $target.PackageId, "--exact", "--blocking", "--accept-source-agreements", "--disable-interactivity")
+        } else {
+            @("pin", "remove", "--id", $target.PackageId, "--exact", "--accept-source-agreements", "--disable-interactivity")
+        }
+        $code = Invoke-WinForgeWingetCommand -ArgumentList $args -Label $target.PackageId -LogSummary
+        if ($code -eq 0) { $ok++ } else { $fail++ }
+    }
+    return [PSCustomObject]@{ Updated = $ok; Failed = $fail }
+}
+
+function Save-WinForgeOfflineWingetPackages {
+    <# Downloads Winget installers without installing so they can be archived or copied to USB drives. #>
+    param(
+        [Parameter(Mandatory = $true)][string[]]$WingetIds,
+        [Parameter(Mandatory = $true)][string]$DestinationDir
+    )
+    if (-not (Test-WinForgeWinget)) {
+        return [PSCustomObject]@{ Downloaded = 0; Failed = $WingetIds.Count }
+    }
+    if (-not (Test-Path -LiteralPath $DestinationDir)) {
+        New-Item -ItemType Directory -Force -Path $DestinationDir | Out-Null
+    }
+    $ok = 0; $fail = 0; $cur = 0; $tot = $WingetIds.Count
+    foreach ($rawId in $WingetIds) {
+        if ($sync -and $sync.CancelSetupRequested) { break }
+        $cur++
+        $target = Resolve-WinForgeWingetTarget -RawId $rawId
+        if (-not $target.PackageId) { $fail++; continue }
+        Set-WinForgeProgress -Current $cur -Total $tot -Message $target.PackageId
+        $args = @("download", "--id", $target.PackageId, "--exact") + $target.SourceArgs + @(
+            "--directory", $DestinationDir, "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"
+        )
+        Write-WinForgeLog -Component "Apps" -Message "Downloading offline installer for '$($target.PackageId)' -> $DestinationDir"
+        $code = Invoke-WinForgeWingetCommand -ArgumentList $args -Label "Offline:$($target.PackageId)" -LogSummary
+        if ($code -eq 0) { $ok++ } else { $fail++ }
+    }
+    return [PSCustomObject]@{ Downloaded = $ok; Failed = $fail; Directory = $DestinationDir }
+}
+
+function Get-WinForgeAutoUpgradeTaskState {
+    <# Checks whether the WinForge-AutoUpgrade weekly Winget scheduled task is registered. #>
+    try {
+        if (Get-Command Get-ScheduledTask -ErrorAction SilentlyContinue) {
+            $t = Get-ScheduledTask -TaskName "WinForge-AutoUpgrade" -ErrorAction SilentlyContinue
+            return ($null -ne $t)
+        }
+    } catch { }
+    return $false
+}
+
+function Set-WinForgeAutoUpgradeTask {
+    <# Registers or removes the weekly WinForge-AutoUpgrade Winget background scheduled task. #>
+    param([bool]$Enable)
+    try {
+        if (-not (Get-Command Register-ScheduledTask -ErrorAction SilentlyContinue)) { return $false }
+        if ($Enable) {
+            $action = New-ScheduledTaskAction -Execute "winget.exe" -Argument "upgrade --all --silent --accept-package-agreements --accept-source-agreements --disable-interactivity"
+            $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At 3:00AM
+            $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+            Register-ScheduledTask -TaskName "WinForge-AutoUpgrade" -Action $action -Trigger $trigger -Settings $settings -Description "Weekly silent Winget application updates configured by WinForge" -Force -ErrorAction Stop | Out-Null
+            Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Enabled weekly WinForge-AutoUpgrade scheduled task (Sundays 03:00)."
+        } else {
+            if (Get-ScheduledTask -TaskName "WinForge-AutoUpgrade" -ErrorAction SilentlyContinue) {
+                Unregister-ScheduledTask -TaskName "WinForge-AutoUpgrade" -Confirm:$false -ErrorAction Stop
+            }
+            Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Removed weekly WinForge-AutoUpgrade scheduled task."
+        }
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Failed to update AutoUpgrade task: $($_.Exception.Message)"
+        return $false
+    }
 }

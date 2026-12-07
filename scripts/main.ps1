@@ -41,6 +41,8 @@ if (-not $sync.IsCompiled) {
 function Invoke-WinForgeHeadlessPlan {
     param(
         [string[]]$Apps = @(),
+        [object[]]$CustomApps = @(),
+        [string[]]$RuntimeIds = @(),
         [string[]]$Tweaks = @(),
         [string[]]$DebloatIds = @(),
         [bool]$DebloatSafe = $false,
@@ -49,6 +51,10 @@ function Invoke-WinForgeHeadlessPlan {
         [bool]$DisableDefender = $false,
         [bool]$RemoveXbox = $false,
         [bool]$CleanCache = $false,
+        [bool]$GpuPrimaryTool = $false,
+        [bool]$GpuDdu = $false,
+        [string]$WingetScope = "",
+        [string]$UpdatePolicy = "Keep",
         [string]$Dns = "__KEEP__",
         [switch]$DryRun,
         [switch]$Revert,
@@ -59,13 +65,65 @@ function Invoke-WinForgeHeadlessPlan {
     if ($targetDebloat.Count -eq 0 -and $DebloatSafe) {
         $targetDebloat = @($sync.configs.appx_debloat | Where-Object { $_.SelectedByDefault } | ForEach-Object { $_.PackageId })
     }
+    $resolvedAppIds = @($Apps | Where-Object { $_ })
+    foreach ($ca in $CustomApps) {
+        $wid = if ($ca -is [string]) { $ca } elseif ($ca.WingetId) { [string]$ca.WingetId } elseif ($ca.Id) { [string]$ca.Id } else { "" }
+        if ($wid -and ($resolvedAppIds -notcontains $wid)) { $resolvedAppIds += $wid }
+    }
+    $extraWingetIds = @()
+    if ($GpuPrimaryTool -and (Get-Command Get-WinForgeGpuInfo -ErrorAction SilentlyContinue)) {
+        foreach ($g in (Get-WinForgeGpuInfo)) {
+            if ($g.PrimaryTool -and ($extraWingetIds -notcontains $g.PrimaryTool)) { $extraWingetIds += [string]$g.PrimaryTool }
+        }
+    }
+    if ($GpuDdu -and ($extraWingetIds -notcontains "Wagnardsoft.DisplayDriverUninstaller")) {
+        $extraWingetIds += "Wagnardsoft.DisplayDriverUninstaller"
+    }
+    if ($RuntimeIds -and $RuntimeIds.Count -gt 0 -and $sync.configs.gpu_drivers -and $sync.configs.gpu_drivers.CoreRuntimes) {
+        foreach ($rt in $sync.configs.gpu_drivers.CoreRuntimes) {
+            if (($RuntimeIds -contains $rt.Id) -and $rt.WingetId -and ($extraWingetIds -notcontains $rt.WingetId)) {
+                $extraWingetIds += [string]$rt.WingetId
+            }
+        }
+    }
+
+    $targetTweakObjs = @()
+    foreach ($twId in @($Tweaks | Where-Object { $_ })) {
+        $twObj = $sync.configs.tweaks | Where-Object { $_.Id -eq $twId } | Select-Object -First 1
+        if ($twObj) { $targetTweakObjs += $twObj }
+    }
+
     if ($DryRun) {
-        $appList = @($Apps | Where-Object { $_ })
-        $twList = @($Tweaks | Where-Object { $_ })
-        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Previewing plan without modifying Windows (TweakAction=$tweakAction):"
-        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Apps ($($appList.Count)): $($appList -join ', ')"
-        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Tweaks ($($twList.Count) - $tweakAction): $($twList -join ', ')"
-        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Cleanup Appx ($($targetDebloat.Count)): $($targetDebloat -join ', ') | OneDrive=$OneDrive | Edge=$RemoveEdge | Defender=$DisableDefender | Xbox=$RemoveXbox | Cache=$CleanCache | DNS=$Dns"
+        $scopeNote = if ($WingetScope) { " --scope $WingetScope" } else { "" }
+        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Previewing command plan without modifying Windows (TweakAction=$tweakAction):"
+        foreach ($gid in $extraWingetIds) {
+            $t = Resolve-WinForgeWingetTarget -RawId $gid
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] winget install --id $($t.PackageId) --exact$scopeNote --silent"
+        }
+        foreach ($aid in $resolvedAppIds) {
+            $appDef = $sync.configs.applications | Where-Object { $_.Id -eq $aid -or $_.WingetId -eq $aid } | Select-Object -First 1
+            $wid = if ($appDef -and $appDef.WingetId) { $appDef.WingetId } else { $aid }
+            $t = Resolve-WinForgeWingetTarget -RawId $wid
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] winget install --id $($t.PackageId) --exact$scopeNote --silent ($aid)"
+        }
+        foreach ($tw in $targetTweakObjs) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [$tweakAction Tweak] $($tw.Title) ($($tw.Id))"
+            if ($tw.Registry) {
+                foreach ($r in $tw.Registry) {
+                    $valStr = if ($Revert) { [string]$r.DefaultValue } else { [string]$r.ApplyValue }
+                    Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN]   REG $($r.Path)\$($r.Name) = $valStr"
+                }
+            }
+        }
+        if ($UpdatePolicy -and $UpdatePolicy -ne "Keep") {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [UpdatePolicy] Set-WinForgeWindowsUpdatePolicy -PolicyMode $UpdatePolicy"
+        }
+        if ($Dns -eq "__DHCP__") {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [DNS] Set-DnsClientServerAddress -ResetServerAddresses"
+        } elseif ($Dns -and $Dns -ne "__KEEP__") {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [DNS] Set-DnsClientServerAddress + DoH ($Dns)"
+        }
+        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Cleanup Appx ($($targetDebloat.Count)): $($targetDebloat -join ', ') | OneDrive=$OneDrive | Edge=$RemoveEdge | Defender=$DisableDefender | Xbox=$RemoveXbox | Cache=$CleanCache"
         return $true
     }
     if (Get-Command Set-WinForgeSleepPrevention -ErrorAction SilentlyContinue) { $null = Set-WinForgeSleepPrevention -Enable $true }
@@ -74,20 +132,29 @@ function Invoke-WinForgeHeadlessPlan {
         if (-not $SkipRestorePoint -and (Test-WinForgeAdmin)) {
             $null = New-WinForgeRestorePoint
         }
-        if (-not $Revert -and $Apps -and $Apps.Count -gt 0) {
-            $appRes = Install-WinForgeApps -AppIds $Apps
+        if (-not $Revert -and $extraWingetIds.Count -gt 0) {
+            foreach ($gPkg in $extraWingetIds) {
+                $gCode = Invoke-WinForgeWingetInstallById -RawId $gPkg -Scope $WingetScope
+                if (-not (Test-WinForgeWingetSuccessCode -ExitCode ([int]$gCode))) { $hadFailure = $true }
+            }
+        }
+        if (-not $Revert -and $resolvedAppIds.Count -gt 0) {
+            $appRes = Install-WinForgeApps -AppIds $resolvedAppIds -Scope $WingetScope
             if ($appRes -and $appRes.Failed -gt 0) { $hadFailure = $true }
         }
         $appliedTweaks = @()
-        if ($Tweaks -and $Tweaks.Count -gt 0) {
-            foreach ($twId in $Tweaks) {
-                $tw = $sync.configs.tweaks | Where-Object { $_.Id -eq $twId } | Select-Object -First 1
-                if ($tw) {
-                    $appliedTweaks += $tw
-                    $twOk = Invoke-WinForgeTweak -Tweak $tw -Action $tweakAction
-                    if (-not $twOk) { $hadFailure = $true }
-                }
+        if ($targetTweakObjs.Count -gt 0) {
+            if ($tweakAction -eq "Apply" -and (Get-Command New-WinForgeTweakSnapshot -ErrorAction SilentlyContinue)) {
+                $null = New-WinForgeTweakSnapshot -Tweaks $targetTweakObjs
             }
+            foreach ($tw in $targetTweakObjs) {
+                $appliedTweaks += $tw
+                $twOk = Invoke-WinForgeTweak -Tweak $tw -Action $tweakAction
+                if (-not $twOk) { $hadFailure = $true }
+            }
+        }
+        if (-not $Revert -and $UpdatePolicy -and $UpdatePolicy -ne "Keep" -and (Get-Command Set-WinForgeWindowsUpdatePolicy -ErrorAction SilentlyContinue)) {
+            if (-not (Set-WinForgeWindowsUpdatePolicy -PolicyMode $UpdatePolicy)) { $hadFailure = $true }
         }
         if (-not $Revert) {
             if ($Dns -eq "__DHCP__") {
@@ -119,18 +186,20 @@ WinForge CLI Usage:
   .\WinForge.ps1                                              Launch WPF Wizard GUI
   .\WinForge.ps1 -ListPresets                                 List built-in setup presets
   .\WinForge.ps1 -Headless -Preset DeveloperWorkstation         Apply Developer preset headlessly
-  .\WinForge.ps1 -Headless -Preset EssentialFresh -DryRun     Preview Standard preset safely
+  .\WinForge.ps1 -Headless -Preset GamingLowLatency -DryRun   Preview Gaming preset safely
   .\WinForge.ps1 -Headless -Preset EssentialFresh -Revert     Revert tweaks in a preset
   .\WinForge.ps1 -Headless -Config .\profile.json             Apply custom JSON profile
   .\WinForge.ps1 -Headless -UpgradeAll                        Upgrade all installed Winget apps
-  Flags: -Locale <code> | -SkipRestorePoint | -NoElevation | -Help
+  .\WinForge.ps1 -Headless -RestoreSnapshot                   Restore pre-WinForge registry snapshot
+  Flags: -Locale <code> | -WingetScope user|machine | -SkipRestorePoint | -NoElevation | -Help
 "@
     if ($env:WINFORGE_HEADLESS_CHILD -eq "1" -or $script:WinForgeIsFileProcess) { exit 0 }
     return
 }
 
 if ($ListPresets) {
-    foreach ($pk in @("EssentialFresh", "DeveloperWorkstation")) {
+    $presetKeys = if ($sync.configs -and $sync.configs.presets) { @($sync.configs.presets.PSObject.Properties.Name) } else { @("EssentialFresh", "DeveloperWorkstation", "GamingLowLatency", "MinimalPrivacy") }
+    foreach ($pk in $presetKeys) {
         $pr = Resolve-WinForgePreset -PresetKey $pk
         if ($pr) {
             Write-Host ("{0,-22} Apps: {1,3}  Tweaks: {2,3}  CleanupSafe: {3}" -f $pk, $pr.Apps.Count, $pr.Tweaks.Count, [bool]$pr.DebloatDefaultSafe)
@@ -141,11 +210,16 @@ if ($ListPresets) {
 }
 
 # Headless CLI Execution Mode
-if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $UpgradeAll) {
+if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $UpgradeAll -or $RestoreSnapshot) {
     $sync.CurrentLocale = Resolve-WinForgeLocale -RequestedLocale $Locale
-    Write-WinForgeLog -Component "Headless" -Message "Starting headless WinForge execution (Locale: $($sync.CurrentLocale), DryRun: $([bool]$DryRun), Revert: $([bool]$Revert), UpgradeAll: $([bool]$UpgradeAll))..."
+    if ($WingetScope) { $sync.WingetScope = $WingetScope }
+    Write-WinForgeLog -Component "Headless" -Message "Starting headless WinForge execution (Locale: $($sync.CurrentLocale), DryRun: $([bool]$DryRun), Revert: $([bool]$Revert), UpgradeAll: $([bool]$UpgradeAll), RestoreSnapshot: $([bool]$RestoreSnapshot))..."
 
     $headlessOk = $true
+    if ($RestoreSnapshot) {
+        $sr = Restore-WinForgeTweakSnapshot
+        if ($sr -and $sr.Failed -gt 0) { $headlessOk = $false }
+    }
     if ($UpgradeAll) {
         if ($DryRun) {
             Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Would run silent 'winget upgrade --all' for installed applications."
@@ -154,11 +228,11 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $UpgradeAll) {
             if (-not (Test-WinForgeWingetSuccessCode -ExitCode ([int]$upCode))) { $headlessOk = $false }
         }
     }
-    $targetPreset = if ($Preset) { $Preset } elseif (($DryRun -or $Revert) -and -not $Config -and -not $UpgradeAll) { "EssentialFresh" } else { "" }
+    $targetPreset = if ($Preset) { $Preset } elseif (($DryRun -or $Revert) -and -not $Config -and -not $UpgradeAll -and -not $RestoreSnapshot) { "EssentialFresh" } else { "" }
     if ($targetPreset) {
         $pObj = Resolve-WinForgePreset -PresetKey $targetPreset
         if (-not $pObj) { throw "Unknown preset '$targetPreset'." }
-        if (-not (Invoke-WinForgeHeadlessPlan -Apps ([string[]]$pObj.Apps) -Tweaks ([string[]]$pObj.Tweaks) -DebloatSafe ([bool]$pObj.DebloatDefaultSafe) -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
+        if (-not (Invoke-WinForgeHeadlessPlan -Apps ([string[]]$pObj.Apps) -Tweaks ([string[]]$pObj.Tweaks) -DebloatSafe ([bool]$pObj.DebloatDefaultSafe) -WingetScope $WingetScope -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
             $headlessOk = $false
         }
     }
@@ -168,13 +242,19 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $UpgradeAll) {
         if (-not $Locale -and $cfgObj.PSObject.Properties["Locale"] -and $cfgObj.Locale) {
             $sync.CurrentLocale = Resolve-WinForgeLocale -RequestedLocale ([string]$cfgObj.Locale)
         }
-        $cfgDns = if ($cfgObj.PSObject.Properties["Dns"] -and $cfgObj.Dns) { [string]$cfgObj.Dns } else { "__KEEP__" }
-        $cfgOd  = [bool]($cfgObj.PSObject.Properties["OneDrive"] -and $cfgObj.OneDrive)
-        $cfgEdge = [bool]($cfgObj.PSObject.Properties["RemoveEdge"] -and $cfgObj.RemoveEdge)
-        $cfgDef  = [bool]($cfgObj.PSObject.Properties["DisableDefender"] -and $cfgObj.DisableDefender)
-        $cfgXbox  = [bool]($cfgObj.PSObject.Properties["RemoveXbox"] -and $cfgObj.RemoveXbox)
-        $cfgCache = [bool]($cfgObj.PSObject.Properties["CleanCache"] -and $cfgObj.CleanCache)
-        if (-not (Invoke-WinForgeHeadlessPlan -Apps ([string[]]$cfgObj.Apps) -Tweaks ([string[]]$cfgObj.Tweaks) -DebloatIds ([string[]]$cfgObj.Debloat) -OneDrive $cfgOd -RemoveEdge $cfgEdge -DisableDefender $cfgDef -RemoveXbox $cfgXbox -CleanCache $cfgCache -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
+        $cfgDns    = if ($cfgObj.PSObject.Properties["Dns"] -and $cfgObj.Dns) { [string]$cfgObj.Dns } else { "__KEEP__" }
+        $cfgOd     = [bool]($cfgObj.PSObject.Properties["OneDrive"] -and $cfgObj.OneDrive)
+        $cfgEdge   = [bool]($cfgObj.PSObject.Properties["RemoveEdge"] -and $cfgObj.RemoveEdge)
+        $cfgDef    = [bool]($cfgObj.PSObject.Properties["DisableDefender"] -and $cfgObj.DisableDefender)
+        $cfgXbox   = [bool]($cfgObj.PSObject.Properties["RemoveXbox"] -and $cfgObj.RemoveXbox)
+        $cfgCache  = [bool]($cfgObj.PSObject.Properties["CleanCache"] -and $cfgObj.CleanCache)
+        $cfgGpuP   = [bool]($cfgObj.PSObject.Properties["GpuPrimaryTool"] -and $cfgObj.GpuPrimaryTool)
+        $cfgGpuDdu = [bool]($cfgObj.PSObject.Properties["GpuDdu"] -and $cfgObj.GpuDdu)
+        $cfgRtIds  = if ($cfgObj.PSObject.Properties["RuntimeIds"] -and $cfgObj.RuntimeIds) { @($cfgObj.RuntimeIds | ForEach-Object { [string]$_ }) } else { @() }
+        $cfgCust   = if ($cfgObj.PSObject.Properties["CustomApps"] -and $cfgObj.CustomApps) { @($cfgObj.CustomApps) } else { @() }
+        $cfgScope  = if ($WingetScope) { $WingetScope } elseif ($cfgObj.PSObject.Properties["WingetScope"] -and $cfgObj.WingetScope) { [string]$cfgObj.WingetScope } else { "" }
+        $cfgUpPol  = if ($cfgObj.PSObject.Properties["UpdatePolicy"] -and $cfgObj.UpdatePolicy) { [string]$cfgObj.UpdatePolicy } else { "Keep" }
+        if (-not (Invoke-WinForgeHeadlessPlan -Apps ([string[]]$cfgObj.Apps) -CustomApps $cfgCust -RuntimeIds $cfgRtIds -Tweaks ([string[]]$cfgObj.Tweaks) -DebloatIds ([string[]]$cfgObj.Debloat) -OneDrive $cfgOd -RemoveEdge $cfgEdge -DisableDefender $cfgDef -RemoveXbox $cfgXbox -CleanCache $cfgCache -GpuPrimaryTool $cfgGpuP -GpuDdu $cfgGpuDdu -WingetScope $cfgScope -UpdatePolicy $cfgUpPol -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
             $headlessOk = $false
         }
     }

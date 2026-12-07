@@ -1,0 +1,98 @@
+[
+  {
+    "Name": "DiagTrack",
+    "DisplayName": "Connected User Experiences and Telemetry",
+    "Category": "Telemetry",
+    "TargetMode": "Disabled",
+    "Recommendation": "safe",
+    "DescKey": "SvcDesc_DiagTrack"
+  },
+  {
+    "Name": "dmwappushservice",
+    "DisplayName": "WAP Push Message Routing Service",
+    "Category": "Telemetry",
+    "TargetMode": "Disabled",
+    "Recommendation": "safe",
+    "DescKey": "SvcDesc_dmwappushservice"
+  },
+  {
+    "Name": "WerSvc",
+    "DisplayName": "Windows Error Reporting Service",
+    "Category": "Telemetry",
+    "TargetMode": "Manual",
+    "Recommendation": "safe",
+    "DescKey": "SvcDesc_WerSvc"
+  },
+  {
+    "Name": "MapsBroker",
+    "DisplayName": "Downloaded Maps Manager",
+    "Category": "Background",
+    "TargetMode": "Disabled",
+    "Recommendation": "safe",
+    "DescKey": "SvcDesc_MapsBroker"
+  },
+  {
+    "Name": "Fax",
+    "DisplayName": "Fax Service",
+    "Category": "Legacy",
+    "TargetMode": "Disabled",
+    "Recommendation": "safe",
+    "DescKey": "SvcDesc_Fax"
+  },
+  {
+    "Name": "RetailDemo",
+    "DisplayName": "Retail Demo Service",
+    "Category": "Legacy",
+    "TargetMode": "Disabled",
+    "Recommendation": "safe",
+    "DescKey": "SvcDesc_RetailDemo"
+  },
+  {
+    "Name": "RemoteRegistry",
+    "DisplayName": "Remote Registry",
+    "Category": "Security",
+    "TargetMode": "Disabled",
+    "Recommendation": "safe",
+    "DescKey": "SvcDesc_RemoteRegistry"
+  },
+  {
+    "Name": "SysMain",
+    "DisplayName": "SysMain (Superfetch)",
+    "Category": "Performance",
+    "TargetMode": "Manual",
+    "Recommendation": "caution",
+    "DescKey": "SvcDesc_SysMain"
+  },
+  {
+    "Name": "XblAuthManager",
+    "DisplayName": "Xbox Live Auth Manager",
+    "Category": "Gaming",
+    "TargetMode": "Manual",
+    "Recommendation": "caution",
+    "DescKey": "SvcDesc_XblAuthManager"
+  },
+  {
+    "Name": "XblGameSave",
+    "DisplayName": "Xbox Live Game Save",
+    "Category": "Gaming",
+    "TargetMode": "Manual",
+    "Recommendation": "caution",
+    "DescKey": "SvcDesc_XblGameSave"
+  },
+  {
+    "Name": "XboxNetApiSvc",
+    "DisplayName": "Xbox Live Networking Service",
+    "Category": "Gaming",
+    "TargetMode": "Manual",
+    "Recommendation": "caution",
+    "DescKey": "SvcDesc_XboxNetApiSvc"
+  },
+  {
+    "Name": "WSearch",
+    "DisplayName": "Windows Search Indexer",
+    "Category": "Performance",
+    "TargetMode": "Manual",
+    "Recommendation": "caution",
+    "DescKey": "SvcDesc_WSearch"
+  }
+]

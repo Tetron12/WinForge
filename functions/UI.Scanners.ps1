@@ -194,6 +194,9 @@ function Sync-WinForgeTopCleanupBadges {
         if ($sync.Controls["BtnRestoreOneDrive"]) {
             $sync.Controls["BtnRestoreOneDrive"].Visibility = if (-not [bool]$sync.OneDrivePresent) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
         }
+        if ($sync.Controls["BtnRestoreEdge"]) {
+            $sync.Controls["BtnRestoreEdge"].Visibility = if (-not [bool]$sync.EdgePresent) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        }
         if ($sync.Controls["BtnRestoreXbox"]) {
             $sync.Controls["BtnRestoreXbox"].Visibility = if (-not [bool]$sync.XboxPresent) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
         }
@@ -202,32 +205,109 @@ function Sync-WinForgeTopCleanupBadges {
 }
 
 function Sync-WinForgeStep3TabsUi {
-    <# Switches Step 3 between Pre-Installed Apps debloat grid and Windows Startup Manager view. #>
+    <# Switches Step 3 between Pre-Installed Apps, Startup Manager, and Windows Services views. #>
     if (-not $sync -or -not $sync.Controls) { return }
-    $mode = if ($sync.Step3ActiveTab -eq "Startup") { "Startup" } else { "Appx" }
-    $isStartup = ($mode -eq "Startup")
+    $mode = switch ($sync.Step3ActiveTab) {
+        "Startup"  { "Startup" }
+        "Services" { "Services" }
+        default    { "Appx" }
+    }
 
     if ($sync.Controls["PanelStep3Appx"]) {
-        $sync.Controls["PanelStep3Appx"].Visibility = if ($isStartup) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+        $sync.Controls["PanelStep3Appx"].Visibility = if ($mode -eq "Appx") { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
     }
     if ($sync.Controls["PanelStep3Startup"]) {
-        $sync.Controls["PanelStep3Startup"].Visibility = if ($isStartup) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        $sync.Controls["PanelStep3Startup"].Visibility = if ($mode -eq "Startup") { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
+    if ($sync.Controls["PanelStep3Services"]) {
+        $sync.Controls["PanelStep3Services"].Visibility = if ($mode -eq "Services") { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
     }
 
     $appxCnt = if ($sync.DebloatItems) { $sync.DebloatItems.Count } else { 0 }
-    $stCnt = if ($sync.StartupItems) { $sync.StartupItems.Count } else { 0 }
+    $stCnt   = if ($sync.StartupItems) { $sync.StartupItems.Count } else { 0 }
+    $svcCnt  = if ($sync.ServiceItems) { $sync.ServiceItems.Count } else { 0 }
     $bc = [System.Windows.Media.BrushConverter]::new()
-    if ($sync.Controls["BtnStep3TabAppx"]) {
-        $sync.Controls["BtnStep3TabAppx"].Content = Get-WinForgeText -Key "BtnStep3AppxTab" -FormatArgs @($appxCnt)
-        $sync.Controls["BtnStep3TabAppx"].Background = $bc.ConvertFromString($(if (-not $isStartup) { "#1E293B" } else { "#1B1B20" }))
-        $sync.Controls["BtnStep3TabAppx"].BorderBrush = $bc.ConvertFromString($(if (-not $isStartup) { "#38BDF8" } else { "#303039" }))
-        $sync.Controls["BtnStep3TabAppx"].Foreground = $bc.ConvertFromString($(if (-not $isStartup) { "#F4F4F5" } else { "#A1A1AA" }))
+    $tabSpecs = @(
+        @{ Ctrl = "BtnStep3TabAppx";     Active = ($mode -eq "Appx");     Text = (Get-WinForgeText -Key "BtnStep3AppxTab" -FormatArgs @($appxCnt)) },
+        @{ Ctrl = "BtnStep3TabStartup";  Active = ($mode -eq "Startup");  Text = (Get-WinForgeText -Key "BtnStep3StartupTab" -FormatArgs @($stCnt)) },
+        @{ Ctrl = "BtnStep3TabServices"; Active = ($mode -eq "Services"); Text = (Get-WinForgeText -Key "BtnStep3ServicesTab" -FormatArgs @($svcCnt)) }
+    )
+    foreach ($ts in $tabSpecs) {
+        $b = $sync.Controls[$ts.Ctrl]
+        if (-not $b) { continue }
+        $b.Content = $ts.Text
+        $b.Background = $bc.ConvertFromString($(if ($ts.Active) { "#1E293B" } else { "#1B1B20" }))
+        $b.BorderBrush = $bc.ConvertFromString($(if ($ts.Active) { "#38BDF8" } else { "#303039" }))
+        $b.Foreground = $bc.ConvertFromString($(if ($ts.Active) { "#F4F4F5" } else { "#A1A1AA" }))
     }
-    if ($sync.Controls["BtnStep3TabStartup"]) {
-        $sync.Controls["BtnStep3TabStartup"].Content = Get-WinForgeText -Key "BtnStep3StartupTab" -FormatArgs @($stCnt)
-        $sync.Controls["BtnStep3TabStartup"].Background = $bc.ConvertFromString($(if ($isStartup) { "#1E293B" } else { "#1B1B20" }))
-        $sync.Controls["BtnStep3TabStartup"].BorderBrush = $bc.ConvertFromString($(if ($isStartup) { "#38BDF8" } else { "#303039" }))
-        $sync.Controls["BtnStep3TabStartup"].Foreground = $bc.ConvertFromString($(if ($isStartup) { "#F4F4F5" } else { "#A1A1AA" }))
+}
+
+function Update-WinForgeServicesView {
+    <# Filters and binds Windows Services Manager cards into LstServices. #>
+    if (-not $sync -or -not ($sync.Controls -and $sync.Controls["LstServices"])) { return }
+    $rawItems = if ($sync.ServiceItems) { @($sync.ServiceItems) } else { @() }
+    $pOk = Get-WinForgeStatusPalette "positive"
+    $pWarn = Get-WinForgeStatusPalette "warn"
+    $pNeu = Get-WinForgeStatusPalette "neutral"
+
+    $st = Get-WinForgeSearchFilterState -TextBoxName "TxtServicesSearch" -HintName "HintServicesSearch"
+    $q = $st.Search
+    $lblAuto = Get-WinForgeText -Key "SvcModeAuto"
+    $lblMan  = Get-WinForgeText -Key "SvcModeManual"
+    $lblDis  = Get-WinForgeText -Key "SvcModeDisabled"
+    $lblRun  = Get-WinForgeText -Key "SvcStateRunning"
+    $lblStop = Get-WinForgeText -Key "SvcStateStopped"
+    $models = @()
+
+    foreach ($it in $rawItems) {
+        $descLoc = if ($it.DescKey) { Get-WinForgeText -Key $it.DescKey } else { $it.DisplayName }
+        if (-not [string]::IsNullOrWhiteSpace($q) -and ($it.Name -notlike "*$q*") -and ($it.DisplayName -notlike "*$q*") -and ($it.Category -notlike "*$q*") -and ($descLoc -notlike "*$q*")) {
+            continue
+        }
+        $pal = switch ($it.StartMode) {
+            "Disabled" { $pWarn }
+            "Manual"   { $pOk }
+            default    { $pNeu }
+        }
+        $modeDisp = switch ($it.StartMode) {
+            "Automatic" { $lblAuto }
+            "Manual"    { $lblMan }
+            "Disabled"  { $lblDis }
+            default     { $it.StartMode }
+        }
+        $models += [PSCustomObject]@{
+            Name        = $it.Name
+            DisplayName = $it.DisplayName
+            Category    = Get-WinForgeCategoryText -RawCategory $it.Category
+            Description = $descLoc
+            ModeLabel   = $modeDisp
+            StateLabel  = if ($it.IsRunning) { $lblRun } else { $lblStop }
+            StatusBg    = $pal.Bg; StatusDot = $pal.Dot; StatusFg = $pal.Fg
+            LblAuto     = $lblAuto
+            LblManual   = $lblMan
+            LblDisabled = $lblDis
+            Raw         = $it
+        }
+    }
+    $sync.Controls["LstServices"].ItemsSource = $models
+    if ($sync.Controls["BtnServicesSearchClear"]) {
+        $sync.Controls["BtnServicesSearchClear"].Visibility = if ([string]::IsNullOrEmpty($q)) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+    }
+    if ($sync.Controls["EmptyServicesPanel"]) {
+        $sync.Controls["EmptyServicesPanel"].Visibility = if ($models.Count -eq 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
+    Sync-WinForgeStep3TabsUi
+}
+
+function Start-WinForgeAutoServicesScan {
+    <# Scans optional Windows services asynchronously for the Step 3 Services Manager tab. #>
+    if (-not (Get-Command Get-WinForgeServiceItems -ErrorAction SilentlyContinue)) { return }
+    $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+        return @(Get-WinForgeServiceItems)
+    } -OnComplete {
+        param($items)
+        $sync.ServiceItems = @($items)
+        Update-WinForgeServicesView
     }
 }
 

@@ -146,6 +146,9 @@ function Get-WinForgeCategoryText {
         "Microsoft Ecosystem"        = "Cat_MicrosoftEcosystem"
         "Selfhosted Tools"           = "Cat_SelfhostedTools"
         "Security"                   = "Cat_Security"
+        "Telemetry"                  = "Cat_Telemetry"
+        "Background"                 = "Cat_Background"
+        "Legacy"                     = "Cat_Legacy"
     }
 
     if ($catMap.ContainsKey($RawCategory)) {

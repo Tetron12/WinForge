@@ -136,7 +136,7 @@ function Update-WinForgeTelemetry {
             }
             if (-not $t) { return }
             Set-WinForgeTelemetryView -Telemetry $t
-            if ((-not $sync.UserOverrodeSelections) -and $sync.SelectedHomeProfile -eq "DeveloperWorkstation" -and (-not $t.HasBattery) -and $sync.TweakItems) {
+            if ((-not $sync.UserOverrodeSelections) -and ($sync.SelectedHomeProfile -in @("DeveloperWorkstation", "GamingLowLatency")) -and (-not $t.HasBattery) -and $sync.TweakItems) {
                 $tw = $sync.TweakItems | Where-Object { $_.Id -eq "WinForge_UltimatePerformance" } | Select-Object -First 1
                 if ($tw -and $tw.StateKey -ne "StatusApplied") {
                     $tw.IsSelected = $true
