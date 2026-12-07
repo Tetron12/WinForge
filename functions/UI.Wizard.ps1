@@ -739,13 +739,14 @@ function New-WinForgeDryRunCommandReport {
     }
     $debloatIds = @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.PackageId })
     $tweakList  = @($sync.TweakItems | Where-Object { $_.IsSelected })
-    $dnsSel = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { $sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "__KEEP__" }
+    $hasCtrl = ($null -ne $sync -and $null -ne $sync.Controls)
+    $dnsSel = if ($hasCtrl -and $sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { $sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "__KEEP__" }
 
     $lines = @(
         "[DRY-RUN] " + (Get-WinForgeText -Key "MsgDryRunDone"),
         ""
     )
-    if ($sync.Controls["ChkRestorePoint"] -and $sync.Controls["ChkRestorePoint"].IsChecked) {
+    if ($hasCtrl -and $sync.Controls["ChkRestorePoint"] -and $sync.Controls["ChkRestorePoint"].IsChecked) {
         $lines += "-> Checkpoint-Computer / SystemRestore::CreateRestorePoint"
     }
     foreach ($tw in $tweakList) {
@@ -762,10 +763,10 @@ function New-WinForgeDryRunCommandReport {
     } elseif ($dnsSel -and $dnsSel -ne "__KEEP__") {
         $lines += "-> [DNS] Set-DnsClientServerAddress + Add-DnsClientDohServerAddress ($dnsSel)"
     }
-    if ($sync.Controls["ChkQueueOneDrive"] -and $sync.Controls["ChkQueueOneDrive"].IsChecked) { $lines += "-> [Cleanup] OneDriveSetup.exe /uninstall + DisableFileSyncNGSC=1" }
-    if ($sync.Controls["ChkQueueRemoveEdge"] -and $sync.Controls["ChkQueueRemoveEdge"].IsChecked) { $lines += "-> [Cleanup] Edge setup.exe --force-uninstall (keep WebView2)" }
-    if ($sync.Controls["ChkQueueDisableDefender"] -and $sync.Controls["ChkQueueDisableDefender"].IsChecked) { $lines += "-> [Cleanup] Disable Windows Defender & SmartScreen policies" }
-    if ($sync.Controls["ChkQueueRemoveXbox"] -and $sync.Controls["ChkQueueRemoveXbox"].IsChecked) { $lines += "-> [Cleanup] Remove Xbox Appx + AllowGameDVR=0" }
+    if ($hasCtrl -and $sync.Controls["ChkQueueOneDrive"] -and $sync.Controls["ChkQueueOneDrive"].IsChecked) { $lines += "-> [Cleanup] OneDriveSetup.exe /uninstall + DisableFileSyncNGSC=1" }
+    if ($hasCtrl -and $sync.Controls["ChkQueueRemoveEdge"] -and $sync.Controls["ChkQueueRemoveEdge"].IsChecked) { $lines += "-> [Cleanup] Edge setup.exe --force-uninstall (keep WebView2)" }
+    if ($hasCtrl -and $sync.Controls["ChkQueueDisableDefender"] -and $sync.Controls["ChkQueueDisableDefender"].IsChecked) { $lines += "-> [Cleanup] Disable Windows Defender & SmartScreen policies" }
+    if ($hasCtrl -and $sync.Controls["ChkQueueRemoveXbox"] -and $sync.Controls["ChkQueueRemoveXbox"].IsChecked) { $lines += "-> [Cleanup] Remove Xbox Appx + AllowGameDVR=0" }
     foreach ($did in $debloatIds) {
         $lines += "-> [Appx] Remove-AppxPackage $did"
     }
@@ -777,7 +778,7 @@ function New-WinForgeDryRunCommandReport {
         $t = Resolve-WinForgeWingetTarget -RawId $ap.WingetId
         $lines += "-> winget install --id $($t.PackageId) --exact $($t.SourceArgs -join ' ') --silent"
     }
-    if ($sync.Controls["ChkPostCleanup"] -and $sync.Controls["ChkPostCleanup"].IsChecked) {
+    if ($hasCtrl -and $sync.Controls["ChkPostCleanup"] -and $sync.Controls["ChkPostCleanup"].IsChecked) {
         $lines += "-> [Post] Clear %TEMP% & SoftwareDistribution\Download"
     }
     return ($lines -join [Environment]::NewLine)
