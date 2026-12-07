@@ -191,6 +191,12 @@ function Sync-WinForgeTopCleanupBadges {
         if ($sync.Controls["BtnRestoreDefender"]) {
             $sync.Controls["BtnRestoreDefender"].Visibility = if (-not [bool]$sync.DefenderActive) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
         }
+        if ($sync.Controls["BtnRestoreOneDrive"]) {
+            $sync.Controls["BtnRestoreOneDrive"].Visibility = if (-not [bool]$sync.OneDrivePresent) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        }
+        if ($sync.Controls["BtnRestoreXbox"]) {
+            $sync.Controls["BtnRestoreXbox"].Visibility = if (-not [bool]$sync.XboxPresent) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        }
     }
     Sync-WinForgeDefenderTamperBanner
 }
@@ -240,27 +246,31 @@ function Update-WinForgeStartupView {
     $q = $st.Search
     $models = @()
     $scopeKeyMap = @{
-        "HKCU"   = "ScopeCurrentUser"
-        "HKLM64" = "ScopeLocalMachine"
-        "HKLM32" = "ScopeLocalMachineX86"
+        "HKCU"          = "ScopeCurrentUser"
+        "HKLM64"        = "ScopeLocalMachine"
+        "HKLM32"        = "ScopeLocalMachineX86"
+        "StartupUser"   = "ScopeStartupFolder"
+        "StartupCommon" = "ScopeStartupFolder"
     }
+    $lblOpenLoc = Get-WinForgeText -Key "BtnOpenLocation"
     foreach ($it in $rawItems) {
-        if (-not [string]::IsNullOrWhiteSpace($q) -and ($it.Name -notlike "*$q*") -and ($it.Command -notlike "*$q*") -and ($it.ScopeLabel -notlike "*$q*")) {
+        $skKey = $scopeKeyMap[$it.Scope]
+        $locScope = if ($skKey) { Get-WinForgeText -Key $skKey } else { $it.ScopeLabel }
+        if (-not [string]::IsNullOrWhiteSpace($q) -and ($it.Name -notlike "*$q*") -and ($it.Command -notlike "*$q*") -and ($locScope -notlike "*$q*") -and ($it.ScopeLabel -notlike "*$q*")) {
             continue
         }
         $pal = if ($it.IsEnabled) { $pOk } else { $pNeu }
-        $skKey = $scopeKeyMap[$it.Scope]
-        $locScope = if ($skKey) { Get-WinForgeText -Key $skKey } else { $it.ScopeLabel }
         $models += [PSCustomObject]@{
-            Id          = $it.Id
-            Name        = $it.Name
-            Command     = $it.Command
-            ScopeLabel  = $locScope
-            IsEnabled   = [bool]$it.IsEnabled
-            StatusLabel = if ($it.IsEnabled) { $lblEnabled } else { $lblDisabled }
-            StatusBg    = $pal.Bg; StatusDot = $pal.Dot; StatusFg = $pal.Fg
-            ActionLabel = if ($it.IsEnabled) { $lblDisable } else { $lblEnable }
-            Raw         = $it
+            Id           = $it.Id
+            Name         = $it.Name
+            Command      = $it.Command
+            ScopeLabel   = $locScope
+            IsEnabled    = [bool]$it.IsEnabled
+            StatusLabel  = if ($it.IsEnabled) { $lblEnabled } else { $lblDisabled }
+            StatusBg     = $pal.Bg; StatusDot = $pal.Dot; StatusFg = $pal.Fg
+            ActionLabel  = if ($it.IsEnabled) { $lblDisable } else { $lblEnable }
+            OpenLocLabel = $lblOpenLoc
+            Raw          = $it
         }
     }
     $sync.Controls["LstStartup"].ItemsSource = $models
@@ -319,9 +329,11 @@ function Update-WinForgeTweaksView {
     $st = Get-WinForgeSearchFilterState -TextBoxName "TxtTweakSearch" -HintName "HintTweakSearch" -ComboName "CmbTweakCategory"
     $q = $st.Search; $ck = $st.CategoryKey
     $selOnly = [bool]($sync.Controls["ChkTweaksSelectedOnly"] -and $sync.Controls["ChkTweaksSelectedOnly"].IsChecked)
+    $appOnly = [bool]($sync.Controls["ChkTweaksAppliedOnly"] -and $sync.Controls["ChkTweaksAppliedOnly"].IsChecked)
 
     $filtered = @($sync.TweakItems | Where-Object {
         (-not $selOnly -or $_.IsSelected) -and
+        (-not $appOnly -or $_.StateKey -eq "StatusApplied") -and
         ($ck -eq "__ALL__" -or $_.Category -eq $ck) -and
         ([string]::IsNullOrWhiteSpace($q) -or $_.Title -like "*$q*" -or $_.Description -like "*$q*")
     })

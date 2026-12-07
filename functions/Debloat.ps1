@@ -136,6 +136,37 @@ function Invoke-WinForgeOneDriveUninstall {
     }
 }
 
+function Invoke-WinForgeRestoreOneDrive {
+    <# Clears OneDrive policy blocks, restores Explorer sidebar pin, and runs OneDrive installer. #>
+    if (-not (Test-WinForgeAdmin)) {
+        Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Administrator rights required to restore OneDrive policies."
+        return $false
+    }
+
+    try {
+        $odPol = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\OneDrive"
+        if (Test-Path -LiteralPath $odPol) {
+            Remove-ItemProperty -LiteralPath $odPol -Name "DisableFileSyncNGSC" -ErrorAction SilentlyContinue
+        }
+        Set-WinForgeRegistryValue -Path "HKCU:\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}" -Name "System.IsPinnedToNameSpaceTree" -Value 1 -Type "DWord"
+
+        $setup64 = Join-Path $env:SystemRoot "SysWOW64\OneDriveSetup.exe"
+        $setup32 = Join-Path $env:SystemRoot "System32\OneDriveSetup.exe"
+        $installer = if (Test-Path $setup64) { $setup64 } elseif (Test-Path $setup32) { $setup32 } else { "" }
+        if ($installer) {
+            Start-Process -FilePath $installer -ArgumentList "/silent" -Wait -NoNewWindow
+        } elseif (Get-Command Invoke-WinForgeWingetInstallById -ErrorAction SilentlyContinue) {
+            $null = Invoke-WinForgeWingetInstallById -RawId "Microsoft.OneDrive" -DisplayName "OneDrive"
+        }
+
+        Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "OneDrive policy cleared and installer completed."
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "OneDrive restore failed: $($_.Exception.Message)"
+        return $false
+    }
+}
+
 function Test-WinForgeEdgePresent {
     <# Checks whether Microsoft Edge browser binaries or Edge Stable AppX package are installed. #>
     try {
@@ -346,6 +377,29 @@ function Invoke-WinForgeXboxUninstall {
     } catch { }
     Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Xbox apps and Game Bar cleanup finished ($removed package instances removed)."
     return $true
+}
+
+function Invoke-WinForgeRestoreXbox {
+    <# Re-enables Xbox Game Bar / GameDVR policies and restores core Xbox Gaming App packages. #>
+    try {
+        Set-WinForgeRegistryValue -Path "HKCU:\System\GameConfigStore" -Name "GameDVR_Enabled" -Value 1 -Type "DWord"
+        Set-WinForgeRegistryValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR" -Name "AppCaptureEnabled" -Value 1 -Type "DWord"
+        if (Test-WinForgeAdmin) {
+            $dvrPol = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR"
+            if (Test-Path -LiteralPath $dvrPol) {
+                Remove-ItemProperty -LiteralPath $dvrPol -Name "AllowGameDVR" -ErrorAction SilentlyContinue
+            }
+        }
+        if (Get-Command Invoke-WinForgeWingetInstallById -ErrorAction SilentlyContinue) {
+            $null = Invoke-WinForgeWingetInstallById -RawId "msstore:9MV0B5HZVK9Z" -DisplayName "Xbox"
+            $null = Invoke-WinForgeWingetInstallById -RawId "msstore:9NZKPSTSNW4P" -DisplayName "Xbox Game Bar"
+        }
+        Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Xbox Game Bar policies and core packages restored."
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "Xbox restore failed: $($_.Exception.Message)"
+        return $false
+    }
 }
 
 function Invoke-WinForgePostCacheCleanup {

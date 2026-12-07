@@ -122,6 +122,7 @@ WinForge CLI Usage:
   .\WinForge.ps1 -Headless -Preset EssentialFresh -DryRun     Preview Standard preset safely
   .\WinForge.ps1 -Headless -Preset EssentialFresh -Revert     Revert tweaks in a preset
   .\WinForge.ps1 -Headless -Config .\profile.json             Apply custom JSON profile
+  .\WinForge.ps1 -Headless -UpgradeAll                        Upgrade all installed Winget apps
   Flags: -Locale <code> | -SkipRestorePoint | -NoElevation | -Help
 "@
     if ($env:WINFORGE_HEADLESS_CHILD -eq "1" -or $script:WinForgeIsFileProcess) { exit 0 }
@@ -140,12 +141,20 @@ if ($ListPresets) {
 }
 
 # Headless CLI Execution Mode
-if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert) {
+if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $UpgradeAll) {
     $sync.CurrentLocale = Resolve-WinForgeLocale -RequestedLocale $Locale
-    Write-WinForgeLog -Component "Headless" -Message "Starting headless WinForge execution (Locale: $($sync.CurrentLocale), DryRun: $([bool]$DryRun), Revert: $([bool]$Revert))..."
+    Write-WinForgeLog -Component "Headless" -Message "Starting headless WinForge execution (Locale: $($sync.CurrentLocale), DryRun: $([bool]$DryRun), Revert: $([bool]$Revert), UpgradeAll: $([bool]$UpgradeAll))..."
 
     $headlessOk = $true
-    $targetPreset = if ($Preset) { $Preset } elseif (($DryRun -or $Revert) -and -not $Config) { "EssentialFresh" } else { "" }
+    if ($UpgradeAll) {
+        if ($DryRun) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Would run silent 'winget upgrade --all' for installed applications."
+        } else {
+            $upCode = Update-WinForgeInstalledApps
+            if (-not (Test-WinForgeWingetSuccessCode -ExitCode ([int]$upCode))) { $headlessOk = $false }
+        }
+    }
+    $targetPreset = if ($Preset) { $Preset } elseif (($DryRun -or $Revert) -and -not $Config -and -not $UpgradeAll) { "EssentialFresh" } else { "" }
     if ($targetPreset) {
         $pObj = Resolve-WinForgePreset -PresetKey $targetPreset
         if (-not $pObj) { throw "Unknown preset '$targetPreset'." }

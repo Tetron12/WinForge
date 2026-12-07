@@ -4,7 +4,7 @@
 .DESCRIPTION
     Unified Windows post-installation workstation setup, batch Winget application installer,
     hardware-aware GPU driver advisor, Appx app cleanup, reversible registry tweaks,
-    DoH DNS configuration, and 50-language localized WPF interface.
+    DoH DNS configuration, and 24-language localized WPF interface.
 .PARAMETER Config
     Path to an exported JSON profile file to apply headlessly.
 .PARAMETER Preset
@@ -23,6 +23,8 @@
     Skips automatic System Restore Point creation during headless execution.
 .PARAMETER ListPresets
     Lists built-in setup presets with application and tweak counts, then exits.
+.PARAMETER UpgradeAll
+    Upgrades all installed Winget applications silently in headless mode.
 .PARAMETER Help
     Displays concise CLI usage instructions and exits cleanly.
 .EXAMPLE
@@ -49,6 +51,7 @@ param(
     [switch]$Revert,
     [switch]$SkipRestorePoint,
     [switch]$ListPresets,
+    [switch]$UpgradeAll,
     [switch]$Help
 )
 

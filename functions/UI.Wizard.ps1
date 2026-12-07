@@ -528,28 +528,29 @@ function Update-WinForgeReviewSummary {
 }
 
 function Get-WinForgeDiagnosticSummary {
-    <# Builds a concise system hardware, profile, and queued-action summary for clipboard export. #>
+    <# Builds a concise localized system hardware, profile, and queued-action summary for clipboard export. #>
     $tel = if ($sync.LastTelemetry) { $sync.LastTelemetry } else { Get-WinForgeSystemTelemetry }
     $osText = if ($tel) { "$($tel.OSCaption) ($($tel.OSBuild))" } else { "Windows" }
-    $cpuText = if ($tel) { $tel.CPUName } else { "Unknown CPU" }
+    $cpuText = if ($tel) { $tel.CPUName } else { "-" }
     $ramText = if ($tel) { "$($tel.RAMTotalGB) GB" } else { "-" }
     $psText = if ($tel) { "PS $($tel.PSVersion)" } else { "PS $($PSVersionTable.PSVersion)" }
     $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "Custom" }
+    $noneWord = Get-WinForgeText -Key "LblNoneWord"
 
     $apps = @($sync.AppItems | Where-Object { $_.IsSelected -and (-not (Test-WinForgeAppInstalled $_)) } | ForEach-Object { $_.Name })
     $deb = @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Name })
     $tw = @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Title })
 
     $lines = @(
-        "=== WinForge Summary ===",
-        "System : $osText | $cpuText | RAM: $ramText | $psText",
-        "Profile: $prof | Locale: $($sync.CurrentLocale)",
-        "Apps ($($apps.Count)): $(if ($apps.Count -gt 0) { $apps -join ', ' } else { 'None' })",
-        "Cleanup ($($deb.Count)): $(if ($deb.Count -gt 0) { $deb -join ', ' } else { 'None' })",
-        "Tweaks ($($tw.Count)): $(if ($tw.Count -gt 0) { $tw -join ', ' } else { 'None' })"
+        (Get-WinForgeText -Key "ReportSummaryTitle"),
+        (Get-WinForgeText -Key "ReportLineSystem" -FormatArgs @("$osText | $cpuText | RAM: $ramText | $psText")),
+        (Get-WinForgeText -Key "ReportLineProfile" -FormatArgs @($prof, $sync.CurrentLocale)),
+        (Get-WinForgeText -Key "ReportLineApps" -FormatArgs @($apps.Count, $(if ($apps.Count -gt 0) { $apps -join ', ' } else { $noneWord }))),
+        (Get-WinForgeText -Key "ReportLineCleanup" -FormatArgs @($deb.Count, $(if ($deb.Count -gt 0) { $deb -join ', ' } else { $noneWord }))),
+        (Get-WinForgeText -Key "ReportLineTweaks" -FormatArgs @($tw.Count, $(if ($tw.Count -gt 0) { $tw -join ', ' } else { $noneWord })))
     )
     if ($sync.Controls -and $sync.Controls["TxtReviewResultDetail"] -and $sync.Controls["BorderReviewResult"] -and $sync.Controls["BorderReviewResult"].Visibility -eq [System.Windows.Visibility]::Visible) {
-        $lines += "Result : $($sync.Controls['TxtReviewResultDetail'].Text)"
+        $lines += (Get-WinForgeText -Key "ReportLineResult" -FormatArgs @($sync.Controls['TxtReviewResultDetail'].Text))
     }
     return ($lines -join [Environment]::NewLine)
 }
@@ -559,7 +560,7 @@ function Set-WinForgeApplyButtonsEnabled {
     param([bool]$Enabled)
     $sync.IsApplyingSetup = (-not $Enabled)
     if ($Enabled) { $sync.CancelSetupRequested = $false }
-    foreach ($btnName in @("BtnApplyAllSetup", "BtnHomeQuickApply", "BtnAppsUpgradeAll", "BtnAppsUpgradeSelected")) {
+    foreach ($btnName in @("BtnApplyAllSetup", "BtnHomeQuickApply", "BtnAppsUpgradeAll", "BtnAppsUpgradeSelected", "BtnAppsUninstallSelected")) {
         if ($sync.Controls[$btnName]) { $sync.Controls[$btnName].IsEnabled = $Enabled }
     }
     foreach ($cancelName in @("BtnCancelSetup", "BtnReviewCancel")) {
@@ -910,16 +911,17 @@ function Invoke-WinForgeQueuedSetup {
         }
         $setupSw.Stop()
         $elapsedSec = [math]::Round($setupSw.Elapsed.TotalSeconds, 1)
+        $needRebootVal = ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $wingetReboot -or $defChanged)
         $repLines = @(
-            "=== WinForge Setup Report ($([DateTime]::Now.ToString('yyyy-MM-dd HH:mm:ss'))) ===",
-            "Duration       : $elapsedSec s | Cancelled: $wasCancelled | RebootRequired: $($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $wingetReboot -or $defChanged)",
-            "Apps           : $appsOk installed, $appsSkip skipped, $appsFail failed",
-            "Tweaks         : $twOk applied, $twFail failed | Cleanup Appx: $debCount | DNS Changed: $dnsChanged"
+            (Get-WinForgeText -Key "ReportSetupTitle" -FormatArgs @([DateTime]::Now.ToString('yyyy-MM-dd HH:mm:ss'))),
+            (Get-WinForgeText -Key "ReportLineDuration" -FormatArgs @($elapsedSec, $wasCancelled, $needRebootVal)),
+            (Get-WinForgeText -Key "ReportLineAppsStats" -FormatArgs @($appsOk, $appsSkip, $appsFail)),
+            (Get-WinForgeText -Key "ReportLineTweakStats" -FormatArgs @($twOk, $twFail, $debCount, $dnsChanged))
         )
-        if ($installedAppNames.Count -gt 0) { $repLines += "Installed Apps : $($installedAppNames -join ', ')" }
-        if ($skippedAppNames.Count -gt 0)   { $repLines += "Skipped Apps   : $($skippedAppNames -join ', ')" }
-        if ($failedAppNames.Count -gt 0)    { $repLines += "Failed Apps    : $($failedAppNames -join ', ')" }
-        if ($appliedTweakTitles.Count -gt 0){ $repLines += "Applied Tweaks : $($appliedTweakTitles -join ', ')" }
+        if ($installedAppNames.Count -gt 0) { $repLines += (Get-WinForgeText -Key "ReportLineInstalled" -FormatArgs @(($installedAppNames -join ', '))) }
+        if ($skippedAppNames.Count -gt 0)   { $repLines += (Get-WinForgeText -Key "ReportLineSkipped" -FormatArgs @(($skippedAppNames -join ', '))) }
+        if ($failedAppNames.Count -gt 0)    { $repLines += (Get-WinForgeText -Key "ReportLineFailed" -FormatArgs @(($failedAppNames -join ', '))) }
+        if ($appliedTweakTitles.Count -gt 0){ $repLines += (Get-WinForgeText -Key "ReportLineAppliedTw" -FormatArgs @(($appliedTweakTitles -join ', '))) }
         $repText = $repLines -join [Environment]::NewLine
 
         return [PSCustomObject]@{

@@ -391,7 +391,10 @@ $helpExOk = $helpObj -and $helpObj.examples -and (@($helpObj.examples.example).C
 Assert-True (($unapprovedFns.Count -eq 0) -and $helpParamOk -and $helpExOk) "All PowerShell functions use official Get-Verb names and dist\WinForge.ps1 exposes full Get-Help metadata (unapproved: $($unapprovedFns -join ','))"
 
 # 20. Diagnostic Clipboard Summary, Central %TEMP% Helper & Zero Persistent Footprint
+$prevLoc20 = $sync.CurrentLocale
+$sync.CurrentLocale = "en-US"
 $sumText = Get-WinForgeDiagnosticSummary
+$sync.CurrentLocale = $prevLoc20
 $tmpWorkspace = Get-WinForgeTempDir
 $uiSrc = Get-Content -LiteralPath (Join-Path $root "functions\UI.ps1") -Raw
 $chromeSrc = Get-Content -LiteralPath (Join-Path $root "functions\UI.Chrome.ps1") -Raw
@@ -612,6 +615,21 @@ $failOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -He
 $failCodeOk = ($LASTEXITCODE -eq 1) -and ($failOut -match 'errors|Unknown|not found|failed')
 Remove-Item -LiteralPath $failCfgPath -Force -ErrorAction SilentlyContinue
 Assert-True ($stToggleOk -and $hasRestoreDef -and $headlessExitOk -and $failCodeOk) "Startup Manager Registry toggle round-trip, Invoke-WinForgeEnableDefender, and Headless failure exit code 1 verified"
+
+# 33. App Uninstall/Search, OneDrive/Xbox Restore, Startup Folder/Location, Applied Filter, DNS Verify, Localized Reports & -UpgradeAll CLI
+$fnPhase2Ok = ($null -ne (Get-Command Uninstall-WinForgeAppsById -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Search-WinForgeWingetPackages -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Invoke-WinForgeRestoreOneDrive -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Invoke-WinForgeRestoreXbox -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Get-WinForgeDnsVerification -ErrorAction SilentlyContinue))
+$exeExtract = Get-WinForgeStartupExecutablePath -Command "`"$env:SystemRoot\System32\notepad.exe`" -NoProfile"
+$dnsVer = Get-WinForgeDnsVerification
+$sync.CurrentLocale = "tr-TR"
+$trDiag = Get-WinForgeDiagnosticSummary
+$sync.CurrentLocale = "de-DE"
+$deDiag = Get-WinForgeDiagnosticSummary
+$trRepTitle = Get-WinForgeText -Key "ReportSummaryTitle" -LocaleCode "tr-TR"
+$locRepOk = ($trDiag.Contains($trRepTitle)) -and ($deDiag -ne $trDiag)
+$upDryOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -UpgradeAll -DryRun -NoElevation 2>&1) -join "`n"
+$upDryOk = ($LASTEXITCODE -eq 0) -and ($upDryOut -match 'winget upgrade --all')
+$phase2XamlOk = ($xamlUxRaw -match 'x:Name="ChkAppsInstalledOnly"') -and ($xamlUxRaw -match 'x:Name="BtnAppsUninstallSelected"') -and ($xamlUxRaw -match 'x:Name="BtnSearchCustomWinget"') -and ($xamlUxRaw -match 'x:Name="BorderWingetSearchResults"') -and ($xamlUxRaw -match 'x:Name="BtnRestoreOneDrive"') -and ($xamlUxRaw -match 'x:Name="BtnRestoreXbox"') -and ($xamlUxRaw -match 'x:Name="BtnOpenStartupLocation"') -and ($xamlUxRaw -match 'x:Name="ChkTweaksAppliedOnly"') -and ($xamlUxRaw -match 'x:Name="BtnVerifyDns"') -and ($xamlUxRaw -match 'x:Name="BtnReviewRestartExplorer"')
+Assert-True ($fnPhase2Ok -and (Test-Path -LiteralPath $exeExtract) -and ($null -ne $dnsVer) -and $locRepOk -and $upDryOk -and $phase2XamlOk) "Winget Uninstall/Search, OneDrive/Xbox restore, Startup path resolver, DNS verify, localized reports, -UpgradeAll DryRun, and new XAML controls verified"
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

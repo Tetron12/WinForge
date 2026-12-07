@@ -319,6 +319,11 @@ function Show-WinForgeUI {
             }
         })
     }
+    if ($sync.Controls["BtnReviewRestartExplorer"]) {
+        $sync.Controls["BtnReviewRestartExplorer"].Add_Click({
+            Restart-WinForgeExplorer
+        })
+    }
     Register-WinForgeCheckBoxChanged -ControlName "ChkPostCleanup" -Handler {
         if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
     }
@@ -377,21 +382,25 @@ function Show-WinForgeUI {
             }
         })
     }
-    if ($sync.Controls["BtnRestoreDefender"]) {
-        $sync.Controls["BtnRestoreDefender"].Add_Click({
-            $msg = Get-WinForgeText -Key "MsgConfirmRestoreDefender"
-            if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) {
-                return
-            }
-            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
-                return (Invoke-WinForgeEnableDefender)
-            } -OnComplete {
+    $wireStep3Restore = {
+        param([string]$BtnName, [string]$ConfirmKey, [string]$DoneKey, [string]$FnName)
+        if (-not $sync.Controls[$BtnName]) { return }
+        $sync.Controls[$BtnName].Add_Click({
+            $msg = Get-WinForgeText -Key $ConfirmKey
+            if ([System.Windows.MessageBox]::Show($sync.Form, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) { return }
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ TargetFn = $FnName } -ScriptBlock {
+                param($TargetFn)
+                return (& $TargetFn)
+            } -OnComplete ({
                 param($ok)
-                if ($ok -and $sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgDefenderRestored" }
+                if ($ok -and $sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key $DoneKey }
                 Start-WinForgeAutoDebloatScan
-            }
-        })
+            }.GetNewClosure())
+        }.GetNewClosure())
     }
+    & $wireStep3Restore "BtnRestoreDefender" "MsgConfirmRestoreDefender" "MsgDefenderRestored" "Invoke-WinForgeEnableDefender"
+    & $wireStep3Restore "BtnRestoreOneDrive" "MsgConfirmRestoreOneDrive" "MsgOneDriveRestored" "Invoke-WinForgeRestoreOneDrive"
+    & $wireStep3Restore "BtnRestoreXbox"     "MsgConfirmRestoreXbox"     "MsgXboxRestored"     "Invoke-WinForgeRestoreXbox"
     if ($sync.Controls["BtnStep3TabAppx"]) {
         $sync.Controls["BtnStep3TabAppx"].Add_Click({
             $sync.Step3ActiveTab = "Appx"
@@ -429,11 +438,15 @@ function Show-WinForgeUI {
             [System.Windows.RoutedEventHandler]{
                 param($sender, $e)
                 $btn = $e.OriginalSource -as [System.Windows.Controls.Button]
-                if ($btn -and $btn.Name -eq "BtnToggleStartupItem" -and $btn.DataContext -and $btn.DataContext.Raw) {
+                if ($btn -and $btn.DataContext -and $btn.DataContext.Raw) {
                     $stItem = $btn.DataContext.Raw
-                    $targetState = (-not [bool]$stItem.IsEnabled)
-                    $null = Set-WinForgeStartupItemState -StartupItem $stItem -Enabled $targetState
-                    Start-WinForgeAutoStartupScan
+                    if ($btn.Name -eq "BtnToggleStartupItem") {
+                        $targetState = (-not [bool]$stItem.IsEnabled)
+                        $null = Set-WinForgeStartupItemState -StartupItem $stItem -Enabled $targetState
+                        Start-WinForgeAutoStartupScan
+                    } elseif ($btn.Name -eq "BtnOpenStartupLocation") {
+                        $null = Open-WinForgeStartupLocation -StartupItem $stItem
+                    }
                 }
             }
         )
@@ -484,11 +497,13 @@ function Show-WinForgeUI {
             $sync.Controls["TxtTweakSearch"].Text = ""
             $sync.Controls["CmbTweakCategory"].SelectedIndex = 0
             if ($sync.Controls["ChkTweaksSelectedOnly"]) { $sync.Controls["ChkTweaksSelectedOnly"].IsChecked = $false }
+            if ($sync.Controls["ChkTweaksAppliedOnly"]) { $sync.Controls["ChkTweaksAppliedOnly"].IsChecked = $false }
             Update-WinForgeTweaksView
         })
     }
     $sync.Controls["CmbTweakCategory"].Add_SelectionChanged({ Update-WinForgeTweaksView })
     Register-WinForgeCheckBoxChanged -ControlName "ChkTweaksSelectedOnly" -Handler { Update-WinForgeTweaksView }
+    Register-WinForgeCheckBoxChanged -ControlName "ChkTweaksAppliedOnly" -Handler { Update-WinForgeTweaksView }
     Register-WinForgeListCheckHandler -ListName "LstTweaks" -OnChanged {
         $sync.UserOverrodeSelections = $true
         Sync-WinForgeDriverGuardCheckbox
@@ -571,6 +586,14 @@ function Show-WinForgeUI {
                 $sync.DnsBenchmarkTask = $null
             }
             $null = Start-WinForgeAutoDnsBenchmark -DurationSeconds 20 -IntervalSeconds 5
+        })
+    }
+    if ($sync.Controls["BtnVerifyDns"]) {
+        $sync.Controls["BtnVerifyDns"].Add_Click({
+            $v = Get-WinForgeDnsVerification
+            $msg = Get-WinForgeText -Key "MsgDnsVerified" -FormatArgs @($v.ServersText, $v.DohText)
+            if ($sync.StatusText) { $sync.StatusText.Text = $msg }
+            Write-WinForgeLog -Level "INFO" -Component "DNS" -Message $msg
         })
     }
     $sync.Controls["BtnResetDns"].Add_Click({

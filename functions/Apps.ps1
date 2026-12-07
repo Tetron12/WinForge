@@ -302,3 +302,65 @@ function Update-WinForgeAppsById {
     Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Selective upgrade complete: $ok upgraded, $fail failed."
     return [PSCustomObject]@{ Upgraded = $ok; Failed = $fail }
 }
+
+function Uninstall-WinForgeAppsById {
+    <# Uninstalls specific selected Winget package IDs cleanly with cancel support and PATH refresh. #>
+    param([Parameter(Mandatory = $true)][string[]]$WingetIds)
+
+    if (-not (Test-WinForgeWinget)) {
+        Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Winget is not available for uninstalling applications."
+        return [PSCustomObject]@{ Uninstalled = 0; Failed = $WingetIds.Count }
+    }
+
+    $ok = 0; $fail = 0; $cur = 0; $tot = $WingetIds.Count
+    foreach ($rawId in $WingetIds) {
+        if ($sync -and $sync.CancelSetupRequested) {
+            Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Uninstall batch cancelled by user."
+            break
+        }
+        $cur++
+        $target = Resolve-WinForgeWingetTarget -RawId $rawId
+        if (-not $target.PackageId) { $fail++; continue }
+        Set-WinForgeProgress -Current $cur -Total $tot -Message $target.PackageId
+        $args = @("uninstall", "--id", $target.PackageId, "--exact", "--silent", "--accept-source-agreements", "--disable-interactivity")
+        Write-WinForgeLog -Component "Apps" -Message "Uninstalling '$($target.PackageId)' via Winget..."
+        $code = Invoke-WinForgeWingetCommand -ArgumentList $args -Label $target.PackageId -LogSummary
+        if (Test-WinForgeWingetSuccessCode -ExitCode $code) {
+            $ok++
+        } else {
+            $fail++
+        }
+    }
+    if ($ok -gt 0) { Sync-WinForgeEnvironmentPath }
+    Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Uninstall batch complete: $ok uninstalled, $fail failed."
+    return [PSCustomObject]@{ Uninstalled = $ok; Failed = $fail }
+}
+
+function Search-WinForgeWingetPackages {
+    <# Queries Winget repository by keyword and returns structured candidate packages. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$Query,
+        [int]$Limit = 8
+    )
+
+    $results = @()
+    if ([string]::IsNullOrWhiteSpace($Query) -or (-not (Test-WinForgeWinget))) { return $results }
+    try {
+        $raw = & winget.exe search $Query.Trim() --source winget --accept-source-agreements --disable-interactivity 2>$null
+        $pastHeader = $false
+        foreach ($line in $raw) {
+            $s = [string]$line
+            if ($s -match '^\s*-{5,}') { $pastHeader = $true; continue }
+            if (-not $pastHeader) { continue }
+            if ($s -match '^\s*(.+?)\s{2,}([A-Za-z0-9][A-Za-z0-9_+.-]*\.[A-Za-z0-9_+.-]+|9[A-Z0-9]{11}|XP[A-Z0-9]{12})\s+([^\s]+)') {
+                $results += [PSCustomObject]@{
+                    Name    = $Matches[1].Trim()
+                    Id      = $Matches[2].Trim()
+                    Version = $Matches[3].Trim()
+                }
+                if ($results.Count -ge $Limit) { break }
+            }
+        }
+    } catch { }
+    return $results
+}

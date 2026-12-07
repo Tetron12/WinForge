@@ -350,6 +350,41 @@ function Invoke-WinForgePhysicalAdaptersDns {
     }
 }
 
+function Get-WinForgeDnsVerification {
+    <# Inspects active physical adapters' current DNS servers and Windows 11 DoH encryption bindings. #>
+    try {
+        $adapters = Get-NetAdapter -ErrorAction Stop | Where-Object { $_.Status -eq "Up" -and -not $_.Virtual }
+        if (-not $adapters) {
+            return [PSCustomObject]@{ ServersText = "-"; DohText = "-"; Adapters = @() }
+        }
+        $serverList = @()
+        $dohMatched = @()
+        $hasDohCmd = ($null -ne (Get-Command Get-DnsClientDohServerAddress -ErrorAction SilentlyContinue))
+        foreach ($ad in $adapters) {
+            $cfg4 = Get-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue
+            if ($cfg4 -and $cfg4.ServerAddresses) {
+                $serverList += @($cfg4.ServerAddresses)
+            }
+        }
+        $uniq = @($serverList | Select-Object -Unique)
+        if ($hasDohCmd -and $uniq.Count -gt 0) {
+            foreach ($ip in $uniq) {
+                try {
+                    $doh = Get-DnsClientDohServerAddress -ServerAddress $ip -ErrorAction SilentlyContinue
+                    if ($doh -and $doh.DohTemplate) {
+                        $dohMatched += "$ip -> $($doh.DohTemplate)"
+                    }
+                } catch { }
+            }
+        }
+        $srvText = if ($uniq.Count -gt 0) { $uniq -join ", " } else { "DHCP / Auto" }
+        $dohText = if ($dohMatched.Count -gt 0) { ($dohMatched -join "; ") } else { "Off / Standard" }
+        return [PSCustomObject]@{ ServersText = $srvText; DohText = $dohText; Adapters = @($adapters.Name) }
+    } catch {
+        return [PSCustomObject]@{ ServersText = "-"; DohText = "-"; Adapters = @() }
+    }
+}
+
 function Send-WinForgeShellSettingChange {
     try {
         if (-not ('WinForge.ShellNotify' -as [type])) {

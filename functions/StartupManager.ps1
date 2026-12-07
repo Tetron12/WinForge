@@ -1,4 +1,4 @@
-# WinForge Startup Manager - Non-destructive Windows Logon Startup Inspection & Toggle Engine
+# WinForge Startup Manager - Registry Run & Startup Folder Inspection & Non-destructive Toggle Engine
 
 function Get-WinForgeStartupApprovedState {
     <# Reads Windows StartupApproved binary value (0x02/even = enabled, 0x03/0x01/odd = disabled). #>
@@ -21,7 +21,7 @@ function Get-WinForgeStartupApprovedState {
 }
 
 function Get-WinForgeStartupItems {
-    <# Enumerates active and disabled Windows Run registry startup entries cleanly for user/system hives. #>
+    <# Enumerates active and disabled Windows Run registry and Startup folder entries cleanly for user/system scopes. #>
     $sources = @(
         @{
             Scope        = "HKCU"
@@ -75,17 +75,57 @@ function Get-WinForgeStartupItems {
         } catch { }
     }
 
+    $folderSources = @(
+        @{
+            Scope        = "StartupUser"
+            Label        = "Startup Folder"
+            FolderPath   = (Join-Path ([Environment]::GetFolderPath("Startup")) "")
+            ApprovedPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"
+            RequiresAdm  = $false
+        },
+        @{
+            Scope        = "StartupCommon"
+            Label        = "Startup Folder"
+            FolderPath   = (Join-Path ([Environment]::GetFolderPath("CommonStartup")) "")
+            ApprovedPath = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"
+            RequiresAdm  = $true
+        }
+    )
+
+    foreach ($fs in $folderSources) {
+        if (-not $fs.FolderPath -or (-not (Test-Path -LiteralPath $fs.FolderPath))) { continue }
+        try {
+            foreach ($file in (Get-ChildItem -LiteralPath $fs.FolderPath -File -ErrorAction SilentlyContinue)) {
+                if ($file.Name -ieq "desktop.ini") { continue }
+                $enabled = Get-WinForgeStartupApprovedState -ApprovedRegPath $fs.ApprovedPath -ValueName $file.Name
+                $items += [PSCustomObject]@{
+                    Id           = "$($fs.Scope)::$($file.Name)"
+                    Name         = [System.IO.Path]::GetFileNameWithoutExtension($file.Name)
+                    ValueName    = $file.Name
+                    Command      = $file.FullName
+                    Scope        = $fs.Scope
+                    ScopeLabel   = $fs.Label
+                    RunPath      = $fs.FolderPath
+                    ApprovedPath = $fs.ApprovedPath
+                    RequiresAdm  = [bool]$fs.RequiresAdm
+                    IsEnabled    = [bool]$enabled
+                }
+            }
+        } catch { }
+    }
+
     return ($items | Sort-Object Name, ScopeLabel)
 }
 
 function Set-WinForgeStartupItemState {
-    <# Enables or disables a Run startup entry non-destructively via Windows StartupApproved\Run binary flags. #>
+    <# Enables or disables a Run registry or Startup folder entry non-destructively via Windows StartupApproved binary flags. #>
     param(
         [Parameter(Mandatory = $true)]$StartupItem,
         [Parameter(Mandatory = $true)][bool]$Enabled
     )
 
-    if (-not $StartupItem -or -not $StartupItem.ApprovedPath -or -not $StartupItem.Name) {
+    $valName = if ($StartupItem.PSObject.Properties["ValueName"] -and $StartupItem.ValueName) { $StartupItem.ValueName } else { $StartupItem.Name }
+    if (-not $StartupItem -or -not $StartupItem.ApprovedPath -or -not $valName) {
         return $false
     }
     if ($StartupItem.RequiresAdm -and (-not (Test-WinForgeAdmin))) {
@@ -103,7 +143,7 @@ function Set-WinForgeStartupItemState {
             $ftBytes = [BitConverter]::GetBytes([DateTime]::UtcNow.ToFileTimeUtc())
             [Array]::Copy($ftBytes, 0, $payload, 4, 8)
         }
-        Set-ItemProperty -LiteralPath $StartupItem.ApprovedPath -Name $StartupItem.Name -Value $payload -Type Binary -Force -ErrorAction Stop
+        Set-ItemProperty -LiteralPath $StartupItem.ApprovedPath -Name $valName -Value $payload -Type Binary -Force -ErrorAction Stop
         $stateWord = if ($Enabled) { "Enabled" } else { "Disabled" }
         Write-WinForgeLog -Level "OK" -Component "Startup" -Message "$stateWord startup entry '$($StartupItem.Name)' ($($StartupItem.ScopeLabel))."
         return $true
@@ -111,4 +151,47 @@ function Set-WinForgeStartupItemState {
         Write-WinForgeLog -Level "ERROR" -Component "Startup" -Message "Failed updating startup entry '$($StartupItem.Name)': $($_.Exception.Message)"
         return $false
     }
+}
+
+function Get-WinForgeStartupExecutablePath {
+    <# Extracts the underlying file path from a Startup registry command or resolves a .lnk shortcut target. #>
+    param([string]$Command)
+
+    if ([string]::IsNullOrWhiteSpace($Command)) { return "" }
+    $raw = [Environment]::ExpandEnvironmentVariables($Command.Trim())
+    $candidate = ""
+    if ($raw -match '^"([^"]+)"') {
+        $candidate = $Matches[1]
+    } elseif ($raw -match '^([^\s]+\.(?:exe|cmd|bat|lnk|ps1|vbs|msc))\b') {
+        $candidate = $Matches[1]
+    } elseif (Test-Path -LiteralPath $raw -ErrorAction SilentlyContinue) {
+        $candidate = $raw
+    }
+
+    if ($candidate -and ($candidate -match '\.lnk$') -and (Test-Path -LiteralPath $candidate)) {
+        try {
+            $sh = New-Object -ComObject WScript.Shell
+            $sc = $sh.CreateShortcut($candidate)
+            if ($sc -and $sc.TargetPath -and (Test-Path -LiteralPath $sc.TargetPath)) {
+                return [string]$sc.TargetPath
+            }
+        } catch { }
+    }
+    return $candidate
+}
+
+function Open-WinForgeStartupLocation {
+    <# Opens Windows Explorer highlighting the executable or shortcut file of a startup entry. #>
+    param([Parameter(Mandatory = $true)]$StartupItem)
+    $path = Get-WinForgeStartupExecutablePath -Command ([string]$StartupItem.Command)
+    if ($path -and (Test-Path -LiteralPath $path)) {
+        Start-Process -FilePath "explorer.exe" -ArgumentList @("/select,`"$path`"")
+        return $true
+    }
+    $dir = if ($StartupItem.Command -and (Test-Path -LiteralPath (Split-Path $StartupItem.Command -Parent -ErrorAction SilentlyContinue))) { Split-Path $StartupItem.Command -Parent } else { "" }
+    if ($dir) {
+        Start-Process -FilePath "explorer.exe" -ArgumentList @("`"$dir`"")
+        return $true
+    }
+    return $false
 }

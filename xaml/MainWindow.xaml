@@ -588,6 +588,7 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
@@ -598,23 +599,27 @@
 
                         <DockPanel Grid.Row="1" Margin="0,0,0,8" LastChildFill="True">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,4">
-                                <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,6,0"/>
-                                <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,0,6,0"/>
-                                <Button x:Name="BtnAppsUpgradeSelected" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnUpgradeSelected" Content="Upgrade Selected" IsEnabled="False" Margin="0,0,6,0"/>
-                                <Button x:Name="BtnAppsUpgradeAll" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnUpgradeApps" Content="Upgrade Apps" Margin="0,0,6,0"/>
+                                <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,5,0"/>
+                                <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,0,5,0"/>
+                                <Button x:Name="BtnAppsUpgradeSelected" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnUpgradeSelected" Content="Upgrade Selected" IsEnabled="False" Margin="0,0,5,0"/>
+                                <Button x:Name="BtnAppsUninstallSelected" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnUninstallSelected" Content="Uninstall Selected" IsEnabled="False" Foreground="#FCA5A5" BorderBrush="#7F1D1D" Margin="0,0,5,0"/>
+                                <Button x:Name="BtnAppsUpgradeAll" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnUpgradeApps" Content="Upgrade All" Margin="0,0,5,0"/>
                                 <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0">
                                     <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                 </Button>
                             </StackPanel>
                             <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Grid Width="175" Margin="0,0,8,4">
-                                    <TextBox x:Name="TxtAppSearch" Style="{StaticResource DarkTextBox}" Width="175"/>
+                                <Grid Width="165" Margin="0,0,8,4">
+                                    <TextBox x:Name="TxtAppSearch" Style="{StaticResource DarkTextBox}" Width="165"/>
                                     <TextBlock x:Name="HintAppSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
                                     <Button x:Name="BtnAppSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
                                 </Grid>
-                                <ComboBox x:Name="CmbAppCategory" Style="{StaticResource DarkComboBox}" Width="140" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,4,4"/>
+                                <ComboBox x:Name="CmbAppCategory" Style="{StaticResource DarkComboBox}" Width="135" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,4,4"/>
                                 <CheckBox x:Name="ChkAppsHideInstalled" VerticalAlignment="Center" Margin="6,0,0,4">
                                     <TextBlock Tag="loc:ChkAppsHideInstalled" Text="Hide installed" Foreground="#D4D4D8" FontSize="12"/>
+                                </CheckBox>
+                                <CheckBox x:Name="ChkAppsInstalledOnly" VerticalAlignment="Center" Margin="8,0,0,4">
+                                    <TextBlock Tag="loc:ChkAppsInstalledOnly" Text="Installed only" Foreground="#86EFAC" FontSize="12"/>
                                 </CheckBox>
                                 <CheckBox x:Name="ChkAppsSelectedOnly" VerticalAlignment="Center" Margin="8,0,0,4">
                                     <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
@@ -622,17 +627,46 @@
                                 <CheckBox x:Name="ChkAppsUpgradableOnly" VerticalAlignment="Center" Margin="8,0,0,4">
                                     <TextBlock Tag="loc:ChkAppsUpgradableOnly" Text="Upgradable only" Foreground="#FBBF24" FontSize="12"/>
                                 </CheckBox>
-                                <StackPanel Orientation="Horizontal" Margin="10,0,0,4" VerticalAlignment="Center">
-                                    <Grid Width="135" Margin="0,0,4,0">
+                                <StackPanel Orientation="Horizontal" Margin="8,0,0,4" VerticalAlignment="Center">
+                                    <Grid Width="125" Margin="0,0,4,0">
                                         <TextBox x:Name="TxtCustomWingetId" Background="#1B1B1F" Foreground="#F4F4F5" BorderBrush="#32323A" BorderThickness="1" Height="28" Padding="8,4" CaretBrush="#4CC2FF" VerticalContentAlignment="Center" FontSize="11.5"/>
                                         <TextBlock x:Name="HintCustomWingetId" Tag="loc:PlaceholderCustomWingetId" Text="Custom Winget ID..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="9,0,0,0" FontSize="11.5"/>
                                     </Grid>
-                                    <Button x:Name="BtnAddCustomApp" Style="{StaticResource SecondaryBtn}" Height="28" Padding="9,0" FontSize="11.5" Tag="loc:BtnAddCustomApp" Content="+ Add ID"/>
+                                    <Button x:Name="BtnAddCustomApp" Style="{StaticResource SecondaryBtn}" Height="28" Padding="8,0" FontSize="11.5" Tag="loc:BtnAddCustomApp" Content="+ Add ID" Margin="0,0,4,0"/>
+                                    <Button x:Name="BtnSearchCustomWinget" Style="{StaticResource SecondaryBtn}" Height="28" Padding="8,0" FontSize="11.5" Tag="loc:BtnSearchWinget" Content="Search"/>
                                 </StackPanel>
                             </WrapPanel>
                         </DockPanel>
 
-                        <ListBox x:Name="LstApps" Grid.Row="2" Style="{StaticResource CardGridListBox}">
+                        <Border x:Name="BorderWingetSearchResults" Grid.Row="2" Visibility="Collapsed" Background="#151D29" BorderBrush="#264D73" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,0,0,8">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,5">
+                                    <Button x:Name="BtnCloseWingetSearch" DockPanel.Dock="Right" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="10" Width="22" Height="22" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
+                                    <TextBlock Tag="loc:LblWingetSearchResults" Text="Winget Search Results:" FontWeight="SemiBold" FontSize="12" Foreground="#7DD3FC" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <ItemsControl x:Name="LstWingetSearchResults">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Tag="{Binding Id}" Style="{StaticResource SecondaryBtn}" Height="26" Padding="10,0" Margin="0,0,6,4" FontSize="11">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="+ " Foreground="#4CC2FF" FontWeight="Bold"/>
+                                                    <TextBlock Text="{Binding Name}" Foreground="#F4F4F5" FontWeight="SemiBold"/>
+                                                    <TextBlock Text=" · " Foreground="#71717A"/>
+                                                    <TextBlock Text="{Binding Id}" Foreground="#7DD3FC" FontFamily="Consolas"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <ListBox x:Name="LstApps" Grid.Row="3" Style="{StaticResource CardGridListBox}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <Border x:Name="card" Background="#1C1C22" BorderBrush="#2C2C36" BorderThickness="1" CornerRadius="8" Padding="11,9" Margin="0,0,7,7" Cursor="Hand" ToolTip="{Binding Description}">
@@ -678,7 +712,7 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <StackPanel x:Name="EmptyAppsPanel" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                        <StackPanel x:Name="EmptyAppsPanel" Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
                             <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="#52525B" HorizontalAlignment="Center" Margin="0,0,0,8"/>
                             <TextBlock Tag="loc:LblNoSearchResults" Text="No matching items found." FontSize="13.5" FontWeight="SemiBold" Foreground="#A1A1AA" HorizontalAlignment="Center" Margin="0,0,0,10"/>
                             <Button x:Name="BtnAppsResetFilters" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetFilters" Content="Reset Filters" HorizontalAlignment="Center"/>
@@ -809,9 +843,12 @@
                         <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,8">
                             <Border Background="#18181E" BorderBrush="#2A2A34" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,8,0">
                                 <DockPanel LastChildFill="True">
-                                    <Border x:Name="BadgeOneDriveState" DockPanel.Dock="Right" Background="#26262C" CornerRadius="4" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock x:Name="TxtOneDriveState" Text="-" FontSize="10.5" FontWeight="Medium" Foreground="#A1A1AA"/>
-                                    </Border>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                                        <Button x:Name="BtnRestoreOneDrive" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="22" Padding="7,0" Margin="0,0,5,0" FontSize="10.5" Foreground="#86EFAC" BorderBrush="#235334" Tag="loc:BtnRestoreOneDrive" Content="Restore"/>
+                                        <Border x:Name="BadgeOneDriveState" Background="#26262C" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
+                                            <TextBlock x:Name="TxtOneDriveState" Text="-" FontSize="10.5" FontWeight="Medium" Foreground="#A1A1AA"/>
+                                        </Border>
+                                    </StackPanel>
                                     <CheckBox x:Name="ChkQueueOneDrive" IsChecked="False" VerticalAlignment="Center">
                                         <TextBlock Tag="loc:ChkQueueOneDrive" Text="Remove &amp; disable OneDrive" TextWrapping="Wrap" Foreground="#E4E4E7" FontSize="12" FontWeight="Medium"/>
                                     </CheckBox>
@@ -845,9 +882,12 @@
 
                             <Border Background="#18181E" BorderBrush="#2A2A34" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0">
                                 <DockPanel LastChildFill="True">
-                                    <Border x:Name="BadgeXboxState" DockPanel.Dock="Right" Background="#26262C" CornerRadius="4" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock x:Name="TxtXboxState" Text="-" FontSize="10.5" FontWeight="Medium" Foreground="#A1A1AA"/>
-                                    </Border>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                                        <Button x:Name="BtnRestoreXbox" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="22" Padding="7,0" Margin="0,0,5,0" FontSize="10.5" Foreground="#86EFAC" BorderBrush="#235334" Tag="loc:BtnRestoreXbox" Content="Restore"/>
+                                        <Border x:Name="BadgeXboxState" Background="#26262C" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
+                                            <TextBlock x:Name="TxtXboxState" Text="-" FontSize="10.5" FontWeight="Medium" Foreground="#A1A1AA"/>
+                                        </Border>
+                                    </StackPanel>
                                     <CheckBox x:Name="ChkQueueRemoveXbox" IsChecked="False" VerticalAlignment="Center">
                                         <TextBlock Tag="loc:ChkQueueRemoveXbox" Text="Remove Xbox &amp; Game Bar" TextWrapping="Wrap" Foreground="#E4E4E7" FontSize="12" FontWeight="Medium"/>
                                     </CheckBox>
@@ -976,7 +1016,10 @@
                                                 </DockPanel>
                                                 <TextBlock Text="{Binding ScopeLabel}" Foreground="#7DD3FC" FontSize="11" Margin="0,0,0,4"/>
                                                 <TextBlock Text="{Binding Command}" Foreground="#A1A1AA" FontFamily="Consolas" FontSize="10.5" TextWrapping="Wrap" MaxHeight="30" TextTrimming="CharacterEllipsis" Margin="0,0,0,8"/>
-                                                <Button x:Name="BtnToggleStartupItem" Style="{StaticResource SecondaryBtn}" Height="25" Padding="10,0" FontSize="11.5" Content="{Binding ActionLabel}" HorizontalAlignment="Right"/>
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                    <Button x:Name="BtnOpenStartupLocation" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Content="{Binding OpenLocLabel}" Margin="0,0,6,0"/>
+                                                    <Button x:Name="BtnToggleStartupItem" Style="{StaticResource SecondaryBtn}" Height="25" Padding="10,0" FontSize="11.5" Content="{Binding ActionLabel}"/>
+                                                </StackPanel>
                                             </StackPanel>
                                         </Border>
                                         <DataTemplate.Triggers>
@@ -1031,6 +1074,9 @@
                                 <CheckBox x:Name="ChkTweaksSelectedOnly" VerticalAlignment="Center" Margin="6,0,0,4">
                                     <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
                                 </CheckBox>
+                                <CheckBox x:Name="ChkTweaksAppliedOnly" VerticalAlignment="Center" Margin="8,0,0,4">
+                                    <TextBlock Tag="loc:ChkTweaksAppliedOnly" Text="Applied only" Foreground="#86EFAC" FontSize="12"/>
+                                </CheckBox>
                             </WrapPanel>
                         </DockPanel>
 
@@ -1080,6 +1126,7 @@
                         <Border Grid.Row="3" Style="{StaticResource CardBorder}" Margin="0,10,0,0" Padding="12,9">
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="BtnVerifyDns" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnVerifyDns" Content="Verify DNS" Margin="0,0,6,0"/>
                                     <Button x:Name="BtnBenchmarkDnsNow" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnRetestDns" Content="Re-test DNS" Margin="0,0,6,0"/>
                                     <Button x:Name="BtnResetDns" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetDns" Content="Reset DHCP"/>
                                 </StackPanel>
@@ -1222,6 +1269,7 @@
                                             <Button x:Name="BtnOpenSetupLog" Style="{StaticResource SecondaryBtn}" Height="30" Padding="10,0" Margin="0,0,6,0" Tag="loc:BtnOpenLogShort" Content="Open Log"/>
                                             <Button x:Name="BtnExportSetupReport" Style="{StaticResource SecondaryBtn}" Height="30" Padding="12,0" Margin="0,0,8,0" Tag="loc:BtnExportReport" Content="Save Report"/>
                                             <Button x:Name="BtnRetryFailed" Style="{StaticResource SecondaryBtn}" Height="30" Padding="12,0" Margin="0,0,8,0" Tag="loc:BtnRetryFailed" Content="Retry Failed" Visibility="Collapsed" BorderBrush="#784F16" Foreground="#FDE68A"/>
+                                            <Button x:Name="BtnReviewRestartExplorer" Style="{StaticResource SecondaryBtn}" Height="30" Padding="10,0" Margin="0,0,8,0" Tag="loc:BtnRestartExplorer" Content="Restart Explorer"/>
                                             <Button x:Name="BtnRebootNow" Style="{StaticResource SecondaryBtn}" Height="30" Padding="12,0" Tag="loc:BtnRebootNow" Content="Restart Now" Visibility="Collapsed"/>
                                         </StackPanel>
                                         <StackPanel>

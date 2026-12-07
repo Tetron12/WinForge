@@ -4,7 +4,7 @@
 .DESCRIPTION
     Unified Windows post-installation workstation setup, batch Winget application installer,
     hardware-aware GPU driver advisor, Appx app cleanup, reversible registry tweaks,
-    DoH DNS configuration, and 50-language localized WPF interface.
+    DoH DNS configuration, and 24-language localized WPF interface.
 .PARAMETER Config
     Path to an exported JSON profile file to apply headlessly.
 .PARAMETER Preset
@@ -23,6 +23,8 @@
     Skips automatic System Restore Point creation during headless execution.
 .PARAMETER ListPresets
     Lists built-in setup presets with application and tweak counts, then exits.
+.PARAMETER UpgradeAll
+    Upgrades all installed Winget applications silently in headless mode.
 .PARAMETER Help
     Displays concise CLI usage instructions and exits cleanly.
 .EXAMPLE
@@ -49,6 +51,7 @@ param(
     [switch]$Revert,
     [switch]$SkipRestorePoint,
     [switch]$ListPresets,
+    [switch]$UpgradeAll,
     [switch]$Help
 )
 
@@ -530,6 +533,68 @@ function Update-WinForgeAppsById {
     if ($ok -gt 0) { Sync-WinForgeEnvironmentPath }
     Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Selective upgrade complete: $ok upgraded, $fail failed."
     return [PSCustomObject]@{ Upgraded = $ok; Failed = $fail }
+}
+
+function Uninstall-WinForgeAppsById {
+    <# Uninstalls specific selected Winget package IDs cleanly with cancel support and PATH refresh. #>
+    param([Parameter(Mandatory = $true)][string[]]$WingetIds)
+
+    if (-not (Test-WinForgeWinget)) {
+        Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Winget is not available for uninstalling applications."
+        return [PSCustomObject]@{ Uninstalled = 0; Failed = $WingetIds.Count }
+    }
+
+    $ok = 0; $fail = 0; $cur = 0; $tot = $WingetIds.Count
+    foreach ($rawId in $WingetIds) {
+        if ($sync -and $sync.CancelSetupRequested) {
+            Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Uninstall batch cancelled by user."
+            break
+        }
+        $cur++
+        $target = Resolve-WinForgeWingetTarget -RawId $rawId
+        if (-not $target.PackageId) { $fail++; continue }
+        Set-WinForgeProgress -Current $cur -Total $tot -Message $target.PackageId
+        $args = @("uninstall", "--id", $target.PackageId, "--exact", "--silent", "--accept-source-agreements", "--disable-interactivity")
+        Write-WinForgeLog -Component "Apps" -Message "Uninstalling '$($target.PackageId)' via Winget..."
+        $code = Invoke-WinForgeWingetCommand -ArgumentList $args -Label $target.PackageId -LogSummary
+        if (Test-WinForgeWingetSuccessCode -ExitCode $code) {
+            $ok++
+        } else {
+            $fail++
+        }
+    }
+    if ($ok -gt 0) { Sync-WinForgeEnvironmentPath }
+    Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Uninstall batch complete: $ok uninstalled, $fail failed."
+    return [PSCustomObject]@{ Uninstalled = $ok; Failed = $fail }
+}
+
+function Search-WinForgeWingetPackages {
+    <# Queries Winget repository by keyword and returns structured candidate packages. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$Query,
+        [int]$Limit = 8
+    )
+
+    $results = @()
+    if ([string]::IsNullOrWhiteSpace($Query) -or (-not (Test-WinForgeWinget))) { return $results }
+    try {
+        $raw = & winget.exe search $Query.Trim() --source winget --accept-source-agreements --disable-interactivity 2>$null
+        $pastHeader = $false
+        foreach ($line in $raw) {
+            $s = [string]$line
+            if ($s -match '^\s*-{5,}') { $pastHeader = $true; continue }
+            if (-not $pastHeader) { continue }
+            if ($s -match '^\s*(.+?)\s{2,}([A-Za-z0-9][A-Za-z0-9_+.-]*\.[A-Za-z0-9_+.-]+|9[A-Z0-9]{11}|XP[A-Z0-9]{12})\s+([^\s]+)') {
+                $results += [PSCustomObject]@{
+                    Name    = $Matches[1].Trim()
+                    Id      = $Matches[2].Trim()
+                    Version = $Matches[3].Trim()
+                }
+                if ($results.Count -ge $Limit) { break }
+            }
+        }
+    } catch { }
+    return $results
 }
 
 # === Module: Automation.ps1 ===
@@ -1851,6 +1916,37 @@ function Invoke-WinForgeOneDriveUninstall {
     }
 }
 
+function Invoke-WinForgeRestoreOneDrive {
+    <# Clears OneDrive policy blocks, restores Explorer sidebar pin, and runs OneDrive installer. #>
+    if (-not (Test-WinForgeAdmin)) {
+        Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Administrator rights required to restore OneDrive policies."
+        return $false
+    }
+
+    try {
+        $odPol = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\OneDrive"
+        if (Test-Path -LiteralPath $odPol) {
+            Remove-ItemProperty -LiteralPath $odPol -Name "DisableFileSyncNGSC" -ErrorAction SilentlyContinue
+        }
+        Set-WinForgeRegistryValue -Path "HKCU:\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}" -Name "System.IsPinnedToNameSpaceTree" -Value 1 -Type "DWord"
+
+        $setup64 = Join-Path $env:SystemRoot "SysWOW64\OneDriveSetup.exe"
+        $setup32 = Join-Path $env:SystemRoot "System32\OneDriveSetup.exe"
+        $installer = if (Test-Path $setup64) { $setup64 } elseif (Test-Path $setup32) { $setup32 } else { "" }
+        if ($installer) {
+            Start-Process -FilePath $installer -ArgumentList "/silent" -Wait -NoNewWindow
+        } elseif (Get-Command Invoke-WinForgeWingetInstallById -ErrorAction SilentlyContinue) {
+            $null = Invoke-WinForgeWingetInstallById -RawId "Microsoft.OneDrive" -DisplayName "OneDrive"
+        }
+
+        Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "OneDrive policy cleared and installer completed."
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "OneDrive restore failed: $($_.Exception.Message)"
+        return $false
+    }
+}
+
 function Test-WinForgeEdgePresent {
     <# Checks whether Microsoft Edge browser binaries or Edge Stable AppX package are installed. #>
     try {
@@ -2061,6 +2157,29 @@ function Invoke-WinForgeXboxUninstall {
     } catch { }
     Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Xbox apps and Game Bar cleanup finished ($removed package instances removed)."
     return $true
+}
+
+function Invoke-WinForgeRestoreXbox {
+    <# Re-enables Xbox Game Bar / GameDVR policies and restores core Xbox Gaming App packages. #>
+    try {
+        Set-WinForgeRegistryValue -Path "HKCU:\System\GameConfigStore" -Name "GameDVR_Enabled" -Value 1 -Type "DWord"
+        Set-WinForgeRegistryValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR" -Name "AppCaptureEnabled" -Value 1 -Type "DWord"
+        if (Test-WinForgeAdmin) {
+            $dvrPol = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR"
+            if (Test-Path -LiteralPath $dvrPol) {
+                Remove-ItemProperty -LiteralPath $dvrPol -Name "AllowGameDVR" -ErrorAction SilentlyContinue
+            }
+        }
+        if (Get-Command Invoke-WinForgeWingetInstallById -ErrorAction SilentlyContinue) {
+            $null = Invoke-WinForgeWingetInstallById -RawId "msstore:9MV0B5HZVK9Z" -DisplayName "Xbox"
+            $null = Invoke-WinForgeWingetInstallById -RawId "msstore:9NZKPSTSNW4P" -DisplayName "Xbox Game Bar"
+        }
+        Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Xbox Game Bar policies and core packages restored."
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "Xbox restore failed: $($_.Exception.Message)"
+        return $false
+    }
 }
 
 function Invoke-WinForgePostCacheCleanup {
@@ -2615,7 +2734,7 @@ function Set-WinForgeLocale {
 }
 
 # === Module: StartupManager.ps1 ===
-# WinForge Startup Manager - Non-destructive Windows Logon Startup Inspection & Toggle Engine
+# WinForge Startup Manager - Registry Run & Startup Folder Inspection & Non-destructive Toggle Engine
 
 function Get-WinForgeStartupApprovedState {
     <# Reads Windows StartupApproved binary value (0x02/even = enabled, 0x03/0x01/odd = disabled). #>
@@ -2638,7 +2757,7 @@ function Get-WinForgeStartupApprovedState {
 }
 
 function Get-WinForgeStartupItems {
-    <# Enumerates active and disabled Windows Run registry startup entries cleanly for user/system hives. #>
+    <# Enumerates active and disabled Windows Run registry and Startup folder entries cleanly for user/system scopes. #>
     $sources = @(
         @{
             Scope        = "HKCU"
@@ -2692,17 +2811,57 @@ function Get-WinForgeStartupItems {
         } catch { }
     }
 
+    $folderSources = @(
+        @{
+            Scope        = "StartupUser"
+            Label        = "Startup Folder"
+            FolderPath   = (Join-Path ([Environment]::GetFolderPath("Startup")) "")
+            ApprovedPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"
+            RequiresAdm  = $false
+        },
+        @{
+            Scope        = "StartupCommon"
+            Label        = "Startup Folder"
+            FolderPath   = (Join-Path ([Environment]::GetFolderPath("CommonStartup")) "")
+            ApprovedPath = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"
+            RequiresAdm  = $true
+        }
+    )
+
+    foreach ($fs in $folderSources) {
+        if (-not $fs.FolderPath -or (-not (Test-Path -LiteralPath $fs.FolderPath))) { continue }
+        try {
+            foreach ($file in (Get-ChildItem -LiteralPath $fs.FolderPath -File -ErrorAction SilentlyContinue)) {
+                if ($file.Name -ieq "desktop.ini") { continue }
+                $enabled = Get-WinForgeStartupApprovedState -ApprovedRegPath $fs.ApprovedPath -ValueName $file.Name
+                $items += [PSCustomObject]@{
+                    Id           = "$($fs.Scope)::$($file.Name)"
+                    Name         = [System.IO.Path]::GetFileNameWithoutExtension($file.Name)
+                    ValueName    = $file.Name
+                    Command      = $file.FullName
+                    Scope        = $fs.Scope
+                    ScopeLabel   = $fs.Label
+                    RunPath      = $fs.FolderPath
+                    ApprovedPath = $fs.ApprovedPath
+                    RequiresAdm  = [bool]$fs.RequiresAdm
+                    IsEnabled    = [bool]$enabled
+                }
+            }
+        } catch { }
+    }
+
     return ($items | Sort-Object Name, ScopeLabel)
 }
 
 function Set-WinForgeStartupItemState {
-    <# Enables or disables a Run startup entry non-destructively via Windows StartupApproved\Run binary flags. #>
+    <# Enables or disables a Run registry or Startup folder entry non-destructively via Windows StartupApproved binary flags. #>
     param(
         [Parameter(Mandatory = $true)]$StartupItem,
         [Parameter(Mandatory = $true)][bool]$Enabled
     )
 
-    if (-not $StartupItem -or -not $StartupItem.ApprovedPath -or -not $StartupItem.Name) {
+    $valName = if ($StartupItem.PSObject.Properties["ValueName"] -and $StartupItem.ValueName) { $StartupItem.ValueName } else { $StartupItem.Name }
+    if (-not $StartupItem -or -not $StartupItem.ApprovedPath -or -not $valName) {
         return $false
     }
     if ($StartupItem.RequiresAdm -and (-not (Test-WinForgeAdmin))) {
@@ -2720,7 +2879,7 @@ function Set-WinForgeStartupItemState {
             $ftBytes = [BitConverter]::GetBytes([DateTime]::UtcNow.ToFileTimeUtc())
             [Array]::Copy($ftBytes, 0, $payload, 4, 8)
         }
-        Set-ItemProperty -LiteralPath $StartupItem.ApprovedPath -Name $StartupItem.Name -Value $payload -Type Binary -Force -ErrorAction Stop
+        Set-ItemProperty -LiteralPath $StartupItem.ApprovedPath -Name $valName -Value $payload -Type Binary -Force -ErrorAction Stop
         $stateWord = if ($Enabled) { "Enabled" } else { "Disabled" }
         Write-WinForgeLog -Level "OK" -Component "Startup" -Message "$stateWord startup entry '$($StartupItem.Name)' ($($StartupItem.ScopeLabel))."
         return $true
@@ -2728,6 +2887,49 @@ function Set-WinForgeStartupItemState {
         Write-WinForgeLog -Level "ERROR" -Component "Startup" -Message "Failed updating startup entry '$($StartupItem.Name)': $($_.Exception.Message)"
         return $false
     }
+}
+
+function Get-WinForgeStartupExecutablePath {
+    <# Extracts the underlying file path from a Startup registry command or resolves a .lnk shortcut target. #>
+    param([string]$Command)
+
+    if ([string]::IsNullOrWhiteSpace($Command)) { return "" }
+    $raw = [Environment]::ExpandEnvironmentVariables($Command.Trim())
+    $candidate = ""
+    if ($raw -match '^"([^"]+)"') {
+        $candidate = $Matches[1]
+    } elseif ($raw -match '^([^\s]+\.(?:exe|cmd|bat|lnk|ps1|vbs|msc))\b') {
+        $candidate = $Matches[1]
+    } elseif (Test-Path -LiteralPath $raw -ErrorAction SilentlyContinue) {
+        $candidate = $raw
+    }
+
+    if ($candidate -and ($candidate -match '\.lnk$') -and (Test-Path -LiteralPath $candidate)) {
+        try {
+            $sh = New-Object -ComObject WScript.Shell
+            $sc = $sh.CreateShortcut($candidate)
+            if ($sc -and $sc.TargetPath -and (Test-Path -LiteralPath $sc.TargetPath)) {
+                return [string]$sc.TargetPath
+            }
+        } catch { }
+    }
+    return $candidate
+}
+
+function Open-WinForgeStartupLocation {
+    <# Opens Windows Explorer highlighting the executable or shortcut file of a startup entry. #>
+    param([Parameter(Mandatory = $true)]$StartupItem)
+    $path = Get-WinForgeStartupExecutablePath -Command ([string]$StartupItem.Command)
+    if ($path -and (Test-Path -LiteralPath $path)) {
+        Start-Process -FilePath "explorer.exe" -ArgumentList @("/select,`"$path`"")
+        return $true
+    }
+    $dir = if ($StartupItem.Command -and (Test-Path -LiteralPath (Split-Path $StartupItem.Command -Parent -ErrorAction SilentlyContinue))) { Split-Path $StartupItem.Command -Parent } else { "" }
+    if ($dir) {
+        Start-Process -FilePath "explorer.exe" -ArgumentList @("`"$dir`"")
+        return $true
+    }
+    return $false
 }
 
 # === Module: Tweaks.ps1 ===
@@ -3083,6 +3285,41 @@ function Invoke-WinForgePhysicalAdaptersDns {
     }
 }
 
+function Get-WinForgeDnsVerification {
+    <# Inspects active physical adapters' current DNS servers and Windows 11 DoH encryption bindings. #>
+    try {
+        $adapters = Get-NetAdapter -ErrorAction Stop | Where-Object { $_.Status -eq "Up" -and -not $_.Virtual }
+        if (-not $adapters) {
+            return [PSCustomObject]@{ ServersText = "-"; DohText = "-"; Adapters = @() }
+        }
+        $serverList = @()
+        $dohMatched = @()
+        $hasDohCmd = ($null -ne (Get-Command Get-DnsClientDohServerAddress -ErrorAction SilentlyContinue))
+        foreach ($ad in $adapters) {
+            $cfg4 = Get-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue
+            if ($cfg4 -and $cfg4.ServerAddresses) {
+                $serverList += @($cfg4.ServerAddresses)
+            }
+        }
+        $uniq = @($serverList | Select-Object -Unique)
+        if ($hasDohCmd -and $uniq.Count -gt 0) {
+            foreach ($ip in $uniq) {
+                try {
+                    $doh = Get-DnsClientDohServerAddress -ServerAddress $ip -ErrorAction SilentlyContinue
+                    if ($doh -and $doh.DohTemplate) {
+                        $dohMatched += "$ip -> $($doh.DohTemplate)"
+                    }
+                } catch { }
+            }
+        }
+        $srvText = if ($uniq.Count -gt 0) { $uniq -join ", " } else { "DHCP / Auto" }
+        $dohText = if ($dohMatched.Count -gt 0) { ($dohMatched -join "; ") } else { "Off / Standard" }
+        return [PSCustomObject]@{ ServersText = $srvText; DohText = $dohText; Adapters = @($adapters.Name) }
+    } catch {
+        return [PSCustomObject]@{ ServersText = "-"; DohText = "-"; Adapters = @() }
+    }
+}
+
 function Send-WinForgeShellSettingChange {
     try {
         if (-not ('WinForge.ShellNotify' -as [type])) {
@@ -3336,6 +3573,14 @@ function Update-WinForgeAppSelectionCount {
             $sync.Controls["BtnAppsUpgradeSelected"].IsEnabled = ($upSelCount -gt 0)
         }
     }
+    if ($sync.Controls["BtnAppsUninstallSelected"]) {
+        $instSelCount = @($sync.AppItems | Where-Object { $_.IsSelected -and (Test-WinForgeAppInstalled $_) }).Count
+        $baseUnLbl = Get-WinForgeText -Key "BtnUninstallSelected"
+        $sync.Controls["BtnAppsUninstallSelected"].Content = if ($instSelCount -gt 0) { "$baseUnLbl ($instSelCount)" } else { $baseUnLbl }
+        if (-not $sync.IsApplyingSetup) {
+            $sync.Controls["BtnAppsUninstallSelected"].IsEnabled = ($instSelCount -gt 0)
+        }
+    }
 }
 
 function Update-WinForgeAppsView {
@@ -3345,11 +3590,14 @@ function Update-WinForgeAppsView {
     $q = $st.Search
     $ck = $st.CategoryKey
     $hideInst = [bool]($sync.Controls["ChkAppsHideInstalled"] -and $sync.Controls["ChkAppsHideInstalled"].IsChecked)
-    $selOnly = [bool]($sync.Controls["ChkAppsSelectedOnly"] -and $sync.Controls["ChkAppsSelectedOnly"].IsChecked)
-    $upOnly  = [bool]($sync.Controls["ChkAppsUpgradableOnly"] -and $sync.Controls["ChkAppsUpgradableOnly"].IsChecked)
+    $instOnly = [bool]($sync.Controls["ChkAppsInstalledOnly"] -and $sync.Controls["ChkAppsInstalledOnly"].IsChecked)
+    $selOnly  = [bool]($sync.Controls["ChkAppsSelectedOnly"] -and $sync.Controls["ChkAppsSelectedOnly"].IsChecked)
+    $upOnly   = [bool]($sync.Controls["ChkAppsUpgradableOnly"] -and $sync.Controls["ChkAppsUpgradableOnly"].IsChecked)
 
     $filtered = @($sync.AppItems | Where-Object {
-        (-not $hideInst -or (-not (Test-WinForgeAppInstalled $_))) -and
+        $isInst = Test-WinForgeAppInstalled $_
+        (-not $hideInst -or (-not $isInst)) -and
+        (-not $instOnly -or $isInst) -and
         (-not $selOnly -or $_.IsSelected) -and
         (-not $upOnly -or $_.HasUpdate) -and
         ($ck -eq "__ALL__" -or $_.Category -eq $ck) -and
@@ -3386,6 +3634,7 @@ function Register-WinForgeAppsEvents {
             $sync.Controls["TxtAppSearch"].Text = ""
             $sync.Controls["CmbAppCategory"].SelectedIndex = 0
             if ($sync.Controls["ChkAppsHideInstalled"]) { $sync.Controls["ChkAppsHideInstalled"].IsChecked = $false }
+            if ($sync.Controls["ChkAppsInstalledOnly"]) { $sync.Controls["ChkAppsInstalledOnly"].IsChecked = $false }
             if ($sync.Controls["ChkAppsSelectedOnly"]) { $sync.Controls["ChkAppsSelectedOnly"].IsChecked = $false }
             if ($sync.Controls["ChkAppsUpgradableOnly"]) { $sync.Controls["ChkAppsUpgradableOnly"].IsChecked = $false }
             Update-WinForgeAppsView
@@ -3393,7 +3642,7 @@ function Register-WinForgeAppsEvents {
     }
     $sync.Controls["CmbAppCategory"].Add_SelectionChanged({ Update-WinForgeAppsView })
 
-    foreach ($chkName in @("ChkAppsHideInstalled", "ChkAppsSelectedOnly", "ChkAppsUpgradableOnly")) {
+    foreach ($chkName in @("ChkAppsHideInstalled", "ChkAppsInstalledOnly", "ChkAppsSelectedOnly", "ChkAppsUpgradableOnly")) {
         Register-WinForgeCheckBoxChanged -ControlName $chkName -Handler { Update-WinForgeAppsView }
     }
     if ($sync.Controls["TxtCustomWingetId"]) {
@@ -3416,12 +3665,57 @@ function Register-WinForgeAppsEvents {
             $added = Add-WinForgeCustomAppItem -WingetId $rawId
             if ($added) {
                 $sync.Controls["TxtCustomWingetId"].Text = ""
+                if ($sync.Controls["BorderWingetSearchResults"]) { $sync.Controls["BorderWingetSearchResults"].Visibility = [System.Windows.Visibility]::Collapsed }
                 if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgCustomAppAdded" -FormatArgs @($added.WingetId) }
                 Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Custom package '$($added.WingetId)' added and selected."
             } else {
                 [System.Windows.MessageBox]::Show($sync.Form, (Get-WinForgeText -Key "MsgCustomAppInvalid"), "WinForge", [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning) | Out-Null
             }
         })
+    }
+    if ($sync.Controls["BtnSearchCustomWinget"]) {
+        $sync.Controls["BtnSearchCustomWinget"].Add_Click({
+            $q = if ($sync.Controls["TxtCustomWingetId"]) { $sync.Controls["TxtCustomWingetId"].Text.Trim() } else { "" }
+            if ([string]::IsNullOrWhiteSpace($q)) { return }
+            $sync.Controls["BtnSearchCustomWinget"].IsEnabled = $false
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ Query = $q } -ScriptBlock {
+                param($Query)
+                return @(Search-WinForgeWingetPackages -Query $Query -Limit 8)
+            } -OnComplete {
+                param($hits)
+                if ($sync.Controls["BtnSearchCustomWinget"]) { $sync.Controls["BtnSearchCustomWinget"].IsEnabled = $true }
+                $arr = @($hits | Where-Object { $_ -and $_.Id })
+                if ($arr.Count -gt 0 -and $sync.Controls["LstWingetSearchResults"] -and $sync.Controls["BorderWingetSearchResults"]) {
+                    $sync.Controls["LstWingetSearchResults"].ItemsSource = $arr
+                    $sync.Controls["BorderWingetSearchResults"].Visibility = [System.Windows.Visibility]::Visible
+                } else {
+                    if ($sync.Controls["BorderWingetSearchResults"]) { $sync.Controls["BorderWingetSearchResults"].Visibility = [System.Windows.Visibility]::Collapsed }
+                    if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgWingetSearchEmpty" -FormatArgs @($q) }
+                }
+            }
+        })
+    }
+    if ($sync.Controls["BtnCloseWingetSearch"]) {
+        $sync.Controls["BtnCloseWingetSearch"].Add_Click({
+            if ($sync.Controls["BorderWingetSearchResults"]) { $sync.Controls["BorderWingetSearchResults"].Visibility = [System.Windows.Visibility]::Collapsed }
+        })
+    }
+    if ($sync.Controls["LstWingetSearchResults"]) {
+        $sync.Controls["LstWingetSearchResults"].AddHandler(
+            [System.Windows.Controls.Primitives.ButtonBase]::ClickEvent,
+            [System.Windows.RoutedEventHandler]{
+                param($sender, $e)
+                $btn = $e.OriginalSource -as [System.Windows.Controls.Button]
+                if ($btn -and $btn.Tag) {
+                    $picked = Add-WinForgeCustomAppItem -WingetId ([string]$btn.Tag)
+                    if ($picked) {
+                        if ($sync.Controls["TxtCustomWingetId"]) { $sync.Controls["TxtCustomWingetId"].Text = "" }
+                        if ($sync.Controls["BorderWingetSearchResults"]) { $sync.Controls["BorderWingetSearchResults"].Visibility = [System.Windows.Visibility]::Collapsed }
+                        if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgCustomAppAdded" -FormatArgs @($picked.WingetId) }
+                    }
+                }
+            }
+        )
     }
 
     $onAppCardChanged = {
@@ -3457,30 +3751,37 @@ function Register-WinForgeAppsEvents {
         Update-WinForgeAppsView
     })
     $sync.Controls["BtnAppsScanInstalled"].Add_Click({ Start-WinForgeAutoAppsScan })
+    $invokeSelectedWingetBatch = {
+        param([string[]]$Ids, [string]$ConfirmKey, [string]$TitleKey, [scriptblock]$Worker, [string]$DoneKey)
+        if (-not $Ids -or $Ids.Count -eq 0) { return }
+        $msg = Get-WinForgeText -Key $ConfirmKey -FormatArgs @($Ids.Count)
+        $ttl = Get-WinForgeText -Key $TitleKey
+        if ([System.Windows.MessageBox]::Show($sync.Form, $msg, $ttl, [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) { return }
+        $sync.CancelSetupRequested = $false
+        Set-WinForgeApplyButtonsEnabled -Enabled $false
+        if ($sync.Controls["BorderLogContainer"]) { $sync.Controls["BorderLogContainer"].Visibility = [System.Windows.Visibility]::Visible }
+        if ($sync.Controls["BtnToggleLogs"]) { $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key "BtnHideLogs" }
+        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ Ids = $Ids; FnBody = $Worker.ToString() } -ScriptBlock {
+            param($Ids, $FnBody)
+            return (& ([scriptblock]::Create($FnBody)) $Ids)
+        } -OnComplete ({
+            param($res)
+            Set-WinForgeApplyButtonsEnabled -Enabled $true
+            if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key $DoneKey }
+            Start-WinForgeAutoAppsScan
+        }.GetNewClosure())
+    }
     if ($sync.Controls["BtnAppsUpgradeSelected"]) {
         $sync.Controls["BtnAppsUpgradeSelected"].Add_Click({
             $targets = @($sync.AppItems | Where-Object { $_.IsSelected -and $_.HasUpdate } | ForEach-Object { $_.WingetId })
-            if ($targets.Count -eq 0) { return }
-            $msg = Get-WinForgeText -Key "MsgConfirmUpgradeSelected" -FormatArgs @($targets.Count)
-            $ttl = Get-WinForgeText -Key "BtnUpgradeSelected"
-            $ans = [System.Windows.MessageBox]::Show($sync.Form, $msg, $ttl, [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question)
-            if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { return }
-            $sync.CancelSetupRequested = $false
-            Set-WinForgeApplyButtonsEnabled -Enabled $false
-            if ($sync.Controls["BorderLogContainer"]) { $sync.Controls["BorderLogContainer"].Visibility = [System.Windows.Visibility]::Visible }
-            if ($sync.Controls["BtnToggleLogs"]) { $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key "BtnHideLogs" }
-            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ Ids = $targets } -ScriptBlock {
-                param($Ids)
-                return (Update-WinForgeAppsById -WingetIds $Ids)
-            } -OnComplete {
-                param($res)
-                Set-WinForgeApplyButtonsEnabled -Enabled $true
-                if ($sync.StatusText) {
-                    $sync.StatusText.Text = Get-WinForgeText -Key $(if ($res -and $res.Upgraded -gt 0) { "MsgUpgradeFinished" } else { "StatusReady" })
-                }
-                Start-WinForgeAutoAppsScan
-            }
-        })
+            & $invokeSelectedWingetBatch $targets "MsgConfirmUpgradeSelected" "BtnUpgradeSelected" { param($x) Update-WinForgeAppsById -WingetIds $x } "MsgUpgradeFinished"
+        }.GetNewClosure())
+    }
+    if ($sync.Controls["BtnAppsUninstallSelected"]) {
+        $sync.Controls["BtnAppsUninstallSelected"].Add_Click({
+            $targets = @($sync.AppItems | Where-Object { $_.IsSelected -and (Test-WinForgeAppInstalled $_) } | ForEach-Object { $_.WingetId })
+            & $invokeSelectedWingetBatch $targets "MsgConfirmUninstallApps" "BtnUninstallSelected" { param($x) Uninstall-WinForgeAppsById -WingetIds $x } "MsgUninstallFinished"
+        }.GetNewClosure())
     }
     if ($sync.Controls["BtnAppsUpgradeAll"]) {
         $sync.Controls["BtnAppsUpgradeAll"].Add_Click({
@@ -4025,6 +4326,11 @@ function Show-WinForgeUI {
             }
         })
     }
+    if ($sync.Controls["BtnReviewRestartExplorer"]) {
+        $sync.Controls["BtnReviewRestartExplorer"].Add_Click({
+            Restart-WinForgeExplorer
+        })
+    }
     Register-WinForgeCheckBoxChanged -ControlName "ChkPostCleanup" -Handler {
         if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
     }
@@ -4083,21 +4389,25 @@ function Show-WinForgeUI {
             }
         })
     }
-    if ($sync.Controls["BtnRestoreDefender"]) {
-        $sync.Controls["BtnRestoreDefender"].Add_Click({
-            $msg = Get-WinForgeText -Key "MsgConfirmRestoreDefender"
-            if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) {
-                return
-            }
-            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
-                return (Invoke-WinForgeEnableDefender)
-            } -OnComplete {
+    $wireStep3Restore = {
+        param([string]$BtnName, [string]$ConfirmKey, [string]$DoneKey, [string]$FnName)
+        if (-not $sync.Controls[$BtnName]) { return }
+        $sync.Controls[$BtnName].Add_Click({
+            $msg = Get-WinForgeText -Key $ConfirmKey
+            if ([System.Windows.MessageBox]::Show($sync.Form, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) { return }
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ TargetFn = $FnName } -ScriptBlock {
+                param($TargetFn)
+                return (& $TargetFn)
+            } -OnComplete ({
                 param($ok)
-                if ($ok -and $sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgDefenderRestored" }
+                if ($ok -and $sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key $DoneKey }
                 Start-WinForgeAutoDebloatScan
-            }
-        })
+            }.GetNewClosure())
+        }.GetNewClosure())
     }
+    & $wireStep3Restore "BtnRestoreDefender" "MsgConfirmRestoreDefender" "MsgDefenderRestored" "Invoke-WinForgeEnableDefender"
+    & $wireStep3Restore "BtnRestoreOneDrive" "MsgConfirmRestoreOneDrive" "MsgOneDriveRestored" "Invoke-WinForgeRestoreOneDrive"
+    & $wireStep3Restore "BtnRestoreXbox"     "MsgConfirmRestoreXbox"     "MsgXboxRestored"     "Invoke-WinForgeRestoreXbox"
     if ($sync.Controls["BtnStep3TabAppx"]) {
         $sync.Controls["BtnStep3TabAppx"].Add_Click({
             $sync.Step3ActiveTab = "Appx"
@@ -4135,11 +4445,15 @@ function Show-WinForgeUI {
             [System.Windows.RoutedEventHandler]{
                 param($sender, $e)
                 $btn = $e.OriginalSource -as [System.Windows.Controls.Button]
-                if ($btn -and $btn.Name -eq "BtnToggleStartupItem" -and $btn.DataContext -and $btn.DataContext.Raw) {
+                if ($btn -and $btn.DataContext -and $btn.DataContext.Raw) {
                     $stItem = $btn.DataContext.Raw
-                    $targetState = (-not [bool]$stItem.IsEnabled)
-                    $null = Set-WinForgeStartupItemState -StartupItem $stItem -Enabled $targetState
-                    Start-WinForgeAutoStartupScan
+                    if ($btn.Name -eq "BtnToggleStartupItem") {
+                        $targetState = (-not [bool]$stItem.IsEnabled)
+                        $null = Set-WinForgeStartupItemState -StartupItem $stItem -Enabled $targetState
+                        Start-WinForgeAutoStartupScan
+                    } elseif ($btn.Name -eq "BtnOpenStartupLocation") {
+                        $null = Open-WinForgeStartupLocation -StartupItem $stItem
+                    }
                 }
             }
         )
@@ -4190,11 +4504,13 @@ function Show-WinForgeUI {
             $sync.Controls["TxtTweakSearch"].Text = ""
             $sync.Controls["CmbTweakCategory"].SelectedIndex = 0
             if ($sync.Controls["ChkTweaksSelectedOnly"]) { $sync.Controls["ChkTweaksSelectedOnly"].IsChecked = $false }
+            if ($sync.Controls["ChkTweaksAppliedOnly"]) { $sync.Controls["ChkTweaksAppliedOnly"].IsChecked = $false }
             Update-WinForgeTweaksView
         })
     }
     $sync.Controls["CmbTweakCategory"].Add_SelectionChanged({ Update-WinForgeTweaksView })
     Register-WinForgeCheckBoxChanged -ControlName "ChkTweaksSelectedOnly" -Handler { Update-WinForgeTweaksView }
+    Register-WinForgeCheckBoxChanged -ControlName "ChkTweaksAppliedOnly" -Handler { Update-WinForgeTweaksView }
     Register-WinForgeListCheckHandler -ListName "LstTweaks" -OnChanged {
         $sync.UserOverrodeSelections = $true
         Sync-WinForgeDriverGuardCheckbox
@@ -4277,6 +4593,14 @@ function Show-WinForgeUI {
                 $sync.DnsBenchmarkTask = $null
             }
             $null = Start-WinForgeAutoDnsBenchmark -DurationSeconds 20 -IntervalSeconds 5
+        })
+    }
+    if ($sync.Controls["BtnVerifyDns"]) {
+        $sync.Controls["BtnVerifyDns"].Add_Click({
+            $v = Get-WinForgeDnsVerification
+            $msg = Get-WinForgeText -Key "MsgDnsVerified" -FormatArgs @($v.ServersText, $v.DohText)
+            if ($sync.StatusText) { $sync.StatusText.Text = $msg }
+            Write-WinForgeLog -Level "INFO" -Component "DNS" -Message $msg
         })
     }
     $sync.Controls["BtnResetDns"].Add_Click({
@@ -4631,6 +4955,12 @@ function Sync-WinForgeTopCleanupBadges {
         if ($sync.Controls["BtnRestoreDefender"]) {
             $sync.Controls["BtnRestoreDefender"].Visibility = if (-not [bool]$sync.DefenderActive) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
         }
+        if ($sync.Controls["BtnRestoreOneDrive"]) {
+            $sync.Controls["BtnRestoreOneDrive"].Visibility = if (-not [bool]$sync.OneDrivePresent) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        }
+        if ($sync.Controls["BtnRestoreXbox"]) {
+            $sync.Controls["BtnRestoreXbox"].Visibility = if (-not [bool]$sync.XboxPresent) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        }
     }
     Sync-WinForgeDefenderTamperBanner
 }
@@ -4680,27 +5010,31 @@ function Update-WinForgeStartupView {
     $q = $st.Search
     $models = @()
     $scopeKeyMap = @{
-        "HKCU"   = "ScopeCurrentUser"
-        "HKLM64" = "ScopeLocalMachine"
-        "HKLM32" = "ScopeLocalMachineX86"
+        "HKCU"          = "ScopeCurrentUser"
+        "HKLM64"        = "ScopeLocalMachine"
+        "HKLM32"        = "ScopeLocalMachineX86"
+        "StartupUser"   = "ScopeStartupFolder"
+        "StartupCommon" = "ScopeStartupFolder"
     }
+    $lblOpenLoc = Get-WinForgeText -Key "BtnOpenLocation"
     foreach ($it in $rawItems) {
-        if (-not [string]::IsNullOrWhiteSpace($q) -and ($it.Name -notlike "*$q*") -and ($it.Command -notlike "*$q*") -and ($it.ScopeLabel -notlike "*$q*")) {
+        $skKey = $scopeKeyMap[$it.Scope]
+        $locScope = if ($skKey) { Get-WinForgeText -Key $skKey } else { $it.ScopeLabel }
+        if (-not [string]::IsNullOrWhiteSpace($q) -and ($it.Name -notlike "*$q*") -and ($it.Command -notlike "*$q*") -and ($locScope -notlike "*$q*") -and ($it.ScopeLabel -notlike "*$q*")) {
             continue
         }
         $pal = if ($it.IsEnabled) { $pOk } else { $pNeu }
-        $skKey = $scopeKeyMap[$it.Scope]
-        $locScope = if ($skKey) { Get-WinForgeText -Key $skKey } else { $it.ScopeLabel }
         $models += [PSCustomObject]@{
-            Id          = $it.Id
-            Name        = $it.Name
-            Command     = $it.Command
-            ScopeLabel  = $locScope
-            IsEnabled   = [bool]$it.IsEnabled
-            StatusLabel = if ($it.IsEnabled) { $lblEnabled } else { $lblDisabled }
-            StatusBg    = $pal.Bg; StatusDot = $pal.Dot; StatusFg = $pal.Fg
-            ActionLabel = if ($it.IsEnabled) { $lblDisable } else { $lblEnable }
-            Raw         = $it
+            Id           = $it.Id
+            Name         = $it.Name
+            Command      = $it.Command
+            ScopeLabel   = $locScope
+            IsEnabled    = [bool]$it.IsEnabled
+            StatusLabel  = if ($it.IsEnabled) { $lblEnabled } else { $lblDisabled }
+            StatusBg     = $pal.Bg; StatusDot = $pal.Dot; StatusFg = $pal.Fg
+            ActionLabel  = if ($it.IsEnabled) { $lblDisable } else { $lblEnable }
+            OpenLocLabel = $lblOpenLoc
+            Raw          = $it
         }
     }
     $sync.Controls["LstStartup"].ItemsSource = $models
@@ -4759,9 +5093,11 @@ function Update-WinForgeTweaksView {
     $st = Get-WinForgeSearchFilterState -TextBoxName "TxtTweakSearch" -HintName "HintTweakSearch" -ComboName "CmbTweakCategory"
     $q = $st.Search; $ck = $st.CategoryKey
     $selOnly = [bool]($sync.Controls["ChkTweaksSelectedOnly"] -and $sync.Controls["ChkTweaksSelectedOnly"].IsChecked)
+    $appOnly = [bool]($sync.Controls["ChkTweaksAppliedOnly"] -and $sync.Controls["ChkTweaksAppliedOnly"].IsChecked)
 
     $filtered = @($sync.TweakItems | Where-Object {
         (-not $selOnly -or $_.IsSelected) -and
+        (-not $appOnly -or $_.StateKey -eq "StatusApplied") -and
         ($ck -eq "__ALL__" -or $_.Category -eq $ck) -and
         ([string]::IsNullOrWhiteSpace($q) -or $_.Title -like "*$q*" -or $_.Description -like "*$q*")
     })
@@ -5359,28 +5695,29 @@ function Update-WinForgeReviewSummary {
 }
 
 function Get-WinForgeDiagnosticSummary {
-    <# Builds a concise system hardware, profile, and queued-action summary for clipboard export. #>
+    <# Builds a concise localized system hardware, profile, and queued-action summary for clipboard export. #>
     $tel = if ($sync.LastTelemetry) { $sync.LastTelemetry } else { Get-WinForgeSystemTelemetry }
     $osText = if ($tel) { "$($tel.OSCaption) ($($tel.OSBuild))" } else { "Windows" }
-    $cpuText = if ($tel) { $tel.CPUName } else { "Unknown CPU" }
+    $cpuText = if ($tel) { $tel.CPUName } else { "-" }
     $ramText = if ($tel) { "$($tel.RAMTotalGB) GB" } else { "-" }
     $psText = if ($tel) { "PS $($tel.PSVersion)" } else { "PS $($PSVersionTable.PSVersion)" }
     $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "Custom" }
+    $noneWord = Get-WinForgeText -Key "LblNoneWord"
 
     $apps = @($sync.AppItems | Where-Object { $_.IsSelected -and (-not (Test-WinForgeAppInstalled $_)) } | ForEach-Object { $_.Name })
     $deb = @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Name })
     $tw = @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Title })
 
     $lines = @(
-        "=== WinForge Summary ===",
-        "System : $osText | $cpuText | RAM: $ramText | $psText",
-        "Profile: $prof | Locale: $($sync.CurrentLocale)",
-        "Apps ($($apps.Count)): $(if ($apps.Count -gt 0) { $apps -join ', ' } else { 'None' })",
-        "Cleanup ($($deb.Count)): $(if ($deb.Count -gt 0) { $deb -join ', ' } else { 'None' })",
-        "Tweaks ($($tw.Count)): $(if ($tw.Count -gt 0) { $tw -join ', ' } else { 'None' })"
+        (Get-WinForgeText -Key "ReportSummaryTitle"),
+        (Get-WinForgeText -Key "ReportLineSystem" -FormatArgs @("$osText | $cpuText | RAM: $ramText | $psText")),
+        (Get-WinForgeText -Key "ReportLineProfile" -FormatArgs @($prof, $sync.CurrentLocale)),
+        (Get-WinForgeText -Key "ReportLineApps" -FormatArgs @($apps.Count, $(if ($apps.Count -gt 0) { $apps -join ', ' } else { $noneWord }))),
+        (Get-WinForgeText -Key "ReportLineCleanup" -FormatArgs @($deb.Count, $(if ($deb.Count -gt 0) { $deb -join ', ' } else { $noneWord }))),
+        (Get-WinForgeText -Key "ReportLineTweaks" -FormatArgs @($tw.Count, $(if ($tw.Count -gt 0) { $tw -join ', ' } else { $noneWord })))
     )
     if ($sync.Controls -and $sync.Controls["TxtReviewResultDetail"] -and $sync.Controls["BorderReviewResult"] -and $sync.Controls["BorderReviewResult"].Visibility -eq [System.Windows.Visibility]::Visible) {
-        $lines += "Result : $($sync.Controls['TxtReviewResultDetail'].Text)"
+        $lines += (Get-WinForgeText -Key "ReportLineResult" -FormatArgs @($sync.Controls['TxtReviewResultDetail'].Text))
     }
     return ($lines -join [Environment]::NewLine)
 }
@@ -5390,7 +5727,7 @@ function Set-WinForgeApplyButtonsEnabled {
     param([bool]$Enabled)
     $sync.IsApplyingSetup = (-not $Enabled)
     if ($Enabled) { $sync.CancelSetupRequested = $false }
-    foreach ($btnName in @("BtnApplyAllSetup", "BtnHomeQuickApply", "BtnAppsUpgradeAll", "BtnAppsUpgradeSelected")) {
+    foreach ($btnName in @("BtnApplyAllSetup", "BtnHomeQuickApply", "BtnAppsUpgradeAll", "BtnAppsUpgradeSelected", "BtnAppsUninstallSelected")) {
         if ($sync.Controls[$btnName]) { $sync.Controls[$btnName].IsEnabled = $Enabled }
     }
     foreach ($cancelName in @("BtnCancelSetup", "BtnReviewCancel")) {
@@ -5741,16 +6078,17 @@ function Invoke-WinForgeQueuedSetup {
         }
         $setupSw.Stop()
         $elapsedSec = [math]::Round($setupSw.Elapsed.TotalSeconds, 1)
+        $needRebootVal = ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $wingetReboot -or $defChanged)
         $repLines = @(
-            "=== WinForge Setup Report ($([DateTime]::Now.ToString('yyyy-MM-dd HH:mm:ss'))) ===",
-            "Duration       : $elapsedSec s | Cancelled: $wasCancelled | RebootRequired: $($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $wingetReboot -or $defChanged)",
-            "Apps           : $appsOk installed, $appsSkip skipped, $appsFail failed",
-            "Tweaks         : $twOk applied, $twFail failed | Cleanup Appx: $debCount | DNS Changed: $dnsChanged"
+            (Get-WinForgeText -Key "ReportSetupTitle" -FormatArgs @([DateTime]::Now.ToString('yyyy-MM-dd HH:mm:ss'))),
+            (Get-WinForgeText -Key "ReportLineDuration" -FormatArgs @($elapsedSec, $wasCancelled, $needRebootVal)),
+            (Get-WinForgeText -Key "ReportLineAppsStats" -FormatArgs @($appsOk, $appsSkip, $appsFail)),
+            (Get-WinForgeText -Key "ReportLineTweakStats" -FormatArgs @($twOk, $twFail, $debCount, $dnsChanged))
         )
-        if ($installedAppNames.Count -gt 0) { $repLines += "Installed Apps : $($installedAppNames -join ', ')" }
-        if ($skippedAppNames.Count -gt 0)   { $repLines += "Skipped Apps   : $($skippedAppNames -join ', ')" }
-        if ($failedAppNames.Count -gt 0)    { $repLines += "Failed Apps    : $($failedAppNames -join ', ')" }
-        if ($appliedTweakTitles.Count -gt 0){ $repLines += "Applied Tweaks : $($appliedTweakTitles -join ', ')" }
+        if ($installedAppNames.Count -gt 0) { $repLines += (Get-WinForgeText -Key "ReportLineInstalled" -FormatArgs @(($installedAppNames -join ', '))) }
+        if ($skippedAppNames.Count -gt 0)   { $repLines += (Get-WinForgeText -Key "ReportLineSkipped" -FormatArgs @(($skippedAppNames -join ', '))) }
+        if ($failedAppNames.Count -gt 0)    { $repLines += (Get-WinForgeText -Key "ReportLineFailed" -FormatArgs @(($failedAppNames -join ', '))) }
+        if ($appliedTweakTitles.Count -gt 0){ $repLines += (Get-WinForgeText -Key "ReportLineAppliedTw" -FormatArgs @(($appliedTweakTitles -join ', '))) }
         $repText = $repLines -join [Environment]::NewLine
 
         return [PSCustomObject]@{
@@ -9510,7 +9848,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "Local Machine (x86)",
     "DescCustomPackage": "Custom Winget package ({0}).",
     "LblCleanCacheShort": "Windows Update & Temp Cache",
-    "LblDduTool": "DDU (Display Driver Uninstaller)"
+    "LblDduTool": "DDU (Display Driver Uninstaller)",
+    "ChkAppsInstalledOnly": "Installed only",
+    "BtnUninstallSelected": "Uninstall Selected",
+    "MsgConfirmUninstallApps": "Uninstall {0} selected installed application(s) via Winget?",
+    "MsgUninstallFinished": "Selected applications uninstalled.",
+    "BtnSearchWinget": "Search",
+    "LblWingetSearchResults": "Winget Search Results:",
+    "MsgWingetSearchEmpty": "No matching Winget packages found for '{0}'.",
+    "ScopeStartupFolder": "Startup Folder",
+    "BtnOpenLocation": "Open Location",
+    "BtnRestoreOneDrive": "Restore",
+    "BtnRestoreXbox": "Restore",
+    "MsgConfirmRestoreOneDrive": "Clear OneDrive block policy and reinstall Microsoft OneDrive?",
+    "MsgOneDriveRestored": "OneDrive policy cleared and installer completed.",
+    "MsgConfirmRestoreXbox": "Re-enable Xbox Game Bar policies and restore Xbox Gaming App?",
+    "MsgXboxRestored": "Xbox policies and Gaming App restored.",
+    "ChkTweaksAppliedOnly": "Applied only",
+    "BtnVerifyDns": "Verify DNS",
+    "MsgDnsVerified": "Active adapter DNS: {0} | DoH: {1}",
+    "BtnRestartExplorer": "Restart Explorer",
+    "ReportSummaryTitle": "=== WinForge Summary ===",
+    "ReportSetupTitle": "=== WinForge Setup Report ({0}) ===",
+    "ReportLineSystem": "System : {0}",
+    "ReportLineProfile": "Profile: {0} | Locale: {1}",
+    "ReportLineApps": "Apps ({0}): {1}",
+    "ReportLineCleanup": "Cleanup ({0}): {1}",
+    "ReportLineTweaks": "Tweaks ({0}): {1}",
+    "ReportLineResult": "Result : {0}",
+    "ReportLineDuration": "Duration       : {0} s | Cancelled: {1} | RebootRequired: {2}",
+    "ReportLineAppsStats": "Apps           : {0} installed, {1} skipped, {2} failed",
+    "ReportLineTweakStats": "Tweaks         : {0} applied, {1} failed | Cleanup: {2} | DNS Changed: {3}",
+    "ReportLineInstalled": "Installed Apps : {0}",
+    "ReportLineSkipped": "Skipped Apps   : {0}",
+    "ReportLineFailed": "Failed Apps    : {0}",
+    "ReportLineAppliedTw": "Applied Tweaks : {0}",
+    "LblNoneWord": "None"
   },
   "tr-TR": {
     "_meta": {
@@ -9546,7 +9919,7 @@ $sync.configs.locales = @'
     "TelWingetMissing": "Winget Eksik",
     "PresetEssentialTitle": "Standart",
     "PresetEssentialDesc": "Günlük temel paket (7-Zip, Everything, VLC, K-Lite, ImageGlass, Notepad++, runtime), reklam/AI temizliği ve akıcı Windows.",
-    "PresetDevTitle": "Developer",
+    "PresetDevTitle": "Geliştirici",
     "PresetDevDesc": "Standart pakete ek olarak Git, GitHub CLI, Lazygit, WinMerge, VS Code, Cursor, Terminal, PowerShell 7, Clink, Python, Node.js LTS, gsudo ve geliştirici ayarları.",
     "LblPresetMeta": "{0} Uygulama  ·  {1} Ayar  ·  Temizlik",
     "LblAllCategories": "Tüm Kategoriler",
@@ -9727,7 +10100,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "Tüm Sistem (x86)",
     "DescCustomPackage": "Özel Winget paketi ({0}).",
     "LblCleanCacheShort": "Windows Update ve Geçici Önbellek",
-    "LblDduTool": "DDU (Ekran Kartı Sürücü Temizleyici)"
+    "LblDduTool": "DDU (Ekran Kartı Sürücü Temizleyici)",
+    "ChkAppsInstalledOnly": "Sadece yüklüler",
+    "BtnUninstallSelected": "Seçilileri Kaldır",
+    "MsgConfirmUninstallApps": "Seçilen {0} yüklü uygulama Winget ile kaldırılsın mı?",
+    "MsgUninstallFinished": "Seçilen uygulamalar kaldırıldı.",
+    "BtnSearchWinget": "Ara",
+    "LblWingetSearchResults": "Winget Arama Sonuçları:",
+    "MsgWingetSearchEmpty": "'{0}' için eşleşen Winget paketi bulunamadı.",
+    "ScopeStartupFolder": "Başlangıç Klasörü",
+    "BtnOpenLocation": "Konumu Aç",
+    "BtnRestoreOneDrive": "Geri Aç",
+    "BtnRestoreXbox": "Geri Aç",
+    "MsgConfirmRestoreOneDrive": "OneDrive engel ilkesi kaldırılıp Microsoft OneDrive yeniden kurulsun mu?",
+    "MsgOneDriveRestored": "OneDrive engeli kaldırıldı ve kurulum tamamlandı.",
+    "MsgConfirmRestoreXbox": "Xbox Game Bar ilkeleri açılıp Xbox uygulaması geri yüklensin mi?",
+    "MsgXboxRestored": "Xbox ilkeleri ve uygulaması geri yüklendi.",
+    "ChkTweaksAppliedOnly": "Uygulanmışlar",
+    "BtnVerifyDns": "DNS Doğrula",
+    "MsgDnsVerified": "Etkin adaptör DNS: {0} | DoH: {1}",
+    "BtnRestartExplorer": "Gezgini Yenile",
+    "ReportSummaryTitle": "=== WinForge Özeti ===",
+    "ReportSetupTitle": "=== WinForge Kurulum Raporu ({0}) ===",
+    "ReportLineSystem": "Sistem : {0}",
+    "ReportLineProfile": "Profil : {0} | Dil: {1}",
+    "ReportLineApps": "Uygulamalar ({0}): {1}",
+    "ReportLineCleanup": "Temizlik ({0}): {1}",
+    "ReportLineTweaks": "Ayarlar ({0}): {1}",
+    "ReportLineResult": "Sonuç  : {0}",
+    "ReportLineDuration": "Süre            : {0} sn | İptal: {1} | Yeniden Başlatma: {2}",
+    "ReportLineAppsStats": "Uygulamalar     : {0} kuruldu, {1} atlandı, {2} başarısız",
+    "ReportLineTweakStats": "Sistem Ayarları : {0} uygulandı, {1} başarısız | Temizlik: {2} | DNS Değişti: {3}",
+    "ReportLineInstalled": "Kurulanlar      : {0}",
+    "ReportLineSkipped": "Atlananlar      : {0}",
+    "ReportLineFailed": "Başarısızlar    : {0}",
+    "ReportLineAppliedTw": "Uygulananlar    : {0}",
+    "LblNoneWord": "Yok"
   },
   "de-DE": {
     "_meta": {
@@ -9944,7 +10352,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "Lokaler Computer (x86)",
     "DescCustomPackage": "Benutzerdefiniertes Winget-Paket ({0}).",
     "LblCleanCacheShort": "Windows Update und temporärer Cache",
-    "LblDduTool": "DDU (Treiber-Deinstallationsprogramm)"
+    "LblDduTool": "DDU (Treiber-Deinstallationsprogramm)",
+    "ChkAppsInstalledOnly": "Nur installiert",
+    "BtnUninstallSelected": "Ausgewählte deinstallieren",
+    "MsgConfirmUninstallApps": "{0} ausgewählte installierte Anwendung(en) über Winget deinstallieren?",
+    "MsgUninstallFinished": "Ausgewählte Anwendungen deinstalliert.",
+    "BtnSearchWinget": "Suchen",
+    "LblWingetSearchResults": "Winget-Suchergebnisse:",
+    "MsgWingetSearchEmpty": "Für „{0}“ wurden keine passenden Winget-Pakete gefunden.",
+    "ScopeStartupFolder": "Startordner",
+    "BtnOpenLocation": "Standort öffnen",
+    "BtnRestoreOneDrive": "Wiederherstellen",
+    "BtnRestoreXbox": "Wiederherstellen",
+    "MsgConfirmRestoreOneDrive": "OneDrive-Blockierungsrichtlinie löschen und Microsoft OneDrive neu installieren?",
+    "MsgOneDriveRestored": "OneDrive-Richtlinie gelöscht und Installationsprogramm abgeschlossen.",
+    "MsgConfirmRestoreXbox": "Xbox Game Bar-Richtlinien erneut aktivieren und Xbox Gaming App wiederherstellen?",
+    "MsgXboxRestored": "Xbox-Richtlinien und Gaming-App wiederhergestellt.",
+    "ChkTweaksAppliedOnly": "Nur angewendet",
+    "BtnVerifyDns": "DNS überprüfen",
+    "MsgDnsVerified": "Aktiver Adapter-DNS: {0} | DoH: {1}",
+    "BtnRestartExplorer": "Starten Sie den Explorer neu",
+    "ReportSummaryTitle": "=== WinForge-Zusammenfassung ===",
+    "ReportSetupTitle": "=== WinForge-Setup-Bericht ({0}) ===",
+    "ReportLineSystem": "System: {0}",
+    "ReportLineProfile": "Profil: {0} | Gebietsschema: {1}",
+    "ReportLineApps": "Apps ({0}): {1}",
+    "ReportLineCleanup": "Bereinigung ({0}): {1}",
+    "ReportLineTweaks": "Optimierungen ({0}): {1}",
+    "ReportLineResult": "Ergebnis: {0}",
+    "ReportLineDuration": "Dauer: {0} s | Abgesagt: {1} | Neustart erforderlich: {2}",
+    "ReportLineAppsStats": "Apps: {0} installiert, {1} übersprungen, {2} fehlgeschlagen",
+    "ReportLineTweakStats": "Optimierungen: {0} angewendet, {1} fehlgeschlagen | Bereinigung: {2} | DNS geändert: {3}",
+    "ReportLineInstalled": "Installierte Apps: {0}",
+    "ReportLineSkipped": "Übersprungene Apps: {0}",
+    "ReportLineFailed": "Fehlgeschlagene Apps: {0}",
+    "ReportLineAppliedTw": "Angewandte Optimierungen: {0}",
+    "LblNoneWord": "Keine"
   },
   "fr-FR": {
     "_meta": {
@@ -10161,7 +10604,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "Machine locale (x86)",
     "DescCustomPackage": "Forfait Winget personnalisé ({0}).",
     "LblCleanCacheShort": "Mise à jour Windows et cache temporaire",
-    "LblDduTool": "DDU (programme de désinstallation du pilote d'affichage)"
+    "LblDduTool": "DDU (programme de désinstallation du pilote d'affichage)",
+    "ChkAppsInstalledOnly": "Installé uniquement",
+    "BtnUninstallSelected": "Désinstaller la sélection",
+    "MsgConfirmUninstallApps": "Désinstaller {0} les applications installées sélectionnées via Winget ?",
+    "MsgUninstallFinished": "Applications sélectionnées désinstallées.",
+    "BtnSearchWinget": "Rechercher",
+    "LblWingetSearchResults": "Résultats de la recherche Winget :",
+    "MsgWingetSearchEmpty": "Aucun package Winget correspondant trouvé pour '{0}'.",
+    "ScopeStartupFolder": "Dossier de démarrage",
+    "BtnOpenLocation": "Emplacement ouvert",
+    "BtnRestoreOneDrive": "Restaurer",
+    "BtnRestoreXbox": "Restaurer",
+    "MsgConfirmRestoreOneDrive": "Effacer la politique de blocage OneDrive et réinstaller Microsoft OneDrive ?",
+    "MsgOneDriveRestored": "Politique OneDrive effacée et programme d'installation terminé.",
+    "MsgConfirmRestoreXbox": "Réactiver les politiques de la Xbox Game Bar et restaurer l'application Xbox Gaming ?",
+    "MsgXboxRestored": "Politiques Xbox et application de jeu restaurées.",
+    "ChkTweaksAppliedOnly": "Appliqué uniquement",
+    "BtnVerifyDns": "Vérifier le DNS",
+    "MsgDnsVerified": "DNS de l'adaptateur actif : {0} | DoH : {1}",
+    "BtnRestartExplorer": "Redémarrer l'explorateur",
+    "ReportSummaryTitle": "=== Résumé WinForge ===",
+    "ReportSetupTitle": "=== Rapport de configuration de WinForge ({0}) ===",
+    "ReportLineSystem": "Système : {0}",
+    "ReportLineProfile": "Profil : {0} | Paramètres régionaux : {1}",
+    "ReportLineApps": "Applications ({0}) : {1}",
+    "ReportLineCleanup": "Nettoyage ({0}) : {1}",
+    "ReportLineTweaks": "Ajustements ({0}) : {1}",
+    "ReportLineResult": "Résultat : {0}",
+    "ReportLineDuration": "Durée : {0} s | Annulé : {1} | Redémarrage requis : {2}",
+    "ReportLineAppsStats": "Applications : {0} installée, {1} ignorée, {2} a échoué",
+    "ReportLineTweakStats": "Ajustements : {0} appliqué, {1} a échoué | Nettoyage : {2} | DNS modifié : {3}",
+    "ReportLineInstalled": "Applications installées : {0}",
+    "ReportLineSkipped": "Applications ignorées : {0}",
+    "ReportLineFailed": "Applications ayant échoué : {0}",
+    "ReportLineAppliedTw": "Ajustements appliqués : {0}",
+    "LblNoneWord": "Aucun"
   },
   "es-ES": {
     "_meta": {
@@ -10378,7 +10856,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "Máquina local (x86)",
     "DescCustomPackage": "Paquete Winget personalizado ({0}).",
     "LblCleanCacheShort": "Actualización de Windows y caché temporal",
-    "LblDduTool": "DDU (desinstalador del controlador de pantalla)"
+    "LblDduTool": "DDU (desinstalador del controlador de pantalla)",
+    "ChkAppsInstalledOnly": "Solo instalado",
+    "BtnUninstallSelected": "Desinstalar seleccionado",
+    "MsgConfirmUninstallApps": "¿Desinstalar {0} las aplicaciones instaladas seleccionadas a través de Winget?",
+    "MsgUninstallFinished": "Aplicaciones seleccionadas desinstaladas.",
+    "BtnSearchWinget": "Buscar",
+    "LblWingetSearchResults": "Resultados de la búsqueda de Winget:",
+    "MsgWingetSearchEmpty": "No se encontraron paquetes Winget que coincidan para '{0}'.",
+    "ScopeStartupFolder": "Carpeta de inicio",
+    "BtnOpenLocation": "Ubicación abierta",
+    "BtnRestoreOneDrive": "Restaurar",
+    "BtnRestoreXbox": "Restaurar",
+    "MsgConfirmRestoreOneDrive": "¿Borrar la política de bloqueo de OneDrive y reinstalar Microsoft OneDrive?",
+    "MsgOneDriveRestored": "Se borró la política de OneDrive y se completó el instalador.",
+    "MsgConfirmRestoreXbox": "¿Volver a habilitar las políticas de la barra de juegos de Xbox y restaurar la aplicación de juegos de Xbox?",
+    "MsgXboxRestored": "Se restauraron las políticas de Xbox y la aplicación de juegos.",
+    "ChkTweaksAppliedOnly": "Aplicado únicamente",
+    "BtnVerifyDns": "Verificar DNS",
+    "MsgDnsVerified": "DNS del adaptador activo: {0} | Departamento de Salud: {1}",
+    "BtnRestartExplorer": "Reiniciar el Explorador",
+    "ReportSummaryTitle": "=== Resumen de WinForge ===",
+    "ReportSetupTitle": "=== Informe de configuración de WinForge ({0}) ===",
+    "ReportLineSystem": "Sistema: {0}",
+    "ReportLineProfile": "Perfil: {0} | Localidad: {1}",
+    "ReportLineApps": "Aplicaciones ({0}): {1}",
+    "ReportLineCleanup": "Limpieza ({0}): {1}",
+    "ReportLineTweaks": "Ajustes ({0}): {1}",
+    "ReportLineResult": "Resultado: {0}",
+    "ReportLineDuration": "Duración : {0} s | Cancelado: {1} | Reinicio requerido: {2}",
+    "ReportLineAppsStats": "Aplicaciones: {0} instaladas, {1} omitidas, {2} fallidas.",
+    "ReportLineTweakStats": "Ajustes: {0} aplicado, {1} falló | Limpieza: {2} | DNS cambiado: {3}",
+    "ReportLineInstalled": "Aplicaciones instaladas: {0}",
+    "ReportLineSkipped": "Aplicaciones omitidas: {0}",
+    "ReportLineFailed": "Aplicaciones fallidas: {0}",
+    "ReportLineAppliedTw": "Ajustes aplicados: {0}",
+    "LblNoneWord": "Ninguno"
   },
   "pt-BR": {
     "_meta": {
@@ -10595,7 +11108,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "Máquina local (x86)",
     "DescCustomPackage": "Pacote Winget personalizado ({0}).",
     "LblCleanCacheShort": "Atualização do Windows e cache temporário",
-    "LblDduTool": "DDU (desinstalador do driver de vídeo)"
+    "LblDduTool": "DDU (desinstalador do driver de vídeo)",
+    "ChkAppsInstalledOnly": "Instalado apenas",
+    "BtnUninstallSelected": "Desinstalar selecionado",
+    "MsgConfirmUninstallApps": "Desinstalar {0} aplicativos instalados selecionados via Winget?",
+    "MsgUninstallFinished": "Aplicativos selecionados desinstalados.",
+    "BtnSearchWinget": "Pesquisar",
+    "LblWingetSearchResults": "Resultados da pesquisa Winget:",
+    "MsgWingetSearchEmpty": "Nenhum pacote Winget correspondente encontrado para '{0}'.",
+    "ScopeStartupFolder": "Pasta de inicialização",
+    "BtnOpenLocation": "Abrir local",
+    "BtnRestoreOneDrive": "Restaurar",
+    "BtnRestoreXbox": "Restaurar",
+    "MsgConfirmRestoreOneDrive": "Limpar a política de bloqueio do OneDrive e reinstalar o Microsoft OneDrive?",
+    "MsgOneDriveRestored": "Política do OneDrive limpa e instalador concluído.",
+    "MsgConfirmRestoreXbox": "Reativar as políticas da Barra de Jogo Xbox e restaurar o Aplicativo Xbox Gaming?",
+    "MsgXboxRestored": "Políticas do Xbox e aplicativo de jogos restaurados.",
+    "ChkTweaksAppliedOnly": "Aplicado apenas",
+    "BtnVerifyDns": "Verifique o DNS",
+    "MsgDnsVerified": "DNS do adaptador ativo: {0} | DoH: {1}",
+    "BtnRestartExplorer": "Reinicie o Explorador",
+    "ReportSummaryTitle": "=== Resumo do WinForge ===",
+    "ReportSetupTitle": "=== Relatório de configuração do WinForge ({0}) ===",
+    "ReportLineSystem": "Sistema: {0}",
+    "ReportLineProfile": "Perfil: {0} | Local: {1}",
+    "ReportLineApps": "Aplicativos ({0}): {1}",
+    "ReportLineCleanup": "Limpeza ({0}): {1}",
+    "ReportLineTweaks": "Ajustes ({0}): {1}",
+    "ReportLineResult": "Resultado: {0}",
+    "ReportLineDuration": "Duração: {0} s | Cancelado: {1} | Reinicialização necessária: {2}",
+    "ReportLineAppsStats": "Aplicativos: {0} instalados, {1} ignorados, {2} falharam",
+    "ReportLineTweakStats": "Ajustes: {0} aplicado, {1} falhou | Limpeza: {2} | DNS alterado: {3}",
+    "ReportLineInstalled": "Aplicativos instalados: {0}",
+    "ReportLineSkipped": "Aplicativos ignorados: {0}",
+    "ReportLineFailed": "Aplicativos com falha: {0}",
+    "ReportLineAppliedTw": "Ajustes aplicados: {0}",
+    "LblNoneWord": "Nenhum"
   },
   "ru-RU": {
     "_meta": {
@@ -10812,7 +11360,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "Локальный компьютер (x86)",
     "DescCustomPackage": "Пользовательский пакет Winget ({0}).",
     "LblCleanCacheShort": "Центр обновления Windows и временный кэш",
-    "LblDduTool": "DDU (программа удаления драйвера дисплея)"
+    "LblDduTool": "DDU (программа удаления драйвера дисплея)",
+    "ChkAppsInstalledOnly": "Только установлено",
+    "BtnUninstallSelected": "Удалить выбранное",
+    "MsgConfirmUninstallApps": "Удалить {0} выбранные установленные приложения через Winget?",
+    "MsgUninstallFinished": "Выбранные приложения удалены.",
+    "BtnSearchWinget": "Поиск",
+    "LblWingetSearchResults": "Результаты поиска Winget:",
+    "MsgWingetSearchEmpty": "Для '{0}' не найдено подходящих пакетов Winget.",
+    "ScopeStartupFolder": "Папка автозагрузки",
+    "BtnOpenLocation": "Открытое местоположение",
+    "BtnRestoreOneDrive": "Восстановить",
+    "BtnRestoreXbox": "Восстановить",
+    "MsgConfirmRestoreOneDrive": "Очистить политику блокировки OneDrive и переустановить Microsoft OneDrive?",
+    "MsgOneDriveRestored": "Политика OneDrive очищена, и установка завершена.",
+    "MsgConfirmRestoreXbox": "Повторно включить политики Xbox Game Bar и восстановить игровое приложение Xbox?",
+    "MsgXboxRestored": "Политики Xbox и игровое приложение восстановлены.",
+    "ChkTweaksAppliedOnly": "Применяется только",
+    "BtnVerifyDns": "Проверьте DNS",
+    "MsgDnsVerified": "DNS активного адаптера: {0} | DoH: {1}",
+    "BtnRestartExplorer": "Перезапустить проводник",
+    "ReportSummaryTitle": "=== Резюме WinForge ===",
+    "ReportSetupTitle": "=== Отчет об установке WinForge ({0}) ===",
+    "ReportLineSystem": "Система: {0}",
+    "ReportLineProfile": "Профиль: {0} | Язык: {1}",
+    "ReportLineApps": "Приложения ({0}): {1}",
+    "ReportLineCleanup": "Очистка ({0}): {1}",
+    "ReportLineTweaks": "Твики ({0}): {1}",
+    "ReportLineResult": "Результат: {0}",
+    "ReportLineDuration": "Продолжительность : {0} с | Отменено: {1} | Требуется перезагрузка: {2}",
+    "ReportLineAppsStats": "Приложения: {0} установлено, {1} пропущено, {2} не удалось.",
+    "ReportLineTweakStats": "Твики: {0} применено, {1} не удалось | Очистка: {2} | DNS изменен: {3}",
+    "ReportLineInstalled": "Установленные приложения: {0}",
+    "ReportLineSkipped": "Пропущенные приложения: {0}",
+    "ReportLineFailed": "Неудачные приложения: {0}",
+    "ReportLineAppliedTw": "Примененные настройки: {0}",
+    "LblNoneWord": "Нет"
   },
   "zh-CN": {
     "_meta": {
@@ -11029,7 +11612,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "本地计算机 (x86)",
     "DescCustomPackage": "自定义 Winget 包 ({0})。",
     "LblCleanCacheShort": "Windows 更新和临时缓存",
-    "LblDduTool": "DDU（显示驱动程序卸载程序）"
+    "LblDduTool": "DDU（显示驱动程序卸载程序）",
+    "ChkAppsInstalledOnly": "仅已安装",
+    "BtnUninstallSelected": "卸载选定的",
+    "MsgConfirmUninstallApps": "通过 Winget 卸载 {0} 选定的已安装应用程序？",
+    "MsgUninstallFinished": "选定的应用程序已卸载。",
+    "BtnSearchWinget": "搜索",
+    "LblWingetSearchResults": "温盖特搜索结果：",
+    "MsgWingetSearchEmpty": "未找到与“{0}”匹配的 Winget 软件包。",
+    "ScopeStartupFolder": "启动文件夹",
+    "BtnOpenLocation": "开放地点",
+    "BtnRestoreOneDrive": "恢复",
+    "BtnRestoreXbox": "恢复",
+    "MsgConfirmRestoreOneDrive": "清除 OneDrive 阻止策略并重新安装 Microsoft OneDrive？",
+    "MsgOneDriveRestored": "OneDrive 策略已清除且安装程序已完成。",
+    "MsgConfirmRestoreXbox": "重新启用 Xbox Game Bar 策略并恢复 Xbox 游戏应用程序？",
+    "MsgXboxRestored": "Xbox 政策和游戏应用程序已恢复。",
+    "ChkTweaksAppliedOnly": "仅适用",
+    "BtnVerifyDns": "验证 DNS",
+    "MsgDnsVerified": "活动适配器 DNS：{0} |卫生部：{1}",
+    "BtnRestartExplorer": "重新启动资源管理器",
+    "ReportSummaryTitle": "=== WinForge 总结 ===",
+    "ReportSetupTitle": "=== WinForge 设置报告 ({0}) ===",
+    "ReportLineSystem": "系统：{0}",
+    "ReportLineProfile": "个人资料：{0} |区域设置：{1}",
+    "ReportLineApps": "应用程序（{0}）：{1}",
+    "ReportLineCleanup": "清理（{0}）：{1}",
+    "ReportLineTweaks": "调整（{0}）：{1}",
+    "ReportLineResult": "结果：{0}",
+    "ReportLineDuration": "持续时间：{0} 秒 |已取消：{1} |需要重新启动：{2}",
+    "ReportLineAppsStats": "应用程序：{0}已安装，{1}已跳过，{2}失败",
+    "ReportLineTweakStats": "调整：{0} 应用，{1} 失败 |清理：{2} | DNS 已更改：{3}",
+    "ReportLineInstalled": "已安装的应用程序：{0}",
+    "ReportLineSkipped": "跳过的应用程序：{0}",
+    "ReportLineFailed": "失败的应用程序：{0}",
+    "ReportLineAppliedTw": "应用调整：{0}",
+    "LblNoneWord": "无"
   },
   "zh-TW": {
     "_meta": {
@@ -11246,7 +11864,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "本機 (x86)",
     "DescCustomPackage": "自定义 Winget 包 ({0})。",
     "LblCleanCacheShort": "Windows 更新和暫存快取",
-    "LblDduTool": "DDU（顯示驅動程式卸載程式）"
+    "LblDduTool": "DDU（顯示驅動程式卸載程式）",
+    "ChkAppsInstalledOnly": "僅已安裝",
+    "BtnUninstallSelected": "卸載選定的",
+    "MsgConfirmUninstallApps": "透過 Winget 卸載 {0} 選定的已安裝應用程式？",
+    "MsgUninstallFinished": "選定的應用程式已卸載。",
+    "BtnSearchWinget": "搜尋",
+    "LblWingetSearchResults": "溫蓋特蒐尋結果：",
+    "MsgWingetSearchEmpty": "未找到與「{0}」相符的 Winget 軟體包。",
+    "ScopeStartupFolder": "啟動資料夾",
+    "BtnOpenLocation": "開放地點",
+    "BtnRestoreOneDrive": "恢復",
+    "BtnRestoreXbox": "恢復",
+    "MsgConfirmRestoreOneDrive": "清除 OneDrive 阻止政策並重新安裝 Microsoft OneDrive？",
+    "MsgOneDriveRestored": "OneDrive 策略已清除且安裝程式已完成。",
+    "MsgConfirmRestoreXbox": "重新啟用 Xbox Game Bar 策略並恢復 Xbox 遊戲應用程式？",
+    "MsgXboxRestored": "Xbox 政策和遊戲應用程式已恢復。",
+    "ChkTweaksAppliedOnly": "僅適用",
+    "BtnVerifyDns": "驗證 DNS",
+    "MsgDnsVerified": "活動適配器 DNS：{0} |衛生部：{1}",
+    "BtnRestartExplorer": "重新啟動資源管理器",
+    "ReportSummaryTitle": "=== WinForge 總結 ===",
+    "ReportSetupTitle": "=== WinForge 設定報表 ({0}) ===",
+    "ReportLineSystem": "系統：{0}",
+    "ReportLineProfile": "個人資料：{0} |區域設定：{1}",
+    "ReportLineApps": "應用程式（{0}）：{1}",
+    "ReportLineCleanup": "清理（{0}）：{1}",
+    "ReportLineTweaks": "調整（{0}）：{1}",
+    "ReportLineResult": "結果：{0}",
+    "ReportLineDuration": "持續時間：{0}@ 秒 |已取消：{1} |需重新啟動：{2}",
+    "ReportLineAppsStats": "應用程式：{0}已安裝，{1}已跳過，{2}失敗",
+    "ReportLineTweakStats": "調整：{0} 應用，{1} 失敗 |清理：{2} | DNS 已更改：{3}",
+    "ReportLineInstalled": "已安裝的應用程式：{0}",
+    "ReportLineSkipped": "跳過的應用程式：{0}",
+    "ReportLineFailed": "失敗的應用程式：{0}",
+    "ReportLineAppliedTw": "應用調整：{0}",
+    "LblNoneWord": "無"
   },
   "ja-JP": {
     "_meta": {
@@ -11463,7 +12116,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "ローカルマシン(x86)",
     "DescCustomPackage": "カスタム Winget パッケージ ({0})。",
     "LblCleanCacheShort": "Windows Update と一時キャッシュ",
-    "LblDduTool": "DDU (ディスプレイ ドライバー アンインストーラー)"
+    "LblDduTool": "DDU (ディスプレイ ドライバー アンインストーラー)",
+    "ChkAppsInstalledOnly": "インストールのみ",
+    "BtnUninstallSelected": "選択したものをアンインストールする",
+    "MsgConfirmUninstallApps": "{0} で選択したインストール済みアプリケーションを Winget 経由でアンインストールしますか?",
+    "MsgUninstallFinished": "選択したアプリケーションがアンインストールされました。",
+    "BtnSearchWinget": "検索",
+    "LblWingetSearchResults": "Winget の検索結果:",
+    "MsgWingetSearchEmpty": "'{0}' に一致する Winget パッケージが見つかりませんでした。",
+    "ScopeStartupFolder": "スタートアップフォルダー",
+    "BtnOpenLocation": "オープンロケーション",
+    "BtnRestoreOneDrive": "復元",
+    "BtnRestoreXbox": "復元",
+    "MsgConfirmRestoreOneDrive": "OneDrive ブロック ポリシーをクリアして Microsoft OneDrive を再インストールしますか?",
+    "MsgOneDriveRestored": "OneDrive ポリシーがクリアされ、インストーラーが完了しました。",
+    "MsgConfirmRestoreXbox": "Xbox ゲーム バー ポリシーを再度有効にして、Xbox ゲーム アプリを復元しますか?",
+    "MsgXboxRestored": "Xbox ポリシーとゲーム アプリが復元されました。",
+    "ChkTweaksAppliedOnly": "適用のみ",
+    "BtnVerifyDns": "DNS を検証する",
+    "MsgDnsVerified": "アクティブなアダプター DNS: {0} | DoH: {1}",
+    "BtnRestartExplorer": "エクスプローラーを再起動する",
+    "ReportSummaryTitle": "=== WinForge の概要 ===",
+    "ReportSetupTitle": "=== WinForge セットアップ レポート ({0}) ===",
+    "ReportLineSystem": "システム : {0}",
+    "ReportLineProfile": "プロフィール：{0} |ロケール: {1}",
+    "ReportLineApps": "アプリ ({0}): {1}",
+    "ReportLineCleanup": "クリーンアップ ({0}): {1}",
+    "ReportLineTweaks": "微調整 ({0}): {1}",
+    "ReportLineResult": "結果 : {0}",
+    "ReportLineDuration": "継続時間 : {0} 秒 |キャンセル: {1} |再起動が必要です: {2}",
+    "ReportLineAppsStats": "アプリ : {0} がインストールされました、{1} はスキップされました、{2} は失敗しました",
+    "ReportLineTweakStats": "調整: {0} が適用されましたが、{1} は失敗しました |クリーンアップ: {2} | DNS が変更されました: {3}",
+    "ReportLineInstalled": "インストールされているアプリ : {0}",
+    "ReportLineSkipped": "スキップされたアプリ : {0}",
+    "ReportLineFailed": "失敗したアプリ : {0}",
+    "ReportLineAppliedTw": "適用された調整: {0}",
+    "LblNoneWord": "なし"
   },
   "ko-KR": {
     "_meta": {
@@ -11680,7 +12368,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "로컬 머신(x86)",
     "DescCustomPackage": "사용자 정의 Winget 패키지({0}).",
     "LblCleanCacheShort": "Windows 업데이트 및 임시 캐시",
-    "LblDduTool": "DDU(디스플레이 드라이버 제거 프로그램)"
+    "LblDduTool": "DDU(디스플레이 드라이버 제거 프로그램)",
+    "ChkAppsInstalledOnly": "설치만 됨",
+    "BtnUninstallSelected": "선택 항목 제거",
+    "MsgConfirmUninstallApps": "Winget을 통해 {0} 선택한 설치된 애플리케이션을 제거하시겠습니까?",
+    "MsgUninstallFinished": "선택한 애플리케이션이 제거되었습니다.",
+    "BtnSearchWinget": "검색",
+    "LblWingetSearchResults": "Winget 검색 결과:",
+    "MsgWingetSearchEmpty": "'{0}'에 대해 일치하는 Winget 패키지를 찾을 수 없습니다.",
+    "ScopeStartupFolder": "시작 폴더",
+    "BtnOpenLocation": "위치 열기",
+    "BtnRestoreOneDrive": "복원",
+    "BtnRestoreXbox": "복원",
+    "MsgConfirmRestoreOneDrive": "OneDrive 차단 정책을 지우고 Microsoft OneDrive를 다시 설치하시겠습니까?",
+    "MsgOneDriveRestored": "OneDrive 정책이 지워지고 설치 프로그램이 완료되었습니다.",
+    "MsgConfirmRestoreXbox": "Xbox Game Bar 정책을 다시 활성화하고 Xbox 게임 앱을 복원하시겠습니까?",
+    "MsgXboxRestored": "Xbox 정책 및 게임 앱이 복원되었습니다.",
+    "ChkTweaksAppliedOnly": "적용만 됨",
+    "BtnVerifyDns": "DNS 확인",
+    "MsgDnsVerified": "활성 어댑터 DNS: {0} | DoH: {1}",
+    "BtnRestartExplorer": "탐색기 다시 시작",
+    "ReportSummaryTitle": "=== WinForge 요약 ===",
+    "ReportSetupTitle": "=== WinForge 설정 보고서({0}) ===",
+    "ReportLineSystem": "시스템 : {0}",
+    "ReportLineProfile": "프로필: {0} | 로캘: {1}",
+    "ReportLineApps": "앱({0}): {1}",
+    "ReportLineCleanup": "정리({0}): {1}",
+    "ReportLineTweaks": "수정({0}): {1}",
+    "ReportLineResult": "결과 : {0}",
+    "ReportLineDuration": "기간: {0} 초 | 취소됨: {1} | 재부팅 필요: {2}",
+    "ReportLineAppsStats": "앱 : {0} 설치됨, {1} 건너뛰기, {2} 실패",
+    "ReportLineTweakStats": "수정 사항: {0} 적용, {1} 실패 | 정리: {2} | 변경된 DNS: {3}",
+    "ReportLineInstalled": "설치된 앱 : {0}",
+    "ReportLineSkipped": "건너뛴 앱 : {0}",
+    "ReportLineFailed": "실패한 앱 : {0}",
+    "ReportLineAppliedTw": "적용된 조정 : {0}",
+    "LblNoneWord": "없음"
   },
   "it-IT": {
     "_meta": {
@@ -11897,7 +12620,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "Macchina locale (x86)",
     "DescCustomPackage": "Pacchetto Winget personalizzato ({0}).",
     "LblCleanCacheShort": "Windows Update e cache temporanea",
-    "LblDduTool": "DDU (programma di disinstallazione del driver dello schermo)"
+    "LblDduTool": "DDU (programma di disinstallazione del driver dello schermo)",
+    "ChkAppsInstalledOnly": "Solo installato",
+    "BtnUninstallSelected": "Disinstalla selezionato",
+    "MsgConfirmUninstallApps": "Disinstallare {0} le applicazioni installate selezionate tramite Winget?",
+    "MsgUninstallFinished": "Applicazioni selezionate disinstallate.",
+    "BtnSearchWinget": "Cerca",
+    "LblWingetSearchResults": "Risultati della ricerca di Winget:",
+    "MsgWingetSearchEmpty": "Nessun pacchetto Winget corrispondente trovato per '{0}'.",
+    "ScopeStartupFolder": "Cartella di avvio",
+    "BtnOpenLocation": "Apri posizione",
+    "BtnRestoreOneDrive": "Ripristina",
+    "BtnRestoreXbox": "Ripristina",
+    "MsgConfirmRestoreOneDrive": "Cancellare i criteri di blocco di OneDrive e reinstallare Microsoft OneDrive?",
+    "MsgOneDriveRestored": "I criteri di OneDrive sono stati cancellati e il programma di installazione è stato completato.",
+    "MsgConfirmRestoreXbox": "Riattivare i criteri di Xbox Game Bar e ripristinare l'app di gioco Xbox?",
+    "MsgXboxRestored": "Criteri Xbox e app di gioco ripristinati.",
+    "ChkTweaksAppliedOnly": "Solo applicato",
+    "BtnVerifyDns": "Verifica DNS",
+    "MsgDnsVerified": "DNS adattatore attivo: {0} | DoH: {1}",
+    "BtnRestartExplorer": "Riavvia Esplora risorse",
+    "ReportSummaryTitle": "=== Riepilogo WinForge ===",
+    "ReportSetupTitle": "=== Rapporto di installazione di WinForge ({0}) ===",
+    "ReportLineSystem": "Sistema: {0}",
+    "ReportLineProfile": "Profilo: {0} | Località: {1}",
+    "ReportLineApps": "Applicazioni ({0}): {1}",
+    "ReportLineCleanup": "Pulizia ({0}): {1}",
+    "ReportLineTweaks": "Miglioramenti ({0}): {1}",
+    "ReportLineResult": "Risultato: {0}",
+    "ReportLineDuration": "Durata : {0} s | Annullato: {1} | Riavvio richiesto: {2}",
+    "ReportLineAppsStats": "Applicazioni: {0} installate, {1} saltate, {2} non riuscite",
+    "ReportLineTweakStats": "Modifiche: {0} applicate, {1} fallite | Pulizia: {2} | DNS modificato: {3}",
+    "ReportLineInstalled": "Applicazioni installate: {0}",
+    "ReportLineSkipped": "App saltate: {0}",
+    "ReportLineFailed": "App non riuscite: {0}",
+    "ReportLineAppliedTw": "Modifiche applicate: {0}",
+    "LblNoneWord": "Nessuno"
   },
   "ar-SA": {
     "_meta": {
@@ -12114,7 +12872,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "الجهاز المحلي (x86)",
     "DescCustomPackage": "حزمة Winget المخصصة ({0}).",
     "LblCleanCacheShort": "تحديث ويندوز وذاكرة التخزين المؤقت",
-    "LblDduTool": "DDU (إلغاء تثبيت برنامج تشغيل العرض)"
+    "LblDduTool": "DDU (إلغاء تثبيت برنامج تشغيل العرض)",
+    "ChkAppsInstalledOnly": "مثبتة فقط",
+    "BtnUninstallSelected": "إلغاء التثبيت المحدد",
+    "MsgConfirmUninstallApps": "هل ترغب في إلغاء تثبيت {0} التطبيق (التطبيقات) المثبتة المحددة عبر Winget؟",
+    "MsgUninstallFinished": "تم إلغاء تثبيت التطبيقات المحددة.",
+    "BtnSearchWinget": "بحث",
+    "LblWingetSearchResults": "نتائج البحث عن وينجت:",
+    "MsgWingetSearchEmpty": "لم يتم العثور على حزم Winget المطابقة لـ '{0}'.",
+    "ScopeStartupFolder": "مجلد بدء التشغيل",
+    "BtnOpenLocation": "افتح الموقع",
+    "BtnRestoreOneDrive": "استعادة",
+    "BtnRestoreXbox": "استعادة",
+    "MsgConfirmRestoreOneDrive": "هل تريد مسح سياسة حظر OneDrive وإعادة تثبيت Microsoft OneDrive؟",
+    "MsgOneDriveRestored": "تم مسح سياسة OneDrive وإكمال عملية التثبيت.",
+    "MsgConfirmRestoreXbox": "هل تريد إعادة تمكين سياسات Xbox Game Bar واستعادة تطبيق Xbox Gaming؟",
+    "MsgXboxRestored": "تمت استعادة سياسات Xbox وتطبيق الألعاب.",
+    "ChkTweaksAppliedOnly": "تطبق فقط",
+    "BtnVerifyDns": "التحقق من DNS",
+    "MsgDnsVerified": "DNS المحول النشط: {0} | دائرة الصحة: {1}",
+    "BtnRestartExplorer": "إعادة تشغيل إكسبلورر",
+    "ReportSummaryTitle": "=== ملخص WinForge ===",
+    "ReportSetupTitle": "=== تقرير إعداد WinForge ({0}) ===",
+    "ReportLineSystem": "النظام : {0}",
+    "ReportLineProfile": "الملف الشخصي: {0} | اللغة: {1}",
+    "ReportLineApps": "التطبيقات ({0}): {1}",
+    "ReportLineCleanup": "التنظيف ({0}): {1}",
+    "ReportLineTweaks": "تعديلات ({0}): {1}",
+    "ReportLineResult": "النتيجة : {0}",
+    "ReportLineDuration": "المدة : {0} س | تم الإلغاء: {1} | مطلوب إعادة التشغيل: {2}",
+    "ReportLineAppsStats": "التطبيقات: تم تثبيت {0}، وتم تخطي {1}، وفشل {2}",
+    "ReportLineTweakStats": "التعديلات: تم تطبيق {0}، فشل {1} | التنظيف: {2} | تم تغيير DNS: {3}",
+    "ReportLineInstalled": "التطبيقات المثبتة : {0}",
+    "ReportLineSkipped": "التطبيقات التي تم تخطيها : {0}",
+    "ReportLineFailed": "التطبيقات الفاشلة : {0}",
+    "ReportLineAppliedTw": "التعديلات التطبيقية : {0}",
+    "LblNoneWord": "لا شيء"
   },
   "nl-NL": {
     "_meta": {
@@ -12331,7 +13124,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "Lokale machine (x86)",
     "DescCustomPackage": "Aangepast Winget-pakket ({0}).",
     "LblCleanCacheShort": "Windows Update en tijdelijke cache",
-    "LblDduTool": "DDU (Display Driver-verwijderprogramma)"
+    "LblDduTool": "DDU (Display Driver-verwijderprogramma)",
+    "ChkAppsInstalledOnly": "Alleen geïnstalleerd",
+    "BtnUninstallSelected": "Verwijderen geselecteerd",
+    "MsgConfirmUninstallApps": "{0} geselecteerde geïnstalleerde applicatie(s) verwijderen via Winget?",
+    "MsgUninstallFinished": "Geselecteerde applicaties verwijderd.",
+    "BtnSearchWinget": "Zoeken",
+    "LblWingetSearchResults": "Winget-zoekresultaten:",
+    "MsgWingetSearchEmpty": "Er zijn geen overeenkomende Winget-pakketten gevonden voor '{0}'.",
+    "ScopeStartupFolder": "Opstartmap",
+    "BtnOpenLocation": "Locatie openen",
+    "BtnRestoreOneDrive": "Herstellen",
+    "BtnRestoreXbox": "Herstellen",
+    "MsgConfirmRestoreOneDrive": "OneDrive-blokkeringsbeleid wissen en Microsoft OneDrive opnieuw installeren?",
+    "MsgOneDriveRestored": "OneDrive-beleid gewist en installatieprogramma voltooid.",
+    "MsgConfirmRestoreXbox": "Xbox Game Bar-beleid opnieuw inschakelen en Xbox Gaming App herstellen?",
+    "MsgXboxRestored": "Xbox-beleid en gaming-app hersteld.",
+    "ChkTweaksAppliedOnly": "Alleen toegepast",
+    "BtnVerifyDns": "Controleer DNS",
+    "MsgDnsVerified": "Actieve adapter-DNS: {0} | DoH: {1}",
+    "BtnRestartExplorer": "Start Verkenner opnieuw",
+    "ReportSummaryTitle": "=== WinForge-samenvatting ===",
+    "ReportSetupTitle": "=== WinForge-installatierapport ({0}) ===",
+    "ReportLineSystem": "Systeem: {0}",
+    "ReportLineProfile": "Profiel: {0} | Landinstelling: {1}",
+    "ReportLineApps": "Apps ({0}): {1}",
+    "ReportLineCleanup": "Opruimen ({0}): {1}",
+    "ReportLineTweaks": "Aanpassingen ({0}): {1}",
+    "ReportLineResult": "Resultaat: {0}",
+    "ReportLineDuration": "Duur: {0} s | Geannuleerd: {1} | Opnieuw opstarten vereist: {2}",
+    "ReportLineAppsStats": "Apps: {0} geïnstalleerd, {1} overgeslagen, {2} mislukt",
+    "ReportLineTweakStats": "Aanpassingen: {0} toegepast, {1} mislukt | Opruimen: {2} | DNS gewijzigd: {3}",
+    "ReportLineInstalled": "Geïnstalleerde apps: {0}",
+    "ReportLineSkipped": "Overgeslagen apps: {0}",
+    "ReportLineFailed": "Mislukte apps: {0}",
+    "ReportLineAppliedTw": "Toegepaste aanpassingen: {0}",
+    "LblNoneWord": "Geen"
   },
   "pl-PL": {
     "_meta": {
@@ -12548,7 +13376,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "Komputer lokalny (x86)",
     "DescCustomPackage": "Niestandardowy pakiet Winget ({0}).",
     "LblCleanCacheShort": "Pamięć podręczna aktualizacji systemu Windows i tymczasowa",
-    "LblDduTool": "DDU (dezinstalator sterownika ekranu)"
+    "LblDduTool": "DDU (dezinstalator sterownika ekranu)",
+    "ChkAppsInstalledOnly": "Tylko zainstalowany",
+    "BtnUninstallSelected": "Odinstaluj wybrane",
+    "MsgConfirmUninstallApps": "Odinstalować {0} wybrane zainstalowane aplikacje poprzez Winget?",
+    "MsgUninstallFinished": "Odinstalowano wybrane aplikacje.",
+    "BtnSearchWinget": "Szukaj",
+    "LblWingetSearchResults": "Wyniki wyszukiwania Wingeta:",
+    "MsgWingetSearchEmpty": "Nie znaleziono pasujących pakietów Wingeta dla „{0}”.",
+    "ScopeStartupFolder": "Folder startowy",
+    "BtnOpenLocation": "Otwórz lokalizację",
+    "BtnRestoreOneDrive": "Przywróć",
+    "BtnRestoreXbox": "Przywróć",
+    "MsgConfirmRestoreOneDrive": "Wyczyścić zasady blokowania OneDrive i ponownie zainstalować Microsoft OneDrive?",
+    "MsgOneDriveRestored": "Zasady OneDrive zostały usunięte, a instalacja zakończona.",
+    "MsgConfirmRestoreXbox": "Czy ponownie włączyć zasady aplikacji Xbox Game Bar i przywrócić aplikację Xbox Gaming App?",
+    "MsgXboxRestored": "Przywrócono zasady Xbox i aplikację do gier.",
+    "ChkTweaksAppliedOnly": "Tylko stosowane",
+    "BtnVerifyDns": "Zweryfikuj DNS",
+    "MsgDnsVerified": "Aktywny DNS adaptera: {0} | DoH: {1}",
+    "BtnRestartExplorer": "Uruchom ponownie Eksploratora",
+    "ReportSummaryTitle": "=== Podsumowanie WinForge ===",
+    "ReportSetupTitle": "=== Raport instalacji WinForge ({0}) ===",
+    "ReportLineSystem": "System: {0}",
+    "ReportLineProfile": "Profil: {0} | Lokalizacja: {1}",
+    "ReportLineApps": "Aplikacje ({0}): {1}",
+    "ReportLineCleanup": "Porządkowanie ({0}): {1}",
+    "ReportLineTweaks": "Ulepszenia ({0}): {1}",
+    "ReportLineResult": "Wynik : {0}",
+    "ReportLineDuration": "Czas trwania : {0} s | Anulowano: {1} | Wymagane ponowne uruchomienie: {2}",
+    "ReportLineAppsStats": "Aplikacje: {0} zainstalowane, {1} pominięte, {2} nie powiodło się",
+    "ReportLineTweakStats": "Ulepszenia: zastosowano {0}, {1} nie powiodło się | Sprzątanie: {2} | DNS zmieniony: {3}",
+    "ReportLineInstalled": "Zainstalowane aplikacje: {0}",
+    "ReportLineSkipped": "Pominięte aplikacje: {0}",
+    "ReportLineFailed": "Nieudane aplikacje: {0}",
+    "ReportLineAppliedTw": "Zastosowane poprawki: {0}",
+    "LblNoneWord": "Żadne"
   },
   "uk-UA": {
     "_meta": {
@@ -12765,7 +13628,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "Локальна машина (x86)",
     "DescCustomPackage": "Спеціальний пакет Winget ({0}).",
     "LblCleanCacheShort": "Оновлення Windows і тимчасовий кеш",
-    "LblDduTool": "DDU (Програма видалення драйвера дисплея)"
+    "LblDduTool": "DDU (Програма видалення драйвера дисплея)",
+    "ChkAppsInstalledOnly": "Тільки встановлено",
+    "BtnUninstallSelected": "Видалити вибране",
+    "MsgConfirmUninstallApps": "Видалити {0} вибрані встановлені програми через Winget?",
+    "MsgUninstallFinished": "Вибрані програми видалено.",
+    "BtnSearchWinget": "Пошук",
+    "LblWingetSearchResults": "Результати пошуку Winget:",
+    "MsgWingetSearchEmpty": "Не знайдено відповідних пакетів Winget для «{0}».",
+    "ScopeStartupFolder": "Папка запуску",
+    "BtnOpenLocation": "Відкрийте Розташування",
+    "BtnRestoreOneDrive": "Відновити",
+    "BtnRestoreXbox": "Відновити",
+    "MsgConfirmRestoreOneDrive": "Очистити політику блокування OneDrive та перевстановити Microsoft OneDrive?",
+    "MsgOneDriveRestored": "Політику OneDrive очищено, установку завершено.",
+    "MsgConfirmRestoreXbox": "Повторно ввімкнути правила Xbox Game Bar і відновити Xbox Gaming App?",
+    "MsgXboxRestored": "Політики Xbox і ігровий додаток відновлено.",
+    "ChkTweaksAppliedOnly": "Лише прикладні",
+    "BtnVerifyDns": "Перевірте DNS",
+    "MsgDnsVerified": "Активний адаптер DNS: {0} | DoH: {1}",
+    "BtnRestartExplorer": "Перезапустіть Провідник",
+    "ReportSummaryTitle": "=== Підсумок WinForge ===",
+    "ReportSetupTitle": "=== Звіт про встановлення WinForge ({0}) ===",
+    "ReportLineSystem": "Система: {0}",
+    "ReportLineProfile": "Профіль: {0} | Мова: {1}",
+    "ReportLineApps": "Програми ({0}): {1}",
+    "ReportLineCleanup": "Очищення ({0}): {1}",
+    "ReportLineTweaks": "Твіки ({0}): {1}",
+    "ReportLineResult": "Результат: {0}",
+    "ReportLineDuration": "Тривалість : {0} с | Скасовано: {1} | Потрібне перезавантаження: {2}",
+    "ReportLineAppsStats": "Програми: {0} встановлено, {1} пропущено, {2} не вдалося",
+    "ReportLineTweakStats": "Зміни: {0} застосовано, {1} не вдалося | Очищення: {2} | DNS змінено: {3}",
+    "ReportLineInstalled": "Встановлені програми: {0}",
+    "ReportLineSkipped": "Пропущені програми: {0}",
+    "ReportLineFailed": "Невдалі програми: {0}",
+    "ReportLineAppliedTw": "Застосовані налаштування: {0}",
+    "LblNoneWord": "Жодного"
   },
   "hi-IN": {
     "_meta": {
@@ -12982,7 +13880,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "स्थानीय मशीन (x86)",
     "DescCustomPackage": "कस्टम विंगेट पैकेज ({0}).",
     "LblCleanCacheShort": "विंडोज़ अपडेट और अस्थायी कैश",
-    "LblDduTool": "डीडीयू (डिस्प्ले ड्राइवर अनइंस्टालर)"
+    "LblDduTool": "डीडीयू (डिस्प्ले ड्राइवर अनइंस्टालर)",
+    "ChkAppsInstalledOnly": "केवल स्थापित",
+    "BtnUninstallSelected": "अनइंस्टॉल चयनित",
+    "MsgConfirmUninstallApps": "विंगेट के माध्यम से {0} चयनित इंस्टॉल किए गए एप्लिकेशन को अनइंस्टॉल करें?",
+    "MsgUninstallFinished": "चयनित एप्लिकेशन अनइंस्टॉल कर दिए गए.",
+    "BtnSearchWinget": "खोजें",
+    "LblWingetSearchResults": "विंगेट खोज परिणाम:",
+    "MsgWingetSearchEmpty": "'{0}' के लिए कोई मेल खाता विंगेट पैकेज नहीं मिला।",
+    "ScopeStartupFolder": "स्टार्टअप फ़ोल्डर",
+    "BtnOpenLocation": "स्थान खोलें",
+    "BtnRestoreOneDrive": "पुनर्स्थापित करें",
+    "BtnRestoreXbox": "पुनर्स्थापित करें",
+    "MsgConfirmRestoreOneDrive": "OneDrive ब्लॉक नीति साफ़ करें और Microsoft OneDrive को पुनः स्थापित करें?",
+    "MsgOneDriveRestored": "वनड्राइव नीति साफ़ हो गई और इंस्टॉलर पूरा हो गया।",
+    "MsgConfirmRestoreXbox": "Xbox गेम बार नीतियों को पुनः सक्षम करें और Xbox गेमिंग ऐप को पुनर्स्थापित करें?",
+    "MsgXboxRestored": "एक्सबॉक्स नीतियां और गेमिंग ऐप बहाल।",
+    "ChkTweaksAppliedOnly": "केवल लागू किया गया",
+    "BtnVerifyDns": "डीएनएस सत्यापित करें",
+    "MsgDnsVerified": "सक्रिय एडाप्टर डीएनएस: {0} | डीओएच: {1}",
+    "BtnRestartExplorer": "एक्सप्लोरर पुनः प्रारंभ करें",
+    "ReportSummaryTitle": "=== विनफोर्ज सारांश ===",
+    "ReportSetupTitle": "=== WinForge सेटअप रिपोर्ट ({0}) ===",
+    "ReportLineSystem": "सिस्टम: {0}",
+    "ReportLineProfile": "प्रोफ़ाइल: {0} | स्थान: {1}",
+    "ReportLineApps": "ऐप्स ({0}): {1}",
+    "ReportLineCleanup": "सफ़ाई ({0}): {1}",
+    "ReportLineTweaks": "बदलाव ({0}): {1}",
+    "ReportLineResult": "परिणाम: {0}",
+    "ReportLineDuration": "अवधि : {0} s | रद्द: {1} | रीबूटआवश्यक: {2}",
+    "ReportLineAppsStats": "ऐप्स: {0} इंस्टॉल, {1} छोड़ दिया गया, {2} विफल",
+    "ReportLineTweakStats": "बदलाव : {0} लागू, {1} विफल | सफ़ाई: {2} | डीएनएस परिवर्तित: {3}",
+    "ReportLineInstalled": "इंस्टॉल किए गए ऐप्स: {0}",
+    "ReportLineSkipped": "छोड़े गए ऐप्स: {0}",
+    "ReportLineFailed": "विफल ऐप्स: {0}",
+    "ReportLineAppliedTw": "लागू बदलाव : {0}",
+    "LblNoneWord": "कोई नहीं"
   },
   "id-ID": {
     "_meta": {
@@ -13199,7 +14132,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "Mesin Lokal (x86)",
     "DescCustomPackage": "Paket Winget khusus ({0}).",
     "LblCleanCacheShort": "Pembaruan Windows & Cache Sementara",
-    "LblDduTool": "DDU (Penghapus Instalasi Driver Tampilan)"
+    "LblDduTool": "DDU (Penghapus Instalasi Driver Tampilan)",
+    "ChkAppsInstalledOnly": "Hanya dipasang",
+    "BtnUninstallSelected": "Copot Pemasangan yang Dipilih",
+    "MsgConfirmUninstallApps": "Copot pemasangan {0} aplikasi terinstal yang dipilih melalui Winget?",
+    "MsgUninstallFinished": "Aplikasi yang dipilih dihapus instalasinya.",
+    "BtnSearchWinget": "Cari",
+    "LblWingetSearchResults": "Hasil Pencarian Winget:",
+    "MsgWingetSearchEmpty": "Tidak ditemukan paket Winget yang cocok untuk '{0}'.",
+    "ScopeStartupFolder": "Folder Permulaan",
+    "BtnOpenLocation": "Buka Lokasi",
+    "BtnRestoreOneDrive": "Pulihkan",
+    "BtnRestoreXbox": "Pulihkan",
+    "MsgConfirmRestoreOneDrive": "Hapus kebijakan blokir OneDrive dan instal ulang Microsoft OneDrive?",
+    "MsgOneDriveRestored": "Kebijakan OneDrive dihapus dan penginstal selesai.",
+    "MsgConfirmRestoreXbox": "Aktifkan kembali kebijakan Xbox Game Bar dan pulihkan Aplikasi Xbox Gaming?",
+    "MsgXboxRestored": "Kebijakan Xbox dan Aplikasi Game dipulihkan.",
+    "ChkTweaksAppliedOnly": "Hanya diterapkan",
+    "BtnVerifyDns": "Verifikasi DNS",
+    "MsgDnsVerified": "DNS adaptor aktif: {0} | DoH: {1}",
+    "BtnRestartExplorer": "Mulai ulang Penjelajah",
+    "ReportSummaryTitle": "=== Ringkasan WinForge ===",
+    "ReportSetupTitle": "=== Laporan Pengaturan WinForge ({0}) ===",
+    "ReportLineSystem": "Sistem : {0}",
+    "ReportLineProfile": "Profil: {0} | Lokal: {1}",
+    "ReportLineApps": "Aplikasi ({0}): {1}",
+    "ReportLineCleanup": "Pembersihan ({0}): {1}",
+    "ReportLineTweaks": "Penyesuaian ({0}): {1}",
+    "ReportLineResult": "Hasil : {0}",
+    "ReportLineDuration": "Durasi : {0} s | Dibatalkan: {1} | Diperlukan Reboot: {2}",
+    "ReportLineAppsStats": "Aplikasi : {0} terinstal, {1} dilewati, {2} gagal",
+    "ReportLineTweakStats": "Perubahan : {0} diterapkan, {1} gagal | Pembersihan: {2} | DNS Berubah: {3}",
+    "ReportLineInstalled": "Aplikasi Terpasang : {0}",
+    "ReportLineSkipped": "Aplikasi yang Dilewatkan : {0}",
+    "ReportLineFailed": "Aplikasi Gagal : {0}",
+    "ReportLineAppliedTw": "Perubahan yang Diterapkan: {0}",
+    "LblNoneWord": "Tidak ada"
   },
   "vi-VN": {
     "_meta": {
@@ -13416,7 +14384,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "Máy cục bộ (x86)",
     "DescCustomPackage": "Gói Winget tùy chỉnh ({0}).",
     "LblCleanCacheShort": "Cập nhật Windows & Bộ nhớ đệm tạm thời",
-    "LblDduTool": "DDU (Trình gỡ cài đặt trình điều khiển hiển thị)"
+    "LblDduTool": "DDU (Trình gỡ cài đặt trình điều khiển hiển thị)",
+    "ChkAppsInstalledOnly": "Chỉ được cài đặt",
+    "BtnUninstallSelected": "Đã chọn gỡ cài đặt",
+    "MsgConfirmUninstallApps": "Gỡ cài đặt {0} (các) ứng dụng đã cài đặt đã chọn qua Winget?",
+    "MsgUninstallFinished": "Đã gỡ cài đặt các ứng dụng đã chọn.",
+    "BtnSearchWinget": "Tìm kiếm",
+    "LblWingetSearchResults": "Kết quả tìm kiếm Winget:",
+    "MsgWingetSearchEmpty": "Không tìm thấy gói Winget phù hợp cho '{0}'.",
+    "ScopeStartupFolder": "Thư mục khởi động",
+    "BtnOpenLocation": "Vị trí mở",
+    "BtnRestoreOneDrive": "Khôi phục",
+    "BtnRestoreXbox": "Khôi phục",
+    "MsgConfirmRestoreOneDrive": "Xóa chính sách chặn OneDrive và cài đặt lại Microsoft OneDrive?",
+    "MsgOneDriveRestored": "Chính sách OneDrive đã được xóa và trình cài đặt đã hoàn tất.",
+    "MsgConfirmRestoreXbox": "Kích hoạt lại chính sách của Xbox Game Bar và khôi phục Ứng dụng Xbox Gaming?",
+    "MsgXboxRestored": "Chính sách Xbox và Ứng dụng trò chơi đã được khôi phục.",
+    "ChkTweaksAppliedOnly": "Chỉ áp dụng",
+    "BtnVerifyDns": "Xác minh DNS",
+    "MsgDnsVerified": "Bộ điều hợp DNS hoạt động: {0} | DoH: {1}",
+    "BtnRestartExplorer": "Khởi động lại Explorer",
+    "ReportSummaryTitle": "=== Tóm tắt WinForge ===",
+    "ReportSetupTitle": "=== Báo cáo thiết lập WinForge ({0}) ===",
+    "ReportLineSystem": "Hệ thống : {0}",
+    "ReportLineProfile": "Hồ sơ: {0} | Ngôn ngữ: {1}",
+    "ReportLineApps": "Ứng dụng ({0}): {1}",
+    "ReportLineCleanup": "Dọn dẹp ({0}): {1}",
+    "ReportLineTweaks": "Tinh chỉnh ({0}): {1}",
+    "ReportLineResult": "Kết quả: {0}",
+    "ReportLineDuration": "Thời lượng : {0} s | Đã hủy: {1} | Yêu cầu khởi động lại: {2}",
+    "ReportLineAppsStats": "Ứng dụng : {0} đã cài đặt, {1} bị bỏ qua, {2} không thành công",
+    "ReportLineTweakStats": "Chỉnh sửa : {0} đã áp dụng, {1} không thành công | Dọn dẹp: {2} | Đã thay đổi DNS: {3}",
+    "ReportLineInstalled": "Ứng dụng đã cài đặt: {0}",
+    "ReportLineSkipped": "Ứng dụng đã bỏ qua : {0}",
+    "ReportLineFailed": "Ứng dụng bị lỗi: {0}",
+    "ReportLineAppliedTw": "Các tinh chỉnh được áp dụng : {0}",
+    "LblNoneWord": "không có"
   },
   "th-TH": {
     "_meta": {
@@ -13633,7 +14636,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "เครื่องท้องถิ่น (x86)",
     "DescCustomPackage": "แพ็คเกจ Winget แบบกำหนดเอง ({0})",
     "LblCleanCacheShort": "Windows Update และแคชชั่วคราว",
-    "LblDduTool": "DDU (ตัวถอนการติดตั้งไดร์เวอร์จอแสดงผล)"
+    "LblDduTool": "DDU (ตัวถอนการติดตั้งไดร์เวอร์จอแสดงผล)",
+    "ChkAppsInstalledOnly": "ติดตั้งเท่านั้น",
+    "BtnUninstallSelected": "ถอนการติดตั้งที่เลือก",
+    "MsgConfirmUninstallApps": "ถอนการติดตั้ง {0} แอปพลิเคชันที่ติดตั้งที่เลือกผ่าน Winget หรือไม่",
+    "MsgUninstallFinished": "ถอนการติดตั้งแอปพลิเคชันที่เลือกแล้ว",
+    "BtnSearchWinget": "ค้นหา",
+    "LblWingetSearchResults": "ผลการค้นหา Winget:",
+    "MsgWingetSearchEmpty": "ไม่พบแพ็คเกจ Winget ที่ตรงกันสำหรับ '{0}'",
+    "ScopeStartupFolder": "โฟลเดอร์เริ่มต้น",
+    "BtnOpenLocation": "เปิดตำแหน่ง",
+    "BtnRestoreOneDrive": "คืนค่า",
+    "BtnRestoreXbox": "คืนค่า",
+    "MsgConfirmRestoreOneDrive": "ล้างนโยบายการบล็อก OneDrive และติดตั้ง Microsoft OneDrive ใหม่หรือไม่",
+    "MsgOneDriveRestored": "ล้างนโยบาย OneDrive และติดตั้งเสร็จสมบูรณ์",
+    "MsgConfirmRestoreXbox": "เปิดใช้งานนโยบาย Xbox Game Bar อีกครั้งและกู้คืนแอป Xbox Gaming หรือไม่",
+    "MsgXboxRestored": "กู้คืนนโยบาย Xbox และแอปเกมแล้ว",
+    "ChkTweaksAppliedOnly": "นำไปใช้เท่านั้น",
+    "BtnVerifyDns": "ตรวจสอบ DNS",
+    "MsgDnsVerified": "อะแดปเตอร์ที่ใช้งานอยู่ DNS: {0} | กระทรวง: {1}",
+    "BtnRestartExplorer": "รีสตาร์ท Explorer",
+    "ReportSummaryTitle": "=== สรุป WinForge ===",
+    "ReportSetupTitle": "=== รายงานการตั้งค่า WinForge ({0}) ===",
+    "ReportLineSystem": "ระบบ : {0}",
+    "ReportLineProfile": "โปรไฟล์: {0} | สถานที่: {1}",
+    "ReportLineApps": "แอป ({0}): {1}",
+    "ReportLineCleanup": "การล้างข้อมูล ({0}): {1}",
+    "ReportLineTweaks": "ปรับแต่ง ({0}): {1}",
+    "ReportLineResult": "ผลลัพธ์ : {0}",
+    "ReportLineDuration": "ระยะเวลา : {0} s | ยกเลิกแล้ว: {1} | จำเป็นต้องรีบูต: {2}",
+    "ReportLineAppsStats": "แอป : ติดตั้ง {0} แล้ว, {1} ข้ามไป, {2} ล้มเหลว",
+    "ReportLineTweakStats": "ปรับแต่ง: ใช้ {0}, {1} ล้มเหลว | การล้างข้อมูล: {2} | DNS เปลี่ยนแล้ว: {3}",
+    "ReportLineInstalled": "แอพที่ติดตั้ง : {0}",
+    "ReportLineSkipped": "แอพที่ถูกข้าม : {0}",
+    "ReportLineFailed": "แอพที่ล้มเหลว : {0}",
+    "ReportLineAppliedTw": "ปรับแต่งประยุกต์ : {0}",
+    "LblNoneWord": "ไม่มี"
   },
   "sv-SE": {
     "_meta": {
@@ -13850,7 +14888,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "Lokal maskin (x86)",
     "DescCustomPackage": "Anpassat Winget-paket ({0}).",
     "LblCleanCacheShort": "Windows Update & temp-cache",
-    "LblDduTool": "DDU (Avinstallerare för grafikdrivrutiner)"
+    "LblDduTool": "DDU (Avinstallerare för grafikdrivrutiner)",
+    "ChkAppsInstalledOnly": "Endast installerad",
+    "BtnUninstallSelected": "Avinstallera valt",
+    "MsgConfirmUninstallApps": "Avinstallera {0} valda installerade program via Winget?",
+    "MsgUninstallFinished": "Valda applikationer avinstallerade.",
+    "BtnSearchWinget": "Sök",
+    "LblWingetSearchResults": "Winget sökresultat:",
+    "MsgWingetSearchEmpty": "Inga matchande Winget-paket hittades för '{0}'.",
+    "ScopeStartupFolder": "Startmapp",
+    "BtnOpenLocation": "Öppna plats",
+    "BtnRestoreOneDrive": "Återställ",
+    "BtnRestoreXbox": "Återställ",
+    "MsgConfirmRestoreOneDrive": "Rensa blockeringspolicy för OneDrive och installera om Microsoft OneDrive?",
+    "MsgOneDriveRestored": "OneDrive-policyn rensades och installationsprogrammet slutfört.",
+    "MsgConfirmRestoreXbox": "Återaktivera Xbox Game Bar-policyer och återställa Xbox Gaming App?",
+    "MsgXboxRestored": "Xbox-policyer och spelapp har återställts.",
+    "ChkTweaksAppliedOnly": "Endast tillämpad",
+    "BtnVerifyDns": "Verifiera DNS",
+    "MsgDnsVerified": "Aktiv adapter DNS: {0} | DoH: {1}",
+    "BtnRestartExplorer": "Starta om Explorer",
+    "ReportSummaryTitle": "=== WinForge Sammanfattning ===",
+    "ReportSetupTitle": "=== WinForge-installationsrapport ({0}) ===",
+    "ReportLineSystem": "System: {0}",
+    "ReportLineProfile": "Profil: {0} | Plats: {1}",
+    "ReportLineApps": "Appar ({0}): {1}",
+    "ReportLineCleanup": "Rengöring ({0}): {1}",
+    "ReportLineTweaks": "Tweaks ({0}): {1}",
+    "ReportLineResult": "Resultat: {0}",
+    "ReportLineDuration": "Varaktighet : {0} s | Avbruten: {1} | Omstart krävs: {2}",
+    "ReportLineAppsStats": "Appar: {0} installerade, {1} hoppade över, {2} misslyckades",
+    "ReportLineTweakStats": "Tweaks : {0} tillämpas, {1} misslyckades | Rengöring: {2} | DNS ändrad: {3}",
+    "ReportLineInstalled": "Installerade appar: {0}",
+    "ReportLineSkipped": "Överhoppade appar: {0}",
+    "ReportLineFailed": "Misslyckade appar: {0}",
+    "ReportLineAppliedTw": "Tillämpade justeringar: {0}",
+    "LblNoneWord": "Inga"
   },
   "cs-CZ": {
     "_meta": {
@@ -14067,7 +15140,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "Místní počítač (x86)",
     "DescCustomPackage": "Vlastní balíček Winget ({0}).",
     "LblCleanCacheShort": "Mezipaměť Windows Update a dočasné soubory",
-    "LblDduTool": "DDU (odinstalátor ovladače displeje)"
+    "LblDduTool": "DDU (odinstalátor ovladače displeje)",
+    "ChkAppsInstalledOnly": "Pouze nainstalované",
+    "BtnUninstallSelected": "Odinstalovat vybrané",
+    "MsgConfirmUninstallApps": "Odinstalovat {0} vybrané nainstalované aplikace přes Winget?",
+    "MsgUninstallFinished": "Vybrané aplikace byly odinstalovány.",
+    "BtnSearchWinget": "Hledat",
+    "LblWingetSearchResults": "Výsledky vyhledávání Winget:",
+    "MsgWingetSearchEmpty": "Pro '{0}' nebyly nalezeny žádné odpovídající balíčky Winget.",
+    "ScopeStartupFolder": "Spouštěcí složka",
+    "BtnOpenLocation": "Otevřete umístění",
+    "BtnRestoreOneDrive": "Obnovit",
+    "BtnRestoreXbox": "Obnovit",
+    "MsgConfirmRestoreOneDrive": "Vymazat zásady blokování OneDrive a znovu nainstalovat Microsoft OneDrive?",
+    "MsgOneDriveRestored": "Zásady OneDrive byly vymazány a instalační program byl dokončen.",
+    "MsgConfirmRestoreXbox": "Znovu povolit zásady Xbox Game Bar a obnovit aplikaci Xbox Gaming?",
+    "MsgXboxRestored": "Zásady Xbox a herní aplikace byly obnoveny.",
+    "ChkTweaksAppliedOnly": "Pouze aplikováno",
+    "BtnVerifyDns": "Ověřte DNS",
+    "MsgDnsVerified": "Aktivní adaptér DNS: {0} | DoH: {1}",
+    "BtnRestartExplorer": "Restartujte Průzkumníka",
+    "ReportSummaryTitle": "=== Shrnutí WinForge ===",
+    "ReportSetupTitle": "=== Zpráva o nastavení WinForge ({0}) ===",
+    "ReportLineSystem": "Systém: {0}",
+    "ReportLineProfile": "Profil: {0} | Národní prostředí: {1}",
+    "ReportLineApps": "Aplikace ({0}): {1}",
+    "ReportLineCleanup": "Vyčištění ({0}): {1}",
+    "ReportLineTweaks": "Vylepšení ({0}): {1}",
+    "ReportLineResult": "Výsledek: {0}",
+    "ReportLineDuration": "Délka : {0} s | Zrušeno: {1} | Je vyžadován restart: {2}",
+    "ReportLineAppsStats": "Aplikace: {0} nainstalováno, {1} přeskočeno, {2} selhalo",
+    "ReportLineTweakStats": "Vylepšení: {0} bylo použito, {1} se nezdařilo | Vyčištění: {2} | DNS změněno: {3}",
+    "ReportLineInstalled": "Nainstalované aplikace: {0}",
+    "ReportLineSkipped": "Přeskočené aplikace: {0}",
+    "ReportLineFailed": "Neúspěšné aplikace: {0}",
+    "ReportLineAppliedTw": "Použitá vylepšení: {0}",
+    "LblNoneWord": "žádný"
   },
   "ro-RO": {
     "_meta": {
@@ -14284,7 +15392,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "Mașină locală (x86)",
     "DescCustomPackage": "Pachet Winget personalizat ({0}).",
     "LblCleanCacheShort": "Windows Update și Temp Cache",
-    "LblDduTool": "DDU (Dezinstalare driver de afișare)"
+    "LblDduTool": "DDU (Dezinstalare driver de afișare)",
+    "ChkAppsInstalledOnly": "Doar instalat",
+    "BtnUninstallSelected": "Dezinstalează Selected",
+    "MsgConfirmUninstallApps": "Dezinstalați {0} aplicațiile instalate selectate prin Winget?",
+    "MsgUninstallFinished": "Aplicațiile selectate au fost dezinstalate.",
+    "BtnSearchWinget": "Caută",
+    "LblWingetSearchResults": "Rezultatele căutării Winget:",
+    "MsgWingetSearchEmpty": "Nu s-au găsit pachete Winget care să se potrivească pentru „{0}”.",
+    "ScopeStartupFolder": "Dosarul de pornire",
+    "BtnOpenLocation": "Deschideți locația",
+    "BtnRestoreOneDrive": "Restaurați",
+    "BtnRestoreXbox": "Restaurați",
+    "MsgConfirmRestoreOneDrive": "Ștergeți politica de blocare a OneDrive și reinstalați Microsoft OneDrive?",
+    "MsgOneDriveRestored": "Politica OneDrive a fost ștearsă și programul de instalare finalizat.",
+    "MsgConfirmRestoreXbox": "Reactivați politicile Xbox Game Bar și restaurați aplicația Xbox Gaming?",
+    "MsgXboxRestored": "Politicile Xbox și aplicația de jocuri au fost restaurate.",
+    "ChkTweaksAppliedOnly": "Aplicat numai",
+    "BtnVerifyDns": "Verificați DNS",
+    "MsgDnsVerified": "DNS adaptor activ: {0} | DoH: {1}",
+    "BtnRestartExplorer": "Reporniți Explorer",
+    "ReportSummaryTitle": "=== Rezumat WinForge ===",
+    "ReportSetupTitle": "=== Raport de configurare WinForge ({0}) ===",
+    "ReportLineSystem": "Sistem: {0}",
+    "ReportLineProfile": "Profil: {0} | Localizare: {1}",
+    "ReportLineApps": "Aplicații ({0}): {1}",
+    "ReportLineCleanup": "Curățare ({0}): {1}",
+    "ReportLineTweaks": "Tweaks ({0}): {1}",
+    "ReportLineResult": "Rezultat: {0}",
+    "ReportLineDuration": "Durata : {0} s | Anulat: {1} | Repornire necesară: {2}",
+    "ReportLineAppsStats": "Aplicații: {0} instalate, {1} omis, {2} eșuat",
+    "ReportLineTweakStats": "Ajustări : {0} aplicate, {1} eșuate | Curățare: {2} | DNS modificat: {3}",
+    "ReportLineInstalled": "Aplicații instalate: {0}",
+    "ReportLineSkipped": "Aplicații omise: {0}",
+    "ReportLineFailed": "Aplicații nereușite: {0}",
+    "ReportLineAppliedTw": "Ajustări aplicate: {0}",
+    "LblNoneWord": "Niciuna"
   },
   "el-GR": {
     "_meta": {
@@ -14501,7 +15644,42 @@ $sync.configs.locales = @'
     "ScopeLocalMachineX86": "Τοπική μηχανή (x86)",
     "DescCustomPackage": "Προσαρμοσμένο πακέτο Winget ({0}).",
     "LblCleanCacheShort": "Προσωρινή μνήμη Windows Update",
-    "LblDduTool": "DDU (Κατάργηση προγραμμάτων οδήγησης GPU)"
+    "LblDduTool": "DDU (Κατάργηση προγραμμάτων οδήγησης GPU)",
+    "ChkAppsInstalledOnly": "Εγκατεστημένο μόνο",
+    "BtnUninstallSelected": "Κατάργηση εγκατάστασης επιλεγμένων",
+    "MsgConfirmUninstallApps": "Κατάργηση εγκατάστασης {0} επιλεγμένων εγκατεστημένων εφαρμογών μέσω Winget;",
+    "MsgUninstallFinished": "Οι επιλεγμένες εφαρμογές απεγκαταστάθηκαν.",
+    "BtnSearchWinget": "Αναζήτηση",
+    "LblWingetSearchResults": "Αποτελέσματα αναζήτησης Winget:",
+    "MsgWingetSearchEmpty": "Δεν βρέθηκαν αντίστοιχα πακέτα Winget για το '{0}'.",
+    "ScopeStartupFolder": "Φάκελος εκκίνησης",
+    "BtnOpenLocation": "Ανοίξτε την τοποθεσία",
+    "BtnRestoreOneDrive": "Επαναφορά",
+    "BtnRestoreXbox": "Επαναφορά",
+    "MsgConfirmRestoreOneDrive": "Διαγραφή της πολιτικής αποκλεισμού του OneDrive και επανεγκατάσταση του Microsoft OneDrive;",
+    "MsgOneDriveRestored": "Η πολιτική του OneDrive διαγράφηκε και το πρόγραμμα εγκατάστασης ολοκληρώθηκε.",
+    "MsgConfirmRestoreXbox": "Επανενεργοποίηση των πολιτικών του Xbox Game Bar και επαναφορά της εφαρμογής Xbox Gaming;",
+    "MsgXboxRestored": "Έγινε επαναφορά των πολιτικών Xbox και της εφαρμογής Gaming.",
+    "ChkTweaksAppliedOnly": "Εφαρμόζεται μόνο",
+    "BtnVerifyDns": "Επαληθεύστε το DNS",
+    "MsgDnsVerified": "Ενεργός προσαρμογέας DNS: {0} | DoH: {1}",
+    "BtnRestartExplorer": "Κάντε επανεκκίνηση του Explorer",
+    "ReportSummaryTitle": "=== Περίληψη WinForge ===",
+    "ReportSetupTitle": "=== Αναφορά εγκατάστασης WinForge ({0}) ===",
+    "ReportLineSystem": "Σύστημα: {0}",
+    "ReportLineProfile": "Προφίλ: {0} | Τοπική τοποθεσία: {1}",
+    "ReportLineApps": "Εφαρμογές ({0}): {1}",
+    "ReportLineCleanup": "Εκκαθάριση ({0}): {1}",
+    "ReportLineTweaks": "Tweaks ({0}): {1}",
+    "ReportLineResult": "Αποτέλεσμα : {0}",
+    "ReportLineDuration": "Διάρκεια : {0} s | Ακυρώθηκε: {1} | Απαιτείται επανεκκίνηση: {2}",
+    "ReportLineAppsStats": "Εφαρμογές: {0} εγκαταστάθηκαν, {1} παραβλέφθηκαν, {2} απέτυχαν",
+    "ReportLineTweakStats": "Οι τροποποιήσεις : {0} εφαρμόστηκαν, το {1} απέτυχε | Καθαρισμός: {2} | Άλλαξε DNS: {3}",
+    "ReportLineInstalled": "Εγκατεστημένες εφαρμογές : {0}",
+    "ReportLineSkipped": "Εφαρμογές που παραλείφθηκαν : {0}",
+    "ReportLineFailed": "Αποτυχημένες εφαρμογές : {0}",
+    "ReportLineAppliedTw": "Εφαρμοσμένα Tweaks : {0}",
+    "LblNoneWord": "Κανένα"
   }
 }
 '@ | ConvertFrom-Json
@@ -17901,6 +19079,7 @@ $sync.XamlText = @'
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
@@ -17911,23 +19090,27 @@ $sync.XamlText = @'
 
                         <DockPanel Grid.Row="1" Margin="0,0,0,8" LastChildFill="True">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,4">
-                                <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,6,0"/>
-                                <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,0,6,0"/>
-                                <Button x:Name="BtnAppsUpgradeSelected" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnUpgradeSelected" Content="Upgrade Selected" IsEnabled="False" Margin="0,0,6,0"/>
-                                <Button x:Name="BtnAppsUpgradeAll" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnUpgradeApps" Content="Upgrade Apps" Margin="0,0,6,0"/>
+                                <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,0,5,0"/>
+                                <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,0,5,0"/>
+                                <Button x:Name="BtnAppsUpgradeSelected" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnUpgradeSelected" Content="Upgrade Selected" IsEnabled="False" Margin="0,0,5,0"/>
+                                <Button x:Name="BtnAppsUninstallSelected" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnUninstallSelected" Content="Uninstall Selected" IsEnabled="False" Foreground="#FCA5A5" BorderBrush="#7F1D1D" Margin="0,0,5,0"/>
+                                <Button x:Name="BtnAppsUpgradeAll" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnUpgradeApps" Content="Upgrade All" Margin="0,0,5,0"/>
                                 <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Width="32" Padding="0">
                                     <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                 </Button>
                             </StackPanel>
                             <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Grid Width="175" Margin="0,0,8,4">
-                                    <TextBox x:Name="TxtAppSearch" Style="{StaticResource DarkTextBox}" Width="175"/>
+                                <Grid Width="165" Margin="0,0,8,4">
+                                    <TextBox x:Name="TxtAppSearch" Style="{StaticResource DarkTextBox}" Width="165"/>
                                     <TextBlock x:Name="HintAppSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="28,0,0,0"/>
                                     <Button x:Name="BtnAppSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
                                 </Grid>
-                                <ComboBox x:Name="CmbAppCategory" Style="{StaticResource DarkComboBox}" Width="140" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,4,4"/>
+                                <ComboBox x:Name="CmbAppCategory" Style="{StaticResource DarkComboBox}" Width="135" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,4,4"/>
                                 <CheckBox x:Name="ChkAppsHideInstalled" VerticalAlignment="Center" Margin="6,0,0,4">
                                     <TextBlock Tag="loc:ChkAppsHideInstalled" Text="Hide installed" Foreground="#D4D4D8" FontSize="12"/>
+                                </CheckBox>
+                                <CheckBox x:Name="ChkAppsInstalledOnly" VerticalAlignment="Center" Margin="8,0,0,4">
+                                    <TextBlock Tag="loc:ChkAppsInstalledOnly" Text="Installed only" Foreground="#86EFAC" FontSize="12"/>
                                 </CheckBox>
                                 <CheckBox x:Name="ChkAppsSelectedOnly" VerticalAlignment="Center" Margin="8,0,0,4">
                                     <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
@@ -17935,17 +19118,46 @@ $sync.XamlText = @'
                                 <CheckBox x:Name="ChkAppsUpgradableOnly" VerticalAlignment="Center" Margin="8,0,0,4">
                                     <TextBlock Tag="loc:ChkAppsUpgradableOnly" Text="Upgradable only" Foreground="#FBBF24" FontSize="12"/>
                                 </CheckBox>
-                                <StackPanel Orientation="Horizontal" Margin="10,0,0,4" VerticalAlignment="Center">
-                                    <Grid Width="135" Margin="0,0,4,0">
+                                <StackPanel Orientation="Horizontal" Margin="8,0,0,4" VerticalAlignment="Center">
+                                    <Grid Width="125" Margin="0,0,4,0">
                                         <TextBox x:Name="TxtCustomWingetId" Background="#1B1B1F" Foreground="#F4F4F5" BorderBrush="#32323A" BorderThickness="1" Height="28" Padding="8,4" CaretBrush="#4CC2FF" VerticalContentAlignment="Center" FontSize="11.5"/>
                                         <TextBlock x:Name="HintCustomWingetId" Tag="loc:PlaceholderCustomWingetId" Text="Custom Winget ID..." IsHitTestVisible="False" Foreground="#71717A" VerticalAlignment="Center" Margin="9,0,0,0" FontSize="11.5"/>
                                     </Grid>
-                                    <Button x:Name="BtnAddCustomApp" Style="{StaticResource SecondaryBtn}" Height="28" Padding="9,0" FontSize="11.5" Tag="loc:BtnAddCustomApp" Content="+ Add ID"/>
+                                    <Button x:Name="BtnAddCustomApp" Style="{StaticResource SecondaryBtn}" Height="28" Padding="8,0" FontSize="11.5" Tag="loc:BtnAddCustomApp" Content="+ Add ID" Margin="0,0,4,0"/>
+                                    <Button x:Name="BtnSearchCustomWinget" Style="{StaticResource SecondaryBtn}" Height="28" Padding="8,0" FontSize="11.5" Tag="loc:BtnSearchWinget" Content="Search"/>
                                 </StackPanel>
                             </WrapPanel>
                         </DockPanel>
 
-                        <ListBox x:Name="LstApps" Grid.Row="2" Style="{StaticResource CardGridListBox}">
+                        <Border x:Name="BorderWingetSearchResults" Grid.Row="2" Visibility="Collapsed" Background="#151D29" BorderBrush="#264D73" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,0,0,8">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,5">
+                                    <Button x:Name="BtnCloseWingetSearch" DockPanel.Dock="Right" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="10" Width="22" Height="22" Background="Transparent" BorderThickness="0" Foreground="#A1A1AA" Cursor="Hand"/>
+                                    <TextBlock Tag="loc:LblWingetSearchResults" Text="Winget Search Results:" FontWeight="SemiBold" FontSize="12" Foreground="#7DD3FC" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <ItemsControl x:Name="LstWingetSearchResults">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Tag="{Binding Id}" Style="{StaticResource SecondaryBtn}" Height="26" Padding="10,0" Margin="0,0,6,4" FontSize="11">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="+ " Foreground="#4CC2FF" FontWeight="Bold"/>
+                                                    <TextBlock Text="{Binding Name}" Foreground="#F4F4F5" FontWeight="SemiBold"/>
+                                                    <TextBlock Text=" · " Foreground="#71717A"/>
+                                                    <TextBlock Text="{Binding Id}" Foreground="#7DD3FC" FontFamily="Consolas"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <ListBox x:Name="LstApps" Grid.Row="3" Style="{StaticResource CardGridListBox}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <Border x:Name="card" Background="#1C1C22" BorderBrush="#2C2C36" BorderThickness="1" CornerRadius="8" Padding="11,9" Margin="0,0,7,7" Cursor="Hand" ToolTip="{Binding Description}">
@@ -17991,7 +19203,7 @@ $sync.XamlText = @'
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <StackPanel x:Name="EmptyAppsPanel" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                        <StackPanel x:Name="EmptyAppsPanel" Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
                             <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="#52525B" HorizontalAlignment="Center" Margin="0,0,0,8"/>
                             <TextBlock Tag="loc:LblNoSearchResults" Text="No matching items found." FontSize="13.5" FontWeight="SemiBold" Foreground="#A1A1AA" HorizontalAlignment="Center" Margin="0,0,0,10"/>
                             <Button x:Name="BtnAppsResetFilters" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetFilters" Content="Reset Filters" HorizontalAlignment="Center"/>
@@ -18122,9 +19334,12 @@ $sync.XamlText = @'
                         <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,8">
                             <Border Background="#18181E" BorderBrush="#2A2A34" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,8,0">
                                 <DockPanel LastChildFill="True">
-                                    <Border x:Name="BadgeOneDriveState" DockPanel.Dock="Right" Background="#26262C" CornerRadius="4" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock x:Name="TxtOneDriveState" Text="-" FontSize="10.5" FontWeight="Medium" Foreground="#A1A1AA"/>
-                                    </Border>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                                        <Button x:Name="BtnRestoreOneDrive" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="22" Padding="7,0" Margin="0,0,5,0" FontSize="10.5" Foreground="#86EFAC" BorderBrush="#235334" Tag="loc:BtnRestoreOneDrive" Content="Restore"/>
+                                        <Border x:Name="BadgeOneDriveState" Background="#26262C" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
+                                            <TextBlock x:Name="TxtOneDriveState" Text="-" FontSize="10.5" FontWeight="Medium" Foreground="#A1A1AA"/>
+                                        </Border>
+                                    </StackPanel>
                                     <CheckBox x:Name="ChkQueueOneDrive" IsChecked="False" VerticalAlignment="Center">
                                         <TextBlock Tag="loc:ChkQueueOneDrive" Text="Remove &amp; disable OneDrive" TextWrapping="Wrap" Foreground="#E4E4E7" FontSize="12" FontWeight="Medium"/>
                                     </CheckBox>
@@ -18158,9 +19373,12 @@ $sync.XamlText = @'
 
                             <Border Background="#18181E" BorderBrush="#2A2A34" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0">
                                 <DockPanel LastChildFill="True">
-                                    <Border x:Name="BadgeXboxState" DockPanel.Dock="Right" Background="#26262C" CornerRadius="4" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock x:Name="TxtXboxState" Text="-" FontSize="10.5" FontWeight="Medium" Foreground="#A1A1AA"/>
-                                    </Border>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                                        <Button x:Name="BtnRestoreXbox" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="22" Padding="7,0" Margin="0,0,5,0" FontSize="10.5" Foreground="#86EFAC" BorderBrush="#235334" Tag="loc:BtnRestoreXbox" Content="Restore"/>
+                                        <Border x:Name="BadgeXboxState" Background="#26262C" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
+                                            <TextBlock x:Name="TxtXboxState" Text="-" FontSize="10.5" FontWeight="Medium" Foreground="#A1A1AA"/>
+                                        </Border>
+                                    </StackPanel>
                                     <CheckBox x:Name="ChkQueueRemoveXbox" IsChecked="False" VerticalAlignment="Center">
                                         <TextBlock Tag="loc:ChkQueueRemoveXbox" Text="Remove Xbox &amp; Game Bar" TextWrapping="Wrap" Foreground="#E4E4E7" FontSize="12" FontWeight="Medium"/>
                                     </CheckBox>
@@ -18289,7 +19507,10 @@ $sync.XamlText = @'
                                                 </DockPanel>
                                                 <TextBlock Text="{Binding ScopeLabel}" Foreground="#7DD3FC" FontSize="11" Margin="0,0,0,4"/>
                                                 <TextBlock Text="{Binding Command}" Foreground="#A1A1AA" FontFamily="Consolas" FontSize="10.5" TextWrapping="Wrap" MaxHeight="30" TextTrimming="CharacterEllipsis" Margin="0,0,0,8"/>
-                                                <Button x:Name="BtnToggleStartupItem" Style="{StaticResource SecondaryBtn}" Height="25" Padding="10,0" FontSize="11.5" Content="{Binding ActionLabel}" HorizontalAlignment="Right"/>
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                    <Button x:Name="BtnOpenStartupLocation" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Content="{Binding OpenLocLabel}" Margin="0,0,6,0"/>
+                                                    <Button x:Name="BtnToggleStartupItem" Style="{StaticResource SecondaryBtn}" Height="25" Padding="10,0" FontSize="11.5" Content="{Binding ActionLabel}"/>
+                                                </StackPanel>
                                             </StackPanel>
                                         </Border>
                                         <DataTemplate.Triggers>
@@ -18344,6 +19565,9 @@ $sync.XamlText = @'
                                 <CheckBox x:Name="ChkTweaksSelectedOnly" VerticalAlignment="Center" Margin="6,0,0,4">
                                     <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#D4D4D8" FontSize="12"/>
                                 </CheckBox>
+                                <CheckBox x:Name="ChkTweaksAppliedOnly" VerticalAlignment="Center" Margin="8,0,0,4">
+                                    <TextBlock Tag="loc:ChkTweaksAppliedOnly" Text="Applied only" Foreground="#86EFAC" FontSize="12"/>
+                                </CheckBox>
                             </WrapPanel>
                         </DockPanel>
 
@@ -18393,6 +19617,7 @@ $sync.XamlText = @'
                         <Border Grid.Row="3" Style="{StaticResource CardBorder}" Margin="0,10,0,0" Padding="12,9">
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="BtnVerifyDns" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnVerifyDns" Content="Verify DNS" Margin="0,0,6,0"/>
                                     <Button x:Name="BtnBenchmarkDnsNow" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnRetestDns" Content="Re-test DNS" Margin="0,0,6,0"/>
                                     <Button x:Name="BtnResetDns" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetDns" Content="Reset DHCP"/>
                                 </StackPanel>
@@ -18535,6 +19760,7 @@ $sync.XamlText = @'
                                             <Button x:Name="BtnOpenSetupLog" Style="{StaticResource SecondaryBtn}" Height="30" Padding="10,0" Margin="0,0,6,0" Tag="loc:BtnOpenLogShort" Content="Open Log"/>
                                             <Button x:Name="BtnExportSetupReport" Style="{StaticResource SecondaryBtn}" Height="30" Padding="12,0" Margin="0,0,8,0" Tag="loc:BtnExportReport" Content="Save Report"/>
                                             <Button x:Name="BtnRetryFailed" Style="{StaticResource SecondaryBtn}" Height="30" Padding="12,0" Margin="0,0,8,0" Tag="loc:BtnRetryFailed" Content="Retry Failed" Visibility="Collapsed" BorderBrush="#784F16" Foreground="#FDE68A"/>
+                                            <Button x:Name="BtnReviewRestartExplorer" Style="{StaticResource SecondaryBtn}" Height="30" Padding="10,0" Margin="0,0,8,0" Tag="loc:BtnRestartExplorer" Content="Restart Explorer"/>
                                             <Button x:Name="BtnRebootNow" Style="{StaticResource SecondaryBtn}" Height="30" Padding="12,0" Tag="loc:BtnRebootNow" Content="Restart Now" Visibility="Collapsed"/>
                                         </StackPanel>
                                         <StackPanel>
@@ -18747,6 +19973,7 @@ WinForge CLI Usage:
   .\WinForge.ps1 -Headless -Preset EssentialFresh -DryRun     Preview Standard preset safely
   .\WinForge.ps1 -Headless -Preset EssentialFresh -Revert     Revert tweaks in a preset
   .\WinForge.ps1 -Headless -Config .\profile.json             Apply custom JSON profile
+  .\WinForge.ps1 -Headless -UpgradeAll                        Upgrade all installed Winget apps
   Flags: -Locale <code> | -SkipRestorePoint | -NoElevation | -Help
 "@
     if ($env:WINFORGE_HEADLESS_CHILD -eq "1" -or $script:WinForgeIsFileProcess) { exit 0 }
@@ -18765,12 +19992,20 @@ if ($ListPresets) {
 }
 
 # Headless CLI Execution Mode
-if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert) {
+if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $UpgradeAll) {
     $sync.CurrentLocale = Resolve-WinForgeLocale -RequestedLocale $Locale
-    Write-WinForgeLog -Component "Headless" -Message "Starting headless WinForge execution (Locale: $($sync.CurrentLocale), DryRun: $([bool]$DryRun), Revert: $([bool]$Revert))..."
+    Write-WinForgeLog -Component "Headless" -Message "Starting headless WinForge execution (Locale: $($sync.CurrentLocale), DryRun: $([bool]$DryRun), Revert: $([bool]$Revert), UpgradeAll: $([bool]$UpgradeAll))..."
 
     $headlessOk = $true
-    $targetPreset = if ($Preset) { $Preset } elseif (($DryRun -or $Revert) -and -not $Config) { "EssentialFresh" } else { "" }
+    if ($UpgradeAll) {
+        if ($DryRun) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Would run silent 'winget upgrade --all' for installed applications."
+        } else {
+            $upCode = Update-WinForgeInstalledApps
+            if (-not (Test-WinForgeWingetSuccessCode -ExitCode ([int]$upCode))) { $headlessOk = $false }
+        }
+    }
+    $targetPreset = if ($Preset) { $Preset } elseif (($DryRun -or $Revert) -and -not $Config -and -not $UpgradeAll) { "EssentialFresh" } else { "" }
     if ($targetPreset) {
         $pObj = Resolve-WinForgePreset -PresetKey $targetPreset
         if (-not $pObj) { throw "Unknown preset '$targetPreset'." }
