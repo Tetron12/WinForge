@@ -45,9 +45,9 @@ Get-ChildItem -Path (Join-Path $root "config") -Filter "*.json" | ForEach-Object
     $sync.configs[$_.BaseName] = ([System.IO.File]::ReadAllText($_.FullName, [System.Text.Encoding]::UTF8) | ConvertFrom-Json)
 }
 
-# 3. Config & 50-Locale Completeness Checks
+# 3. Config & 24-Locale Completeness Checks
 $localeProps = @($sync.configs.locales.PSObject.Properties)
-Assert-True ($localeProps.Count -eq 50) "Locales count equals 50 (actual: $($localeProps.Count))"
+Assert-True ($localeProps.Count -eq 24) "Locales count equals 24 (actual: $($localeProps.Count))"
 $enKeys = @($sync.configs.locales.'en-US'.PSObject.Properties.Name | Where-Object { $_ -ne "_meta" })
 $allLocalesComplete = $true
 foreach ($lp in $localeProps) {
@@ -56,8 +56,8 @@ foreach ($lp in $localeProps) {
         if ([string]::IsNullOrWhiteSpace($v)) { $allLocalesComplete = $false; break }
     }
 }
-Assert-True ($enKeys.Count -ge 100) "Localization schema covers full UI ($($enKeys.Count) keys per language)"
-Assert-True $allLocalesComplete "All 50 locales contain non-empty translations for all $($enKeys.Count) keys"
+Assert-True ($enKeys.Count -ge 200) "Localization schema covers full UI ($($enKeys.Count) keys per language)"
+Assert-True $allLocalesComplete "All 24 locales contain non-empty translations for all $($enKeys.Count) keys"
 Assert-True (-not [string]::IsNullOrWhiteSpace((Get-WinForgeText -Key "PresetEssentialTitle" -LocaleCode "tr-TR")) -and (Get-WinForgeText -Key "PresetEssentialTitle" -LocaleCode "tr-TR") -ne "Essential Fresh PC") "Turkish preset title is natively localized"
 $validAppIds = [System.Collections.Generic.HashSet[string]]::new([string[]]$sync.configs.applications.Id)
 $validTweakIds = [System.Collections.Generic.HashSet[string]]::new([string[]]$sync.configs.tweaks.Id)
@@ -550,23 +550,36 @@ Initialize-WinForgeCatalogModels
 $win11HasWin11Ctx = @($sync.TweakItems | Where-Object { $_.Id -eq "FC_EnableClassicContextMenus" }).Count
 $sync.Remove("OverrideOsBuild")
 $minBuildOk = ($win10HasWin11Ctx -eq 0) -and ($win11HasWin11Ctx -eq 1)
-$trOverlayOk = ($trTweakTitle -ne "Disable File Explorer Ads") -and (-not [string]::IsNullOrWhiteSpace($trPreDesc)) -and (-not ($trPreDesc -match '^Windows built-in or pre-installed package')) -and (@($sync.configs.catalog_tr.Tweaks.PSObject.Properties).Count -ge 108) -and (@($sync.configs.catalog_tr.Apps.PSObject.Properties).Count -ge 294)
+$trOverlayOk = ($trTweakTitle -ne "Disable File Explorer Ads") -and (-not [string]::IsNullOrWhiteSpace($trPreDesc)) -and (-not ($trPreDesc -match '^Windows built-in or pre-installed package')) -and (@($sync.configs.catalog_i18n.'tr-TR'.Tweaks.PSObject.Properties).Count -ge 108) -and (@($sync.configs.catalog_i18n.'tr-TR'.Apps.PSObject.Properties).Count -ge 294)
 $newControlsOk = ($xamlUxRaw -match 'x:Name="BtnAppsUpgradeAll"') -and ($xamlUxRaw -match 'x:Name="BtnBenchmarkDnsNow"') -and ($xamlUxRaw -match 'x:Name="BadgeDnsDoh"') -and ($xamlUxRaw -match 'x:Name="BtnExportSetupReport"') -and ($xamlUxRaw -match 'x:Name="TxtReviewDetailedReport"')
 $newFnsOk = ($appsRetrySrc -match 'proc\.Kill\(\)') -and ($null -ne (Get-Command Sync-WinForgeEnvironmentPath -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Invoke-WinForgePostAppConfig -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Get-WinForgeUpgradableWingetIds -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Update-WinForgeInstalledApps -ErrorAction SilentlyContinue))
 Assert-True ($minBuildOk -and $trOverlayOk -and $newControlsOk -and $newFnsOk) "Win10/11 MinBuild filtering, AppX tr-TR localization, Cancel process kill, Upgrade All, DNS Re-test/DoH badge, Step 5 detailed report, and Turkish catalog verified"
 
-# 30. 100% PNG Icons, Full Custom Turkish App + Appx Translations & DDU Winget ID Fix
+# 30. 100% PNG Icons, Full 24-Language UI + Catalog Coverage & DDU Winget ID Fix
 $missingPngs = @($sync.configs.applications | Where-Object { -not $sync.configs.app_icons.PSObject.Properties[$_.Id] })
 $tplTrApps = @($sync.configs.applications | Where-Object {
-    $ep = $sync.configs.catalog_tr.Apps.PSObject.Properties[$_.Id]
+    $ep = $sync.configs.catalog_i18n.'tr-TR'.Apps.PSObject.Properties[$_.Id]
     (-not $ep) -or (-not $ep.Value.Description) -or ($ep.Value.Description -match ':')
 })
+$all23CatalogOk = (@($sync.configs.catalog_i18n.PSObject.Properties).Count -eq 23)
+foreach ($catLocProp in @($sync.configs.catalog_i18n.PSObject.Properties)) {
+    $ov = $catLocProp.Value
+    if ((@($ov.Apps.PSObject.Properties).Count -lt 294) -or (@($ov.Tweaks.PSObject.Properties).Count -lt 108) -or (@($ov.Debloat.PSObject.Properties).Count -lt 34)) {
+        $all23CatalogOk = $false
+        break
+    }
+}
+$sync.CurrentLocale = "de-DE"
+Initialize-WinForgeCatalogModels
+$deTweakTitle = ($sync.TweakItems | Where-Object { $_.Id -eq "FC_DisableFileExplorerAds" } | Select-Object -First 1).Title
+$deAppDesc = ($sync.AppItems | Where-Object { $_.Id -eq "7zip" } | Select-Object -First 1).Description
 $sync.CurrentLocale = "tr-TR"
 Initialize-WinForgeCatalogModels
 $trCopilot = ($sync.DebloatItems | Where-Object { $_.PackageId -eq "Microsoft.Copilot" } | Select-Object -First 1).DescriptionDisplay
-$trAppxAllOk = (@($sync.configs.catalog_tr.Debloat.PSObject.Properties).Count -ge 34) -and ($trCopilot -notmatch 'Launches the Microsoft AI companion') -and (-not [string]::IsNullOrWhiteSpace($trCopilot))
+$trAppxAllOk = (@($sync.configs.catalog_i18n.'tr-TR'.Debloat.PSObject.Properties).Count -ge 34) -and ($trCopilot -notmatch 'Launches the Microsoft AI companion') -and (-not [string]::IsNullOrWhiteSpace($trCopilot))
+$deTranslatedOk = ($deTweakTitle -ne "Disable File Explorer Ads") -and (-not [string]::IsNullOrWhiteSpace($deAppDesc))
 $dduFixedOk = ($wizLiveSrc -match 'Wagnardsoft\.DisplayDriverUninstaller') -and (-not ($wizLiveSrc -match 'Guru3D\.DisplayDriverUninstaller')) -and ($wizLiveSrc -match 'BtnInstallGpuDiag')
-Assert-True (($missingPngs.Count -eq 0) -and ($tplTrApps.Count -eq 0) -and $trAppxAllOk -and $dduFixedOk) "All 294 PNG icons embedded, 294/294 custom Turkish app & 34 Appx descriptions active, and DDU Winget ID fixed"
+Assert-True (($missingPngs.Count -eq 0) -and ($tplTrApps.Count -eq 0) -and $all23CatalogOk -and $trAppxAllOk -and $deTranslatedOk -and $dduFixedOk) "All 294 PNG icons embedded, 24 UI + 23 non-EN catalog packs complete, German/Turkish overlays & DDU Winget ID verified"
 
 # 31. Cancel in Upgrade All/Selected, Custom Winget ID Card, Profile Load/Save Home, Report Actions & XAML Controls
 $customInvalid = Add-WinForgeCustomAppItem -WingetId "bad id without dot" -Silent

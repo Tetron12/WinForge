@@ -176,8 +176,9 @@ function Add-WinForgeCustomAppItem {
         Category               = "Utilities"
         CategoryDisplay        = Get-WinForgeCategoryText -RawCategory "Utilities"
         WingetId               = $trimmed
-        Description            = "Custom Winget package ($trimmed)"
+        Description            = (Get-WinForgeText -Key "DescCustomPackage" -FormatArgs @($trimmed))
         RawDescription         = "Custom Winget package ($trimmed)"
+        CustomWingetDescId     = $trimmed
         IconImage              = $null
         IconImageVisibility    = "Collapsed"
         IconFallbackVisibility = "Visible"

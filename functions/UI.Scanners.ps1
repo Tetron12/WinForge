@@ -239,16 +239,23 @@ function Update-WinForgeStartupView {
     $st = Get-WinForgeSearchFilterState -TextBoxName "TxtStartupSearch" -HintName "HintStartupSearch"
     $q = $st.Search
     $models = @()
+    $scopeKeyMap = @{
+        "HKCU"   = "ScopeCurrentUser"
+        "HKLM64" = "ScopeLocalMachine"
+        "HKLM32" = "ScopeLocalMachineX86"
+    }
     foreach ($it in $rawItems) {
         if (-not [string]::IsNullOrWhiteSpace($q) -and ($it.Name -notlike "*$q*") -and ($it.Command -notlike "*$q*") -and ($it.ScopeLabel -notlike "*$q*")) {
             continue
         }
         $pal = if ($it.IsEnabled) { $pOk } else { $pNeu }
+        $skKey = $scopeKeyMap[$it.Scope]
+        $locScope = if ($skKey) { Get-WinForgeText -Key $skKey } else { $it.ScopeLabel }
         $models += [PSCustomObject]@{
             Id          = $it.Id
             Name        = $it.Name
             Command     = $it.Command
-            ScopeLabel  = $it.ScopeLabel
+            ScopeLabel  = $locScope
             IsEnabled   = [bool]$it.IsEnabled
             StatusLabel = if ($it.IsEnabled) { $lblEnabled } else { $lblDisabled }
             StatusBg    = $pal.Bg; StatusDot = $pal.Dot; StatusFg = $pal.Fg

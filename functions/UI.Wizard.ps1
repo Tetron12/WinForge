@@ -304,23 +304,37 @@ function Sync-WinForgeDriverGuardCheckbox {
 function New-WinForgeLocalizedRuntimes {
     if (-not ($sync.configs.gpu_drivers -and $sync.configs.gpu_drivers.CoreRuntimes)) { return }
     $pWarn = Get-WinForgeStatusPalette "warn"
+    $rtReqKeyMap = @{
+        "vcredist14"     = "RtReqVc64"
+        "vcredist14_x86" = "RtReqVc86"
+        "directx"        = "RtReqDirectX"
+        "dotnet8"        = "RtReqDotnet8"
+        "dotnet9"        = "RtReqDotnet9"
+    }
     if (-not $sync.RuntimeItems) {
         $rtItems = @()
         foreach ($r in $sync.configs.gpu_drivers.CoreRuntimes) {
+            $reqKey = $rtReqKeyMap[$r.Id]
+            $reqText = if ($reqKey) { Get-WinForgeText -Key $reqKey } else { $r.RequiredFor }
             $rtItems += [PSCustomObject]@{
-                Id          = $r.Id
-                Name        = $r.Name
-                WingetId    = $r.WingetId
-                RequiredFor = $r.RequiredFor
-                IsSelected  = $false
-                StatusKey   = "StatusRecommended"
-                StatusLabel = Get-WinForgeText -Key "StatusRecommended"
-                StatusBg    = $pWarn.Bg; StatusDot = $pWarn.Dot; StatusFg = $pWarn.Fg
+                Id             = $r.Id
+                Name           = $r.Name
+                WingetId       = $r.WingetId
+                RawRequiredFor = $r.RequiredFor
+                RequiredFor    = $reqText
+                IsSelected     = $false
+                StatusKey      = "StatusRecommended"
+                StatusLabel    = Get-WinForgeText -Key "StatusRecommended"
+                StatusBg       = $pWarn.Bg; StatusDot = $pWarn.Dot; StatusFg = $pWarn.Fg
             }
         }
         $sync.RuntimeItems = $rtItems
     } else {
-        foreach ($r in $sync.RuntimeItems) { $r.StatusLabel = Get-WinForgeText -Key $r.StatusKey }
+        foreach ($r in $sync.RuntimeItems) {
+            $r.StatusLabel = Get-WinForgeText -Key $r.StatusKey
+            $reqKey = $rtReqKeyMap[$r.Id]
+            if ($reqKey) { $r.RequiredFor = Get-WinForgeText -Key $reqKey }
+        }
     }
     $sync.Controls["LstRuntimes"].ItemsSource = $sync.RuntimeItems
     $sync.Controls["LstRuntimes"].Items.Refresh()
@@ -362,7 +376,9 @@ function Update-WinForgeLocalizedDynamicContent {
         foreach ($a in $sync.AppItems) {
             $a.StatusLabel = Get-WinForgeText -Key $a.StatusKey
             $a.CategoryDisplay = Get-WinForgeCategoryText -RawCategory $a.Category
-            if ($a.RawDescription) {
+            if ($a.PSObject.Properties["CustomWingetDescId"] -and $a.CustomWingetDescId) {
+                $a.Description = Get-WinForgeText -Key "DescCustomPackage" -FormatArgs @($a.CustomWingetDescId)
+            } elseif ($a.RawDescription) {
                 $a.Description = Get-WinForgeCatalogLocalizedField -Kind "App" -Id $a.Id -Field "Description" -DefaultText $a.RawDescription
             }
         }
@@ -462,7 +478,7 @@ function Update-WinForgeReviewSummary {
     if ($sync.GpuCardsModel) {
         foreach ($g in $sync.GpuCardsModel) {
             if ($g.QueuePrimaryTool -and $g.PrimaryToolId) { $gpuLabels += $g.PrimaryToolId }
-            if ($g.QueueDdu) { $gpuLabels += "DDU (Display Driver Uninstaller)" }
+            if ($g.QueueDdu) { $gpuLabels += (Get-WinForgeText -Key "LblDduTool") }
         }
     }
     foreach ($rt in (Get-WinForgeQueuedRuntimeItems -SelectedApps $selApps)) {
@@ -485,7 +501,7 @@ function Update-WinForgeReviewSummary {
     }
     $cleanupLabels += @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Name })
     $cleanCache = [bool]($sync.Controls["ChkPostCleanup"] -and $sync.Controls["ChkPostCleanup"].IsChecked)
-    if ($cleanCache) { $cleanupLabels += "Windows Update / Temp Cache" }
+    if ($cleanCache) { $cleanupLabels += (Get-WinForgeText -Key "LblCleanCacheShort") }
     Set-WinForgeReviewCard -CountCtrl "TxtReviewCleanupCount" -ListCtrl "TxtReviewCleanupList" -Labels $cleanupLabels -MaxPreview 6 -NoneText $noneTxt
 
     $selectedTweakItems = @($sync.TweakItems | Where-Object { $_.IsSelected })

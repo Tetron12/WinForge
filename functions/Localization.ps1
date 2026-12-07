@@ -1,4 +1,4 @@
-# WinForge Localization Engine - 50 Languages with Automatic OS Culture Detection
+# WinForge Localization Engine - 24 Languages with Automatic OS Culture Detection
 
 function Get-WinForgeAvailableLocales {
     $list = @()
@@ -50,13 +50,8 @@ function Resolve-WinForgeLocale {
         "it" = "it-IT"; "pt" = "pt-BR"; "ru" = "ru-RU"; "uk" = "uk-UA"; "pl" = "pl-PL";
         "nl" = "nl-NL"; "ja" = "ja-JP"; "ko" = "ko-KR"; "zh-Hans" = "zh-CN"; "zh-SG" = "zh-CN";
         "zh-Hant" = "zh-TW"; "zh-HK" = "zh-TW"; "zh" = "zh-CN"; "ar" = "ar-SA"; "hi" = "hi-IN";
-        "id" = "id-ID"; "vi" = "vi-VN"; "th" = "th-TH"; "sv" = "sv-SE"; "nb" = "nb-NO";
-        "nn" = "nb-NO"; "no" = "nb-NO"; "da" = "da-DK"; "fi" = "fi-FI"; "cs" = "cs-CZ";
-        "sk" = "sk-SK"; "hu" = "hu-HU"; "ro" = "ro-RO"; "bg" = "bg-BG"; "el" = "el-GR";
-        "he" = "he-IL"; "iw" = "he-IL"; "fa" = "fa-IR"; "ms" = "ms-MY"; "tl" = "tl-PH";
-        "fil" = "tl-PH"; "bn" = "bn-BD"; "ur" = "ur-PK"; "az" = "az-Latn-AZ"; "kk" = "kk-KZ";
-        "uz" = "uz-Latn-UZ"; "sr" = "sr-Latn-RS"; "hr" = "hr-HR"; "sl" = "sl-SI"; "lt" = "lt-LT";
-        "lv" = "lv-LV"; "et" = "et-EE"; "ca" = "ca-ES"; "eu" = "eu-ES"; "gl" = "gl-ES"; "af" = "af-ZA"
+        "id" = "id-ID"; "vi" = "vi-VN"; "th" = "th-TH"; "sv" = "sv-SE"; "cs" = "cs-CZ";
+        "ro" = "ro-RO"; "el" = "el-GR"; "az" = "tr-TR"
     }
 
     foreach ($cand in $candidates) {
@@ -164,18 +159,29 @@ function Get-WinForgeCategoryText {
 }
 
 function Get-WinForgeCatalogLocalizedField {
-    <# Resolves localized catalog Title/Description (Turkish catalog_tr overlay when active, otherwise English default). #>
+    <# Resolves localized catalog Title/Description from catalog_i18n across all 24 languages (English default fallback). #>
     param(
         [ValidateSet("App", "Tweak", "Debloat")][string]$Kind,
         [string]$Id,
         [ValidateSet("Title", "Description")][string]$Field,
         [string]$DefaultText = ""
     )
-    if ($sync -and $sync.CurrentLocale -eq "tr-TR" -and $sync.configs -and $sync.configs.catalog_tr) {
+    $loc = if ($sync -and $sync.CurrentLocale) { $sync.CurrentLocale } else { "en-US" }
+    if ($loc -eq "en-US" -or -not ($sync -and $sync.configs)) { return $DefaultText }
+
+    $langOverlay = $null
+    if ($sync.configs.catalog_i18n) {
+        $lp = $sync.configs.catalog_i18n.PSObject.Properties[$loc]
+        if ($lp -and $lp.Value) { $langOverlay = $lp.Value }
+    } elseif ($loc -eq "tr-TR" -and $sync.configs.catalog_tr) {
+        $langOverlay = $sync.configs.catalog_tr
+    }
+
+    if ($langOverlay) {
         $bucket = switch ($Kind) {
-            "App"     { $sync.configs.catalog_tr.Apps }
-            "Debloat" { $sync.configs.catalog_tr.Debloat }
-            default   { $sync.configs.catalog_tr.Tweaks }
+            "App"     { $langOverlay.Apps }
+            "Debloat" { $langOverlay.Debloat }
+            default   { $langOverlay.Tweaks }
         }
         if ($bucket) {
             $entryProp = $bucket.PSObject.Properties[$Id]
@@ -237,7 +243,7 @@ function Set-WinForgeLocale {
             }
         }
 
-        $rtlCultures = @("ar-SA", "he-IL", "fa-IR", "ur-PK")
+        $rtlCultures = @("ar-SA")
         if ($rtlCultures -contains $resolved) {
             $sync.Form.FlowDirection = [System.Windows.FlowDirection]::RightToLeft
         } else {
