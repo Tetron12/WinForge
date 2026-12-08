@@ -2711,5 +2711,96 @@
     ],
     "ApplyScript": "powercfg -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61 e9a42b02-d5df-448d-aa00-03f14749eb61 2>$null | Out-Null; powercfg -setactive e9a42b02-d5df-448d-aa00-03f14749eb61",
     "UndoScript": "powercfg -setactive 381b4222-f694-41f0-9685-ff5bb260df2e"
+  },
+  {
+    "Id": "FC_DisableStartAccountNotifications",
+    "Title": "Disable Start Menu Account Notifications",
+    "Category": "Ads",
+    "Restart": "",
+    "MinBuild": 22000,
+    "Description": "Hides Microsoft account sign-in badges and backup notifications on the Start menu profile icon. (Windows 11 only)",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "Name": "Start_AccountNotifications",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableSearchHighlights",
+    "Title": "Disable Search Highlights",
+    "Category": "Ads",
+    "Restart": "explorer",
+    "Description": "Removes daily search box doodles, trending banners, and promotional highlights from the Windows search bar.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\SearchSettings",
+        "Name": "IsDynamicSearchBoxEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search",
+        "Name": "EnableDynamicContentInWSB",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableWindowsErrorReporting",
+    "Title": "Disable Windows Error Reporting",
+    "Category": "Privacy",
+    "Restart": "",
+    "Description": "Prevents Windows from collecting and sending application crash dumps and error reports to Microsoft.",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Error Reporting",
+        "Name": "Disabled",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      },
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\Windows Error Reporting",
+        "Name": "Disabled",
+        "Type": "DWORD",
+        "ApplyValue": "1",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "FC_DisableEdgeBackgroundMode",
+    "Title": "Disable Edge Background Mode",
+    "Category": "Edge",
+    "Restart": "",
+    "Description": "Stops Microsoft Edge from pre-launching or staying resident in the background after closing all browser windows.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+        "Name": "BackgroundModeEnabled",
+        "Type": "DWORD",
+        "ApplyValue": "0",
+        "DefaultValue": "<deletevalue>"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
   }
 ]

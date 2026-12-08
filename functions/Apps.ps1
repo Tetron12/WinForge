@@ -256,7 +256,7 @@ function Install-WinForgeApps {
     }
 
     if ($okCount -gt 0) { Sync-WinForgeEnvironmentPath }
-    Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Batch complete: $okCount installed, $skipCount skipped (up-to-date), $failCount failed."
+    Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Batch complete: $okCount installed, $skipCount skipped (already installed), $failCount failed."
     return [PSCustomObject]@{ Installed = $okCount; Skipped = $skipCount; Failed = $failCount; RebootRequired = $rebootNeed; InstalledNames = @($installedNames); SkippedNames = @($skippedNames); FailedNames = @($failedNames); FailedIds = @($failedIds) }
 }
 
@@ -293,73 +293,6 @@ function Invoke-WinForgePostAppConfig {
             }
         }
     }
-}
-
-function Get-WinForgeUpgradableWingetIds {
-    <# Queries Winget for installed packages that have newer versions available. #>
-    $ids = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-    if (-not (Test-WinForgeWinget)) { return $ids }
-    try {
-        $out = & winget.exe upgrade --accept-source-agreements --disable-interactivity 2>$null
-        foreach ($line in $out) {
-            if ($line -match '([A-Za-z0-9][A-Za-z0-9_+.-]*\.[A-Za-z0-9_+.-]+|9[A-Z0-9]{11}|XP[A-Z0-9]{12})\s+') {
-                $null = $ids.Add($Matches[1])
-            }
-        }
-    } catch { }
-    return $ids
-}
-
-function Update-WinForgeInstalledApps {
-    <# Upgrades all installed Winget applications cleanly using WinForge streaming output and cancel support. #>
-    if (-not (Test-WinForgeWinget)) {
-        Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Winget is not available for upgrading installed applications."
-        return -1
-    }
-    Write-WinForgeLog -Component "Apps" -Message "Upgrading all installed Winget packages..."
-    $code = Invoke-WinForgeWingetCommand -ArgumentList @("upgrade", "--all", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity") -Label "UpgradeAll" -LogSummary
-    Sync-WinForgeEnvironmentPath
-    if (Test-WinForgeWingetSuccessCode -ExitCode $code) {
-        Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Installed applications upgrade finished cleanly."
-    } else {
-        Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Upgrade batch completed with exit code $code."
-    }
-    return $code
-}
-
-function Update-WinForgeAppsById {
-    <# Upgrades specific selected Winget package IDs cleanly with cancel support and progress updates. #>
-    param([Parameter(Mandatory = $true)][string[]]$WingetIds)
-
-    if (-not (Test-WinForgeWinget)) {
-        Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Winget is not available for upgrading applications."
-        return [PSCustomObject]@{ Upgraded = 0; Failed = $WingetIds.Count }
-    }
-
-    $ok = 0; $fail = 0; $cur = 0; $tot = $WingetIds.Count
-    foreach ($rawId in $WingetIds) {
-        if ($sync -and $sync["CancelSetupRequested"]) {
-            Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Selective upgrade cancelled by user."
-            break
-        }
-        $cur++
-        $target = Resolve-WinForgeWingetTarget -RawId $rawId
-        if (-not $target.PackageId) { $fail++; continue }
-        Set-WinForgeProgress -Current $cur -Total $tot -Message $target.PackageId
-        $args = @("upgrade", "--id", $target.PackageId, "--exact") + $target.SourceArgs + @(
-            "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"
-        )
-        Write-WinForgeLog -Component "Apps" -Message "Upgrading '$($target.PackageId)' via Winget..."
-        $code = Invoke-WinForgeWingetCommand -ArgumentList $args -Label $target.PackageId -LogSummary
-        if (Test-WinForgeWingetSuccessCode -ExitCode $code) {
-            $ok++
-        } else {
-            $fail++
-        }
-    }
-    if ($ok -gt 0) { Sync-WinForgeEnvironmentPath }
-    Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Selective upgrade complete: $ok upgraded, $fail failed."
-    return [PSCustomObject]@{ Upgraded = $ok; Failed = $fail }
 }
 
 function Uninstall-WinForgeAppsById {
@@ -424,45 +357,6 @@ function Search-WinForgeWingetPackages {
     return $results
 }
 
-function Get-WinForgePinnedWingetIds {
-    <# Queries Winget pinned package IDs so automatic upgrades can skip locked packages. #>
-    $pins = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-    if (-not (Test-WinForgeWinget)) { return $pins }
-    try {
-        $out = & winget.exe pin list --accept-source-agreements --disable-interactivity 2>$null
-        foreach ($line in $out) {
-            if ($line -match '([A-Za-z0-9][A-Za-z0-9_+.-]*\.[A-Za-z0-9_+.-]+|9[A-Z0-9]{11}|XP[A-Z0-9]{12})\s+') {
-                $null = $pins.Add($Matches[1])
-            }
-        }
-    } catch { }
-    return $pins
-}
-
-function Set-WinForgeWingetPin {
-    <# Adds or removes a blocking Winget upgrade pin for selected package IDs. #>
-    param(
-        [Parameter(Mandatory = $true)][string[]]$WingetIds,
-        [bool]$Pin = $true
-    )
-    if (-not (Test-WinForgeWinget)) {
-        return [PSCustomObject]@{ Updated = 0; Failed = $WingetIds.Count }
-    }
-    $ok = 0; $fail = 0
-    foreach ($rawId in $WingetIds) {
-        $target = Resolve-WinForgeWingetTarget -RawId $rawId
-        if (-not $target.PackageId) { $fail++; continue }
-        $args = if ($Pin) {
-            @("pin", "add", "--id", $target.PackageId, "--exact", "--blocking", "--accept-source-agreements", "--disable-interactivity")
-        } else {
-            @("pin", "remove", "--id", $target.PackageId, "--exact", "--accept-source-agreements", "--disable-interactivity")
-        }
-        $code = Invoke-WinForgeWingetCommand -ArgumentList $args -Label $target.PackageId -LogSummary
-        if ($code -eq 0) { $ok++ } else { $fail++ }
-    }
-    return [PSCustomObject]@{ Updated = $ok; Failed = $fail }
-}
-
 function Save-WinForgeOfflineWingetPackages {
     <# Downloads Winget installers without installing so they can be archived or copied to USB drives. #>
     param(
@@ -490,41 +384,4 @@ function Save-WinForgeOfflineWingetPackages {
         if ($code -eq 0) { $ok++ } else { $fail++ }
     }
     return [PSCustomObject]@{ Downloaded = $ok; Failed = $fail; Directory = $DestinationDir }
-}
-
-function Get-WinForgeAutoUpgradeTaskState {
-    <# Checks whether the WinForge-AutoUpgrade weekly Winget scheduled task is registered. #>
-    try {
-        if (Get-Command Get-ScheduledTask -ErrorAction SilentlyContinue) {
-            $t = Get-ScheduledTask -TaskName "WinForge-AutoUpgrade" -ErrorAction SilentlyContinue
-            return ($null -ne $t)
-        }
-    } catch { }
-    return $false
-}
-
-function Set-WinForgeAutoUpgradeTask {
-    <# Registers or removes the weekly WinForge-AutoUpgrade Winget background scheduled task. #>
-    param([bool]$Enable)
-    try {
-        if (-not (Get-Command Register-ScheduledTask -ErrorAction SilentlyContinue)) { return $false }
-        if ($Enable) {
-            $wingetCmd = Get-Command winget.exe -ErrorAction SilentlyContinue
-            $wingetExe = if ($wingetCmd -and $wingetCmd.Source) { $wingetCmd.Source } else { "winget.exe" }
-            $action = New-ScheduledTaskAction -Execute $wingetExe -Argument "upgrade --all --silent --accept-package-agreements --accept-source-agreements --disable-interactivity"
-            $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At 3:00AM
-            $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-            Register-ScheduledTask -TaskName "WinForge-AutoUpgrade" -Action $action -Trigger $trigger -Settings $settings -Description "Weekly silent Winget application updates configured by WinForge" -Force -ErrorAction Stop | Out-Null
-            Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Enabled weekly WinForge-AutoUpgrade scheduled task (Sundays 03:00)."
-        } else {
-            if (Get-ScheduledTask -TaskName "WinForge-AutoUpgrade" -ErrorAction SilentlyContinue) {
-                Unregister-ScheduledTask -TaskName "WinForge-AutoUpgrade" -Confirm:$false -ErrorAction Stop
-            }
-            Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Removed weekly WinForge-AutoUpgrade scheduled task."
-        }
-        return $true
-    } catch {
-        Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Failed to update AutoUpgrade task: $($_.Exception.Message)"
-        return $false
-    }
 }

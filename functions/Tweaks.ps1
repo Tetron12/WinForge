@@ -222,7 +222,13 @@ function Invoke-WinForgeTweak {
 
                 if ($name -eq "SettingsPageVisibility") {
                     $ownTokens = Get-WinForgeHideTokens -RawText ([string]$r.ApplyValue)
-                    $curRaw = if (Test-Path -LiteralPath $path) { (Get-ItemProperty -LiteralPath $path -Name $name -ErrorAction SilentlyContinue).$name } else { "" }
+                    $curRaw = ""
+                    if (Test-Path -LiteralPath $path) {
+                        try {
+                            $spKey = Get-Item -LiteralPath $path -ErrorAction Stop
+                            $curRaw = [string]$spKey.GetValue($name, "")
+                        } catch { $curRaw = "" }
+                    }
                     $curList = New-Object System.Collections.Generic.List[string]
                     foreach ($ct in (Get-WinForgeHideTokens -RawText "$curRaw")) { if (-not $curList.Contains($ct)) { $curList.Add($ct) } }
                     if ($Action -eq "Apply") {
@@ -625,8 +631,8 @@ function Set-WinForgePowerPlan {
                 foreach ($pl in $plans) {
                     $schemeKey = "HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes\$($pl.Guid)"
                     if (Test-Path -LiteralPath $schemeKey) {
-                        $fn = (Get-ItemProperty -LiteralPath $schemeKey -Name "FriendlyName" -ErrorAction SilentlyContinue).FriendlyName
-                        if ($fn -match 'powrprof\.dll,-19\b') { $existing = $pl; break }
+                        $fnProps = Get-ItemProperty -LiteralPath $schemeKey -Name "FriendlyName" -ErrorAction SilentlyContinue
+                        if ($fnProps -and $fnProps.PSObject.Properties["FriendlyName"] -and ($fnProps.FriendlyName -match 'powrprof\.dll,-19\b')) { $existing = $pl; break }
                     }
                 }
             }
@@ -652,7 +658,7 @@ function Set-WinForgePowerPlan {
 function Get-WinForgeHibernationEnabled {
     try {
         $p = Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\Power" -Name "HibernateEnabled" -ErrorAction SilentlyContinue
-        if ($p -and $null -ne $p.HibernateEnabled) { return ([int]$p.HibernateEnabled -ne 0) }
+        if ($p -and $p.PSObject.Properties["HibernateEnabled"] -and $null -ne $p.HibernateEnabled) { return ([int]$p.HibernateEnabled -ne 0) }
     } catch { }
     return $true
 }
@@ -681,8 +687,8 @@ function Get-WinForgeWindowsUpdatePolicy {
         $auPol = "$wuPol\AU"
         $wu = if (Test-Path -LiteralPath $wuPol) { Get-ItemProperty -LiteralPath $wuPol -ErrorAction SilentlyContinue } else { $null }
         $au = if (Test-Path -LiteralPath $auPol) { Get-ItemProperty -LiteralPath $auPol -ErrorAction SilentlyContinue } else { $null }
-        if ($au -and $au.AUOptions -eq 2) { return "ManualNotify" }
-        if ($wu -and ($wu.DeferFeatureUpdates -eq 1 -or $wu.DeferFeatureUpdatesPeriodInDays -ge 90)) { return "SecurityOnly" }
+        if ($au -and $au.PSObject.Properties["AUOptions"] -and $au.AUOptions -eq 2) { return "ManualNotify" }
+        if ($wu -and (($wu.PSObject.Properties["DeferFeatureUpdates"] -and $wu.DeferFeatureUpdates -eq 1) -or ($wu.PSObject.Properties["DeferFeatureUpdatesPeriodInDays"] -and $wu.DeferFeatureUpdatesPeriodInDays -ge 90))) { return "SecurityOnly" }
     } catch { }
     return "Default"
 }

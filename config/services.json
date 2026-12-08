@@ -94,5 +94,21 @@
     "TargetMode": "Manual",
     "Recommendation": "caution",
     "DescKey": "SvcDesc_WSearch"
+  },
+  {
+    "Name": "NvTelemetryContainer",
+    "DisplayName": "NVIDIA Telemetry Container",
+    "Category": "Telemetry",
+    "TargetMode": "Disabled",
+    "Recommendation": "safe",
+    "DescKey": "SvcDesc_NvTelemetryContainer"
+  },
+  {
+    "Name": "diagnosticshub.standardcollector.service",
+    "DisplayName": "Diagnostics Hub Standard Collector",
+    "Category": "Telemetry",
+    "TargetMode": "Disabled",
+    "Recommendation": "safe",
+    "DescKey": "SvcDesc_DiagHubCollector"
   }
 ]

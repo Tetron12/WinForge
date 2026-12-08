@@ -707,26 +707,19 @@
                                         <CheckBox x:Name="ChkAppsSelectedOnly" VerticalAlignment="Center" Margin="8,2,0,2">
                                             <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#CBD5E1" FontSize="11.5"/>
                                         </CheckBox>
-                                        <CheckBox x:Name="ChkAppsUpgradableOnly" VerticalAlignment="Center" Margin="8,2,0,2">
-                                            <TextBlock Tag="loc:ChkAppsUpgradableOnly" Text="Upgradable only" Foreground="#FBBF24" FontSize="11.5"/>
-                                        </CheckBox>
                                     </WrapPanel>
                                 </DockPanel>
                                 <Border Height="1" Background="#1F2836" Margin="0,0,0,5"/>
                                 <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <ComboBox x:Name="CmbWingetScope" Style="{StaticResource DarkComboBox}" Height="25" Width="132" FontSize="10.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,2,4,2"/>
-                                    <Button x:Name="BtnAppsPinSelected" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnAppsPin" Content="Pin" IsEnabled="False" Margin="0,2,4,2"/>
                                     <Button x:Name="BtnAppsOfflineDownload" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnAppsOffline" Content="Offline" IsEnabled="False" Margin="0,2,4,2"/>
-                                    <Button x:Name="BtnAppsAutoUpgradeTask" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnAutoUpgradeOff" Content="Auto-Upgrade: Off" Margin="0,2,4,2"/>
                                     <Button x:Name="BtnAppsImportPc" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnAppsImportPc" Content="Import PC" Margin="0,2,4,2"/>
                                     <Button x:Name="BtnAppsImportWinget" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnAppsImportWinget" Content="Import JSON" Margin="0,2,4,2"/>
                                     <Button x:Name="BtnAppsExportWinget" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnAppsExportWinget" Content="Export JSON" Margin="0,2,8,2"/>
                                     <Border Width="1" Height="16" Background="#243042" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                     <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,2,4,2"/>
                                     <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,2,4,2"/>
-                                    <Button x:Name="BtnAppsUpgradeSelected" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnUpgradeSelected" Content="Upgrade Selected" IsEnabled="False" Margin="0,2,4,2"/>
                                     <Button x:Name="BtnAppsUninstallSelected" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnUninstallSelected" Content="Uninstall Selected" IsEnabled="False" Foreground="#FCA5A5" BorderBrush="#7F1D1D" Margin="0,2,4,2"/>
-                                    <Button x:Name="BtnAppsUpgradeAll" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnUpgradeApps" Content="Upgrade All" Margin="0,2,4,2"/>
                                     <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Height="25" Width="26" Padding="0" Tag="tip:TipRescan" Margin="0,2,0,2">
                                         <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                     </Button>
@@ -1137,7 +1130,7 @@
                                                 <TextBlock Text="{Binding Command}" FlowDirection="LeftToRight" Foreground="#94A3B8" FontFamily="Consolas" FontSize="10.5" TextWrapping="Wrap" MaxHeight="30" TextTrimming="CharacterEllipsis" Margin="0,0,0,8"/>
                                                 <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                                     <Button x:Name="BtnOpenStartupLocation" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Content="{Binding OpenLocLabel}" Margin="0,2,5,0"/>
-                                                    <Button x:Name="BtnToggleStartupItem" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11.5" Content="{Binding ActionLabel}" Margin="0,2,5,0"/>
+                                                    <Button x:Name="BtnToggleStartupItem" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11.5" Content="{Binding ActionLabel}" Visibility="{Binding ToggleVisibility}" Margin="0,2,5,0"/>
                                                     <Button x:Name="BtnDeleteStartupItem" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="11" Content="{Binding DeleteLabel}" Foreground="#FCA5A5" BorderBrush="#7F1D1D" Margin="0,2,0,0"/>
                                                 </WrapPanel>
                                             </StackPanel>
@@ -1464,7 +1457,7 @@
                                             <TextBlock Tag="loc:OptCreateRestorePoint" Text="Create a System Restore Point before making changes (Recommended)" Foreground="#E2E8F0" FontSize="12" TextWrapping="Wrap"/>
                                         </CheckBox>
                                         <CheckBox x:Name="ChkPostCleanup" IsChecked="False" Margin="0,0,0,5">
-                                            <TextBlock Tag="loc:OptPostCleanCache" Text="Clean Windows Update &amp; temporary files after setup" Foreground="#CBD5E1" FontSize="11.5" TextWrapping="Wrap"/>
+                                            <TextBlock Tag="loc:OptPostCleanCache" Text="Clean system temp, Windows Update, Delivery Optimization, WER &amp; shader caches after setup" Foreground="#CBD5E1" FontSize="11.5" TextWrapping="Wrap"/>
                                         </CheckBox>
                                         <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                                             <CheckBox x:Name="ChkDryRunGui" IsChecked="False" Margin="0,0,14,2">

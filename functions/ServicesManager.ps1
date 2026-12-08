@@ -87,7 +87,8 @@ function Set-WinForgeServiceStartMode {
     <# Changes a Windows service StartupType safely (recording pre-WinForge StartMode) and stops it when disabling. #>
     param(
         [Parameter(Mandatory = $true)][string]$ServiceName,
-        [Parameter(Mandatory = $true)][ValidateSet("Automatic", "Manual", "Disabled")][string]$StartMode
+        [Parameter(Mandatory = $true)][ValidateSet("Automatic", "Manual", "Disabled")][string]$StartMode,
+        [switch]$IgnoreMissing
     )
 
     if (-not (Test-WinForgeAdmin)) {
@@ -103,6 +104,10 @@ function Set-WinForgeServiceStartMode {
         } else {
             $gs = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
             if (-not $gs) {
+                if ($IgnoreMissing) {
+                    Write-WinForgeLog -Level "INFO" -Component "Services" -Message "Skipped optional service '$ServiceName' (not present on this system)."
+                    return $true
+                }
                 Write-WinForgeLog -Level "WARN" -Component "Services" -Message "Service '$ServiceName' not present on this Windows build."
                 return $false
             }
@@ -142,7 +147,7 @@ function Restore-WinForgeServicesSnapshot {
         $restored = 0
         foreach ($p in $raw.PSObject.Properties) {
             if ($p.Value -in @("Automatic", "Manual", "Disabled")) {
-                if (Set-WinForgeServiceStartMode -ServiceName $p.Name -StartMode ([string]$p.Value)) { $restored++ }
+                if (Set-WinForgeServiceStartMode -ServiceName $p.Name -StartMode ([string]$p.Value) -IgnoreMissing) { $restored++ }
             }
         }
         Write-WinForgeLog -Level "OK" -Component "Services" -Message "Restored startup modes for $restored services from snapshot."

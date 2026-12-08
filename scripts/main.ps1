@@ -152,6 +152,9 @@ function Invoke-WinForgeHeadlessPlan {
                 Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [DNS] Set-DnsClientServerAddress + DoH ($Dns)"
             }
             Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Cleanup Appx ($($targetDebloat.Count)): $($targetDebloat -join ', ') | OneDrive=$OneDrive | Edge=$RemoveEdge | Defender=$DisableDefender | Xbox=$RemoveXbox | Cache=$CleanCache"
+            if ($CleanCache -and (Get-Command Invoke-WinForgePostCacheCleanup -ErrorAction SilentlyContinue)) {
+                $null = Invoke-WinForgePostCacheCleanup -DryRun
+            }
         }
         return $true
     }
@@ -200,7 +203,7 @@ function Invoke-WinForgeHeadlessPlan {
         }
         if (-not $Revert -and $ServiceModes -and $ServiceModes.Count -gt 0 -and (Get-Command Set-WinForgeServiceStartMode -ErrorAction SilentlyContinue)) {
             foreach ($sKey in $ServiceModes.Keys) {
-                if (-not (Set-WinForgeServiceStartMode -ServiceName $sKey -StartMode ([string]$ServiceModes[$sKey]))) { $hadFailure = $true }
+                if (-not (Set-WinForgeServiceStartMode -ServiceName $sKey -StartMode ([string]$ServiceModes[$sKey]) -IgnoreMissing)) { $hadFailure = $true }
             }
         }
         if (-not $Revert) {
@@ -236,7 +239,6 @@ WinForge CLI Usage:
   .\WinForge.ps1 -Headless -Preset GamingLowLatency -DryRun   Preview Gaming preset safely
   .\WinForge.ps1 -Headless -Preset EssentialFresh -Revert     Revert tweaks in a preset
   .\WinForge.ps1 -Headless -Config .\profile.json             Apply custom JSON profile
-  .\WinForge.ps1 -Headless -UpgradeAll                        Upgrade all installed Winget apps
   .\WinForge.ps1 -Headless -RestoreSnapshot                   Restore pre-WinForge registry snapshot
   .\WinForge.ps1 -Headless -PowerPlan ULTIMATE                Switch active Windows power plan
   .\WinForge.ps1 -Headless -Maintenance SystemHealth          Run SystemHealth, WingetReset, or NetworkFlush
@@ -259,10 +261,10 @@ if ($ListPresets) {
 }
 
 # Headless CLI Execution Mode
-if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $UpgradeAll -or $RestoreSnapshot -or $PowerPlan -or $Maintenance) {
+if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $RestoreSnapshot -or $PowerPlan -or $Maintenance) {
     $sync.CurrentLocale = Resolve-WinForgeLocale -RequestedLocale $Locale
     if ($WingetScope) { $sync.WingetScope = $WingetScope }
-    Write-WinForgeLog -Component "Headless" -Message "Starting headless WinForge execution (Locale: $($sync.CurrentLocale), DryRun: $([bool]$DryRun), Revert: $([bool]$Revert), UpgradeAll: $([bool]$UpgradeAll), RestoreSnapshot: $([bool]$RestoreSnapshot))..."
+    Write-WinForgeLog -Component "Headless" -Message "Starting headless WinForge execution (Locale: $($sync.CurrentLocale), DryRun: $([bool]$DryRun), Revert: $([bool]$Revert), RestoreSnapshot: $([bool]$RestoreSnapshot))..."
 
     $headlessOk = $true
     if ($RestoreSnapshot) {
@@ -283,15 +285,7 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $UpgradeAll -o
             $headlessOk = $false
         }
     }
-    if ($UpgradeAll) {
-        if ($DryRun) {
-            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Would run silent 'winget upgrade --all' for installed applications."
-        } else {
-            $upCode = Update-WinForgeInstalledApps
-            if (-not (Test-WinForgeWingetSuccessCode -ExitCode ([int]$upCode))) { $headlessOk = $false }
-        }
-    }
-    $targetPreset = if ($Preset) { $Preset } elseif (($DryRun -or $Revert) -and -not $Config -and -not $UpgradeAll -and -not $RestoreSnapshot -and -not $Maintenance -and -not $PowerPlan) { "EssentialFresh" } else { "" }
+    $targetPreset = if ($Preset) { $Preset } elseif (($DryRun -or $Revert) -and -not $Config -and -not $RestoreSnapshot -and -not $Maintenance -and -not $PowerPlan) { "EssentialFresh" } else { "" }
     if ($targetPreset) {
         $pObj = Resolve-WinForgePreset -PresetKey $targetPreset
         if (-not $pObj) {

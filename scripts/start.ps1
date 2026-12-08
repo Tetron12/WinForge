@@ -23,8 +23,6 @@
     Skips automatic System Restore Point creation during headless execution.
 .PARAMETER ListPresets
     Lists built-in setup presets with application and tweak counts, then exits.
-.PARAMETER UpgradeAll
-    Upgrades all installed Winget applications silently in headless mode.
 .PARAMETER WingetScope
     Optional Winget installation scope override for headless runs (user or machine).
 .PARAMETER RestoreSnapshot
@@ -59,7 +57,6 @@ param(
     [switch]$Revert,
     [switch]$SkipRestorePoint,
     [switch]$ListPresets,
-    [switch]$UpgradeAll,
     [ValidateSet("", "user", "machine")]
     [string]$WingetScope = "",
     [switch]$RestoreSnapshot,
@@ -206,7 +203,7 @@ if (-not $Help -and -not $ListPresets -and -not $NoElevation -and -not $isAdmin)
         }
         $psCmd = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
 
-        if ($Headless -or $Config -or $Preset -or $DryRun -or $Revert -or $UpgradeAll -or $RestoreSnapshot -or $PowerPlan -or $Maintenance) {
+        if ($Headless -or $Config -or $Preset -or $DryRun -or $Revert -or $RestoreSnapshot -or $PowerPlan -or $Maintenance) {
             try {
                 $enc = New-WinForgeElevationCommand -ScriptPath $entryForElev -Parameters $elevParams -HeadlessMode
                 if (-not $PSCommandPath) { $env:WINFORGE_TMP_ENTRY = $entryForElev }

@@ -3,11 +3,11 @@
 function Get-WinForgeStartupApprovedState {
     <# Reads Windows StartupApproved binary value (0x02/even = enabled, 0x03/0x01/odd = disabled). #>
     param(
-        [Parameter(Mandatory = $true)][string]$ApprovedRegPath,
+        [string]$ApprovedRegPath = "",
         [Parameter(Mandatory = $true)][string]$ValueName
     )
     try {
-        if (-not (Test-Path -LiteralPath $ApprovedRegPath)) { return $true }
+        if ([string]::IsNullOrWhiteSpace($ApprovedRegPath) -or (-not (Test-Path -LiteralPath $ApprovedRegPath))) { return $true }
         $props = Get-ItemProperty -LiteralPath $ApprovedRegPath -ErrorAction SilentlyContinue
         if (-not $props) { return $true }
         $prop = $props.PSObject.Properties[$ValueName]
@@ -42,6 +42,27 @@ function Get-WinForgeStartupItems {
             Label        = "Local Machine (x86)"
             RunPath      = "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run"
             ApprovedPath = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run32"
+            RequiresAdm  = $true
+        },
+        @{
+            Scope        = "HKCU_RunOnce"
+            Label        = "Current User (RunOnce)"
+            RunPath      = "HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce"
+            ApprovedPath = ""
+            RequiresAdm  = $false
+        },
+        @{
+            Scope        = "HKLM64_RunOnce"
+            Label        = "Local Machine (RunOnce)"
+            RunPath      = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce"
+            ApprovedPath = ""
+            RequiresAdm  = $true
+        },
+        @{
+            Scope        = "HKLM32_RunOnce"
+            Label        = "Local Machine (x86 RunOnce)"
+            RunPath      = "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\RunOnce"
+            ApprovedPath = ""
             RequiresAdm  = $true
         }
     )
@@ -184,7 +205,12 @@ function Set-WinForgeStartupItemState {
     }
 
     $valName = if ($StartupItem.PSObject.Properties["ValueName"] -and $StartupItem.ValueName) { $StartupItem.ValueName } else { $StartupItem.Name }
-    if (-not $StartupItem -or -not $StartupItem.ApprovedPath -or -not $valName) {
+    $approvedPath = if ($StartupItem.PSObject.Properties["ApprovedPath"]) { [string]$StartupItem.ApprovedPath } else { "" }
+    if ([string]::IsNullOrWhiteSpace($approvedPath)) {
+        Write-WinForgeLog -Level "WARN" -Component "Startup" -Message "Startup entry '$($StartupItem.Name)' ($($StartupItem.ScopeLabel)) does not support disable/enable toggle; remove it instead."
+        return $false
+    }
+    if (-not $StartupItem -or -not $valName) {
         return $false
     }
     if ($StartupItem.RequiresAdm -and (-not (Test-WinForgeAdmin))) {
@@ -278,7 +304,7 @@ function Remove-WinForgeStartupItem {
             if (Test-Path -LiteralPath $StartupItem.RunPath) {
                 Remove-ItemProperty -LiteralPath $StartupItem.RunPath -Name $StartupItem.Name -Force -ErrorAction Stop
             }
-            if ($StartupItem.ApprovedPath -and (Test-Path -LiteralPath $StartupItem.ApprovedPath)) {
+            if ($StartupItem.PSObject.Properties["ApprovedPath"] -and $StartupItem.ApprovedPath -and (Test-Path -LiteralPath $StartupItem.ApprovedPath)) {
                 Remove-ItemProperty -LiteralPath $StartupItem.ApprovedPath -Name $StartupItem.Name -Force -ErrorAction SilentlyContinue
             }
         }

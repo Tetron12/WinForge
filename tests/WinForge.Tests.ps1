@@ -76,7 +76,7 @@ if ($supersetOk) {
 $stdAntiBloatOk = ($stdP.Tweaks -contains "FC_DisableBingSearchinStartMenu") -and ($stdP.Tweaks -contains "FC_DisableSearchBoxSuggestions") -and ($stdP.Tweaks -contains "FC_DisableCopilotonTaskbar") -and ($stdP.Tweaks -contains "FC_DisableRecall") -and ($stdP.Tweaks -contains "WPFTweaksEdgeDebloat") -and ($stdP.Tweaks.Count -ge 50)
 Assert-True $supersetOk "Developer dynamically extends EssentialFresh via Extends inheritance (Apps: $($devP.Apps.Count), Tweaks: $($devP.Tweaks.Count))"
 Assert-True $stdAntiBloatOk "Standard profile pre-selects all Bing search, AI, Edge bloat, and annoyance tweaks ($($stdP.Tweaks.Count) tweaks)"
-Assert-True ($sync.configs.applications.Count -ge 280 -and ($sync.configs.applications.Id -contains "opera") -and ($sync.configs.applications.Id -contains "malwarebytes") -and ($sync.configs.applications.Id -contains "spotify") -and ($sync.configs.applications.Id -contains "golang") -and ($sync.configs.applications.Id -contains "clink") -and (-not ($sync.configs.applications.Id -contains "bitwarden")) -and (-not ($stdP.Apps -contains "powertoys")) -and (-not ($stdP.Apps -contains "sharex")) -and (-not ($stdP.Apps -contains "wiztree")) -and (-not ($stdP.Apps -contains "sumatra")) -and (-not ($stdP.Apps -contains "localsend")) -and ($devP.Apps -contains "clink") -and (-not ($devP.Apps -contains "starship")) -and (-not ($devP.Apps -contains "dockerdesktop")) -and (-not ($devP.Apps -contains "bruno"))) "Merged Ninite + WinUtil catalog ($($sync.configs.applications.Count) apps) and updated presets verified"
+Assert-True ($sync.configs.applications.Count -ge 130 -and $sync.configs.applications.Count -le 160 -and ($sync.configs.applications.Id -contains "opera") -and ($sync.configs.applications.Id -contains "malwarebytes") -and ($sync.configs.applications.Id -contains "spotify") -and ($sync.configs.applications.Id -contains "golang") -and ($sync.configs.applications.Id -contains "clink") -and (-not ($sync.configs.applications.Id -contains "bitwarden")) -and (-not ($stdP.Apps -contains "powertoys")) -and (-not ($stdP.Apps -contains "sharex")) -and (-not ($stdP.Apps -contains "wiztree")) -and (-not ($stdP.Apps -contains "sumatra")) -and (-not ($stdP.Apps -contains "localsend")) -and ($devP.Apps -contains "clink") -and (-not ($devP.Apps -contains "starship")) -and (-not ($devP.Apps -contains "dockerdesktop")) -and (-not ($devP.Apps -contains "bruno"))) "Curated application catalog ($($sync.configs.applications.Count) apps) and updated presets verified"
 Assert-True ($sync.configs.tweaks.Count -ge 100) "Tweaks catalog loaded ($($sync.configs.tweaks.Count) tweaks)"
 Assert-True ($sync.configs.appx_debloat.Count -ge 150) "Appx debloat catalog loaded ($($sync.configs.appx_debloat.Count) items)"
 $spacedAppx = @($sync.configs.appx_debloat | Where-Object { $_.Name -cmatch '\s(?!(?:of|by|in|to|on|at|or|an|as|is|my)\b)[a-z]{1,2}\s' })
@@ -298,7 +298,7 @@ $operaVis = Get-WinForgeAppVisual -AppId "opera" -Category "Browsers"
 $braveVis = Get-WinForgeAppVisual -AppId "brave" -Category "Browsers"
 $embeddedIconCount = @($sync.configs.applications | Where-Object { $sync.configs.app_icons.PSObject.Properties[$_.Id] -and $sync.configs.app_icons.PSObject.Properties[$_.Id].Value }).Count
 $presetMissingIcons = @(@($stdP.Apps + $devP.Apps) | Select-Object -Unique | Where-Object { -not ($sync.configs.app_icons.PSObject.Properties[$_] -and $sync.configs.app_icons.PSObject.Properties[$_].Value) })
-Assert-True ($operaApp -and $operaApp.WingetId -eq "Opera.Opera" -and $operaVis.ImageBytes -and $operaVis.ImageBytes.Length -gt 64 -and $braveVis.ImageBytes -and $braveVis.ImageBytes.Length -gt 64 -and $operaVis.Glyph -and $operaVis.Fg -and ($embeddedIconCount -ge 200) -and ($presetMissingIcons.Count -eq 0) -and ($sync.configs.applications.Id -contains "7zip") -and ($sync.configs.applications.Id -contains "python3")) "Catalog icon coverage verified ($embeddedIconCount/$($sync.configs.applications.Count) PNG brand logos; all Standard & Developer preset apps have icons)"
+Assert-True ($operaApp -and $operaApp.WingetId -eq "Opera.Opera" -and $operaVis.ImageBytes -and $operaVis.ImageBytes.Length -gt 64 -and $braveVis.ImageBytes -and $braveVis.ImageBytes.Length -gt 64 -and $operaVis.Glyph -and $operaVis.Fg -and ($embeddedIconCount -eq $sync.configs.applications.Count) -and ($presetMissingIcons.Count -eq 0) -and ($sync.configs.applications.Id -contains "7zip") -and ($sync.configs.applications.Id -contains "python3")) "Catalog icon coverage verified ($embeddedIconCount/$($sync.configs.applications.Count) PNG brand logos; all Standard & Developer preset apps have icons)"
 
 # 15. Fast Async Telemetry, Step-Scanning Navigation Guard, Installed Apps Auto-Uncheck & Clean Console
 $sync.AppItems = @(
@@ -553,10 +553,10 @@ Initialize-WinForgeCatalogModels
 $win11HasWin11Ctx = @($sync.TweakItems | Where-Object { $_.Id -eq "FC_EnableClassicContextMenus" }).Count
 $sync.Remove("OverrideOsBuild")
 $minBuildOk = ($win10HasWin11Ctx -eq 0) -and ($win11HasWin11Ctx -eq 1)
-$trOverlayOk = ($trTweakTitle -ne "Disable File Explorer Ads") -and (-not [string]::IsNullOrWhiteSpace($trPreDesc)) -and (-not ($trPreDesc -match '^Windows built-in or pre-installed package')) -and (@($sync.configs.catalog_i18n.'tr-TR'.Tweaks.PSObject.Properties).Count -ge 108) -and (@($sync.configs.catalog_i18n.'tr-TR'.Apps.PSObject.Properties).Count -ge 294)
-$newControlsOk = ($xamlUxRaw -match 'x:Name="BtnAppsUpgradeAll"') -and ($xamlUxRaw -match 'x:Name="BtnBenchmarkDnsNow"') -and ($xamlUxRaw -match 'x:Name="BadgeDnsDoh"') -and ($xamlUxRaw -match 'x:Name="BtnExportSetupReport"') -and ($xamlUxRaw -match 'x:Name="TxtReviewDetailedReport"')
-$newFnsOk = ($appsRetrySrc -match 'proc\.Kill\(\)') -and ($null -ne (Get-Command Sync-WinForgeEnvironmentPath -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Invoke-WinForgePostAppConfig -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Get-WinForgeUpgradableWingetIds -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Update-WinForgeInstalledApps -ErrorAction SilentlyContinue))
-Assert-True ($minBuildOk -and $trOverlayOk -and $newControlsOk -and $newFnsOk) "Win10/11 MinBuild filtering, AppX tr-TR localization, Cancel process kill, Upgrade All, DNS Re-test/DoH badge, Step 5 detailed report, and Turkish catalog verified"
+$trOverlayOk = ($trTweakTitle -ne "Disable File Explorer Ads") -and (-not [string]::IsNullOrWhiteSpace($trPreDesc)) -and (-not ($trPreDesc -match '^Windows built-in or pre-installed package')) -and (@($sync.configs.catalog_i18n.'tr-TR'.Tweaks.PSObject.Properties).Count -eq $sync.configs.tweaks.Count) -and (@($sync.configs.catalog_i18n.'tr-TR'.Apps.PSObject.Properties).Count -eq $sync.configs.applications.Count)
+$newControlsOk = (-not ($xamlUxRaw -match 'x:Name="BtnAppsUpgradeAll"')) -and ($xamlUxRaw -match 'x:Name="BtnBenchmarkDnsNow"') -and ($xamlUxRaw -match 'x:Name="BadgeDnsDoh"') -and ($xamlUxRaw -match 'x:Name="BtnExportSetupReport"') -and ($xamlUxRaw -match 'x:Name="TxtReviewDetailedReport"')
+$newFnsOk = ($appsRetrySrc -match 'proc\.Kill\(\)') -and ($null -ne (Get-Command Sync-WinForgeEnvironmentPath -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Invoke-WinForgePostAppConfig -ErrorAction SilentlyContinue)) -and ($null -eq (Get-Command Get-WinForgeUpgradableWingetIds -ErrorAction SilentlyContinue)) -and ($null -eq (Get-Command Update-WinForgeInstalledApps -ErrorAction SilentlyContinue))
+Assert-True ($minBuildOk -and $trOverlayOk -and $newControlsOk -and $newFnsOk) "Win10/11 MinBuild filtering, AppX tr-TR localization, Cancel process kill, Upgrade All removal, DNS Re-test/DoH badge, Step 5 detailed report, and Turkish catalog verified"
 
 # 30. 100% PNG Icons, Full 24-Language UI + Catalog Coverage & DDU Winget ID Fix
 $missingPngs = @($sync.configs.applications | Where-Object { -not $sync.configs.app_icons.PSObject.Properties[$_.Id] })
@@ -568,7 +568,7 @@ $all23CatalogOk = (@($sync.configs.catalog_i18n.PSObject.Properties).Count -eq 2
 $sampleCheckOk = $true
 foreach ($catLocProp in @($sync.configs.catalog_i18n.PSObject.Properties)) {
     $ov = $catLocProp.Value
-    if ((@($ov.Apps.PSObject.Properties).Count -lt 294) -or (@($ov.Tweaks.PSObject.Properties).Count -lt 108) -or (@($ov.Debloat.PSObject.Properties).Count -lt 34)) {
+    if ((@($ov.Apps.PSObject.Properties).Count -ne $sync.configs.applications.Count) -or (@($ov.Tweaks.PSObject.Properties).Count -ne $sync.configs.tweaks.Count) -or (@($ov.Debloat.PSObject.Properties).Count -lt 34)) {
         $all23CatalogOk = $false
         break
     }
@@ -581,16 +581,16 @@ Initialize-WinForgeCatalogModels
 $trCopilot = ($sync.DebloatItems | Where-Object { $_.PackageId -eq "Microsoft.Copilot" } | Select-Object -First 1).DescriptionDisplay
 $trAppxAllOk = (@($sync.configs.catalog_i18n.'tr-TR'.Debloat.PSObject.Properties).Count -ge 34) -and ($trCopilot -notmatch 'Launches the Microsoft AI companion') -and (-not [string]::IsNullOrWhiteSpace($trCopilot))
 $dduFixedOk = ($wizLiveSrc -match 'Wagnardsoft\.DisplayDriverUninstaller') -and (-not ($wizLiveSrc -match 'Guru3D\.DisplayDriverUninstaller')) -and ($wizLiveSrc -match 'BtnInstallGpuDiag')
-Assert-True (($missingPngs.Count -eq 0) -and ($tplTrApps.Count -eq 0) -and $all23CatalogOk -and $sampleCheckOk -and $trAppxAllOk -and $dduFixedOk) "All 294 PNG icons embedded, all 24 UI & 23 non-EN catalog packs translated equally, and DDU Winget ID verified"
+Assert-True (($missingPngs.Count -eq 0) -and ($tplTrApps.Count -eq 0) -and $all23CatalogOk -and $sampleCheckOk -and $trAppxAllOk -and $dduFixedOk) "All $($sync.configs.applications.Count) PNG icons embedded, all 24 UI & 23 non-EN catalog packs translated equally, and DDU Winget ID verified"
 
 # 31. Cancel in Upgrade All/Selected, Custom Winget ID Card, Profile Load/Save Home, Report Actions & XAML Controls
 $customInvalid = Add-WinForgeCustomAppItem -WingetId "bad id without dot" -Silent
 $customValid = Add-WinForgeCustomAppItem -WingetId "VideoLAN.VLC.CustomTest" -Silent
 $customAddedOk = ($null -eq $customInvalid) -and ($null -ne $customValid) -and $customValid.IsSelected -and (@($sync.AppItems | Where-Object { $_.Id -eq "VideoLAN.VLC.CustomTest" }).Count -eq 1)
 $sync.AppItems = @($sync.AppItems | Where-Object { $_.Id -ne "VideoLAN.VLC.CustomTest" })
-$upSelOk = ($appsUiLiveSrc -match 'BtnAppsUpgradeSelected') -and ($appsUiLiveSrc -match 'Set-WinForgeApplyButtonsEnabled -Enabled \$false') -and ($null -ne (Get-Command Update-WinForgeAppsById -ErrorAction SilentlyContinue))
-$extraControlsOk = ($xamlUxRaw -match 'x:Name="BtnHomeLoadCfg"') -and ($xamlUxRaw -match 'x:Name="BtnHomeSaveCfg"') -and ($xamlUxRaw -match 'x:Name="BtnAppsUpgradeSelected"') -and ($xamlUxRaw -match 'x:Name="ChkAppsUpgradableOnly"') -and ($xamlUxRaw -match 'x:Name="TxtCustomWingetId"') -and ($xamlUxRaw -match 'x:Name="BtnAddCustomApp"') -and ($xamlUxRaw -match 'x:Name="BtnRestoreDefender"') -and ($xamlUxRaw -match 'x:Name="BtnStep3TabAppx"') -and ($xamlUxRaw -match 'x:Name="BtnStep3TabStartup"') -and ($xamlUxRaw -match 'x:Name="LstStartup"') -and ($xamlUxRaw -match 'x:Name="BtnCopySetupReport"') -and ($xamlUxRaw -match 'x:Name="BtnOpenSetupLog"')
-Assert-True ($customAddedOk -and $upSelOk -and $extraControlsOk) "Custom Winget ID add/validate, Upgrade Cancel busy-state, selective upgrade helper, and new XAML controls verified"
+$upSelOk = (-not ($appsUiLiveSrc -match 'BtnAppsUpgradeSelected')) -and ($wizLiveSrc -match 'Set-WinForgeApplyButtonsEnabled') -and ($null -eq (Get-Command Update-WinForgeAppsById -ErrorAction SilentlyContinue))
+$extraControlsOk = ($xamlUxRaw -match 'x:Name="BtnHomeLoadCfg"') -and ($xamlUxRaw -match 'x:Name="BtnHomeSaveCfg"') -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsUpgradeSelected"')) -and (-not ($xamlUxRaw -match 'x:Name="ChkAppsUpgradableOnly"')) -and ($xamlUxRaw -match 'x:Name="TxtCustomWingetId"') -and ($xamlUxRaw -match 'x:Name="BtnAddCustomApp"') -and ($xamlUxRaw -match 'x:Name="BtnRestoreDefender"') -and ($xamlUxRaw -match 'x:Name="BtnStep3TabAppx"') -and ($xamlUxRaw -match 'x:Name="BtnStep3TabStartup"') -and ($xamlUxRaw -match 'x:Name="LstStartup"') -and ($xamlUxRaw -match 'x:Name="BtnCopySetupReport"') -and ($xamlUxRaw -match 'x:Name="BtnOpenSetupLog"')
+Assert-True ($customAddedOk -and $upSelOk -and $extraControlsOk) "Custom Winget ID add/validate, Upgrade Selected/Upgradable filter removal, apply busy-state & XAML controls verified"
 
 # 32. Startup Manager State Toggle, Restore Defender Command & Headless Failure Exit Code
 $stTempPath = "HKCU:\Software\WinForgeTestStartupApproved"
@@ -616,7 +616,7 @@ $failCodeOk = ($LASTEXITCODE -eq 1) -and ($failOut -match 'errors|Unknown|not fo
 Remove-Item -LiteralPath $failCfgPath -Force -ErrorAction SilentlyContinue
 Assert-True ($stToggleOk -and $hasRestoreDef -and $headlessExitOk -and $failCodeOk) "Startup Manager Registry toggle round-trip, Invoke-WinForgeEnableDefender, and Headless failure exit code 1 verified"
 
-# 33. App Uninstall/Search, OneDrive/Xbox Restore, Startup Folder/Location, Applied Filter, DNS Verify, Localized Reports & -UpgradeAll CLI
+# 33. App Uninstall/Search, OneDrive/Xbox Restore, Startup Folder/Location, Applied Filter, DNS Verify, Localized Reports & -UpgradeAll Removal
 $fnPhase2Ok = ($null -ne (Get-Command Uninstall-WinForgeAppsById -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Search-WinForgeWingetPackages -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Invoke-WinForgeRestoreOneDrive -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Invoke-WinForgeRestoreXbox -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Get-WinForgeDnsVerification -ErrorAction SilentlyContinue))
 $exeExtract = Get-WinForgeStartupExecutablePath -Command "`"$env:SystemRoot\System32\notepad.exe`" -NoProfile"
 $dnsVer = Get-WinForgeDnsVerification
@@ -626,10 +626,14 @@ $sync.CurrentLocale = "de-DE"
 $deDiag = Get-WinForgeDiagnosticSummary
 $trRepTitle = Get-WinForgeText -Key "ReportSummaryTitle" -LocaleCode "tr-TR"
 $locRepOk = ($trDiag.Contains($trRepTitle)) -and ($deDiag -ne $trDiag)
-$upDryOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -UpgradeAll -DryRun -NoElevation 2>&1) -join "`n"
-$upDryOk = ($LASTEXITCODE -eq 0) -and ($upDryOut -match 'winget upgrade --all')
+$prevEap33 = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+$upRemovedOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -UpgradeAll -DryRun -NoElevation 2>&1) -join "`n"
+$upRemovedExit = $LASTEXITCODE
+$ErrorActionPreference = $prevEap33
+$upRemovedOk = ($upRemovedExit -ne 0) -and ($upRemovedOut -match 'UpgradeAll') -and ($startElevSrc -notmatch '\[switch\]\$UpgradeAll') -and (-not (Get-Command $distScript).Parameters.ContainsKey("UpgradeAll"))
 $phase2XamlOk = ($xamlUxRaw -match 'x:Name="LstApps"[\s\S]{0,260}UniformGrid Columns="7"') -and ($xamlUxRaw -match 'x:Name="ChkAppsInstalledOnly"') -and ($xamlUxRaw -match 'x:Name="BtnAppsUninstallSelected"') -and ($xamlUxRaw -match 'x:Name="BtnSearchCustomWinget"') -and ($xamlUxRaw -match 'x:Name="BorderWingetSearchResults"') -and ($xamlUxRaw -match 'x:Name="BtnRestoreOneDrive"') -and ($xamlUxRaw -match 'x:Name="BtnRestoreXbox"') -and ($xamlUxRaw -match 'x:Name="BtnOpenStartupLocation"') -and ($xamlUxRaw -match 'x:Name="ChkTweaksAppliedOnly"') -and ($xamlUxRaw -match 'x:Name="BtnVerifyDns"') -and ($xamlUxRaw -match 'x:Name="BtnReviewRestartExplorer"')
-Assert-True ($fnPhase2Ok -and (Test-Path -LiteralPath $exeExtract) -and ($null -ne $dnsVer) -and $locRepOk -and $upDryOk -and $phase2XamlOk) "Winget Uninstall/Search, OneDrive/Xbox restore, Startup path resolver, DNS verify, localized reports, -UpgradeAll DryRun, and new XAML controls verified"
+Assert-True ($fnPhase2Ok -and (Test-Path -LiteralPath $exeExtract) -and ($null -ne $dnsVer) -and $locRepOk -and $upRemovedOk -and $phase2XamlOk) "Winget Uninstall/Search, OneDrive/Xbox restore, Startup path resolver, DNS verify, localized reports, -UpgradeAll removal & XAML controls verified"
 
 # 34. Log Rotation, Last Profile Path Helper, CardTooltip, Batch Partial Warning, ScheduledTask Startup, Offline GPU & Dry-Run Preview
 $rotLog = Join-Path (Get-WinForgeTempDir) "rot_test.log"
@@ -706,17 +710,20 @@ try {
 }
 Assert-True $snapOk "Pre-apply Registry Snapshot & original-value Restore-WinForgeTweakSnapshot round-trip verified"
 
-# 37. Services Manager, Power Plans, Update Policy, Edge Restore, Winget Pin/Offline/AutoUpgrade & RestorePoint Isolation
+# 37. Services Manager, Power Plans, Update Policy, Edge Restore, Winget Offline, App-Upgrade/Pin/AutoUpgrade Removal & RestorePoint Isolation
 $svcItems = @(Get-WinForgeServiceItems)
 $powerPlans = @(Get-WinForgePowerPlans)
 $curUpPol = Get-WinForgeWindowsUpdatePolicy
 $hibState = Get-WinForgeHibernationEnabled
-$fnPhase4Ok = ($svcItems.Count -ge 12) -and ($powerPlans.Count -ge 1) -and ($curUpPol -in @("Default", "SecurityOnly", "ManualNotify")) -and ($hibState -is [bool]) -and ($null -ne (Get-Command Invoke-WinForgeRestoreEdge -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Set-WinForgeServiceStartMode -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Invoke-WinForgeMaintenanceTask -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Set-WinForgeWingetPin -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Save-WinForgeOfflineWingetPackages -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Set-WinForgeAutoUpgradeTask -ErrorAction SilentlyContinue))
+$noAutoUpFn = ($null -eq (Get-Command Get-WinForgeAutoUpgradeTaskState -ErrorAction SilentlyContinue)) -and ($null -eq (Get-Command Set-WinForgeAutoUpgradeTask -ErrorAction SilentlyContinue)) -and ($null -eq (Get-Command Set-WinForgeWingetPin -ErrorAction SilentlyContinue)) -and ($null -eq (Get-Command Get-WinForgePinnedWingetIds -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Sync-WinForgeAppsScopeUi -ErrorAction SilentlyContinue))
+$noUpgradeLocKeys = @("BtnAutoUpgradeOff", "BtnAutoUpgradeOn", "MsgAutoUpgradeDisabled", "MsgAutoUpgradeEnabled", "BtnUpgradeApps", "MsgConfirmUpgradeAll", "MsgUpgradeFinished", "StatusUpgradable", "ChkAppsUpgradableOnly", "BtnUpgradeSelected", "MsgConfirmUpgradeSelected", "BtnAppsPin", "MsgAppsPinned", "MsgAppsUnpinned")
+$noAutoUpLoc = (@($noUpgradeLocKeys | Where-Object { $sync.configs.locales.'en-US'.PSObject.Properties[$_] }).Count -eq 0)
+$fnPhase4Ok = ($svcItems.Count -ge 14) -and ($powerPlans.Count -ge 1) -and ($curUpPol -in @("Default", "SecurityOnly", "ManualNotify")) -and ($hibState -is [bool]) -and ($null -ne (Get-Command Invoke-WinForgeRestoreEdge -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Set-WinForgeServiceStartMode -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Invoke-WinForgeMaintenanceTask -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Save-WinForgeOfflineWingetPackages -ErrorAction SilentlyContinue)) -and $noAutoUpFn -and $noAutoUpLoc
 $rpIsoOk = ($wizLiveSrc -match 'restorePointFailed\s*=\s*\$true') -and (-not ($wizLiveSrc -match 'New-WinForgeRestorePoint\)\)\s*\{\s*\$otherFail\+\+'))
-Assert-True ($fnPhase4Ok -and $rpIsoOk) "Services catalog (12+), Power plans, Update policy, Edge restore, Winget Pin/Offline/AutoUpgrade & RestorePoint warning isolation verified"
+Assert-True ($fnPhase4Ok -and $rpIsoOk) "Services catalog (14+), Power plans, Update policy, Edge restore, Winget Offline, App-Upgrade/Pin/AutoUpgrade removal & RestorePoint isolation verified"
 
 # 38. Responsive Grid Helper, All New XAML Controls & 24-Locale Full Key Parity
-$phase4XamlOk = ($xamlUxRaw -match 'x:Name="CmbWingetScope"') -and ($xamlUxRaw -match 'x:Name="BtnAppsPinSelected"') -and ($xamlUxRaw -match 'x:Name="BtnAppsOfflineDownload"') -and ($xamlUxRaw -match 'x:Name="BtnAppsAutoUpgradeTask"') -and ($xamlUxRaw -match 'x:Name="BtnRestoreEdge"') -and ($xamlUxRaw -match 'x:Name="BtnStep3TabServices"') -and ($xamlUxRaw -match 'x:Name="PanelStep3Services"') -and ($xamlUxRaw -match 'x:Name="LstServices"') -and ($xamlUxRaw -match 'x:Name="BtnTweaksRestoreSnapshot"') -and ($xamlUxRaw -match 'x:Name="CmbUpdatePolicy"') -and ($xamlUxRaw -match 'x:Name="CmbPowerPlan"') -and ($xamlUxRaw -match 'x:Name="ChkPowerHibernate"') -and ($xamlUxRaw -match 'x:Name="BtnMaintHealth"') -and ($xamlUxRaw -match 'x:Name="BtnMaintWingetReset"') -and ($xamlUxRaw -match 'x:Name="BtnMaintNetFlush"') -and ($xamlUxRaw -match 'x:Name="BtnMaintRestoreSnapshot"')
+$phase4XamlOk = ($xamlUxRaw -match 'x:Name="CmbWingetScope"') -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsPinSelected"')) -and ($xamlUxRaw -match 'x:Name="BtnAppsOfflineDownload"') -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsAutoUpgradeTask"')) -and ($xamlUxRaw -match 'x:Name="BtnRestoreEdge"') -and ($xamlUxRaw -match 'x:Name="BtnStep3TabServices"') -and ($xamlUxRaw -match 'x:Name="PanelStep3Services"') -and ($xamlUxRaw -match 'x:Name="LstServices"') -and ($xamlUxRaw -match 'x:Name="BtnTweaksRestoreSnapshot"') -and ($xamlUxRaw -match 'x:Name="CmbUpdatePolicy"') -and ($xamlUxRaw -match 'x:Name="CmbPowerPlan"') -and ($xamlUxRaw -match 'x:Name="ChkPowerHibernate"') -and ($xamlUxRaw -match 'x:Name="BtnMaintHealth"') -and ($xamlUxRaw -match 'x:Name="BtnMaintWingetReset"') -and ($xamlUxRaw -match 'x:Name="BtnMaintNetFlush"') -and ($xamlUxRaw -match 'x:Name="BtnMaintRestoreSnapshot"')
 $enCount38 = @($sync.configs.locales.'en-US'.PSObject.Properties).Count
 $locParity38Ok = $true
 foreach ($lp38 in @($sync.configs.locales.PSObject.Properties)) {
@@ -788,7 +795,8 @@ Assert-True ($diffOk -and $orphanStartupOk -and $phase6FnsOk -and $phase6XamlOk)
 $expectedSvcDescKeys = @(
     "SvcDesc_DiagTrack", "SvcDesc_dmwappushservice", "SvcDesc_WerSvc", "SvcDesc_MapsBroker",
     "SvcDesc_Fax", "SvcDesc_RetailDemo", "SvcDesc_RemoteRegistry", "SvcDesc_SysMain",
-    "SvcDesc_XblAuthManager", "SvcDesc_XblGameSave", "SvcDesc_XboxNetApiSvc", "SvcDesc_WSearch"
+    "SvcDesc_XblAuthManager", "SvcDesc_XblGameSave", "SvcDesc_XboxNetApiSvc", "SvcDesc_WSearch",
+    "SvcDesc_NvTelemetryContainer", "SvcDesc_DiagHubCollector"
 )
 $svcDescOk = ($sync.configs.services.Count -eq $expectedSvcDescKeys.Count)
 foreach ($svcEntry in $sync.configs.services) {
@@ -980,8 +988,8 @@ try {
     $sync.Controls["CmbTweakCategory"].SelectedIndex = 0
     $enAppCat = [string]$sync.Controls["CmbAppCategory"].SelectedItem.Display
     $sync.CurrentLocale = "de-DE"
-    Update-WinForgeCategoryComboDisplay -ComboName "CmbAppCategory" -CatItems $sync.AppCatItems
-    Update-WinForgeCategoryComboDisplay -ComboName "CmbTweakCategory" -CatItems $sync.TweakCatItems
+    $null = Update-WinForgeCategoryComboDisplay -ComboName "CmbAppCategory" -CatItems $sync.AppCatItems
+    $null = Update-WinForgeCategoryComboDisplay -ComboName "CmbTweakCategory" -CatItems $sync.TweakCatItems
     $deAppCat = [string]$sync.Controls["CmbAppCategory"].SelectedItem.Display
     $deTwkCat = [string]$sync.Controls["CmbTweakCategory"].SelectedItem.Display
     $comboOk = ($enAppCat -eq "All Categories") -and ($deAppCat -eq "Alle Kategorien") -and ($deTwkCat -eq "Alle Kategorien") -and ($sync.Controls["CmbAppCategory"].SelectedIndex -eq 0) -and ($sync.Controls["CmbTweakCategory"].SelectedIndex -eq 0)
@@ -992,6 +1000,41 @@ try {
     $sync.CurrentLocale = "en-US"
 }
 Assert-True $comboOk "CmbAppCategory & CmbTweakCategory preserve SelectedIndex and localized Display across locale switches"
+
+# 47. Curated Catalog Anti-Bloat Guard, Absorbed Native Tweaks/Services, Expanded Cache Cleanup & Autoruns-Grade Startup Coverage
+$bannedAppIds = @(
+    "OFGB", "msedgeredirect", "wingetui", "onedrive", "autoruns", "dismtools", "ntlite", "policyplus",
+    "nvclean", "ccleaner", "glary", "revo", "WiseProgramUninstaller", "bulkcrapuninstaller",
+    "avast", "avg", "avira", "superantispyware", "OPAutoClicker", "blurautoclicker", "Overwolf",
+    "balenaetcher", "sdio", "imgburn", "minitoolpartitionwizard", "startallback", "openshell",
+    "nilesoftShell", "ttaskbar", "flux", "files", "totalcommander", "tightvnc", "ultravnc",
+    "deskflow", "signalrgb", "abdownloadmanager", "internetdownloadmanager"
+)
+$appIdSet47 = [System.Collections.Generic.HashSet[string]]::new([string[]]$sync.configs.applications.Id, [StringComparer]::OrdinalIgnoreCase)
+$iconIdList47 = @($sync.configs.app_icons.PSObject.Properties.Name)
+$orphanIcons47 = @($iconIdList47 | Where-Object { -not $appIdSet47.Contains($_) })
+$leakedBloat47 = @($bannedAppIds | Where-Object { $appIdSet47.Contains($_) -or ($iconIdList47 -contains $_) })
+$catCounts47 = @($sync.configs.applications | Group-Object Category | Where-Object { $_.Count -lt 4 }).Count
+$dduKeepOk = $appIdSet47.Contains("ddu") -and $appIdSet47.Contains("vc2015_64") -and $appIdSet47.Contains("dotnet8") -and $appIdSet47.Contains("dotnet9")
+
+$absorbedTwIds = @("FC_DisableStartAccountNotifications", "FC_DisableSearchHighlights", "FC_DisableEdgeBackgroundMode", "FC_DisableWindowsErrorReporting")
+$twIdSet47 = [System.Collections.Generic.HashSet[string]]::new([string[]]$sync.configs.tweaks.Id, [StringComparer]::OrdinalIgnoreCase)
+$absorbedTwOk = ($sync.configs.tweaks.Count -ge 113) -and (@($absorbedTwIds | Where-Object { -not $twIdSet47.Contains($_) }).Count -eq 0)
+$absorbedSvcOk = ($sync.configs.services.Count -ge 14) -and ($sync.configs.services.Name -contains "NvTelemetryContainer") -and ($sync.configs.services.Name -contains "diagnosticshub.standardcollector.service")
+
+$cacheTargets = @(Get-WinForgeCacheCleanupTargets -IsAdmin $true)
+$cacheLabels = @($cacheTargets | ForEach-Object { $_.Label })
+$cacheTargetsOk = ($cacheLabels -contains "User Temp") -and ($cacheLabels -contains "Delivery Optimization Cache") -and ($cacheLabels -contains "WER Report Queue (User)") -and ($cacheLabels -contains "DirectX Shader Cache") -and ($cacheLabels -contains "Explorer Thumbnail Cache") -and (Invoke-WinForgePostCacheCleanup -DryRun)
+
+$startupSrc47 = Get-Content -LiteralPath (Join-Path $root "functions\StartupManager.ps1") -Raw
+$startupScopeOk = ($startupSrc47 -match 'WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run') -and ($startupSrc47 -match 'HKCU_RunOnce') -and ($startupSrc47 -match 'HKLM64_RunOnce') -and ($startupSrc47 -match 'HKLM32_RunOnce')
+$svcIgnoreMissingOk = (Get-Command Set-WinForgeServiceStartMode).Parameters.ContainsKey("IgnoreMissing")
+if ($svcIgnoreMissingOk -and (Test-WinForgeAdmin)) {
+    $svcIgnoreMissingOk = Set-WinForgeServiceStartMode -ServiceName "WinForgeNonExistentOptionalSvc_Test" -StartMode "Disabled" -IgnoreMissing
+}
+
+$uiSyncOk47 = ($wizLiveSrc -match 'Get-WinForgeCacheCleanupTargets') -and ($scannersSrc -match 'ToggleVisibility') -and ($xamlUxRaw -match 'ToggleVisibility')
+Assert-True (($orphanIcons47.Count -eq 0) -and ($leakedBloat47.Count -eq 0) -and ($catCounts47 -eq 0) -and $dduKeepOk -and $absorbedTwOk -and $absorbedSvcOk -and $cacheTargetsOk -and $startupScopeOk -and $svcIgnoreMissingOk -and $uiSyncOk47) "Curated catalog anti-bloat guard, 0 orphan icons, 4 absorbed OFGB/WER tweaks, 2 telemetry services, expanded cache DryRun, RunOnce/WOW6432Node, -IgnoreMissing & UI sync verified"
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

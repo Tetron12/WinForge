@@ -298,8 +298,6 @@ function Start-WinForgeAutoAppsScan {
     $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ DoSmart = $doSmart } -ScriptBlock {
         param([bool]$DoSmart)
         $wSet = Get-WinForgeInstalledWingetIds
-        $upSet = Get-WinForgeUpgradableWingetIds
-        $pinSet = if (Get-Command Get-WinForgePinnedWingetIds -ErrorAction SilentlyContinue) { Get-WinForgePinnedWingetIds } else { [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase) }
         $extra = @{}
         try {
             $dxVer = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\DirectX" -ErrorAction SilentlyContinue).Version
@@ -323,43 +321,27 @@ function Start-WinForgeAutoAppsScan {
                 if ($dnDirs | Where-Object { $_.Name -match '^9\.' }) { $extra["dotnet9"] = $true }
             }
         } catch { }
-        return @{ WingetSet = $wSet; UpgradeSet = $upSet; PinnedSet = $pinSet; ExtraInstalled = $extra; Smart = $DoSmart }
+        return @{ WingetSet = $wSet; ExtraInstalled = $extra; Smart = $DoSmart }
     } -OnComplete {
         param($res)
         Set-WinForgeStepScanning -StepIndex 1 -IsScanning $false
         $installedSet = $res.WingetSet
         $sync.InstalledWingetSet = $installedSet
-        $upgradeSet = if ($res.UpgradeSet) { $res.UpgradeSet } else { [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase) }
-        $sync.UpgradableWingetSet = $upgradeSet
-        $pinSet = if ($res.PinnedSet) { $res.PinnedSet } else { [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase) }
-        $sync.PinnedWingetSet = $pinSet
         $extraMap = if ($res.ExtraInstalled) { $res.ExtraInstalled } else { @{} }
         $doS = [bool]$res.Smart
         $pOk = Get-WinForgeStatusPalette "positive"
         $pNeu = Get-WinForgeStatusPalette "neutral"
         $pWarn = Get-WinForgeStatusPalette "warn"
-        $upCount = 0
 
         foreach ($item in $sync.AppItems) {
             $lookup = (Resolve-WinForgeWingetTarget -RawId $item.WingetId).LookupId
             $isInst = ($lookup -and $installedSet.Contains($lookup)) -or [bool]$extraMap[$item.Id]
-            $hasUp  = ($lookup -and $upgradeSet.Contains($lookup))
-            $isPin  = ($lookup -and $pinSet.Contains($lookup))
             $item.IsInstalled = [bool]$isInst
-            $item.HasUpdate = [bool]$hasUp
-            $pinTag = if ($isPin) { " [PIN]" } else { "" }
             if ($item.PSObject.Properties["CardTooltip"]) {
                 $sep = [char]0x00B7
-                $item.CardTooltip = "$($item.Name) $sep $($item.WingetId)$pinTag`n$($item.CategoryDisplay)`n`n$($item.Description)"
+                $item.CardTooltip = "$($item.Name) $sep $($item.WingetId)`n$($item.CategoryDisplay)`n`n$($item.Description)"
             }
-            if ($hasUp) {
-                $upCount++
-                $item.IsInstalled = $true
-                $item.StatusKey = "StatusUpgradable"
-                $item.StatusLabel = Get-WinForgeText -Key "StatusUpgradable"
-                $item.StatusBg = $pWarn.Bg; $item.StatusDot = $pWarn.Dot; $item.StatusFg = $pWarn.Fg
-                if ($doS -and (-not $sync.UserTouchedApps)) { $item.IsSelected = $false }
-            } elseif ($isInst) {
+            if ($isInst) {
                 $item.StatusKey = "StatusInstalled"
                 $item.StatusLabel = Get-WinForgeText -Key "StatusInstalled"
                 $item.StatusBg = $pOk.Bg; $item.StatusDot = $pOk.Dot; $item.StatusFg = $pOk.Fg
@@ -391,7 +373,7 @@ function Start-WinForgeAutoAppsScan {
         Sync-WinForgeRuntimeSelection -FromApps
         New-WinForgeHomeProfiles
         if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
-        Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Auto-detected $($installedSet.Count) installed Winget packages ($upCount catalog updates available)."
+        Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Auto-detected $($installedSet.Count) installed Winget packages."
     }
 }
 

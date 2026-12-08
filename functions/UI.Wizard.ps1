@@ -585,7 +585,7 @@ function Update-WinForgeLocalizedDynamicContent {
         $sync.Controls["TelWinget"].Text = if ($sync.LastTelemetry.WingetReady) { Get-WinForgeText -Key "TelWingetReady" } else { Get-WinForgeText -Key "TelWingetMissing" }
     }
     Sync-WinForgeTopCleanupBadges
-    if (Get-Command Sync-WinForgeAppsScopeAndAutoUpgradeUi -ErrorAction SilentlyContinue) { Sync-WinForgeAppsScopeAndAutoUpgradeUi }
+    if (Get-Command Sync-WinForgeAppsScopeUi -ErrorAction SilentlyContinue) { Sync-WinForgeAppsScopeUi }
     if (Get-Command Sync-WinForgeUpdateAndPowerUi -ErrorAction SilentlyContinue) { Sync-WinForgeUpdateAndPowerUi }
     if (Get-Command Sync-WinForgeStep3TabsUi -ErrorAction SilentlyContinue) { Sync-WinForgeStep3TabsUi }
     if (Get-Command Update-WinForgeStartupView -ErrorAction SilentlyContinue) { Update-WinForgeStartupView }
@@ -751,7 +751,7 @@ function Set-WinForgeApplyButtonsEnabled {
     param([bool]$Enabled)
     $sync.IsApplyingSetup = (-not $Enabled)
     if ($Enabled) { $sync.CancelSetupRequested = $false }
-    foreach ($btnName in @("BtnApplyAllSetup", "BtnHomeQuickApply", "BtnAppsUpgradeAll", "BtnAppsUpgradeSelected", "BtnAppsUninstallSelected")) {
+    foreach ($btnName in @("BtnApplyAllSetup", "BtnHomeQuickApply", "BtnAppsUninstallSelected")) {
         if ($sync.Controls[$btnName]) { $sync.Controls[$btnName].IsEnabled = $Enabled }
     }
     foreach ($cancelName in @("BtnCancelSetup", "BtnReviewCancel")) {
@@ -963,7 +963,14 @@ function New-WinForgeDryRunCommandReport {
         $lines += "-> winget install --id $($t.PackageId) --exact $($t.SourceArgs -join ' ')$scopeStr --silent"
     }
     if ($hasCtrl -and $sync.Controls["ChkPostCleanup"] -and $sync.Controls["ChkPostCleanup"].IsChecked) {
-        $lines += "-> [Post] Clear %TEMP% & SoftwareDistribution\Download"
+        if (Get-Command Get-WinForgeCacheCleanupTargets -ErrorAction SilentlyContinue) {
+            foreach ($ct in @(Get-WinForgeCacheCleanupTargets)) {
+                $scopeNote = if ($ct.Filter) { "$($ct.Path)\$($ct.Filter)" } else { $ct.Path }
+                $lines += "-> [Post] $($ct.Label): $scopeNote"
+            }
+        } else {
+            $lines += "-> [Post] Clear %TEMP%, WU Cache, Delivery Optimization, WER, D3DSCache & Thumbnails"
+        }
     }
     return ($lines -join [Environment]::NewLine)
 }

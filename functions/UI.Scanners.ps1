@@ -361,12 +361,15 @@ function Update-WinForgeStartupView {
     $q = $st.Search
     $models = @()
     $scopeKeyMap = @{
-        "HKCU"          = "ScopeCurrentUser"
-        "HKLM64"        = "ScopeLocalMachine"
-        "HKLM32"        = "ScopeLocalMachineX86"
-        "StartupUser"   = "ScopeStartupFolder"
-        "StartupCommon" = "ScopeStartupFolder"
-        "ScheduledTask" = "ScopeScheduledTask"
+        "HKCU"           = "ScopeCurrentUser"
+        "HKLM64"         = "ScopeLocalMachine"
+        "HKLM32"         = "ScopeLocalMachineX86"
+        "HKCU_RunOnce"   = "ScopeCurrentUser"
+        "HKLM64_RunOnce" = "ScopeLocalMachine"
+        "HKLM32_RunOnce" = "ScopeLocalMachineX86"
+        "StartupUser"    = "ScopeStartupFolder"
+        "StartupCommon"  = "ScopeStartupFolder"
+        "ScheduledTask"  = "ScopeScheduledTask"
     }
     $lblOpenLoc = Get-WinForgeText -Key "BtnOpenLocation"
     $lblDelete  = Get-WinForgeText -Key "BtnDeleteStartup"
@@ -374,11 +377,14 @@ function Update-WinForgeStartupView {
     foreach ($it in $rawItems) {
         $skKey = $scopeKeyMap[$it.Scope]
         $locScope = if ($skKey) { Get-WinForgeText -Key $skKey } else { $it.ScopeLabel }
+        if ($it.Scope -like "*_RunOnce") { $locScope = "$locScope (RunOnce)" }
         if (-not [string]::IsNullOrWhiteSpace($q) -and ($it.Name -notlike "*$q*") -and ($it.Command -notlike "*$q*") -and ($locScope -notlike "*$q*") -and ($it.ScopeLabel -notlike "*$q*")) {
             continue
         }
         $pal = if ($it.IsEnabled) { $pOk } else { $pNeu }
         $isOrp = ($it.PSObject.Properties["IsOrphan"] -and [bool]$it.IsOrphan)
+        $hasApproved = ($it.PSObject.Properties["ApprovedPath"] -and (-not [string]::IsNullOrWhiteSpace([string]$it.ApprovedPath)))
+        $canToggle = ($it.Scope -eq "ScheduledTask") -or $hasApproved
         $models += [PSCustomObject]@{
             Id               = $it.Id
             Name             = $it.Name
@@ -391,6 +397,7 @@ function Update-WinForgeStartupView {
             StatusLabel      = if ($it.IsEnabled) { $lblEnabled } else { $lblDisabled }
             StatusBg         = $pal.Bg; StatusDot = $pal.Dot; StatusFg = $pal.Fg
             ActionLabel      = if ($it.IsEnabled) { $lblDisable } else { $lblEnable }
+            ToggleVisibility = if ($canToggle) { "Visible" } else { "Collapsed" }
             OpenLocLabel     = $lblOpenLoc
             DeleteLabel      = $lblDelete
             Raw              = $it

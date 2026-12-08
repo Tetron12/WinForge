@@ -454,43 +454,100 @@ function Invoke-WinForgeRestoreXbox {
     }
 }
 
-function Invoke-WinForgePostCacheCleanup {
-    <# Clears stale temporary files and Windows Update download cache after workstation setup. #>
-    $removed = 0
-    try {
-        $wfTemp = (Get-WinForgeTempDir).TrimEnd('\')
-        if (Test-Path -LiteralPath $env:TEMP) {
-            foreach ($item in (Get-ChildItem -LiteralPath $env:TEMP -Force -ErrorAction SilentlyContinue)) {
-                if ($item.FullName.TrimEnd('\') -ieq $wfTemp) { continue }
-                try {
-                    Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop
-                    $removed++
-                } catch { }
-            }
+function Get-WinForgeCacheCleanupTargets {
+    <# Returns structured safe Windows junk/cache cleanup targets (Temp, WU, Delivery Optimization, WER, D3DSCache, Thumbnails). #>
+    param([bool]$IsAdmin = (Test-WinForgeAdmin))
+
+    $targets = @()
+    $wfTemp = (Get-WinForgeTempDir).TrimEnd('\')
+    if (-not [string]::IsNullOrWhiteSpace($env:TEMP)) {
+        $targets += [PSCustomObject]@{ Label = "User Temp"; Path = $env:TEMP; Filter = ""; ExcludePath = $wfTemp; ServiceName = ""; AdminOnly = $false }
+    }
+    if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
+        $targets += [PSCustomObject]@{ Label = "WER Report Queue (User)"; Path = (Join-Path $env:LOCALAPPDATA "Microsoft\Windows\WER\ReportQueue"); Filter = ""; ExcludePath = ""; ServiceName = ""; AdminOnly = $false }
+        $targets += [PSCustomObject]@{ Label = "WER Report Archive (User)"; Path = (Join-Path $env:LOCALAPPDATA "Microsoft\Windows\WER\ReportArchive"); Filter = ""; ExcludePath = ""; ServiceName = ""; AdminOnly = $false }
+        $targets += [PSCustomObject]@{ Label = "DirectX Shader Cache"; Path = (Join-Path $env:LOCALAPPDATA "D3DSCache"); Filter = ""; ExcludePath = ""; ServiceName = ""; AdminOnly = $false }
+        $targets += [PSCustomObject]@{ Label = "Explorer Thumbnail Cache"; Path = (Join-Path $env:LOCALAPPDATA "Microsoft\Windows\Explorer"); Filter = "thumbcache_*.db"; ExcludePath = ""; ServiceName = ""; AdminOnly = $false }
+    }
+    if ($IsAdmin) {
+        if (-not [string]::IsNullOrWhiteSpace($env:SystemRoot)) {
+            $targets += [PSCustomObject]@{ Label = "Windows Temp"; Path = (Join-Path $env:SystemRoot "Temp"); Filter = ""; ExcludePath = ""; ServiceName = ""; AdminOnly = $true }
+            $targets += [PSCustomObject]@{ Label = "Windows Update Download Cache"; Path = (Join-Path $env:SystemRoot "SoftwareDistribution\Download"); Filter = ""; ExcludePath = ""; ServiceName = "wuauserv"; AdminOnly = $true }
+            $targets += [PSCustomObject]@{ Label = "Delivery Optimization Cache"; Path = (Join-Path $env:SystemRoot "ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache"); Filter = ""; ExcludePath = ""; ServiceName = "DoSvc"; AdminOnly = $true }
+            $targets += [PSCustomObject]@{ Label = "Delivery Optimization Legacy Cache"; Path = (Join-Path $env:SystemRoot "SoftwareDistribution\DeliveryOptimization\Cache"); Filter = ""; ExcludePath = ""; ServiceName = "DoSvc"; AdminOnly = $true }
         }
-        if (Test-WinForgeAdmin) {
-            $wuDl = Join-Path $env:SystemRoot "SoftwareDistribution\Download"
-            if (Test-Path -LiteralPath $wuDl) {
-                $wuSvc = Get-Service -Name "wuauserv" -ErrorAction SilentlyContinue
-                $wasRunning = ($wuSvc -and $wuSvc.Status -eq "Running")
-                if ($wasRunning) {
-                    try { Stop-Service -Name "wuauserv" -Force -ErrorAction SilentlyContinue } catch { }
-                }
-                foreach ($dl in (Get-ChildItem -LiteralPath $wuDl -Force -ErrorAction SilentlyContinue)) {
+        if (-not [string]::IsNullOrWhiteSpace($env:ProgramData)) {
+            $targets += [PSCustomObject]@{ Label = "WER Report Queue (System)"; Path = (Join-Path $env:ProgramData "Microsoft\Windows\WER\ReportQueue"); Filter = ""; ExcludePath = ""; ServiceName = ""; AdminOnly = $true }
+            $targets += [PSCustomObject]@{ Label = "WER Report Archive (System)"; Path = (Join-Path $env:ProgramData "Microsoft\Windows\WER\ReportArchive"); Filter = ""; ExcludePath = ""; ServiceName = ""; AdminOnly = $true }
+        }
+    }
+    return $targets
+}
+
+function Clear-WinForgeDirectoryContents {
+    <# Safely clears files/subfolders inside a cache folder, skipping locked/in-use items without throwing. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [string]$Filter = "",
+        [string]$ExcludePath = ""
+    )
+    if ([string]::IsNullOrWhiteSpace($Path) -or (-not (Test-Path -LiteralPath $Path))) { return 0 }
+    $cleared = 0
+    $items = if (-not [string]::IsNullOrWhiteSpace($Filter)) {
+        @(Get-ChildItem -LiteralPath $Path -Filter $Filter -File -Force -ErrorAction SilentlyContinue)
+    } else {
+        @(Get-ChildItem -LiteralPath $Path -Force -ErrorAction SilentlyContinue)
+    }
+    foreach ($item in $items) {
+        if (-not $item) { continue }
+        if ($ExcludePath -and ($item.FullName.TrimEnd('\') -ieq $ExcludePath.TrimEnd('\'))) { continue }
+        try {
+            Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop
+            $cleared++
+        } catch { }
+    }
+    return $cleared
+}
+
+function Invoke-WinForgePostCacheCleanup {
+    <# Clears stale Temp, Windows Update, Delivery Optimization, WER, DirectX D3DSCache, and Explorer thumbnail caches safely. #>
+    param([switch]$DryRun)
+
+    $isAdmin = Test-WinForgeAdmin
+    $targets = @(Get-WinForgeCacheCleanupTargets -IsAdmin $isAdmin)
+
+    if ($DryRun) {
+        foreach ($t in $targets) {
+            $scopeNote = if ($t.Filter) { "$($t.Path)\$($t.Filter)" } else { $t.Path }
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [CacheClean] $($t.Label): $scopeNote"
+        }
+        return $true
+    }
+
+    $removed = 0
+    $stoppedSvcs = New-Object System.Collections.Generic.List[string]
+    try {
+        foreach ($t in $targets) {
+            if ([string]::IsNullOrWhiteSpace($t.Path) -or (-not (Test-Path -LiteralPath $t.Path))) { continue }
+            if ($t.ServiceName -and (-not $stoppedSvcs.Contains($t.ServiceName))) {
+                $svc = Get-Service -Name $t.ServiceName -ErrorAction SilentlyContinue
+                if ($svc -and $svc.Status -eq "Running") {
                     try {
-                        Remove-Item -LiteralPath $dl.FullName -Recurse -Force -ErrorAction Stop
-                        $removed++
+                        Stop-Service -Name $t.ServiceName -Force -ErrorAction SilentlyContinue
+                        $null = $stoppedSvcs.Add($t.ServiceName)
                     } catch { }
                 }
-                if ($wasRunning) {
-                    try { Start-Service -Name "wuauserv" -ErrorAction SilentlyContinue } catch { }
-                }
             }
+            $removed += [int](Clear-WinForgeDirectoryContents -Path $t.Path -Filter $t.Filter -ExcludePath $t.ExcludePath)
         }
-        Write-WinForgeLog -Level "OK" -Component "Cleanup" -Message "Post-setup cache cleanup finished ($removed items cleared)."
+        Write-WinForgeLog -Level "OK" -Component "Cleanup" -Message "Post-setup cache cleanup finished ($removed items cleared across Temp, WU, DO, WER, D3DSCache, Thumbnails)."
         return $true
     } catch {
         Write-WinForgeLog -Level "WARN" -Component "Cleanup" -Message "Partial cache cleanup completed ($removed items cleared)."
         return $true
+    } finally {
+        foreach ($svcName in $stoppedSvcs) {
+            try { Start-Service -Name $svcName -ErrorAction SilentlyContinue } catch { }
+        }
     }
 }

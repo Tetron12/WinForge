@@ -93,7 +93,6 @@ function Initialize-WinForgeAppsCatalog {
             IconBorder             = $vis.Border
             IconFg                 = $vis.Fg
             IsInstalled            = $false
-            HasUpdate              = $false
             IsSelected             = $false
             StatusKey              = "StatusAvailable"
             StatusLabel            = Get-WinForgeText -Key "StatusAvailable"
@@ -137,9 +136,9 @@ function Sync-WinForgeRuntimeSelection {
 }
 
 function Test-WinForgeAppInstalled {
-    <# Checks whether an app model represents an installed or upgradable package on the system. #>
+    <# Checks whether an app model represents an installed package on the system. #>
     param([Parameter(Mandatory = $true)]$Item)
-    return ([bool]$Item.IsInstalled -or $Item.StatusKey -eq "StatusInstalled" -or $Item.StatusKey -eq "StatusUpgradable")
+    return ([bool]$Item.IsInstalled -or $Item.StatusKey -eq "StatusInstalled")
 }
 
 function Add-WinForgeCustomAppItem {
@@ -164,13 +163,11 @@ function Add-WinForgeCustomAppItem {
 
     $palNeutral = Get-WinForgeStatusPalette "neutral"
     $palOk = Get-WinForgeStatusPalette "positive"
-    $palWarn = Get-WinForgeStatusPalette "warn"
     $vis = Get-WinForgeAppVisual -AppId $trimmed -Category "Utilities"
     $lookup = (Resolve-WinForgeWingetTarget -RawId $trimmed).LookupId
-    $hasUp = ($sync.UpgradableWingetSet -and $lookup -and $sync.UpgradableWingetSet.Contains($lookup))
-    $isInst = $hasUp -or ($sync.InstalledWingetSet -and $lookup -and $sync.InstalledWingetSet.Contains($lookup))
-    $sKey = if ($hasUp) { "StatusUpgradable" } elseif ($isInst) { "StatusInstalled" } else { "StatusAvailable" }
-    $sPal = if ($hasUp) { $palWarn } elseif ($isInst) { $palOk } else { $palNeutral }
+    $isInst = ($sync.InstalledWingetSet -and $lookup -and $sync.InstalledWingetSet.Contains($lookup))
+    $sKey = if ($isInst) { "StatusInstalled" } else { "StatusAvailable" }
+    $sPal = if ($isInst) { $palOk } else { $palNeutral }
 
     $descCustom = (Get-WinForgeText -Key "DescCustomPackage" -FormatArgs @($trimmed))
     $catCustomDisp = Get-WinForgeCategoryText -RawCategory "Utilities"
@@ -192,7 +189,6 @@ function Add-WinForgeCustomAppItem {
         IconBorder             = $vis.Border
         IconFg                 = $vis.Fg
         IsInstalled            = [bool]$isInst
-        HasUpdate              = [bool]$hasUp
         IsSelected             = $true
         StatusKey              = $sKey
         StatusLabel            = Get-WinForgeText -Key $sKey
@@ -212,19 +208,8 @@ function Update-WinForgeAppSelectionCount {
     if (-not $sync.AppItems -or -not $sync.Controls) { return }
     $count = @($sync.AppItems | Where-Object { $_.IsSelected }).Count
     Update-WinForgeSelectionCounter -ControlName "TxtAppSelectionCount" -Count $count
-    if ($sync.Controls["BtnAppsPinSelected"]) {
-        if (-not $sync.IsApplyingSetup) { $sync.Controls["BtnAppsPinSelected"].IsEnabled = ($count -gt 0) }
-    }
     if ($sync.Controls["BtnAppsOfflineDownload"]) {
         if (-not $sync.IsApplyingSetup) { $sync.Controls["BtnAppsOfflineDownload"].IsEnabled = ($count -gt 0) }
-    }
-    if ($sync.Controls["BtnAppsUpgradeSelected"]) {
-        $upSelCount = @($sync.AppItems | Where-Object { $_.IsSelected -and $_.HasUpdate }).Count
-        $baseLbl = Get-WinForgeText -Key "BtnUpgradeSelected"
-        $sync.Controls["BtnAppsUpgradeSelected"].Content = if ($upSelCount -gt 0) { "$baseLbl ($upSelCount)" } else { $baseLbl }
-        if (-not $sync.IsApplyingSetup) {
-            $sync.Controls["BtnAppsUpgradeSelected"].IsEnabled = ($upSelCount -gt 0)
-        }
     }
     if ($sync.Controls["BtnAppsUninstallSelected"]) {
         $instSelCount = @($sync.AppItems | Where-Object { $_.IsSelected -and (Test-WinForgeAppInstalled $_) }).Count
@@ -256,14 +241,12 @@ function Update-WinForgeAppsView {
     $hideInst = [bool]($sync.Controls["ChkAppsHideInstalled"] -and $sync.Controls["ChkAppsHideInstalled"].IsChecked)
     $instOnly = [bool]($sync.Controls["ChkAppsInstalledOnly"] -and $sync.Controls["ChkAppsInstalledOnly"].IsChecked)
     $selOnly  = [bool]($sync.Controls["ChkAppsSelectedOnly"] -and $sync.Controls["ChkAppsSelectedOnly"].IsChecked)
-    $upOnly   = [bool]($sync.Controls["ChkAppsUpgradableOnly"] -and $sync.Controls["ChkAppsUpgradableOnly"].IsChecked)
 
     $filtered = @($sync.AppItems | Where-Object {
         $isInst = Test-WinForgeAppInstalled $_
         (-not $hideInst -or (-not $isInst)) -and
         (-not $instOnly -or $isInst) -and
         (-not $selOnly -or $_.IsSelected) -and
-        (-not $upOnly -or $_.HasUpdate) -and
         ($ck -eq "__ALL__" -or $_.Category -eq $ck) -and
         ([string]::IsNullOrWhiteSpace($q) -or $_.Name -like "*$q*" -or $_.WingetId -like "*$q*" -or $_.Description -like "*$q*")
     })
@@ -294,8 +277,8 @@ function Sync-WinForgeAppsGridColumns {
     }
 }
 
-function Sync-WinForgeAppsScopeAndAutoUpgradeUi {
-    <# Refreshes localized Winget scope dropdown labels and weekly Auto-Upgrade toggle label. #>
+function Sync-WinForgeAppsScopeUi {
+    <# Refreshes localized Winget scope dropdown labels. #>
     if (-not ($sync -and $sync.Controls)) { return }
     if ($sync.Controls["CmbWingetScope"]) {
         $scopeList = @(
@@ -317,14 +300,6 @@ function Sync-WinForgeAppsScopeAndAutoUpgradeUi {
             $sync.UpdatingScopeCombo = $false
         }
     }
-    if ($sync.Controls["BtnAppsAutoUpgradeTask"] -and (Get-Command Get-WinForgeAutoUpgradeTaskState -ErrorAction SilentlyContinue)) {
-        $on = [bool]$sync.AutoUpgradeTaskActive
-        $key = if ($on) { "BtnAutoUpgradeOn" } else { "BtnAutoUpgradeOff" }
-        $sync.Controls["BtnAppsAutoUpgradeTask"].Content = Get-WinForgeText -Key $key
-        $bc = [System.Windows.Media.BrushConverter]::new()
-        $sync.Controls["BtnAppsAutoUpgradeTask"].BorderBrush = $bc.ConvertFromString($(if ($on) { "#235334" } else { "#34343D" }))
-        $sync.Controls["BtnAppsAutoUpgradeTask"].Foreground = $bc.ConvertFromString($(if ($on) { "#86EFAC" } else { "#E4E4E7" }))
-    }
 }
 
 function Register-WinForgeAppsEvents {
@@ -335,10 +310,7 @@ function Register-WinForgeAppsEvents {
         $sync.Controls["LstApps"].Add_SizeChanged({ Sync-WinForgeAppsGridColumns })
         $sync.Controls["LstApps"].Add_Loaded({ Sync-WinForgeAppsGridColumns })
     }
-    if (Get-Command Get-WinForgeAutoUpgradeTaskState -ErrorAction SilentlyContinue) {
-        $sync.AutoUpgradeTaskActive = (Get-WinForgeAutoUpgradeTaskState)
-    }
-    Sync-WinForgeAppsScopeAndAutoUpgradeUi
+    Sync-WinForgeAppsScopeUi
     if ($sync.Controls["CmbWingetScope"]) {
         $sync.Controls["CmbWingetScope"].Add_SelectionChanged({
             if ($sync.UpdatingScopeCombo) { return }
@@ -360,7 +332,6 @@ function Register-WinForgeAppsEvents {
             if ($sync.Controls["ChkAppsHideInstalled"]) { $sync.Controls["ChkAppsHideInstalled"].IsChecked = $false }
             if ($sync.Controls["ChkAppsInstalledOnly"]) { $sync.Controls["ChkAppsInstalledOnly"].IsChecked = $false }
             if ($sync.Controls["ChkAppsSelectedOnly"]) { $sync.Controls["ChkAppsSelectedOnly"].IsChecked = $false }
-            if ($sync.Controls["ChkAppsUpgradableOnly"]) { $sync.Controls["ChkAppsUpgradableOnly"].IsChecked = $false }
             Update-WinForgeAppsView
         })
     }
@@ -368,9 +339,7 @@ function Register-WinForgeAppsEvents {
         if (-not $sync.UpdatingCategoryCombo) { Update-WinForgeAppsView }
     })
 
-    foreach ($chkName in @("ChkAppsSelectedOnly", "ChkAppsUpgradableOnly")) {
-        Register-WinForgeCheckBoxChanged -ControlName $chkName -Handler { Update-WinForgeAppsView }
-    }
+    Register-WinForgeCheckBoxChanged -ControlName "ChkAppsSelectedOnly" -Handler { Update-WinForgeAppsView }
     Register-WinForgeCheckBoxChanged -ControlName "ChkAppsHideInstalled" -Handler {
         if (-not $sync.UpdatingAppFilters -and $sync.Controls["ChkAppsHideInstalled"].IsChecked -and $sync.Controls["ChkAppsInstalledOnly"] -and $sync.Controls["ChkAppsInstalledOnly"].IsChecked) {
             $sync.UpdatingAppFilters = $true
@@ -472,11 +441,9 @@ function Register-WinForgeAppsEvents {
             $sync.UserTouchedApps = $true
             $sync.UserOverrodeSelections = $true
             $visible = $sync.Controls["LstApps"].ItemsSource
-            $upOnly = [bool]($sync.Controls["ChkAppsUpgradableOnly"] -and $sync.Controls["ChkAppsUpgradableOnly"].IsChecked)
             if ($visible) {
                 foreach ($item in $visible) {
-                    if ($upOnly -and $item.HasUpdate) { $item.IsSelected = $true }
-                    elseif (-not (Test-WinForgeAppInstalled $item)) { $item.IsSelected = $true }
+                    if (-not (Test-WinForgeAppInstalled $item)) { $item.IsSelected = $true }
                 }
             }
             Sync-WinForgeRuntimeSelection -FromApps
@@ -512,8 +479,7 @@ function Register-WinForgeAppsEvents {
                 $failCnt = 0
                 if ($res) {
                     if ($res.PSObject.Properties["Failed"]) { $failCnt = [int]$res.Failed }
-                    if ($res.PSObject.Properties["Upgraded"]) { $okCnt = [int]$res.Upgraded }
-                    elseif ($res.PSObject.Properties["Uninstalled"]) { $okCnt = [int]$res.Uninstalled }
+                    if ($res.PSObject.Properties["Uninstalled"]) { $okCnt = [int]$res.Uninstalled }
                 }
                 if ($sync.CancelSetupRequested) {
                     $sync.StatusText.Text = Get-WinForgeText -Key "MsgBatchCancelled"
@@ -526,62 +492,11 @@ function Register-WinForgeAppsEvents {
             Start-WinForgeAutoAppsScan
         }.GetNewClosure())
     }
-    if ($sync.Controls["BtnAppsUpgradeSelected"]) {
-        $sync.Controls["BtnAppsUpgradeSelected"].Add_Click({
-            $targets = @($sync.AppItems | Where-Object { $_.IsSelected -and $_.HasUpdate } | ForEach-Object { $_.WingetId })
-            & $invokeSelectedWingetBatch $targets "MsgConfirmUpgradeSelected" "BtnUpgradeSelected" { param($x) Update-WinForgeAppsById -WingetIds $x } "MsgUpgradeFinished"
-        }.GetNewClosure())
-    }
     if ($sync.Controls["BtnAppsUninstallSelected"]) {
         $sync.Controls["BtnAppsUninstallSelected"].Add_Click({
             $targets = @($sync.AppItems | Where-Object { $_.IsSelected -and (Test-WinForgeAppInstalled $_) } | ForEach-Object { $_.WingetId })
             & $invokeSelectedWingetBatch $targets "MsgConfirmUninstallApps" "BtnUninstallSelected" { param($x) Uninstall-WinForgeAppsById -WingetIds $x } "MsgUninstallFinished"
         }.GetNewClosure())
-    }
-    if ($sync.Controls["BtnAppsUpgradeAll"]) {
-        $sync.Controls["BtnAppsUpgradeAll"].Add_Click({
-            $msg = Get-WinForgeText -Key "MsgConfirmUpgradeAll"
-            $ttl = Get-WinForgeText -Key "BtnUpgradeApps"
-            $ans = [System.Windows.MessageBox]::Show($sync.Form, $msg, $ttl, [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question)
-            if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { return }
-            $sync.CancelSetupRequested = $false
-            Set-WinForgeApplyButtonsEnabled -Enabled $false
-            if ($sync.Controls["BorderLogContainer"]) { $sync.Controls["BorderLogContainer"].Visibility = [System.Windows.Visibility]::Visible }
-            if ($sync.Controls["BtnToggleLogs"]) { $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key "BtnHideLogs" }
-            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
-                return (Update-WinForgeInstalledApps)
-            } -OnComplete {
-                param($code)
-                Set-WinForgeApplyButtonsEnabled -Enabled $true
-                if ($sync.StatusText) {
-                    $sync.StatusText.Text = Get-WinForgeText -Key $(if (Test-WinForgeWingetSuccessCode -ExitCode ([int]$code)) { "MsgUpgradeFinished" } else { "StatusReady" })
-                }
-                Start-WinForgeAutoAppsScan
-            }
-        })
-    }
-    if ($sync.Controls["BtnAppsPinSelected"]) {
-        $sync.Controls["BtnAppsPinSelected"].Add_Click({
-            $sel = @($sync.AppItems | Where-Object { $_.IsSelected -and $_.WingetId })
-            if ($sel.Count -eq 0) { return }
-            $sync.Controls["BtnAppsPinSelected"].IsEnabled = $false
-            $pins = $sync.PinnedWingetSet
-            $allPinned = ($pins -and (@($sel | Where-Object { -not $pins.Contains((Resolve-WinForgeWingetTarget -RawId $_.WingetId).LookupId) }).Count -eq 0))
-            $wantPin = (-not $allPinned)
-            $ids = @($sel | ForEach-Object { $_.WingetId })
-            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ Ids = $ids; Pin = $wantPin } -ScriptBlock {
-                param($Ids, $Pin)
-                return (Set-WinForgeWingetPin -WingetIds $Ids -Pin $Pin)
-            } -OnComplete ({
-                param($res)
-                Update-WinForgeAppSelectionCount
-                if ($sync.StatusText -and $res) {
-                    $k = if ($wantPin) { "MsgAppsPinned" } else { "MsgAppsUnpinned" }
-                    $sync.StatusText.Text = Get-WinForgeText -Key $k -FormatArgs @([int]$res.Updated)
-                }
-                Start-WinForgeAutoAppsScan
-            }.GetNewClosure())
-        })
     }
     if ($sync.Controls["BtnAppsOfflineDownload"]) {
         $sync.Controls["BtnAppsOfflineDownload"].Add_Click({
@@ -602,18 +517,6 @@ function Register-WinForgeAppsEvents {
                 Set-WinForgeApplyButtonsEnabled -Enabled $true
                 if ($sync.StatusText -and $res) {
                     $sync.StatusText.Text = Get-WinForgeText -Key "MsgOfflineBundleDone" -FormatArgs @([int]$res.Downloaded, [int]$res.Failed)
-                }
-            }
-        })
-    }
-    if ($sync.Controls["BtnAppsAutoUpgradeTask"]) {
-        $sync.Controls["BtnAppsAutoUpgradeTask"].Add_Click({
-            $nextState = (-not [bool]$sync.AutoUpgradeTaskActive)
-            if (Set-WinForgeAutoUpgradeTask -Enable $nextState) {
-                $sync.AutoUpgradeTaskActive = $nextState
-                Sync-WinForgeAppsScopeAndAutoUpgradeUi
-                if ($sync.StatusText) {
-                    $sync.StatusText.Text = Get-WinForgeText -Key $(if ($nextState) { "MsgAutoUpgradeEnabled" } else { "MsgAutoUpgradeDisabled" })
                 }
             }
         })
