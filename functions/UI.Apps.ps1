@@ -9,19 +9,22 @@ function Get-WinForgeAppVisual {
 
     $iconBytes = $null
     if ($sync) {
-        if (-not $sync.AppIconCache) { $sync.AppIconCache = @{} }
-        if (-not $sync.AppIconB64Map -and $sync.configs -and $sync.configs.app_icons) {
+        if (-not $sync["AppIconCache"]) { $sync["AppIconCache"] = @{} }
+        $cfgs = $sync["configs"]
+        $appIcons = if ($cfgs -is [System.Collections.IDictionary]) { $cfgs["app_icons"] } elseif ($cfgs) { $cfgs.app_icons } else { $null }
+        if (-not $sync["AppIconB64Map"] -and $appIcons) {
             $bMap = @{}
-            foreach ($p in $sync.configs.app_icons.PSObject.Properties) {
+            foreach ($p in $appIcons.PSObject.Properties) {
                 if ($p.Value) { $bMap[$p.Name] = [string]$p.Value }
             }
-            $sync.AppIconB64Map = $bMap
+            $sync["AppIconB64Map"] = $bMap
         }
-        $iconBytes = $sync.AppIconCache[$AppId]
-        if (-not $iconBytes -and $sync.AppIconB64Map -and $sync.AppIconB64Map.ContainsKey($AppId)) {
+        $iconBytes = $sync["AppIconCache"][$AppId]
+        $b64Map = $sync["AppIconB64Map"]
+        if (-not $iconBytes -and $b64Map -and $b64Map.ContainsKey($AppId)) {
             try {
-                $iconBytes = [Convert]::FromBase64String($sync.AppIconB64Map[$AppId])
-                if ($iconBytes -and $iconBytes.Length -gt 0) { $sync.AppIconCache[$AppId] = $iconBytes }
+                $iconBytes = [Convert]::FromBase64String($b64Map[$AppId])
+                if ($iconBytes -and $iconBytes.Length -gt 0) { $sync["AppIconCache"][$AppId] = $iconBytes }
             } catch { $iconBytes = $null }
         }
     }
@@ -35,23 +38,24 @@ function Get-WinForgeAppVisual {
     }
 
     $catDefaults = @{
-        "Browsers"         = @{ Code = 0xE774; Pal = "cyan" }
-        "Communications"   = @{ Code = 0xE8BD; Pal = "blue" }
-        "Development"      = @{ Code = 0xE943; Pal = "cyan" }
-        "Document"         = @{ Code = 0xE8A5; Pal = "blue" }
-        "Games"            = @{ Code = 0xE7FC; Pal = "violet" }
-        "Microsoft Tools"  = @{ Code = 0xE90F; Pal = "cyan" }
-        "Multimedia Tools" = @{ Code = 0xE714; Pal = "violet" }
-        "Pro Tools"        = @{ Code = 0xE968; Pal = "amber" }
-        "Selfhosted Tools" = @{ Code = 0xE753; Pal = "cyan" }
-        "Security"         = @{ Code = 0xE72E; Pal = "amber" }
-        "Utilities"        = @{ Code = 0xE71D; Pal = "slate" }
+        "__RECOMMENDED__"  = @{ Code = 0xE735; Pal = "amber";  Accent = "#FBBF24" }
+        "Browsers"         = @{ Code = 0xE774; Pal = "cyan";   Accent = "#4CC2FF" }
+        "Utilities"        = @{ Code = 0xE71D; Pal = "slate";  Accent = "#94A3B8" }
+        "Security"         = @{ Code = 0xE72E; Pal = "amber";  Accent = "#FBBF24" }
+        "Multimedia Tools" = @{ Code = 0xE714; Pal = "violet"; Accent = "#A78BFA" }
+        "Development"      = @{ Code = 0xE943; Pal = "cyan";   Accent = "#4CC2FF" }
+        "Document"         = @{ Code = 0xE8A5; Pal = "blue";   Accent = "#60A5FA" }
+        "Communications"   = @{ Code = 0xE8BD; Pal = "blue";   Accent = "#60A5FA" }
+        "Microsoft Tools"  = @{ Code = 0xE90F; Pal = "cyan";   Accent = "#4CC2FF" }
+        "Pro Tools"        = @{ Code = 0xE968; Pal = "amber";  Accent = "#FBBF24" }
+        "Games"            = @{ Code = 0xE7FC; Pal = "violet"; Accent = "#A78BFA" }
+        "Selfhosted Tools" = @{ Code = 0xE753; Pal = "cyan";   Accent = "#4CC2FF" }
     }
 
     $spec = if ($catDefaults.ContainsKey($Category)) {
         $catDefaults[$Category]
     } else {
-        @{ Code = 0xE71D; Pal = "slate" }
+        @{ Code = 0xE71D; Pal = "slate"; Accent = "#94A3B8" }
     }
 
     $pal = $palettes[$spec.Pal]
@@ -61,7 +65,30 @@ function Get-WinForgeAppVisual {
         Bg         = $pal.Bg
         Border     = $pal.Border
         Fg         = $pal.Fg
+        Accent     = $spec.Accent
     }
+}
+
+function Get-WinForgeVisualDescendants {
+    <# Collects all visual descendants matching TargetType for syncing nested Step 1 grids and tiles. #>
+    param(
+        [System.Windows.DependencyObject]$Parent,
+        [Parameter(Mandatory = $true)][Type]$TargetType
+    )
+    $results = New-Object System.Collections.Generic.List[object]
+    if (-not $Parent) { return $results }
+    $stack = New-Object System.Collections.Generic.Stack[System.Windows.DependencyObject]
+    $stack.Push($Parent)
+    while ($stack.Count -gt 0) {
+        $cur = $stack.Pop()
+        $cnt = [System.Windows.Media.VisualTreeHelper]::GetChildrenCount($cur)
+        for ($i = 0; $i -lt $cnt; $i++) {
+            $ch = [System.Windows.Media.VisualTreeHelper]::GetChild($cur, $i)
+            if ($ch -is $TargetType) { $results.Add($ch) }
+            $stack.Push($ch)
+        }
+    }
+    return $results
 }
 
 function Initialize-WinForgeAppsCatalog {
@@ -76,6 +103,7 @@ function Initialize-WinForgeAppsCatalog {
         $hasImg = ($null -ne $vis.ImageBytes -and $vis.ImageBytes.Length -gt 0)
         $descLoc = Get-WinForgeCatalogLocalizedField -Kind "App" -Id $a.Id -Field "Description" -DefaultText $a.Description
         $catDisp = Get-WinForgeCategoryText -RawCategory $a.Category
+        $isRec = [bool]($a.PSObject.Properties["Recommended"] -and $a.Recommended)
         $appItems += [PSCustomObject]@{
             Id                     = $a.Id
             Name                   = $a.Name
@@ -84,6 +112,7 @@ function Initialize-WinForgeAppsCatalog {
             WingetId               = $a.WingetId
             Description            = $descLoc
             RawDescription         = $a.Description
+            IsRecommended          = $isRec
             CardTooltip            = "$($a.Name) $([char]0x00B7) $($a.WingetId)`n$catDisp`n`n$descLoc"
             IconImage              = $vis.ImageBytes
             IconImageVisibility    = if ($hasImg) { "Visible" } else { "Collapsed" }
@@ -102,15 +131,18 @@ function Initialize-WinForgeAppsCatalog {
         }
     }
 
-    $sync.AppItems = $appItems
-    $sync.AppCatItems = New-WinForgeCategoryFilterList -RawCategories $appCats
+    $sync["AppItems"] = $appItems
+    $sync["AppCatItems"] = New-WinForgeCategoryFilterList -RawCategories $appCats
+    if (-not $sync["AppGroupManualExpanded"]) {
+        $sync["AppGroupManualExpanded"] = @{ "__RECOMMENDED__" = $true }
+    }
 }
 
 function Sync-WinForgeRuntimeSelection {
     <# Keeps shared runtime checkboxes (VC++, .NET) synchronized between Step 1 Apps and Step 2 Core Runtimes. #>
     param([switch]$FromApps, [switch]$FromRuntimes)
 
-    if (-not ($sync.AppItems -and $sync.RuntimeItems)) { return }
+    if (-not ($sync["AppItems"] -and $sync["RuntimeItems"])) { return }
     $rtByWid = @{}
     foreach ($r in $sync.RuntimeItems) {
         if ($r.WingetId) { $rtByWid[$r.WingetId] = $r }
@@ -153,7 +185,7 @@ function Add-WinForgeCustomAppItem {
         return $null
     }
 
-    if (-not $sync.AppItems) { $sync.AppItems = @() }
+    if (-not $sync["AppItems"]) { $sync["AppItems"] = @() }
     $existing = $sync.AppItems | Where-Object { $_.Id -ieq $trimmed -or $_.WingetId -ieq $trimmed } | Select-Object -First 1
     if ($existing) {
         $existing.IsSelected = $true
@@ -179,6 +211,7 @@ function Add-WinForgeCustomAppItem {
         WingetId               = $trimmed
         Description            = $descCustom
         RawDescription         = "Custom Winget package ($trimmed)"
+        IsRecommended          = $false
         CustomWingetDescId     = $trimmed
         CardTooltip            = "$trimmed $([char]0x00B7) $trimmed`n$catCustomDisp`n`n$descCustom"
         IconImage              = $null
@@ -205,74 +238,262 @@ function Add-WinForgeCustomAppItem {
 }
 
 function Update-WinForgeAppSelectionCount {
-    if (-not $sync.AppItems -or -not $sync.Controls) { return }
-    $count = @($sync.AppItems | Where-Object { $_.IsSelected }).Count
+    if (-not $sync["AppItems"] -or -not $sync["Controls"]) { return }
+    $uniqSelected = @($sync["AppItems"] | Where-Object { $_.IsSelected } | Group-Object Id | ForEach-Object { $_.Group[0] })
+    $count = $uniqSelected.Count
     Update-WinForgeSelectionCounter -ControlName "TxtAppSelectionCount" -Count $count
-    if ($sync.Controls["BtnAppsOfflineDownload"]) {
-        if (-not $sync.IsApplyingSetup) { $sync.Controls["BtnAppsOfflineDownload"].IsEnabled = ($count -gt 0) }
+    if ($sync["Controls"]["BtnAppsOfflineDownload"]) {
+        if (-not $sync["IsApplyingSetup"]) { $sync["Controls"]["BtnAppsOfflineDownload"].IsEnabled = ($count -gt 0) }
     }
-    if ($sync.Controls["BtnAppsUninstallSelected"]) {
-        $instSelCount = @($sync.AppItems | Where-Object { $_.IsSelected -and (Test-WinForgeAppInstalled $_) }).Count
+    if ($sync["Controls"]["BtnAppsUninstallSelected"]) {
+        $instSelCount = @($uniqSelected | Where-Object { Test-WinForgeAppInstalled $_ }).Count
         $baseUnLbl = Get-WinForgeText -Key "BtnUninstallSelected"
-        $sync.Controls["BtnAppsUninstallSelected"].Content = if ($instSelCount -gt 0) { "$baseUnLbl ($instSelCount)" } else { $baseUnLbl }
-        if (-not $sync.IsApplyingSetup) {
-            $sync.Controls["BtnAppsUninstallSelected"].IsEnabled = ($instSelCount -gt 0)
+        $sync["Controls"]["BtnAppsUninstallSelected"].Content = if ($instSelCount -gt 0) { "$baseUnLbl ($instSelCount)" } else { $baseUnLbl }
+        if (-not $sync["IsApplyingSetup"]) {
+            $sync["Controls"]["BtnAppsUninstallSelected"].IsEnabled = ($instSelCount -gt 0)
         }
     }
 }
 
+function Get-WinForgeAppsGridColumnCount {
+    <# Computes responsive compact tile columns: 6-7 at 1200px+ and 4 at 900px. #>
+    $w = 0.0
+    if ($sync -and $sync["Controls"]) {
+        $ctrls = $sync["Controls"]
+        if ($ctrls["ScrollApps"] -and $ctrls["ScrollApps"].ActualWidth -gt 0) {
+            $w = [double]$ctrls["ScrollApps"].ActualWidth
+        } elseif ($ctrls["LstApps"] -and $ctrls["LstApps"].ActualWidth -gt 0) {
+            $w = [double]$ctrls["LstApps"].ActualWidth
+        }
+    }
+    if ($w -le 0) { return 6 }
+    if ($w -ge 1260) { return 7 }
+    if ($w -ge 1000) { return 6 }
+    if ($w -ge 870) { return 5 }
+    return 4
+}
+
+function Sync-WinForgeAppTileChecks {
+    <# Keeps duplicate tile checkboxes (Recommended vs native Category) synchronized without rebuilding accordions. #>
+    if (-not ($sync -and $sync["Controls"] -and $sync["Controls"]["LstApps"])) { return }
+    $sync["UpdatingListViews"] = $true
+    try {
+        foreach ($cb in (Get-WinForgeVisualDescendants -Parent $sync["Controls"]["LstApps"] -TargetType ([System.Windows.Controls.CheckBox]))) {
+            if ($cb.Name -ne "chkCard") { continue }
+            $dc = $cb.DataContext
+            if ($null -eq $dc -or (-not $dc.PSObject.Properties["IsSelected"])) { continue }
+            $want = [bool]$dc.IsSelected
+            if ([bool]$cb.IsChecked -ne $want) { $cb.IsChecked = $want }
+        }
+    } finally {
+        $sync["UpdatingListViews"] = $false
+    }
+}
+
+function Sync-WinForgeAppGroupBadges {
+    <# Refreshes selected count pills on visible Category Accordion headers in place. #>
+    if (-not ($sync -and $sync["AppCategoryGroups"])) { return }
+    $byKey = @{}
+    foreach ($g in $sync["AppCategoryGroups"]) {
+        $selCnt = @($g.Items | Where-Object { $_.IsSelected }).Count
+        $g.SelectedCount = $selCnt
+        $g.SelectedBadgeVisibility = if ($selCnt -gt 0) { "Visible" } else { "Collapsed" }
+        $byKey[$g.GroupKey] = $g
+    }
+    if (-not ($sync["Controls"] -and $sync["Controls"]["LstApps"])) { return }
+    foreach ($bd in (Get-WinForgeVisualDescendants -Parent $sync["Controls"]["LstApps"] -TargetType ([System.Windows.Controls.Border]))) {
+        if (-not $bd.Tag) { continue }
+        $key = [string]$bd.Tag
+        if (-not $byKey.ContainsKey($key)) { continue }
+        $grp = $byKey[$key]
+        $bd.Visibility = if ($grp.SelectedCount -gt 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        foreach ($tb in (Get-WinForgeVisualDescendants -Parent $bd -TargetType ([System.Windows.Controls.TextBlock]))) {
+            if ($tb.Name -eq "TxtGroupSelectedCount") {
+                $tb.Text = [string]$grp.SelectedCount
+                break
+            }
+        }
+    }
+}
+
+function Sync-WinForgeAppsToggleGroupsButton {
+    <# Updates Expand All / Collapse All toolbar button label based on current group states. #>
+    if (-not ($sync -and $sync["Controls"] -and $sync["Controls"]["BtnAppsToggleGroups"])) { return }
+    $btn = $sync["Controls"]["BtnAppsToggleGroups"]
+    $groups = if ($sync["AppCategoryGroups"]) { @($sync["AppCategoryGroups"]) } else { @() }
+    if ($groups.Count -eq 0) {
+        $btn.IsEnabled = $false
+        $btn.Content = Get-WinForgeText -Key "BtnAppsExpandAll"
+        return
+    }
+    $btn.IsEnabled = $true
+    $allExpanded = (@($groups | Where-Object { -not $_.IsExpanded }).Count -eq 0)
+    $btn.Content = Get-WinForgeText -Key $(if ($allExpanded) { "BtnAppsCollapseAll" } else { "BtnAppsExpandAll" })
+}
+
 function Update-WinForgeAppsView {
-    if (-not $sync.AppItems) { return }
-    if (-not ($sync.Controls -and $sync.Controls["LstApps"])) { return }
-    if ($sync.Controls["CmbAppCategory"] -and $sync.AppCatItems) {
-        if (-not $sync.Controls["CmbAppCategory"].ItemsSource) {
-            $sync.UpdatingCategoryCombo = $true
+    if (-not $sync["AppItems"]) { return }
+    $ctrls = $sync["Controls"]
+    if (-not ($ctrls -and $ctrls["LstApps"])) { return }
+    if ($ctrls["CmbAppCategory"] -and $sync["AppCatItems"]) {
+        if (-not $ctrls["CmbAppCategory"].ItemsSource) {
+            $sync["UpdatingCategoryCombo"] = $true
             try {
-                $sync.Controls["CmbAppCategory"].ItemsSource = $sync.AppCatItems
-                $sync.Controls["CmbAppCategory"].SelectedIndex = 0
-            } finally { $sync.UpdatingCategoryCombo = $false }
-        } elseif ($sync.Controls["CmbAppCategory"].Items.Count -gt 0 -and $sync.Controls["CmbAppCategory"].SelectedIndex -lt 0) {
-            $sync.Controls["CmbAppCategory"].SelectedIndex = 0
+                $ctrls["CmbAppCategory"].ItemsSource = $sync["AppCatItems"]
+                $ctrls["CmbAppCategory"].SelectedIndex = 0
+            } finally { $sync["UpdatingCategoryCombo"] = $false }
+        } elseif ($ctrls["CmbAppCategory"].Items.Count -gt 0 -and $ctrls["CmbAppCategory"].SelectedIndex -lt 0) {
+            $ctrls["CmbAppCategory"].SelectedIndex = 0
         }
     }
     $st = Get-WinForgeSearchFilterState -TextBoxName "TxtAppSearch" -HintName "HintAppSearch" -ComboName "CmbAppCategory"
     $q = $st.Search
     $ck = $st.CategoryKey
-    $hideInst = [bool]($sync.Controls["ChkAppsHideInstalled"] -and $sync.Controls["ChkAppsHideInstalled"].IsChecked)
-    $instOnly = [bool]($sync.Controls["ChkAppsInstalledOnly"] -and $sync.Controls["ChkAppsInstalledOnly"].IsChecked)
-    $selOnly  = [bool]($sync.Controls["ChkAppsSelectedOnly"] -and $sync.Controls["ChkAppsSelectedOnly"].IsChecked)
+    $hideInst = [bool]($ctrls["ChkAppsHideInstalled"] -and $ctrls["ChkAppsHideInstalled"].IsChecked)
+    $instOnly = [bool]($ctrls["ChkAppsInstalledOnly"] -and $ctrls["ChkAppsInstalledOnly"].IsChecked)
+    $selOnly  = [bool]($ctrls["ChkAppsSelectedOnly"] -and $ctrls["ChkAppsSelectedOnly"].IsChecked)
 
-    $filtered = @($sync.AppItems | Where-Object {
+    $filtered = @($sync["AppItems"] | Where-Object {
         $isInst = Test-WinForgeAppInstalled $_
+        $wid = if ($_.PSObject.Properties["WingetId"]) { [string]$_.WingetId } else { "" }
+        $dsc = if ($_.PSObject.Properties["Description"]) { [string]$_.Description } else { "" }
         (-not $hideInst -or (-not $isInst)) -and
         (-not $instOnly -or $isInst) -and
         (-not $selOnly -or $_.IsSelected) -and
         ($ck -eq "__ALL__" -or $_.Category -eq $ck) -and
-        ([string]::IsNullOrWhiteSpace($q) -or $_.Name -like "*$q*" -or $_.WingetId -like "*$q*" -or $_.Description -like "*$q*")
+        ([string]::IsNullOrWhiteSpace($q) -or $_.Name -like "*$q*" -or $wid -like "*$q*" -or $dsc -like "*$q*")
     })
-    $sync.UpdatingListViews = $true
+    $sync["VisibleAppItems"] = $filtered
+
+    $isFilterActive = (-not [string]::IsNullOrWhiteSpace($q)) -or $instOnly -or $selOnly -or ($ck -ne "__ALL__")
+    $sync["IsAppFilterActive"] = $isFilterActive
+    if (-not $sync["AppGroupManualExpanded"]) {
+        $sync["AppGroupManualExpanded"] = @{ "__RECOMMENDED__" = $true }
+    }
+    $manualMap = $sync["AppGroupManualExpanded"]
+    $cols = Get-WinForgeAppsGridColumnCount
+    $sync["AppsGridColumns"] = $cols
+
+    $groups = @()
+    if ($ck -eq "__ALL__") {
+        $presetAppIds = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        $selProf = $sync["SelectedHomeProfile"]
+        if ($selProf -and $selProf -ne "Custom" -and (Get-Command Resolve-WinForgePreset -ErrorAction SilentlyContinue)) {
+            $pObj = Resolve-WinForgePreset -PresetKey $selProf
+            if ($pObj -and $pObj.Apps) {
+                foreach ($pAppId in $pObj.Apps) { if ($pAppId) { $null = $presetAppIds.Add([string]$pAppId) } }
+            }
+        }
+        $recItems = @($filtered | Where-Object {
+            ($_.PSObject.Properties["IsRecommended"] -and $_.IsRecommended) -or $presetAppIds.Contains([string]$_.Id)
+        } | Sort-Object Name)
+        if ($recItems.Count -gt 0) {
+            $recVis = Get-WinForgeAppVisual -AppId "__RECOMMENDED__" -Category "__RECOMMENDED__"
+            $recSel = @($recItems | Where-Object { $_.IsSelected }).Count
+            $recExp = if ($isFilterActive) {
+                $true
+            } elseif ($manualMap.ContainsKey("__RECOMMENDED__")) {
+                [bool]$manualMap["__RECOMMENDED__"]
+            } else {
+                $true
+            }
+            $groups += [PSCustomObject]@{
+                GroupKey                = "__RECOMMENDED__"
+                Title                   = (Get-WinForgeText -Key "Cat_Recommended")
+                GroupGlyph              = $recVis.Glyph
+                GroupGlyphBrush         = $recVis.Accent
+                Items                   = $recItems
+                ItemCount               = $recItems.Count
+                SelectedCount           = $recSel
+                SelectedBadgeVisibility = if ($recSel -gt 0) { "Visible" } else { "Collapsed" }
+                GridColumns             = $cols
+                IsExpanded              = $recExp
+            }
+        }
+    }
+
+    $catPriority = @(
+        "Browsers",
+        "Utilities",
+        "Security",
+        "Multimedia Tools",
+        "Development",
+        "Document",
+        "Communications",
+        "Microsoft Tools",
+        "Pro Tools",
+        "Games",
+        "Selfhosted Tools"
+    )
+    $byCat = @{}
+    foreach ($it in $filtered) {
+        $cKey = if ($it.Category) { [string]$it.Category } else { "Utilities" }
+        if (-not $byCat.ContainsKey($cKey)) { $byCat[$cKey] = New-Object System.Collections.Generic.List[object] }
+        $byCat[$cKey].Add($it)
+    }
+    $orderedCats = @()
+    foreach ($pc in $catPriority) {
+        if ($byCat.ContainsKey($pc)) { $orderedCats += $pc }
+    }
+    foreach ($ec in ($byCat.Keys | Sort-Object)) {
+        if ($orderedCats -notcontains $ec) { $orderedCats += $ec }
+    }
+    foreach ($cat in $orderedCats) {
+        $cItems = @($byCat[$cat] | Sort-Object Name)
+        if ($cItems.Count -eq 0) { continue }
+        $cVis = Get-WinForgeAppVisual -AppId $cat -Category $cat
+        $cSel = @($cItems | Where-Object { $_.IsSelected }).Count
+        $cExp = if ($isFilterActive) {
+            $true
+        } elseif ($manualMap.ContainsKey($cat)) {
+            [bool]$manualMap[$cat]
+        } else {
+            $false
+        }
+        $groups += [PSCustomObject]@{
+            GroupKey                = $cat
+            Title                   = (Get-WinForgeCategoryText -RawCategory $cat)
+            GroupGlyph              = $cVis.Glyph
+            GroupGlyphBrush         = $cVis.Accent
+            Items                   = $cItems
+            ItemCount               = $cItems.Count
+            SelectedCount           = $cSel
+            SelectedBadgeVisibility = if ($cSel -gt 0) { "Visible" } else { "Collapsed" }
+            GridColumns             = $cols
+            IsExpanded              = $cExp
+        }
+    }
+
+    $sync["AppCategoryGroups"] = $groups
+    $sync["UpdatingListViews"] = $true
+    $sync["UpdatingAppAccordions"] = $true
     try {
-        $sync.Controls["LstApps"].ItemsSource = $filtered
+        $ctrls["LstApps"].ItemsSource = $groups
     } finally {
-        $sync.UpdatingListViews = $false
+        $sync["UpdatingAppAccordions"] = $false
+        $sync["UpdatingListViews"] = $false
     }
-    if ($sync.Controls["BtnAppSearchClear"]) {
-        $sync.Controls["BtnAppSearchClear"].Visibility = if ([string]::IsNullOrEmpty($q)) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+    if ($ctrls["BtnAppSearchClear"]) {
+        $ctrls["BtnAppSearchClear"].Visibility = if ([string]::IsNullOrEmpty($q)) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
     }
-    if ($sync.Controls["EmptyAppsPanel"]) {
-        $sync.Controls["EmptyAppsPanel"].Visibility = if ($filtered.Count -eq 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    if ($ctrls["EmptyAppsPanel"]) {
+        $ctrls["EmptyAppsPanel"].Visibility = if ($groups.Count -eq 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
     }
+    Sync-WinForgeAppsToggleGroupsButton
     Update-WinForgeAppSelectionCount
 }
 
 function Sync-WinForgeAppsGridColumns {
-    <# Keeps 6 app cards per row at 1200px, 7 at 1380px+, and steps down cleanly to 5 or 4 on narrow/high-DPI windows. #>
-    if (-not ($sync -and $sync.Controls -and $sync.Controls["LstApps"])) { return }
-    $lb = $sync.Controls["LstApps"]
-    $ug = Find-WinForgeVisualChild -Parent $lb -TargetType ([System.Windows.Controls.Primitives.UniformGrid])
-    if ($ug) {
-        $w = [double]$lb.ActualWidth
-        $cols = if ($w -le 0) { 6 } elseif ($w -ge 1380) { 7 } elseif ($w -ge 1120) { 6 } elseif ($w -ge 860) { 5 } else { 4 }
+    <# Keeps 6-7 compact app tiles per row at 1200px+ and steps down cleanly to 4 on 900px windows across all open accordions. #>
+    if (-not ($sync -and $sync["Controls"] -and $sync["Controls"]["LstApps"])) { return }
+    $cols = Get-WinForgeAppsGridColumnCount
+    $sync["AppsGridColumns"] = $cols
+    if ($sync["AppCategoryGroups"]) {
+        foreach ($g in $sync["AppCategoryGroups"]) {
+            $g.GridColumns = $cols
+        }
+    }
+    foreach ($ug in (Get-WinForgeVisualDescendants -Parent $sync["Controls"]["LstApps"] -TargetType ([System.Windows.Controls.Primitives.UniformGrid]))) {
         if ($ug.Columns -ne $cols) { $ug.Columns = $cols }
     }
 }
@@ -286,18 +507,18 @@ function Sync-WinForgeAppsScopeUi {
             (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "user";    Display = (Get-WinForgeText -Key "ScopeUser") })),
             (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "machine"; Display = (Get-WinForgeText -Key "ScopeMachine") }))
         )
-        $cur = if ($sync.WingetScope) { [string]$sync.WingetScope } else { "" }
-        $sync.WingetScopeItems = $scopeList
-        $sync.UpdatingScopeCombo = $true
+        $cur = if ($sync["WingetScope"]) { [string]$sync["WingetScope"] } else { "" }
+        $sync["WingetScopeItems"] = $scopeList
+        $sync["UpdatingScopeCombo"] = $true
         try {
-            $sync.Controls["CmbWingetScope"].ItemsSource = $scopeList
+            $sync["Controls"]["CmbWingetScope"].ItemsSource = $scopeList
             $selIdx = 0
             for ($i = 0; $i -lt $scopeList.Count; $i++) {
                 if ($scopeList[$i].RawKey -eq $cur) { $selIdx = $i; break }
             }
-            $sync.Controls["CmbWingetScope"].SelectedIndex = $selIdx
+            $sync["Controls"]["CmbWingetScope"].SelectedIndex = $selIdx
         } finally {
-            $sync.UpdatingScopeCombo = $false
+            $sync["UpdatingScopeCombo"] = $false
         }
     }
 }
@@ -306,9 +527,10 @@ function Register-WinForgeAppsEvents {
     <# Wires all Step 1 App Installer filters, actions, and row selection interactions. #>
     $sync.Controls["CmbAppCategory"].ItemsSource = $sync.AppCatItems
     $sync.Controls["CmbAppCategory"].SelectedIndex = 0
-    if ($sync.Controls["LstApps"]) {
-        $sync.Controls["LstApps"].Add_SizeChanged({ Sync-WinForgeAppsGridColumns })
-        $sync.Controls["LstApps"].Add_Loaded({ Sync-WinForgeAppsGridColumns })
+    $sizeHost = if ($sync.Controls["ScrollApps"]) { $sync.Controls["ScrollApps"] } else { $sync.Controls["LstApps"] }
+    if ($sizeHost) {
+        $sizeHost.Add_SizeChanged({ Sync-WinForgeAppsGridColumns })
+        $sizeHost.Add_Loaded({ Sync-WinForgeAppsGridColumns })
     }
     Sync-WinForgeAppsScopeUi
     if ($sync.Controls["CmbWingetScope"]) {
@@ -341,16 +563,16 @@ function Register-WinForgeAppsEvents {
 
     Register-WinForgeCheckBoxChanged -ControlName "ChkAppsSelectedOnly" -Handler { Update-WinForgeAppsView }
     Register-WinForgeCheckBoxChanged -ControlName "ChkAppsHideInstalled" -Handler {
-        if (-not $sync.UpdatingAppFilters -and $sync.Controls["ChkAppsHideInstalled"].IsChecked -and $sync.Controls["ChkAppsInstalledOnly"] -and $sync.Controls["ChkAppsInstalledOnly"].IsChecked) {
-            $sync.UpdatingAppFilters = $true
-            try { $sync.Controls["ChkAppsInstalledOnly"].IsChecked = $false } finally { $sync.UpdatingAppFilters = $false }
+        if (-not $sync["UpdatingAppFilters"] -and $sync["Controls"]["ChkAppsHideInstalled"].IsChecked -and $sync["Controls"]["ChkAppsInstalledOnly"] -and $sync["Controls"]["ChkAppsInstalledOnly"].IsChecked) {
+            $sync["UpdatingAppFilters"] = $true
+            try { $sync["Controls"]["ChkAppsInstalledOnly"].IsChecked = $false } finally { $sync["UpdatingAppFilters"] = $false }
         }
         Update-WinForgeAppsView
     }
     Register-WinForgeCheckBoxChanged -ControlName "ChkAppsInstalledOnly" -Handler {
-        if (-not $sync.UpdatingAppFilters -and $sync.Controls["ChkAppsInstalledOnly"].IsChecked -and $sync.Controls["ChkAppsHideInstalled"] -and $sync.Controls["ChkAppsHideInstalled"].IsChecked) {
-            $sync.UpdatingAppFilters = $true
-            try { $sync.Controls["ChkAppsHideInstalled"].IsChecked = $false } finally { $sync.UpdatingAppFilters = $false }
+        if (-not $sync["UpdatingAppFilters"] -and $sync["Controls"]["ChkAppsInstalledOnly"].IsChecked -and $sync["Controls"]["ChkAppsHideInstalled"] -and $sync["Controls"]["ChkAppsHideInstalled"].IsChecked) {
+            $sync["UpdatingAppFilters"] = $true
+            try { $sync["Controls"]["ChkAppsHideInstalled"].IsChecked = $false } finally { $sync["UpdatingAppFilters"] = $false }
         }
         Update-WinForgeAppsView
     }
@@ -430,21 +652,118 @@ function Register-WinForgeAppsEvents {
     $onAppCardChanged = {
         $sync.UserTouchedApps = $true
         $sync.UserOverrodeSelections = $true
+        Sync-WinForgeAppTileChecks
+        Sync-WinForgeAppGroupBadges
         Sync-WinForgeRuntimeSelection -FromApps
         Update-WinForgeAppSelectionCount
     }
-    Register-WinForgeListCheckHandler -ListName "LstApps" -OnChanged $onAppCardChanged
-    Register-WinForgeCardClick -ListName "LstApps" -OnChanged $onAppCardChanged
+    $lstApps = $sync.Controls["LstApps"]
+    if ($lstApps) {
+        $onTileCheckRouted = [System.Windows.RoutedEventHandler]{
+            param($sender, $e)
+            if ($sync["UpdatingListViews"]) { return }
+            if ($e.OriginalSource -is [System.Windows.Controls.CheckBox] -and $e.OriginalSource.IsLoaded) {
+                & $onAppCardChanged
+            }
+        }.GetNewClosure()
+        $lstApps.AddHandler([System.Windows.Controls.Primitives.ToggleButton]::CheckedEvent, $onTileCheckRouted)
+        $lstApps.AddHandler([System.Windows.Controls.Primitives.ToggleButton]::UncheckedEvent, $onTileCheckRouted)
 
-    if ($sync.Controls["BtnAppsSelectVisible"]) {
-        $sync.Controls["BtnAppsSelectVisible"].Add_Click({
-            $sync.UserTouchedApps = $true
-            $sync.UserOverrodeSelections = $true
-            $visible = $sync.Controls["LstApps"].ItemsSource
-            if ($visible) {
-                foreach ($item in $visible) {
-                    if (-not (Test-WinForgeAppInstalled $item)) { $item.IsSelected = $true }
+        $onAccordionToggled = [System.Windows.RoutedEventHandler]{
+            param($sender, $e)
+            if ($sync["UpdatingAppAccordions"]) { return }
+            $exp = $e.OriginalSource -as [System.Windows.Controls.Expander]
+            if (-not $exp) { return }
+            $grp = $exp.DataContext
+            if ($grp -and $grp.PSObject.Properties["GroupKey"]) {
+                $expState = [bool]$exp.IsExpanded
+                $grp.IsExpanded = $expState
+                if (-not $sync["IsAppFilterActive"]) {
+                    if (-not $sync["AppGroupManualExpanded"]) { $sync["AppGroupManualExpanded"] = @{ "__RECOMMENDED__" = $true } }
+                    $sync["AppGroupManualExpanded"][[string]$grp.GroupKey] = $expState
                 }
+            }
+            Sync-WinForgeAppsGridColumns
+            Sync-WinForgeAppsToggleGroupsButton
+        }.GetNewClosure()
+        $lstApps.AddHandler([System.Windows.Controls.Expander]::ExpandedEvent, $onAccordionToggled)
+        $lstApps.AddHandler([System.Windows.Controls.Expander]::CollapsedEvent, $onAccordionToggled)
+
+        $lstApps.Add_MouseLeftButtonUp({
+            param($sender, $e)
+            $cur = $e.OriginalSource
+            $cardBorder = $null
+            while ($cur -is [System.Windows.DependencyObject]) {
+                if (($cur -is [System.Windows.Controls.CheckBox]) -or ($cur -is [System.Windows.Controls.Primitives.ToggleButton]) -or ($cur -is [System.Windows.Controls.Button])) { return }
+                if (($cur -is [System.Windows.Controls.Border]) -and ($cur.Name -eq "card")) { $cardBorder = $cur; break }
+                $cur = [System.Windows.Media.VisualTreeHelper]::GetParent($cur)
+            }
+            if ($cardBorder) {
+                $chk = Find-WinForgeVisualChild -Parent $cardBorder -TargetType ([System.Windows.Controls.CheckBox])
+                if ($chk) {
+                    $chk.IsChecked = (-not [bool]$chk.IsChecked)
+                    if (-not $chk.IsLoaded) { & $onAppCardChanged }
+                }
+            }
+        }.GetNewClosure())
+
+        $lstApps.Add_PreviewKeyDown({
+            param($sender, $e)
+            if ($e.Key -ne [System.Windows.Input.Key]::Space) { return }
+            $focused = [System.Windows.Input.Keyboard]::FocusedElement
+            if ($focused -is [System.Windows.Controls.CheckBox] -or $focused -is [System.Windows.Controls.Primitives.ToggleButton]) { return }
+            $cur = $focused -as [System.Windows.DependencyObject]
+            $cardBorder = $null
+            while ($cur -is [System.Windows.DependencyObject]) {
+                if (($cur -is [System.Windows.Controls.Border]) -and ($cur.Name -eq "card")) { $cardBorder = $cur; break }
+                $cur = [System.Windows.Media.VisualTreeHelper]::GetParent($cur)
+            }
+            if ($cardBorder) {
+                $chk = Find-WinForgeVisualChild -Parent $cardBorder -TargetType ([System.Windows.Controls.CheckBox])
+                if ($chk) {
+                    $chk.IsChecked = (-not [bool]$chk.IsChecked)
+                    if (-not $chk.IsLoaded) { & $onAppCardChanged }
+                    $e.Handled = $true
+                }
+            }
+        }.GetNewClosure())
+    }
+
+    if ($sync["Controls"]["BtnAppsToggleGroups"]) {
+        $sync["Controls"]["BtnAppsToggleGroups"].Add_Click({
+            $groups = if ($sync["AppCategoryGroups"]) { @($sync["AppCategoryGroups"]) } else { @() }
+            if ($groups.Count -eq 0) { return }
+            $allExpanded = (@($groups | Where-Object { -not $_.IsExpanded }).Count -eq 0)
+            $target = (-not $allExpanded)
+            $sync["UpdatingAppAccordions"] = $true
+            try {
+                foreach ($g in $groups) {
+                    $g.IsExpanded = $target
+                    if (-not $sync["IsAppFilterActive"]) {
+                        if (-not $sync["AppGroupManualExpanded"]) { $sync["AppGroupManualExpanded"] = @{ "__RECOMMENDED__" = $true } }
+                        $sync["AppGroupManualExpanded"][[string]$g.GroupKey] = $target
+                    }
+                }
+                if ($sync["Controls"]["LstApps"]) {
+                    foreach ($exp in (Get-WinForgeVisualDescendants -Parent $sync["Controls"]["LstApps"] -TargetType ([System.Windows.Controls.Expander]))) {
+                        $exp.IsExpanded = $target
+                    }
+                }
+            } finally {
+                $sync["UpdatingAppAccordions"] = $false
+            }
+            Sync-WinForgeAppsGridColumns
+            Sync-WinForgeAppsToggleGroupsButton
+        })
+    }
+
+    if ($sync["Controls"]["BtnAppsSelectVisible"]) {
+        $sync["Controls"]["BtnAppsSelectVisible"].Add_Click({
+            $sync["UserTouchedApps"] = $true
+            $sync["UserOverrodeSelections"] = $true
+            $visible = if ($sync["VisibleAppItems"]) { $sync["VisibleAppItems"] } else { @() }
+            foreach ($item in $visible) {
+                if (-not (Test-WinForgeAppInstalled $item)) { $item.IsSelected = $true }
             }
             Sync-WinForgeRuntimeSelection -FromApps
             Update-WinForgeAppsView

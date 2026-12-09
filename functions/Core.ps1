@@ -129,45 +129,59 @@ function Set-WinForgeRegistryValue {
 }
 
 function Resolve-WinForgePreset {
-    <# Resolves a setup preset and recursively inherits Apps, Tweaks, and cleanup defaults via Extends. #>
+    <# Resolves a setup preset and recursively inherits Apps, Tweaks, ServiceModes, and cleanup defaults via Extends. #>
     param(
         [Parameter(Mandatory = $true)][string]$PresetKey,
         [string[]]$Visited = @()
     )
 
-    if (-not ($sync.configs.presets -and $sync.configs.presets.PSObject.Properties[$PresetKey])) {
+    if (-not ($sync["configs"] -and $sync["configs"]["presets"] -and $sync["configs"]["presets"].PSObject.Properties[$PresetKey])) {
         return $null
     }
     if ($Visited -contains $PresetKey) {
         throw "Circular preset inheritance detected at '$PresetKey'."
     }
 
-    $raw = $sync.configs.presets.PSObject.Properties[$PresetKey].Value
+    $raw = $sync["configs"]["presets"].PSObject.Properties[$PresetKey].Value
     $appsList = New-Object System.Collections.Generic.List[string]
     $tweaksList = New-Object System.Collections.Generic.List[string]
     $seenApps = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $seenTweaks = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    $debloatSafe = [bool]$raw.DebloatDefaultSafe
+    $svcModes = @{}
+    $debloatSafe = [bool]($raw.PSObject.Properties["DebloatDefaultSafe"] -and $raw.DebloatDefaultSafe)
 
     if ($raw.PSObject.Properties["Extends"] -and -not [string]::IsNullOrWhiteSpace($raw.Extends)) {
         $parent = Resolve-WinForgePreset -PresetKey ([string]$raw.Extends) -Visited ($Visited + $PresetKey)
         if ($parent) {
             foreach ($pa in $parent.Apps) { if ($seenApps.Add($pa)) { $appsList.Add($pa) } }
             foreach ($pt in $parent.Tweaks) { if ($seenTweaks.Add($pt)) { $tweaksList.Add($pt) } }
+            if ($parent.PSObject.Properties["ServiceModes"] -and $parent.ServiceModes) {
+                foreach ($pk in $parent.ServiceModes.Keys) {
+                    $svcModes[[string]$pk] = [string]$parent.ServiceModes[$pk]
+                }
+            }
             $debloatSafe = ($debloatSafe -or [bool]$parent.DebloatDefaultSafe)
         }
     }
 
-    if ($raw.Apps) { foreach ($a in $raw.Apps) { if ($a -and $seenApps.Add($a)) { $appsList.Add($a) } } }
-    if ($raw.Tweaks) { foreach ($t in $raw.Tweaks) { if ($t -and $seenTweaks.Add($t)) { $tweaksList.Add($t) } } }
+    if ($raw.PSObject.Properties["Apps"] -and $raw.Apps) { foreach ($a in $raw.Apps) { if ($a -and $seenApps.Add($a)) { $appsList.Add($a) } } }
+    if ($raw.PSObject.Properties["Tweaks"] -and $raw.Tweaks) { foreach ($t in $raw.Tweaks) { if ($t -and $seenTweaks.Add($t)) { $tweaksList.Add($t) } } }
+    if ($raw.PSObject.Properties["ServiceModes"] -and $raw.ServiceModes) {
+        foreach ($sp in $raw.ServiceModes.PSObject.Properties) {
+            if ($sp.Value -in @("Automatic", "Manual", "Disabled")) {
+                $svcModes[[string]$sp.Name] = [string]$sp.Value
+            }
+        }
+    }
 
     return [PSCustomObject]@{
         Key                = $PresetKey
-        Name               = [string]$raw.Name
-        Description        = [string]$raw.Description
+        Name               = if ($raw.PSObject.Properties["Name"]) { [string]$raw.Name } else { $PresetKey }
+        Description        = if ($raw.PSObject.Properties["Description"]) { [string]$raw.Description } else { "" }
         Extends            = if ($raw.PSObject.Properties["Extends"]) { [string]$raw.Extends } else { "" }
         Apps               = @($appsList)
         Tweaks             = @($tweaksList)
+        ServiceModes       = $svcModes
         DebloatDefaultSafe = $debloatSafe
     }
 }
@@ -651,6 +665,10 @@ function Export-WinForgeConfig {
         $defenderOut   = if ($hasUi -and $sync["Controls"]["ChkQueueDisableDefender"]) { [bool]$sync["Controls"]["ChkQueueDisableDefender"].IsChecked } else { [bool]$sync["SelectedDisableDefender"] }
         $xboxOut       = if ($hasUi -and $sync["Controls"]["ChkQueueRemoveXbox"]) { [bool]$sync["Controls"]["ChkQueueRemoveXbox"].IsChecked } else { [bool]$sync["SelectedRemoveXbox"] }
         $cleanCacheOut = if ($hasUi -and $sync["Controls"]["ChkPostCleanup"]) { [bool]$sync["Controls"]["ChkPostCleanup"].IsChecked } else { [bool]$sync["SelectedCleanCache"] }
+        $disNewStartOut = if ($hasUi -and $sync["Controls"]["ChkPostDisableNewStartup"]) { [bool]$sync["Controls"]["ChkPostDisableNewStartup"].IsChecked } else { [bool]$sync["SelectedDisableNewStartup"] }
+        $cleanShortOut  = if ($hasUi -and $sync["Controls"]["ChkPostCleanShortcuts"]) { [bool]$sync["Controls"]["ChkPostCleanShortcuts"].IsChecked } else { [bool]$sync["SelectedCleanNewShortcuts"] }
+        $compNameOut    = if ($hasUi -and $sync["Controls"]["TxtComputerName"]) { [string]$sync["Controls"]["TxtComputerName"].Text.Trim() } elseif ($sync["SelectedComputerName"]) { [string]$sync["SelectedComputerName"] } else { "" }
+        if ([string]::Equals($compNameOut, $env:COMPUTERNAME, [StringComparison]::OrdinalIgnoreCase)) { $compNameOut = "" }
         $wizardStepOut = if ($hasUi -and $null -ne $sync["CurrentWizardStep"]) { [int]$sync["CurrentWizardStep"] } else { 0 }
         $wingetScopeOut = if ($hasUi -and $sync["Controls"]["CmbWingetScope"] -and $sync["Controls"]["CmbWingetScope"].SelectedItem) {
             [string]$sync["Controls"]["CmbWingetScope"].SelectedItem.RawKey
@@ -707,8 +725,11 @@ function Export-WinForgeConfig {
             RemoveEdge      = $edgeOut
             DisableDefender = $defenderOut
             RemoveXbox      = $xboxOut
-            CleanCache      = $cleanCacheOut
-            Dns             = $dnsOut
+            CleanCache        = $cleanCacheOut
+            DisableNewStartup = $disNewStartOut
+            CleanNewShortcuts = $cleanShortOut
+            ComputerName      = $compNameOut
+            Dns               = $dnsOut
             UpdatePolicy    = $updatePolicyOut
             PowerPlanGuid   = $powerPlanOut
             Hibernation     = $hiberOut
@@ -752,7 +773,10 @@ function Import-WinForgeConfig {
         $sync.SelectedRemoveEdge      = [bool]($cfg.PSObject.Properties["RemoveEdge"] -and $cfg.RemoveEdge)
         $sync.SelectedDisableDefender = [bool]($cfg.PSObject.Properties["DisableDefender"] -and $cfg.DisableDefender)
         $sync.SelectedRemoveXbox      = [bool]($cfg.PSObject.Properties["RemoveXbox"] -and $cfg.RemoveXbox)
-        $sync.SelectedCleanCache      = [bool]($cfg.PSObject.Properties["CleanCache"] -and $cfg.CleanCache)
+        $sync.SelectedCleanCache        = [bool]($cfg.PSObject.Properties["CleanCache"] -and $cfg.CleanCache)
+        $sync.SelectedDisableNewStartup = [bool]($cfg.PSObject.Properties["DisableNewStartup"] -and $cfg.DisableNewStartup)
+        $sync.SelectedCleanNewShortcuts = [bool]($cfg.PSObject.Properties["CleanNewShortcuts"] -and $cfg.CleanNewShortcuts)
+        $sync.SelectedComputerName      = if ($cfg.PSObject.Properties["ComputerName"] -and $cfg.ComputerName) { [string]$cfg.ComputerName } else { "" }
         $sync.ImportedWizardStep      = if ($cfg.PSObject.Properties["WizardStep"]) { [Math]::Max(0, [Math]::Min(5, [int]$cfg.WizardStep)) } else { $null }
         $sync.SelectedDns             = if ($cfg.PSObject.Properties["Dns"] -and $cfg.Dns) { [string]$cfg.Dns } else { "__KEEP__" }
         $sync.WingetScope             = if ($cfg.PSObject.Properties["WingetScope"] -and $cfg.WingetScope) { [string]$cfg.WingetScope } else { "" }
@@ -801,6 +825,15 @@ function Import-WinForgeConfig {
         }
         if ($hasUi -and $sync.Controls["ChkPostCleanup"] -and $cfg.PSObject.Properties["CleanCache"]) {
             $sync.Controls["ChkPostCleanup"].IsChecked = $sync.SelectedCleanCache
+        }
+        if ($hasUi -and $sync.Controls["ChkPostDisableNewStartup"] -and $cfg.PSObject.Properties["DisableNewStartup"]) {
+            $sync.Controls["ChkPostDisableNewStartup"].IsChecked = $sync.SelectedDisableNewStartup
+        }
+        if ($hasUi -and $sync.Controls["ChkPostCleanShortcuts"] -and $cfg.PSObject.Properties["CleanNewShortcuts"]) {
+            $sync.Controls["ChkPostCleanShortcuts"].IsChecked = $sync.SelectedCleanNewShortcuts
+        }
+        if ($hasUi -and $sync.Controls["TxtComputerName"] -and $cfg.PSObject.Properties["ComputerName"]) {
+            $sync.Controls["TxtComputerName"].Text = if ($sync.SelectedComputerName) { $sync.SelectedComputerName } else { $env:COMPUTERNAME }
         }
         if ($hasUi -and $sync.Controls["CmbDnsProvider"] -and $sync.DnsItems -and $cfg.PSObject.Properties["Dns"]) {
             for ($di = 0; $di -lt $sync.DnsItems.Count; $di++) {
@@ -859,7 +892,7 @@ function Import-WinForgeConfig {
         $presetNames = if ($sync["configs"] -and $sync["configs"]["presets"]) { @($sync["configs"]["presets"].PSObject.Properties.Name) } else { @("EssentialFresh", "DeveloperWorkstation", "GamingLowLatency", "MinimalPrivacy") }
         if ($cfg.PSObject.Properties["Profile"] -and ($presetNames -contains [string]$cfg.Profile)) {
             $sync.SelectedHomeProfile = [string]$cfg.Profile
-            if (Get-Command New-WinForgeHomeProfiles -ErrorAction SilentlyContinue) { New-WinForgeHomeProfiles }
+            if ($hasUi -and (Get-Command New-WinForgeHomeProfiles -ErrorAction SilentlyContinue)) { New-WinForgeHomeProfiles }
         }
         if ($sync["GpuCardsModel"] -and ($cfg.PSObject.Properties["GpuPrimaryTool"] -or $cfg.PSObject.Properties["GpuDdu"])) {
             foreach ($gc in $sync["GpuCardsModel"]) {
@@ -894,8 +927,8 @@ function Export-WinForgeWingetJsonPackages {
     )
     try {
         $ids = @($WingetIds | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique)
-        if ($ids.Count -eq 0 -and $sync -and $sync.AppItems) {
-            $ids = @($sync.AppItems | Where-Object { $_.IsSelected -and $_.WingetId } | ForEach-Object { [string]$_.WingetId } | Select-Object -Unique)
+        if ($ids.Count -eq 0 -and $sync -and $sync["AppItems"]) {
+            $ids = @($sync["AppItems"] | Where-Object { $_.IsSelected -and $_.WingetId } | ForEach-Object { [string]$_.WingetId } | Select-Object -Unique)
         }
         $pkgs = @()
         foreach ($wid in $ids) {
@@ -941,4 +974,207 @@ function Import-WinForgeWingetJsonPackages {
         }
     } catch { }
     return @($ids)
+}
+
+function Test-WinForgeComputerName {
+    <# Validates a Windows NetBIOS computer name (1..15 chars, A-Z/0-9/hyphen, no leading/trailing hyphen, not all digits). #>
+    param([string]$Name = "")
+    if ([string]::IsNullOrWhiteSpace($Name)) { return $false }
+    $trimmed = $Name.Trim()
+    if ($trimmed.Length -lt 1 -or $trimmed.Length -gt 15) { return $false }
+    if ($trimmed -cnotmatch '^[A-Za-z0-9-]+$') { return $false }
+    if ($trimmed.StartsWith('-', [StringComparison]::Ordinal) -or $trimmed.EndsWith('-', [StringComparison]::Ordinal)) { return $false }
+    if ($trimmed -match '^\d+$') { return $false }
+    return $true
+}
+
+function Set-WinForgeComputerName {
+    <# Validates and applies a new Windows computer name cleanly with DryRun and same-name support. #>
+    param(
+        [string]$NewName = "",
+        [switch]$DryRun
+    )
+    $trimmed = if ($null -ne $NewName) { $NewName.Trim() } else { "" }
+    if (-not (Test-WinForgeComputerName -Name $trimmed)) {
+        Write-WinForgeLog -Level "ERROR" -Component "System" -Message "Invalid computer name '$trimmed' (must be 1-15 alphanumeric/hyphen chars, no leading/trailing hyphen, not all digits)."
+        return [PSCustomObject]@{ Success = $false; Changed = $false; RebootRequired = $false; CurrentName = $env:COMPUTERNAME; NewName = $trimmed; DryRun = [bool]$DryRun }
+    }
+    if ([string]::Equals($trimmed, $env:COMPUTERNAME, [StringComparison]::OrdinalIgnoreCase)) {
+        Write-WinForgeLog -Level "INFO" -Component "System" -Message "Computer name is already '$trimmed'."
+        return [PSCustomObject]@{ Success = $true; Changed = $false; RebootRequired = $false; CurrentName = $env:COMPUTERNAME; NewName = $trimmed; DryRun = [bool]$DryRun }
+    }
+    if ($DryRun) {
+        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [ComputerName] Rename-Computer -NewName '$trimmed' (reboot required)"
+        return [PSCustomObject]@{ Success = $true; Changed = $false; RebootRequired = $true; CurrentName = $env:COMPUTERNAME; NewName = $trimmed; DryRun = $true }
+    }
+    if (-not (Test-WinForgeAdmin)) {
+        Write-WinForgeLog -Level "WARN" -Component "System" -Message "Administrator rights required to rename computer to '$trimmed'."
+        return [PSCustomObject]@{ Success = $false; Changed = $false; RebootRequired = $false; CurrentName = $env:COMPUTERNAME; NewName = $trimmed; DryRun = $false }
+    }
+    try {
+        Rename-Computer -NewName $trimmed -Force -ErrorAction Stop | Out-Null
+        Write-WinForgeLog -Level "OK" -Component "System" -Message "Renamed computer '$env:COMPUTERNAME' -> '$trimmed' (reboot required to take full effect)."
+        return [PSCustomObject]@{ Success = $true; Changed = $true; RebootRequired = $true; CurrentName = $env:COMPUTERNAME; NewName = $trimmed; DryRun = $false }
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "System" -Message "Failed to rename computer to '$trimmed': $($_.Exception.Message)"
+        return [PSCustomObject]@{ Success = $false; Changed = $false; RebootRequired = $false; CurrentName = $env:COMPUTERNAME; NewName = $trimmed; DryRun = $false }
+    }
+}
+
+function ConvertTo-WinForgeHtmlEncoded {
+    <# Escapes untrusted text safely for single-file HTML report generation across PS 5.1 and PS 7+. #>
+    param([AllowNull()]$Text)
+    if ($null -eq $Text) { return "" }
+    return [System.Net.WebUtility]::HtmlEncode([string]$Text)
+}
+
+function Export-WinForgeHtmlReport {
+    <# Generates a standalone dark-themed HTML setup report with HTML-escaped app, tweak, error, and system details. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)]$ReportModel
+    )
+    try {
+        $parent = Split-Path -Path $Path -Parent
+        if ($parent -and (-not (Test-Path -LiteralPath $parent))) {
+            New-Item -ItemType Directory -Force -Path $parent | Out-Null
+        }
+
+        $getProp = {
+            param($obj, [string]$name, $defaultVal)
+            if ($null -eq $obj) { return $defaultVal }
+            if ($obj -is [System.Collections.IDictionary]) {
+                if ($obj.Contains($name)) { return $obj[$name] }
+                return $defaultVal
+            }
+            if ($obj.PSObject.Properties[$name]) { return $obj.$name }
+            return $defaultVal
+        }
+
+        $tel = if ($sync -and $sync["LastTelemetry"]) { $sync["LastTelemetry"] } else { $null }
+        $compName   = [string](& $getProp $ReportModel "ComputerName" $(if ($tel) { $tel.ComputerName } else { $env:COMPUTERNAME }))
+        $osCap      = [string](& $getProp $ReportModel "OSCaption" $(if ($tel) { $tel.OSCaption } else { [Environment]::OSVersion.VersionString }))
+        $osBuild    = [string](& $getProp $ReportModel "OSBuild" $(if ($tel) { $tel.OSBuild } else { "Build $([Environment]::OSVersion.Version.Build)" }))
+        $psVer      = [string](& $getProp $ReportModel "PSVersion" "$($PSVersionTable.PSVersion)")
+        $generated  = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
+        $elapsed    = [string](& $getProp $ReportModel "ElapsedSeconds" 0)
+        $cancelled  = [bool](& $getProp $ReportModel "Cancelled" $false)
+        $needReboot = [bool](& $getProp $ReportModel "NeedReboot" $false)
+        $rpFailed   = [bool](& $getProp $ReportModel "RestorePointFailed" $false)
+        $snapPath   = [string](& $getProp $ReportModel "SnapshotPath" "")
+
+        $appsOk     = [int](& $getProp $ReportModel "AppsInstalled" 0)
+        $appsSkip   = [int](& $getProp $ReportModel "AppsSkipped" 0)
+        $appsFail   = [int](& $getProp $ReportModel "AppsFailed" 0)
+        $twOk       = [int](& $getProp $ReportModel "TweaksApplied" 0)
+        $twFail     = [int](& $getProp $ReportModel "TweaksFailed" 0)
+        $debRemoved = [int](& $getProp $ReportModel "DebloatRemoved" 0)
+        $otherFail  = [int](& $getProp $ReportModel "OtherFailed" 0)
+        $dnsText    = [string](& $getProp $ReportModel "Dns" "")
+        $powerText  = [string](& $getProp $ReportModel "PowerPlan" "")
+        $shortcutsN = [int](& $getProp $ReportModel "ShortcutsRemoved" 0)
+        $startupN   = [int](& $getProp $ReportModel "StartupDisabled" 0)
+        $newHost    = [string](& $getProp $ReportModel "RenamedComputer" "")
+
+        $instNames  = @(& $getProp $ReportModel "InstalledAppNames" @() | Where-Object { $_ })
+        $skipNames  = @(& $getProp $ReportModel "SkippedAppNames" @() | Where-Object { $_ })
+        $failNames  = @(& $getProp $ReportModel "FailedAppNames" @() | Where-Object { $_ })
+        $failDetails = @(& $getProp $ReportModel "FailureDetails" @() | Where-Object { $_ })
+        $twTitles   = @(& $getProp $ReportModel "AppliedTweakTitles" @() | Where-Object { $_ })
+
+        $sb = New-Object System.Text.StringBuilder
+        $null = $sb.AppendLine("<!DOCTYPE html>")
+        $null = $sb.AppendLine("<html lang=`"en`">")
+        $null = $sb.AppendLine("<head>")
+        $null = $sb.AppendLine("<meta charset=`"utf-8`">")
+        $null = $sb.AppendLine("<meta name=`"viewport`" content=`"width=device-width, initial-scale=1`">")
+        $null = $sb.AppendLine("<title>WinForge Setup Report - $(ConvertTo-WinForgeHtmlEncoded $compName)</title>")
+        $null = $sb.AppendLine("<style>")
+        $null = $sb.AppendLine(":root{--bg:#0B0E14;--card:#151B23;--card2:#11161F;--border:#242E3F;--text:#F4F4F5;--muted:#94A3B8;--accent:#38BDF8;--ok:#4ADE80;--warn:#FBBF24;--err:#F87171;}")
+        $null = $sb.AppendLine("*{box-sizing:border-box}body{margin:0;padding:28px;background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-apple-system,sans-serif;line-height:1.5}")
+        $null = $sb.AppendLine(".wrap{max-width:1040px;margin:0 auto}.hdr{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px 24px;margin-bottom:18px}")
+        $null = $sb.AppendLine("h1{margin:0;font-size:22px;font-weight:700;color:var(--text)}h2{margin:0 0 12px;font-size:15px;font-weight:600;color:var(--accent)}")
+        $null = $sb.AppendLine(".meta{color:var(--muted);font-size:13px}.badges{display:flex;flex-wrap:wrap;gap:8px}.badge{padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#1E2633;border:1px solid var(--border)}")
+        $null = $sb.AppendLine(".ok{color:var(--ok);border-color:#235334;background:#12261C}.warn{color:var(--warn);border-color:#784F16;background:#2A1F12}.err{color:var(--err);border-color:#7F1D1D;background:#2C1619}")
+        $null = $sb.AppendLine(".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}")
+        $null = $sb.AppendLine(".kpi{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px}.kpi .v{font-size:24px;font-weight:700}.kpi .l{font-size:12px;color:var(--muted)}")
+        $null = $sb.AppendLine(".sec{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px 22px;margin-bottom:16px}")
+        $null = $sb.AppendLine(".chips{display:flex;flex-wrap:wrap;gap:7px}.chip{background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:4px 10px;font-size:12.5px}")
+        $null = $sb.AppendLine("table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--border)}th{color:var(--muted);font-weight:600}code{font-family:Consolas,monospace;color:var(--accent);font-size:12px}")
+        $null = $sb.AppendLine("</style>")
+        $null = $sb.AppendLine("</head>")
+        $null = $sb.AppendLine("<body><div class=`"wrap`">")
+
+        $null = $sb.AppendLine("<div class=`"hdr`"><div><h1>WinForge Setup Report</h1><div class=`"meta`">$(ConvertTo-WinForgeHtmlEncoded $compName) &#183; $(ConvertTo-WinForgeHtmlEncoded $osCap) &#183; $(ConvertTo-WinForgeHtmlEncoded $osBuild) &#183; PS $(ConvertTo-WinForgeHtmlEncoded $psVer) &#183; $(ConvertTo-WinForgeHtmlEncoded $generated)</div></div>")
+        $null = $sb.AppendLine("<div class=`"badges`"><span class=`"badge`">Duration: $(ConvertTo-WinForgeHtmlEncoded $elapsed)s</span>")
+        if ($cancelled) { $null = $sb.AppendLine("<span class=`"badge warn`">Cancelled</span>") }
+        if ($needReboot) { $null = $sb.AppendLine("<span class=`"badge warn`">Reboot Recommended</span>") }
+        if (($appsFail + $twFail + $otherFail) -eq 0 -and -not $cancelled) { $null = $sb.AppendLine("<span class=`"badge ok`">Completed Cleanly</span>") } else { $null = $sb.AppendLine("<span class=`"badge err`">Warnings / Failures</span>") }
+        $null = $sb.AppendLine("</div></div>")
+
+        $null = $sb.AppendLine("<div class=`"grid`">")
+        $null = $sb.AppendLine("<div class=`"kpi`"><div class=`"v ok`">$appsOk</div><div class=`"l`">Apps Installed</div></div>")
+        $null = $sb.AppendLine("<div class=`"kpi`"><div class=`"v`">$appsSkip</div><div class=`"l`">Apps Skipped</div></div>")
+        $null = $sb.AppendLine("<div class=`"kpi`"><div class=`"v $(if ($appsFail -gt 0) { 'err' })`">$appsFail</div><div class=`"l`">Apps Failed</div></div>")
+        $null = $sb.AppendLine("<div class=`"kpi`"><div class=`"v ok`">$twOk</div><div class=`"l`">Tweaks Applied</div></div>")
+        $null = $sb.AppendLine("<div class=`"kpi`"><div class=`"v`">$debRemoved</div><div class=`"l`">Cleanup Removed</div></div>")
+        $null = $sb.AppendLine("<div class=`"kpi`"><div class=`"v`">$($twFail + $otherFail)</div><div class=`"l`">Other Failures</div></div>")
+        $null = $sb.AppendLine("</div>")
+
+        if ($instNames.Count -gt 0 -or $skipNames.Count -gt 0) {
+            $null = $sb.AppendLine("<div class=`"sec`"><h2>Applications</h2>")
+            if ($instNames.Count -gt 0) {
+                $null = $sb.AppendLine("<div class=`"meta`" style=`"margin-bottom:6px`">Installed ($($instNames.Count)):</div><div class=`"chips`" style=`"margin-bottom:12px`">")
+                foreach ($n in $instNames) { $null = $sb.AppendLine("<span class=`"chip`">$(ConvertTo-WinForgeHtmlEncoded $n)</span>") }
+                $null = $sb.AppendLine("</div>")
+            }
+            if ($skipNames.Count -gt 0) {
+                $null = $sb.AppendLine("<div class=`"meta`" style=`"margin-bottom:6px`">Already Installed / Skipped ($($skipNames.Count)):</div><div class=`"chips`">")
+                foreach ($n in $skipNames) { $null = $sb.AppendLine("<span class=`"chip`">$(ConvertTo-WinForgeHtmlEncoded $n)</span>") }
+                $null = $sb.AppendLine("</div>")
+            }
+            $null = $sb.AppendLine("</div>")
+        }
+
+        if ($failDetails.Count -gt 0 -or $failNames.Count -gt 0) {
+            $null = $sb.AppendLine("<div class=`"sec`"><h2 style=`"color:var(--err)`">Application Failure Diagnostics</h2><table><thead><tr><th>Application</th><th>Winget ID</th><th>Exit Code</th><th>Reason</th></tr></thead><tbody>")
+            if ($failDetails.Count -gt 0) {
+                foreach ($fd in $failDetails) {
+                    $fn = ConvertTo-WinForgeHtmlEncoded (& $getProp $fd "Name" "")
+                    $fw = ConvertTo-WinForgeHtmlEncoded (& $getProp $fd "WingetId" "")
+                    $fc = ConvertTo-WinForgeHtmlEncoded (& $getProp $fd "ExitCode" "")
+                    $fr = ConvertTo-WinForgeHtmlEncoded (& $getProp $fd "Reason" "")
+                    $null = $sb.AppendLine("<tr><td>$fn</td><td><code>$fw</code></td><td><code>$fc</code></td><td>$fr</td></tr>")
+                }
+            } else {
+                foreach ($fnRaw in $failNames) {
+                    $null = $sb.AppendLine("<tr><td>$(ConvertTo-WinForgeHtmlEncoded $fnRaw)</td><td>-</td><td>-</td><td>Install failed</td></tr>")
+                }
+            }
+            $null = $sb.AppendLine("</tbody></table></div>")
+        }
+
+        if ($twTitles.Count -gt 0) {
+            $null = $sb.AppendLine("<div class=`"sec`"><h2>Applied Tweaks ($($twTitles.Count))</h2><div class=`"chips`">")
+            foreach ($tt in $twTitles) { $null = $sb.AppendLine("<span class=`"chip`">$(ConvertTo-WinForgeHtmlEncoded $tt)</span>") }
+            $null = $sb.AppendLine("</div></div>")
+        }
+
+        $null = $sb.AppendLine("<div class=`"sec`"><h2>System &amp; Post-Setup Actions</h2><table><tbody>")
+        $null = $sb.AppendLine("<tr><th>Restore Point</th><td>$(if ($rpFailed) { 'Skipped / Failed' } else { 'Created or Bypassed' })</td></tr>")
+        if ($snapPath)   { $null = $sb.AppendLine("<tr><th>Registry Snapshot</th><td><code>$(ConvertTo-WinForgeHtmlEncoded $snapPath)</code></td></tr>") }
+        if ($newHost)    { $null = $sb.AppendLine("<tr><th>Computer Name</th><td><code>$(ConvertTo-WinForgeHtmlEncoded $newHost)</code></td></tr>") }
+        if ($dnsText)    { $null = $sb.AppendLine("<tr><th>DNS Profile</th><td>$(ConvertTo-WinForgeHtmlEncoded $dnsText)</td></tr>") }
+        if ($powerText)  { $null = $sb.AppendLine("<tr><th>Power Plan</th><td>$(ConvertTo-WinForgeHtmlEncoded $powerText)</td></tr>") }
+        $null = $sb.AppendLine("<tr><th>Post-Setup Cleanup</th><td>New startup disabled: $startupN &#183; New desktop shortcuts removed: $shortcutsN</td></tr>")
+        $null = $sb.AppendLine("</tbody></table></div>")
+
+        $null = $sb.AppendLine("</div></body></html>")
+        [System.IO.File]::WriteAllText($Path, $sb.ToString(), [System.Text.UTF8Encoding]::new($false))
+        Write-WinForgeLog -Level "OK" -Component "Report" -Message "Saved HTML setup report -> $Path"
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "ERROR" -Component "Report" -Message "Failed exporting HTML report: $($_.Exception.Message)"
+        return $false
+    }
 }

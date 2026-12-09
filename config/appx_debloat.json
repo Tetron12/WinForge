@@ -4,8 +4,8 @@
     "Name": "Surface Hub",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (Microsoft.SurfaceHub).",
-    "Recommendation": "optional",
-    "SelectedByDefault": false
+    "Recommendation": "safe",
+    "SelectedByDefault": true
   },
   {
     "PackageId": "Microsoft.RemoteDesktop",
@@ -20,8 +20,8 @@
     "Name": "Whiteboard",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (Microsoft.Whiteboard).",
-    "Recommendation": "optional",
-    "SelectedByDefault": false
+    "Recommendation": "safe",
+    "SelectedByDefault": true
   },
   {
     "PackageId": "Microsoft.WindowsStore",
@@ -37,7 +37,7 @@
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (Microsoft.windowscommunicationsapps).",
     "Recommendation": "safe",
-    "SelectedByDefault": false
+    "SelectedByDefault": true
   },
   {
     "PackageId": "Microsoft.MSPaint",
@@ -52,8 +52,8 @@
     "Name": "M365 Companions",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (Microsoft.M365Companions).",
-    "Recommendation": "optional",
-    "SelectedByDefault": false
+    "Recommendation": "safe",
+    "SelectedByDefault": true
   },
   {
     "PackageId": "Microsoft.OneDrive",
@@ -68,8 +68,8 @@
     "Name": "Windows365",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (MicrosoftCorporationII.Windows365).",
-    "Recommendation": "optional",
-    "SelectedByDefault": false
+    "Recommendation": "safe",
+    "SelectedByDefault": true
   },
   {
     "PackageId": "Microsoft.People",
@@ -77,7 +77,7 @@
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (Microsoft.People).",
     "Recommendation": "safe",
-    "SelectedByDefault": false
+    "SelectedByDefault": true
   },
   {
     "PackageId": "B9ECED6F.ASUSPCAssistant",
@@ -140,8 +140,8 @@
     "Name": "Web Experience",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (MicrosoftWindows.Client.WebExperience).",
-    "Recommendation": "optional",
-    "SelectedByDefault": false
+    "Recommendation": "safe",
+    "SelectedByDefault": true
   },
   {
     "PackageId": "AD2F1837.OMENCommandCenter",
@@ -156,8 +156,8 @@
     "Name": "Widgets Platform Runtime",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (Microsoft.WidgetsPlatformRuntime).",
-    "Recommendation": "optional",
-    "SelectedByDefault": false
+    "Recommendation": "safe",
+    "SelectedByDefault": true
   },
   {
     "PackageId": "NYTCrossword",
@@ -364,16 +364,16 @@
     "Name": "HP Registration",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (AD2F1837.HPRegistration).",
-    "Recommendation": "optional",
-    "SelectedByDefault": false
+    "Recommendation": "safe",
+    "SelectedByDefault": true
   },
   {
     "PackageId": "AD2F1837.HPJumpStarts",
     "Name": "HP Jump Starts",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (AD2F1837.HPJumpStarts).",
-    "Recommendation": "optional",
-    "SelectedByDefault": false
+    "Recommendation": "safe",
+    "SelectedByDefault": true
   },
   {
     "PackageId": "AD2F1837.HPFileViewer",
@@ -412,40 +412,40 @@
     "Name": "Lenovo Vantage Service",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (LenovoCompanyLimited.LenovoVantageService).",
-    "Recommendation": "optional",
-    "SelectedByDefault": false
+    "Recommendation": "safe",
+    "SelectedByDefault": true
   },
   {
     "PackageId": "E046963F.LenovoCompanion",
     "Name": "Lenovo Companion",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (E046963F.LenovoCompanion).",
-    "Recommendation": "optional",
-    "SelectedByDefault": false
+    "Recommendation": "safe",
+    "SelectedByDefault": true
   },
   {
     "PackageId": "DellInc.DellSupportAssistforPCs",
     "Name": "Dell Support Assistfor P Cs",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (DellInc.DellSupportAssistforPCs).",
-    "Recommendation": "optional",
-    "SelectedByDefault": false
+    "Recommendation": "safe",
+    "SelectedByDefault": true
   },
   {
     "PackageId": "DellInc.DellMobileConnect",
     "Name": "Dell Mobile Connect",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (DellInc.DellMobileConnect).",
-    "Recommendation": "optional",
-    "SelectedByDefault": false
+    "Recommendation": "safe",
+    "SelectedByDefault": true
   },
   {
     "PackageId": "DellInc.DellDigitalDelivery",
     "Name": "Dell Digital Delivery",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (DellInc.DellDigitalDelivery).",
-    "Recommendation": "optional",
-    "SelectedByDefault": false
+    "Recommendation": "safe",
+    "SelectedByDefault": true
   },
   {
     "PackageId": "AD2F1837.HPSystemInformation",
@@ -460,16 +460,16 @@
     "Name": "HP Sure Shield AI",
     "Category": "AI & Assistants",
     "Description": "Windows built-in or pre-installed package (AD2F1837.HPSureShieldAI).",
-    "Recommendation": "optional",
-    "SelectedByDefault": false
+    "Recommendation": "safe",
+    "SelectedByDefault": true
   },
   {
     "PackageId": "AD2F1837.HPWelcome",
     "Name": "HP Welcome",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (AD2F1837.HPWelcome).",
-    "Recommendation": "optional",
-    "SelectedByDefault": false
+    "Recommendation": "safe",
+    "SelectedByDefault": true
   },
   {
     "PackageId": "AD2F1837.myHP",
@@ -492,16 +492,16 @@
     "Name": "Samsung Welcome",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCO.LTD.SamsungWelcome).",
-    "Recommendation": "optional",
-    "SelectedByDefault": false
+    "Recommendation": "safe",
+    "SelectedByDefault": true
   },
   {
     "PackageId": "SAMSUNGELECTRONICSCO.LTD.Bixby",
     "Name": "Bixby",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (SAMSUNGELECTRONICSCO.LTD.Bixby).",
-    "Recommendation": "optional",
-    "SelectedByDefault": false
+    "Recommendation": "safe",
+    "SelectedByDefault": true
   },
   {
     "PackageId": "SAMSUNGELECTRONICSCO.LTD.SmartThingsWindows",
@@ -572,24 +572,24 @@
     "Name": "HP Connected Music",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (AD2F1837.HPConnectedMusic).",
-    "Recommendation": "optional",
-    "SelectedByDefault": false
+    "Recommendation": "safe",
+    "SelectedByDefault": true
   },
   {
     "PackageId": "AD2F1837.HPAIExperienceCenter",
     "Name": "HPAI Experience Center",
     "Category": "AI & Assistants",
     "Description": "Windows built-in or pre-installed package (AD2F1837.HPAIExperienceCenter).",
-    "Recommendation": "optional",
-    "SelectedByDefault": false
+    "Recommendation": "safe",
+    "SelectedByDefault": true
   },
   {
     "PackageId": "AD2F1837.HPConnectedPhotopoweredbySnapfish",
     "Name": "HP Connected Photopoweredby Snapfish",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (AD2F1837.HPConnectedPhotopoweredbySnapfish).",
-    "Recommendation": "optional",
-    "SelectedByDefault": false
+    "Recommendation": "safe",
+    "SelectedByDefault": true
   },
   {
     "PackageId": "AD2F1837.HPEasyClean",
@@ -628,8 +628,8 @@
     "Name": "Acer Registration",
     "Category": "Built-in & Sponsored Apps",
     "Description": "Windows built-in or pre-installed package (AcerIncorporated.AcerRegistration).",
-    "Recommendation": "optional",
-    "SelectedByDefault": false
+    "Recommendation": "safe",
+    "SelectedByDefault": true
   },
   {
     "PackageId": "LGElectronics.LGMonitorApp",
@@ -877,7 +877,7 @@
     "Category": "Microsoft Apps",
     "Description": "Provides modern email management, calendar scheduling, and contact organization features.",
     "Recommendation": "safe",
-    "SelectedByDefault": false
+    "SelectedByDefault": true
   },
   {
     "PackageId": "Clipchamp.Clipchamp",
@@ -900,16 +900,16 @@
     "Name": "Clock",
     "Category": "Utilities & Productivity",
     "Description": "Features world clocks, alarms, countdown timers, stopwatches, and dedicated focus session tracking.",
-    "Recommendation": "safe",
-    "SelectedByDefault": true
+    "Recommendation": "optional",
+    "SelectedByDefault": false
   },
   {
     "PackageId": "Microsoft.WindowsSoundRecorder",
     "Name": "Sound Recorder",
     "Category": "Utilities & Productivity",
     "Description": "Records and trims live audio inputs with simple microphone adjustment controls.",
-    "Recommendation": "safe",
-    "SelectedByDefault": true
+    "Recommendation": "optional",
+    "SelectedByDefault": false
   },
   {
     "PackageId": "Microsoft.Paint",

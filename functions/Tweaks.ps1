@@ -750,12 +750,16 @@ function Get-WinForgeTweakSnapshotList {
     try {
         foreach ($f in @(Get-ChildItem -LiteralPath $dir -Filter "snapshot_*.json" -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)) {
             $meta = try { ([System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)) | ConvertFrom-Json } catch { $null }
+            $hasCreated = ($meta -and $meta.PSObject.Properties["CreatedAt"] -and $meta.CreatedAt)
+            $hasCount   = ($meta -and $meta.PSObject.Properties["EntryCount"] -and $null -ne $meta.EntryCount)
+            $hasEntries = ($meta -and $meta.PSObject.Properties["Entries"] -and $meta.Entries)
+            $cntVal     = if ($hasCount) { [int]$meta.EntryCount } elseif ($hasEntries) { @($meta.Entries).Count } else { 0 }
             $list += [PSCustomObject]@{
                 Path       = $f.FullName
                 FileName   = $f.Name
-                CreatedAt  = if ($meta -and $meta.CreatedAt) { [string]$meta.CreatedAt } else { $f.LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss") }
-                EntryCount = if ($meta -and $null -ne $meta.EntryCount) { [int]$meta.EntryCount } elseif ($meta -and $meta.Entries) { @($meta.Entries).Count } else { 0 }
-                Display    = "$($f.Name) ($(if ($meta -and $meta.EntryCount) { $meta.EntryCount } else { 0 }))"
+                CreatedAt  = if ($hasCreated) { [string]$meta.CreatedAt } else { $f.LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss") }
+                EntryCount = $cntVal
+                Display    = "$($f.Name) ($cntVal)"
             }
         }
     } catch { }

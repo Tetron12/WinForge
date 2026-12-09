@@ -84,6 +84,7 @@ function Get-WinForgeStartupItems {
                 $isOrp = Test-WinForgeStartupTargetOrphan -Command $cmd
                 $items += [PSCustomObject]@{
                     Id           = "$($src.Scope)::$($p.Name)"
+                    Key          = "$($src.Scope)::$($p.Name)"
                     Name         = $p.Name
                     Command      = $cmd
                     Scope        = $src.Scope
@@ -126,6 +127,7 @@ function Get-WinForgeStartupItems {
                 $isOrp = Test-WinForgeStartupTargetOrphan -Command $file.FullName
                 $items += [PSCustomObject]@{
                     Id           = "$($fs.Scope)::$($file.Name)"
+                    Key          = "$($fs.Scope)::$($file.Name)"
                     Name         = [System.IO.Path]::GetFileNameWithoutExtension($file.Name)
                     ValueName    = $file.Name
                     Command      = $file.FullName
@@ -157,6 +159,7 @@ function Get-WinForgeStartupItems {
                 $isOrp = Test-WinForgeStartupTargetOrphan -Command $exe
                 $items += [PSCustomObject]@{
                     Id           = "Task::$($tsk.TaskPath)$($tsk.TaskName)"
+                    Key          = "Task::$($tsk.TaskPath)$($tsk.TaskName)"
                     Name         = $tsk.TaskName
                     TaskPath     = $tsk.TaskPath
                     TaskName     = $tsk.TaskName
@@ -249,7 +252,7 @@ function Get-WinForgeStartupExecutablePath {
         $candidate = $Matches[1]
     } elseif ($raw -match '^([^\s]+\.(?:exe|cmd|bat|lnk|ps1|vbs|msc))\b') {
         $candidate = $Matches[1]
-    } elseif ($raw -match '^([A-Za-z]:\\.*?\.(?:exe|cmd|bat|lnk|ps1|vbs|msc))(?:\s|$)') {
+    } elseif ($raw -cmatch '^([A-Za-z]:\\.*?\.(?i:exe|cmd|bat|lnk|ps1|vbs|msc))(?:\s|$)') {
         $candidate = $Matches[1]
     } elseif (Test-Path -LiteralPath $raw -ErrorAction SilentlyContinue) {
         $candidate = $raw
@@ -279,7 +282,7 @@ function Test-WinForgeStartupTargetOrphan {
     if ($Command -match '^(?:https?|ms-[a-z-]+|steam):') { return $false }
     $resolved = Get-WinForgeStartupExecutablePath -Command $Command
     if ([string]::IsNullOrWhiteSpace($resolved)) { return $false }
-    if ($resolved -match '[\\/]' -or $resolved -match '^[A-Za-z]:') {
+    if ($resolved -match '[\\/]' -or $resolved -cmatch '^[A-Za-z]:') {
         return (-not (Test-Path -LiteralPath $resolved -ErrorAction SilentlyContinue))
     }
     return ($null -eq (Get-Command $resolved -ErrorAction SilentlyContinue))
@@ -337,4 +340,43 @@ function Open-WinForgeStartupLocation {
         return $true
     }
     return $false
+}
+
+function Disable-WinForgeNewStartupEntries {
+    <# Disables only newly added enabled startup entries not present in BaselineKeys captured before app installs. #>
+    param(
+        [string[]]$BaselineKeys = @(),
+        [switch]$DryRun
+    )
+
+    $baseSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($bk in @($BaselineKeys)) {
+        if (-not [string]::IsNullOrWhiteSpace($bk)) { $null = $baseSet.Add($bk.Trim()) }
+    }
+
+    $currentItems = @(Get-WinForgeStartupItems)
+    $disabledKeys = New-Object System.Collections.Generic.List[string]
+    foreach ($it in $currentItems) {
+        if (-not $it -or (-not $it.IsEnabled)) { continue }
+        $k = if ($it.PSObject.Properties["Key"] -and $it.Key) { [string]$it.Key } else { [string]$it.Id }
+        if ($baseSet.Contains($k)) { continue }
+        $ap = if ($it.PSObject.Properties["ApprovedPath"]) { [string]$it.ApprovedPath } else { "" }
+        if ([string]::IsNullOrWhiteSpace($ap)) { continue }
+        if ($DryRun) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [Startup] Would disable new startup entry: $($it.Name) ($($it.ScopeLabel))"
+            $null = $disabledKeys.Add($k)
+        } else {
+            if (Set-WinForgeStartupItemState -StartupItem $it -Enabled $false) {
+                $null = $disabledKeys.Add($k)
+            }
+        }
+    }
+    if (-not $DryRun -and $disabledKeys.Count -gt 0) {
+        Write-WinForgeLog -Level "OK" -Component "Startup" -Message "Disabled $($disabledKeys.Count) newly added startup entry(ies)."
+    }
+    return [PSCustomObject]@{
+        DisabledCount = $disabledKeys.Count
+        DisabledKeys  = @($disabledKeys)
+        DryRun        = [bool]$DryRun
+    }
 }

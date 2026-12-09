@@ -52,6 +52,9 @@ function Invoke-WinForgeHeadlessPlan {
         [bool]$DisableDefender = $false,
         [bool]$RemoveXbox = $false,
         [bool]$CleanCache = $false,
+        [bool]$DisableNewStartup = $false,
+        [bool]$CleanNewShortcuts = $false,
+        [string]$ComputerName = "",
         [bool]$GpuPrimaryTool = $false,
         [bool]$GpuDdu = $false,
         [string]$WingetScope = "",
@@ -144,16 +147,26 @@ function Invoke-WinForgeHeadlessPlan {
                 Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [HostsGuard] Invoke-WinForgeHostsTelemetryGuard -Enable:$([bool]$HostsGuard)"
             }
             if ($ServiceModes -and $ServiceModes.Count -gt 0) {
-                Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [Services] Set startup modes for $($ServiceModes.Count) service(s)"
+                $svcPreview = ($ServiceModes.Keys | Sort-Object | ForEach-Object { "$_=$($ServiceModes[$_])" }) -join ", "
+                Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [Services] Set startup modes for $($ServiceModes.Count) service(s): $svcPreview"
             }
             if ($Dns -eq "__DHCP__") {
                 Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [DNS] Set-DnsClientServerAddress -ResetServerAddresses"
             } elseif ($Dns -and $Dns -ne "__KEEP__") {
                 Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [DNS] Set-DnsClientServerAddress + DoH ($Dns)"
             }
-            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Cleanup Appx ($($targetDebloat.Count)): $($targetDebloat -join ', ') | OneDrive=$OneDrive | Edge=$RemoveEdge | Defender=$DisableDefender | Xbox=$RemoveXbox | Cache=$CleanCache"
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] Cleanup Appx ($($targetDebloat.Count)): $($targetDebloat -join ', ') | OneDrive=$OneDrive | Edge=$RemoveEdge | Defender=$DisableDefender | Xbox=$RemoveXbox | Cache=$CleanCache | DisableNewStartup=$DisableNewStartup | CleanNewShortcuts=$CleanNewShortcuts"
             if ($CleanCache -and (Get-Command Invoke-WinForgePostCacheCleanup -ErrorAction SilentlyContinue)) {
                 $null = Invoke-WinForgePostCacheCleanup -DryRun
+            }
+            if ($DisableNewStartup) {
+                Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [Startup] Disable newly added startup entries after app installation"
+            }
+            if ($CleanNewShortcuts) {
+                Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [Shortcuts] Remove newly added desktop .lnk/.url shortcuts after app installation"
+            }
+            if ($ComputerName) {
+                $null = Set-WinForgeComputerName -NewName $ComputerName -DryRun
             }
         }
         return $true
@@ -164,6 +177,13 @@ function Invoke-WinForgeHeadlessPlan {
         if (-not $SkipRestorePoint -and (Test-WinForgeAdmin)) {
             $null = New-WinForgeRestorePoint
         }
+        $hasAppWork = (-not $Revert) -and ($extraWingetIds.Count -gt 0 -or $resolvedAppIds.Count -gt 0)
+        $baselineStartupKeys = if ($hasAppWork -and $DisableNewStartup -and (Get-Command Get-WinForgeStartupItems -ErrorAction SilentlyContinue)) {
+            @(Get-WinForgeStartupItems | ForEach-Object { [string]$_.Key })
+        } else { @() }
+        $baselineShortcutPaths = if ($hasAppWork -and $CleanNewShortcuts -and (Get-Command Get-WinForgeDesktopShortcutSnapshot -ErrorAction SilentlyContinue)) {
+            @(Get-WinForgeDesktopShortcutSnapshot)
+        } else { @() }
         if (-not $Revert -and $extraWingetIds.Count -gt 0) {
             if (Resolve-WinForgeAutoWinget) {
                 foreach ($gPkg in $extraWingetIds) {
@@ -177,6 +197,12 @@ function Invoke-WinForgeHeadlessPlan {
         if (-not $Revert -and $resolvedAppIds.Count -gt 0) {
             $appRes = Install-WinForgeApps -AppIds $resolvedAppIds -Scope $WingetScope
             if ($appRes -and $appRes.Failed -gt 0) { $hadFailure = $true }
+        }
+        if ($hasAppWork -and $DisableNewStartup -and (Get-Command Disable-WinForgeNewStartupEntries -ErrorAction SilentlyContinue)) {
+            $null = Disable-WinForgeNewStartupEntries -BaselineKeys $baselineStartupKeys
+        }
+        if ($hasAppWork -and $CleanNewShortcuts -and (Get-Command Remove-WinForgeNewDesktopShortcuts -ErrorAction SilentlyContinue)) {
+            $null = Remove-WinForgeNewDesktopShortcuts -BaselinePaths $baselineShortcutPaths
         }
         $appliedTweaks = @()
         if ($targetTweakObjs.Count -gt 0) {
@@ -221,6 +247,10 @@ function Invoke-WinForgeHeadlessPlan {
         if (-not $Revert -and $CleanCache -and (Get-Command Invoke-WinForgePostCacheCleanup -ErrorAction SilentlyContinue)) {
             $null = Invoke-WinForgePostCacheCleanup
         }
+        if (-not $Revert -and $ComputerName -and (Get-Command Set-WinForgeComputerName -ErrorAction SilentlyContinue)) {
+            $cnRes = Set-WinForgeComputerName -NewName $ComputerName
+            if (-not $cnRes.Success) { $hadFailure = $true }
+        }
         if (($appliedTweaks.Count -gt 0 -or $targetDebloat.Count -gt 0 -or $RemoveEdge -or $DisableDefender -or $RemoveXbox) -and (Get-Command Invoke-WinForgeAutoShellRefresh -ErrorAction SilentlyContinue)) {
             Invoke-WinForgeAutoShellRefresh -Tweaks $appliedTweaks
         }
@@ -242,6 +272,7 @@ WinForge CLI Usage:
   .\WinForge.ps1 -Headless -RestoreSnapshot                   Restore pre-WinForge registry snapshot
   .\WinForge.ps1 -Headless -PowerPlan ULTIMATE                Switch active Windows power plan
   .\WinForge.ps1 -Headless -Maintenance SystemHealth          Run SystemHealth, WingetReset, or NetworkFlush
+  .\WinForge.ps1 -Headless -ComputerName DEV-PC               Rename Windows computer (NetBIOS 1-15 chars)
   Flags: -Locale <code> | -WingetScope user|machine | -SkipRestorePoint | -NoElevation | -Help
 "@
     if ($env:WINFORGE_HEADLESS_CHILD -eq "1" -or $script:WinForgeIsFileProcess) { exit 0 }
@@ -261,7 +292,7 @@ if ($ListPresets) {
 }
 
 # Headless CLI Execution Mode
-if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $RestoreSnapshot -or $PowerPlan -or $Maintenance) {
+if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $RestoreSnapshot -or $PowerPlan -or $Maintenance -or $ComputerName) {
     $sync.CurrentLocale = Resolve-WinForgeLocale -RequestedLocale $Locale
     if ($WingetScope) { $sync.WingetScope = $WingetScope }
     Write-WinForgeLog -Component "Headless" -Message "Starting headless WinForge execution (Locale: $($sync.CurrentLocale), DryRun: $([bool]$DryRun), Revert: $([bool]$Revert), RestoreSnapshot: $([bool]$RestoreSnapshot))..."
@@ -285,14 +316,21 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $RestoreSnapsh
             $headlessOk = $false
         }
     }
-    $targetPreset = if ($Preset) { $Preset } elseif (($DryRun -or $Revert) -and -not $Config -and -not $RestoreSnapshot -and -not $Maintenance -and -not $PowerPlan) { "EssentialFresh" } else { "" }
+    if ($ComputerName -and -not $Config -and -not $Preset) {
+        $cnOut = Set-WinForgeComputerName -NewName $ComputerName -DryRun:$DryRun
+        if (-not $cnOut.Success) { $headlessOk = $false }
+    }
+    $targetPreset = if ($Preset) { $Preset } elseif (($DryRun -or $Revert) -and -not $Config -and -not $RestoreSnapshot -and -not $Maintenance -and -not $PowerPlan -and -not $ComputerName) { "EssentialFresh" } else { "" }
     if ($targetPreset) {
         $pObj = Resolve-WinForgePreset -PresetKey $targetPreset
         if (-not $pObj) {
             Write-WinForgeLog -Level "ERROR" -Component "Headless" -Message "Unknown preset '$targetPreset'."
             $headlessOk = $false
-        } elseif (-not (Invoke-WinForgeHeadlessPlan -Apps ([string[]]$pObj.Apps) -Tweaks ([string[]]$pObj.Tweaks) -DebloatSafe ([bool]$pObj.DebloatDefaultSafe) -WingetScope $WingetScope -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
-            $headlessOk = $false
+        } else {
+            $presetSvcs = if ($pObj.PSObject.Properties["ServiceModes"] -and $pObj.ServiceModes) { $pObj.ServiceModes } else { @{} }
+            if (-not (Invoke-WinForgeHeadlessPlan -Apps ([string[]]$pObj.Apps) -Tweaks ([string[]]$pObj.Tweaks) -DebloatSafe ([bool]$pObj.DebloatDefaultSafe) -ServiceModes $presetSvcs -WingetScope $WingetScope -ComputerName $ComputerName -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
+                $headlessOk = $false
+            }
         }
     }
 
@@ -315,6 +353,9 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $RestoreSnapsh
             $cfgDef    = [bool]($cfgObj.PSObject.Properties["DisableDefender"] -and $cfgObj.DisableDefender)
             $cfgXbox   = [bool]($cfgObj.PSObject.Properties["RemoveXbox"] -and $cfgObj.RemoveXbox)
             $cfgCache  = [bool]($cfgObj.PSObject.Properties["CleanCache"] -and $cfgObj.CleanCache)
+            $cfgDisSt  = [bool]($cfgObj.PSObject.Properties["DisableNewStartup"] -and $cfgObj.DisableNewStartup)
+            $cfgClnSh  = [bool]($cfgObj.PSObject.Properties["CleanNewShortcuts"] -and $cfgObj.CleanNewShortcuts)
+            $cfgComp   = if ($ComputerName) { $ComputerName } elseif ($cfgObj.PSObject.Properties["ComputerName"] -and $cfgObj.ComputerName) { [string]$cfgObj.ComputerName } else { "" }
             $cfgGpuP   = [bool]($cfgObj.PSObject.Properties["GpuPrimaryTool"] -and $cfgObj.GpuPrimaryTool)
             $cfgGpuDdu = [bool]($cfgObj.PSObject.Properties["GpuDdu"] -and $cfgObj.GpuDdu)
             $cfgRtIds  = if ($cfgObj.PSObject.Properties["RuntimeIds"] -and $cfgObj.RuntimeIds) { @($cfgObj.RuntimeIds | ForEach-Object { [string]$_ }) } else { @() }
@@ -330,7 +371,7 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $RestoreSnapsh
                     if ($sp.Value -in @("Automatic", "Manual", "Disabled")) { $cfgSvcs[$sp.Name] = [string]$sp.Value }
                 }
             }
-            if (-not (Invoke-WinForgeHeadlessPlan -Apps $cfgApps -CustomApps $cfgCust -RuntimeIds $cfgRtIds -Tweaks $cfgTweaks -DebloatIds $cfgDeb -OneDrive $cfgOd -RemoveEdge $cfgEdge -DisableDefender $cfgDef -RemoveXbox $cfgXbox -CleanCache $cfgCache -GpuPrimaryTool $cfgGpuP -GpuDdu $cfgGpuDdu -WingetScope $cfgScope -UpdatePolicy $cfgUpPol -PowerPlanGuid $cfgPwr -Hibernation $cfgHiber -HostsGuard $cfgHosts -ServiceModes $cfgSvcs -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
+            if (-not (Invoke-WinForgeHeadlessPlan -Apps $cfgApps -CustomApps $cfgCust -RuntimeIds $cfgRtIds -Tweaks $cfgTweaks -DebloatIds $cfgDeb -OneDrive $cfgOd -RemoveEdge $cfgEdge -DisableDefender $cfgDef -RemoveXbox $cfgXbox -CleanCache $cfgCache -DisableNewStartup $cfgDisSt -CleanNewShortcuts $cfgClnSh -ComputerName $cfgComp -GpuPrimaryTool $cfgGpuP -GpuDdu $cfgGpuDdu -WingetScope $cfgScope -UpdatePolicy $cfgUpPol -PowerPlanGuid $cfgPwr -Hibernation $cfgHiber -HostsGuard $cfgHosts -ServiceModes $cfgSvcs -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
                 $headlessOk = $false
             }
         } catch {

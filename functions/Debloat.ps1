@@ -551,3 +551,69 @@ function Invoke-WinForgePostCacheCleanup {
         }
     }
 }
+
+function Get-WinForgeDesktopShortcutSnapshot {
+    <# Captures existing .lnk and .url shortcut file paths across User and Public Desktop folders. #>
+    param([string[]]$DesktopDirs = @())
+
+    $dirs = @($DesktopDirs | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($dirs.Count -eq 0) {
+        $uDesk = [Environment]::GetFolderPath("Desktop")
+        if (-not [string]::IsNullOrWhiteSpace($uDesk)) { $dirs += $uDesk }
+        if (-not [string]::IsNullOrWhiteSpace($env:PUBLIC)) {
+            $dirs += (Join-Path $env:PUBLIC "Desktop")
+        }
+    }
+
+    $paths = New-Object System.Collections.Generic.List[string]
+    foreach ($d in ($dirs | Select-Object -Unique)) {
+        if (-not (Test-Path -LiteralPath $d)) { continue }
+        foreach ($f in @(Get-ChildItem -LiteralPath $d -File -ErrorAction SilentlyContinue)) {
+            if ($f -and ($f.Extension -in @(".lnk", ".url"))) {
+                $null = $paths.Add($f.FullName)
+            }
+        }
+    }
+    return @($paths)
+}
+
+function Remove-WinForgeNewDesktopShortcuts {
+    <# Removes only newly created .lnk/.url Desktop shortcuts that were not present in BaselinePaths. #>
+    param(
+        [string[]]$BaselinePaths = @(),
+        [switch]$DryRun,
+        [string[]]$DesktopDirs = @()
+    )
+
+    $baseSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($bp in @($BaselinePaths)) {
+        if (-not [string]::IsNullOrWhiteSpace($bp)) { $null = $baseSet.Add($bp.Trim()) }
+    }
+
+    $current = @(Get-WinForgeDesktopShortcutSnapshot -DesktopDirs $DesktopDirs)
+    $removedPaths = New-Object System.Collections.Generic.List[string]
+    foreach ($p in $current) {
+        if ($baseSet.Contains($p)) { continue }
+        if ($DryRun) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [Shortcuts] Would remove new desktop shortcut: $p"
+            $null = $removedPaths.Add($p)
+        } else {
+            try {
+                if (Test-Path -LiteralPath $p) {
+                    Remove-Item -LiteralPath $p -Force -ErrorAction Stop
+                    $null = $removedPaths.Add($p)
+                }
+            } catch {
+                Write-WinForgeLog -Level "WARN" -Component "Cleanup" -Message "Could not remove desktop shortcut '$p': $($_.Exception.Message)"
+            }
+        }
+    }
+    if (-not $DryRun -and $removedPaths.Count -gt 0) {
+        Write-WinForgeLog -Level "OK" -Component "Cleanup" -Message "Removed $($removedPaths.Count) newly added desktop shortcut(s)."
+    }
+    return [PSCustomObject]@{
+        RemovedCount = $removedPaths.Count
+        RemovedPaths = @($removedPaths)
+        DryRun       = [bool]$DryRun
+    }
+}

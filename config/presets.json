@@ -1,13 +1,14 @@
 {
   "EssentialFresh": {
     "Name": "Standard",
-    "Description": "Daily essentials (7-Zip, Everything, VLC, K-Lite, ImageGlass, Notepad++, core runtimes), ad & AI cleanup, and tuned Windows defaults.",
+    "Description": "Transformative non-built-in essentials (7-Zip, Everything, FxSound, EarTrumpet, Twinkle Tray, LocalSend, Notepad++, core runtimes) plus comprehensive telemetry, ad, AI, Edge-junk, tracking & safe service shutdown.",
     "Apps": [
       "7zip",
       "everything",
-      "vlc",
-      "klite",
-      "imageglass",
+      "fxsound",
+      "eartrumpet",
+      "twinkletray",
+      "localsend",
       "notepadplus",
       "vc2015_64",
       "dotnet8"
@@ -69,9 +70,42 @@
       "FC_HideEdgeTabsinAltTab",
       "FC_DisableStartAccountNotifications",
       "FC_DisableSearchHighlights",
-      "FC_DisableEdgeBackgroundMode"
+      "FC_DisableEdgeBackgroundMode",
+      "WinForge_DisableFastStartup",
+      "WinForge_EnableNumLockOnBoot",
+      "FC_DisablePersonalizedAds",
+      "FC_DisableNotepadAFeatures",
+      "FC_DisableEdgeCollections",
+      "FC_DisableEdgeShoppingAssistant",
+      "FC_DisableEdgeFirstRunExperience",
+      "FC_DisableEdgeUserFeedback",
+      "FC_DisableGameBar",
+      "FC_DisableActivityHistory",
+      "FC_DisableAppLaunchTracking",
+      "FC_DisableFindMyDevice",
+      "FC_DisableLocationTracking",
+      "FC_DisableStorageSense",
+      "WPFTweaksStorage",
+      "WPFTweaksDisableBGapps",
+      "FC_DisableWindowsErrorReporting",
+      "WinForge_DisableDeliveryOptimizationP2P",
+      "WinForge_DisableConsumerFeatures",
+      "WinForge_DisableRemoteAssistance",
+      "WinForge_DisableCompatibilityTelemetry",
+      "WinForge_DisableAutoPlay"
     ],
-    "DebloatDefaultSafe": true
+    "DebloatDefaultSafe": true,
+    "ServiceModes": {
+      "DiagTrack": "Disabled",
+      "dmwappushservice": "Disabled",
+      "WerSvc": "Manual",
+      "MapsBroker": "Disabled",
+      "Fax": "Disabled",
+      "RetailDemo": "Disabled",
+      "RemoteRegistry": "Disabled",
+      "NvTelemetryContainer": "Disabled",
+      "diagnosticshub.standardcollector.service": "Disabled"
+    }
   },
   "DeveloperWorkstation": {
     "Name": "Developer",
@@ -123,7 +157,6 @@
       "vc2015_32"
     ],
     "Tweaks": [
-      "FC_DisableGameBar",
       "FC_OptimizeVisualEffectsforPerformance",
       "FC_DisableEnhancePointerPrecision",
       "WinForge_UltimatePerformance",
@@ -163,7 +196,6 @@
       "WPFTweaksWindowsAI",
       "FC_DisableActivityHistory",
       "FC_DisableAppLaunchTracking",
-      "FC_ReduceDiagnosticData",
       "FC_DisableFindMyDevice",
       "FC_DisableLocationTracking",
       "FC_DisableLockScreenSlideshow",
@@ -182,8 +214,32 @@
       "FC_DisableStartAccountNotifications",
       "FC_DisableSearchHighlights",
       "FC_DisableEdgeBackgroundMode",
-      "FC_DisableWindowsErrorReporting"
+      "FC_DisableWindowsErrorReporting",
+      "FC_DisableEdgeCollections",
+      "FC_DisableEdgeShoppingAssistant",
+      "FC_DisableEdgeFirstRunExperience",
+      "FC_DisableEdgeUserFeedback",
+      "FC_DisableGameBar",
+      "FC_DisableStorageSense",
+      "WPFTweaksStorage",
+      "WPFTweaksDisableBGapps",
+      "WinForge_DisableDeliveryOptimizationP2P",
+      "WinForge_DisableConsumerFeatures",
+      "WinForge_DisableRemoteAssistance",
+      "WinForge_DisableCompatibilityTelemetry",
+      "WinForge_DisableAutoPlay"
     ],
-    "DebloatDefaultSafe": true
+    "DebloatDefaultSafe": true,
+    "ServiceModes": {
+      "DiagTrack": "Disabled",
+      "dmwappushservice": "Disabled",
+      "WerSvc": "Manual",
+      "MapsBroker": "Disabled",
+      "Fax": "Disabled",
+      "RetailDemo": "Disabled",
+      "RemoteRegistry": "Disabled",
+      "NvTelemetryContainer": "Disabled",
+      "diagnosticshub.standardcollector.service": "Disabled"
+    }
   }
 }

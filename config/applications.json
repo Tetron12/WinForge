@@ -140,153 +140,6 @@
     "WingetId": "Zoom.Zoom"
   },
   {
-    "Id": "1password",
-    "Name": "1Password",
-    "Category": "Security",
-    "Description": "1Password is a password manager that allows you to store and manage your passwords securely.",
-    "WingetId": "AgileBits.1Password"
-  },
-  {
-    "Id": "7zip",
-    "Name": "7-Zip",
-    "Category": "Utilities",
-    "Description": "7-Zip is a free and open-source file archiver utility. It supports several compression formats and provides a high compression ratio, making it a popular choice for file compression.",
-    "WingetId": "7zip.7zip"
-  },
-  {
-    "Id": "anydesk",
-    "Name": "AnyDesk",
-    "Category": "Utilities",
-    "Description": "AnyDesk is a remote desktop software that enables users to access and control computers remotely. It is known for its fast connection and low latency.",
-    "WingetId": "AnyDesk.AnyDesk"
-  },
-  {
-    "Id": "autohotkey",
-    "Name": "AutoHotkey",
-    "Category": "Utilities",
-    "Description": "AutoHotkey is a scripting language for Windows that allows users to create custom automation scripts and macros. It is often used for automating repetitive tasks and customizing keyboard shortcuts.",
-    "WingetId": "AutoHotkey.AutoHotkey"
-  },
-  {
-    "Id": "CloudflareWARP",
-    "Name": "Cloudflare WARP",
-    "Category": "Utilities",
-    "Description": "WARP is a freemium VPN service provided by Cloudflare. Includes usage of Cloudflare's DNS",
-    "WingetId": "Cloudflare.Warp"
-  },
-  {
-    "Id": "crystaldiskinfo",
-    "Name": "Crystal Disk Info",
-    "Category": "Utilities",
-    "Description": "Crystal Disk Info is a disk health monitoring tool that provides information about the status and performance of hard drives. It helps users anticipate potential issues and monitor drive health.",
-    "WingetId": "CrystalDewWorld.CrystalDiskInfo"
-  },
-  {
-    "Id": "crystaldiskmark",
-    "Name": "Crystal Disk Mark",
-    "Category": "Utilities",
-    "Description": "Crystal Disk Mark is a disk benchmarking tool that measures the read and write speeds of storage devices. It helps users assess the performance of their hard drives and SSDs.",
-    "WingetId": "CrystalDewWorld.CrystalDiskMark"
-  },
-  {
-    "Id": "dropbox",
-    "Name": "Dropbox",
-    "Category": "Utilities",
-    "Description": "Dropbox is a cloud storage client for syncing files, sharing content, and keeping documents available across devices.",
-    "WingetId": "Dropbox.Dropbox"
-  },
-  {
-    "Id": "enteauth",
-    "Name": "Ente Auth",
-    "Category": "Security",
-    "Description": "Ente Auth is a free, cross-platform, end-to-end encrypted authenticator app.",
-    "WingetId": "ente-io.auth-desktop"
-  },
-  {
-    "Id": "everything",
-    "Name": "Everything",
-    "Category": "Utilities",
-    "Description": "Everything is a search engine that locates files and folders by filename instantly for Windows. Unlike Windows search Everything initially displays every file and folder on your computer (hence the name Everything). You type in a search filter to limit what files and folders are displayed.",
-    "WingetId": "voidtools.Everything"
-  },
-  {
-    "Id": "googledrive",
-    "Name": "Google Drive",
-    "Category": "Utilities",
-    "Description": "File syncing across devices all tied to your Google account.",
-    "WingetId": "Google.GoogleDrive"
-  },
-  {
-    "Id": "xeheditor",
-    "Name": "HxD Hex Editor",
-    "Category": "Utilities",
-    "Description": "HxD is a free hex editor that allows you to edit, view, search, and analyze binary files.",
-    "WingetId": "MHNexus.HxD"
-  },
-  {
-    "Id": "keepassxc",
-    "Name": "KeePassXC",
-    "Category": "Security",
-    "Description": "KeePassXC is a modern, secure, and open-source password manager that stores and manages your most sensitive information. You can run KeePassXC on Windows, macOS, and Linux systems. KeePassXC is for people with extremely high demands of secure personal data management. It saves many different types of information, such as usernames, passwords, URLs, attachments, and notes in an offline, encrypted file that can be stored in any location, including private and public cloud solutions. For easy identification and management, user-defined titles and icons can be specified for entries. In addition, entries are sorted into customizable groups. An integrated search function allows you to use advanced patterns to easily find any entry in your database. A customizable, fast, and easy-to-use password generator utility allows you to create passwords with any combination of characters or easy to remember passphrases.",
-    "WingetId": "KeePassXCTeam.KeePassXC"
-  },
-  {
-    "Id": "nanazip",
-    "Name": "NanaZip",
-    "Category": "Utilities",
-    "Description": "NanaZip is a fast and efficient file compression and decompression tool.",
-    "WingetId": "M2Team.NanaZip"
-  },
-  {
-    "Id": "openrgb",
-    "Name": "OpenRGB",
-    "Category": "Utilities",
-    "Description": "OpenRGB is an open-source RGB lighting control software designed to manage and control RGB lighting for various components and peripherals.",
-    "WingetId": "OpenRGB.OpenRGB"
-  },
-  {
-    "Id": "OVirtualBox",
-    "Name": "Oracle VirtualBox",
-    "Category": "Utilities",
-    "Description": "Oracle VirtualBox is a powerful and free open-source virtualization tool for x86 and AMD64/Intel64 architectures.",
-    "WingetId": "Oracle.VirtualBox"
-  },
-  {
-    "Id": "parsec",
-    "Name": "Parsec",
-    "Category": "Utilities",
-    "Description": "Parsec is a low-latency, high-quality remote desktop sharing application for collaborating and gaming across devices.",
-    "WingetId": "Parsec.Parsec"
-  },
-  {
-    "Id": "qbittorrent",
-    "Name": "qBittorrent",
-    "Category": "Utilities",
-    "Description": "qBittorrent is a free and open-source BitTorrent client that aims to provide a feature-rich and lightweight alternative to other torrent clients.",
-    "WingetId": "qBittorrent.qBittorrent"
-  },
-  {
-    "Id": "teracopy",
-    "Name": "TeraCopy",
-    "Category": "Utilities",
-    "Description": "TeraCopy accelerates file copy and move operations with checksum verification and error recovery.",
-    "WingetId": "CodeSector.TeraCopy"
-  },
-  {
-    "Id": "winrar",
-    "Name": "WinRAR",
-    "Category": "Utilities",
-    "Description": "WinRAR is a powerful archive manager that allows you to create, manage, and extract compressed files.",
-    "WingetId": "RARLab.WinRAR"
-  },
-  {
-    "Id": "wiztree",
-    "Name": "WizTree",
-    "Category": "Utilities",
-    "Description": "WizTree is a fast disk space analyzer that helps you quickly find the files and folders consuming the most space on your hard drive.",
-    "WingetId": "AntibodySoftware.WizTree"
-  },
-  {
     "Id": "arduinoide",
     "Name": "Arduino IDE 2",
     "Category": "Development",
@@ -361,7 +214,8 @@
     "Name": "Git",
     "Category": "Development",
     "Description": "Git is a distributed version control system widely used for tracking changes in source code during software development.",
-    "WingetId": "Git.Git"
+    "WingetId": "Git.Git",
+    "Recommended": true
   },
   {
     "Id": "githubcli",
@@ -403,14 +257,16 @@
     "Name": "NodeJS LTS",
     "Category": "Development",
     "Description": "NodeJS LTS provides Long-Term Support releases for stable and reliable server-side JavaScript development.",
-    "WingetId": "OpenJS.NodeJS.LTS"
+    "WingetId": "OpenJS.NodeJS.LTS",
+    "Recommended": true
   },
   {
     "Id": "notepadplus",
     "Name": "Notepad++",
     "Category": "Development",
     "Description": "Notepad++ is a free, open-source code editor and Notepad replacement with support for multiple languages.",
-    "WingetId": "Notepad++.Notepad++"
+    "WingetId": "Notepad++.Notepad++",
+    "Recommended": true
   },
   {
     "Id": "posh",
@@ -438,7 +294,8 @@
     "Name": "Python3",
     "Category": "Development",
     "Description": "Python is a versatile programming language used for web development, data analysis, artificial intelligence, and more.",
-    "WingetId": "Python.Python.3.14"
+    "WingetId": "Python.Python.3.14",
+    "Recommended": true
   },
   {
     "Id": "rustlang",
@@ -473,7 +330,8 @@
     "Name": "VS Code",
     "Category": "Development",
     "Description": "Visual Studio Code is a free, open-source code editor with support for multiple programming languages.",
-    "WingetId": "Microsoft.VisualStudioCode"
+    "WingetId": "Microsoft.VisualStudioCode",
+    "Recommended": true
   },
   {
     "Id": "winmerge",
@@ -481,13 +339,6 @@
     "Category": "Development",
     "Description": "WinMerge is an open-source visual file and folder diff and merge utility for Windows.",
     "WingetId": "WinMerge.WinMerge"
-  },
-  {
-    "Id": "adobe",
-    "Name": "Adobe Acrobat Reader",
-    "Category": "Document",
-    "Description": "Adobe Acrobat Reader is a free PDF viewer with essential features for viewing, printing, and annotating PDF documents.",
-    "WingetId": "Adobe.Acrobat.Reader.64-bit"
   },
   {
     "Id": "drawio",
@@ -511,6 +362,13 @@
     "WingetId": "TheDocumentFoundation.LibreOffice"
   },
   {
+    "Id": "notion",
+    "Name": "Notion",
+    "Category": "Document",
+    "Description": "Connected workspace desktop app combining notes, docs, wikis, databases, and project tasks.",
+    "WingetId": "Notion.Notion"
+  },
+  {
     "Id": "obsidian",
     "Name": "Obsidian",
     "Category": "Document",
@@ -525,144 +383,11 @@
     "WingetId": "ONLYOFFICE.DesktopEditors"
   },
   {
-    "Id": "pdfgear",
-    "Name": "PDFgear",
-    "Category": "Document",
-    "Description": "PDFgear is a piece of full-featured PDF management software for Windows, macOS, and mobile, and it's completely free to use.",
-    "WingetId": "PDFgear.PDFgear"
-  },
-  {
-    "Id": "sumatra",
-    "Name": "Sumatra PDF",
-    "Category": "Document",
-    "Description": "Sumatra PDF is a lightweight and fast PDF viewer with minimalistic design.",
-    "WingetId": "SumatraPDF.SumatraPDF"
-  },
-  {
     "Id": "zotero",
     "Name": "Zotero",
     "Category": "Document",
     "Description": "Zotero is a free, easy-to-use tool to help you collect, organize, cite, and share your research materials.",
     "WingetId": "DigitalScholar.Zotero"
-  },
-  {
-    "Id": "aimp",
-    "Name": "AIMP (Music Player)",
-    "Category": "Multimedia Tools",
-    "Description": "AIMP is a feature-rich music player with support for various audio formats, playlists, and customizable user interface.",
-    "WingetId": "AIMP.AIMP"
-  },
-  {
-    "Id": "audacity",
-    "Name": "Audacity",
-    "Category": "Multimedia Tools",
-    "Description": "Audacity is a free and open-source audio editing software known for its powerful recording and editing capabilities.",
-    "WingetId": "Audacity.Audacity"
-  },
-  {
-    "Id": "blender",
-    "Name": "Blender (3D Graphics)",
-    "Category": "Multimedia Tools",
-    "Description": "Blender is a powerful open-source 3D creation suite, offering modeling, sculpting, animation, and rendering tools.",
-    "WingetId": "BlenderFoundation.Blender"
-  },
-  {
-    "Id": "eartrumpet",
-    "Name": "EarTrumpet (Audio)",
-    "Category": "Multimedia Tools",
-    "Description": "EarTrumpet is an audio control app for Windows, providing a simple and intuitive interface for managing sound settings.",
-    "WingetId": "File-New-Project.EarTrumpet"
-  },
-  {
-    "Id": "foobar",
-    "Name": "foobar2000 (Music Player)",
-    "Category": "Multimedia Tools",
-    "Description": "foobar2000 is a highly customizable and extensible music player for Windows, known for its modular design and advanced features.",
-    "WingetId": "PeterPawlowski.foobar2000"
-  },
-  {
-    "Id": "gimp",
-    "Name": "GIMP (Image Editor)",
-    "Category": "Multimedia Tools",
-    "Description": "GIMP is a versatile open-source raster graphics editor used for tasks such as photo retouching, image editing, and image composition.",
-    "WingetId": "GIMP.GIMP.3"
-  },
-  {
-    "Id": "handbrake",
-    "Name": "HandBrake",
-    "Category": "Multimedia Tools",
-    "Description": "HandBrake is an open-source video transcoder, allowing you to convert video from nearly any format to a selection of widely supported codecs.",
-    "WingetId": "HandBrake.HandBrake"
-  },
-  {
-    "Id": "imageglass",
-    "Name": "ImageGlass (Image Viewer)",
-    "Category": "Multimedia Tools",
-    "Description": "ImageGlass is a versatile image viewer with support for various image formats and a focus on simplicity and speed.",
-    "WingetId": "DuongDieuPhap.ImageGlass"
-  },
-  {
-    "Id": "irfanview",
-    "Name": "IrfanView",
-    "Category": "Multimedia Tools",
-    "Description": "IrfanView is a lightweight, fast, and free image viewer and editor. Supports multiple formats, batch processing, and powerful plugins.",
-    "WingetId": "IrfanSkiljan.IrfanView"
-  },
-  {
-    "Id": "klite",
-    "Name": "K-Lite Codec Standard",
-    "Category": "Multimedia Tools",
-    "Description": "K-Lite Codec Pack Standard is a collection of audio and video codecs and related tools, providing essential components for media playback.",
-    "WingetId": "CodecGuide.K-LiteCodecPack.Standard"
-  },
-  {
-    "Id": "mpv",
-    "Name": "mpv",
-    "Category": "Multimedia Tools",
-    "Description": "mpv is a free, open source, and cross-platform media player supporting a wide variety of media formats, codecs, and subtitle types.",
-    "WingetId": "shinchiro.mpv"
-  },
-  {
-    "Id": "obs",
-    "Name": "OBS Studio",
-    "Category": "Multimedia Tools",
-    "Description": "OBS Studio is a free and open-source software for video recording and live streaming. It supports real-time video/audio capturing and mixing, making it popular among content creators.",
-    "WingetId": "OBSProject.OBSStudio"
-  },
-  {
-    "Id": "Paintdotnet",
-    "Name": "Paint.NET",
-    "Category": "Multimedia Tools",
-    "Description": "Paint.NET is a free image and photo editing software for Windows. It features an intuitive user interface and supports a wide range of powerful editing tools.",
-    "WingetId": "dotPDN.PaintDotNet"
-  },
-  {
-    "Id": "sharex",
-    "Name": "ShareX (Screenshots)",
-    "Category": "Multimedia Tools",
-    "Description": "ShareX is a free and open-source screen capture and file sharing tool. It supports various capture methods and offers advanced features for editing and sharing screenshots.",
-    "WingetId": "ShareX.ShareX"
-  },
-  {
-    "Id": "shotcut",
-    "Name": "Shotcut",
-    "Category": "Multimedia Tools",
-    "Description": "Shotcut is a free, open-source, cross-platform non-linear video editor supporting 4K timelines.",
-    "WingetId": "Meltytech.Shotcut"
-  },
-  {
-    "Id": "spotify",
-    "Name": "Spotify",
-    "Category": "Multimedia Tools",
-    "Description": "Spotify is a digital music streaming service giving instant access to millions of songs and podcasts.",
-    "WingetId": "Spotify.Spotify"
-  },
-  {
-    "Id": "vlc",
-    "Name": "VLC (Video Player)",
-    "Category": "Multimedia Tools",
-    "Description": "VLC Media Player is a free and open-source multimedia player that supports a wide range of audio and video formats. It is known for its versatility and cross-platform compatibility.",
-    "WingetId": "VideoLAN.VLC"
   },
   {
     "Id": "battlenet",
@@ -735,130 +460,12 @@
     "WingetId": "Ubisoft.Connect"
   },
   {
-    "Id": "cpuz",
-    "Name": "CPU-Z",
-    "Category": "Pro Tools",
-    "Description": "CPU-Z is a system monitoring and diagnostic tool for Windows. It provides detailed information about the computer's hardware components, including the CPU, memory, and motherboard.",
-    "WingetId": "CPUID.CPU-Z"
-  },
-  {
-    "Id": "ddu",
-    "Name": "Display Driver Uninstaller",
-    "Category": "Pro Tools",
-    "Description": "Display Driver Uninstaller (DDU) is a tool for completely uninstalling graphics drivers from NVIDIA, AMD, and Intel. It is useful for troubleshooting graphics driver-related issues.",
-    "WingetId": "Wagnardsoft.DisplayDriverUninstaller"
-  },
-  {
-    "Id": "gpuz",
-    "Name": "GPU-Z",
-    "Category": "Pro Tools",
-    "Description": "GPU-Z provides detailed information about your graphics card and GPU.",
-    "WingetId": "TechPowerUp.GPU-Z"
-  },
-  {
-    "Id": "gsudo",
-    "Name": "gsudo",
-    "Category": "Pro Tools",
-    "Description": "gsudo is a sudo equivalent for Windows. It allows you to run commands with elevated administrative privileges directly within the current console window.",
-    "WingetId": "gerardog.gsudo"
-  },
-  {
-    "Id": "hwinfo",
-    "Name": "HWiNFO",
-    "Category": "Pro Tools",
-    "Description": "HWiNFO provides comprehensive hardware information and diagnostics for Windows.",
-    "WingetId": "REALiX.HWiNFO"
-  },
-  {
-    "Id": "msiafterburner",
-    "Name": "MSI Afterburner",
-    "Category": "Pro Tools",
-    "Description": "MSI Afterburner is a graphics card overclocking utility with advanced features.",
-    "WingetId": "Guru3D.Afterburner"
-  },
-  {
-    "Id": "nmap",
-    "Name": "Nmap",
-    "Category": "Pro Tools",
-    "Description": "Nmap (Network Mapper) is an open-source tool for network exploration and security auditing. It discovers devices on a network and provides information about their ports and services.",
-    "WingetId": "Insecure.Nmap"
-  },
-  {
-    "Id": "protonvpn",
-    "Name": "Proton VPN",
-    "Category": "Security",
-    "Description": "Proton VPN is a no-logs VPN service that protects your privacy online with features like Secure Core and Tor over VPN.",
-    "WingetId": "Proton.ProtonVPN"
-  },
-  {
-    "Id": "putty",
-    "Name": "PuTTY",
-    "Category": "Pro Tools",
-    "Description": "PuTTY is a free and open-source terminal emulator, serial console, and network file transfer application. It supports various network protocols such as SSH, Telnet, and SCP.",
-    "WingetId": "PuTTY.PuTTY"
-  },
-  {
-    "Id": "rufus",
-    "Name": "Rufus Imager",
-    "Category": "Pro Tools",
-    "Description": "Rufus is a utility that helps format and create bootable USB drives, such as USB keys or pen drives.",
-    "WingetId": "Rufus.Rufus"
-  },
-  {
-    "Id": "simplewall",
-    "Name": "Simplewall",
-    "Category": "Security",
-    "Description": "Simplewall is a free and open-source firewall application for Windows. It allows users to control and manage the inbound and outbound network traffic of applications.",
-    "WingetId": "Henry++.simplewall"
-  },
-  {
-    "Id": "systeminformer",
-    "Name": "System Informer",
-    "Category": "Pro Tools",
-    "Description": "A free, powerful, multi-purpose tool that helps you monitor system resources, debug software and detect malware.",
-    "WingetId": "WinsiderSS.SystemInformer"
-  },
-  {
-    "Id": "tailscale",
-    "Name": "Tailscale",
-    "Category": "Pro Tools",
-    "Description": "The Tailscale client allows you to connect all your devices using WireGuard®, without the hassle. Tailscale makes it as easy as installing an app and signing in.",
-    "WingetId": "Tailscale.Tailscale"
-  },
-  {
-    "Id": "ventoy",
-    "Name": "Ventoy",
-    "Category": "Pro Tools",
-    "Description": "Ventoy is an open-source tool for creating bootable USB drives. It supports multiple ISO files on a single USB drive, making it a versatile solution for installing operating systems.",
-    "WingetId": "Ventoy.Ventoy"
-  },
-  {
-    "Id": "winscp",
-    "Name": "WinSCP",
-    "Category": "Pro Tools",
-    "Description": "WinSCP is a popular open-source SFTP, FTP, and SCP client for Windows. It allows secure file transfers between a local and a remote computer.",
-    "WingetId": "WinSCP.WinSCP"
-  },
-  {
-    "Id": "wireguard",
-    "Name": "WireGuard",
-    "Category": "Pro Tools",
-    "Description": "WireGuard is a fast and modern VPN (Virtual Private Network) protocol. It aims to be simpler and more efficient than other VPN protocols, providing secure and reliable connections.",
-    "WingetId": "WireGuard.WireGuard"
-  },
-  {
-    "Id": "wireshark",
-    "Name": "Wireshark",
-    "Category": "Pro Tools",
-    "Description": "Wireshark is a widely-used open-source network protocol analyzer. It allows users to capture and analyze network traffic in real-time, providing detailed insights into network activities.",
-    "WingetId": "WiresharkFoundation.Wireshark"
-  },
-  {
     "Id": "dotnet8",
     "Name": ".NET Desktop Runtime 8",
     "Category": "Microsoft Tools",
     "Description": ".NET Desktop Runtime 8 is a runtime environment required for running applications developed with .NET 8.",
-    "WingetId": "Microsoft.DotNet.DesktopRuntime.8"
+    "WingetId": "Microsoft.DotNet.DesktopRuntime.8",
+    "Recommended": true
   },
   {
     "Id": "dotnet9",
@@ -879,7 +486,8 @@
     "Name": "PowerToys",
     "Category": "Microsoft Tools",
     "Description": "PowerToys is a set of utilities for power users to enhance productivity, featuring tools like FancyZones, PowerRename, and more.",
-    "WingetId": "Microsoft.PowerToys"
+    "WingetId": "Microsoft.PowerToys",
+    "Recommended": true
   },
   {
     "Id": "processexplorer",
@@ -914,7 +522,8 @@
     "Name": "Visual C++ 2015-2022 64-bit",
     "Category": "Microsoft Tools",
     "Description": "Visual C++ 2015-2022 64-bit redistributable package installs runtime components of Visual C++ libraries required to run 64-bit applications.",
-    "WingetId": "Microsoft.VCRedist.2015+.x64"
+    "WingetId": "Microsoft.VCRedist.2015+.x64",
+    "Recommended": true
   },
   {
     "Id": "terminal",
@@ -922,6 +531,290 @@
     "Category": "Microsoft Tools",
     "Description": "Windows Terminal is a modern, fast, and efficient terminal application for command-line users, supporting multiple tabs, panes, and more.",
     "WingetId": "Microsoft.WindowsTerminal"
+  },
+  {
+    "Id": "zoomit",
+    "Name": "ZoomIt",
+    "Category": "Microsoft Tools",
+    "Description": "Sysinternals screen zoom, live drawing annotation, and countdown timer tool for technical presentations.",
+    "WingetId": "Microsoft.Sysinternals.ZoomIt"
+  },
+  {
+    "Id": "aimp",
+    "Name": "AIMP (Music Player)",
+    "Category": "Multimedia Tools",
+    "Description": "AIMP is a feature-rich music player with support for various audio formats, playlists, and customizable user interface.",
+    "WingetId": "AIMP.AIMP"
+  },
+  {
+    "Id": "audacity",
+    "Name": "Audacity",
+    "Category": "Multimedia Tools",
+    "Description": "Audacity is a free and open-source audio editing software known for its powerful recording and editing capabilities.",
+    "WingetId": "Audacity.Audacity"
+  },
+  {
+    "Id": "blender",
+    "Name": "Blender (3D Graphics)",
+    "Category": "Multimedia Tools",
+    "Description": "Blender is a powerful open-source 3D creation suite, offering modeling, sculpting, animation, and rendering tools.",
+    "WingetId": "BlenderFoundation.Blender"
+  },
+  {
+    "Id": "eartrumpet",
+    "Name": "EarTrumpet (Audio)",
+    "Category": "Multimedia Tools",
+    "Description": "EarTrumpet is an audio control app for Windows, providing a simple and intuitive interface for managing sound settings.",
+    "WingetId": "File-New-Project.EarTrumpet",
+    "Recommended": true
+  },
+  {
+    "Id": "ffmpeg",
+    "Name": "FFmpeg",
+    "Category": "Multimedia Tools",
+    "Description": "Complete cross-platform multimedia CLI toolkit to convert, record, trim, mux, and stream audio and video.",
+    "WingetId": "Gyan.FFmpeg",
+    "Recommended": true
+  },
+  {
+    "Id": "foobar",
+    "Name": "foobar2000 (Music Player)",
+    "Category": "Multimedia Tools",
+    "Description": "foobar2000 is a highly customizable and extensible music player for Windows, known for its modular design and advanced features.",
+    "WingetId": "PeterPawlowski.foobar2000"
+  },
+  {
+    "Id": "fxsound",
+    "Name": "FxSound",
+    "Category": "Multimedia Tools",
+    "Description": "System-wide audio enhancer and equalizer that boosts volume, clarity, and bass across speakers and headphones.",
+    "WingetId": "FxSound.FxSound",
+    "Recommended": true
+  },
+  {
+    "Id": "gimp",
+    "Name": "GIMP (Image Editor)",
+    "Category": "Multimedia Tools",
+    "Description": "GIMP is a versatile open-source raster graphics editor used for tasks such as photo retouching, image editing, and image composition.",
+    "WingetId": "GIMP.GIMP.3"
+  },
+  {
+    "Id": "handbrake",
+    "Name": "HandBrake",
+    "Category": "Multimedia Tools",
+    "Description": "HandBrake is an open-source video transcoder, allowing you to convert video from nearly any format to a selection of widely supported codecs.",
+    "WingetId": "HandBrake.HandBrake"
+  },
+  {
+    "Id": "klite",
+    "Name": "K-Lite Codec Standard",
+    "Category": "Multimedia Tools",
+    "Description": "K-Lite Codec Pack Standard is a collection of audio and video codecs and related tools, providing essential components for media playback.",
+    "WingetId": "CodecGuide.K-LiteCodecPack.Standard"
+  },
+  {
+    "Id": "losslesscut",
+    "Name": "LosslessCut",
+    "Category": "Multimedia Tools",
+    "Description": "Ultra-fast lossless video and audio trimmer and cutter powered by FFmpeg without re-encoding.",
+    "WingetId": "ch.LosslessCut",
+    "Recommended": true
+  },
+  {
+    "Id": "obs",
+    "Name": "OBS Studio",
+    "Category": "Multimedia Tools",
+    "Description": "OBS Studio is a free and open-source software for video recording and live streaming. It supports real-time video/audio capturing and mixing, making it popular among content creators.",
+    "WingetId": "OBSProject.OBSStudio"
+  },
+  {
+    "Id": "Paintdotnet",
+    "Name": "Paint.NET",
+    "Category": "Multimedia Tools",
+    "Description": "Paint.NET is a free image and photo editing software for Windows. It features an intuitive user interface and supports a wide range of powerful editing tools.",
+    "WingetId": "dotPDN.PaintDotNet"
+  },
+  {
+    "Id": "shotcut",
+    "Name": "Shotcut",
+    "Category": "Multimedia Tools",
+    "Description": "Shotcut is a free, open-source, cross-platform non-linear video editor supporting 4K timelines.",
+    "WingetId": "Meltytech.Shotcut"
+  },
+  {
+    "Id": "spotify",
+    "Name": "Spotify",
+    "Category": "Multimedia Tools",
+    "Description": "Spotify is a digital music streaming service giving instant access to millions of songs and podcasts.",
+    "WingetId": "Spotify.Spotify"
+  },
+  {
+    "Id": "ytdlp",
+    "Name": "yt-dlp",
+    "Category": "Multimedia Tools",
+    "Description": "Feature-rich open-source command-line video and audio downloader supporting thousands of websites.",
+    "WingetId": "yt-dlp.yt-dlp",
+    "Recommended": true
+  },
+  {
+    "Id": "cpuz",
+    "Name": "CPU-Z",
+    "Category": "Pro Tools",
+    "Description": "CPU-Z is a system monitoring and diagnostic tool for Windows. It provides detailed information about the computer's hardware components, including the CPU, memory, and motherboard.",
+    "WingetId": "CPUID.CPU-Z"
+  },
+  {
+    "Id": "ddu",
+    "Name": "Display Driver Uninstaller",
+    "Category": "Pro Tools",
+    "Description": "Display Driver Uninstaller (DDU) is a tool for completely uninstalling graphics drivers from NVIDIA, AMD, and Intel. It is useful for troubleshooting graphics driver-related issues.",
+    "WingetId": "Wagnardsoft.DisplayDriverUninstaller"
+  },
+  {
+    "Id": "figma",
+    "Name": "Figma",
+    "Category": "Pro Tools",
+    "Description": "Collaborative UI/UX interface design, vector prototyping, and design system desktop application.",
+    "WingetId": "Figma.Figma"
+  },
+  {
+    "Id": "gpuz",
+    "Name": "GPU-Z",
+    "Category": "Pro Tools",
+    "Description": "GPU-Z provides detailed information about your graphics card and GPU.",
+    "WingetId": "TechPowerUp.GPU-Z"
+  },
+  {
+    "Id": "gsudo",
+    "Name": "gsudo",
+    "Category": "Pro Tools",
+    "Description": "gsudo is a sudo equivalent for Windows. It allows you to run commands with elevated administrative privileges directly within the current console window.",
+    "WingetId": "gerardog.gsudo"
+  },
+  {
+    "Id": "hwinfo",
+    "Name": "HWiNFO",
+    "Category": "Pro Tools",
+    "Description": "HWiNFO provides comprehensive hardware information and diagnostics for Windows.",
+    "WingetId": "REALiX.HWiNFO",
+    "Recommended": true
+  },
+  {
+    "Id": "msiafterburner",
+    "Name": "MSI Afterburner",
+    "Category": "Pro Tools",
+    "Description": "MSI Afterburner is a graphics card overclocking utility with advanced features.",
+    "WingetId": "Guru3D.Afterburner"
+  },
+  {
+    "Id": "nmap",
+    "Name": "Nmap",
+    "Category": "Pro Tools",
+    "Description": "Nmap (Network Mapper) is an open-source tool for network exploration and security auditing. It discovers devices on a network and provides information about their ports and services.",
+    "WingetId": "Insecure.Nmap"
+  },
+  {
+    "Id": "putty",
+    "Name": "PuTTY",
+    "Category": "Pro Tools",
+    "Description": "PuTTY is a free and open-source terminal emulator, serial console, and network file transfer application. It supports various network protocols such as SSH, Telnet, and SCP.",
+    "WingetId": "PuTTY.PuTTY"
+  },
+  {
+    "Id": "rufus",
+    "Name": "Rufus Imager",
+    "Category": "Pro Tools",
+    "Description": "Rufus is a utility that helps format and create bootable USB drives, such as USB keys or pen drives.",
+    "WingetId": "Rufus.Rufus",
+    "Recommended": true
+  },
+  {
+    "Id": "systeminformer",
+    "Name": "System Informer",
+    "Category": "Pro Tools",
+    "Description": "A free, powerful, multi-purpose tool that helps you monitor system resources, debug software and detect malware.",
+    "WingetId": "WinsiderSS.SystemInformer"
+  },
+  {
+    "Id": "tailscale",
+    "Name": "Tailscale",
+    "Category": "Pro Tools",
+    "Description": "The Tailscale client allows you to connect all your devices using WireGuard®, without the hassle. Tailscale makes it as easy as installing an app and signing in.",
+    "WingetId": "Tailscale.Tailscale"
+  },
+  {
+    "Id": "ventoy",
+    "Name": "Ventoy",
+    "Category": "Pro Tools",
+    "Description": "Ventoy is an open-source tool for creating bootable USB drives. It supports multiple ISO files on a single USB drive, making it a versatile solution for installing operating systems.",
+    "WingetId": "Ventoy.Ventoy",
+    "Recommended": true
+  },
+  {
+    "Id": "winscp",
+    "Name": "WinSCP",
+    "Category": "Pro Tools",
+    "Description": "WinSCP is a popular open-source SFTP, FTP, and SCP client for Windows. It allows secure file transfers between a local and a remote computer.",
+    "WingetId": "WinSCP.WinSCP"
+  },
+  {
+    "Id": "wireguard",
+    "Name": "WireGuard",
+    "Category": "Pro Tools",
+    "Description": "WireGuard is a fast and modern VPN (Virtual Private Network) protocol. It aims to be simpler and more efficient than other VPN protocols, providing secure and reliable connections.",
+    "WingetId": "WireGuard.WireGuard"
+  },
+  {
+    "Id": "wireshark",
+    "Name": "Wireshark",
+    "Category": "Pro Tools",
+    "Description": "Wireshark is a widely-used open-source network protocol analyzer. It allows users to capture and analyze network traffic in real-time, providing detailed insights into network activities.",
+    "WingetId": "WiresharkFoundation.Wireshark"
+  },
+  {
+    "Id": "1password",
+    "Name": "1Password",
+    "Category": "Security",
+    "Description": "1Password is a password manager that allows you to store and manage your passwords securely.",
+    "WingetId": "AgileBits.1Password"
+  },
+  {
+    "Id": "bitwarden",
+    "Name": "Bitwarden",
+    "Category": "Security",
+    "Description": "Open-source, end-to-end encrypted password and passkey manager with cross-device cloud sync.",
+    "WingetId": "Bitwarden.Bitwarden",
+    "Recommended": true
+  },
+  {
+    "Id": "enteauth",
+    "Name": "Ente Auth",
+    "Category": "Security",
+    "Description": "Ente Auth is a free, cross-platform, end-to-end encrypted authenticator app.",
+    "WingetId": "ente-io.auth-desktop"
+  },
+  {
+    "Id": "keepassxc",
+    "Name": "KeePassXC",
+    "Category": "Security",
+    "Description": "KeePassXC is a modern, secure, and open-source password manager that stores and manages your most sensitive information. You can run KeePassXC on Windows, macOS, and Linux systems. KeePassXC is for people with extremely high demands of secure personal data management. It saves many different types of information, such as usernames, passwords, URLs, attachments, and notes in an offline, encrypted file that can be stored in any location, including private and public cloud solutions. For easy identification and management, user-defined titles and icons can be specified for entries. In addition, entries are sorted into customizable groups. An integrated search function allows you to use advanced patterns to easily find any entry in your database. A customizable, fast, and easy-to-use password generator utility allows you to create passwords with any combination of characters or easy to remember passphrases.",
+    "WingetId": "KeePassXCTeam.KeePassXC",
+    "Recommended": true
+  },
+  {
+    "Id": "protonvpn",
+    "Name": "Proton VPN",
+    "Category": "Security",
+    "Description": "Proton VPN is a no-logs VPN service that protects your privacy online with features like Secure Core and Tor over VPN.",
+    "WingetId": "Proton.ProtonVPN"
+  },
+  {
+    "Id": "simplewall",
+    "Name": "Simplewall",
+    "Category": "Security",
+    "Description": "Simplewall is a free and open-source firewall application for Windows. It allows users to control and manage the inbound and outbound network traffic of applications.",
+    "WingetId": "Henry++.simplewall",
+    "Recommended": true
   },
   {
     "Id": "jellyfinmediaplayer",
@@ -935,7 +828,8 @@
     "Name": "LocalSend",
     "Category": "Selfhosted Tools",
     "Description": "An open-source cross-platform alternative to AirDrop.",
-    "WingetId": "LocalSend.LocalSend"
+    "WingetId": "LocalSend.LocalSend",
+    "Recommended": true
   },
   {
     "Id": "moonlight",
@@ -959,10 +853,166 @@
     "WingetId": "Syncthing.Syncthing"
   },
   {
-    "Id": "malwarebytes",
-    "Name": "Malwarebytes",
-    "Category": "Security",
-    "Description": "Malwarebytes provides on-demand anti-malware scanning and threat remediation for Windows systems.",
-    "WingetId": "Malwarebytes.Malwarebytes"
+    "Id": "7zip",
+    "Name": "7-Zip",
+    "Category": "Utilities",
+    "Description": "7-Zip is a free and open-source file archiver utility. It supports several compression formats and provides a high compression ratio, making it a popular choice for file compression.",
+    "WingetId": "7zip.7zip",
+    "Recommended": true
+  },
+  {
+    "Id": "anydesk",
+    "Name": "AnyDesk",
+    "Category": "Utilities",
+    "Description": "AnyDesk is a remote desktop software that enables users to access and control computers remotely. It is known for its fast connection and low latency.",
+    "WingetId": "AnyDesk.AnyDesk"
+  },
+  {
+    "Id": "autohotkey",
+    "Name": "AutoHotkey",
+    "Category": "Utilities",
+    "Description": "AutoHotkey is a scripting language for Windows that allows users to create custom automation scripts and macros. It is often used for automating repetitive tasks and customizing keyboard shortcuts.",
+    "WingetId": "AutoHotkey.AutoHotkey",
+    "Recommended": true
+  },
+  {
+    "Id": "CloudflareWARP",
+    "Name": "Cloudflare WARP",
+    "Category": "Utilities",
+    "Description": "WARP is a freemium VPN service provided by Cloudflare. Includes usage of Cloudflare's DNS",
+    "WingetId": "Cloudflare.Warp"
+  },
+  {
+    "Id": "copyq",
+    "Name": "CopyQ",
+    "Category": "Utilities",
+    "Description": "Advanced clipboard manager with searchable history, pinned tabs, tags, editing, and custom scripting.",
+    "WingetId": "hluk.CopyQ",
+    "Recommended": true
+  },
+  {
+    "Id": "crystaldiskinfo",
+    "Name": "Crystal Disk Info",
+    "Category": "Utilities",
+    "Description": "Crystal Disk Info is a disk health monitoring tool that provides information about the status and performance of hard drives. It helps users anticipate potential issues and monitor drive health.",
+    "WingetId": "CrystalDewWorld.CrystalDiskInfo"
+  },
+  {
+    "Id": "crystaldiskmark",
+    "Name": "Crystal Disk Mark",
+    "Category": "Utilities",
+    "Description": "Crystal Disk Mark is a disk benchmarking tool that measures the read and write speeds of storage devices. It helps users assess the performance of their hard drives and SSDs.",
+    "WingetId": "CrystalDewWorld.CrystalDiskMark"
+  },
+  {
+    "Id": "dropbox",
+    "Name": "Dropbox",
+    "Category": "Utilities",
+    "Description": "Dropbox is a cloud storage client for syncing files, sharing content, and keeping documents available across devices.",
+    "WingetId": "Dropbox.Dropbox"
+  },
+  {
+    "Id": "everything",
+    "Name": "Everything",
+    "Category": "Utilities",
+    "Description": "Everything is a search engine that locates files and folders by filename instantly for Windows. Unlike Windows search Everything initially displays every file and folder on your computer (hence the name Everything). You type in a search filter to limit what files and folders are displayed.",
+    "WingetId": "voidtools.Everything",
+    "Recommended": true
+  },
+  {
+    "Id": "flowlauncher",
+    "Name": "Flow Launcher",
+    "Category": "Utilities",
+    "Description": "Fast keyboard-driven application launcher, file finder, calculator, and plugin command palette for Windows.",
+    "WingetId": "Flow-Launcher.Flow-Launcher",
+    "Recommended": true
+  },
+  {
+    "Id": "googledrive",
+    "Name": "Google Drive",
+    "Category": "Utilities",
+    "Description": "File syncing across devices all tied to your Google account.",
+    "WingetId": "Google.GoogleDrive"
+  },
+  {
+    "Id": "xeheditor",
+    "Name": "HxD Hex Editor",
+    "Category": "Utilities",
+    "Description": "HxD is a free hex editor that allows you to edit, view, search, and analyze binary files.",
+    "WingetId": "MHNexus.HxD"
+  },
+  {
+    "Id": "nanazip",
+    "Name": "NanaZip",
+    "Category": "Utilities",
+    "Description": "NanaZip is a fast and efficient file compression and decompression tool.",
+    "WingetId": "M2Team.NanaZip"
+  },
+  {
+    "Id": "openrgb",
+    "Name": "OpenRGB",
+    "Category": "Utilities",
+    "Description": "OpenRGB is an open-source RGB lighting control software designed to manage and control RGB lighting for various components and peripherals.",
+    "WingetId": "OpenRGB.OpenRGB"
+  },
+  {
+    "Id": "OVirtualBox",
+    "Name": "Oracle VirtualBox",
+    "Category": "Utilities",
+    "Description": "Oracle VirtualBox is a powerful and free open-source virtualization tool for x86 and AMD64/Intel64 architectures.",
+    "WingetId": "Oracle.VirtualBox"
+  },
+  {
+    "Id": "parsec",
+    "Name": "Parsec",
+    "Category": "Utilities",
+    "Description": "Parsec is a low-latency, high-quality remote desktop sharing application for collaborating and gaming across devices.",
+    "WingetId": "Parsec.Parsec"
+  },
+  {
+    "Id": "qbittorrent",
+    "Name": "qBittorrent",
+    "Category": "Utilities",
+    "Description": "qBittorrent is a free and open-source BitTorrent client that aims to provide a feature-rich and lightweight alternative to other torrent clients.",
+    "WingetId": "qBittorrent.qBittorrent",
+    "Recommended": true
+  },
+  {
+    "Id": "teracopy",
+    "Name": "TeraCopy",
+    "Category": "Utilities",
+    "Description": "TeraCopy accelerates file copy and move operations with checksum verification and error recovery.",
+    "WingetId": "CodeSector.TeraCopy"
+  },
+  {
+    "Id": "twinkletray",
+    "Name": "Twinkle Tray",
+    "Category": "Utilities",
+    "Description": "System tray utility to control brightness across multiple external monitors via DDC/CI from one unified slider.",
+    "WingetId": "xanderfrangos.twinkletray",
+    "Recommended": true
+  },
+  {
+    "Id": "windhawk",
+    "Name": "Windhawk",
+    "Category": "Utilities",
+    "Description": "Modular Windows customization marketplace for safe taskbar, Start menu, and Explorer behavioral tweaks.",
+    "WingetId": "RamenSoftware.Windhawk",
+    "Recommended": true
+  },
+  {
+    "Id": "winrar",
+    "Name": "WinRAR",
+    "Category": "Utilities",
+    "Description": "WinRAR is a powerful archive manager that allows you to create, manage, and extract compressed files.",
+    "WingetId": "RARLab.WinRAR"
+  },
+  {
+    "Id": "wiztree",
+    "Name": "WizTree",
+    "Category": "Utilities",
+    "Description": "WizTree is a fast disk space analyzer that helps you quickly find the files and folders consuming the most space on your hard drive.",
+    "WingetId": "AntibodySoftware.WizTree",
+    "Recommended": true
   }
 ]

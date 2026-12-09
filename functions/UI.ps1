@@ -202,11 +202,19 @@ function Show-WinForgeUI {
 
     $sync.Controls["BtnHomeStartWizard"].Add_Click({
         $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
-        if ((-not $sync.UserOverrodeSelections) -and ($sync.LastAppliedProfileKey -ne $prof)) {
+        if ($prof -ne "Custom" -and (-not $sync.UserOverrodeSelections) -and ($sync.LastAppliedProfileKey -ne $prof)) {
             Set-WinForgePresetSelections -ProfileKey $prof
         }
         Set-WinForgeWizardStep 1
     })
+    if ($sync.Controls["BtnHomeCustomSetup"]) {
+        $sync.Controls["BtnHomeCustomSetup"].ToolTip = Get-WinForgeText -Key "TipHomeCustomSetup"
+        $sync.Controls["BtnHomeCustomSetup"].Add_Click({
+            Clear-WinForgeCustomSetupSelections
+            if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgCustomSetupLoaded" }
+            Set-WinForgeWizardStep 1
+        })
+    }
     $sync.Controls["BtnHomeQuickApply"].Add_Click({
         $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
         if (-not (Test-WinForgeStepReady -StepIndex 5)) {
@@ -359,6 +367,31 @@ function Show-WinForgeUI {
             }
         })
     }
+    if ($sync.Controls["BtnExportHtmlReport"]) {
+        $sync.Controls["BtnExportHtmlReport"].Add_Click({
+            if (-not (Get-Command Export-WinForgeHtmlReport -ErrorAction SilentlyContinue)) { return }
+            $dlg = New-Object System.Windows.Forms.SaveFileDialog
+            $dlg.Filter = "HTML Report (*.html)|*.html"
+            $dlg.FileName = "winforge-setup-report.html"
+            if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+                $model = if ($sync.LastSetupReportModel) {
+                    $sync.LastSetupReportModel
+                } else {
+                    [PSCustomObject]@{
+                        DetailedReport = $(if ($sync.LastSetupReportText) { $sync.LastSetupReportText } else { Get-WinForgeDiagnosticSummary })
+                        Profile        = $(if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "Custom" })
+                        Locale         = $sync.CurrentLocale
+                        ComputerName   = $env:COMPUTERNAME
+                    }
+                }
+                if (Export-WinForgeHtmlReport -Path $dlg.FileName -ReportModel $model) {
+                    if ($sync.StatusText) {
+                        $sync.StatusText.Text = Get-WinForgeText -Key "MsgHtmlReportSaved" -FormatArgs @($dlg.FileName)
+                    }
+                }
+            }
+        })
+    }
     if ($sync.Controls["BtnRebootNow"]) {
         $sync.Controls["BtnRebootNow"].Add_Click({
             $msg = Get-WinForgeText -Key "MsgConfirmReboot"
@@ -372,8 +405,10 @@ function Show-WinForgeUI {
             Restart-WinForgeExplorer
         })
     }
-    Register-WinForgeCheckBoxChanged -ControlName "ChkPostCleanup" -Handler {
-        if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+    foreach ($postOptChk in @("ChkPostCleanup", "ChkPostDisableNewStartup", "ChkPostCleanShortcuts")) {
+        Register-WinForgeCheckBoxChanged -ControlName $postOptChk -Handler {
+            if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+        }
     }
     Register-WinForgeCheckBoxChanged -ControlName "ChkBlockWuDrivers" -Handler {
         if ($sync.UpdatingDriverGuard) { return }
@@ -855,6 +890,55 @@ function Show-WinForgeUI {
                 }
                 Start-WinForgeAutoTweaksScan
             }
+        })
+    }
+    if ($sync.Controls["TxtComputerName"]) {
+        $sync.Controls["TxtComputerName"].Add_TextChanged({
+            if ($sync.Controls["HintComputerName"]) {
+                $sync.Controls["HintComputerName"].Visibility = if ([string]::IsNullOrEmpty($sync.Controls["TxtComputerName"].Text)) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+            }
+        })
+        $sync.Controls["TxtComputerName"].Add_KeyDown({
+            param($sender, $e)
+            if ($e.Key -eq [System.Windows.Input.Key]::Enter -and $sync.Controls["BtnApplyComputerName"]) {
+                $sync.Controls["BtnApplyComputerName"].RaiseEvent((New-Object System.Windows.RoutedEventArgs([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
+                $e.Handled = $true
+            }
+        })
+    }
+    if ($sync.Controls["BtnApplyComputerName"]) {
+        $sync.Controls["BtnApplyComputerName"].Add_Click({
+            $newPc = if ($sync.Controls["TxtComputerName"]) { $sync.Controls["TxtComputerName"].Text.Trim() } else { "" }
+            $isValid = if (Get-Command Test-WinForgeComputerName -ErrorAction SilentlyContinue) {
+                Test-WinForgeComputerName -Name $newPc
+            } else {
+                ($newPc -match '^(?![0-9]+$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,13}[A-Za-z0-9])?$')
+            }
+            if (-not $isValid) {
+                [System.Windows.MessageBox]::Show($window, (Get-WinForgeText -Key "MsgComputerNameInvalid"), "WinForge", [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning) | Out-Null
+                if ($sync.Controls["TxtComputerName"]) { $null = $sync.Controls["TxtComputerName"].Focus() }
+                return
+            }
+            if ($newPc -ieq $env:COMPUTERNAME) {
+                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgComputerNameApplied" -FormatArgs @($newPc) }
+                return
+            }
+            $sync.Controls["BtnApplyComputerName"].IsEnabled = $false
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ TargetName = $newPc } -ScriptBlock {
+                param($TargetName)
+                if (Get-Command Set-WinForgeComputerName -ErrorAction SilentlyContinue) {
+                    return (Set-WinForgeComputerName -NewName $TargetName)
+                }
+                return $null
+            } -OnComplete ({
+                param($res)
+                if ($sync.Controls["BtnApplyComputerName"]) { $sync.Controls["BtnApplyComputerName"].IsEnabled = $true }
+                if ($res -and ($res -eq $true -or ($res.PSObject.Properties["Success"] -and $res.Success) -or ($res.PSObject.Properties["Changed"] -and $res.Changed))) {
+                    $needReb = ($res.PSObject.Properties["RebootRequired"] -and [bool]$res.RebootRequired) -or ($res -is [bool] -and $res)
+                    $msgKey = if ($needReb) { "MsgComputerNameReboot" } else { "MsgComputerNameApplied" }
+                    if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key $msgKey -FormatArgs @($newPc) }
+                }
+            }.GetNewClosure())
         })
     }
     if ($sync.Controls["BtnToggleHostsGuard"]) {

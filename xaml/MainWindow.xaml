@@ -347,6 +347,56 @@
             </Setter>
         </Style>
 
+        <Style x:Key="CategoryAccordionExpander" TargetType="Expander">
+            <Setter Property="Foreground" Value="#F1F5F9"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Margin" Value="0,0,0,5"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Expander">
+                        <StackPanel>
+                            <ToggleButton x:Name="HeaderSite"
+                                          IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          Background="#151B23" BorderBrush="#263042" BorderThickness="1"
+                                          Padding="10,6" MinHeight="31" Cursor="Hand" FocusVisualStyle="{x:Null}"
+                                          HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="hd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="hd" Property="Background" Value="#1B2330"/>
+                                                <Setter TargetName="hd" Property="BorderBrush" Value="#3B4961"/>
+                                            </Trigger>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="hd" Property="Background" Value="#162130"/>
+                                                <Setter TargetName="hd" Property="BorderBrush" Value="#2E4460"/>
+                                            </Trigger>
+                                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                                <Setter TargetName="hd" Property="BorderBrush" Value="#38BDF8"/>
+                                                <Setter TargetName="hd" Property="BorderThickness" Value="1.4"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                                <ContentPresenter ContentSource="Header"/>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="ExpandSite" Visibility="Collapsed" Margin="0,5,0,4"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="DarkTextBox" TargetType="TextBox">
             <Setter Property="Background" Value="#11161F"/>
             <Setter Property="Foreground" Value="#F4F4F5"/>
@@ -636,19 +686,20 @@
                         <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="12,9" Margin="0,8,0,0">
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button x:Name="BtnHomeReloadLast" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0" Height="34" Padding="10,0" Tag="loc:BtnHomeReloadLast" Content="Last Profile" BorderBrush="#264D73" Foreground="#7DD3FC"/>
-                                    <Button x:Name="BtnHomeLoadCfg" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0" Height="34" Padding="10,0" Tag="loc:BtnLoadConfig" Content="Load Profile"/>
-                                    <Button x:Name="BtnHomeSaveCfg" Style="{StaticResource SecondaryBtn}" Margin="0,0,8,0" Height="34" Padding="10,0" Tag="loc:BtnSaveConfig" Content="Save Profile"/>
-                                    <Button x:Name="BtnHomeQuickApply" Style="{StaticResource SecondaryBtn}" Margin="0,0,8,0" Height="34" Padding="13,0">
+                                    <Button x:Name="BtnHomeReloadLast" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Margin="0,0,5,0" Height="33" Padding="9,0" Tag="loc:BtnHomeReloadLast" Content="Last Profile" BorderBrush="#264D73" Foreground="#7DD3FC"/>
+                                    <Button x:Name="BtnHomeLoadCfg" Style="{StaticResource SecondaryBtn}" Margin="0,0,5,0" Height="33" Padding="9,0" Tag="loc:BtnLoadConfig" Content="Load Profile"/>
+                                    <Button x:Name="BtnHomeSaveCfg" Style="{StaticResource SecondaryBtn}" Margin="0,0,5,0" Height="33" Padding="9,0" Tag="loc:BtnSaveConfig" Content="Save Profile"/>
+                                    <Button x:Name="BtnHomeCustomSetup" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0" Height="33" Padding="9,0" Tag="loc:BtnHomeCustomSetup" Content="Custom Setup"/>
+                                    <Button x:Name="BtnHomeQuickApply" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0" Height="33" Padding="11,0">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="#4CC2FF"/>
+                                            <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="0,0,5,0" VerticalAlignment="Center" Foreground="#4CC2FF"/>
                                             <TextBlock Tag="loc:BtnHomeQuickApply" Text="Quick Apply" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
-                                    <Button x:Name="BtnHomeStartWizard" Style="{StaticResource PrimaryBtn}" Height="34" Padding="16,0">
+                                    <Button x:Name="BtnHomeStartWizard" Style="{StaticResource PrimaryBtn}" Height="33" Padding="14,0">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Tag="loc:BtnHomeStepByStep" Text="Continue" VerticalAlignment="Center"/>
-                                            <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="7,1,0,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="6,1,0,0" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
                                 </StackPanel>
@@ -720,6 +771,7 @@
                                     <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,2,4,2"/>
                                     <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,2,4,2"/>
                                     <Button x:Name="BtnAppsUninstallSelected" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnUninstallSelected" Content="Uninstall Selected" IsEnabled="False" Foreground="#FCA5A5" BorderBrush="#7F1D1D" Margin="0,2,4,2"/>
+                                    <Button x:Name="BtnAppsToggleGroups" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="10.5" Tag="loc:BtnAppsExpandAll" Content="Expand All" Margin="0,2,4,2"/>
                                     <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Height="25" Width="26" Padding="0" Tag="tip:TipRescan" Margin="0,2,0,2">
                                         <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                     </Button>
@@ -755,47 +807,106 @@
                             </StackPanel>
                         </Border>
 
-                        <ListBox x:Name="LstApps" Grid.Row="3" Style="{StaticResource CardGridListBox}">
-                            <ListBox.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <UniformGrid Columns="7" VerticalAlignment="Top"/>
-                                </ItemsPanelTemplate>
-                            </ListBox.ItemsPanel>
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <Border x:Name="card" Background="#151B23" BorderBrush="#242E3F" BorderThickness="1.1" CornerRadius="9" Padding="8,7" Margin="0,0,5,5" Cursor="Hand" ToolTip="{Binding CardTooltip}">
-                                        <StackPanel>
-                                            <DockPanel Margin="0,0,0,5">
-                                                <Border DockPanel.Dock="Right" Background="{Binding StatusBg}" CornerRadius="9" Padding="6,1.5" VerticalAlignment="Center" Margin="4,0,0,0">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <Ellipse Width="5" Height="5" Fill="{Binding StatusDot}" Margin="0,0,4,0" VerticalAlignment="Center"/>
-                                                        <TextBlock Text="{Binding StatusLabel}" FontSize="9" FontWeight="SemiBold" Foreground="{Binding StatusFg}" MaxWidth="78" TextTrimming="CharacterEllipsis"/>
-                                                    </StackPanel>
-                                                </Border>
-                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <CheckBox x:Name="chkCard" IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                                    <Image Source="{Binding IconImage}" Visibility="{Binding IconImageVisibility}" Width="20" Height="20" VerticalAlignment="Center" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
-                                                    <Border Width="20" Height="20" CornerRadius="5" Background="{Binding IconBg}" BorderBrush="{Binding IconBorder}" BorderThickness="1" Visibility="{Binding IconFallbackVisibility}">
-                                                        <TextBlock Text="{Binding IconGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{Binding IconFg}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                    </Border>
-                                                </StackPanel>
-                                            </DockPanel>
-                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12" Foreground="#F8FAFC" TextTrimming="CharacterEllipsis" Margin="0,0,0,2"/>
-                                            <TextBlock Text="{Binding Description}" Foreground="#94A3B8" FontSize="10" TextWrapping="Wrap" MaxHeight="28" TextTrimming="CharacterEllipsis"/>
-                                        </StackPanel>
-                                    </Border>
-                                    <DataTemplate.Triggers>
-                                        <DataTrigger Binding="{Binding IsChecked, ElementName=chkCard}" Value="True">
-                                            <Setter TargetName="card" Property="Background" Value="#142338"/>
-                                            <Setter TargetName="card" Property="BorderBrush" Value="#38BDF8"/>
-                                        </DataTrigger>
-                                        <Trigger SourceName="card" Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="card" Property="BorderBrush" Value="#475569"/>
-                                        </Trigger>
-                                    </DataTemplate.Triggers>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
+                        <Border Grid.Row="3" Background="#0A0E14" BorderBrush="#212B3B" BorderThickness="1" CornerRadius="10">
+                            <ScrollViewer x:Name="ScrollApps" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="10,8,6,4" Focusable="False">
+                                <ItemsControl x:Name="LstApps" Focusable="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Expander Style="{StaticResource CategoryAccordionExpander}" IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
+                                                <Expander.Header>
+                                                    <DockPanel LastChildFill="True">
+                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                                            <Border Tag="{Binding GroupKey}" Background="#132B3E" BorderBrush="#24546B" BorderThickness="1" CornerRadius="8" Padding="6,1" Margin="0,0,6,0" Visibility="{Binding SelectedBadgeVisibility}" VerticalAlignment="Center">
+                                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                    <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="9" Foreground="#38BDF8" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                                                    <TextBlock x:Name="TxtGroupSelectedCount" Text="{Binding SelectedCount}" FontSize="10.5" FontWeight="SemiBold" Foreground="#7DD3FC" VerticalAlignment="Center"/>
+                                                                </StackPanel>
+                                                            </Border>
+                                                            <Border Background="#1C2432" BorderBrush="#2A364B" BorderThickness="1" CornerRadius="8" Padding="7,1" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding ItemCount}" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8" VerticalAlignment="Center"/>
+                                                            </Border>
+                                                        </StackPanel>
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="9.5" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Setter Property="Text" Value="&#xE76C;"/>
+                                                                        <Setter Property="Foreground" Value="#94A3B8"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsExpanded, RelativeSource={RelativeSource AncestorType=Expander}}" Value="True">
+                                                                                <Setter Property="Text" Value="&#xE70D;"/>
+                                                                                <Setter Property="Foreground" Value="#7DD3FC"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                            <TextBlock Text="{Binding GroupGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{Binding GroupGlyphBrush}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" Foreground="#F1F5F9" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </Expander.Header>
+                                                <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <UniformGrid Columns="{Binding GridColumns}" VerticalAlignment="Top"/>
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Border x:Name="card" Background="#151B23" BorderBrush="#242E3F" BorderThickness="1.1" CornerRadius="8" Padding="7,7" Margin="0,0,5,5" MinHeight="42" Cursor="Hand" Focusable="True" FocusVisualStyle="{x:Null}" ToolTip="{Binding CardTooltip}">
+                                                                <Grid>
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="Auto"/>
+                                                                        <ColumnDefinition Width="Auto"/>
+                                                                        <ColumnDefinition Width="*"/>
+                                                                        <ColumnDefinition Width="Auto"/>
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <CheckBox x:Name="chkCard" Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                                                    <Grid Grid.Column="1" Width="20" Height="20" Margin="0,0,6,0" VerticalAlignment="Center">
+                                                                        <Image Source="{Binding IconImage}" Visibility="{Binding IconImageVisibility}" Width="20" Height="20" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                                        <Border Width="20" Height="20" CornerRadius="5" Background="{Binding IconBg}" BorderBrush="{Binding IconBorder}" BorderThickness="1" Visibility="{Binding IconFallbackVisibility}">
+                                                                            <TextBlock Text="{Binding IconGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="10.5" Foreground="{Binding IconFg}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                                        </Border>
+                                                                    </Grid>
+                                                                    <TextBlock Grid.Column="2" Text="{Binding Name}" FontWeight="SemiBold" FontSize="11.5" Foreground="#F8FAFC" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                                    <Border Grid.Column="3" Background="{Binding StatusBg}" CornerRadius="6" Padding="4,3" Margin="5,0,0,0" VerticalAlignment="Center" ToolTip="{Binding StatusLabel}">
+                                                                        <Ellipse Width="6" Height="6" Fill="{Binding StatusDot}"/>
+                                                                    </Border>
+                                                                </Grid>
+                                                            </Border>
+                                                            <DataTemplate.Triggers>
+                                                                <Trigger SourceName="card" Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="card" Property="Background" Value="#1A222E"/>
+                                                                    <Setter TargetName="card" Property="BorderBrush" Value="#475569"/>
+                                                                </Trigger>
+                                                                <DataTrigger Binding="{Binding IsInstalled}" Value="True">
+                                                                    <Setter TargetName="card" Property="Background" Value="#10211A"/>
+                                                                    <Setter TargetName="card" Property="BorderBrush" Value="#10B981"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsChecked, ElementName=chkCard}" Value="True">
+                                                                    <Setter TargetName="card" Property="Background" Value="#142338"/>
+                                                                    <Setter TargetName="card" Property="BorderBrush" Value="#38BDF8"/>
+                                                                </DataTrigger>
+                                                                <Trigger SourceName="card" Property="IsKeyboardFocused" Value="True">
+                                                                    <Setter TargetName="card" Property="BorderBrush" Value="#38BDF8"/>
+                                                                    <Setter TargetName="card" Property="BorderThickness" Value="1.5"/>
+                                                                </Trigger>
+                                                            </DataTemplate.Triggers>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </Expander>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Border>
                         <StackPanel x:Name="EmptyAppsPanel" Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
                             <Border Background="#151B23" BorderBrush="#242E3F" BorderThickness="1" CornerRadius="11" Padding="24,18">
                                 <StackPanel HorizontalAlignment="Center">
@@ -1346,7 +1457,29 @@
                                     <CheckBox x:Name="ChkPowerHibernate" VerticalAlignment="Center" Margin="0,2,12,2">
                                         <TextBlock Tag="loc:ChkPowerHibernate" Text="Hibernation" Foreground="#D4D4D8" FontSize="11.5"/>
                                     </CheckBox>
-                                    <Button x:Name="BtnToggleHostsGuard" Style="{StaticResource SecondaryBtn}" Height="26" Padding="10,0" FontSize="11" Content="Hosts Guard: Off" Margin="0,2,0,2"/>
+                                    <Button x:Name="BtnToggleHostsGuard" Style="{StaticResource SecondaryBtn}" Height="26" Padding="10,0" FontSize="11" Content="Hosts Guard: Off" Margin="0,2,12,2"/>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,2">
+                                        <TextBlock Text="&#xE977;" FontFamily="Segoe MDL2 Assets" FontSize="12.5" Foreground="#38BDF8" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                        <TextBlock Tag="loc:LblComputerNameTitle" Text="PC Name:" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                        <Grid Width="130" Margin="0,0,5,0">
+                                            <TextBox x:Name="TxtComputerName" FlowDirection="LeftToRight" MaxLength="15" Background="#11161F" Foreground="#F4F4F5" BorderBrush="#2A3546" BorderThickness="1" Height="26" Padding="8,2" CaretBrush="#4CC2FF" VerticalContentAlignment="Center" FontSize="11.5">
+                                                <TextBox.Template>
+                                                    <ControlTemplate TargetType="TextBox">
+                                                        <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7">
+                                                            <ScrollViewer x:Name="PART_ContentHost" Margin="6,0,6,0" VerticalAlignment="Center"/>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                                                <Setter TargetName="bd" Property="BorderBrush" Value="#38BDF8"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </TextBox.Template>
+                                            </TextBox>
+                                            <TextBlock x:Name="HintComputerName" Tag="loc:HintComputerName" Text="PC Name..." IsHitTestVisible="False" Foreground="#64748B" VerticalAlignment="Center" Margin="9,0,6,0" FontSize="11" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
+                                        </Grid>
+                                        <Button x:Name="BtnApplyComputerName" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnApplyComputerName" Content="Apply"/>
+                                    </StackPanel>
                                 </WrapPanel>
                             </StackPanel>
                         </Border>
@@ -1459,6 +1592,14 @@
                                         <CheckBox x:Name="ChkPostCleanup" IsChecked="False" Margin="0,0,0,5">
                                             <TextBlock Tag="loc:OptPostCleanCache" Text="Clean system temp, Windows Update, Delivery Optimization, WER &amp; shader caches after setup" Foreground="#CBD5E1" FontSize="11.5" TextWrapping="Wrap"/>
                                         </CheckBox>
+                                        <WrapPanel Orientation="Horizontal" Margin="0,0,0,5">
+                                            <CheckBox x:Name="ChkPostDisableNewStartup" IsChecked="False" Margin="0,0,14,2">
+                                                <TextBlock Tag="loc:OptPostDisableNewStartup" Text="Disable new startup entries added by installed apps" Foreground="#CBD5E1" FontSize="11.5" TextWrapping="Wrap"/>
+                                            </CheckBox>
+                                            <CheckBox x:Name="ChkPostCleanShortcuts" IsChecked="False" Margin="0,0,0,2">
+                                                <TextBlock Tag="loc:OptPostCleanShortcuts" Text="Remove new Desktop shortcuts created during setup" Foreground="#CBD5E1" FontSize="11.5" TextWrapping="Wrap"/>
+                                            </CheckBox>
+                                        </WrapPanel>
                                         <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                                             <CheckBox x:Name="ChkDryRunGui" IsChecked="False" Margin="0,0,14,2">
                                                 <TextBlock Tag="loc:OptDryRunGui" Text="Simulation mode (Dry-Run: preview commands without modifying Windows)" Foreground="#38BDF8" FontSize="11.5" TextWrapping="Wrap"/>
@@ -1477,9 +1618,51 @@
                                     <DockPanel Margin="0,0,0,8">
                                         <Button x:Name="BtnReviewCancel" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="26" Padding="10,0" Margin="10,0,0,0" Tag="loc:BtnCancelSetup" Content="Cancel" Foreground="#FCA5A5" BorderBrush="#7F1D1D"/>
                                         <TextBlock x:Name="TxtReviewLivePct" DockPanel.Dock="Right" Text="" FontWeight="SemiBold" FontSize="12.5" Foreground="#7DD3FC" VerticalAlignment="Center"/>
-                                        <TextBlock Tag="loc:ReviewRunningTitle" Text="Applying your setup..." FontWeight="SemiBold" FontSize="13.5" Foreground="#E0F2FE" VerticalAlignment="Center"/>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Grid Width="18" Height="18" Margin="0,0,9,0" VerticalAlignment="Center">
+                                                <Ellipse Stroke="#1E3A5F" StrokeThickness="2.2"/>
+                                                <Ellipse Stroke="#38BDF8" StrokeThickness="2.2" StrokeDashArray="12 8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" RenderTransformOrigin="0.5,0.5">
+                                                    <Ellipse.RenderTransform>
+                                                        <RotateTransform Angle="0"/>
+                                                    </Ellipse.RenderTransform>
+                                                    <Ellipse.Triggers>
+                                                        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                                            <BeginStoryboard>
+                                                                <Storyboard RepeatBehavior="Forever">
+                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" From="0" To="360" Duration="0:0:1.1"/>
+                                                                </Storyboard>
+                                                            </BeginStoryboard>
+                                                        </EventTrigger>
+                                                    </Ellipse.Triggers>
+                                                </Ellipse>
+                                            </Grid>
+                                            <TextBlock Tag="loc:ReviewRunningTitle" Text="Applying your setup..." FontWeight="SemiBold" FontSize="13.5" Foreground="#E0F2FE" VerticalAlignment="Center"/>
+                                        </StackPanel>
                                     </DockPanel>
-                                    <ProgressBar x:Name="PbReviewLive" Height="6" IsIndeterminate="True" Foreground="#38BDF8" Background="#223044" BorderThickness="0" Margin="0,0,0,6"/>
+                                    <Grid Height="7" Margin="0,0,0,6" ClipToBounds="True">
+                                        <ProgressBar x:Name="PbReviewLive" Height="7" IsIndeterminate="True" Foreground="#38BDF8" Background="#1E293B" BorderThickness="0"/>
+                                        <Rectangle Width="140" HorizontalAlignment="Left" IsHitTestVisible="False" Opacity="0.45">
+                                            <Rectangle.Fill>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                    <GradientStop Color="#0038BDF8" Offset="0.0"/>
+                                                    <GradientStop Color="#CCBAE6FD" Offset="0.5"/>
+                                                    <GradientStop Color="#0038BDF8" Offset="1.0"/>
+                                                </LinearGradientBrush>
+                                            </Rectangle.Fill>
+                                            <Rectangle.RenderTransform>
+                                                <TranslateTransform X="-140"/>
+                                            </Rectangle.RenderTransform>
+                                            <Rectangle.Triggers>
+                                                <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                                    <BeginStoryboard>
+                                                        <Storyboard RepeatBehavior="Forever">
+                                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" From="-140" To="1040" Duration="0:0:1.6"/>
+                                                        </Storyboard>
+                                                    </BeginStoryboard>
+                                                </EventTrigger>
+                                            </Rectangle.Triggers>
+                                        </Rectangle>
+                                    </Grid>
                                     <TextBlock x:Name="TxtReviewLiveStep" Text="" FontSize="12" Foreground="#BAE6FD" TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>
                             </Border>
@@ -1494,6 +1677,7 @@
                                         <Button x:Name="BtnCopySetupReport" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" Margin="0,2,6,2" Tag="loc:BtnCopyReport" Content="Copy Report"/>
                                         <Button x:Name="BtnOpenSetupLog" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" Margin="0,2,6,2" Tag="loc:BtnOpenLogShort" Content="Open Log"/>
                                         <Button x:Name="BtnExportSetupReport" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" Margin="0,2,6,2" Tag="loc:BtnExportReport" Content="Save Report"/>
+                                        <Button x:Name="BtnExportHtmlReport" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" Margin="0,2,6,2" Tag="loc:BtnExportHtmlReport" Content="Save HTML Report"/>
                                         <Button x:Name="BtnRetryFailed" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" Margin="0,2,6,2" Tag="loc:BtnRetryFailed" Content="Retry Failed" Visibility="Collapsed" BorderBrush="#784F16" Foreground="#FDE68A"/>
                                         <Button x:Name="BtnReviewRestartExplorer" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" Margin="0,2,6,2" Tag="loc:BtnRestartExplorer" Content="Restart Explorer"/>
                                         <Button x:Name="BtnRebootNow" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" Margin="0,2,0,2" Tag="loc:BtnRebootNow" Content="Restart Now" Visibility="Collapsed"/>

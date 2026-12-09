@@ -31,6 +31,8 @@
     Optional Windows power plan GUID (or 'ULTIMATE') to activate in headless mode.
 .PARAMETER Maintenance
     Optional one-shot maintenance repair task (SystemHealth, WingetReset, or NetworkFlush).
+.PARAMETER ComputerName
+    Optional Windows computer name (1-15 NetBIOS chars) to set in headless mode.
 .PARAMETER Help
     Displays concise CLI usage instructions and exits cleanly.
 .EXAMPLE
@@ -63,6 +65,7 @@ param(
     [string]$PowerPlan = "",
     [ValidateSet("", "SystemHealth", "WingetReset", "NetworkFlush")]
     [string]$Maintenance = "",
+    [string]$ComputerName = "",
     [switch]$Help
 )
 
@@ -203,7 +206,7 @@ if (-not $Help -and -not $ListPresets -and -not $NoElevation -and -not $isAdmin)
         }
         $psCmd = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
 
-        if ($Headless -or $Config -or $Preset -or $DryRun -or $Revert -or $RestoreSnapshot -or $PowerPlan -or $Maintenance) {
+        if ($Headless -or $Config -or $Preset -or $DryRun -or $Revert -or $RestoreSnapshot -or $PowerPlan -or $Maintenance -or $ComputerName) {
             try {
                 $enc = New-WinForgeElevationCommand -ScriptPath $entryForElev -Parameters $elevParams -HeadlessMode
                 if (-not $PSCommandPath) { $env:WINFORGE_TMP_ENTRY = $entryForElev }

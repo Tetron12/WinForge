@@ -12,7 +12,7 @@ function Resolve-WinForgeWingetTarget {
         $storeId = $Matches[1].Trim()
         return [PSCustomObject]@{ PackageId = $storeId; SourceArgs = @("--source", "msstore"); LookupId = $storeId }
     }
-    if ($trimmed -match '^(9[A-Z0-9]{11}|XP[A-Z0-9]{12})$') {
+    if ($trimmed -cmatch '^(9[A-Z0-9]{11}|XP[A-Z0-9]{12})$') {
         return [PSCustomObject]@{ PackageId = $trimmed; SourceArgs = @("--source", "msstore"); LookupId = $trimmed }
     }
     return [PSCustomObject]@{ PackageId = $trimmed; SourceArgs = @("--source", "winget"); LookupId = $trimmed }
@@ -33,9 +33,9 @@ function Get-WinForgeInstalledWingetIds {
                 if (-not $pastHeader) { continue }
             }
             # Match Vendor.PackageName tokens OR Microsoft Store alphanumeric product IDs (9.../XP...)
-            if ($s -match '\s([A-Za-z0-9_+-]+\.[A-Za-z0-9_.+-]+)\s') {
+            if ($s -cmatch '\s([A-Za-z0-9_+-]+\.[A-Za-z0-9_.+-]+)\s') {
                 $null = $installed.Add($Matches[1])
-            } elseif ($s -match '\s(9[A-Z0-9]{11}|XP[A-Z0-9]{12})\s') {
+            } elseif ($s -cmatch '\s(9[A-Z0-9]{11}|XP[A-Z0-9]{12})\s') {
                 $null = $installed.Add($Matches[1])
             }
         }
@@ -55,7 +55,7 @@ function Get-WinForgeInstalledWingetPackageObjects {
             $s = [string]$line
             if ($s -match '^\s*-{5,}') { $pastHeader = $true; continue }
             if (-not $pastHeader) { continue }
-            if ($s -match '^\s*(.+?)\s{2,}([A-Za-z0-9][A-Za-z0-9_+.-]*\.[A-Za-z0-9_+.-]+)\s+') {
+            if ($s -cmatch '^\s*(.+?)\s{2,}([A-Za-z0-9][A-Za-z0-9_+.-]*\.[A-Za-z0-9_+.-]+)\s+') {
                 $name = $Matches[1].Trim()
                 $id = $Matches[2].Trim()
                 if ($id -and $seen.Add($id)) {
@@ -171,23 +171,64 @@ function Invoke-WinForgeWingetInstallById {
     return $code
 }
 
+function Get-WinForgeWingetFailureReason {
+    <# Maps Winget / MSI exit codes to localized diagnostic reason keys and readable messages. #>
+    param([Parameter(Mandatory = $true)][int]$ExitCode)
+
+    $reasonKey = switch ($ExitCode) {
+        { $_ -in @(-1073741510, -1978335197, 1602) } { "ErrWingetCancelled" }
+        { $_ -in @(-1978335212, -1978335216, -1978335205) } { "ErrWingetNotFound" }
+        { $_ -in @(-1978335215, -1978335199, -1978335181, -1978335167, -2147012889, -2147012867) } { "ErrWingetNetwork" }
+        { $_ -in @(-1978335214, -1978335209, -1978335186) } { "ErrWingetHash" }
+        { $_ -in @(-1978335174, -1978335173, -1978335180, -2147024891, 5, 1625) } { "ErrWingetAdmin" }
+        { $_ -in @(-1978335196, -1978335171, -1978335184, 1618, 3017) } { "ErrWingetInUse" }
+        default { "ErrWingetGeneric" }
+    }
+    $fallbackMap = @{
+        ErrWingetCancelled = "Installation cancelled by user."
+        ErrWingetNotFound  = "Package or compatible installer not found in Winget source."
+        ErrWingetNetwork   = "Network or download failure while fetching installer."
+        ErrWingetHash      = "Installer hash or signature verification mismatch."
+        ErrWingetAdmin     = "Administrator rights or policy clearance required."
+        ErrWingetInUse     = "Installer or target application is currently in use / locked."
+        ErrWingetGeneric   = "Installer exited with an error."
+    }
+    $reasonText = $fallbackMap[$reasonKey]
+    if (Get-Command Get-WinForgeText -ErrorAction SilentlyContinue) {
+        try {
+            $locText = Get-WinForgeText -Key $reasonKey
+            if (-not [string]::IsNullOrWhiteSpace($locText) -and $locText -ne $reasonKey) {
+                $reasonText = $locText
+            }
+        } catch { }
+    }
+    return [PSCustomObject]@{
+        ExitCode  = $ExitCode
+        ReasonKey = $reasonKey
+        Reason    = $reasonText
+    }
+}
+
 function Install-WinForgeApps {
     param(
         [Parameter(Mandatory = $true)]
         [string[]]$AppIds,
         [int]$ProgressOffset = 0,
         [int]$ProgressTotal = 0,
-        [string]$Scope = ""
+        [string]$Scope = "",
+        [scriptblock]$OnItemProgress = $null
     )
 
     if (-not $AppIds -or $AppIds.Count -eq 0) {
         Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "No applications selected."
-        return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = 0; RebootRequired = $false; FailedNames = @(); FailedIds = @() }
+        return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = 0; SuccessCount = 0; FailedCount = 0; RebootRequired = $false; InstalledNames = @(); SkippedNames = @(); FailedNames = @(); FailedIds = @(); FailureDetails = @() }
     }
 
     if (-not (Resolve-WinForgeAutoWinget)) {
         Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Cannot install via Winget because winget.exe is unavailable."
-        return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = $AppIds.Count; RebootRequired = $false; FailedNames = @($AppIds); FailedIds = @($AppIds) }
+        $wingetDiag = Get-WinForgeWingetFailureReason -ExitCode -1
+        $noWgDetails = @($AppIds | ForEach-Object { [PSCustomObject]@{ Name = [string]$_; WingetId = [string]$_; ExitCode = -1; ReasonKey = $wingetDiag.ReasonKey; Reason = $wingetDiag.Reason } })
+        return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = $AppIds.Count; SuccessCount = 0; FailedCount = $AppIds.Count; RebootRequired = $false; InstalledNames = @(); SkippedNames = @(); FailedNames = @($AppIds); FailedIds = @($AppIds); FailureDetails = $noWgDetails }
     }
 
     Write-WinForgeLog -Component "Apps" -Message "Scanning installed packages to skip existing apps..."
@@ -208,8 +249,10 @@ function Install-WinForgeApps {
     $skippedNames = @()
     $failedNames = @()
     $failedIds = @()
+    $failureDetails = @()
     $rebootNeed = $false
     $stepIdx = 0
+    $batchTotal = $AppIds.Count
 
     foreach ($id in $AppIds) {
         if ($sync -and $sync["CancelSetupRequested"]) {
@@ -218,7 +261,7 @@ function Install-WinForgeApps {
         }
         $stepIdx++
         $app = $catalog[$id]
-        if (-not $app -and ($id -match '^([A-Za-z0-9][A-Za-z0-9_+.-]*\.[A-Za-z0-9_+.-]+|msstore:.+|9[A-Z0-9]{11}|XP[A-Z0-9]{12})$')) {
+        if (-not $app -and ($id -cmatch '^([A-Za-z0-9][A-Za-z0-9_+.-]*\.[A-Za-z0-9_+.-]+|(?i:msstore):.+|9[A-Z0-9]{11}|XP[A-Z0-9]{12})$')) {
             $app = [PSCustomObject]@{ Id = $id; Name = $id; WingetId = $id }
         }
         $curProg = $ProgressOffset + $stepIdx
@@ -230,6 +273,10 @@ function Install-WinForgeApps {
             Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Unknown or unsupported app ID '$id' skipped."
             $skipCount++
             continue
+        }
+
+        if ($OnItemProgress) {
+            try { & $OnItemProgress $stepIdx $batchTotal ([string]$app.Name) ([string]$app.WingetId) } catch { }
         }
 
         $target = Resolve-WinForgeWingetTarget -RawId $app.WingetId
@@ -248,16 +295,24 @@ function Install-WinForgeApps {
             $installedNames += [string]$app.Name
             Invoke-WinForgePostAppConfig -App $app
         } else {
-            Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Failed '$($app.Name)' (ExitCode: $code)."
+            $diag = Get-WinForgeWingetFailureReason -ExitCode ([int]$code)
+            Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Failed '$($app.Name)' (ExitCode: $code - $($diag.Reason))."
             $failCount++
             $failedNames += [string]$app.Name
             $failedIds += [string]$id
+            $failureDetails += [PSCustomObject]@{
+                Name      = [string]$app.Name
+                WingetId  = [string]$app.WingetId
+                ExitCode  = [int]$code
+                ReasonKey = [string]$diag.ReasonKey
+                Reason    = [string]$diag.Reason
+            }
         }
     }
 
     if ($okCount -gt 0) { Sync-WinForgeEnvironmentPath }
     Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Batch complete: $okCount installed, $skipCount skipped (already installed), $failCount failed."
-    return [PSCustomObject]@{ Installed = $okCount; Skipped = $skipCount; Failed = $failCount; RebootRequired = $rebootNeed; InstalledNames = @($installedNames); SkippedNames = @($skippedNames); FailedNames = @($failedNames); FailedIds = @($failedIds) }
+    return [PSCustomObject]@{ Installed = $okCount; Skipped = $skipCount; Failed = $failCount; SuccessCount = $okCount; FailedCount = $failCount; RebootRequired = $rebootNeed; InstalledNames = @($installedNames); SkippedNames = @($skippedNames); FailedNames = @($failedNames); FailedIds = @($failedIds); FailureDetails = @($failureDetails) }
 }
 
 function Sync-WinForgeEnvironmentPath {
@@ -344,7 +399,7 @@ function Search-WinForgeWingetPackages {
             $s = [string]$line
             if ($s -match '^\s*-{5,}') { $pastHeader = $true; continue }
             if (-not $pastHeader) { continue }
-            if ($s -match '^\s*(.+?)\s{2,}([A-Za-z0-9][A-Za-z0-9_+.-]*\.[A-Za-z0-9_+.-]+|9[A-Z0-9]{11}|XP[A-Z0-9]{12})\s+([^\s]+)') {
+            if ($s -cmatch '^\s*(.+?)\s{2,}([A-Za-z0-9][A-Za-z0-9_+.-]*\.[A-Za-z0-9_+.-]+|9[A-Z0-9]{11}|XP[A-Z0-9]{12})\s+([^\s]+)') {
                 $results += [PSCustomObject]@{
                     Name    = $Matches[1].Trim()
                     Id      = $Matches[2].Trim()

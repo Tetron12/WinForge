@@ -272,6 +272,8 @@ function Update-WinForgeServicesView {
     $pOk = Get-WinForgeStatusPalette "positive"
     $pWarn = Get-WinForgeStatusPalette "warn"
     $pNeu = Get-WinForgeStatusPalette "neutral"
+    $pInfo = Get-WinForgeStatusPalette "info"
+    $queuedMap = if ($sync["SelectedServiceModes"]) { $sync["SelectedServiceModes"] } else { $null }
 
     $st = Get-WinForgeSearchFilterState -TextBoxName "TxtServicesSearch" -HintName "HintServicesSearch"
     $q = $st.Search
@@ -280,6 +282,7 @@ function Update-WinForgeServicesView {
     $lblDis  = Get-WinForgeText -Key "SvcModeDisabled"
     $lblRun  = Get-WinForgeText -Key "SvcStateRunning"
     $lblStop = Get-WinForgeText -Key "SvcStateStopped"
+    $arrow   = [char]0x2192
     $models = @()
 
     foreach ($it in $rawItems) {
@@ -292,15 +295,20 @@ function Update-WinForgeServicesView {
             "Manual"   { $pOk }
             default    { $pNeu }
         }
-        $modeDisp = switch ($it.StartMode) {
-            "Automatic" { $lblAuto }
-            "Manual"    { $lblMan }
-            "Disabled"  { $lblDis }
-            default     { $it.StartMode }
+        $modeMap = @{ "Automatic" = $lblAuto; "Manual" = $lblMan; "Disabled" = $lblDis }
+        $modeDisp = if ($modeMap.ContainsKey($it.StartMode)) { $modeMap[$it.StartMode] } else { $it.StartMode }
+        $queuedMode = if ($queuedMap -and $queuedMap.ContainsKey($it.Name) -and [string]$queuedMap[$it.Name] -ne [string]$it.StartMode) { [string]$queuedMap[$it.Name] } else { "" }
+        if ($queuedMode) {
+            $qDisp = if ($modeMap.ContainsKey($queuedMode)) { $modeMap[$queuedMode] } else { $queuedMode }
+            $pal = $pInfo
+            $modeDisp = "$modeDisp $arrow $qDisp"
         }
         $isAuto = ($it.StartMode -eq "Automatic")
         $isMan  = ($it.StartMode -eq "Manual")
         $isDis  = ($it.StartMode -eq "Disabled")
+        $qAuto  = ($queuedMode -eq "Automatic")
+        $qMan   = ($queuedMode -eq "Manual")
+        $qDis   = ($queuedMode -eq "Disabled")
         $models += [PSCustomObject]@{
             Name          = $it.Name
             DisplayName   = $it.DisplayName
@@ -312,15 +320,15 @@ function Update-WinForgeServicesView {
             LblAuto       = $lblAuto
             LblManual     = $lblMan
             LblDisabled   = $lblDis
-            AutoBg        = if ($isAuto) { "#16253A" } else { "#1B222D" }
-            AutoBorder    = if ($isAuto) { "#38BDF8" } else { "#2D3849" }
-            AutoFg        = if ($isAuto) { "#F8FAFC" } else { "#E2E8F0" }
-            ManualBg      = if ($isMan)  { "#12261C" } else { "#1B222D" }
-            ManualBorder  = if ($isMan)  { "#4ADE80" } else { "#2D3849" }
-            ManualFg      = if ($isMan)  { "#86EFAC" } else { "#E2E8F0" }
-            DisableBg     = if ($isDis)  { "#2A1F12" } else { "#1B222D" }
-            DisableBorder = if ($isDis)  { "#FBBF24" } else { "#784F16" }
-            DisableFg     = if ($isDis)  { "#FDE68A" } else { "#FDE68A" }
+            AutoBg        = if ($isAuto) { "#16253A" } elseif ($qAuto) { "#152436" } else { "#1B222D" }
+            AutoBorder    = if ($isAuto -or $qAuto) { "#38BDF8" } else { "#2D3849" }
+            AutoFg        = if ($isAuto -or $qAuto) { "#F8FAFC" } else { "#E2E8F0" }
+            ManualBg      = if ($isMan)  { "#12261C" } elseif ($qMan)  { "#152436" } else { "#1B222D" }
+            ManualBorder  = if ($isMan)  { "#4ADE80" } elseif ($qMan)  { "#38BDF8" } else { "#2D3849" }
+            ManualFg      = if ($isMan)  { "#86EFAC" } elseif ($qMan)  { "#7DD3FC" } else { "#E2E8F0" }
+            DisableBg     = if ($isDis)  { "#2A1F12" } elseif ($qDis)  { "#152436" } else { "#1B222D" }
+            DisableBorder = if ($isDis)  { "#FBBF24" } elseif ($qDis)  { "#38BDF8" } else { "#784F16" }
+            DisableFg     = if ($qDis)   { "#7DD3FC" } else { "#FDE68A" }
             Raw           = $it
         }
     }

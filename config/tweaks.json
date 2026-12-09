@@ -2802,5 +2802,178 @@
     ],
     "ApplyScript": [],
     "UndoScript": []
+  },
+  {
+    "Id": "WinForge_DisableFastStartup",
+    "Title": "Disable Fast Startup",
+    "Category": "System",
+    "Restart": "",
+    "Description": "Turns off Windows Fast Startup (hybrid shutdown) so Shutdown performs a full clean kernel reboot without keeping stale driver/session state.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power",
+        "Name": "HiberbootEnabled",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "WinForge_EnableNumLockOnBoot",
+    "Title": "Enable NumLock on Boot",
+    "Category": "System",
+    "Restart": "",
+    "Description": "Automatically turns NumLock on at the Windows sign-in screen and desktop boot.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Control Panel\\Keyboard",
+        "Name": "InitialKeyboardIndicators",
+        "Type": "String",
+        "ApplyValue": "2",
+        "DefaultValue": "0"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "WinForge_ShowSecondsInClock",
+    "Title": "Show Seconds in Taskbar Clock",
+    "Category": "Taskbar",
+    "Restart": "",
+    "Description": "Displays seconds in the Windows taskbar system tray clock (HH:MM:SS).",
+    "DefaultSelected": false,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "Name": "ShowSecondsInSystemClock",
+        "Type": "DWord",
+        "ApplyValue": "1",
+        "DefaultValue": "0"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "WinForge_DisableDeliveryOptimizationP2P",
+    "Title": "Disable Delivery Optimization P2P",
+    "Category": "Privacy",
+    "Restart": "",
+    "Description": "Stops Windows Update from uploading cached update packages to other PCs over the internet or local network (DODownloadMode=0).",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization",
+        "Name": "DODownloadMode",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "WinForge_DisableConsumerFeatures",
+    "Title": "Disable Windows Consumer Features",
+    "Category": "Ads",
+    "Restart": "",
+    "Description": "Blocks Microsoft Store sponsored app auto-installs, Start promotions, and Windows soft-landing tips.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+        "Name": "DisableWindowsConsumerFeatures",
+        "Type": "DWord",
+        "ApplyValue": "1",
+        "DefaultValue": "0"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+        "Name": "DisableSoftLanding",
+        "Type": "DWord",
+        "ApplyValue": "1",
+        "DefaultValue": "0"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "WinForge_DisableRemoteAssistance",
+    "Title": "Disable Remote Assistance",
+    "Category": "Privacy",
+    "Restart": "",
+    "Description": "Disables Windows Remote Assistance invitations to reduce exposed remote support surfaces.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Remote Assistance",
+        "Name": "fAllowToGetHelp",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "WinForge_DisableCompatibilityTelemetry",
+    "Title": "Disable Compatibility & CEIP Telemetry",
+    "Category": "Privacy",
+    "Restart": "",
+    "Description": "Disables Application Compatibility Telemetry (CompatTelRunner / AIT / Inventory) and the Customer Experience Improvement Program.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat",
+        "Name": "AITEnable",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat",
+        "Name": "DisableInventory",
+        "Type": "DWord",
+        "ApplyValue": "1",
+        "DefaultValue": "0"
+      },
+      {
+        "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\SQMClient\\Windows",
+        "Name": "CEIPEnable",
+        "Type": "DWord",
+        "ApplyValue": "0",
+        "DefaultValue": "1"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
+  },
+  {
+    "Id": "WinForge_DisableAutoPlay",
+    "Title": "Disable AutoPlay for All Media & Devices",
+    "Category": "System",
+    "Restart": "",
+    "Description": "Prevents Windows from automatically running or opening removable drives, optical discs, and media devices on insertion.",
+    "DefaultSelected": true,
+    "Registry": [
+      {
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\AutoplayHandlers",
+        "Name": "DisableAutoplay",
+        "Type": "DWord",
+        "ApplyValue": "1",
+        "DefaultValue": "0"
+      }
+    ],
+    "ApplyScript": [],
+    "UndoScript": []
   }
 ]
