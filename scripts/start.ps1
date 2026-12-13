@@ -184,7 +184,14 @@ function Resolve-WinForgeElevationScript {
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         $wc = New-Object System.Net.WebClient
-        $wc.DownloadFile("https://raw.githubusercontent.com/Tetron12/WinForge/main/dist/WinForge.ps1", $staged)
+        $wc.Encoding = [System.Text.Encoding]::UTF8
+        $rawCmd = $wc.DownloadString("https://raw.githubusercontent.com/Tetron12/WinForge/main/dist/WinForge.cmd")
+        $marker = "# === WINFORGE_" + "PAYLOAD_START ==="
+        $idx = $rawCmd.IndexOf($marker)
+        if ($idx -ge 0) {
+            $psBody = $rawCmd.Substring($idx + $marker.Length).TrimStart([char]13, [char]10)
+            [System.IO.File]::WriteAllText($staged, $psBody, [System.Text.UTF8Encoding]::new($true))
+        }
         if ((Test-Path -LiteralPath $staged) -and ((Get-Item -LiteralPath $staged).Length -gt 10000)) {
             return $staged
         }

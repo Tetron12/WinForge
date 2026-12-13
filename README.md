@@ -13,7 +13,7 @@
 
 ---
 
-**WinForge** brings automated post-install workstation provisioning, curated Winget package deployment, hardware-aware GPU driver diagnostics, pre-installed app cleanup, and reversible system tweaks together in a single self-contained PowerShell + WPF script ([`dist/WinForge.ps1`](dist/WinForge.ps1)).
+**WinForge** brings automated post-install workstation provisioning, curated Winget package deployment, hardware-aware GPU driver diagnostics, pre-installed app cleanup, and reversible system tweaks together in a single self-contained Windows script ([`dist/WinForge.cmd`](dist/WinForge.cmd)).
 
 ## Preview
 
@@ -36,42 +36,40 @@
 ### One-Line Launch (PowerShell)
 
 ```powershell
-irm https://raw.githubusercontent.com/Tetron12/WinForge/main/dist/WinForge.ps1 | iex
+irm https://raw.githubusercontent.com/Tetron12/WinForge/main/dist/WinForge.cmd -OutFile "$env:TEMP\WinForge.cmd"; & "$env:TEMP\WinForge.cmd"
 ```
 
 ### Quick Local Launch (Single-File `WinForge.cmd`)
 
-1. Download **only [`WinForge.cmd`](dist/WinForge.cmd)** (and optionally `WinForge.cmd.sha256`) from the [GitHub Release page](https://github.com/Tetron12/WinForge/releases/latest) — it is completely self-contained and does not require `WinForge.ps1` beside it.
-2. *(Optional)* Verify integrity in PowerShell:
+1. Download [`WinForge.cmd`](dist/WinForge.cmd) (and optionally `WinForge.cmd.sha256`) from the [GitHub Release page](https://github.com/Tetron12/WinForge/releases/latest).
+2. *(Optional)* Verify file integrity in PowerShell:
    ```powershell
    Get-FileHash .\WinForge.cmd -Algorithm SHA256
    Get-Content .\WinForge.cmd.sha256
    ```
-3. **Double-click `WinForge.cmd`** (bypasses Windows 11's default `Restricted` PowerShell execution policy cleanly, or pass CLI flags like `WinForge.cmd -Headless -Preset DeveloperWorkstation`).
+3. **Double-click `WinForge.cmd`** (bypasses Windows 11's default `Restricted` PowerShell execution policy and Mark-of-the-Web block automatically).
 4. Accept the Windows UAC Administrator prompt when asked. WinForge elevates automatically (or continues cleanly in Standard User mode if UAC is declined) and launches the WPF interface on a dedicated STA runspace.
 
-> **Note:** Fresh Windows 11 installs block unsigned `.ps1` files under **Right-click -> Run with PowerShell**. The standalone [`dist/WinForge.cmd`](dist/WinForge.cmd) solves that in one click, while [`dist/WinForge.ps1`](dist/WinForge.ps1) remains available for `irm ... | iex` and direct PowerShell CLI workflows.
-
-### PowerShell & Headless CLI
+### Headless CLI
 
 ```powershell
 # Launch the GUI directly
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1
+.\dist\WinForge.cmd
 
 # Preview planned actions safely without modifying Windows (-DryRun)
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -Headless -Preset DeveloperWorkstation -DryRun
+.\dist\WinForge.cmd -Headless -Preset DeveloperWorkstation -DryRun
 
 # Apply a setup preset headlessly (EssentialFresh | DeveloperWorkstation | GamingLowLatency | MinimalPrivacy), revert tweaks, or list presets
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -Headless -Preset DeveloperWorkstation
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -Headless -Preset EssentialFresh -Revert
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -Headless -Config .\winforge-profile.json -WingetScope user -SkipRestorePoint
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -ListPresets
+.\dist\WinForge.cmd -Headless -Preset DeveloperWorkstation
+.\dist\WinForge.cmd -Headless -Preset EssentialFresh -Revert
+.\dist\WinForge.cmd -Headless -Config .\winforge-profile.json -WingetScope user -SkipRestorePoint
+.\dist\WinForge.cmd -ListPresets
 
 # Maintenance, computer rename, power plans, snapshots, locale & CLI help
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -Headless -PowerPlan ULTIMATE -Maintenance SystemHealth -ComputerName WORKSTATION-01
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -Headless -RestoreSnapshot
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -Locale tr-TR -NoElevation
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -Help
+.\dist\WinForge.cmd -Headless -PowerPlan ULTIMATE -Maintenance SystemHealth -ComputerName WORKSTATION-01
+.\dist\WinForge.cmd -Headless -RestoreSnapshot
+.\dist\WinForge.cmd -Locale tr-TR -NoElevation
+.\dist\WinForge.cmd -Help
 ```
 
 ## Project Structure
@@ -80,20 +78,20 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\dist\WinForge.ps1 -Hel
 WinForge/
 ├── assets/          # Embedded icon and header artwork
 ├── config/          # Declarative JSON catalogs (apps, tweaks, debloat, services, DNS, GPU, presets, 24 locales)
-├── dist/            # Compiled standalone WinForge.ps1 (generated by Compile.ps1)
+├── dist/            # Compiled standalone WinForge.cmd (generated by Compile.ps1)
 ├── functions/       # Modular PowerShell + WPF logic modules (including Automation.ps1)
 ├── scripts/         # CLI entrypoint and dedicated STA UI runner
 ├── tests/           # Automated validation suite (PowerShell 5.1 & 7+)
 ├── xaml/            # Fluent dark WPF MainWindow layout
-└── Compile.ps1      # Deterministic single-file builder (UTF-8 BOM)
+└── Compile.ps1      # Deterministic single-file builder
 ```
 
 ## Building & Testing from Source
 
-WinForge compiles deterministically into a single standalone [`dist/WinForge.ps1`](dist/WinForge.ps1):
+WinForge compiles deterministically into a single standalone [`dist/WinForge.cmd`](dist/WinForge.cmd):
 
 ```powershell
-# Rebuild dist/WinForge.ps1 (UTF-8 BOM for PowerShell 5.1 & 7+ compatibility)
+# Rebuild dist/WinForge.cmd
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Compile.ps1
 
 # Run automated validation suite (PowerShell 5.1 and PowerShell 7+)

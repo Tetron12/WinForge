@@ -6,7 +6,7 @@ if not exist "%WF_DIR%" mkdir "%WF_DIR%" >nul 2>&1
 set "WF_PS1=%WF_DIR%\winforge_runtime.ps1"
 set "WF_SHELL=powershell.exe"
 where powershell.exe >nul 2>&1 || set "WF_SHELL=pwsh.exe"
-%WF_SHELL% -NoProfile -ExecutionPolicy Bypass -Command "$m='# === WINFORGE_' + 'PAYLOAD_START ===';$raw=[IO.File]::ReadAllText($env:WF_CMD,[Text.Encoding]::UTF8);$idx=$raw.IndexOf($m);if($idx -lt 0){exit 1};[IO.File]::WriteAllText($env:WF_PS1,$raw.Substring($idx),[Text.UTF8Encoding]::new($true))"
+%WF_SHELL% -NoProfile -ExecutionPolicy Bypass -Command "$m='# === WINFORGE_' + 'PAYLOAD_START ===';$raw=[IO.File]::ReadAllText($env:WF_CMD,[Text.Encoding]::UTF8);$idx=$raw.IndexOf($m);if($idx -lt 0){exit 1};$ps=$raw.Substring($idx+$m.Length).TrimStart([char]13,[char]10);[IO.File]::WriteAllText($env:WF_PS1,$ps,[Text.UTF8Encoding]::new($true))"
 if errorlevel 1 (
     echo WinForge failed to unpack runtime payload.
     if "%~1"=="" pause
@@ -206,7 +206,14 @@ function Resolve-WinForgeElevationScript {
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         $wc = New-Object System.Net.WebClient
-        $wc.DownloadFile("https://raw.githubusercontent.com/Tetron12/WinForge/main/dist/WinForge.ps1", $staged)
+        $wc.Encoding = [System.Text.Encoding]::UTF8
+        $rawCmd = $wc.DownloadString("https://raw.githubusercontent.com/Tetron12/WinForge/main/dist/WinForge.cmd")
+        $marker = "# === WINFORGE_" + "PAYLOAD_START ==="
+        $idx = $rawCmd.IndexOf($marker)
+        if ($idx -ge 0) {
+            $psBody = $rawCmd.Substring($idx + $marker.Length).TrimStart([char]13, [char]10)
+            [System.IO.File]::WriteAllText($staged, $psBody, [System.Text.UTF8Encoding]::new($true))
+        }
         if ((Test-Path -LiteralPath $staged) -and ((Get-Item -LiteralPath $staged).Length -gt 10000)) {
             return $staged
         }

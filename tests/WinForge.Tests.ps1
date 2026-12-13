@@ -17,7 +17,7 @@ function Assert-True {
 
 Write-Host "=== WinForge Test Suite on PowerShell $($PSVersionTable.PSVersion) ==="
 
-# 1. AST Syntax Validation of all .ps1 files (including dist\WinForge.ps1)
+# 1. AST Syntax Validation of all .ps1 files + embedded dist\WinForge.cmd runtime payload
 $psFiles = Get-ChildItem -Path $root -Filter "*.ps1" -Recurse | Where-Object { $_.FullName -notmatch '\\tests\\' }
 foreach ($f in $psFiles) {
     $tokens = $null
@@ -26,9 +26,26 @@ foreach ($f in $psFiles) {
     Assert-True ($errs.Count -eq 0) "AST syntax valid: $($f.FullName.Replace($root + '\', '')) (errors: $($errs.Count))"
 }
 
-# Verify compiled standalone WinForge.ps1
-Assert-True (Test-Path (Join-Path $root "dist\WinForge.ps1")) "dist\WinForge.ps1 exists"
+# Verify compiled standalone WinForge.cmd (and confirm no legacy dist\WinForge.ps1 or .exe)
+$distCmdFile = Join-Path $root "dist\WinForge.cmd"
+Assert-True (Test-Path $distCmdFile) "dist\WinForge.cmd exists"
+Assert-True (-not (Test-Path (Join-Path $root "dist\WinForge.ps1"))) "No legacy dist\WinForge.ps1 generated"
 Assert-True (-not (Test-Path (Join-Path $root "dist\WinForge.exe"))) "No WinForge.exe wrapper present"
+
+$distScript = Join-Path $env:TEMP "WinForge\test_unpacked_winforge.ps1"
+New-Item -ItemType Directory -Force -Path (Split-Path $distScript -Parent) | Out-Null
+$cmdRawAll = [System.IO.File]::ReadAllText($distCmdFile, [System.Text.Encoding]::UTF8)
+$cmdMarker = "# === WINFORGE_" + "PAYLOAD_START ==="
+$cmdIdx = $cmdRawAll.IndexOf($cmdMarker)
+if ($cmdIdx -ge 0) {
+    $psUnpacked = $cmdRawAll.Substring($cmdIdx + $cmdMarker.Length).TrimStart([char]13, [char]10)
+    [System.IO.File]::WriteAllText($distScript, $psUnpacked, [System.Text.UTF8Encoding]::new($true))
+    $embTokens = $null; $embErrs = $null
+    $null = [System.Management.Automation.Language.Parser]::ParseFile($distScript, [ref]$embTokens, [ref]$embErrs)
+    Assert-True ($embErrs.Count -eq 0) "AST syntax valid: dist\WinForge.cmd embedded PowerShell payload (errors: $($embErrs.Count))"
+} else {
+    Assert-True $false "dist\WinForge.cmd contains WINFORGE_PAYLOAD_START marker"
+}
 $startRaw = [System.IO.File]::ReadAllText((Join-Path $root "scripts\start.ps1"), [System.Text.Encoding]::UTF8)
 Assert-True (-not ($startRaw -match 'sync\.Version')) "No app version string in start.ps1"
 $xamlCheck = [System.IO.File]::ReadAllText((Join-Path $root "xaml\MainWindow.xaml"), [System.Text.Encoding]::UTF8)
@@ -243,18 +260,17 @@ $plusMatched = ($plusSample -match '\s([A-Za-z0-9_+-]+\.[A-Za-z0-9_.+-]+)\s') -a
 Assert-True $plusMatched "Winget parser token regex matches package IDs containing '+' (Notepad++.Notepad++)"
 
 # 13. Compiled Single-File End-to-End Smoke Tests (-DryRun + -Config in fresh child process)
-$distScript = Join-Path $root "dist\WinForge.ps1"
 $shellBin = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
 $dryOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Preset DeveloperWorkstation -DryRun -NoElevation -Locale "de-DE" 2>&1) -join "`n"
 $dryExit = $LASTEXITCODE
-Assert-True (($dryExit -eq 0) -and ($dryOut -match '\[DRY-RUN\]') -and ($dryOut -match 'python3')) "Compiled dist\WinForge.ps1 -Headless -Preset DeveloperWorkstation -DryRun succeeds cleanly (ExitCode: $dryExit)"
+Assert-True (($dryExit -eq 0) -and ($dryOut -match '\[DRY-RUN\]') -and ($dryOut -match 'python3')) "Compiled dist\WinForge.cmd -Headless -Preset DeveloperWorkstation -DryRun succeeds cleanly (ExitCode: $dryExit)"
 
 $tmpDryCfg = Join-Path $env:TEMP "WinForge\e2e_cfg_test.json"
 '{"Locale":"tr-TR","Apps":["7zip"],"Tweaks":["FC_ShowFileExtensions"],"Debloat":["Clipchamp.Clipchamp"],"OneDrive":false,"Dns":"__KEEP__"}' | Set-Content -LiteralPath $tmpDryCfg -Encoding UTF8
 $cfgOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Config $tmpDryCfg -DryRun -NoElevation 2>&1) -join "`n"
 $cfgExit = $LASTEXITCODE
 Remove-Item -LiteralPath $tmpDryCfg -Force -ErrorAction SilentlyContinue
-Assert-True (($cfgExit -eq 0) -and ($cfgOut -match '\[DRY-RUN\]') -and ($cfgOut -match 'Clipchamp\.Clipchamp')) "Compiled dist\WinForge.ps1 -Headless -Config -DryRun processes custom profile JSON (ExitCode: $cfgExit)"
+Assert-True (($cfgExit -eq 0) -and ($cfgOut -match '\[DRY-RUN\]') -and ($cfgOut -match 'Clipchamp\.Clipchamp')) "Compiled dist\WinForge.cmd -Headless -Config -DryRun processes custom profile JSON (ExitCode: $cfgExit)"
 $confirmTxt = Get-WinForgeText -Key "MsgConfirmApply" -LocaleCode "tr-TR" -FormatArgs @(10, 1, 16, 57)
 $hasSkipConfirm = (Get-Command Invoke-WinForgeQueuedSetup).Parameters.ContainsKey("SkipConfirm")
 Assert-True ($hasSkipConfirm -and ($confirmTxt -match '^10 uygulama')) "Localized apply confirmation dialog and -SkipConfirm parameter verified"
@@ -352,7 +368,7 @@ $revOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Hea
 $revOk = ($LASTEXITCODE -eq 0) -and ($revOut -match 'TweakAction=Revert')
 $helpOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Help 2>&1) -join "`n"
 $helpOk = ($LASTEXITCODE -eq 0) -and ($helpOut -match 'WinForge CLI Usage')
-Assert-True ($listOk -and $revOk -and $helpOk) "Compiled dist\WinForge.ps1 supports -ListPresets, -Revert -DryRun, and -Help cleanly"
+Assert-True ($listOk -and $revOk -and $helpOk) "Compiled dist\WinForge.cmd payload supports -ListPresets, -Revert -DryRun, and -Help cleanly"
 
 # 17. PS7 Appx Compat, IPv4 DNS Fallback, Config Import Sync & Winget LogSummary
 $hasAppxInit = ($null -ne (Get-Command Initialize-WinForgeAppxModule -ErrorAction SilentlyContinue)) -and (Initialize-WinForgeAppxModule -is [bool])
@@ -388,7 +404,7 @@ foreach ($fnPath in (Get-ChildItem -Path (Join-Path $root "functions"), (Join-Pa
 $helpObj = Get-Help $distScript -Full -ErrorAction SilentlyContinue
 $helpParamOk = $helpObj -and $helpObj.parameters -and $helpObj.parameters.parameter -and (@($helpObj.parameters.parameter | Where-Object { $_.description -and $_.description.Text }).Count -ge 10)
 $helpExOk = $helpObj -and $helpObj.examples -and (@($helpObj.examples.example).Count -ge 3)
-Assert-True (($unapprovedFns.Count -eq 0) -and $helpParamOk -and $helpExOk) "All PowerShell functions use official Get-Verb names and dist\WinForge.ps1 exposes full Get-Help metadata (unapproved: $($unapprovedFns -join ','))"
+Assert-True (($unapprovedFns.Count -eq 0) -and $helpParamOk -and $helpExOk) "All PowerShell functions use official Get-Verb names and dist\WinForge.cmd payload exposes full Get-Help metadata (unapproved: $($unapprovedFns -join ','))"
 
 # 20. Diagnostic Clipboard Summary, Central %TEMP% Helper & Zero Persistent Footprint
 $prevLoc20 = $sync.CurrentLocale
@@ -1378,6 +1394,8 @@ $dnsTargetAdapters53 = @(Get-WinForgeTargetDnsAdapters)
 $tweaksSrc53 = Get-Content -LiteralPath (Join-Path $root "functions\Tweaks.ps1") -Raw
 $dnsResilientOk53 = ($null -ne (Get-Command Get-WinForgeTargetDnsAdapters -ErrorAction SilentlyContinue)) -and ($dnsTargetAdapters53.Count -ge 0) -and ($tweaksSrc53 -match 'netsh\.exe interface ipv4 set dnsservers') -and ($tweaksSrc53 -match 'AdminStatus -eq "Up"')
 Assert-True $dnsResilientOk53 "Wave 53: Resilient DNS adapter discovery (physical/virtual/unplugged) and netsh IPv4 fallback verified"
+
+Remove-Item -LiteralPath $distScript -Force -ErrorAction SilentlyContinue
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

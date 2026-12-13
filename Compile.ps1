@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-    Compiles WinForge into a standalone single-file PowerShell script (dist\WinForge.ps1)
-    with UTF-8 BOM for Windows PowerShell 5.1 & PowerShell 7+ compatibility.
+    Compiles WinForge into a standalone single-file Windows command script (dist\WinForge.cmd)
+    wrapping the full PowerShell + WPF suite for Windows PowerShell 5.1 & PowerShell 7+.
 #>
 param(
     [switch]$Run
@@ -59,14 +59,13 @@ $null = $sb.AppendLine("'@")
 $mainRaw = [System.IO.File]::ReadAllText((Join-Path $root "scripts\main.ps1"), [System.Text.Encoding]::UTF8)
 $null = $sb.AppendLine($mainRaw)
 
-$outFile = Join-Path $distDir "WinForge.ps1"
+$legacyPs1 = Join-Path $distDir "WinForge.ps1"
+if (Test-Path -LiteralPath $legacyPs1) {
+    Remove-Item -LiteralPath $legacyPs1 -Force -ErrorAction SilentlyContinue
+}
 $normalizedOutput = $sb.ToString() -replace "`r`n", "`n"
-[System.IO.File]::WriteAllText($outFile, $normalizedOutput, [System.Text.UTF8Encoding]::new($true))
 
-$sizeKB = [math]::Round((Get-Item $outFile).Length / 1KB, 1)
-Write-Host "Compiled standalone WinForge.ps1 ($sizeKB KB) -> $outFile"
-
-# 7. Emit self-contained single-file WinForge.cmd (standalone local/USB launcher, bypasses Windows 11 ExecutionPolicy & MOTW)
+# Emit self-contained single-file WinForge.cmd (standalone local/USB script, bypasses Windows 11 ExecutionPolicy & MOTW)
 $cmdFile = Join-Path $distDir "WinForge.cmd"
 $cmdHeaderLines = @(
     '@echo off',
@@ -77,7 +76,7 @@ $cmdHeaderLines = @(
     'set "WF_PS1=%WF_DIR%\winforge_runtime.ps1"',
     'set "WF_SHELL=powershell.exe"',
     'where powershell.exe >nul 2>&1 || set "WF_SHELL=pwsh.exe"',
-    '%WF_SHELL% -NoProfile -ExecutionPolicy Bypass -Command "$m=''# === WINFORGE_'' + ''PAYLOAD_START ==='';$raw=[IO.File]::ReadAllText($env:WF_CMD,[Text.Encoding]::UTF8);$idx=$raw.IndexOf($m);if($idx -lt 0){exit 1};[IO.File]::WriteAllText($env:WF_PS1,$raw.Substring($idx),[Text.UTF8Encoding]::new($true))"',
+    '%WF_SHELL% -NoProfile -ExecutionPolicy Bypass -Command "$m=''# === WINFORGE_'' + ''PAYLOAD_START ==='';$raw=[IO.File]::ReadAllText($env:WF_CMD,[Text.Encoding]::UTF8);$idx=$raw.IndexOf($m);if($idx -lt 0){exit 1};$ps=$raw.Substring($idx+$m.Length).TrimStart([char]13,[char]10);[IO.File]::WriteAllText($env:WF_PS1,$ps,[Text.UTF8Encoding]::new($true))"',
     'if errorlevel 1 (',
     '    echo WinForge failed to unpack runtime payload.',
     '    if "%~1"=="" pause',
@@ -98,5 +97,5 @@ $cmdSizeKB = [math]::Round((Get-Item $cmdFile).Length / 1KB, 1)
 Write-Host "Compiled standalone WinForge.cmd ($cmdSizeKB KB) -> $cmdFile"
 
 if ($Run) {
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File $outFile
+    & cmd.exe /c "`"$cmdFile`""
 }
