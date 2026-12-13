@@ -1398,4 +1398,4 @@ Assert-True $dnsResilientOk53 "Wave 53: Resilient DNS adapter discovery (physica
 Remove-Item -LiteralPath $distScript -Force -ErrorAction SilentlyContinue
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
-if ($failed -gt 0) { exit 1 }
+if ($failed -gt 0) { exit 1 } else { exit 0 }
