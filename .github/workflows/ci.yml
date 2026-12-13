@@ -17,7 +17,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Compile standalone WinForge.ps1
+      - name: Compile standalone WinForge.cmd
         shell: powershell
         run: |
           & .\Compile.ps1
@@ -26,9 +26,9 @@ jobs:
       - name: Verify compiled output is up to date
         shell: pwsh
         run: |
-          $dirty = git status --porcelain dist/WinForge.ps1
+          $dirty = git status --porcelain dist/WinForge.cmd
           if ($dirty) {
-            Write-Error "dist/WinForge.ps1 is out of date. Run Compile.ps1 and commit the result."
+            Write-Error "dist/WinForge.cmd is out of date. Run Compile.ps1 and commit the result."
             exit 1
           }
 

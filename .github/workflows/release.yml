@@ -21,7 +21,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Compile standalone WinForge.ps1
+      - name: Compile standalone WinForge.cmd
         shell: powershell
         run: |
           & .\Compile.ps1
@@ -42,8 +42,8 @@ jobs:
       - name: Generate SHA-256 checksum
         shell: pwsh
         run: |
-          $hash = (Get-FileHash -LiteralPath "dist\WinForge.ps1" -Algorithm SHA256).Hash.ToLowerInvariant()
-          [System.IO.File]::WriteAllText((Resolve-Path "dist").Path + "\WinForge.ps1.sha256", "$hash  WinForge.ps1`n", [System.Text.UTF8Encoding]::new($false))
+          $hash = (Get-FileHash -LiteralPath "dist\WinForge.cmd" -Algorithm SHA256).Hash.ToLowerInvariant()
+          [System.IO.File]::WriteAllText((Resolve-Path "dist").Path + "\WinForge.cmd.sha256", "$hash  WinForge.cmd`n", [System.Text.UTF8Encoding]::new($false))
           Write-Host "SHA256: $hash"
 
       - name: Create GitHub Release
@@ -53,7 +53,7 @@ jobs:
           tag_name: ${{ inputs.tag != '' && inputs.tag || github.ref_name }}
           generate_release_notes: true
           files: |
-            dist/WinForge.ps1
-            dist/WinForge.ps1.sha256
+            dist/WinForge.cmd
+            dist/WinForge.cmd.sha256
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
