@@ -360,7 +360,17 @@
     "ErrWingetGeneric": "Winget installer returned exit code {0} (see log for details)",
     "Cat_Recommended": "Recommended Picks",
     "BtnAppsExpandAll": "Expand All",
-    "BtnAppsCollapseAll": "Collapse All"
+    "BtnAppsCollapseAll": "Collapse All",
+    "OptQuickApps": "Install Profile Apps",
+    "OptQuickCleanup": "Remove Bloat & AI",
+    "OptQuickTweaks": "Privacy & Speed Tweaks",
+    "BtnAppsTools": "Tools",
+    "BtnGoApply": "Apply Selected",
+    "NavStepApps": "1. Apps",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Cleanup",
+    "NavStepTweaks": "4. Tweaks",
+    "NavStepApply": "5. Apply"
   },
   "tr-TR": {
     "_meta": {
@@ -723,7 +733,17 @@
     "ErrWingetGeneric": "Winget kurulumu {0} çıkış kodu döndürdü (ayrıntılar için günlüğe bakın)",
     "Cat_Recommended": "Önerilen Uygulamalar",
     "BtnAppsExpandAll": "Tümünü Aç",
-    "BtnAppsCollapseAll": "Tümünü Daralt"
+    "BtnAppsCollapseAll": "Tümünü Daralt",
+    "OptQuickApps": "Profil Uygulamalarını Kur",
+    "OptQuickCleanup": "Gereksiz Uygulama & AI Temizliği",
+    "OptQuickTweaks": "Gizlilik & Hız Ayarları",
+    "BtnAppsTools": "Araçlar",
+    "BtnGoApply": "Kuruluma Geç",
+    "NavStepApps": "1. Uygulamalar",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Temizlik",
+    "NavStepTweaks": "4. Ayarlar",
+    "NavStepApply": "5. Uygula"
   },
   "de-DE": {
     "_meta": {
@@ -1086,7 +1106,17 @@
     "ErrWingetGeneric": "Winget-Installer meldete Exitcode {0} (Details im Protokoll)",
     "Cat_Recommended": "Empfohlene Auswahl",
     "BtnAppsExpandAll": "Alle öffnen",
-    "BtnAppsCollapseAll": "Alle schließen"
+    "BtnAppsCollapseAll": "Alle schließen",
+    "OptQuickApps": "Profil-Apps installieren",
+    "OptQuickCleanup": "Bloatware & KI entfernen",
+    "OptQuickTweaks": "Datenschutz & Tempo-Optimierung",
+    "BtnAppsTools": "Werkzeuge",
+    "BtnGoApply": "Auswahl anwenden",
+    "NavStepApps": "1. Apps",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Bereinigung",
+    "NavStepTweaks": "4. Optimierung",
+    "NavStepApply": "5. Anwenden"
   },
   "fr-FR": {
     "_meta": {
@@ -1449,7 +1479,17 @@
     "ErrWingetGeneric": "L’installateur Winget a retourné le code {0} (voir le journal)",
     "Cat_Recommended": "Sélection recommandée",
     "BtnAppsExpandAll": "Tout déplier",
-    "BtnAppsCollapseAll": "Tout replier"
+    "BtnAppsCollapseAll": "Tout replier",
+    "OptQuickApps": "Installer les applications du profil",
+    "OptQuickCleanup": "Supprimer bloatware et IA",
+    "OptQuickTweaks": "Confidentialité et performances",
+    "BtnAppsTools": "Outils",
+    "BtnGoApply": "Appliquer la sélection",
+    "NavStepApps": "1. Apps",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Nettoyage",
+    "NavStepTweaks": "4. Réglages",
+    "NavStepApply": "5. Appliquer"
   },
   "es-ES": {
     "_meta": {
@@ -1812,7 +1852,17 @@
     "ErrWingetGeneric": "El instalador Winget devolvió el código {0} (ver registro)",
     "Cat_Recommended": "Selección recomendada",
     "BtnAppsExpandAll": "Expandir todo",
-    "BtnAppsCollapseAll": "Contraer todo"
+    "BtnAppsCollapseAll": "Contraer todo",
+    "OptQuickApps": "Instalar apps del perfil",
+    "OptQuickCleanup": "Eliminar bloatware e IA",
+    "OptQuickTweaks": "Privacidad y rendimiento",
+    "BtnAppsTools": "Herramientas",
+    "BtnGoApply": "Aplicar selección",
+    "NavStepApps": "1. Apps",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Limpieza",
+    "NavStepTweaks": "4. Ajustes",
+    "NavStepApply": "5. Aplicar"
   },
   "pt-BR": {
     "_meta": {
@@ -2175,7 +2225,17 @@
     "ErrWingetGeneric": "O instalador Winget retornou o código {0} (veja o log)",
     "Cat_Recommended": "Escolhas recomendadas",
     "BtnAppsExpandAll": "Expandir tudo",
-    "BtnAppsCollapseAll": "Recolher tudo"
+    "BtnAppsCollapseAll": "Recolher tudo",
+    "OptQuickApps": "Instalar apps do perfil",
+    "OptQuickCleanup": "Remover bloatware e IA",
+    "OptQuickTweaks": "Privacidade e desempenho",
+    "BtnAppsTools": "Ferramentas",
+    "BtnGoApply": "Aplicar seleção",
+    "NavStepApps": "1. Apps",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Limpeza",
+    "NavStepTweaks": "4. Ajustes",
+    "NavStepApply": "5. Aplicar"
   },
   "ru-RU": {
     "_meta": {
@@ -2538,7 +2598,17 @@
     "ErrWingetGeneric": "Установщик Winget вернул код {0} (подробности в журнале)",
     "Cat_Recommended": "Рекомендуемый выбор",
     "BtnAppsExpandAll": "Развернуть все",
-    "BtnAppsCollapseAll": "Свернуть все"
+    "BtnAppsCollapseAll": "Свернуть все",
+    "OptQuickApps": "Установить программы профиля",
+    "OptQuickCleanup": "Удалить лишнее и ИИ",
+    "OptQuickTweaks": "Приватность и оптимизация",
+    "BtnAppsTools": "Инструменты",
+    "BtnGoApply": "Перейти к установке",
+    "NavStepApps": "1. Программы",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Очистка",
+    "NavStepTweaks": "4. Настройки",
+    "NavStepApply": "5. Применить"
   },
   "zh-CN": {
     "_meta": {
@@ -2901,7 +2971,17 @@
     "ErrWingetGeneric": "Winget 安装程序返回退出代码 {0}（详情请查看日志）",
     "Cat_Recommended": "推荐精选",
     "BtnAppsExpandAll": "全部展开",
-    "BtnAppsCollapseAll": "全部折叠"
+    "BtnAppsCollapseAll": "全部折叠",
+    "OptQuickApps": "安装配置方案应用",
+    "OptQuickCleanup": "清理预装软件与 AI",
+    "OptQuickTweaks": "隐私与性能优化",
+    "BtnAppsTools": "高级工具",
+    "BtnGoApply": "前往应用设置",
+    "NavStepApps": "1. 应用",
+    "NavStepGpu": "2. 显卡",
+    "NavStepCleanup": "3. 清理",
+    "NavStepTweaks": "4. 优化",
+    "NavStepApply": "5. 应用"
   },
   "zh-TW": {
     "_meta": {
@@ -3264,7 +3344,17 @@
     "ErrWingetGeneric": "Winget 安裝程式傳回結束代碼 {0}（詳見紀錄檔）",
     "Cat_Recommended": "推薦精選",
     "BtnAppsExpandAll": "全部展開",
-    "BtnAppsCollapseAll": "全部摺疊"
+    "BtnAppsCollapseAll": "全部摺疊",
+    "OptQuickApps": "安裝設定檔應用程式",
+    "OptQuickCleanup": "清理預載軟體與 AI",
+    "OptQuickTweaks": "隱私與效能最佳化",
+    "BtnAppsTools": "進階工具",
+    "BtnGoApply": "前往套用設定",
+    "NavStepApps": "1. 應用程式",
+    "NavStepGpu": "2. 顯示卡",
+    "NavStepCleanup": "3. 清理",
+    "NavStepTweaks": "4. 最佳化",
+    "NavStepApply": "5. 套用"
   },
   "ja-JP": {
     "_meta": {
@@ -3627,7 +3717,17 @@
     "ErrWingetGeneric": "Winget インストーラーが終了コード {0} を返しました（ログ参照）",
     "Cat_Recommended": "おすすめアプリ",
     "BtnAppsExpandAll": "すべて展開",
-    "BtnAppsCollapseAll": "すべて折りたたむ"
+    "BtnAppsCollapseAll": "すべて折りたたむ",
+    "OptQuickApps": "プロファイルのアプリをインストール",
+    "OptQuickCleanup": "不要アプリ・AI を削除",
+    "OptQuickTweaks": "プライバシーと高速化設定",
+    "BtnAppsTools": "ツール",
+    "BtnGoApply": "選択項目を適用",
+    "NavStepApps": "1. アプリ",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. クリーンアップ",
+    "NavStepTweaks": "4. 設定",
+    "NavStepApply": "5. 適用"
   },
   "ko-KR": {
     "_meta": {
@@ -3990,7 +4090,17 @@
     "ErrWingetGeneric": "Winget 설치 관리자가 종료 코드 {0}을(를) 반환했습니다(로그 참조)",
     "Cat_Recommended": "추천 앱",
     "BtnAppsExpandAll": "모두 펼치기",
-    "BtnAppsCollapseAll": "모두 접기"
+    "BtnAppsCollapseAll": "모두 접기",
+    "OptQuickApps": "프로필 앱 설치",
+    "OptQuickCleanup": "불필요한 앱 및 AI 제거",
+    "OptQuickTweaks": "개인정보 및 성능 최적화",
+    "BtnAppsTools": "도구",
+    "BtnGoApply": "선택 항목 적용",
+    "NavStepApps": "1. 앱",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. 정리",
+    "NavStepTweaks": "4. 트윅",
+    "NavStepApply": "5. 적용"
   },
   "it-IT": {
     "_meta": {
@@ -4353,7 +4463,17 @@
     "ErrWingetGeneric": "L’installer Winget ha restituito il codice {0} (vedi log)",
     "Cat_Recommended": "Scelte consigliate",
     "BtnAppsExpandAll": "Espandi tutto",
-    "BtnAppsCollapseAll": "Comprimi tutto"
+    "BtnAppsCollapseAll": "Comprimi tutto",
+    "OptQuickApps": "Installa app del profilo",
+    "OptQuickCleanup": "Rimuovi bloatware e IA",
+    "OptQuickTweaks": "Privacy e prestazioni",
+    "BtnAppsTools": "Strumenti",
+    "BtnGoApply": "Applica selezione",
+    "NavStepApps": "1. App",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Pulizia",
+    "NavStepTweaks": "4. Ottimizza",
+    "NavStepApply": "5. Applica"
   },
   "ar-SA": {
     "_meta": {
@@ -4716,7 +4836,17 @@
     "ErrWingetGeneric": "أرجع مثبت Winget رمز الخروج {0} (راجع السجل للتفاصيل)",
     "Cat_Recommended": "الاختيارات الموصى بها",
     "BtnAppsExpandAll": "توسيع الكل",
-    "BtnAppsCollapseAll": "طي الكل"
+    "BtnAppsCollapseAll": "طي الكل",
+    "OptQuickApps": "تثبيت تطبيقات الملف الشخصي",
+    "OptQuickCleanup": "إزالة التطبيقات الزائدة والذكاء الاصطناعي",
+    "OptQuickTweaks": "تحسينات الخصوصية والسرعة",
+    "BtnAppsTools": "الأدوات",
+    "BtnGoApply": "تطبيق المحدد",
+    "NavStepApps": "1. التطبيقات",
+    "NavStepGpu": "2. الرسوميات",
+    "NavStepCleanup": "3. التنظيف",
+    "NavStepTweaks": "4. التعديلات",
+    "NavStepApply": "5. تطبيق"
   },
   "nl-NL": {
     "_meta": {
@@ -5079,7 +5209,17 @@
     "ErrWingetGeneric": "Winget-installatie retourneerde code {0} (zie logboek)",
     "Cat_Recommended": "Aanbevolen selectie",
     "BtnAppsExpandAll": "Alles uitvouwen",
-    "BtnAppsCollapseAll": "Alles samenvouwen"
+    "BtnAppsCollapseAll": "Alles samenvouwen",
+    "OptQuickApps": "Profiel-apps installeren",
+    "OptQuickCleanup": "Bloatware en AI verwijderen",
+    "OptQuickTweaks": "Privacy en snelheid",
+    "BtnAppsTools": "Hulpmiddelen",
+    "BtnGoApply": "Selectie toepassen",
+    "NavStepApps": "1. Apps",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Opschonen",
+    "NavStepTweaks": "4. Tweaks",
+    "NavStepApply": "5. Toepassen"
   },
   "pl-PL": {
     "_meta": {
@@ -5442,7 +5582,17 @@
     "ErrWingetGeneric": "Instalator Winget zwrócił kod {0} (szczegóły w dzienniku)",
     "Cat_Recommended": "Polecany wybór",
     "BtnAppsExpandAll": "Rozwiń wszystko",
-    "BtnAppsCollapseAll": "Zwiń wszystko"
+    "BtnAppsCollapseAll": "Zwiń wszystko",
+    "OptQuickApps": "Zainstaluj aplikacje profilu",
+    "OptQuickCleanup": "Usuń zbędne aplikacje i AI",
+    "OptQuickTweaks": "Prywatność i wydajność",
+    "BtnAppsTools": "Narzędzia",
+    "BtnGoApply": "Zastosuj wybrane",
+    "NavStepApps": "1. Aplikacje",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Czyszczenie",
+    "NavStepTweaks": "4. Opcje",
+    "NavStepApply": "5. Zastosuj"
   },
   "uk-UA": {
     "_meta": {
@@ -5805,7 +5955,17 @@
     "ErrWingetGeneric": "Інсталятор Winget повернув код {0} (деталі в журналі)",
     "Cat_Recommended": "Рекомендований вибір",
     "BtnAppsExpandAll": "Розгорнути все",
-    "BtnAppsCollapseAll": "Згорнути все"
+    "BtnAppsCollapseAll": "Згорнути все",
+    "OptQuickApps": "Встановити програми профілю",
+    "OptQuickCleanup": "Видалити зайве та ШІ",
+    "OptQuickTweaks": "Приватність і швидкодія",
+    "BtnAppsTools": "Інструменти",
+    "BtnGoApply": "Застосувати вибране",
+    "NavStepApps": "1. Програми",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Очищення",
+    "NavStepTweaks": "4. Налаштування",
+    "NavStepApply": "5. Застосувати"
   },
   "hi-IN": {
     "_meta": {
@@ -6168,7 +6328,17 @@
     "ErrWingetGeneric": "Winget इंस्टॉलर ने निकास कोड {0} लौटाया (विवरण के लिए लॉग देखें)",
     "Cat_Recommended": "अनुशंसित ऐप्स",
     "BtnAppsExpandAll": "सभी खोलें",
-    "BtnAppsCollapseAll": "सभी समेटें"
+    "BtnAppsCollapseAll": "सभी समेटें",
+    "OptQuickApps": "प्रोफ़ाइल ऐप्स इंस्टॉल करें",
+    "OptQuickCleanup": "ब्लोटवेयर और AI हटाएं",
+    "OptQuickTweaks": "गोपनीयता और गति सुधार",
+    "BtnAppsTools": "टूल्स",
+    "BtnGoApply": "चयन लागू करें",
+    "NavStepApps": "1. ऐप्स",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. सफाई",
+    "NavStepTweaks": "4. ट्विक्स",
+    "NavStepApply": "5. लागू करें"
   },
   "id-ID": {
     "_meta": {
@@ -6531,7 +6701,17 @@
     "ErrWingetGeneric": "Pemasang Winget mengembalikan kode keluar {0} (lihat log)",
     "Cat_Recommended": "Pilihan Rekomendasi",
     "BtnAppsExpandAll": "Buka Semua",
-    "BtnAppsCollapseAll": "Tutup Semua"
+    "BtnAppsCollapseAll": "Tutup Semua",
+    "OptQuickApps": "Instal Aplikasi Profil",
+    "OptQuickCleanup": "Hapus Bloatware & AI",
+    "OptQuickTweaks": "Privasi & Performa",
+    "BtnAppsTools": "Alat",
+    "BtnGoApply": "Terapkan Pilihan",
+    "NavStepApps": "1. Aplikasi",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Pembersihan",
+    "NavStepTweaks": "4. Tweak",
+    "NavStepApply": "5. Terapkan"
   },
   "vi-VN": {
     "_meta": {
@@ -6894,7 +7074,17 @@
     "ErrWingetGeneric": "Trình cài đặt Winget trả về mã thoát {0} (xem nhật ký)",
     "Cat_Recommended": "Đề xuất nổi bật",
     "BtnAppsExpandAll": "Mở rộng tất cả",
-    "BtnAppsCollapseAll": "Thu gọn tất cả"
+    "BtnAppsCollapseAll": "Thu gọn tất cả",
+    "OptQuickApps": "Cài ứng dụng hồ sơ",
+    "OptQuickCleanup": "Gỡ ứng dụng rác & AI",
+    "OptQuickTweaks": "Quyền riêng tư & Hiệu năng",
+    "BtnAppsTools": "Công cụ",
+    "BtnGoApply": "Áp dụng mục đã chọn",
+    "NavStepApps": "1. Ứng dụng",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Dọn dẹp",
+    "NavStepTweaks": "4. Tinh chỉnh",
+    "NavStepApply": "5. Áp dụng"
   },
   "th-TH": {
     "_meta": {
@@ -7257,7 +7447,17 @@
     "ErrWingetGeneric": "ตัวติดตั้ง Winget ส่งคืนรหัสออก {0} (ดูรายละเอียดในบันทึก)",
     "Cat_Recommended": "แอปแนะนำ",
     "BtnAppsExpandAll": "ขยายทั้งหมด",
-    "BtnAppsCollapseAll": "ยุบทั้งหมด"
+    "BtnAppsCollapseAll": "ยุบทั้งหมด",
+    "OptQuickApps": "ติดตั้งแอปตามโปรไฟล์",
+    "OptQuickCleanup": "ลบแอปส่วนเกินและ AI",
+    "OptQuickTweaks": "ปรับแต่งความเป็นส่วนตัวและความเร็ว",
+    "BtnAppsTools": "เครื่องมือ",
+    "BtnGoApply": "ไปที่หน้าติดตั้ง",
+    "NavStepApps": "1. แอป",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. ล้างระบบ",
+    "NavStepTweaks": "4. ปรับแต่ง",
+    "NavStepApply": "5. ดำเนินการ"
   },
   "sv-SE": {
     "_meta": {
@@ -7620,7 +7820,17 @@
     "ErrWingetGeneric": "Winget-installationen returnerade kod {0} (se logg för detaljer)",
     "Cat_Recommended": "Rekommenderade val",
     "BtnAppsExpandAll": "Expandera alla",
-    "BtnAppsCollapseAll": "Dölj alla"
+    "BtnAppsCollapseAll": "Dölj alla",
+    "OptQuickApps": "Installera profilappar",
+    "OptQuickCleanup": "Ta bort bloatware & AI",
+    "OptQuickTweaks": "Integritet och prestanda",
+    "BtnAppsTools": "Verktyg",
+    "BtnGoApply": "Tillämpa valda",
+    "NavStepApps": "1. Appar",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Rensning",
+    "NavStepTweaks": "4. Tweaks",
+    "NavStepApply": "5. Tillämpa"
   },
   "cs-CZ": {
     "_meta": {
@@ -7983,7 +8193,17 @@
     "ErrWingetGeneric": "Instalátor Winget vrátil kód {0} (podrobnosti v protokolu)",
     "Cat_Recommended": "Doporučený výběr",
     "BtnAppsExpandAll": "Rozbalit vše",
-    "BtnAppsCollapseAll": "Sbalit vše"
+    "BtnAppsCollapseAll": "Sbalit vše",
+    "OptQuickApps": "Nainstalovat aplikace profilu",
+    "OptQuickCleanup": "Odstranit bloatware a AI",
+    "OptQuickTweaks": "Soukromí a výkon",
+    "BtnAppsTools": "Nástroje",
+    "BtnGoApply": "Použít vybrané",
+    "NavStepApps": "1. Aplikace",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Čištění",
+    "NavStepTweaks": "4. Úpravy",
+    "NavStepApply": "5. Použít"
   },
   "ro-RO": {
     "_meta": {
@@ -8346,7 +8566,17 @@
     "ErrWingetGeneric": "Instalatorul Winget a returnat codul {0} (vedeți jurnalul)",
     "Cat_Recommended": "Selecție recomandată",
     "BtnAppsExpandAll": "Extinde tot",
-    "BtnAppsCollapseAll": "Restrânge tot"
+    "BtnAppsCollapseAll": "Restrânge tot",
+    "OptQuickApps": "Instalează aplicațiile profilului",
+    "OptQuickCleanup": "Elimină bloatware și AI",
+    "OptQuickTweaks": "Confidențialitate și viteză",
+    "BtnAppsTools": "Instrumente",
+    "BtnGoApply": "Aplică selecția",
+    "NavStepApps": "1. Aplicații",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Curățare",
+    "NavStepTweaks": "4. Setări",
+    "NavStepApply": "5. Aplică"
   },
   "el-GR": {
     "_meta": {
@@ -8709,6 +8939,16 @@
     "ErrWingetGeneric": "Ο εγκαταστάτης Winget επέστρεψε κωδικό εξόδου {0} (δείτε το αρχείο καταγραφής)",
     "Cat_Recommended": "Προτεινόμενες επιλογές",
     "BtnAppsExpandAll": "Ανάπτυξη όλων",
-    "BtnAppsCollapseAll": "Σύμπτυξη όλων"
+    "BtnAppsCollapseAll": "Σύμπτυξη όλων",
+    "OptQuickApps": "Εγκατάσταση εφαρμογών προφίλ",
+    "OptQuickCleanup": "Αφαίρεση περιττών εφαρμογών & AI",
+    "OptQuickTweaks": "Απόρρητο & Βελτιστοποίηση",
+    "BtnAppsTools": "Εργαλεία",
+    "BtnGoApply": "Εφαρμογή επιλογών",
+    "NavStepApps": "1. Εφαρμογές",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Εκκαθάριση",
+    "NavStepTweaks": "4. Ρυθμίσεις",
+    "NavStepApply": "5. Εφαρμογή"
   }
 }

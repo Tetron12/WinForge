@@ -191,7 +191,10 @@ function Get-WinForgeGpuDiagnostics {
                 $primaryTool = "TechPowerUp.NVCleanstall"
                 if (-not $vendorsSeen["10DE"]) {
                     $vendorsSeen["10DE"] = $true
-                    $nvLatest = Get-WinForgeOnlineNvidiaLatest
+                    $canProbeNv = $CheckWindowsUpdate -or (-not (Get-Command Test-WinForgeInternetConnection -ErrorAction SilentlyContinue)) -or (Test-WinForgeInternetConnection)
+                    if ($canProbeNv) {
+                        $nvLatest = Get-WinForgeOnlineNvidiaLatest
+                    }
                 }
                 $recKey = "GpuRecNvidia"
                 $verDisplay = if ($nvLatest -and $nvLatest.Version) { "$friendlyVer (Latest: $($nvLatest.Version))" } else { $friendlyVer }

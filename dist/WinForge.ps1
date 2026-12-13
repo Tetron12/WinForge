@@ -279,28 +279,102 @@ function Resolve-WinForgeWingetTarget {
     return [PSCustomObject]@{ PackageId = $trimmed; SourceArgs = @("--source", "winget"); LookupId = $trimmed }
 }
 
+function ConvertFrom-WinForgeWingetTable {
+    <# Parses Winget table output (list/search) using header column alignment and version-safe token filtering. #>
+    param([object[]]$Lines)
+
+    $results = @()
+    if (-not $Lines -or $Lines.Count -eq 0) { return $results }
+
+    $sawSep = $false
+    $headerLine = ""
+    foreach ($ln in $Lines) {
+        $txt = [string]$ln
+        if ($txt -match '^\s*-{5,}') {
+            $sawSep = $true
+            break
+        }
+        if (-not [string]::IsNullOrWhiteSpace($txt)) {
+            $headerLine = $txt
+        }
+    }
+
+    $idColHint = -1
+    if ($sawSep -and $headerLine) {
+        $cols = [regex]::Matches($headerLine, '\S+(?:\s\S+)*')
+        if ($cols.Count -ge 2) {
+            $idColHint = $cols[1].Index
+        }
+    }
+
+    $pastHeader = (-not $sawSep)
+    $tokenPattern = '(?<=\s)([A-Za-z0-9_+-]+\.[A-Za-z0-9_.+-]+|9[A-Z0-9]{11}|XP[A-Z0-9]{12})(?=\s|$)'
+    foreach ($ln in $Lines) {
+        $s = [string]$ln
+        if ($sawSep -and -not $pastHeader) {
+            if ($s -match '^\s*-{5,}') { $pastHeader = $true }
+            continue
+        }
+        if ([string]::IsNullOrWhiteSpace($s)) { continue }
+
+        $matchesFound = [regex]::Matches($s, $tokenPattern)
+        if ($matchesFound.Count -eq 0) { continue }
+
+        $candidates = @()
+        foreach ($m in $matchesFound) {
+            $tok = $m.Groups[1].Value
+            # Skip numeric/dotted version strings such as 26.06, v1.9.37, 21.0.13.1+2, or 2027.1.0
+            if ($tok -cmatch '^v?\d+(?:\.\d+)+(?:[+-].*)?$') { continue }
+            $twoSpacesBefore = ($m.Index -ge 2 -and $s.Substring($m.Index - 2, 2) -eq '  ')
+            $dist = if ($idColHint -ge 0) { [Math]::Abs($m.Index - $idColHint) } else { 0 }
+            $candidates += [PSCustomObject]@{
+                Token           = $tok
+                Index           = $m.Index
+                Length          = $m.Length
+                TwoSpacesBefore = $twoSpacesBefore
+                Distance        = $dist
+            }
+        }
+        if ($candidates.Count -eq 0) { continue }
+
+        $picked = if ($idColHint -ge 0) {
+            $candidates | Sort-Object @{ Expression = { $_.Distance } }, @{ Expression = { -not $_.TwoSpacesBefore } }, @{ Expression = { $_.Index } } | Select-Object -First 1
+        } else {
+            $candidates | Sort-Object @{ Expression = { -not $_.TwoSpacesBefore } }, @{ Expression = { $_.Index } } | Select-Object -First 1
+        }
+
+        $nameText = $s.Substring(0, $picked.Index).Trim()
+        $tailText = $s.Substring($picked.Index + $picked.Length).Trim()
+        $verText = ""
+        if ($tailText -match '^([^\s]+)') { $verText = $Matches[1].Trim() }
+
+        $results += [PSCustomObject]@{
+            Name    = $nameText
+            Id      = $picked.Token
+            Version = $verText
+        }
+    }
+    return $results
+}
+
 function Get-WinForgeInstalledWingetIds {
     $installed = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     if (-not (Test-WinForgeWinget)) { return $installed }
 
+    $prevEnc = $null
     try {
+        try {
+            $prevEnc = [Console]::OutputEncoding
+            [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+        } catch { }
         $raw = & winget.exe list --accept-source-agreements --disable-interactivity 2>$null
-        $pastHeader = $false
-        $sawSep = @($raw | Where-Object { [string]$_ -match '^\s*-{5,}' }).Count -gt 0
-        foreach ($line in $raw) {
-            $s = [string]$line
-            if ($sawSep) {
-                if ($s -match '^\s*-{5,}') { $pastHeader = $true; continue }
-                if (-not $pastHeader) { continue }
-            }
-            # Match Vendor.PackageName tokens OR Microsoft Store alphanumeric product IDs (9.../XP...)
-            if ($s -cmatch '\s([A-Za-z0-9_+-]+\.[A-Za-z0-9_.+-]+)\s') {
-                $null = $installed.Add($Matches[1])
-            } elseif ($s -cmatch '\s(9[A-Z0-9]{11}|XP[A-Z0-9]{12})\s') {
-                $null = $installed.Add($Matches[1])
-            }
+        foreach ($row in (ConvertFrom-WinForgeWingetTable -Lines $raw)) {
+            if ($row -and $row.Id) { $null = $installed.Add($row.Id) }
         }
     } catch { }
+    finally {
+        if ($prevEnc) { try { [Console]::OutputEncoding = $prevEnc } catch { } }
+    }
     return $installed
 }
 
@@ -309,23 +383,123 @@ function Get-WinForgeInstalledWingetPackageObjects {
     $results = @()
     if (-not (Test-WinForgeWinget)) { return $results }
     $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $prevEnc = $null
     try {
+        try {
+            $prevEnc = [Console]::OutputEncoding
+            [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+        } catch { }
         $raw = & winget.exe list --source winget --accept-source-agreements --disable-interactivity 2>$null
-        $pastHeader = $false
-        foreach ($line in $raw) {
-            $s = [string]$line
-            if ($s -match '^\s*-{5,}') { $pastHeader = $true; continue }
-            if (-not $pastHeader) { continue }
-            if ($s -cmatch '^\s*(.+?)\s{2,}([A-Za-z0-9][A-Za-z0-9_+.-]*\.[A-Za-z0-9_+.-]+)\s+') {
-                $name = $Matches[1].Trim()
-                $id = $Matches[2].Trim()
-                if ($id -and $seen.Add($id)) {
-                    $results += [PSCustomObject]@{ Name = $name; Id = $id }
-                }
+        foreach ($row in (ConvertFrom-WinForgeWingetTable -Lines $raw)) {
+            if ($row -and $row.Name -and $row.Id -and ($row.Id -cmatch '\.') -and $seen.Add($row.Id)) {
+                $results += [PSCustomObject]@{ Name = $row.Name; Id = $row.Id }
             }
         }
     } catch { }
+    finally {
+        if ($prevEnc) { try { [Console]::OutputEncoding = $prevEnc } catch { } }
+    }
     return $results
+}
+
+function Test-WinForgeWingetSourceFresh {
+    <# Returns true when Winget local source index was refreshed within the last MaxAgeHours. #>
+    param([int]$MaxAgeHours = 12)
+    try {
+        $dbPath = Join-Path $env:LOCALAPPDATA "Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\Microsoft.Winget.Source_8wekyb3d8bbwe\installed.db"
+        if (Test-Path -LiteralPath $dbPath) {
+            return (([DateTime]::UtcNow - (Get-Item -LiteralPath $dbPath).LastWriteTimeUtc).TotalHours -lt $MaxAgeHours)
+        }
+    } catch { }
+    return $false
+}
+
+function Enable-WinForgeFastWingetNetwork {
+    <# Switches Winget from throttled Delivery Optimization (do) to fast WinINet downloads when unset/default. #>
+    try {
+        $localState = Join-Path $env:LOCALAPPDATA "Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState"
+        if (-not (Test-Path -LiteralPath $localState)) { return $false }
+        $settingsPath = Join-Path $localState "settings.json"
+        if (-not (Test-Path -LiteralPath $settingsPath)) {
+            $payload = [ordered]@{
+                '$schema' = "https://aka.ms/winget-settings.schema.json"
+                network   = [ordered]@{ downloader = "wininet" }
+            }
+            [System.IO.File]::WriteAllText($settingsPath, ($payload | ConvertTo-Json -Depth 4), [System.Text.UTF8Encoding]::new($false))
+            return $true
+        }
+        $raw = [System.IO.File]::ReadAllText($settingsPath, [System.Text.Encoding]::UTF8)
+        $cleanJson = [regex]::Replace($raw, '(?m)^\s*//.*$', '')
+        $obj = $cleanJson | ConvertFrom-Json -ErrorAction Stop
+        if (-not $obj) { return $false }
+        $curDl = ""
+        if ($obj.PSObject.Properties["network"] -and $obj.network -and $obj.network.PSObject.Properties["downloader"]) {
+            $curDl = [string]$obj.network.downloader
+        }
+        if ([string]::IsNullOrWhiteSpace($curDl) -or ($curDl -in @("default", "do"))) {
+            if (-not $obj.PSObject.Properties["network"] -or -not $obj.network) {
+                $obj | Add-Member -MemberType NoteProperty -Name "network" -Value ([PSCustomObject]@{ downloader = "wininet" }) -Force
+            } else {
+                $obj.network | Add-Member -MemberType NoteProperty -Name "downloader" -Value "wininet" -Force
+            }
+            [System.IO.File]::WriteAllText($settingsPath, ($obj | ConvertTo-Json -Depth 6), [System.Text.UTF8Encoding]::new($false))
+            return $true
+        }
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+function Test-WinForgeWingetPackageInstalled {
+    <# Verifies that a package is genuinely installed after Winget exits, avoiding silent fake successes. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$RawId,
+        [string]$ExpectedName = ""
+    )
+
+    $target = Resolve-WinForgeWingetTarget -RawId $RawId
+    if (-not $target.PackageId) { return $false }
+
+    $prevEnc = $null
+    try {
+        try {
+            $prevEnc = [Console]::OutputEncoding
+            [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+        } catch { }
+        $raw = & winget.exe list --id $target.PackageId --exact --accept-source-agreements --disable-interactivity 2>$null
+        foreach ($row in (ConvertFrom-WinForgeWingetTable -Lines $raw)) {
+            if ($row -and $row.Id -and ($row.Id -ieq $target.PackageId)) {
+                return $true
+            }
+        }
+    } catch { }
+    finally {
+        if ($prevEnc) { try { [Console]::OutputEncoding = $prevEnc } catch { } }
+    }
+
+    if (-not [string]::IsNullOrWhiteSpace($ExpectedName)) {
+        $nameCandidates = @($ExpectedName.Trim())
+        if ($target.PackageId -eq "Google.Chrome" -and ($nameCandidates -notcontains "Google Chrome")) {
+            $nameCandidates += "Google Chrome"
+        }
+        foreach ($regRoot in @(
+            "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
+            "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*",
+            "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*"
+        )) {
+            try {
+                foreach ($entry in @(Get-ItemProperty $regRoot -ErrorAction SilentlyContinue)) {
+                    $dn = if ($entry.PSObject.Properties["DisplayName"]) { [string]$entry.DisplayName } else { "" }
+                    if (-not $dn) { continue }
+                    foreach ($cand in $nameCandidates) {
+                        if ($dn -ieq $cand -or $dn -like "$cand *") { return $true }
+                    }
+                }
+            } catch { }
+        }
+    }
+    return $false
 }
 
 function Test-WinForgeWingetSuccessCode {
@@ -352,7 +526,7 @@ function Format-WinForgeProcessArguments {
 }
 
 function Invoke-WinForgeWingetCommand {
-    <# Runs winget.exe without buffer deadlocks and forwards meaningful output lines into WinForge logging. #>
+    <# Runs winget.exe without buffer deadlocks, streams live download progress to UI, and logs meaningful summary lines. #>
     param(
         [Parameter(Mandatory = $true)][string[]]$ArgumentList,
         [string]$Label = "Winget",
@@ -368,11 +542,53 @@ function Invoke-WinForgeWingetCommand {
 
     try {
         $proc = Start-Process -FilePath "winget.exe" -ArgumentList $argStr -PassThru -NoNewWindow -RedirectStandardOutput $outPath -RedirectStandardError $errPath
+        $baseProgLabel = if ($sync -and $sync["PendingProgressState"] -and $sync["PendingProgressState"].Label) { [string]$sync["PendingProgressState"].Label } else { $Label }
+        $lastProgTick = [DateTime]::UtcNow
+        $lastLiveMetric = ""
         while (-not $proc.WaitForExit(200)) {
             if ($sync -and $sync["CancelSetupRequested"]) {
                 try { $proc.Kill(); $null = $proc.WaitForExit(1000) } catch { }
                 Write-WinForgeLog -Level "WARN" -Component "Winget" -Message "[$Label] Cancelled active winget process."
                 return -1073741510
+            }
+            if ($sync -and $sync["Form"] -and (([DateTime]::UtcNow - $lastProgTick).TotalMilliseconds -ge 450) -and (Test-Path -LiteralPath $outPath)) {
+                $lastProgTick = [DateTime]::UtcNow
+                try {
+                    $fs = [System.IO.File]::Open($outPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+                    try {
+                        $len = $fs.Length
+                        if ($len -gt 0) {
+                            $readLen = [int][Math]::Min(1024, $len)
+                            $null = $fs.Seek($len - $readLen, [System.IO.SeekOrigin]::Begin)
+                            $buf = New-Object byte[] $readLen
+                            $n = $fs.Read($buf, 0, $readLen)
+                            $tailTxt = [System.Text.Encoding]::UTF8.GetString($buf, 0, $n)
+                            $metric = ""
+                            foreach ($seg in ($tailTxt -split "[\r\n]+")) {
+                                $tSeg = $seg.Trim()
+                                if ($tSeg -match '(\d+(?:\.\d+)?\s*(?:KB|MB|GB|B)\s*/\s*\d+(?:\.\d+)?\s*(?:KB|MB|GB|B))') {
+                                    $metric = $Matches[1]
+                                } elseif ($tSeg -match '(\d{1,3}%)') {
+                                    $metric = $Matches[1]
+                                }
+                            }
+                            if ($metric -and ($metric -ne $lastLiveMetric)) {
+                                $lastLiveMetric = $metric
+                                $psCur = if ($sync["PendingProgressState"]) { $sync["PendingProgressState"] } else { $null }
+                                if ($psCur) {
+                                    $sync["PendingProgressState"] = @{
+                                        IsDeterminate = [bool]$psCur.IsDeterminate
+                                        IsBusy        = $true
+                                        Current       = [int]$psCur.Current
+                                        Total         = [int]$psCur.Total
+                                        Label         = "$baseProgLabel ($metric)"
+                                        Dirty         = $true
+                                    }
+                                }
+                            }
+                        }
+                    } finally { $fs.Dispose() }
+                } catch { }
             }
         }
         $code = [int]$proc.ExitCode
@@ -404,7 +620,7 @@ function Invoke-WinForgeWingetCommand {
 }
 
 function Invoke-WinForgeWingetInstallById {
-    <# Installs a single normalized Winget ID (handling msstore: sources and optional --scope cleanly). Returns Winget exit code. #>
+    <# Installs a single normalized Winget ID with automatic scope fallback and transient retry. Returns Winget exit code. #>
     param(
         [Parameter(Mandatory = $true)][string]$RawId,
         [string]$DisplayName = "",
@@ -418,16 +634,22 @@ function Invoke-WinForgeWingetInstallById {
     $scopeArgs = if ($effectiveScope -in @("user", "machine")) { @("--scope", $effectiveScope) } else { @() }
 
     $label = if ($DisplayName) { $DisplayName } else { $target.PackageId }
-    $args = @("install", "--id", $target.PackageId, "--exact") + $target.SourceArgs + $scopeArgs + @(
-        "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"
-    )
+    $baseArgs = @("install", "--id", $target.PackageId, "--exact") + $target.SourceArgs
+    $tailArgs = @("--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity")
+    $args = $baseArgs + $scopeArgs + $tailArgs
+
     Write-WinForgeLog -Component "Apps" -Message "Installing '$label' via Winget ($($target.PackageId))..."
     $code = Invoke-WinForgeWingetCommand -ArgumentList $args -Label $label
-    # Retry once automatically on transient network/installer lock failures (skip package-not-found 0x8A150014 and user cancel)
-    if ((-not (Test-WinForgeWingetSuccessCode -ExitCode $code)) -and ($code -ne -1978335212) -and (-not ($sync -and $sync["CancelSetupRequested"]))) {
+
+    # If a forced --scope (user/machine) had no applicable installer (0x8A15002B), retry cleanly without --scope
+    if ($scopeArgs.Count -gt 0 -and ($code -in @(-1978335189, -1978335212, -1978335216)) -and (-not ($sync -and $sync["CancelSetupRequested"]))) {
+        Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "'$label' did not match scope '$effectiveScope' (ExitCode: $code). Retrying with default scope..."
+        $code = Invoke-WinForgeWingetCommand -ArgumentList ($baseArgs + $tailArgs) -Label $label -LogSummary
+    } elseif ((-not (Test-WinForgeWingetSuccessCode -ExitCode $code)) -and ($code -ne -1978335212) -and (-not ($sync -and $sync["CancelSetupRequested"]))) {
+        # Retry once automatically on transient network/installer lock failures
         Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Transient failure installing '$label' (ExitCode: $code). Retrying once..."
         Start-Sleep -Seconds 2
-        $code = Invoke-WinForgeWingetCommand -ArgumentList $args -Label $label
+        $code = Invoke-WinForgeWingetCommand -ArgumentList $args -Label $label -LogSummary
     }
     return $code
 }
@@ -492,8 +714,22 @@ function Install-WinForgeApps {
         return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = $AppIds.Count; SuccessCount = 0; FailedCount = $AppIds.Count; RebootRequired = $false; InstalledNames = @(); SkippedNames = @(); FailedNames = @($AppIds); FailedIds = @($AppIds); FailureDetails = $noWgDetails }
     }
 
-    Write-WinForgeLog -Component "Apps" -Message "Scanning installed packages to skip existing apps..."
-    $installedSet = Get-WinForgeInstalledWingetIds
+    $installedSet = $null
+    if ($sync -and $sync["InstalledWingetSet"] -and $sync["InstalledWingetScanTime"]) {
+        try {
+            if (([DateTime]::UtcNow - [DateTime]$sync["InstalledWingetScanTime"]).TotalSeconds -lt 120) {
+                $installedSet = $sync["InstalledWingetSet"]
+            }
+        } catch { }
+    }
+    if (-not $installedSet) {
+        Write-WinForgeLog -Component "Apps" -Message "Scanning installed packages to skip existing apps..."
+        $installedSet = Get-WinForgeInstalledWingetIds
+        if ($sync) {
+            $sync["InstalledWingetSet"] = $installedSet
+            $sync["InstalledWingetScanTime"] = [DateTime]::UtcNow
+        }
+    }
 
     $catalog = @{}
     foreach ($a in $sync.configs.applications) {
@@ -550,11 +786,34 @@ function Install-WinForgeApps {
 
         $code = Invoke-WinForgeWingetInstallById -RawId $app.WingetId -DisplayName $app.Name -Scope $Scope
         if (Test-WinForgeWingetSuccessCode -ExitCode $code) {
-            if ($code -eq 3010 -or $code -eq 1641) { $rebootNeed = $true }
-            Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Completed '$($app.Name)'."
-            $okCount++
-            $installedNames += [string]$app.Name
-            Invoke-WinForgePostAppConfig -App $app
+            $verifiedInstalled = Test-WinForgeWingetPackageInstalled -RawId $app.WingetId -ExpectedName $app.Name
+            if ($verifiedInstalled) {
+                if ($code -eq -1978335189 -or $code -eq -1978335135) {
+                    Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Skipped '$($app.Name)' ($($target.PackageId)) - already installed."
+                    $skipCount++
+                    $skippedNames += [string]$app.Name
+                } else {
+                    if ($code -eq 3010 -or $code -eq 1641) { $rebootNeed = $true }
+                    Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Completed '$($app.Name)'."
+                    $okCount++
+                    $installedNames += [string]$app.Name
+                    Invoke-WinForgePostAppConfig -App $app
+                }
+            } else {
+                $diag = Get-WinForgeWingetFailureReason -ExitCode ([int]$code)
+                $verifyMsg = "Installer exited ($code) but '$($app.Name)' was not detected after install."
+                Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message $verifyMsg
+                $failCount++
+                $failedNames += [string]$app.Name
+                $failedIds += [string]$id
+                $failureDetails += [PSCustomObject]@{
+                    Name      = [string]$app.Name
+                    WingetId  = [string]$app.WingetId
+                    ExitCode  = [int]$code
+                    ReasonKey = [string]$diag.ReasonKey
+                    Reason    = $verifyMsg
+                }
+            }
         } else {
             $diag = Get-WinForgeWingetFailureReason -ExitCode ([int]$code)
             Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Failed '$($app.Name)' (ExitCode: $code - $($diag.Reason))."
@@ -653,23 +912,23 @@ function Search-WinForgeWingetPackages {
 
     $results = @()
     if ([string]::IsNullOrWhiteSpace($Query) -or (-not (Test-WinForgeWinget))) { return $results }
+    $prevEnc = $null
     try {
+        try {
+            $prevEnc = [Console]::OutputEncoding
+            [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+        } catch { }
         $raw = & winget.exe search --query ($Query.Trim()) --source winget --accept-source-agreements --disable-interactivity 2>$null
-        $pastHeader = $false
-        foreach ($line in $raw) {
-            $s = [string]$line
-            if ($s -match '^\s*-{5,}') { $pastHeader = $true; continue }
-            if (-not $pastHeader) { continue }
-            if ($s -cmatch '^\s*(.+?)\s{2,}([A-Za-z0-9][A-Za-z0-9_+.-]*\.[A-Za-z0-9_+.-]+|9[A-Z0-9]{11}|XP[A-Z0-9]{12})\s+([^\s]+)') {
-                $results += [PSCustomObject]@{
-                    Name    = $Matches[1].Trim()
-                    Id      = $Matches[2].Trim()
-                    Version = $Matches[3].Trim()
-                }
+        foreach ($row in (ConvertFrom-WinForgeWingetTable -Lines $raw)) {
+            if ($row -and $row.Name -and $row.Id) {
+                $results += $row
                 if ($results.Count -ge $Limit) { break }
             }
         }
     } catch { }
+    finally {
+        if ($prevEnc) { try { [Console]::OutputEncoding = $prevEnc } catch { } }
+    }
     return $results
 }
 
@@ -928,33 +1187,39 @@ public static class WinForgePowerGuard {
 }
 
 function Start-WinForgeAutoStartup {
-    <# Launches all automatic startup telemetry, GPU diagnostics, catalog scanners, and 2-minute DNS benchmark. #>
+    <# Launches fast essential startup scanners (telemetry, local GPU, apps, tweaks, cleanup); heavy tabs lazy-load on demand. #>
     Update-WinForgeTelemetry -Async
     Update-WinForgeGpuCards
     Start-WinForgeAutoTweaksScan -SmartSelect
     Start-WinForgeAutoDebloatScan -SmartSelect
     Start-WinForgeAutoAppsScan -SmartSelect
-    if (Get-Command Start-WinForgeAutoStartupScan -ErrorAction SilentlyContinue) { Start-WinForgeAutoStartupScan }
-    if (Get-Command Start-WinForgeAutoServicesScan -ErrorAction SilentlyContinue) { Start-WinForgeAutoServicesScan }
-    $null = Start-WinForgeAutoDnsBenchmark -DurationSeconds 120 -IntervalSeconds 10
 }
 
 function Resolve-WinForgeAutoWinget {
-    <# Ensures Winget is operational, refreshing sources once when not skipped so installed scans stay fast. #>
+    <# Ensures Winget is operational with fast WinINet downloads, skipping redundant source updates when index is fresh. #>
     param([switch]$SkipSourceUpdate)
     if (Test-WinForgeWinget) {
+        if (Get-Command Enable-WinForgeFastWingetNetwork -ErrorAction SilentlyContinue) {
+            $null = Enable-WinForgeFastWingetNetwork
+        }
         if ((-not $SkipSourceUpdate) -and $sync -and (-not $sync.WingetSourceUpdated)) {
             $sync.WingetSourceUpdated = $true
-            try {
-                if (Test-WinForgeInternetConnection) {
-                    & winget.exe source update --disable-interactivity 2>$null | Out-Null
-                }
-            } catch { }
+            $needsRefresh = -not (Test-WinForgeWingetSourceFresh -MaxAgeHours 12)
+            if ($needsRefresh) {
+                try {
+                    if (Test-WinForgeInternetConnection) {
+                        & winget.exe source update --disable-interactivity 2>$null | Out-Null
+                    }
+                } catch { }
+            }
         }
         return $true
     }
     Write-WinForgeLog -Level "WARN" -Component "Automation" -Message "Winget is not ready. Running automatic self-repair..."
     if (Repair-WinForgeWinget) {
+        if (Get-Command Enable-WinForgeFastWingetNetwork -ErrorAction SilentlyContinue) {
+            $null = Enable-WinForgeFastWingetNetwork
+        }
         if ($sync) { $sync.WingetSourceUpdated = $true }
         return $true
     }
@@ -1032,6 +1297,7 @@ function Start-WinForgeAutoAppsScan {
         Set-WinForgeStepScanning -StepIndex 1 -IsScanning $false
         $installedSet = $res.WingetSet
         $sync.InstalledWingetSet = $installedSet
+        $sync.InstalledWingetScanTime = [DateTime]::UtcNow
         $extraMap = if ($res.ExtraInstalled) { $res.ExtraInstalled } else { @{} }
         $doS = [bool]$res.Smart
         $pOk = Get-WinForgeStatusPalette "positive"
@@ -1645,26 +1911,33 @@ function New-WinForgeRestorePoint {
 }
 
 function Test-WinForgeInternetConnection {
-    <# Performs a fast non-blocking connectivity check before starting online package downloads. #>
-    $tcp = $null
+    <# Performs a fast non-blocking connectivity check (HTTP/80 with HTTPS/443 fallback) before online downloads. #>
     try {
         if (-not [System.Net.NetworkInformation.NetworkInterface]::GetIsNetworkAvailable()) {
             return $false
         }
-        $tcp = New-Object System.Net.Sockets.TcpClient
-        $ar = $tcp.BeginConnect("www.msftconnecttest.com", 80, $null, $null)
-        $ok = $ar.AsyncWaitHandle.WaitOne(1800, $false)
-        if ($ok -and $tcp.Connected) {
-            $tcp.EndConnect($ar)
-            return $true
+        foreach ($probe in @(
+            @{ Host = "www.msftconnecttest.com"; Port = 80;  TimeoutMs = 1500 },
+            @{ Host = "www.microsoft.com";       Port = 443; TimeoutMs = 1800 },
+            @{ Host = "1.1.1.1";                 Port = 443; TimeoutMs = 1500 }
+        )) {
+            $tcp = $null
+            try {
+                $tcp = New-Object System.Net.Sockets.TcpClient
+                $ar = $tcp.BeginConnect($probe.Host, $probe.Port, $null, $null)
+                $ok = $ar.AsyncWaitHandle.WaitOne($probe.TimeoutMs, $false)
+                if ($ok -and $tcp.Connected) {
+                    $tcp.EndConnect($ar)
+                    return $true
+                }
+            } catch { }
+            finally {
+                if ($tcp) { try { $tcp.Close() } catch { } }
+            }
         }
         return $false
     } catch {
         return $false
-    } finally {
-        if ($tcp) {
-            try { $tcp.Close() } catch { }
-        }
     }
 }
 
@@ -1995,6 +2268,13 @@ function Import-WinForgeConfig {
             for ($ui = 0; $ui -lt $sync.UpdatePolicyItems.Count; $ui++) {
                 if ($sync.UpdatePolicyItems[$ui].RawKey -eq $sync.SelectedUpdatePolicy) {
                     $sync.Controls["CmbUpdatePolicy"].SelectedIndex = $ui; break
+                }
+            }
+        }
+        if ($hasUi -and $sync.Controls["CmbPowerPlan"] -and $sync.PowerPlanItems -and $sync.SelectedPowerPlanGuid) {
+            for ($pi = 0; $pi -lt $sync.PowerPlanItems.Count; $pi++) {
+                if ($sync.PowerPlanItems[$pi].RawKey -ieq $sync.SelectedPowerPlanGuid) {
+                    $sync.Controls["CmbPowerPlan"].SelectedIndex = $pi; break
                 }
             }
         }
@@ -3181,7 +3461,10 @@ function Get-WinForgeGpuDiagnostics {
                 $primaryTool = "TechPowerUp.NVCleanstall"
                 if (-not $vendorsSeen["10DE"]) {
                     $vendorsSeen["10DE"] = $true
-                    $nvLatest = Get-WinForgeOnlineNvidiaLatest
+                    $canProbeNv = $CheckWindowsUpdate -or (-not (Get-Command Test-WinForgeInternetConnection -ErrorAction SilentlyContinue)) -or (Test-WinForgeInternetConnection)
+                    if ($canProbeNv) {
+                        $nvLatest = Get-WinForgeOnlineNvidiaLatest
+                    }
                 }
                 $recKey = "GpuRecNvidia"
                 $verDisplay = if ($nvLatest -and $nvLatest.Version) { "$friendlyVer (Latest: $($nvLatest.Version))" } else { $friendlyVer }
@@ -4460,10 +4743,26 @@ function Invoke-WinForgeTweak {
     }
 }
 
+function Get-WinForgeTargetDnsAdapters {
+    <# Resolves target network adapters: active physical NICs first, then active USB/bridged NICs, then enabled hardware NICs even when unplugged. #>
+    $all = @(Get-NetAdapter -ErrorAction Stop | Where-Object {
+        $_.Name -notmatch 'Loopback' -and
+        $_.InterfaceDescription -notmatch 'Loopback|Bluetooth|Kernel Debug|Teredo|6to4|ISATAP|WAN Miniport'
+    })
+    if ($all.Count -eq 0) { return @() }
+    $upPhys = @($all | Where-Object { $_.Status -eq "Up" -and (-not $_.Virtual) })
+    if ($upPhys.Count -gt 0) { return $upPhys }
+    $upAny = @($all | Where-Object { $_.Status -eq "Up" })
+    if ($upAny.Count -gt 0) { return $upAny }
+    $enabledHw = @($all | Where-Object { $_.AdminStatus -eq "Up" -and (-not $_.Virtual) })
+    if ($enabledHw.Count -gt 0) { return $enabledHw }
+    return @($all | Where-Object { $_.AdminStatus -eq "Up" })
+}
+
 function Get-WinForgeCurrentDnsSummary {
-    <# Reads active physical adapter IPv4 DNS servers for clear display in Step 4 DNS selector. #>
+    <# Reads active physical/target adapter IPv4 DNS servers for clear display in Step 4 DNS selector. #>
     try {
-        $adapters = @(Get-NetAdapter -ErrorAction Stop | Where-Object { $_.Status -eq "Up" -and -not $_.Virtual })
+        $adapters = @(Get-WinForgeTargetDnsAdapters)
         if ($adapters.Count -eq 0) { return "" }
         $ips = New-Object System.Collections.Generic.List[string]
         foreach ($ad in $adapters) {
@@ -4482,7 +4781,7 @@ function Get-WinForgeCurrentDnsSummary {
 }
 
 function Invoke-WinForgePhysicalAdaptersDns {
-    <# Applies a named DNS profile or resets active physical network adapters back to DHCP. #>
+    <# Applies a named DNS profile or resets target network adapters back to DHCP with IPv4 and netsh fallbacks. #>
     param(
         [string]$ProviderName = "",
         [switch]$Reset
@@ -4503,22 +4802,35 @@ function Invoke-WinForgePhysicalAdaptersDns {
     }
 
     try {
-        $adapters = @(Get-NetAdapter -ErrorAction Stop | Where-Object { $_.Status -eq "Up" -and -not $_.Virtual })
+        $adapters = @(Get-WinForgeTargetDnsAdapters)
         if ($adapters.Count -eq 0) {
-            Write-WinForgeLog -Level "WARN" -Component "DNS" -Message "No active physical network adapters found."
+            Write-WinForgeLog -Level "WARN" -Component "DNS" -Message "No configurable network adapters found."
             return $false
         }
         $anySuccess = $false
         $anyFailure = $false
         foreach ($ad in $adapters) {
             if ($Reset) {
+                $resetOk = $false
                 try {
                     Set-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -ResetServerAddresses -ErrorAction Stop
+                    $resetOk = $true
+                } catch {
+                    try {
+                        Set-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -ResetServerAddresses -AddressFamily IPv4 -ErrorAction SilentlyContinue
+                        $resetOk = $true
+                    } catch { }
+                    if (-not $resetOk) {
+                        $null = & netsh.exe interface ipv4 set dnsservers "name=$($ad.Name)" source=dhcp 2>$null
+                        if ($LASTEXITCODE -eq 0) { $resetOk = $true }
+                    }
+                }
+                if ($resetOk) {
                     Write-WinForgeLog -Level "OK" -Component "DNS" -Message "Reset DNS to DHCP on '$($ad.Name)'."
                     $anySuccess = $true
-                } catch {
+                } else {
                     $anyFailure = $true
-                    Write-WinForgeLog -Level "ERROR" -Component "DNS" -Message "Failed to reset DNS on '$($ad.Name)': $($_.Exception.Message)"
+                    Write-WinForgeLog -Level "ERROR" -Component "DNS" -Message "Failed to reset DNS on '$($ad.Name)'."
                 }
             } else {
                 $addrs4 = @($dnsCfg.Primary, $dnsCfg.Secondary) | Where-Object { $_ }
@@ -4530,13 +4842,24 @@ function Invoke-WinForgePhysicalAdaptersDns {
                         Set-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -ServerAddresses $appliedAddrs -ErrorAction Stop
                         $dnsApplied = $true
                     } catch {
-                        # Fallback to IPv4-only when IPv6 is disabled on the adapter
+                        # Fallback to IPv4-only when IPv6 is disabled or media-disconnected on the adapter
                         if ($addrs4.Count -gt 0) {
                             try {
                                 Set-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -ServerAddresses $addrs4 -ErrorAction Stop
                                 $appliedAddrs = @($addrs4)
                                 $dnsApplied = $true
-                            } catch { }
+                            } catch {
+                                try {
+                                    $null = & netsh.exe interface ipv4 set dnsservers "name=$($ad.Name)" static $addrs4[0] primary 2>$null
+                                    if ($LASTEXITCODE -eq 0) {
+                                        if ($addrs4.Count -gt 1) {
+                                            $null = & netsh.exe interface ipv4 add dnsservers "name=$($ad.Name)" $addrs4[1] index=2 2>$null
+                                        }
+                                        $appliedAddrs = @($addrs4)
+                                        $dnsApplied = $true
+                                    }
+                                } catch { }
+                            }
                         }
                     }
                     if ($dnsApplied) {
@@ -4570,9 +4893,9 @@ function Invoke-WinForgePhysicalAdaptersDns {
 }
 
 function Get-WinForgeDnsVerification {
-    <# Inspects active physical adapters' current DNS servers and Windows 11 DoH encryption bindings. #>
+    <# Inspects target network adapters' current DNS servers and Windows 11 DoH encryption bindings. #>
     try {
-        $adapters = @(Get-NetAdapter -ErrorAction Stop | Where-Object { $_.Status -eq "Up" -and -not $_.Virtual })
+        $adapters = @(Get-WinForgeTargetDnsAdapters)
         if ($adapters.Count -eq 0) {
             return [PSCustomObject]@{ ServersText = "-"; DohText = "-"; Adapters = @() }
         }
@@ -4702,6 +5025,11 @@ function New-WinForgeTweakSnapshot {
         $dir = Get-WinForgeTweakSnapshotDir
         $ts = (Get-Date).ToString("yyyyMMdd_HHmmss")
         $snapPath = Join-Path $dir "snapshot_$ts.json"
+        $snapSeq = 1
+        while (Test-Path -LiteralPath $snapPath) {
+            $snapPath = Join-Path $dir ("snapshot_{0}_{1}.json" -f $ts, $snapSeq)
+            $snapSeq++
+        }
         $latestPath = Join-Path $dir "latest_snapshot.json"
         $payload = [ordered]@{
             CreatedAt  = (Get-Date).ToString("o")
@@ -5771,6 +6099,18 @@ function Register-WinForgeAppsEvents {
         }.GetNewClosure())
     }
 
+    if ($sync["Controls"]["BtnAppsToggleTools"] -and $sync["Controls"]["PanelAppsAdvancedTools"]) {
+        $sync["Controls"]["BtnAppsToggleTools"].Add_Click({
+            $panel = $sync["Controls"]["PanelAppsAdvancedTools"]
+            $isOpen = ($panel.Visibility -eq [System.Windows.Visibility]::Visible)
+            $panel.Visibility = if ($isOpen) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+            $bcTools = [System.Windows.Media.BrushConverter]::new()
+            $sync["Controls"]["BtnAppsToggleTools"].BorderBrush = $bcTools.ConvertFromString($(if ($isOpen) { "#2D3849" } else { "#38BDF8" }))
+        })
+    }
+    if ($sync["Controls"]["BtnAppsGoApply"]) {
+        $sync["Controls"]["BtnAppsGoApply"].Add_Click({ Set-WinForgeWizardStep 5 })
+    }
     if ($sync["Controls"]["BtnAppsToggleGroups"]) {
         $sync["Controls"]["BtnAppsToggleGroups"].Add_Click({
             $groups = if ($sync["AppCategoryGroups"]) { @($sync["AppCategoryGroups"]) } else { @() }
@@ -5864,8 +6204,9 @@ function Register-WinForgeAppsEvents {
             $ids = @($sync.AppItems | Where-Object { $_.IsSelected -and $_.WingetId } | ForEach-Object { $_.WingetId })
             if ($ids.Count -eq 0) { return }
             $fbd = New-Object System.Windows.Forms.FolderBrowserDialog
-            $dlRoot = Join-Path ([Environment]::GetFolderPath("UserProfile")) "Downloads\WinForge_Offline"
-            $fbd.SelectedPath = $dlRoot
+            $downloadsDir = Join-Path ([Environment]::GetFolderPath("UserProfile")) "Downloads"
+            $dlRoot = Join-Path $downloadsDir "WinForge_Offline"
+            $fbd.SelectedPath = if (Test-Path -LiteralPath $dlRoot) { $dlRoot } elseif (Test-Path -LiteralPath $downloadsDir) { $downloadsDir } else { [Environment]::GetFolderPath("UserProfile") }
             if ($fbd.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
             $dest = $fbd.SelectedPath
             $sync.CancelSetupRequested = $false
@@ -6372,9 +6713,14 @@ function Show-WinForgeUI {
     }
     $sync.Controls["BtnHomeQuickApply"].Add_Click({
         $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
+        if ($prof -eq "Custom") {
+            Set-WinForgeWizardStep 5
+            Invoke-WinForgeQueuedSetup -SkipConfirm
+            return
+        }
         if (-not (Test-WinForgeStepReady -StepIndex 5)) {
             if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
-                if ((-not $sync.UserOverrodeSelections) -and ($sync.LastAppliedProfileKey -ne $prof)) {
+                if (-not $sync.UserOverrodeSelections) {
                     Set-WinForgePresetSelections -ProfileKey $prof
                 }
                 $sync.PendingStepJump = 5
@@ -6384,13 +6730,22 @@ function Show-WinForgeUI {
             return
         }
         if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
-            if ((-not $sync.UserOverrodeSelections) -and ($sync.LastAppliedProfileKey -ne $prof)) {
+            if (-not $sync.UserOverrodeSelections) {
                 Set-WinForgePresetSelections -ProfileKey $prof
             }
             Set-WinForgeWizardStep 5
             Invoke-WinForgeQueuedSetup -SkipConfirm
         }
     })
+    foreach ($qChk in @("ChkQuickApps", "ChkQuickCleanup", "ChkQuickTweaks")) {
+        Register-WinForgeCheckBoxChanged -ControlName $qChk -Handler {
+            $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
+            if ($prof -ne "Custom") {
+                $sync.UserTouchedApps = $false
+                Set-WinForgePresetSelections -ProfileKey $prof -InitialSync
+            }
+        }
+    }
 
     $sync.Controls["BtnWizardBack"].Add_Click({
         $cur = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
@@ -6406,6 +6761,14 @@ function Show-WinForgeUI {
         if ($dCtrl) {
             $dCtrl.Tag = $dotIdx
             $dCtrl.Add_MouseLeftButtonUp({
+                param($sender, $e)
+                if ($sender.Tag) { Set-WinForgeWizardStep ([int]$sender.Tag) }
+            })
+        }
+        $navBtn = $sync.Controls["BtnStepNav$dotIdx"]
+        if ($navBtn) {
+            $navBtn.Tag = $dotIdx
+            $navBtn.Add_Click({
                 param($sender, $e)
                 if ($sender.Tag) { Set-WinForgeWizardStep ([int]$sender.Tag) }
             })
@@ -7171,8 +7534,9 @@ function Show-WinForgeUI {
             }
             if ($sync.IsApplyingSetup) { Set-WinForgeApplyButtonsEnabled -Enabled $true }
             $afterCompleteStatus = if ($sync.StatusText) { [string]$sync.StatusText.Text } else { "" }
-            $keepCustomStatus = (-not [string]::IsNullOrWhiteSpace($afterCompleteStatus)) -and ($afterCompleteStatus -ne $beforeCompleteStatus)
-            $readyLbl = if ($keepCustomStatus) { $afterCompleteStatus } else { Get-WinForgeText -Key "StatusReady" }
+            $workingLbl = Get-WinForgeText -Key "StatusWorking"
+            $isWorkingOrBlank = [string]::IsNullOrWhiteSpace($afterCompleteStatus) -or ($afterCompleteStatus -eq $workingLbl) -or ($afterCompleteStatus -eq $beforeCompleteStatus -and $afterCompleteStatus -eq $workingLbl)
+            $readyLbl = if ($isWorkingOrBlank) { Get-WinForgeText -Key "StatusReady" } else { $afterCompleteStatus }
             Set-WinForgeBusyState -IsBusy $false -Label $readyLbl
         }
     })
@@ -7851,43 +8215,17 @@ function Update-WinForgeGpuCards {
     $doWu = [bool]$CheckWindowsUpdate
     $null = Start-WinForgeJob -JobName $jobName -Parameters @{ DoWU = $doWu } -ScriptBlock {
         param([bool]$DoWU)
-        Get-WinForgeGpuDiagnostics -CheckWindowsUpdate:$DoWU
+        $isOnline = if ($DoWU) { Test-WinForgeInternetConnection } else { $false }
+        $list = @(Get-WinForgeGpuDiagnostics -CheckWindowsUpdate:($DoWU -and $isOnline))
+        if ($DoWU -and (-not $isOnline)) {
+            foreach ($g in $list) { $g.WuKey = "GpuWuOffline"; $g.WuArgs = @() }
+        }
+        return $list
     } -OnComplete {
         param($gpus)
         Set-WinForgeStepScanning -StepIndex 2 -IsScanning $false
         $sync.LastGpuList = @($gpus)
         New-WinForgeLocalizedGpuCards
-        if ((-not $sync.GpuWuAutoChecked) -and $sync.LastGpuList -and $sync.LastGpuList.Count -gt 0) {
-            $sync.GpuWuAutoChecked = $true
-            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
-                if (Test-WinForgeInternetConnection) {
-                    return @(Get-WinForgeWindowsUpdateGpuOffers -TimeoutSeconds 6)
-                }
-                return $null
-            } -OnComplete {
-                param($offers)
-                if (-not $sync.LastGpuList) { return }
-                if ($null -eq $offers) {
-                    foreach ($g in $sync.LastGpuList) {
-                        $g.WuKey = "GpuWuOffline"
-                        $g.WuArgs = @()
-                    }
-                    New-WinForgeLocalizedGpuCards
-                    return
-                }
-                $offerArr = @($offers | Where-Object { $_ })
-                foreach ($g in $sync.LastGpuList) {
-                    if ($offerArr.Count -gt 0) {
-                        $g.WuKey = "GpuWuFound"
-                        $g.WuArgs = @(($offerArr -join "; "))
-                    } else {
-                        $g.WuKey = "GpuWuNone"
-                        $g.WuArgs = @()
-                    }
-                }
-                New-WinForgeLocalizedGpuCards
-            }
-        }
     }
 }
 
@@ -7895,11 +8233,11 @@ function Update-WinForgeGpuCards {
 # WinForge UI Wizard & Orchestration - Step Navigation, Home Profiles, Localization Sync, Review & Apply
 
 function Test-WinForgeStepReady {
-    <# Allows Steps 0..4 to open immediately for browsing while Step 5 waits for active catalog scans to settle. #>
+    <# Allows Steps 0..4 to open immediately for browsing while Step 5 waits for active catalog scans (1,3,4) to settle. #>
     param([int]$StepIndex)
 
     if (-not $sync.StepScanning -or $StepIndex -lt 5) { return $true }
-    foreach ($k in @(1, 2, 3, 4)) {
+    foreach ($k in @(1, 3, 4)) {
         if ($sync.StepScanning[$k]) { return $false }
     }
     return $true
@@ -7948,12 +8286,24 @@ function Set-WinForgeWizardStep {
             4 = "StepTweaksTitle"
             5 = "StepReviewTitle"
         }
+        $bNavActBg = $bc.ConvertFromString("#16253A")
+        $bNavIdleBg = $bc.ConvertFromString("#1B222D")
+        $bNavIdleBd = $bc.ConvertFromString("#2D3849")
+        $bNavActFg = $bc.ConvertFromString("#F8FAFC")
+        $bNavIdleFg = $bc.ConvertFromString("#CBD5E1")
         for ($i = 1; $i -le 5; $i++) {
             $dot = $sync.Controls["StepDot$i"]
             if ($dot) {
                 $dot.Fill = if ($i -eq $clamped) { $bActive } elseif ($i -lt $clamped) { $bDone } else { $bIdle }
                 $dot.Width = if ($i -eq $clamped) { 24 } else { 8 }
                 $dot.ToolTip = Get-WinForgeText -Key $stepKeyMap[$i]
+            }
+            $navPill = $sync.Controls["BtnStepNav$i"]
+            if ($navPill) {
+                $isCur = ($i -eq $clamped)
+                $navPill.Background = if ($isCur) { $bNavActBg } else { $bNavIdleBg }
+                $navPill.BorderBrush = if ($isCur) { $bActive } elseif ($i -lt $clamped) { $bDone } else { $bNavIdleBd }
+                $navPill.Foreground = if ($isCur) { $bNavActFg } else { $bNavIdleFg }
             }
         }
         if ($sync.Controls["TxtWizardStepLabel"]) {
@@ -7984,6 +8334,10 @@ function Set-WinForgeWizardStep {
             if ($sync.Controls["CmbTweakRisk"] -and $sync.Controls["CmbTweakRisk"].Items.Count -gt 0 -and $sync.Controls["CmbTweakRisk"].SelectedIndex -lt 0) {
                 $sync.Controls["CmbTweakRisk"].SelectedIndex = 0
             }
+            if ((-not $sync.DnsBenchmarkStarted) -and (Get-Command Start-WinForgeAutoDnsBenchmark -ErrorAction SilentlyContinue)) {
+                $sync.DnsBenchmarkStarted = $true
+                $null = Start-WinForgeAutoDnsBenchmark -DurationSeconds 30 -IntervalSeconds 10
+            }
         } elseif ($clamped -eq 5) {
             Update-WinForgeReviewSummary
         }
@@ -8011,9 +8365,13 @@ function Set-WinForgePresetSelections {
     if (-not $preset) { return }
     if (-not $InitialSync) { $sync.UserOverrodeSelections = $true }
 
+    $wantApps = if ($sync.Controls -and $sync.Controls["ChkQuickApps"]) { [bool]$sync.Controls["ChkQuickApps"].IsChecked } else { $true }
+    $wantClean = if ($sync.Controls -and $sync.Controls["ChkQuickCleanup"]) { [bool]$sync.Controls["ChkQuickCleanup"].IsChecked } else { $true }
+    $wantTweaks = if ($sync.Controls -and $sync.Controls["ChkQuickTweaks"]) { [bool]$sync.Controls["ChkQuickTweaks"].IsChecked } else { $true }
+
     if ($sync.AppItems -and (-not ($InitialSync -and $sync.UserTouchedApps))) {
         foreach ($a in $sync.AppItems) {
-            $a.IsSelected = (($preset.Apps -contains $a.Id) -and (-not (Test-WinForgeAppInstalled $a)))
+            $a.IsSelected = ($wantApps -and ($preset.Apps -contains $a.Id) -and (-not (Test-WinForgeAppInstalled $a)))
         }
         Sync-WinForgeRuntimeSelection -FromApps
         Update-WinForgeAppsView
@@ -8021,8 +8379,8 @@ function Set-WinForgePresetSelections {
     if ($sync.TweakItems) {
         $isDesktop = ($sync.LastTelemetry -and (-not $sync.LastTelemetry.HasBattery))
         foreach ($t in $sync.TweakItems) {
-            $want = ($preset.Tweaks -contains $t.Id)
-            if (($ProfileKey -in @("DeveloperWorkstation", "GamingLowLatency")) -and $t.Id -eq "WinForge_UltimatePerformance" -and $isDesktop) {
+            $want = $wantTweaks -and ($preset.Tweaks -contains $t.Id)
+            if ($wantTweaks -and ($ProfileKey -in @("DeveloperWorkstation", "GamingLowLatency")) -and $t.Id -eq "WinForge_UltimatePerformance" -and $isDesktop) {
                 $want = $true
             }
             $t.IsSelected = ($want -and ($t.StateKey -ne "StatusApplied"))
@@ -8033,12 +8391,12 @@ function Set-WinForgePresetSelections {
     if ($sync.DebloatItems) {
         foreach ($d in $sync.DebloatItems) {
             $isPres = if ($sync.InstalledAppxSet) { $sync.InstalledAppxSet.Contains($d.PackageId) } else { $true }
-            $d.IsSelected = ($preset.DebloatDefaultSafe -and $d.SelectedByDefault -and $isPres)
+            $d.IsSelected = ($wantClean -and $preset.DebloatDefaultSafe -and $d.SelectedByDefault -and $isPres)
         }
         Update-WinForgeDebloatView
     }
     $svcModes = @{}
-    if ($preset.PSObject.Properties["ServiceModes"] -and $preset.ServiceModes) {
+    if ($wantClean -and $preset.PSObject.Properties["ServiceModes"] -and $preset.ServiceModes) {
         if ($preset.ServiceModes -is [System.Collections.IDictionary]) {
             foreach ($sk in $preset.ServiceModes.Keys) {
                 if ($sk -and $preset.ServiceModes[$sk]) { $svcModes[[string]$sk] = [string]$preset.ServiceModes[$sk] }
@@ -8885,13 +9243,19 @@ function Confirm-WinForgeHomeQuickApply {
     $preset = Resolve-WinForgePreset -PresetKey $ProfileKey
     if (-not $preset) { return $false }
 
+    $wantApps = if ($sync.Controls -and $sync.Controls["ChkQuickApps"]) { [bool]$sync.Controls["ChkQuickApps"].IsChecked } else { $true }
+    $wantClean = if ($sync.Controls -and $sync.Controls["ChkQuickCleanup"]) { [bool]$sync.Controls["ChkQuickCleanup"].IsChecked } else { $true }
+    $wantTweaks = if ($sync.Controls -and $sync.Controls["ChkQuickTweaks"]) { [bool]$sync.Controls["ChkQuickTweaks"].IsChecked } else { $true }
+
     $newApps = 0
-    if ($sync.AppItems) {
-        $newApps = @($sync.AppItems | Where-Object { ($preset.Apps -contains $_.Id) -and (-not (Test-WinForgeAppInstalled $_)) }).Count
-    } else {
-        $newApps = $preset.Apps.Count
+    if ($wantApps) {
+        if ($sync.AppItems) {
+            $newApps = @($sync.AppItems | Where-Object { ($preset.Apps -contains $_.Id) -and (-not (Test-WinForgeAppInstalled $_)) }).Count
+        } else {
+            $newApps = $preset.Apps.Count
+        }
     }
-    $selAppObjs = if ($sync.AppItems) { @($sync.AppItems | Where-Object { ($preset.Apps -contains $_.Id) -and (-not (Test-WinForgeAppInstalled $_)) }) } else { @() }
+    $selAppObjs = if ($wantApps -and $sync.AppItems) { @($sync.AppItems | Where-Object { ($preset.Apps -contains $_.Id) -and (-not (Test-WinForgeAppInstalled $_)) }) } else { @() }
     $gpuRtCnt = @(Get-WinForgeQueuedRuntimeItems -SelectedApps $selAppObjs).Count
     if ($sync.GpuCardsModel) {
         foreach ($gc in $sync.GpuCardsModel) {
@@ -8899,23 +9263,25 @@ function Confirm-WinForgeHomeQuickApply {
             if ($gc.QueueDdu) { $gpuRtCnt++ }
         }
     }
-    $cleanCnt = if ($sync.DebloatItems) {
+    $cleanCnt = if ($wantClean -and $sync.DebloatItems) {
         @($sync.DebloatItems | Where-Object {
             $isPres = if ($sync.InstalledAppxSet) { $sync.InstalledAppxSet.Contains($_.PackageId) } else { $true }
             ($preset.DebloatDefaultSafe -and $_.SelectedByDefault -and $isPres)
         }).Count
     } else { 0 }
-    if ($preset.PSObject.Properties["ServiceModes"] -and $preset.ServiceModes) {
+    if ($wantClean -and $preset.PSObject.Properties["ServiceModes"] -and $preset.ServiceModes) {
         $svcPropCnt = if ($preset.ServiceModes -is [System.Collections.IDictionary]) { $preset.ServiceModes.Count } else { @($preset.ServiceModes.PSObject.Properties).Count }
         $cleanCnt += $svcPropCnt
     }
-    $twCnt = if ($sync.TweakItems) {
-        $isDesktop = ($sync.LastTelemetry -and (-not $sync.LastTelemetry.HasBattery))
-        @($sync.TweakItems | Where-Object {
-            $w = ($preset.Tweaks -contains $_.Id) -or ($ProfileKey -eq "DeveloperWorkstation" -and $_.Id -eq "WinForge_UltimatePerformance" -and $isDesktop)
-            $w -and ($_.StateKey -ne "StatusApplied")
-        }).Count
-    } else { $preset.Tweaks.Count }
+    $twCnt = if ($wantTweaks) {
+        if ($sync.TweakItems) {
+            $isDesktop = ($sync.LastTelemetry -and (-not $sync.LastTelemetry.HasBattery))
+            @($sync.TweakItems | Where-Object {
+                $w = ($preset.Tweaks -contains $_.Id) -or (($ProfileKey -in @("DeveloperWorkstation", "GamingLowLatency")) -and $_.Id -eq "WinForge_UltimatePerformance" -and $isDesktop)
+                $w -and ($_.StateKey -ne "StatusApplied")
+            }).Count
+        } else { $preset.Tweaks.Count }
+    } else { 0 }
 
     if (($newApps + $gpuRtCnt + $cleanCnt + $twCnt) -le 0) { return $false }
     if (-not $sync.Form) { return $true }
@@ -12245,7 +12611,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "Winget installer returned exit code {0} (see log for details)",
     "Cat_Recommended": "Recommended Picks",
     "BtnAppsExpandAll": "Expand All",
-    "BtnAppsCollapseAll": "Collapse All"
+    "BtnAppsCollapseAll": "Collapse All",
+    "OptQuickApps": "Install Profile Apps",
+    "OptQuickCleanup": "Remove Bloat & AI",
+    "OptQuickTweaks": "Privacy & Speed Tweaks",
+    "BtnAppsTools": "Tools",
+    "BtnGoApply": "Apply Selected",
+    "NavStepApps": "1. Apps",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Cleanup",
+    "NavStepTweaks": "4. Tweaks",
+    "NavStepApply": "5. Apply"
   },
   "tr-TR": {
     "_meta": {
@@ -12608,7 +12984,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "Winget kurulumu {0} çıkış kodu döndürdü (ayrıntılar için günlüğe bakın)",
     "Cat_Recommended": "Önerilen Uygulamalar",
     "BtnAppsExpandAll": "Tümünü Aç",
-    "BtnAppsCollapseAll": "Tümünü Daralt"
+    "BtnAppsCollapseAll": "Tümünü Daralt",
+    "OptQuickApps": "Profil Uygulamalarını Kur",
+    "OptQuickCleanup": "Gereksiz Uygulama & AI Temizliği",
+    "OptQuickTweaks": "Gizlilik & Hız Ayarları",
+    "BtnAppsTools": "Araçlar",
+    "BtnGoApply": "Kuruluma Geç",
+    "NavStepApps": "1. Uygulamalar",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Temizlik",
+    "NavStepTweaks": "4. Ayarlar",
+    "NavStepApply": "5. Uygula"
   },
   "de-DE": {
     "_meta": {
@@ -12971,7 +13357,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "Winget-Installer meldete Exitcode {0} (Details im Protokoll)",
     "Cat_Recommended": "Empfohlene Auswahl",
     "BtnAppsExpandAll": "Alle öffnen",
-    "BtnAppsCollapseAll": "Alle schließen"
+    "BtnAppsCollapseAll": "Alle schließen",
+    "OptQuickApps": "Profil-Apps installieren",
+    "OptQuickCleanup": "Bloatware & KI entfernen",
+    "OptQuickTweaks": "Datenschutz & Tempo-Optimierung",
+    "BtnAppsTools": "Werkzeuge",
+    "BtnGoApply": "Auswahl anwenden",
+    "NavStepApps": "1. Apps",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Bereinigung",
+    "NavStepTweaks": "4. Optimierung",
+    "NavStepApply": "5. Anwenden"
   },
   "fr-FR": {
     "_meta": {
@@ -13334,7 +13730,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "L’installateur Winget a retourné le code {0} (voir le journal)",
     "Cat_Recommended": "Sélection recommandée",
     "BtnAppsExpandAll": "Tout déplier",
-    "BtnAppsCollapseAll": "Tout replier"
+    "BtnAppsCollapseAll": "Tout replier",
+    "OptQuickApps": "Installer les applications du profil",
+    "OptQuickCleanup": "Supprimer bloatware et IA",
+    "OptQuickTweaks": "Confidentialité et performances",
+    "BtnAppsTools": "Outils",
+    "BtnGoApply": "Appliquer la sélection",
+    "NavStepApps": "1. Apps",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Nettoyage",
+    "NavStepTweaks": "4. Réglages",
+    "NavStepApply": "5. Appliquer"
   },
   "es-ES": {
     "_meta": {
@@ -13697,7 +14103,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "El instalador Winget devolvió el código {0} (ver registro)",
     "Cat_Recommended": "Selección recomendada",
     "BtnAppsExpandAll": "Expandir todo",
-    "BtnAppsCollapseAll": "Contraer todo"
+    "BtnAppsCollapseAll": "Contraer todo",
+    "OptQuickApps": "Instalar apps del perfil",
+    "OptQuickCleanup": "Eliminar bloatware e IA",
+    "OptQuickTweaks": "Privacidad y rendimiento",
+    "BtnAppsTools": "Herramientas",
+    "BtnGoApply": "Aplicar selección",
+    "NavStepApps": "1. Apps",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Limpieza",
+    "NavStepTweaks": "4. Ajustes",
+    "NavStepApply": "5. Aplicar"
   },
   "pt-BR": {
     "_meta": {
@@ -14060,7 +14476,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "O instalador Winget retornou o código {0} (veja o log)",
     "Cat_Recommended": "Escolhas recomendadas",
     "BtnAppsExpandAll": "Expandir tudo",
-    "BtnAppsCollapseAll": "Recolher tudo"
+    "BtnAppsCollapseAll": "Recolher tudo",
+    "OptQuickApps": "Instalar apps do perfil",
+    "OptQuickCleanup": "Remover bloatware e IA",
+    "OptQuickTweaks": "Privacidade e desempenho",
+    "BtnAppsTools": "Ferramentas",
+    "BtnGoApply": "Aplicar seleção",
+    "NavStepApps": "1. Apps",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Limpeza",
+    "NavStepTweaks": "4. Ajustes",
+    "NavStepApply": "5. Aplicar"
   },
   "ru-RU": {
     "_meta": {
@@ -14423,7 +14849,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "Установщик Winget вернул код {0} (подробности в журнале)",
     "Cat_Recommended": "Рекомендуемый выбор",
     "BtnAppsExpandAll": "Развернуть все",
-    "BtnAppsCollapseAll": "Свернуть все"
+    "BtnAppsCollapseAll": "Свернуть все",
+    "OptQuickApps": "Установить программы профиля",
+    "OptQuickCleanup": "Удалить лишнее и ИИ",
+    "OptQuickTweaks": "Приватность и оптимизация",
+    "BtnAppsTools": "Инструменты",
+    "BtnGoApply": "Перейти к установке",
+    "NavStepApps": "1. Программы",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Очистка",
+    "NavStepTweaks": "4. Настройки",
+    "NavStepApply": "5. Применить"
   },
   "zh-CN": {
     "_meta": {
@@ -14786,7 +15222,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "Winget 安装程序返回退出代码 {0}（详情请查看日志）",
     "Cat_Recommended": "推荐精选",
     "BtnAppsExpandAll": "全部展开",
-    "BtnAppsCollapseAll": "全部折叠"
+    "BtnAppsCollapseAll": "全部折叠",
+    "OptQuickApps": "安装配置方案应用",
+    "OptQuickCleanup": "清理预装软件与 AI",
+    "OptQuickTweaks": "隐私与性能优化",
+    "BtnAppsTools": "高级工具",
+    "BtnGoApply": "前往应用设置",
+    "NavStepApps": "1. 应用",
+    "NavStepGpu": "2. 显卡",
+    "NavStepCleanup": "3. 清理",
+    "NavStepTweaks": "4. 优化",
+    "NavStepApply": "5. 应用"
   },
   "zh-TW": {
     "_meta": {
@@ -15149,7 +15595,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "Winget 安裝程式傳回結束代碼 {0}（詳見紀錄檔）",
     "Cat_Recommended": "推薦精選",
     "BtnAppsExpandAll": "全部展開",
-    "BtnAppsCollapseAll": "全部摺疊"
+    "BtnAppsCollapseAll": "全部摺疊",
+    "OptQuickApps": "安裝設定檔應用程式",
+    "OptQuickCleanup": "清理預載軟體與 AI",
+    "OptQuickTweaks": "隱私與效能最佳化",
+    "BtnAppsTools": "進階工具",
+    "BtnGoApply": "前往套用設定",
+    "NavStepApps": "1. 應用程式",
+    "NavStepGpu": "2. 顯示卡",
+    "NavStepCleanup": "3. 清理",
+    "NavStepTweaks": "4. 最佳化",
+    "NavStepApply": "5. 套用"
   },
   "ja-JP": {
     "_meta": {
@@ -15512,7 +15968,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "Winget インストーラーが終了コード {0} を返しました（ログ参照）",
     "Cat_Recommended": "おすすめアプリ",
     "BtnAppsExpandAll": "すべて展開",
-    "BtnAppsCollapseAll": "すべて折りたたむ"
+    "BtnAppsCollapseAll": "すべて折りたたむ",
+    "OptQuickApps": "プロファイルのアプリをインストール",
+    "OptQuickCleanup": "不要アプリ・AI を削除",
+    "OptQuickTweaks": "プライバシーと高速化設定",
+    "BtnAppsTools": "ツール",
+    "BtnGoApply": "選択項目を適用",
+    "NavStepApps": "1. アプリ",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. クリーンアップ",
+    "NavStepTweaks": "4. 設定",
+    "NavStepApply": "5. 適用"
   },
   "ko-KR": {
     "_meta": {
@@ -15875,7 +16341,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "Winget 설치 관리자가 종료 코드 {0}을(를) 반환했습니다(로그 참조)",
     "Cat_Recommended": "추천 앱",
     "BtnAppsExpandAll": "모두 펼치기",
-    "BtnAppsCollapseAll": "모두 접기"
+    "BtnAppsCollapseAll": "모두 접기",
+    "OptQuickApps": "프로필 앱 설치",
+    "OptQuickCleanup": "불필요한 앱 및 AI 제거",
+    "OptQuickTweaks": "개인정보 및 성능 최적화",
+    "BtnAppsTools": "도구",
+    "BtnGoApply": "선택 항목 적용",
+    "NavStepApps": "1. 앱",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. 정리",
+    "NavStepTweaks": "4. 트윅",
+    "NavStepApply": "5. 적용"
   },
   "it-IT": {
     "_meta": {
@@ -16238,7 +16714,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "L’installer Winget ha restituito il codice {0} (vedi log)",
     "Cat_Recommended": "Scelte consigliate",
     "BtnAppsExpandAll": "Espandi tutto",
-    "BtnAppsCollapseAll": "Comprimi tutto"
+    "BtnAppsCollapseAll": "Comprimi tutto",
+    "OptQuickApps": "Installa app del profilo",
+    "OptQuickCleanup": "Rimuovi bloatware e IA",
+    "OptQuickTweaks": "Privacy e prestazioni",
+    "BtnAppsTools": "Strumenti",
+    "BtnGoApply": "Applica selezione",
+    "NavStepApps": "1. App",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Pulizia",
+    "NavStepTweaks": "4. Ottimizza",
+    "NavStepApply": "5. Applica"
   },
   "ar-SA": {
     "_meta": {
@@ -16601,7 +17087,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "أرجع مثبت Winget رمز الخروج {0} (راجع السجل للتفاصيل)",
     "Cat_Recommended": "الاختيارات الموصى بها",
     "BtnAppsExpandAll": "توسيع الكل",
-    "BtnAppsCollapseAll": "طي الكل"
+    "BtnAppsCollapseAll": "طي الكل",
+    "OptQuickApps": "تثبيت تطبيقات الملف الشخصي",
+    "OptQuickCleanup": "إزالة التطبيقات الزائدة والذكاء الاصطناعي",
+    "OptQuickTweaks": "تحسينات الخصوصية والسرعة",
+    "BtnAppsTools": "الأدوات",
+    "BtnGoApply": "تطبيق المحدد",
+    "NavStepApps": "1. التطبيقات",
+    "NavStepGpu": "2. الرسوميات",
+    "NavStepCleanup": "3. التنظيف",
+    "NavStepTweaks": "4. التعديلات",
+    "NavStepApply": "5. تطبيق"
   },
   "nl-NL": {
     "_meta": {
@@ -16964,7 +17460,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "Winget-installatie retourneerde code {0} (zie logboek)",
     "Cat_Recommended": "Aanbevolen selectie",
     "BtnAppsExpandAll": "Alles uitvouwen",
-    "BtnAppsCollapseAll": "Alles samenvouwen"
+    "BtnAppsCollapseAll": "Alles samenvouwen",
+    "OptQuickApps": "Profiel-apps installeren",
+    "OptQuickCleanup": "Bloatware en AI verwijderen",
+    "OptQuickTweaks": "Privacy en snelheid",
+    "BtnAppsTools": "Hulpmiddelen",
+    "BtnGoApply": "Selectie toepassen",
+    "NavStepApps": "1. Apps",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Opschonen",
+    "NavStepTweaks": "4. Tweaks",
+    "NavStepApply": "5. Toepassen"
   },
   "pl-PL": {
     "_meta": {
@@ -17327,7 +17833,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "Instalator Winget zwrócił kod {0} (szczegóły w dzienniku)",
     "Cat_Recommended": "Polecany wybór",
     "BtnAppsExpandAll": "Rozwiń wszystko",
-    "BtnAppsCollapseAll": "Zwiń wszystko"
+    "BtnAppsCollapseAll": "Zwiń wszystko",
+    "OptQuickApps": "Zainstaluj aplikacje profilu",
+    "OptQuickCleanup": "Usuń zbędne aplikacje i AI",
+    "OptQuickTweaks": "Prywatność i wydajność",
+    "BtnAppsTools": "Narzędzia",
+    "BtnGoApply": "Zastosuj wybrane",
+    "NavStepApps": "1. Aplikacje",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Czyszczenie",
+    "NavStepTweaks": "4. Opcje",
+    "NavStepApply": "5. Zastosuj"
   },
   "uk-UA": {
     "_meta": {
@@ -17690,7 +18206,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "Інсталятор Winget повернув код {0} (деталі в журналі)",
     "Cat_Recommended": "Рекомендований вибір",
     "BtnAppsExpandAll": "Розгорнути все",
-    "BtnAppsCollapseAll": "Згорнути все"
+    "BtnAppsCollapseAll": "Згорнути все",
+    "OptQuickApps": "Встановити програми профілю",
+    "OptQuickCleanup": "Видалити зайве та ШІ",
+    "OptQuickTweaks": "Приватність і швидкодія",
+    "BtnAppsTools": "Інструменти",
+    "BtnGoApply": "Застосувати вибране",
+    "NavStepApps": "1. Програми",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Очищення",
+    "NavStepTweaks": "4. Налаштування",
+    "NavStepApply": "5. Застосувати"
   },
   "hi-IN": {
     "_meta": {
@@ -18053,7 +18579,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "Winget इंस्टॉलर ने निकास कोड {0} लौटाया (विवरण के लिए लॉग देखें)",
     "Cat_Recommended": "अनुशंसित ऐप्स",
     "BtnAppsExpandAll": "सभी खोलें",
-    "BtnAppsCollapseAll": "सभी समेटें"
+    "BtnAppsCollapseAll": "सभी समेटें",
+    "OptQuickApps": "प्रोफ़ाइल ऐप्स इंस्टॉल करें",
+    "OptQuickCleanup": "ब्लोटवेयर और AI हटाएं",
+    "OptQuickTweaks": "गोपनीयता और गति सुधार",
+    "BtnAppsTools": "टूल्स",
+    "BtnGoApply": "चयन लागू करें",
+    "NavStepApps": "1. ऐप्स",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. सफाई",
+    "NavStepTweaks": "4. ट्विक्स",
+    "NavStepApply": "5. लागू करें"
   },
   "id-ID": {
     "_meta": {
@@ -18416,7 +18952,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "Pemasang Winget mengembalikan kode keluar {0} (lihat log)",
     "Cat_Recommended": "Pilihan Rekomendasi",
     "BtnAppsExpandAll": "Buka Semua",
-    "BtnAppsCollapseAll": "Tutup Semua"
+    "BtnAppsCollapseAll": "Tutup Semua",
+    "OptQuickApps": "Instal Aplikasi Profil",
+    "OptQuickCleanup": "Hapus Bloatware & AI",
+    "OptQuickTweaks": "Privasi & Performa",
+    "BtnAppsTools": "Alat",
+    "BtnGoApply": "Terapkan Pilihan",
+    "NavStepApps": "1. Aplikasi",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Pembersihan",
+    "NavStepTweaks": "4. Tweak",
+    "NavStepApply": "5. Terapkan"
   },
   "vi-VN": {
     "_meta": {
@@ -18779,7 +19325,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "Trình cài đặt Winget trả về mã thoát {0} (xem nhật ký)",
     "Cat_Recommended": "Đề xuất nổi bật",
     "BtnAppsExpandAll": "Mở rộng tất cả",
-    "BtnAppsCollapseAll": "Thu gọn tất cả"
+    "BtnAppsCollapseAll": "Thu gọn tất cả",
+    "OptQuickApps": "Cài ứng dụng hồ sơ",
+    "OptQuickCleanup": "Gỡ ứng dụng rác & AI",
+    "OptQuickTweaks": "Quyền riêng tư & Hiệu năng",
+    "BtnAppsTools": "Công cụ",
+    "BtnGoApply": "Áp dụng mục đã chọn",
+    "NavStepApps": "1. Ứng dụng",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Dọn dẹp",
+    "NavStepTweaks": "4. Tinh chỉnh",
+    "NavStepApply": "5. Áp dụng"
   },
   "th-TH": {
     "_meta": {
@@ -19142,7 +19698,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "ตัวติดตั้ง Winget ส่งคืนรหัสออก {0} (ดูรายละเอียดในบันทึก)",
     "Cat_Recommended": "แอปแนะนำ",
     "BtnAppsExpandAll": "ขยายทั้งหมด",
-    "BtnAppsCollapseAll": "ยุบทั้งหมด"
+    "BtnAppsCollapseAll": "ยุบทั้งหมด",
+    "OptQuickApps": "ติดตั้งแอปตามโปรไฟล์",
+    "OptQuickCleanup": "ลบแอปส่วนเกินและ AI",
+    "OptQuickTweaks": "ปรับแต่งความเป็นส่วนตัวและความเร็ว",
+    "BtnAppsTools": "เครื่องมือ",
+    "BtnGoApply": "ไปที่หน้าติดตั้ง",
+    "NavStepApps": "1. แอป",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. ล้างระบบ",
+    "NavStepTweaks": "4. ปรับแต่ง",
+    "NavStepApply": "5. ดำเนินการ"
   },
   "sv-SE": {
     "_meta": {
@@ -19505,7 +20071,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "Winget-installationen returnerade kod {0} (se logg för detaljer)",
     "Cat_Recommended": "Rekommenderade val",
     "BtnAppsExpandAll": "Expandera alla",
-    "BtnAppsCollapseAll": "Dölj alla"
+    "BtnAppsCollapseAll": "Dölj alla",
+    "OptQuickApps": "Installera profilappar",
+    "OptQuickCleanup": "Ta bort bloatware & AI",
+    "OptQuickTweaks": "Integritet och prestanda",
+    "BtnAppsTools": "Verktyg",
+    "BtnGoApply": "Tillämpa valda",
+    "NavStepApps": "1. Appar",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Rensning",
+    "NavStepTweaks": "4. Tweaks",
+    "NavStepApply": "5. Tillämpa"
   },
   "cs-CZ": {
     "_meta": {
@@ -19868,7 +20444,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "Instalátor Winget vrátil kód {0} (podrobnosti v protokolu)",
     "Cat_Recommended": "Doporučený výběr",
     "BtnAppsExpandAll": "Rozbalit vše",
-    "BtnAppsCollapseAll": "Sbalit vše"
+    "BtnAppsCollapseAll": "Sbalit vše",
+    "OptQuickApps": "Nainstalovat aplikace profilu",
+    "OptQuickCleanup": "Odstranit bloatware a AI",
+    "OptQuickTweaks": "Soukromí a výkon",
+    "BtnAppsTools": "Nástroje",
+    "BtnGoApply": "Použít vybrané",
+    "NavStepApps": "1. Aplikace",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Čištění",
+    "NavStepTweaks": "4. Úpravy",
+    "NavStepApply": "5. Použít"
   },
   "ro-RO": {
     "_meta": {
@@ -20231,7 +20817,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "Instalatorul Winget a returnat codul {0} (vedeți jurnalul)",
     "Cat_Recommended": "Selecție recomandată",
     "BtnAppsExpandAll": "Extinde tot",
-    "BtnAppsCollapseAll": "Restrânge tot"
+    "BtnAppsCollapseAll": "Restrânge tot",
+    "OptQuickApps": "Instalează aplicațiile profilului",
+    "OptQuickCleanup": "Elimină bloatware și AI",
+    "OptQuickTweaks": "Confidențialitate și viteză",
+    "BtnAppsTools": "Instrumente",
+    "BtnGoApply": "Aplică selecția",
+    "NavStepApps": "1. Aplicații",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Curățare",
+    "NavStepTweaks": "4. Setări",
+    "NavStepApply": "5. Aplică"
   },
   "el-GR": {
     "_meta": {
@@ -20594,7 +21190,17 @@ $sync.configs.locales = @'
     "ErrWingetGeneric": "Ο εγκαταστάτης Winget επέστρεψε κωδικό εξόδου {0} (δείτε το αρχείο καταγραφής)",
     "Cat_Recommended": "Προτεινόμενες επιλογές",
     "BtnAppsExpandAll": "Ανάπτυξη όλων",
-    "BtnAppsCollapseAll": "Σύμπτυξη όλων"
+    "BtnAppsCollapseAll": "Σύμπτυξη όλων",
+    "OptQuickApps": "Εγκατάσταση εφαρμογών προφίλ",
+    "OptQuickCleanup": "Αφαίρεση περιττών εφαρμογών & AI",
+    "OptQuickTweaks": "Απόρρητο & Βελτιστοποίηση",
+    "BtnAppsTools": "Εργαλεία",
+    "BtnGoApply": "Εφαρμογή επιλογών",
+    "NavStepApps": "1. Εφαρμογές",
+    "NavStepGpu": "2. GPU",
+    "NavStepCleanup": "3. Εκκαθάριση",
+    "NavStepTweaks": "4. Ρυθμίσεις",
+    "NavStepApply": "5. Εφαρμογή"
   }
 }
 
@@ -24533,15 +25139,20 @@ $sync.XamlText = @'
                                 </Grid>
                             </Border>
 
-                            <!-- Home Mode Heading + Clean Home Language Selector -->
+                            <!-- Home Mode Heading + Profile Utilities & Language Selector -->
                             <DockPanel Margin="0,0,0,7">
-                                <Border DockPanel.Dock="Right" Background="#141A23" BorderBrush="#242E3E" BorderThickness="1" CornerRadius="8" Padding="9,4" VerticalAlignment="Center" Margin="12,0,0,0">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="12.5" Foreground="#38BDF8" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                        <TextBlock Tag="loc:HeaderLanguage" Text="Language" FontSize="12" Foreground="#94A3B8" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                        <ComboBox x:Name="CmbLocale" Style="{StaticResource DarkComboBox}" Height="26" Width="155" SelectedValuePath="Code" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
-                                    </StackPanel>
-                                </Border>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                    <Button x:Name="BtnHomeReloadLast" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Margin="0,0,5,0" Height="30" Padding="9,0" FontSize="11.5" Tag="loc:BtnHomeReloadLast" Content="Last Profile" BorderBrush="#264D73" Foreground="#7DD3FC"/>
+                                    <Button x:Name="BtnHomeLoadCfg" Style="{StaticResource SecondaryBtn}" Margin="0,0,5,0" Height="30" Padding="9,0" FontSize="11.5" Tag="loc:BtnLoadConfig" Content="Load Profile"/>
+                                    <Button x:Name="BtnHomeSaveCfg" Style="{StaticResource SecondaryBtn}" Margin="0,0,7,0" Height="30" Padding="9,0" FontSize="11.5" Tag="loc:BtnSaveConfig" Content="Save Profile"/>
+                                    <Border Background="#141A23" BorderBrush="#242E3E" BorderThickness="1" CornerRadius="8" Padding="9,3" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="12.5" Foreground="#38BDF8" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                            <TextBlock Tag="loc:HeaderLanguage" Text="Language" FontSize="12" Foreground="#94A3B8" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                            <ComboBox x:Name="CmbLocale" Style="{StaticResource DarkComboBox}" Height="24" Width="148" SelectedValuePath="Code" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Tag="loc:HomeWelcomeTitle" Text="How would you like to set up this PC?" FontSize="17.5" FontWeight="SemiBold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
                                     <TextBlock Tag="loc:HomeWelcomeSubtitle" Text="Choose a starting profile or walk through every step individually to customize." FontSize="11.5" Foreground="#94A3B8" Margin="0,1,0,0" TextWrapping="Wrap"/>
@@ -24631,27 +25242,39 @@ $sync.XamlText = @'
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+
+                            <!-- Express 1-Click Scope Toggles (Win11Debloat-style instant scope control) -->
+                            <Border Background="#111722" BorderBrush="#232D3F" BorderThickness="1" CornerRadius="9" Padding="12,7" Margin="0,2,0,2">
+                                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <CheckBox x:Name="ChkQuickApps" IsChecked="True" Margin="0,2,18,2">
+                                        <TextBlock Tag="loc:OptQuickApps" Text="Install Profile Apps" FontSize="12" Foreground="#E2E8F0"/>
+                                    </CheckBox>
+                                    <CheckBox x:Name="ChkQuickCleanup" IsChecked="True" Margin="0,2,18,2">
+                                        <TextBlock Tag="loc:OptQuickCleanup" Text="Remove Bloat &amp; AI" FontSize="12" Foreground="#E2E8F0"/>
+                                    </CheckBox>
+                                    <CheckBox x:Name="ChkQuickTweaks" IsChecked="True" Margin="0,2,0,2">
+                                        <TextBlock Tag="loc:OptQuickTweaks" Text="Privacy &amp; Speed Tweaks" FontSize="12" Foreground="#E2E8F0"/>
+                                    </CheckBox>
+                                </WrapPanel>
+                            </Border>
                             </StackPanel>
                         </ScrollViewer>
 
-                        <!-- Pinned Home Action Footer Bar (Always visible even at 900x600) -->
+                        <!-- Pinned Home Action Footer Bar (Focused 1-Click Express CTA + Customize) -->
                         <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="12,9" Margin="0,8,0,0">
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button x:Name="BtnHomeReloadLast" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Margin="0,0,5,0" Height="33" Padding="9,0" Tag="loc:BtnHomeReloadLast" Content="Last Profile" BorderBrush="#264D73" Foreground="#7DD3FC"/>
-                                    <Button x:Name="BtnHomeLoadCfg" Style="{StaticResource SecondaryBtn}" Margin="0,0,5,0" Height="33" Padding="9,0" Tag="loc:BtnLoadConfig" Content="Load Profile"/>
-                                    <Button x:Name="BtnHomeSaveCfg" Style="{StaticResource SecondaryBtn}" Margin="0,0,5,0" Height="33" Padding="9,0" Tag="loc:BtnSaveConfig" Content="Save Profile"/>
-                                    <Button x:Name="BtnHomeCustomSetup" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0" Height="33" Padding="9,0" Tag="loc:BtnHomeCustomSetup" Content="Custom Setup"/>
-                                    <Button x:Name="BtnHomeQuickApply" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0" Height="33" Padding="11,0">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="0,0,5,0" VerticalAlignment="Center" Foreground="#4CC2FF"/>
-                                            <TextBlock Tag="loc:BtnHomeQuickApply" Text="Quick Apply" VerticalAlignment="Center"/>
-                                        </StackPanel>
-                                    </Button>
-                                    <Button x:Name="BtnHomeStartWizard" Style="{StaticResource PrimaryBtn}" Height="33" Padding="14,0">
+                                    <Button x:Name="BtnHomeCustomSetup" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0" Height="34" Padding="11,0" Tag="loc:BtnHomeCustomSetup" Content="Custom Setup"/>
+                                    <Button x:Name="BtnHomeStartWizard" Style="{StaticResource SecondaryBtn}" Margin="0,0,7,0" Height="34" Padding="12,0">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Tag="loc:BtnHomeStepByStep" Text="Continue" VerticalAlignment="Center"/>
                                             <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="6,1,0,0" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="BtnHomeQuickApply" Style="{StaticResource PrimaryBtn}" Height="34" Padding="16,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="11.5" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="#FFFFFF"/>
+                                            <TextBlock Tag="loc:BtnHomeQuickApply" Text="Quick Apply" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
                                 </StackPanel>
@@ -24679,7 +25302,15 @@ $sync.XamlText = @'
                         </Grid.RowDefinitions>
 
                         <DockPanel Grid.Row="0" Margin="0,0,0,8">
-                            <TextBlock x:Name="TxtAppSelectionCount" DockPanel.Dock="Right" Text="0 selected" VerticalAlignment="Center" Foreground="#4CC2FF" FontWeight="SemiBold" FontSize="12.5"/>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock x:Name="TxtAppSelectionCount" Text="0 selected" VerticalAlignment="Center" Foreground="#4CC2FF" FontWeight="SemiBold" FontSize="12.5" Margin="0,0,10,0"/>
+                                <Button x:Name="BtnAppsGoApply" Style="{StaticResource PrimaryBtn}" Height="27" Padding="11,0" FontSize="11.5">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Tag="loc:BtnGoApply" Text="Apply Selected" VerticalAlignment="Center"/>
+                                        <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="10" Margin="6,1,0,0" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
                             <TextBlock Tag="loc:LblStep1Title" Text="Step 1: Select Applications to Install" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                         </DockPanel>
 
@@ -24713,21 +25344,29 @@ $sync.XamlText = @'
                                     </WrapPanel>
                                 </DockPanel>
                                 <Border Height="1" Background="#1F2836" Margin="0,0,0,5"/>
-                                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <ComboBox x:Name="CmbWingetScope" Style="{StaticResource DarkComboBox}" Height="25" Width="132" FontSize="10.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,2,4,2"/>
-                                    <Button x:Name="BtnAppsOfflineDownload" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnAppsOffline" Content="Offline" IsEnabled="False" Margin="0,2,4,2"/>
-                                    <Button x:Name="BtnAppsImportPc" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnAppsImportPc" Content="Import PC" Margin="0,2,4,2"/>
-                                    <Button x:Name="BtnAppsImportWinget" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnAppsImportWinget" Content="Import JSON" Margin="0,2,4,2"/>
-                                    <Button x:Name="BtnAppsExportWinget" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnAppsExportWinget" Content="Export JSON" Margin="0,2,8,2"/>
-                                    <Border Width="1" Height="16" Background="#243042" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                    <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,2,4,2"/>
-                                    <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,2,4,2"/>
-                                    <Button x:Name="BtnAppsUninstallSelected" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnUninstallSelected" Content="Uninstall Selected" IsEnabled="False" Foreground="#FCA5A5" BorderBrush="#7F1D1D" Margin="0,2,4,2"/>
-                                    <Button x:Name="BtnAppsToggleGroups" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="10.5" Tag="loc:BtnAppsExpandAll" Content="Expand All" Margin="0,2,4,2"/>
-                                    <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Height="25" Width="26" Padding="0" Tag="tip:TipRescan" Margin="0,2,0,2">
-                                        <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                                    </Button>
-                                </WrapPanel>
+                                <DockPanel VerticalAlignment="Center">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button x:Name="BtnAppsToggleTools" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="10.5" Tag="loc:BtnAppsTools" Content="Tools" Margin="0,2,4,2"/>
+                                        <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Height="25" Width="26" Padding="0" Tag="tip:TipRescan" Margin="0,2,0,2">
+                                            <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                        </Button>
+                                    </StackPanel>
+                                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="10.5" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,2,4,2"/>
+                                        <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="10.5" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,2,4,2"/>
+                                        <Button x:Name="BtnAppsToggleGroups" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="10.5" Tag="loc:BtnAppsExpandAll" Content="Expand All" Margin="0,2,4,2"/>
+                                        <Button x:Name="BtnAppsUninstallSelected" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="10.5" Tag="loc:BtnUninstallSelected" Content="Uninstall Selected" IsEnabled="False" Foreground="#FCA5A5" BorderBrush="#7F1D1D" Margin="0,2,4,2"/>
+                                    </WrapPanel>
+                                </DockPanel>
+                                <Border x:Name="PanelAppsAdvancedTools" Visibility="Collapsed" Background="#0E131B" BorderBrush="#1F2836" BorderThickness="1" CornerRadius="7" Padding="8,5" Margin="0,5,0,0">
+                                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <ComboBox x:Name="CmbWingetScope" Style="{StaticResource DarkComboBox}" Height="25" Width="136" FontSize="10.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,2,5,2"/>
+                                        <Button x:Name="BtnAppsOfflineDownload" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="10.5" Tag="loc:BtnAppsOffline" Content="Offline" IsEnabled="False" Margin="0,2,5,2"/>
+                                        <Button x:Name="BtnAppsImportPc" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="10.5" Tag="loc:BtnAppsImportPc" Content="Import PC" Margin="0,2,5,2"/>
+                                        <Button x:Name="BtnAppsImportWinget" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="10.5" Tag="loc:BtnAppsImportWinget" Content="Import JSON" Margin="0,2,5,2"/>
+                                        <Button x:Name="BtnAppsExportWinget" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="10.5" Tag="loc:BtnAppsExportWinget" Content="Export JSON" Margin="0,2,0,2"/>
+                                    </WrapPanel>
+                                </Border>
                             </StackPanel>
                         </Border>
 
@@ -25704,14 +26343,21 @@ $sync.XamlText = @'
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,4">
-                        <Rectangle x:Name="StepDot1" Width="8" Height="7" RadiusX="3.5" RadiusY="3.5" Margin="3.5,0" Fill="#334155" Cursor="Hand"/>
-                        <Rectangle x:Name="StepDot2" Width="8" Height="7" RadiusX="3.5" RadiusY="3.5" Margin="3.5,0" Fill="#334155" Cursor="Hand"/>
-                        <Rectangle x:Name="StepDot3" Width="8" Height="7" RadiusX="3.5" RadiusY="3.5" Margin="3.5,0" Fill="#334155" Cursor="Hand"/>
-                        <Rectangle x:Name="StepDot4" Width="8" Height="7" RadiusX="3.5" RadiusY="3.5" Margin="3.5,0" Fill="#334155" Cursor="Hand"/>
-                        <Rectangle x:Name="StepDot5" Width="8" Height="7" RadiusX="3.5" RadiusY="3.5" Margin="3.5,0" Fill="#334155" Cursor="Hand"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,3">
+                        <Button x:Name="BtnStepNav1" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepApps" Content="1. Apps"/>
+                        <Button x:Name="BtnStepNav2" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepGpu" Content="2. GPU"/>
+                        <Button x:Name="BtnStepNav3" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepCleanup" Content="3. Cleanup"/>
+                        <Button x:Name="BtnStepNav4" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepTweaks" Content="4. Tweaks"/>
+                        <Button x:Name="BtnStepNav5" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Tag="loc:NavStepApply" Content="5. Apply"/>
                     </StackPanel>
-                    <TextBlock x:Name="TxtWizardStepLabel" Text="Step 1 of 5" FontSize="11.5" FontWeight="Medium" Foreground="#94A3B8" HorizontalAlignment="Center"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Rectangle x:Name="StepDot1" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
+                        <Rectangle x:Name="StepDot2" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
+                        <Rectangle x:Name="StepDot3" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
+                        <Rectangle x:Name="StepDot4" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
+                        <Rectangle x:Name="StepDot5" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
+                        <TextBlock x:Name="TxtWizardStepLabel" Text="Step 1 of 5" FontSize="10.5" FontWeight="Medium" Foreground="#94A3B8" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
                 </StackPanel>
 
                 <Button x:Name="BtnWizardNext" Grid.Column="2" Style="{StaticResource PrimaryBtn}" Height="32" Padding="16,0">

@@ -217,9 +217,14 @@ function Show-WinForgeUI {
     }
     $sync.Controls["BtnHomeQuickApply"].Add_Click({
         $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
+        if ($prof -eq "Custom") {
+            Set-WinForgeWizardStep 5
+            Invoke-WinForgeQueuedSetup -SkipConfirm
+            return
+        }
         if (-not (Test-WinForgeStepReady -StepIndex 5)) {
             if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
-                if ((-not $sync.UserOverrodeSelections) -and ($sync.LastAppliedProfileKey -ne $prof)) {
+                if (-not $sync.UserOverrodeSelections) {
                     Set-WinForgePresetSelections -ProfileKey $prof
                 }
                 $sync.PendingStepJump = 5
@@ -229,13 +234,22 @@ function Show-WinForgeUI {
             return
         }
         if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
-            if ((-not $sync.UserOverrodeSelections) -and ($sync.LastAppliedProfileKey -ne $prof)) {
+            if (-not $sync.UserOverrodeSelections) {
                 Set-WinForgePresetSelections -ProfileKey $prof
             }
             Set-WinForgeWizardStep 5
             Invoke-WinForgeQueuedSetup -SkipConfirm
         }
     })
+    foreach ($qChk in @("ChkQuickApps", "ChkQuickCleanup", "ChkQuickTweaks")) {
+        Register-WinForgeCheckBoxChanged -ControlName $qChk -Handler {
+            $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
+            if ($prof -ne "Custom") {
+                $sync.UserTouchedApps = $false
+                Set-WinForgePresetSelections -ProfileKey $prof -InitialSync
+            }
+        }
+    }
 
     $sync.Controls["BtnWizardBack"].Add_Click({
         $cur = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
@@ -251,6 +265,14 @@ function Show-WinForgeUI {
         if ($dCtrl) {
             $dCtrl.Tag = $dotIdx
             $dCtrl.Add_MouseLeftButtonUp({
+                param($sender, $e)
+                if ($sender.Tag) { Set-WinForgeWizardStep ([int]$sender.Tag) }
+            })
+        }
+        $navBtn = $sync.Controls["BtnStepNav$dotIdx"]
+        if ($navBtn) {
+            $navBtn.Tag = $dotIdx
+            $navBtn.Add_Click({
                 param($sender, $e)
                 if ($sender.Tag) { Set-WinForgeWizardStep ([int]$sender.Tag) }
             })
@@ -1016,8 +1038,9 @@ function Show-WinForgeUI {
             }
             if ($sync.IsApplyingSetup) { Set-WinForgeApplyButtonsEnabled -Enabled $true }
             $afterCompleteStatus = if ($sync.StatusText) { [string]$sync.StatusText.Text } else { "" }
-            $keepCustomStatus = (-not [string]::IsNullOrWhiteSpace($afterCompleteStatus)) -and ($afterCompleteStatus -ne $beforeCompleteStatus)
-            $readyLbl = if ($keepCustomStatus) { $afterCompleteStatus } else { Get-WinForgeText -Key "StatusReady" }
+            $workingLbl = Get-WinForgeText -Key "StatusWorking"
+            $isWorkingOrBlank = [string]::IsNullOrWhiteSpace($afterCompleteStatus) -or ($afterCompleteStatus -eq $workingLbl) -or ($afterCompleteStatus -eq $beforeCompleteStatus -and $afterCompleteStatus -eq $workingLbl)
+            $readyLbl = if ($isWorkingOrBlank) { Get-WinForgeText -Key "StatusReady" } else { $afterCompleteStatus }
             Set-WinForgeBusyState -IsBusy $false -Label $readyLbl
         }
     })

@@ -581,15 +581,20 @@
                                 </Grid>
                             </Border>
 
-                            <!-- Home Mode Heading + Clean Home Language Selector -->
+                            <!-- Home Mode Heading + Profile Utilities & Language Selector -->
                             <DockPanel Margin="0,0,0,7">
-                                <Border DockPanel.Dock="Right" Background="#141A23" BorderBrush="#242E3E" BorderThickness="1" CornerRadius="8" Padding="9,4" VerticalAlignment="Center" Margin="12,0,0,0">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="12.5" Foreground="#38BDF8" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                        <TextBlock Tag="loc:HeaderLanguage" Text="Language" FontSize="12" Foreground="#94A3B8" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                        <ComboBox x:Name="CmbLocale" Style="{StaticResource DarkComboBox}" Height="26" Width="155" SelectedValuePath="Code" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
-                                    </StackPanel>
-                                </Border>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                    <Button x:Name="BtnHomeReloadLast" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Margin="0,0,5,0" Height="30" Padding="9,0" FontSize="11.5" Tag="loc:BtnHomeReloadLast" Content="Last Profile" BorderBrush="#264D73" Foreground="#7DD3FC"/>
+                                    <Button x:Name="BtnHomeLoadCfg" Style="{StaticResource SecondaryBtn}" Margin="0,0,5,0" Height="30" Padding="9,0" FontSize="11.5" Tag="loc:BtnLoadConfig" Content="Load Profile"/>
+                                    <Button x:Name="BtnHomeSaveCfg" Style="{StaticResource SecondaryBtn}" Margin="0,0,7,0" Height="30" Padding="9,0" FontSize="11.5" Tag="loc:BtnSaveConfig" Content="Save Profile"/>
+                                    <Border Background="#141A23" BorderBrush="#242E3E" BorderThickness="1" CornerRadius="8" Padding="9,3" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="12.5" Foreground="#38BDF8" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                            <TextBlock Tag="loc:HeaderLanguage" Text="Language" FontSize="12" Foreground="#94A3B8" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                            <ComboBox x:Name="CmbLocale" Style="{StaticResource DarkComboBox}" Height="24" Width="148" SelectedValuePath="Code" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Tag="loc:HomeWelcomeTitle" Text="How would you like to set up this PC?" FontSize="17.5" FontWeight="SemiBold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
                                     <TextBlock Tag="loc:HomeWelcomeSubtitle" Text="Choose a starting profile or walk through every step individually to customize." FontSize="11.5" Foreground="#94A3B8" Margin="0,1,0,0" TextWrapping="Wrap"/>
@@ -679,27 +684,39 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+
+                            <!-- Express 1-Click Scope Toggles (Win11Debloat-style instant scope control) -->
+                            <Border Background="#111722" BorderBrush="#232D3F" BorderThickness="1" CornerRadius="9" Padding="12,7" Margin="0,2,0,2">
+                                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <CheckBox x:Name="ChkQuickApps" IsChecked="True" Margin="0,2,18,2">
+                                        <TextBlock Tag="loc:OptQuickApps" Text="Install Profile Apps" FontSize="12" Foreground="#E2E8F0"/>
+                                    </CheckBox>
+                                    <CheckBox x:Name="ChkQuickCleanup" IsChecked="True" Margin="0,2,18,2">
+                                        <TextBlock Tag="loc:OptQuickCleanup" Text="Remove Bloat &amp; AI" FontSize="12" Foreground="#E2E8F0"/>
+                                    </CheckBox>
+                                    <CheckBox x:Name="ChkQuickTweaks" IsChecked="True" Margin="0,2,0,2">
+                                        <TextBlock Tag="loc:OptQuickTweaks" Text="Privacy &amp; Speed Tweaks" FontSize="12" Foreground="#E2E8F0"/>
+                                    </CheckBox>
+                                </WrapPanel>
+                            </Border>
                             </StackPanel>
                         </ScrollViewer>
 
-                        <!-- Pinned Home Action Footer Bar (Always visible even at 900x600) -->
+                        <!-- Pinned Home Action Footer Bar (Focused 1-Click Express CTA + Customize) -->
                         <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="12,9" Margin="0,8,0,0">
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button x:Name="BtnHomeReloadLast" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Margin="0,0,5,0" Height="33" Padding="9,0" Tag="loc:BtnHomeReloadLast" Content="Last Profile" BorderBrush="#264D73" Foreground="#7DD3FC"/>
-                                    <Button x:Name="BtnHomeLoadCfg" Style="{StaticResource SecondaryBtn}" Margin="0,0,5,0" Height="33" Padding="9,0" Tag="loc:BtnLoadConfig" Content="Load Profile"/>
-                                    <Button x:Name="BtnHomeSaveCfg" Style="{StaticResource SecondaryBtn}" Margin="0,0,5,0" Height="33" Padding="9,0" Tag="loc:BtnSaveConfig" Content="Save Profile"/>
-                                    <Button x:Name="BtnHomeCustomSetup" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0" Height="33" Padding="9,0" Tag="loc:BtnHomeCustomSetup" Content="Custom Setup"/>
-                                    <Button x:Name="BtnHomeQuickApply" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0" Height="33" Padding="11,0">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="0,0,5,0" VerticalAlignment="Center" Foreground="#4CC2FF"/>
-                                            <TextBlock Tag="loc:BtnHomeQuickApply" Text="Quick Apply" VerticalAlignment="Center"/>
-                                        </StackPanel>
-                                    </Button>
-                                    <Button x:Name="BtnHomeStartWizard" Style="{StaticResource PrimaryBtn}" Height="33" Padding="14,0">
+                                    <Button x:Name="BtnHomeCustomSetup" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0" Height="34" Padding="11,0" Tag="loc:BtnHomeCustomSetup" Content="Custom Setup"/>
+                                    <Button x:Name="BtnHomeStartWizard" Style="{StaticResource SecondaryBtn}" Margin="0,0,7,0" Height="34" Padding="12,0">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Tag="loc:BtnHomeStepByStep" Text="Continue" VerticalAlignment="Center"/>
                                             <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="6,1,0,0" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="BtnHomeQuickApply" Style="{StaticResource PrimaryBtn}" Height="34" Padding="16,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="11.5" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="#FFFFFF"/>
+                                            <TextBlock Tag="loc:BtnHomeQuickApply" Text="Quick Apply" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
                                 </StackPanel>
@@ -727,7 +744,15 @@
                         </Grid.RowDefinitions>
 
                         <DockPanel Grid.Row="0" Margin="0,0,0,8">
-                            <TextBlock x:Name="TxtAppSelectionCount" DockPanel.Dock="Right" Text="0 selected" VerticalAlignment="Center" Foreground="#4CC2FF" FontWeight="SemiBold" FontSize="12.5"/>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock x:Name="TxtAppSelectionCount" Text="0 selected" VerticalAlignment="Center" Foreground="#4CC2FF" FontWeight="SemiBold" FontSize="12.5" Margin="0,0,10,0"/>
+                                <Button x:Name="BtnAppsGoApply" Style="{StaticResource PrimaryBtn}" Height="27" Padding="11,0" FontSize="11.5">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Tag="loc:BtnGoApply" Text="Apply Selected" VerticalAlignment="Center"/>
+                                        <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="10" Margin="6,1,0,0" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
                             <TextBlock Tag="loc:LblStep1Title" Text="Step 1: Select Applications to Install" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                         </DockPanel>
 
@@ -761,21 +786,29 @@
                                     </WrapPanel>
                                 </DockPanel>
                                 <Border Height="1" Background="#1F2836" Margin="0,0,0,5"/>
-                                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <ComboBox x:Name="CmbWingetScope" Style="{StaticResource DarkComboBox}" Height="25" Width="132" FontSize="10.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,2,4,2"/>
-                                    <Button x:Name="BtnAppsOfflineDownload" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnAppsOffline" Content="Offline" IsEnabled="False" Margin="0,2,4,2"/>
-                                    <Button x:Name="BtnAppsImportPc" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnAppsImportPc" Content="Import PC" Margin="0,2,4,2"/>
-                                    <Button x:Name="BtnAppsImportWinget" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnAppsImportWinget" Content="Import JSON" Margin="0,2,4,2"/>
-                                    <Button x:Name="BtnAppsExportWinget" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnAppsExportWinget" Content="Export JSON" Margin="0,2,8,2"/>
-                                    <Border Width="1" Height="16" Background="#243042" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                    <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,2,4,2"/>
-                                    <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,2,4,2"/>
-                                    <Button x:Name="BtnAppsUninstallSelected" Style="{StaticResource SecondaryBtn}" Height="25" Padding="7,0" FontSize="10.5" Tag="loc:BtnUninstallSelected" Content="Uninstall Selected" IsEnabled="False" Foreground="#FCA5A5" BorderBrush="#7F1D1D" Margin="0,2,4,2"/>
-                                    <Button x:Name="BtnAppsToggleGroups" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="10.5" Tag="loc:BtnAppsExpandAll" Content="Expand All" Margin="0,2,4,2"/>
-                                    <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Height="25" Width="26" Padding="0" Tag="tip:TipRescan" Margin="0,2,0,2">
-                                        <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                                    </Button>
-                                </WrapPanel>
+                                <DockPanel VerticalAlignment="Center">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button x:Name="BtnAppsToggleTools" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="10.5" Tag="loc:BtnAppsTools" Content="Tools" Margin="0,2,4,2"/>
+                                        <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Height="25" Width="26" Padding="0" Tag="tip:TipRescan" Margin="0,2,0,2">
+                                            <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                        </Button>
+                                    </StackPanel>
+                                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="10.5" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,2,4,2"/>
+                                        <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="10.5" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,2,4,2"/>
+                                        <Button x:Name="BtnAppsToggleGroups" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="10.5" Tag="loc:BtnAppsExpandAll" Content="Expand All" Margin="0,2,4,2"/>
+                                        <Button x:Name="BtnAppsUninstallSelected" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="10.5" Tag="loc:BtnUninstallSelected" Content="Uninstall Selected" IsEnabled="False" Foreground="#FCA5A5" BorderBrush="#7F1D1D" Margin="0,2,4,2"/>
+                                    </WrapPanel>
+                                </DockPanel>
+                                <Border x:Name="PanelAppsAdvancedTools" Visibility="Collapsed" Background="#0E131B" BorderBrush="#1F2836" BorderThickness="1" CornerRadius="7" Padding="8,5" Margin="0,5,0,0">
+                                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <ComboBox x:Name="CmbWingetScope" Style="{StaticResource DarkComboBox}" Height="25" Width="136" FontSize="10.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,2,5,2"/>
+                                        <Button x:Name="BtnAppsOfflineDownload" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="10.5" Tag="loc:BtnAppsOffline" Content="Offline" IsEnabled="False" Margin="0,2,5,2"/>
+                                        <Button x:Name="BtnAppsImportPc" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="10.5" Tag="loc:BtnAppsImportPc" Content="Import PC" Margin="0,2,5,2"/>
+                                        <Button x:Name="BtnAppsImportWinget" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="10.5" Tag="loc:BtnAppsImportWinget" Content="Import JSON" Margin="0,2,5,2"/>
+                                        <Button x:Name="BtnAppsExportWinget" Style="{StaticResource SecondaryBtn}" Height="25" Padding="8,0" FontSize="10.5" Tag="loc:BtnAppsExportWinget" Content="Export JSON" Margin="0,2,0,2"/>
+                                    </WrapPanel>
+                                </Border>
                             </StackPanel>
                         </Border>
 
@@ -1752,14 +1785,21 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,4">
-                        <Rectangle x:Name="StepDot1" Width="8" Height="7" RadiusX="3.5" RadiusY="3.5" Margin="3.5,0" Fill="#334155" Cursor="Hand"/>
-                        <Rectangle x:Name="StepDot2" Width="8" Height="7" RadiusX="3.5" RadiusY="3.5" Margin="3.5,0" Fill="#334155" Cursor="Hand"/>
-                        <Rectangle x:Name="StepDot3" Width="8" Height="7" RadiusX="3.5" RadiusY="3.5" Margin="3.5,0" Fill="#334155" Cursor="Hand"/>
-                        <Rectangle x:Name="StepDot4" Width="8" Height="7" RadiusX="3.5" RadiusY="3.5" Margin="3.5,0" Fill="#334155" Cursor="Hand"/>
-                        <Rectangle x:Name="StepDot5" Width="8" Height="7" RadiusX="3.5" RadiusY="3.5" Margin="3.5,0" Fill="#334155" Cursor="Hand"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,3">
+                        <Button x:Name="BtnStepNav1" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepApps" Content="1. Apps"/>
+                        <Button x:Name="BtnStepNav2" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepGpu" Content="2. GPU"/>
+                        <Button x:Name="BtnStepNav3" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepCleanup" Content="3. Cleanup"/>
+                        <Button x:Name="BtnStepNav4" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepTweaks" Content="4. Tweaks"/>
+                        <Button x:Name="BtnStepNav5" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Tag="loc:NavStepApply" Content="5. Apply"/>
                     </StackPanel>
-                    <TextBlock x:Name="TxtWizardStepLabel" Text="Step 1 of 5" FontSize="11.5" FontWeight="Medium" Foreground="#94A3B8" HorizontalAlignment="Center"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Rectangle x:Name="StepDot1" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
+                        <Rectangle x:Name="StepDot2" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
+                        <Rectangle x:Name="StepDot3" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
+                        <Rectangle x:Name="StepDot4" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
+                        <Rectangle x:Name="StepDot5" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
+                        <TextBlock x:Name="TxtWizardStepLabel" Text="Step 1 of 5" FontSize="10.5" FontWeight="Medium" Foreground="#94A3B8" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
                 </StackPanel>
 
                 <Button x:Name="BtnWizardNext" Grid.Column="2" Style="{StaticResource PrimaryBtn}" Height="32" Padding="16,0">

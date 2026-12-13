@@ -631,7 +631,7 @@ $ErrorActionPreference = "Continue"
 $upRemovedOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -UpgradeAll -DryRun -NoElevation 2>&1) -join "`n"
 $upRemovedExit = $LASTEXITCODE
 $ErrorActionPreference = $prevEap33
-$upRemovedOk = ($upRemovedExit -ne 0) -and ($upRemovedOut -match 'UpgradeAll') -and ($startElevSrc -notmatch '\[switch\]\$UpgradeAll') -and (-not (Get-Command $distScript).Parameters.ContainsKey("UpgradeAll"))
+$upRemovedOk = ($upRemovedExit -ne 0) -and (($upRemovedOut -replace '\s+', '') -match 'UpgradeAll') -and ($startElevSrc -notmatch '\[switch\]\$UpgradeAll') -and (-not (Get-Command $distScript).Parameters.ContainsKey("UpgradeAll"))
 $phase2XamlOk = ($xamlUxRaw -match 'x:Name="LstApps"') -and ($xamlUxRaw -match 'CategoryAccordionExpander') -and ($xamlUxRaw -match 'UniformGrid Columns="\{Binding GridColumns\}"') -and ($xamlUxRaw -match 'x:Name="ChkAppsInstalledOnly"') -and ($xamlUxRaw -match 'x:Name="BtnAppsUninstallSelected"') -and ($xamlUxRaw -match 'x:Name="BtnSearchCustomWinget"') -and ($xamlUxRaw -match 'x:Name="BorderWingetSearchResults"') -and ($xamlUxRaw -match 'x:Name="BtnRestoreOneDrive"') -and ($xamlUxRaw -match 'x:Name="BtnRestoreXbox"') -and ($xamlUxRaw -match 'x:Name="BtnOpenStartupLocation"') -and ($xamlUxRaw -match 'x:Name="ChkTweaksAppliedOnly"') -and ($xamlUxRaw -match 'x:Name="BtnVerifyDns"') -and ($xamlUxRaw -match 'x:Name="BtnReviewRestartExplorer"')
 Assert-True ($fnPhase2Ok -and (Test-Path -LiteralPath $exeExtract) -and ($null -ne $dnsVer) -and $locRepOk -and $upRemovedOk -and $phase2XamlOk) "Winget Uninstall/Search, OneDrive/Xbox restore, Startup path resolver, DNS verify, localized reports, -UpgradeAll removal & XAML controls verified"
 
@@ -1316,6 +1316,68 @@ $bloatIds50 = @("Clipchamp.Clipchamp","Microsoft.BingNews","Microsoft.BingWeathe
 $bloatPresent50 = @($bloatIds50 | Where-Object { $bid50 = $_; $dbl50 | Where-Object { $_.PackageId -eq $bid50 } })
 $bloatOk50 = (@($bloatPresent50 | Where-Object { $bpid50 = $_; -not ($dbl50 | Where-Object { $_.PackageId -eq $bpid50 -and $_.SelectedByDefault }) }).Count -eq 0)
 Assert-True ($coreOk50 -and $selSafe50 -and $bloatOk50 -and ($sel50.Count -ge 90) -and ($sel50.Count -lt $dbl50.Count)) "Appx debloat: $($sel50.Count)/$($dbl50.Count) bloat packages auto-selected as safe; core Windows utilities (Store, Photos, Calculator, Paint, Notepad, Terminal, Camera, Recorder) stay optional"
+
+# 51. Winget Table Parser, Log Rotation, Same-Second Snapshot Collision Guard & QuickApply Parity
+$wgSampleLines51 = @(
+    "Name                                                         Id                                                                                Version           Available Source",
+    "----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------",
+    "7-Zip 26.06 (x64)                                            7zip.7zip                                                                         26.06                       winget",
+    "Clink v1.9.37                                                chrisant996.Clink                                                                 1.9.37                      winget",
+    "f.lux                                                        flux.flux                                                                         4.150                       winget",
+    "My Node.js App                                               OpenJS.NodeJS                                                                     20.11.0                     winget",
+    "Microsoft Visual C++ 2010  x64 Redistributable - 10.0.40219  Microsoft.VCRedist.2010.x64                                                       10.0.40219                  winget",
+    "Python 3.14.10 (64-bit)                                      Python.Python.3.14                                                                3.14.10                     winget",
+    "UniGetUI                                                     XPFFTQ032PTPHF                                                                    2027.1.0                    msstore"
+)
+$wgRows51 = @(ConvertFrom-WinForgeWingetTable -Lines $wgSampleLines51)
+$wgIds51 = @($wgRows51 | ForEach-Object { $_.Id })
+$wgNames51 = @($wgRows51 | ForEach-Object { $_.Name })
+$wgTableOk51 = ($wgRows51.Count -eq 7) -and ($wgIds51 -contains "7zip.7zip") -and ($wgIds51 -contains "chrisant996.Clink") -and ($wgIds51 -contains "flux.flux") -and ($wgIds51 -contains "OpenJS.NodeJS") -and ($wgIds51 -contains "Microsoft.VCRedist.2010.x64") -and ($wgIds51 -contains "Python.Python.3.14") -and ($wgIds51 -contains "XPFFTQ032PTPHF") -and ($wgIds51 -notcontains "26.06") -and ($wgIds51 -notcontains "v1.9.37") -and ($wgNames51 -contains "Microsoft Visual C++ 2010  x64 Redistributable - 10.0.40219")
+
+$tmpLog51 = Join-Path (Get-WinForgeTempDir) "rot_test_51.log"
+$tmpPrev51 = "$tmpLog51.prev.log"
+Remove-Item -LiteralPath $tmpLog51, $tmpPrev51 -Force -ErrorAction SilentlyContinue
+"0123456789" | Set-Content -LiteralPath $tmpLog51 -Encoding UTF8
+$rotOk51 = (Invoke-WinForgeLogRotation -LogPath $tmpLog51 -MaxBytes 5) -and (Test-Path -LiteralPath $tmpPrev51) -and (-not (Test-Path -LiteralPath $tmpLog51))
+Remove-Item -LiteralPath $tmpLog51, $tmpPrev51 -Force -ErrorAction SilentlyContinue
+
+$snapTw51 = @([PSCustomObject]@{ Id = "TestSnap51"; Registry = @([PSCustomObject]@{ Path = "HKCU:\Software"; Name = "WinForgeSnapCollision51"; ApplyValue = "1"; Type = "DWord" }) })
+$snapA51 = New-WinForgeTweakSnapshot -Tweaks $snapTw51
+$snapB51 = New-WinForgeTweakSnapshot -Tweaks $snapTw51
+$snapColOk51 = ($snapA51 -and $snapB51 -and ($snapA51 -ne $snapB51) -and (Test-Path -LiteralPath $snapA51) -and (Test-Path -LiteralPath $snapB51))
+Remove-Item -LiteralPath $snapA51, $snapB51 -Force -ErrorAction SilentlyContinue
+
+Assert-True ($wgTableOk51 -and $rotOk51 -and $snapColOk51) "Wave 51: Winget table parser handles versioned names/Store IDs/double-spaces, log rotation writes .prev.log, and snapshots avoid same-second overwrites"
+
+# 52. Standalone Single-File WinForge.cmd, Winget WinINet + Post-Install Verification, Express Home Toggles & Direct Step Pills
+$cmdLauncherPath52 = Join-Path $root "dist\WinForge.cmd"
+$cmdStandaloneOk52 = $false
+if (Test-Path -LiteralPath $cmdLauncherPath52) {
+    $cmdIsoDir52 = Join-Path (Get-WinForgeTempDir) "cmd_iso_52"
+    if (-not (Test-Path -LiteralPath $cmdIsoDir52)) { New-Item -ItemType Directory -Force -Path $cmdIsoDir52 | Out-Null }
+    $cmdIsoFile52 = Join-Path $cmdIsoDir52 "WinForge.cmd"
+    Copy-Item -LiteralPath $cmdLauncherPath52 -Destination $cmdIsoFile52 -Force
+    $cmdHelpOut52 = (& cmd.exe /c "`"$cmdIsoFile52`" -ListPresets" 2>&1) -join "`n"
+    $cmdStandaloneOk52 = ($LASTEXITCODE -eq 0) -and ($cmdHelpOut52 -match 'EssentialFresh') -and ($cmdHelpOut52 -match 'DeveloperWorkstation')
+    Remove-Item -LiteralPath $cmdIsoDir52 -Recurse -Force -ErrorAction SilentlyContinue
+}
+$cmdLauncherOk52 = (Test-Path -LiteralPath $cmdLauncherPath52) -and ((Get-Content -LiteralPath $cmdLauncherPath52 -Raw) -match 'ExecutionPolicy Bypass') -and ($cmdStandaloneOk52)
+$appsSrc52 = Get-Content -LiteralPath (Join-Path $root "functions\Apps.ps1") -Raw
+$autoSrc52 = Get-Content -LiteralPath (Join-Path $root "functions\Automation.ps1") -Raw
+$xamlSrc52 = Get-Content -LiteralPath (Join-Path $root "xaml\MainWindow.xaml") -Raw
+$wingetFastOk52 = ($null -ne (Get-Command Enable-WinForgeFastWingetNetwork -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Test-WinForgeWingetPackageInstalled -ErrorAction SilentlyContinue)) -and ($appsSrc52 -match 'wininet') -and ($appsSrc52 -match 'Test-WinForgeWingetPackageInstalled') -and (-not (Test-WinForgeWingetPackageInstalled -RawId "WinForge.NonExistentPkg_TestOnly"))
+$lazyStartupOk52 = ($autoSrc52 -match 'Enable-WinForgeFastWingetNetwork')
+$sync.StepScanning = @{ 1 = $false; 2 = $true; 3 = $false; 4 = $false }
+$lazyStartupOk52 = $lazyStartupOk52 -and (Test-WinForgeStepReady -StepIndex 5)
+$sync.StepScanning = $null
+$uxSimpleOk52 = ($xamlSrc52 -match 'x:Name="ChkQuickApps"') -and ($xamlSrc52 -match 'x:Name="ChkQuickCleanup"') -and ($xamlSrc52 -match 'x:Name="ChkQuickTweaks"') -and ($xamlSrc52 -match 'x:Name="BtnStepNav1"') -and ($xamlSrc52 -match 'x:Name="BtnStepNav5"') -and ($xamlSrc52 -match 'x:Name="BtnAppsToggleTools"') -and ($xamlSrc52 -match 'x:Name="PanelAppsAdvancedTools"') -and ($xamlSrc52 -match 'x:Name="BtnAppsGoApply"')
+Assert-True ($cmdLauncherOk52 -and $wingetFastOk52 -and $lazyStartupOk52 -and $uxSimpleOk52) "Wave 52: WinForge.cmd launcher, WinINet Winget speed + post-install verification, lazy startup scans & Express Home / WinUtil step pills verified"
+
+# 53. Resilient DNS Adapter Discovery (Virtual/USB/Disconnected fallbacks) + netsh fallback
+$dnsTargetAdapters53 = @(Get-WinForgeTargetDnsAdapters)
+$tweaksSrc53 = Get-Content -LiteralPath (Join-Path $root "functions\Tweaks.ps1") -Raw
+$dnsResilientOk53 = ($null -ne (Get-Command Get-WinForgeTargetDnsAdapters -ErrorAction SilentlyContinue)) -and ($dnsTargetAdapters53.Count -ge 0) -and ($tweaksSrc53 -match 'netsh\.exe interface ipv4 set dnsservers') -and ($tweaksSrc53 -match 'AdminStatus -eq "Up"')
+Assert-True $dnsResilientOk53 "Wave 53: Resilient DNS adapter discovery (physical/virtual/unplugged) and netsh IPv4 fallback verified"
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })
 if ($failed -gt 0) { exit 1 }

@@ -729,6 +729,18 @@ function Register-WinForgeAppsEvents {
         }.GetNewClosure())
     }
 
+    if ($sync["Controls"]["BtnAppsToggleTools"] -and $sync["Controls"]["PanelAppsAdvancedTools"]) {
+        $sync["Controls"]["BtnAppsToggleTools"].Add_Click({
+            $panel = $sync["Controls"]["PanelAppsAdvancedTools"]
+            $isOpen = ($panel.Visibility -eq [System.Windows.Visibility]::Visible)
+            $panel.Visibility = if ($isOpen) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+            $bcTools = [System.Windows.Media.BrushConverter]::new()
+            $sync["Controls"]["BtnAppsToggleTools"].BorderBrush = $bcTools.ConvertFromString($(if ($isOpen) { "#2D3849" } else { "#38BDF8" }))
+        })
+    }
+    if ($sync["Controls"]["BtnAppsGoApply"]) {
+        $sync["Controls"]["BtnAppsGoApply"].Add_Click({ Set-WinForgeWizardStep 5 })
+    }
     if ($sync["Controls"]["BtnAppsToggleGroups"]) {
         $sync["Controls"]["BtnAppsToggleGroups"].Add_Click({
             $groups = if ($sync["AppCategoryGroups"]) { @($sync["AppCategoryGroups"]) } else { @() }
@@ -822,8 +834,9 @@ function Register-WinForgeAppsEvents {
             $ids = @($sync.AppItems | Where-Object { $_.IsSelected -and $_.WingetId } | ForEach-Object { $_.WingetId })
             if ($ids.Count -eq 0) { return }
             $fbd = New-Object System.Windows.Forms.FolderBrowserDialog
-            $dlRoot = Join-Path ([Environment]::GetFolderPath("UserProfile")) "Downloads\WinForge_Offline"
-            $fbd.SelectedPath = $dlRoot
+            $downloadsDir = Join-Path ([Environment]::GetFolderPath("UserProfile")) "Downloads"
+            $dlRoot = Join-Path $downloadsDir "WinForge_Offline"
+            $fbd.SelectedPath = if (Test-Path -LiteralPath $dlRoot) { $dlRoot } elseif (Test-Path -LiteralPath $downloadsDir) { $downloadsDir } else { [Environment]::GetFolderPath("UserProfile") }
             if ($fbd.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
             $dest = $fbd.SelectedPath
             $sync.CancelSetupRequested = $false

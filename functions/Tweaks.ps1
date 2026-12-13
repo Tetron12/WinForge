@@ -282,10 +282,26 @@ function Invoke-WinForgeTweak {
     }
 }
 
+function Get-WinForgeTargetDnsAdapters {
+    <# Resolves target network adapters: active physical NICs first, then active USB/bridged NICs, then enabled hardware NICs even when unplugged. #>
+    $all = @(Get-NetAdapter -ErrorAction Stop | Where-Object {
+        $_.Name -notmatch 'Loopback' -and
+        $_.InterfaceDescription -notmatch 'Loopback|Bluetooth|Kernel Debug|Teredo|6to4|ISATAP|WAN Miniport'
+    })
+    if ($all.Count -eq 0) { return @() }
+    $upPhys = @($all | Where-Object { $_.Status -eq "Up" -and (-not $_.Virtual) })
+    if ($upPhys.Count -gt 0) { return $upPhys }
+    $upAny = @($all | Where-Object { $_.Status -eq "Up" })
+    if ($upAny.Count -gt 0) { return $upAny }
+    $enabledHw = @($all | Where-Object { $_.AdminStatus -eq "Up" -and (-not $_.Virtual) })
+    if ($enabledHw.Count -gt 0) { return $enabledHw }
+    return @($all | Where-Object { $_.AdminStatus -eq "Up" })
+}
+
 function Get-WinForgeCurrentDnsSummary {
-    <# Reads active physical adapter IPv4 DNS servers for clear display in Step 4 DNS selector. #>
+    <# Reads active physical/target adapter IPv4 DNS servers for clear display in Step 4 DNS selector. #>
     try {
-        $adapters = @(Get-NetAdapter -ErrorAction Stop | Where-Object { $_.Status -eq "Up" -and -not $_.Virtual })
+        $adapters = @(Get-WinForgeTargetDnsAdapters)
         if ($adapters.Count -eq 0) { return "" }
         $ips = New-Object System.Collections.Generic.List[string]
         foreach ($ad in $adapters) {
@@ -304,7 +320,7 @@ function Get-WinForgeCurrentDnsSummary {
 }
 
 function Invoke-WinForgePhysicalAdaptersDns {
-    <# Applies a named DNS profile or resets active physical network adapters back to DHCP. #>
+    <# Applies a named DNS profile or resets target network adapters back to DHCP with IPv4 and netsh fallbacks. #>
     param(
         [string]$ProviderName = "",
         [switch]$Reset
@@ -325,22 +341,35 @@ function Invoke-WinForgePhysicalAdaptersDns {
     }
 
     try {
-        $adapters = @(Get-NetAdapter -ErrorAction Stop | Where-Object { $_.Status -eq "Up" -and -not $_.Virtual })
+        $adapters = @(Get-WinForgeTargetDnsAdapters)
         if ($adapters.Count -eq 0) {
-            Write-WinForgeLog -Level "WARN" -Component "DNS" -Message "No active physical network adapters found."
+            Write-WinForgeLog -Level "WARN" -Component "DNS" -Message "No configurable network adapters found."
             return $false
         }
         $anySuccess = $false
         $anyFailure = $false
         foreach ($ad in $adapters) {
             if ($Reset) {
+                $resetOk = $false
                 try {
                     Set-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -ResetServerAddresses -ErrorAction Stop
+                    $resetOk = $true
+                } catch {
+                    try {
+                        Set-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -ResetServerAddresses -AddressFamily IPv4 -ErrorAction SilentlyContinue
+                        $resetOk = $true
+                    } catch { }
+                    if (-not $resetOk) {
+                        $null = & netsh.exe interface ipv4 set dnsservers "name=$($ad.Name)" source=dhcp 2>$null
+                        if ($LASTEXITCODE -eq 0) { $resetOk = $true }
+                    }
+                }
+                if ($resetOk) {
                     Write-WinForgeLog -Level "OK" -Component "DNS" -Message "Reset DNS to DHCP on '$($ad.Name)'."
                     $anySuccess = $true
-                } catch {
+                } else {
                     $anyFailure = $true
-                    Write-WinForgeLog -Level "ERROR" -Component "DNS" -Message "Failed to reset DNS on '$($ad.Name)': $($_.Exception.Message)"
+                    Write-WinForgeLog -Level "ERROR" -Component "DNS" -Message "Failed to reset DNS on '$($ad.Name)'."
                 }
             } else {
                 $addrs4 = @($dnsCfg.Primary, $dnsCfg.Secondary) | Where-Object { $_ }
@@ -352,13 +381,24 @@ function Invoke-WinForgePhysicalAdaptersDns {
                         Set-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -ServerAddresses $appliedAddrs -ErrorAction Stop
                         $dnsApplied = $true
                     } catch {
-                        # Fallback to IPv4-only when IPv6 is disabled on the adapter
+                        # Fallback to IPv4-only when IPv6 is disabled or media-disconnected on the adapter
                         if ($addrs4.Count -gt 0) {
                             try {
                                 Set-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -ServerAddresses $addrs4 -ErrorAction Stop
                                 $appliedAddrs = @($addrs4)
                                 $dnsApplied = $true
-                            } catch { }
+                            } catch {
+                                try {
+                                    $null = & netsh.exe interface ipv4 set dnsservers "name=$($ad.Name)" static $addrs4[0] primary 2>$null
+                                    if ($LASTEXITCODE -eq 0) {
+                                        if ($addrs4.Count -gt 1) {
+                                            $null = & netsh.exe interface ipv4 add dnsservers "name=$($ad.Name)" $addrs4[1] index=2 2>$null
+                                        }
+                                        $appliedAddrs = @($addrs4)
+                                        $dnsApplied = $true
+                                    }
+                                } catch { }
+                            }
                         }
                     }
                     if ($dnsApplied) {
@@ -392,9 +432,9 @@ function Invoke-WinForgePhysicalAdaptersDns {
 }
 
 function Get-WinForgeDnsVerification {
-    <# Inspects active physical adapters' current DNS servers and Windows 11 DoH encryption bindings. #>
+    <# Inspects target network adapters' current DNS servers and Windows 11 DoH encryption bindings. #>
     try {
-        $adapters = @(Get-NetAdapter -ErrorAction Stop | Where-Object { $_.Status -eq "Up" -and -not $_.Virtual })
+        $adapters = @(Get-WinForgeTargetDnsAdapters)
         if ($adapters.Count -eq 0) {
             return [PSCustomObject]@{ ServersText = "-"; DohText = "-"; Adapters = @() }
         }
@@ -524,6 +564,11 @@ function New-WinForgeTweakSnapshot {
         $dir = Get-WinForgeTweakSnapshotDir
         $ts = (Get-Date).ToString("yyyyMMdd_HHmmss")
         $snapPath = Join-Path $dir "snapshot_$ts.json"
+        $snapSeq = 1
+        while (Test-Path -LiteralPath $snapPath) {
+            $snapPath = Join-Path $dir ("snapshot_{0}_{1}.json" -f $ts, $snapSeq)
+            $snapSeq++
+        }
         $latestPath = Join-Path $dir "latest_snapshot.json"
         $payload = [ordered]@{
             CreatedAt  = (Get-Date).ToString("o")

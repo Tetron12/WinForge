@@ -223,33 +223,39 @@ public static class WinForgePowerGuard {
 }
 
 function Start-WinForgeAutoStartup {
-    <# Launches all automatic startup telemetry, GPU diagnostics, catalog scanners, and 2-minute DNS benchmark. #>
+    <# Launches fast essential startup scanners (telemetry, local GPU, apps, tweaks, cleanup); heavy tabs lazy-load on demand. #>
     Update-WinForgeTelemetry -Async
     Update-WinForgeGpuCards
     Start-WinForgeAutoTweaksScan -SmartSelect
     Start-WinForgeAutoDebloatScan -SmartSelect
     Start-WinForgeAutoAppsScan -SmartSelect
-    if (Get-Command Start-WinForgeAutoStartupScan -ErrorAction SilentlyContinue) { Start-WinForgeAutoStartupScan }
-    if (Get-Command Start-WinForgeAutoServicesScan -ErrorAction SilentlyContinue) { Start-WinForgeAutoServicesScan }
-    $null = Start-WinForgeAutoDnsBenchmark -DurationSeconds 120 -IntervalSeconds 10
 }
 
 function Resolve-WinForgeAutoWinget {
-    <# Ensures Winget is operational, refreshing sources once when not skipped so installed scans stay fast. #>
+    <# Ensures Winget is operational with fast WinINet downloads, skipping redundant source updates when index is fresh. #>
     param([switch]$SkipSourceUpdate)
     if (Test-WinForgeWinget) {
+        if (Get-Command Enable-WinForgeFastWingetNetwork -ErrorAction SilentlyContinue) {
+            $null = Enable-WinForgeFastWingetNetwork
+        }
         if ((-not $SkipSourceUpdate) -and $sync -and (-not $sync.WingetSourceUpdated)) {
             $sync.WingetSourceUpdated = $true
-            try {
-                if (Test-WinForgeInternetConnection) {
-                    & winget.exe source update --disable-interactivity 2>$null | Out-Null
-                }
-            } catch { }
+            $needsRefresh = -not (Test-WinForgeWingetSourceFresh -MaxAgeHours 12)
+            if ($needsRefresh) {
+                try {
+                    if (Test-WinForgeInternetConnection) {
+                        & winget.exe source update --disable-interactivity 2>$null | Out-Null
+                    }
+                } catch { }
+            }
         }
         return $true
     }
     Write-WinForgeLog -Level "WARN" -Component "Automation" -Message "Winget is not ready. Running automatic self-repair..."
     if (Repair-WinForgeWinget) {
+        if (Get-Command Enable-WinForgeFastWingetNetwork -ErrorAction SilentlyContinue) {
+            $null = Enable-WinForgeFastWingetNetwork
+        }
         if ($sync) { $sync.WingetSourceUpdated = $true }
         return $true
     }
@@ -327,6 +333,7 @@ function Start-WinForgeAutoAppsScan {
         Set-WinForgeStepScanning -StepIndex 1 -IsScanning $false
         $installedSet = $res.WingetSet
         $sync.InstalledWingetSet = $installedSet
+        $sync.InstalledWingetScanTime = [DateTime]::UtcNow
         $extraMap = if ($res.ExtraInstalled) { $res.ExtraInstalled } else { @{} }
         $doS = [bool]$res.Smart
         $pOk = Get-WinForgeStatusPalette "positive"

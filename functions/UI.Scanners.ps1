@@ -521,42 +521,16 @@ function Update-WinForgeGpuCards {
     $doWu = [bool]$CheckWindowsUpdate
     $null = Start-WinForgeJob -JobName $jobName -Parameters @{ DoWU = $doWu } -ScriptBlock {
         param([bool]$DoWU)
-        Get-WinForgeGpuDiagnostics -CheckWindowsUpdate:$DoWU
+        $isOnline = if ($DoWU) { Test-WinForgeInternetConnection } else { $false }
+        $list = @(Get-WinForgeGpuDiagnostics -CheckWindowsUpdate:($DoWU -and $isOnline))
+        if ($DoWU -and (-not $isOnline)) {
+            foreach ($g in $list) { $g.WuKey = "GpuWuOffline"; $g.WuArgs = @() }
+        }
+        return $list
     } -OnComplete {
         param($gpus)
         Set-WinForgeStepScanning -StepIndex 2 -IsScanning $false
         $sync.LastGpuList = @($gpus)
         New-WinForgeLocalizedGpuCards
-        if ((-not $sync.GpuWuAutoChecked) -and $sync.LastGpuList -and $sync.LastGpuList.Count -gt 0) {
-            $sync.GpuWuAutoChecked = $true
-            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
-                if (Test-WinForgeInternetConnection) {
-                    return @(Get-WinForgeWindowsUpdateGpuOffers -TimeoutSeconds 6)
-                }
-                return $null
-            } -OnComplete {
-                param($offers)
-                if (-not $sync.LastGpuList) { return }
-                if ($null -eq $offers) {
-                    foreach ($g in $sync.LastGpuList) {
-                        $g.WuKey = "GpuWuOffline"
-                        $g.WuArgs = @()
-                    }
-                    New-WinForgeLocalizedGpuCards
-                    return
-                }
-                $offerArr = @($offers | Where-Object { $_ })
-                foreach ($g in $sync.LastGpuList) {
-                    if ($offerArr.Count -gt 0) {
-                        $g.WuKey = "GpuWuFound"
-                        $g.WuArgs = @(($offerArr -join "; "))
-                    } else {
-                        $g.WuKey = "GpuWuNone"
-                        $g.WuArgs = @()
-                    }
-                }
-                New-WinForgeLocalizedGpuCards
-            }
-        }
     }
 }

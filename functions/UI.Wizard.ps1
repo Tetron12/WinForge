@@ -1,11 +1,11 @@
 # WinForge UI Wizard & Orchestration - Step Navigation, Home Profiles, Localization Sync, Review & Apply
 
 function Test-WinForgeStepReady {
-    <# Allows Steps 0..4 to open immediately for browsing while Step 5 waits for active catalog scans to settle. #>
+    <# Allows Steps 0..4 to open immediately for browsing while Step 5 waits for active catalog scans (1,3,4) to settle. #>
     param([int]$StepIndex)
 
     if (-not $sync.StepScanning -or $StepIndex -lt 5) { return $true }
-    foreach ($k in @(1, 2, 3, 4)) {
+    foreach ($k in @(1, 3, 4)) {
         if ($sync.StepScanning[$k]) { return $false }
     }
     return $true
@@ -54,12 +54,24 @@ function Set-WinForgeWizardStep {
             4 = "StepTweaksTitle"
             5 = "StepReviewTitle"
         }
+        $bNavActBg = $bc.ConvertFromString("#16253A")
+        $bNavIdleBg = $bc.ConvertFromString("#1B222D")
+        $bNavIdleBd = $bc.ConvertFromString("#2D3849")
+        $bNavActFg = $bc.ConvertFromString("#F8FAFC")
+        $bNavIdleFg = $bc.ConvertFromString("#CBD5E1")
         for ($i = 1; $i -le 5; $i++) {
             $dot = $sync.Controls["StepDot$i"]
             if ($dot) {
                 $dot.Fill = if ($i -eq $clamped) { $bActive } elseif ($i -lt $clamped) { $bDone } else { $bIdle }
                 $dot.Width = if ($i -eq $clamped) { 24 } else { 8 }
                 $dot.ToolTip = Get-WinForgeText -Key $stepKeyMap[$i]
+            }
+            $navPill = $sync.Controls["BtnStepNav$i"]
+            if ($navPill) {
+                $isCur = ($i -eq $clamped)
+                $navPill.Background = if ($isCur) { $bNavActBg } else { $bNavIdleBg }
+                $navPill.BorderBrush = if ($isCur) { $bActive } elseif ($i -lt $clamped) { $bDone } else { $bNavIdleBd }
+                $navPill.Foreground = if ($isCur) { $bNavActFg } else { $bNavIdleFg }
             }
         }
         if ($sync.Controls["TxtWizardStepLabel"]) {
@@ -90,6 +102,10 @@ function Set-WinForgeWizardStep {
             if ($sync.Controls["CmbTweakRisk"] -and $sync.Controls["CmbTweakRisk"].Items.Count -gt 0 -and $sync.Controls["CmbTweakRisk"].SelectedIndex -lt 0) {
                 $sync.Controls["CmbTweakRisk"].SelectedIndex = 0
             }
+            if ((-not $sync.DnsBenchmarkStarted) -and (Get-Command Start-WinForgeAutoDnsBenchmark -ErrorAction SilentlyContinue)) {
+                $sync.DnsBenchmarkStarted = $true
+                $null = Start-WinForgeAutoDnsBenchmark -DurationSeconds 30 -IntervalSeconds 10
+            }
         } elseif ($clamped -eq 5) {
             Update-WinForgeReviewSummary
         }
@@ -117,9 +133,13 @@ function Set-WinForgePresetSelections {
     if (-not $preset) { return }
     if (-not $InitialSync) { $sync.UserOverrodeSelections = $true }
 
+    $wantApps = if ($sync.Controls -and $sync.Controls["ChkQuickApps"]) { [bool]$sync.Controls["ChkQuickApps"].IsChecked } else { $true }
+    $wantClean = if ($sync.Controls -and $sync.Controls["ChkQuickCleanup"]) { [bool]$sync.Controls["ChkQuickCleanup"].IsChecked } else { $true }
+    $wantTweaks = if ($sync.Controls -and $sync.Controls["ChkQuickTweaks"]) { [bool]$sync.Controls["ChkQuickTweaks"].IsChecked } else { $true }
+
     if ($sync.AppItems -and (-not ($InitialSync -and $sync.UserTouchedApps))) {
         foreach ($a in $sync.AppItems) {
-            $a.IsSelected = (($preset.Apps -contains $a.Id) -and (-not (Test-WinForgeAppInstalled $a)))
+            $a.IsSelected = ($wantApps -and ($preset.Apps -contains $a.Id) -and (-not (Test-WinForgeAppInstalled $a)))
         }
         Sync-WinForgeRuntimeSelection -FromApps
         Update-WinForgeAppsView
@@ -127,8 +147,8 @@ function Set-WinForgePresetSelections {
     if ($sync.TweakItems) {
         $isDesktop = ($sync.LastTelemetry -and (-not $sync.LastTelemetry.HasBattery))
         foreach ($t in $sync.TweakItems) {
-            $want = ($preset.Tweaks -contains $t.Id)
-            if (($ProfileKey -in @("DeveloperWorkstation", "GamingLowLatency")) -and $t.Id -eq "WinForge_UltimatePerformance" -and $isDesktop) {
+            $want = $wantTweaks -and ($preset.Tweaks -contains $t.Id)
+            if ($wantTweaks -and ($ProfileKey -in @("DeveloperWorkstation", "GamingLowLatency")) -and $t.Id -eq "WinForge_UltimatePerformance" -and $isDesktop) {
                 $want = $true
             }
             $t.IsSelected = ($want -and ($t.StateKey -ne "StatusApplied"))
@@ -139,12 +159,12 @@ function Set-WinForgePresetSelections {
     if ($sync.DebloatItems) {
         foreach ($d in $sync.DebloatItems) {
             $isPres = if ($sync.InstalledAppxSet) { $sync.InstalledAppxSet.Contains($d.PackageId) } else { $true }
-            $d.IsSelected = ($preset.DebloatDefaultSafe -and $d.SelectedByDefault -and $isPres)
+            $d.IsSelected = ($wantClean -and $preset.DebloatDefaultSafe -and $d.SelectedByDefault -and $isPres)
         }
         Update-WinForgeDebloatView
     }
     $svcModes = @{}
-    if ($preset.PSObject.Properties["ServiceModes"] -and $preset.ServiceModes) {
+    if ($wantClean -and $preset.PSObject.Properties["ServiceModes"] -and $preset.ServiceModes) {
         if ($preset.ServiceModes -is [System.Collections.IDictionary]) {
             foreach ($sk in $preset.ServiceModes.Keys) {
                 if ($sk -and $preset.ServiceModes[$sk]) { $svcModes[[string]$sk] = [string]$preset.ServiceModes[$sk] }
@@ -991,13 +1011,19 @@ function Confirm-WinForgeHomeQuickApply {
     $preset = Resolve-WinForgePreset -PresetKey $ProfileKey
     if (-not $preset) { return $false }
 
+    $wantApps = if ($sync.Controls -and $sync.Controls["ChkQuickApps"]) { [bool]$sync.Controls["ChkQuickApps"].IsChecked } else { $true }
+    $wantClean = if ($sync.Controls -and $sync.Controls["ChkQuickCleanup"]) { [bool]$sync.Controls["ChkQuickCleanup"].IsChecked } else { $true }
+    $wantTweaks = if ($sync.Controls -and $sync.Controls["ChkQuickTweaks"]) { [bool]$sync.Controls["ChkQuickTweaks"].IsChecked } else { $true }
+
     $newApps = 0
-    if ($sync.AppItems) {
-        $newApps = @($sync.AppItems | Where-Object { ($preset.Apps -contains $_.Id) -and (-not (Test-WinForgeAppInstalled $_)) }).Count
-    } else {
-        $newApps = $preset.Apps.Count
+    if ($wantApps) {
+        if ($sync.AppItems) {
+            $newApps = @($sync.AppItems | Where-Object { ($preset.Apps -contains $_.Id) -and (-not (Test-WinForgeAppInstalled $_)) }).Count
+        } else {
+            $newApps = $preset.Apps.Count
+        }
     }
-    $selAppObjs = if ($sync.AppItems) { @($sync.AppItems | Where-Object { ($preset.Apps -contains $_.Id) -and (-not (Test-WinForgeAppInstalled $_)) }) } else { @() }
+    $selAppObjs = if ($wantApps -and $sync.AppItems) { @($sync.AppItems | Where-Object { ($preset.Apps -contains $_.Id) -and (-not (Test-WinForgeAppInstalled $_)) }) } else { @() }
     $gpuRtCnt = @(Get-WinForgeQueuedRuntimeItems -SelectedApps $selAppObjs).Count
     if ($sync.GpuCardsModel) {
         foreach ($gc in $sync.GpuCardsModel) {
@@ -1005,23 +1031,25 @@ function Confirm-WinForgeHomeQuickApply {
             if ($gc.QueueDdu) { $gpuRtCnt++ }
         }
     }
-    $cleanCnt = if ($sync.DebloatItems) {
+    $cleanCnt = if ($wantClean -and $sync.DebloatItems) {
         @($sync.DebloatItems | Where-Object {
             $isPres = if ($sync.InstalledAppxSet) { $sync.InstalledAppxSet.Contains($_.PackageId) } else { $true }
             ($preset.DebloatDefaultSafe -and $_.SelectedByDefault -and $isPres)
         }).Count
     } else { 0 }
-    if ($preset.PSObject.Properties["ServiceModes"] -and $preset.ServiceModes) {
+    if ($wantClean -and $preset.PSObject.Properties["ServiceModes"] -and $preset.ServiceModes) {
         $svcPropCnt = if ($preset.ServiceModes -is [System.Collections.IDictionary]) { $preset.ServiceModes.Count } else { @($preset.ServiceModes.PSObject.Properties).Count }
         $cleanCnt += $svcPropCnt
     }
-    $twCnt = if ($sync.TweakItems) {
-        $isDesktop = ($sync.LastTelemetry -and (-not $sync.LastTelemetry.HasBattery))
-        @($sync.TweakItems | Where-Object {
-            $w = ($preset.Tweaks -contains $_.Id) -or ($ProfileKey -eq "DeveloperWorkstation" -and $_.Id -eq "WinForge_UltimatePerformance" -and $isDesktop)
-            $w -and ($_.StateKey -ne "StatusApplied")
-        }).Count
-    } else { $preset.Tweaks.Count }
+    $twCnt = if ($wantTweaks) {
+        if ($sync.TweakItems) {
+            $isDesktop = ($sync.LastTelemetry -and (-not $sync.LastTelemetry.HasBattery))
+            @($sync.TweakItems | Where-Object {
+                $w = ($preset.Tweaks -contains $_.Id) -or (($ProfileKey -in @("DeveloperWorkstation", "GamingLowLatency")) -and $_.Id -eq "WinForge_UltimatePerformance" -and $isDesktop)
+                $w -and ($_.StateKey -ne "StatusApplied")
+            }).Count
+        } else { $preset.Tweaks.Count }
+    } else { 0 }
 
     if (($newApps + $gpuRtCnt + $cleanCnt + $twCnt) -le 0) { return $false }
     if (-not $sync.Form) { return $true }

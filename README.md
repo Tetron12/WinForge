@@ -39,18 +39,18 @@
 irm https://raw.githubusercontent.com/Tetron12/WinForge/main/dist/WinForge.ps1 | iex
 ```
 
-### Quick Local Launch (v1.0.0 Release)
+### Quick Local Launch (Single-File `WinForge.cmd`)
 
-1. Download [`WinForge.ps1`](https://github.com/Tetron12/WinForge/releases/latest) (or [`dist/WinForge.ps1`](dist/WinForge.ps1)) and its `WinForge.ps1.sha256` checksum from the GitHub Release page.
-2. Verify file integrity in PowerShell before running:
+1. Download **only [`WinForge.cmd`](dist/WinForge.cmd)** (and optionally `WinForge.cmd.sha256`) from the [GitHub Release page](https://github.com/Tetron12/WinForge/releases/latest) — it is completely self-contained and does not require `WinForge.ps1` beside it.
+2. *(Optional)* Verify integrity in PowerShell:
    ```powershell
-   Get-FileHash .\WinForge.ps1 -Algorithm SHA256
-   Get-Content .\WinForge.ps1.sha256
+   Get-FileHash .\WinForge.cmd -Algorithm SHA256
+   Get-Content .\WinForge.cmd.sha256
    ```
-3. **Right-click `WinForge.ps1` -> Run with PowerShell**.
+3. **Double-click `WinForge.cmd`** (bypasses Windows 11's default `Restricted` PowerShell execution policy cleanly, or pass CLI flags like `WinForge.cmd -Headless -Preset DeveloperWorkstation`).
 4. Accept the Windows UAC Administrator prompt when asked. WinForge elevates automatically (or continues cleanly in Standard User mode if UAC is declined) and launches the WPF interface on a dedicated STA runspace.
 
-> **Note:** Windows opens `.ps1` files in Notepad on double-click and blocks unsigned scripts under the default `Restricted` execution policy. Using **Right-click -> Run with PowerShell** (or running `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once) is the standard, policy-safe launch path.
+> **Note:** Fresh Windows 11 installs block unsigned `.ps1` files under **Right-click -> Run with PowerShell**. The standalone [`dist/WinForge.cmd`](dist/WinForge.cmd) solves that in one click, while [`dist/WinForge.ps1`](dist/WinForge.ps1) remains available for `irm ... | iex` and direct PowerShell CLI workflows.
 
 ### PowerShell & Headless CLI
 

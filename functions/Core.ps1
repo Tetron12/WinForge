@@ -458,26 +458,33 @@ function New-WinForgeRestorePoint {
 }
 
 function Test-WinForgeInternetConnection {
-    <# Performs a fast non-blocking connectivity check before starting online package downloads. #>
-    $tcp = $null
+    <# Performs a fast non-blocking connectivity check (HTTP/80 with HTTPS/443 fallback) before online downloads. #>
     try {
         if (-not [System.Net.NetworkInformation.NetworkInterface]::GetIsNetworkAvailable()) {
             return $false
         }
-        $tcp = New-Object System.Net.Sockets.TcpClient
-        $ar = $tcp.BeginConnect("www.msftconnecttest.com", 80, $null, $null)
-        $ok = $ar.AsyncWaitHandle.WaitOne(1800, $false)
-        if ($ok -and $tcp.Connected) {
-            $tcp.EndConnect($ar)
-            return $true
+        foreach ($probe in @(
+            @{ Host = "www.msftconnecttest.com"; Port = 80;  TimeoutMs = 1500 },
+            @{ Host = "www.microsoft.com";       Port = 443; TimeoutMs = 1800 },
+            @{ Host = "1.1.1.1";                 Port = 443; TimeoutMs = 1500 }
+        )) {
+            $tcp = $null
+            try {
+                $tcp = New-Object System.Net.Sockets.TcpClient
+                $ar = $tcp.BeginConnect($probe.Host, $probe.Port, $null, $null)
+                $ok = $ar.AsyncWaitHandle.WaitOne($probe.TimeoutMs, $false)
+                if ($ok -and $tcp.Connected) {
+                    $tcp.EndConnect($ar)
+                    return $true
+                }
+            } catch { }
+            finally {
+                if ($tcp) { try { $tcp.Close() } catch { } }
+            }
         }
         return $false
     } catch {
         return $false
-    } finally {
-        if ($tcp) {
-            try { $tcp.Close() } catch { }
-        }
     }
 }
 
@@ -808,6 +815,13 @@ function Import-WinForgeConfig {
             for ($ui = 0; $ui -lt $sync.UpdatePolicyItems.Count; $ui++) {
                 if ($sync.UpdatePolicyItems[$ui].RawKey -eq $sync.SelectedUpdatePolicy) {
                     $sync.Controls["CmbUpdatePolicy"].SelectedIndex = $ui; break
+                }
+            }
+        }
+        if ($hasUi -and $sync.Controls["CmbPowerPlan"] -and $sync.PowerPlanItems -and $sync.SelectedPowerPlanGuid) {
+            for ($pi = 0; $pi -lt $sync.PowerPlanItems.Count; $pi++) {
+                if ($sync.PowerPlanItems[$pi].RawKey -ieq $sync.SelectedPowerPlanGuid) {
+                    $sync.Controls["CmbPowerPlan"].SelectedIndex = $pi; break
                 }
             }
         }

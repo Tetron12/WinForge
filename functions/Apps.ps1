@@ -18,28 +18,102 @@ function Resolve-WinForgeWingetTarget {
     return [PSCustomObject]@{ PackageId = $trimmed; SourceArgs = @("--source", "winget"); LookupId = $trimmed }
 }
 
+function ConvertFrom-WinForgeWingetTable {
+    <# Parses Winget table output (list/search) using header column alignment and version-safe token filtering. #>
+    param([object[]]$Lines)
+
+    $results = @()
+    if (-not $Lines -or $Lines.Count -eq 0) { return $results }
+
+    $sawSep = $false
+    $headerLine = ""
+    foreach ($ln in $Lines) {
+        $txt = [string]$ln
+        if ($txt -match '^\s*-{5,}') {
+            $sawSep = $true
+            break
+        }
+        if (-not [string]::IsNullOrWhiteSpace($txt)) {
+            $headerLine = $txt
+        }
+    }
+
+    $idColHint = -1
+    if ($sawSep -and $headerLine) {
+        $cols = [regex]::Matches($headerLine, '\S+(?:\s\S+)*')
+        if ($cols.Count -ge 2) {
+            $idColHint = $cols[1].Index
+        }
+    }
+
+    $pastHeader = (-not $sawSep)
+    $tokenPattern = '(?<=\s)([A-Za-z0-9_+-]+\.[A-Za-z0-9_.+-]+|9[A-Z0-9]{11}|XP[A-Z0-9]{12})(?=\s|$)'
+    foreach ($ln in $Lines) {
+        $s = [string]$ln
+        if ($sawSep -and -not $pastHeader) {
+            if ($s -match '^\s*-{5,}') { $pastHeader = $true }
+            continue
+        }
+        if ([string]::IsNullOrWhiteSpace($s)) { continue }
+
+        $matchesFound = [regex]::Matches($s, $tokenPattern)
+        if ($matchesFound.Count -eq 0) { continue }
+
+        $candidates = @()
+        foreach ($m in $matchesFound) {
+            $tok = $m.Groups[1].Value
+            # Skip numeric/dotted version strings such as 26.06, v1.9.37, 21.0.13.1+2, or 2027.1.0
+            if ($tok -cmatch '^v?\d+(?:\.\d+)+(?:[+-].*)?$') { continue }
+            $twoSpacesBefore = ($m.Index -ge 2 -and $s.Substring($m.Index - 2, 2) -eq '  ')
+            $dist = if ($idColHint -ge 0) { [Math]::Abs($m.Index - $idColHint) } else { 0 }
+            $candidates += [PSCustomObject]@{
+                Token           = $tok
+                Index           = $m.Index
+                Length          = $m.Length
+                TwoSpacesBefore = $twoSpacesBefore
+                Distance        = $dist
+            }
+        }
+        if ($candidates.Count -eq 0) { continue }
+
+        $picked = if ($idColHint -ge 0) {
+            $candidates | Sort-Object @{ Expression = { $_.Distance } }, @{ Expression = { -not $_.TwoSpacesBefore } }, @{ Expression = { $_.Index } } | Select-Object -First 1
+        } else {
+            $candidates | Sort-Object @{ Expression = { -not $_.TwoSpacesBefore } }, @{ Expression = { $_.Index } } | Select-Object -First 1
+        }
+
+        $nameText = $s.Substring(0, $picked.Index).Trim()
+        $tailText = $s.Substring($picked.Index + $picked.Length).Trim()
+        $verText = ""
+        if ($tailText -match '^([^\s]+)') { $verText = $Matches[1].Trim() }
+
+        $results += [PSCustomObject]@{
+            Name    = $nameText
+            Id      = $picked.Token
+            Version = $verText
+        }
+    }
+    return $results
+}
+
 function Get-WinForgeInstalledWingetIds {
     $installed = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     if (-not (Test-WinForgeWinget)) { return $installed }
 
+    $prevEnc = $null
     try {
+        try {
+            $prevEnc = [Console]::OutputEncoding
+            [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+        } catch { }
         $raw = & winget.exe list --accept-source-agreements --disable-interactivity 2>$null
-        $pastHeader = $false
-        $sawSep = @($raw | Where-Object { [string]$_ -match '^\s*-{5,}' }).Count -gt 0
-        foreach ($line in $raw) {
-            $s = [string]$line
-            if ($sawSep) {
-                if ($s -match '^\s*-{5,}') { $pastHeader = $true; continue }
-                if (-not $pastHeader) { continue }
-            }
-            # Match Vendor.PackageName tokens OR Microsoft Store alphanumeric product IDs (9.../XP...)
-            if ($s -cmatch '\s([A-Za-z0-9_+-]+\.[A-Za-z0-9_.+-]+)\s') {
-                $null = $installed.Add($Matches[1])
-            } elseif ($s -cmatch '\s(9[A-Z0-9]{11}|XP[A-Z0-9]{12})\s') {
-                $null = $installed.Add($Matches[1])
-            }
+        foreach ($row in (ConvertFrom-WinForgeWingetTable -Lines $raw)) {
+            if ($row -and $row.Id) { $null = $installed.Add($row.Id) }
         }
     } catch { }
+    finally {
+        if ($prevEnc) { try { [Console]::OutputEncoding = $prevEnc } catch { } }
+    }
     return $installed
 }
 
@@ -48,23 +122,123 @@ function Get-WinForgeInstalledWingetPackageObjects {
     $results = @()
     if (-not (Test-WinForgeWinget)) { return $results }
     $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $prevEnc = $null
     try {
+        try {
+            $prevEnc = [Console]::OutputEncoding
+            [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+        } catch { }
         $raw = & winget.exe list --source winget --accept-source-agreements --disable-interactivity 2>$null
-        $pastHeader = $false
-        foreach ($line in $raw) {
-            $s = [string]$line
-            if ($s -match '^\s*-{5,}') { $pastHeader = $true; continue }
-            if (-not $pastHeader) { continue }
-            if ($s -cmatch '^\s*(.+?)\s{2,}([A-Za-z0-9][A-Za-z0-9_+.-]*\.[A-Za-z0-9_+.-]+)\s+') {
-                $name = $Matches[1].Trim()
-                $id = $Matches[2].Trim()
-                if ($id -and $seen.Add($id)) {
-                    $results += [PSCustomObject]@{ Name = $name; Id = $id }
-                }
+        foreach ($row in (ConvertFrom-WinForgeWingetTable -Lines $raw)) {
+            if ($row -and $row.Name -and $row.Id -and ($row.Id -cmatch '\.') -and $seen.Add($row.Id)) {
+                $results += [PSCustomObject]@{ Name = $row.Name; Id = $row.Id }
             }
         }
     } catch { }
+    finally {
+        if ($prevEnc) { try { [Console]::OutputEncoding = $prevEnc } catch { } }
+    }
     return $results
+}
+
+function Test-WinForgeWingetSourceFresh {
+    <# Returns true when Winget local source index was refreshed within the last MaxAgeHours. #>
+    param([int]$MaxAgeHours = 12)
+    try {
+        $dbPath = Join-Path $env:LOCALAPPDATA "Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\Microsoft.Winget.Source_8wekyb3d8bbwe\installed.db"
+        if (Test-Path -LiteralPath $dbPath) {
+            return (([DateTime]::UtcNow - (Get-Item -LiteralPath $dbPath).LastWriteTimeUtc).TotalHours -lt $MaxAgeHours)
+        }
+    } catch { }
+    return $false
+}
+
+function Enable-WinForgeFastWingetNetwork {
+    <# Switches Winget from throttled Delivery Optimization (do) to fast WinINet downloads when unset/default. #>
+    try {
+        $localState = Join-Path $env:LOCALAPPDATA "Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState"
+        if (-not (Test-Path -LiteralPath $localState)) { return $false }
+        $settingsPath = Join-Path $localState "settings.json"
+        if (-not (Test-Path -LiteralPath $settingsPath)) {
+            $payload = [ordered]@{
+                '$schema' = "https://aka.ms/winget-settings.schema.json"
+                network   = [ordered]@{ downloader = "wininet" }
+            }
+            [System.IO.File]::WriteAllText($settingsPath, ($payload | ConvertTo-Json -Depth 4), [System.Text.UTF8Encoding]::new($false))
+            return $true
+        }
+        $raw = [System.IO.File]::ReadAllText($settingsPath, [System.Text.Encoding]::UTF8)
+        $cleanJson = [regex]::Replace($raw, '(?m)^\s*//.*$', '')
+        $obj = $cleanJson | ConvertFrom-Json -ErrorAction Stop
+        if (-not $obj) { return $false }
+        $curDl = ""
+        if ($obj.PSObject.Properties["network"] -and $obj.network -and $obj.network.PSObject.Properties["downloader"]) {
+            $curDl = [string]$obj.network.downloader
+        }
+        if ([string]::IsNullOrWhiteSpace($curDl) -or ($curDl -in @("default", "do"))) {
+            if (-not $obj.PSObject.Properties["network"] -or -not $obj.network) {
+                $obj | Add-Member -MemberType NoteProperty -Name "network" -Value ([PSCustomObject]@{ downloader = "wininet" }) -Force
+            } else {
+                $obj.network | Add-Member -MemberType NoteProperty -Name "downloader" -Value "wininet" -Force
+            }
+            [System.IO.File]::WriteAllText($settingsPath, ($obj | ConvertTo-Json -Depth 6), [System.Text.UTF8Encoding]::new($false))
+            return $true
+        }
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+function Test-WinForgeWingetPackageInstalled {
+    <# Verifies that a package is genuinely installed after Winget exits, avoiding silent fake successes. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$RawId,
+        [string]$ExpectedName = ""
+    )
+
+    $target = Resolve-WinForgeWingetTarget -RawId $RawId
+    if (-not $target.PackageId) { return $false }
+
+    $prevEnc = $null
+    try {
+        try {
+            $prevEnc = [Console]::OutputEncoding
+            [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+        } catch { }
+        $raw = & winget.exe list --id $target.PackageId --exact --accept-source-agreements --disable-interactivity 2>$null
+        foreach ($row in (ConvertFrom-WinForgeWingetTable -Lines $raw)) {
+            if ($row -and $row.Id -and ($row.Id -ieq $target.PackageId)) {
+                return $true
+            }
+        }
+    } catch { }
+    finally {
+        if ($prevEnc) { try { [Console]::OutputEncoding = $prevEnc } catch { } }
+    }
+
+    if (-not [string]::IsNullOrWhiteSpace($ExpectedName)) {
+        $nameCandidates = @($ExpectedName.Trim())
+        if ($target.PackageId -eq "Google.Chrome" -and ($nameCandidates -notcontains "Google Chrome")) {
+            $nameCandidates += "Google Chrome"
+        }
+        foreach ($regRoot in @(
+            "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
+            "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*",
+            "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*"
+        )) {
+            try {
+                foreach ($entry in @(Get-ItemProperty $regRoot -ErrorAction SilentlyContinue)) {
+                    $dn = if ($entry.PSObject.Properties["DisplayName"]) { [string]$entry.DisplayName } else { "" }
+                    if (-not $dn) { continue }
+                    foreach ($cand in $nameCandidates) {
+                        if ($dn -ieq $cand -or $dn -like "$cand *") { return $true }
+                    }
+                }
+            } catch { }
+        }
+    }
+    return $false
 }
 
 function Test-WinForgeWingetSuccessCode {
@@ -91,7 +265,7 @@ function Format-WinForgeProcessArguments {
 }
 
 function Invoke-WinForgeWingetCommand {
-    <# Runs winget.exe without buffer deadlocks and forwards meaningful output lines into WinForge logging. #>
+    <# Runs winget.exe without buffer deadlocks, streams live download progress to UI, and logs meaningful summary lines. #>
     param(
         [Parameter(Mandatory = $true)][string[]]$ArgumentList,
         [string]$Label = "Winget",
@@ -107,11 +281,53 @@ function Invoke-WinForgeWingetCommand {
 
     try {
         $proc = Start-Process -FilePath "winget.exe" -ArgumentList $argStr -PassThru -NoNewWindow -RedirectStandardOutput $outPath -RedirectStandardError $errPath
+        $baseProgLabel = if ($sync -and $sync["PendingProgressState"] -and $sync["PendingProgressState"].Label) { [string]$sync["PendingProgressState"].Label } else { $Label }
+        $lastProgTick = [DateTime]::UtcNow
+        $lastLiveMetric = ""
         while (-not $proc.WaitForExit(200)) {
             if ($sync -and $sync["CancelSetupRequested"]) {
                 try { $proc.Kill(); $null = $proc.WaitForExit(1000) } catch { }
                 Write-WinForgeLog -Level "WARN" -Component "Winget" -Message "[$Label] Cancelled active winget process."
                 return -1073741510
+            }
+            if ($sync -and $sync["Form"] -and (([DateTime]::UtcNow - $lastProgTick).TotalMilliseconds -ge 450) -and (Test-Path -LiteralPath $outPath)) {
+                $lastProgTick = [DateTime]::UtcNow
+                try {
+                    $fs = [System.IO.File]::Open($outPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+                    try {
+                        $len = $fs.Length
+                        if ($len -gt 0) {
+                            $readLen = [int][Math]::Min(1024, $len)
+                            $null = $fs.Seek($len - $readLen, [System.IO.SeekOrigin]::Begin)
+                            $buf = New-Object byte[] $readLen
+                            $n = $fs.Read($buf, 0, $readLen)
+                            $tailTxt = [System.Text.Encoding]::UTF8.GetString($buf, 0, $n)
+                            $metric = ""
+                            foreach ($seg in ($tailTxt -split "[\r\n]+")) {
+                                $tSeg = $seg.Trim()
+                                if ($tSeg -match '(\d+(?:\.\d+)?\s*(?:KB|MB|GB|B)\s*/\s*\d+(?:\.\d+)?\s*(?:KB|MB|GB|B))') {
+                                    $metric = $Matches[1]
+                                } elseif ($tSeg -match '(\d{1,3}%)') {
+                                    $metric = $Matches[1]
+                                }
+                            }
+                            if ($metric -and ($metric -ne $lastLiveMetric)) {
+                                $lastLiveMetric = $metric
+                                $psCur = if ($sync["PendingProgressState"]) { $sync["PendingProgressState"] } else { $null }
+                                if ($psCur) {
+                                    $sync["PendingProgressState"] = @{
+                                        IsDeterminate = [bool]$psCur.IsDeterminate
+                                        IsBusy        = $true
+                                        Current       = [int]$psCur.Current
+                                        Total         = [int]$psCur.Total
+                                        Label         = "$baseProgLabel ($metric)"
+                                        Dirty         = $true
+                                    }
+                                }
+                            }
+                        }
+                    } finally { $fs.Dispose() }
+                } catch { }
             }
         }
         $code = [int]$proc.ExitCode
@@ -143,7 +359,7 @@ function Invoke-WinForgeWingetCommand {
 }
 
 function Invoke-WinForgeWingetInstallById {
-    <# Installs a single normalized Winget ID (handling msstore: sources and optional --scope cleanly). Returns Winget exit code. #>
+    <# Installs a single normalized Winget ID with automatic scope fallback and transient retry. Returns Winget exit code. #>
     param(
         [Parameter(Mandatory = $true)][string]$RawId,
         [string]$DisplayName = "",
@@ -157,16 +373,22 @@ function Invoke-WinForgeWingetInstallById {
     $scopeArgs = if ($effectiveScope -in @("user", "machine")) { @("--scope", $effectiveScope) } else { @() }
 
     $label = if ($DisplayName) { $DisplayName } else { $target.PackageId }
-    $args = @("install", "--id", $target.PackageId, "--exact") + $target.SourceArgs + $scopeArgs + @(
-        "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"
-    )
+    $baseArgs = @("install", "--id", $target.PackageId, "--exact") + $target.SourceArgs
+    $tailArgs = @("--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity")
+    $args = $baseArgs + $scopeArgs + $tailArgs
+
     Write-WinForgeLog -Component "Apps" -Message "Installing '$label' via Winget ($($target.PackageId))..."
     $code = Invoke-WinForgeWingetCommand -ArgumentList $args -Label $label
-    # Retry once automatically on transient network/installer lock failures (skip package-not-found 0x8A150014 and user cancel)
-    if ((-not (Test-WinForgeWingetSuccessCode -ExitCode $code)) -and ($code -ne -1978335212) -and (-not ($sync -and $sync["CancelSetupRequested"]))) {
+
+    # If a forced --scope (user/machine) had no applicable installer (0x8A15002B), retry cleanly without --scope
+    if ($scopeArgs.Count -gt 0 -and ($code -in @(-1978335189, -1978335212, -1978335216)) -and (-not ($sync -and $sync["CancelSetupRequested"]))) {
+        Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "'$label' did not match scope '$effectiveScope' (ExitCode: $code). Retrying with default scope..."
+        $code = Invoke-WinForgeWingetCommand -ArgumentList ($baseArgs + $tailArgs) -Label $label -LogSummary
+    } elseif ((-not (Test-WinForgeWingetSuccessCode -ExitCode $code)) -and ($code -ne -1978335212) -and (-not ($sync -and $sync["CancelSetupRequested"]))) {
+        # Retry once automatically on transient network/installer lock failures
         Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Transient failure installing '$label' (ExitCode: $code). Retrying once..."
         Start-Sleep -Seconds 2
-        $code = Invoke-WinForgeWingetCommand -ArgumentList $args -Label $label
+        $code = Invoke-WinForgeWingetCommand -ArgumentList $args -Label $label -LogSummary
     }
     return $code
 }
@@ -231,8 +453,22 @@ function Install-WinForgeApps {
         return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = $AppIds.Count; SuccessCount = 0; FailedCount = $AppIds.Count; RebootRequired = $false; InstalledNames = @(); SkippedNames = @(); FailedNames = @($AppIds); FailedIds = @($AppIds); FailureDetails = $noWgDetails }
     }
 
-    Write-WinForgeLog -Component "Apps" -Message "Scanning installed packages to skip existing apps..."
-    $installedSet = Get-WinForgeInstalledWingetIds
+    $installedSet = $null
+    if ($sync -and $sync["InstalledWingetSet"] -and $sync["InstalledWingetScanTime"]) {
+        try {
+            if (([DateTime]::UtcNow - [DateTime]$sync["InstalledWingetScanTime"]).TotalSeconds -lt 120) {
+                $installedSet = $sync["InstalledWingetSet"]
+            }
+        } catch { }
+    }
+    if (-not $installedSet) {
+        Write-WinForgeLog -Component "Apps" -Message "Scanning installed packages to skip existing apps..."
+        $installedSet = Get-WinForgeInstalledWingetIds
+        if ($sync) {
+            $sync["InstalledWingetSet"] = $installedSet
+            $sync["InstalledWingetScanTime"] = [DateTime]::UtcNow
+        }
+    }
 
     $catalog = @{}
     foreach ($a in $sync.configs.applications) {
@@ -289,11 +525,34 @@ function Install-WinForgeApps {
 
         $code = Invoke-WinForgeWingetInstallById -RawId $app.WingetId -DisplayName $app.Name -Scope $Scope
         if (Test-WinForgeWingetSuccessCode -ExitCode $code) {
-            if ($code -eq 3010 -or $code -eq 1641) { $rebootNeed = $true }
-            Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Completed '$($app.Name)'."
-            $okCount++
-            $installedNames += [string]$app.Name
-            Invoke-WinForgePostAppConfig -App $app
+            $verifiedInstalled = Test-WinForgeWingetPackageInstalled -RawId $app.WingetId -ExpectedName $app.Name
+            if ($verifiedInstalled) {
+                if ($code -eq -1978335189 -or $code -eq -1978335135) {
+                    Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Skipped '$($app.Name)' ($($target.PackageId)) - already installed."
+                    $skipCount++
+                    $skippedNames += [string]$app.Name
+                } else {
+                    if ($code -eq 3010 -or $code -eq 1641) { $rebootNeed = $true }
+                    Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Completed '$($app.Name)'."
+                    $okCount++
+                    $installedNames += [string]$app.Name
+                    Invoke-WinForgePostAppConfig -App $app
+                }
+            } else {
+                $diag = Get-WinForgeWingetFailureReason -ExitCode ([int]$code)
+                $verifyMsg = "Installer exited ($code) but '$($app.Name)' was not detected after install."
+                Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message $verifyMsg
+                $failCount++
+                $failedNames += [string]$app.Name
+                $failedIds += [string]$id
+                $failureDetails += [PSCustomObject]@{
+                    Name      = [string]$app.Name
+                    WingetId  = [string]$app.WingetId
+                    ExitCode  = [int]$code
+                    ReasonKey = [string]$diag.ReasonKey
+                    Reason    = $verifyMsg
+                }
+            }
         } else {
             $diag = Get-WinForgeWingetFailureReason -ExitCode ([int]$code)
             Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Failed '$($app.Name)' (ExitCode: $code - $($diag.Reason))."
@@ -392,23 +651,23 @@ function Search-WinForgeWingetPackages {
 
     $results = @()
     if ([string]::IsNullOrWhiteSpace($Query) -or (-not (Test-WinForgeWinget))) { return $results }
+    $prevEnc = $null
     try {
+        try {
+            $prevEnc = [Console]::OutputEncoding
+            [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+        } catch { }
         $raw = & winget.exe search --query ($Query.Trim()) --source winget --accept-source-agreements --disable-interactivity 2>$null
-        $pastHeader = $false
-        foreach ($line in $raw) {
-            $s = [string]$line
-            if ($s -match '^\s*-{5,}') { $pastHeader = $true; continue }
-            if (-not $pastHeader) { continue }
-            if ($s -cmatch '^\s*(.+?)\s{2,}([A-Za-z0-9][A-Za-z0-9_+.-]*\.[A-Za-z0-9_+.-]+|9[A-Z0-9]{11}|XP[A-Z0-9]{12})\s+([^\s]+)') {
-                $results += [PSCustomObject]@{
-                    Name    = $Matches[1].Trim()
-                    Id      = $Matches[2].Trim()
-                    Version = $Matches[3].Trim()
-                }
+        foreach ($row in (ConvertFrom-WinForgeWingetTable -Lines $raw)) {
+            if ($row -and $row.Name -and $row.Id) {
+                $results += $row
                 if ($results.Count -ge $Limit) { break }
             }
         }
     } catch { }
+    finally {
+        if ($prevEnc) { try { [Console]::OutputEncoding = $prevEnc } catch { } }
+    }
     return $results
 }
 
