@@ -739,7 +739,20 @@ function Register-WinForgeAppsEvents {
         })
     }
     if ($sync["Controls"]["BtnAppsGoApply"]) {
-        $sync["Controls"]["BtnAppsGoApply"].Add_Click({ Set-WinForgeWizardStep 5 })
+        $sync["Controls"]["BtnAppsGoApply"].Add_Click({
+            if ($sync.IsExpressMode) {
+                if (Test-WinForgeStepReady -StepIndex 5) {
+                    Set-WinForgeWizardStep 5
+                    Invoke-WinForgeQueuedSetup -SkipConfirm
+                } else {
+                    $sync.PendingStepJump = 5
+                    $sync.PendingQuickApply = $true
+                    if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
+                }
+            } else {
+                Set-WinForgeWizardStep 5
+            }
+        })
     }
     if ($sync["Controls"]["BtnAppsToggleGroups"]) {
         $sync["Controls"]["BtnAppsToggleGroups"].Add_Click({

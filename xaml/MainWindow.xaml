@@ -502,13 +502,14 @@
                     </Style>
                 </TabControl.ItemContainerStyle>
 
-                <!-- STEP 0: HOME SCREEN (Win11Debloat-style Profile & Mode Selection) -->
+                <!-- STEP 0: HOME SCREEN (Win11Debloat-style Express Guided Mode + Profile Cards) -->
                 <TabItem Header="Home">
                     <Grid MaxWidth="1040" HorizontalAlignment="Stretch">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
+                        <Grid x:Name="GridHomeMain" Visibility="Visible">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
 
                         <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
                             <StackPanel HorizontalAlignment="Stretch" VerticalAlignment="Top">
@@ -685,38 +686,47 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <!-- Express 1-Click Scope Toggles (Win11Debloat-style instant scope control) -->
+                            <!-- Express 1-Click Scope Toggles & Smart Auto-Included Summary -->
                             <Border Background="#111722" BorderBrush="#232D3F" BorderThickness="1" CornerRadius="9" Padding="12,7" Margin="0,2,0,2">
-                                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <CheckBox x:Name="ChkQuickApps" IsChecked="True" Margin="0,2,18,2">
-                                        <TextBlock Tag="loc:OptQuickApps" Text="Install Profile Apps" FontSize="12" Foreground="#E2E8F0"/>
-                                    </CheckBox>
-                                    <CheckBox x:Name="ChkQuickCleanup" IsChecked="True" Margin="0,2,18,2">
-                                        <TextBlock Tag="loc:OptQuickCleanup" Text="Remove Bloat &amp; AI" FontSize="12" Foreground="#E2E8F0"/>
-                                    </CheckBox>
-                                    <CheckBox x:Name="ChkQuickTweaks" IsChecked="True" Margin="0,2,0,2">
-                                        <TextBlock Tag="loc:OptQuickTweaks" Text="Privacy &amp; Speed Tweaks" FontSize="12" Foreground="#E2E8F0"/>
-                                    </CheckBox>
-                                </WrapPanel>
+                                <StackPanel>
+                                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <CheckBox x:Name="ChkQuickApps" IsChecked="True" Margin="0,2,18,2">
+                                            <TextBlock Tag="loc:OptQuickApps" Text="Install Profile Apps" FontSize="12" Foreground="#E2E8F0"/>
+                                        </CheckBox>
+                                        <CheckBox x:Name="ChkQuickCleanup" IsChecked="True" Margin="0,2,18,2">
+                                            <TextBlock Tag="loc:OptQuickCleanup" Text="Remove Bloat &amp; AI" FontSize="12" Foreground="#E2E8F0"/>
+                                        </CheckBox>
+                                        <CheckBox x:Name="ChkQuickTweaks" IsChecked="True" Margin="0,2,0,2">
+                                            <TextBlock Tag="loc:OptQuickTweaks" Text="Privacy &amp; Speed Tweaks" FontSize="12" Foreground="#E2E8F0"/>
+                                        </CheckBox>
+                                    </WrapPanel>
+                                    <TextBlock x:Name="TxtHomeExpressAutoHint" Tag="loc:ExpressAutoSummaryShort" Text="Recommended mode auto-runs Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard, and Auto Fastest DNS — then asks only Optional Components &amp; Apps." FontSize="11" Foreground="#7DD3FC" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                </StackPanel>
                             </Border>
                             </StackPanel>
                         </ScrollViewer>
 
-                        <!-- Pinned Home Action Footer Bar (Focused 1-Click Express CTA + Customize) -->
+                        <!-- Pinned Home Action Footer Bar (Express Guided CTA + Instant Quick Apply + Advanced) -->
                         <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="12,9" Margin="0,8,0,0">
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button x:Name="BtnHomeCustomSetup" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0" Height="34" Padding="11,0" Tag="loc:BtnHomeCustomSetup" Content="Custom Setup"/>
-                                    <Button x:Name="BtnHomeStartWizard" Style="{StaticResource SecondaryBtn}" Margin="0,0,7,0" Height="34" Padding="12,0">
+                                    <Button x:Name="BtnHomeCustomSetup" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0" Height="34" Padding="10,0" Tag="loc:BtnHomeCustomSetup" Content="Custom Setup"/>
+                                    <Button x:Name="BtnHomeStartWizard" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0" Height="34" Padding="10,0">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Tag="loc:BtnHomeStepByStep" Text="Continue" VerticalAlignment="Center"/>
                                             <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="6,1,0,0" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
-                                    <Button x:Name="BtnHomeQuickApply" Style="{StaticResource PrimaryBtn}" Height="34" Padding="16,0">
+                                    <Button x:Name="BtnHomeQuickApply" Style="{StaticResource SecondaryBtn}" Margin="0,0,7,0" Height="34" Padding="11,0" BorderBrush="#264D73" Foreground="#7DD3FC">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="11.5" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="#FFFFFF"/>
+                                            <TextBlock Text="&#xE945;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="#7DD3FC"/>
                                             <TextBlock Tag="loc:BtnHomeQuickApply" Text="Quick Apply" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="BtnHomeExpressStart" Style="{StaticResource PrimaryBtn}" Height="34" Padding="15,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="11.5" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="#FFFFFF"/>
+                                            <TextBlock Tag="loc:BtnHomeExpressStart" Text="Recommended Setup" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
                                 </StackPanel>
@@ -730,6 +740,125 @@
                                 </Grid>
                             </DockPanel>
                         </Border>
+                        </Grid>
+
+                        <!-- EXPRESS STEP 1 OF 2: OPTIONAL WINDOWS COMPONENTS (OneDrive / Edge / Defender / Xbox) -->
+                        <Grid x:Name="GridHomeExpressModules" Visibility="Collapsed">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <DockPanel Margin="0,2,0,8">
+                                        <Border DockPanel.Dock="Right" Background="#142336" BorderBrush="#264D73" BorderThickness="1" CornerRadius="10" Padding="10,4" VerticalAlignment="Center">
+                                            <TextBlock Tag="loc:ExpressStep1Badge" Text="EXPRESS · STEP 1 / 2" FontSize="10.5" FontWeight="Bold" Foreground="#7DD3FC"/>
+                                        </Border>
+                                        <StackPanel>
+                                            <TextBlock Tag="loc:ExpressStep1Title" Text="Optional Windows Components — Your Choice" FontSize="18" FontWeight="SemiBold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
+                                            <TextBlock Tag="loc:ExpressStep1Subtitle" Text="All recommended optimizations are ready. Decide which core Windows components to remove or keep, then choose apps next." FontSize="12" Foreground="#94A3B8" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </DockPanel>
+
+                                    <Border Background="#11221B" BorderBrush="#235334" BorderThickness="1" CornerRadius="9" Padding="12,8" Margin="0,0,0,10">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Left" Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#4ADE80" Margin="0,1,9,0" VerticalAlignment="Top"/>
+                                            <TextBlock Tag="loc:ExpressAutoSummaryFull" Text="Auto-queued in Recommended Setup: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup" FontSize="11.5" Foreground="#BBF7D0" TextWrapping="Wrap"/>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <UniformGrid Columns="2" Margin="-5,0,-5,4">
+                                        <!-- OneDrive Card -->
+                                        <Border Background="#151B23" BorderBrush="#263143" BorderThickness="1.3" CornerRadius="11" Padding="14,12" Margin="5,0,5,10">
+                                            <DockPanel LastChildFill="True">
+                                                <Border x:Name="BadgeExpressOneDriveState" DockPanel.Dock="Right" Background="#1E2633" CornerRadius="9" Padding="8,2.5" VerticalAlignment="Top" Margin="8,0,0,0">
+                                                    <TextBlock x:Name="TxtExpressOneDriveState" Text="-" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                                                </Border>
+                                                <StackPanel>
+                                                    <CheckBox x:Name="ChkExpressOneDrive" IsChecked="False" Margin="0,0,0,5">
+                                                        <TextBlock Tag="loc:ChkQueueOneDrive" Text="Remove Microsoft OneDrive" FontSize="13.5" FontWeight="SemiBold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
+                                                    </CheckBox>
+                                                    <TextBlock Tag="loc:ExpressOneDriveDesc" Text="Uninstalls OneDrive client and disables automatic cloud sync policies. You can restore it later anytime." FontSize="11.5" Foreground="#94A3B8" Margin="24,0,0,0" TextWrapping="Wrap"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+
+                                        <!-- Microsoft Edge Card -->
+                                        <Border Background="#151B23" BorderBrush="#263143" BorderThickness="1.3" CornerRadius="11" Padding="14,12" Margin="5,0,5,10">
+                                            <DockPanel LastChildFill="True">
+                                                <Border x:Name="BadgeExpressEdgeState" DockPanel.Dock="Right" Background="#1E2633" CornerRadius="9" Padding="8,2.5" VerticalAlignment="Top" Margin="8,0,0,0">
+                                                    <TextBlock x:Name="TxtExpressEdgeState" Text="-" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                                                </Border>
+                                                <StackPanel>
+                                                    <CheckBox x:Name="ChkExpressEdge" IsChecked="False" Margin="0,0,0,5">
+                                                        <TextBlock Tag="loc:ChkQueueRemoveEdge" Text="Remove Microsoft Edge (keeps WebView2)" FontSize="13.5" FontWeight="SemiBold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
+                                                    </CheckBox>
+                                                    <TextBlock Tag="loc:ExpressEdgeDesc" Text="Cleanly removes Edge browser while preserving WebView2 Runtime required by desktop apps and widgets." FontSize="11.5" Foreground="#94A3B8" Margin="24,0,0,0" TextWrapping="Wrap"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+
+                                        <!-- Windows Defender Card -->
+                                        <Border Background="#151B23" BorderBrush="#263143" BorderThickness="1.3" CornerRadius="11" Padding="14,12" Margin="5,0,5,10">
+                                            <DockPanel LastChildFill="True">
+                                                <Border x:Name="BadgeExpressDefenderState" DockPanel.Dock="Right" Background="#1E2633" CornerRadius="9" Padding="8,2.5" VerticalAlignment="Top" Margin="8,0,0,0">
+                                                    <TextBlock x:Name="TxtExpressDefenderState" Text="-" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                                                </Border>
+                                                <StackPanel>
+                                                    <CheckBox x:Name="ChkExpressDefender" IsChecked="False" Margin="0,0,0,5">
+                                                        <TextBlock Tag="loc:ChkQueueDisableDefender" Text="Disable Windows Defender &amp; SmartScreen" FontSize="13.5" FontWeight="SemiBold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
+                                                    </CheckBox>
+                                                    <TextBlock Tag="loc:ExpressDefenderDesc" Text="Turns off real-time antivirus scanning and SmartScreen via Group Policy. Only disable if using another AV or test box." FontSize="11.5" Foreground="#94A3B8" Margin="24,0,0,0" TextWrapping="Wrap"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+
+                                        <!-- Xbox & Game Bar Card -->
+                                        <Border Background="#151B23" BorderBrush="#263143" BorderThickness="1.3" CornerRadius="11" Padding="14,12" Margin="5,0,5,10">
+                                            <DockPanel LastChildFill="True">
+                                                <Border x:Name="BadgeExpressXboxState" DockPanel.Dock="Right" Background="#1E2633" CornerRadius="9" Padding="8,2.5" VerticalAlignment="Top" Margin="8,0,0,0">
+                                                    <TextBlock x:Name="TxtExpressXboxState" Text="-" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                                                </Border>
+                                                <StackPanel>
+                                                    <CheckBox x:Name="ChkExpressXbox" IsChecked="False" Margin="0,0,0,5">
+                                                        <TextBlock Tag="loc:ChkQueueRemoveXbox" Text="Remove Xbox &amp; Game Bar" FontSize="13.5" FontWeight="SemiBold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
+                                                    </CheckBox>
+                                                    <TextBlock Tag="loc:ExpressXboxDesc" Text="Removes Xbox Appx apps and Game Bar overlay. Leave unchecked if you play PC Game Pass or Xbox Live games." FontSize="11.5" Foreground="#94A3B8" Margin="24,0,0,0" TextWrapping="Wrap"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                    </UniformGrid>
+
+                                    <Border x:Name="BorderExpressDefenderWarn" Visibility="Collapsed" Background="#2A2013" BorderBrush="#784F16" BorderThickness="1" CornerRadius="9" Padding="12,8" Margin="0,2,0,4">
+                                        <DockPanel>
+                                            <Button x:Name="BtnExpressOpenSecurity" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="26" Padding="10,0" Margin="10,0,0,0" Tag="loc:BtnOpenSecurity" Content="Open Windows Security" BorderBrush="#784F16" Foreground="#FDE68A" FontSize="11"/>
+                                            <TextBlock Tag="loc:TipDefenderTamper" Text="Windows Security Tamper Protection is ON. Turn it off in Windows Security first so Defender stays disabled." Foreground="#FDE68A" FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+
+                            <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="12,9" Margin="0,8,0,0">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button x:Name="BtnExpressSwitchAdvanced" Style="{StaticResource SecondaryBtn}" Height="34" Padding="11,0" Margin="0,0,7,0" Tag="loc:BtnExpressAdvanced" Content="Advanced (All 5 Steps)"/>
+                                        <Button x:Name="BtnExpressToApps" Style="{StaticResource PrimaryBtn}" Height="34" Padding="16,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Tag="loc:BtnExpressToApps" Text="Next: Select Apps" VerticalAlignment="Center"/>
+                                                <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="7,1,0,0" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                    <Button x:Name="BtnExpressBackHome" Style="{StaticResource SecondaryBtn}" Height="34" Padding="12,0" HorizontalAlignment="Left">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE72B;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="0,1,6,0" VerticalAlignment="Center"/>
+                                            <TextBlock Tag="loc:BtnExpressBackHome" Text="Back to Profiles" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                </DockPanel>
+                            </Border>
+                        </Grid>
                     </Grid>
                 </TabItem>
 
@@ -748,7 +877,7 @@
                                 <TextBlock x:Name="TxtAppSelectionCount" Text="0 selected" VerticalAlignment="Center" Foreground="#4CC2FF" FontWeight="SemiBold" FontSize="12.5" Margin="0,0,10,0"/>
                                 <Button x:Name="BtnAppsGoApply" Style="{StaticResource PrimaryBtn}" Height="27" Padding="11,0" FontSize="11.5">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Tag="loc:BtnGoApply" Text="Apply Selected" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="TxtAppsGoApplyLabel" Tag="loc:BtnGoApply" Text="Apply Selected" VerticalAlignment="Center"/>
                                         <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="10" Margin="6,1,0,0" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
@@ -1784,27 +1913,35 @@
                     </Button>
                 </StackPanel>
 
-                <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,3">
-                        <Button x:Name="BtnStepNav1" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepApps" Content="1. Apps"/>
-                        <Button x:Name="BtnStepNav2" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepGpu" Content="2. GPU"/>
-                        <Button x:Name="BtnStepNav3" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepCleanup" Content="3. Cleanup"/>
-                        <Button x:Name="BtnStepNav4" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepTweaks" Content="4. Tweaks"/>
-                        <Button x:Name="BtnStepNav5" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Tag="loc:NavStepApply" Content="5. Apply"/>
+                <Grid Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <StackPanel x:Name="WizardNavAdvancedPanel" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,3">
+                            <Button x:Name="BtnStepNav1" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepApps" Content="1. Apps"/>
+                            <Button x:Name="BtnStepNav2" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepGpu" Content="2. GPU"/>
+                            <Button x:Name="BtnStepNav3" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepCleanup" Content="3. Cleanup"/>
+                            <Button x:Name="BtnStepNav4" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepTweaks" Content="4. Tweaks"/>
+                            <Button x:Name="BtnStepNav5" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Tag="loc:NavStepApply" Content="5. Apply"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <Rectangle x:Name="StepDot1" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
+                            <Rectangle x:Name="StepDot2" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
+                            <Rectangle x:Name="StepDot3" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
+                            <Rectangle x:Name="StepDot4" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
+                            <Rectangle x:Name="StepDot5" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
+                            <TextBlock x:Name="TxtWizardStepLabel" Text="Step 1 of 5" FontSize="10.5" FontWeight="Medium" Foreground="#94A3B8" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                        <Rectangle x:Name="StepDot1" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
-                        <Rectangle x:Name="StepDot2" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
-                        <Rectangle x:Name="StepDot3" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
-                        <Rectangle x:Name="StepDot4" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
-                        <Rectangle x:Name="StepDot5" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
-                        <TextBlock x:Name="TxtWizardStepLabel" Text="Step 1 of 5" FontSize="10.5" FontWeight="Medium" Foreground="#94A3B8" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                    <StackPanel x:Name="WizardNavExpressPanel" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                        <Border Background="#142336" BorderBrush="#264D73" BorderThickness="1" CornerRadius="8" Padding="10,4" Margin="0,0,8,0">
+                            <TextBlock x:Name="TxtExpressNavLabel" Tag="loc:ExpressStep2NavLabel" Text="Recommended Express — Step 2 / 2: Select Applications" FontSize="11.5" FontWeight="SemiBold" Foreground="#7DD3FC"/>
+                        </Border>
+                        <Button x:Name="BtnExpressNavAdvanced" Style="{StaticResource SecondaryBtn}" Height="26" Padding="10,0" FontSize="11" Tag="loc:BtnExpressAdvanced" Content="Advanced (All 5 Steps)"/>
                     </StackPanel>
-                </StackPanel>
+                </Grid>
 
                 <Button x:Name="BtnWizardNext" Grid.Column="2" Style="{StaticResource PrimaryBtn}" Height="32" Padding="16,0">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Tag="loc:BtnWizardNext" Text="Next" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TxtWizardNextLabel" Tag="loc:BtnWizardNext" Text="Next" VerticalAlignment="Center"/>
                         <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="7,1,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>

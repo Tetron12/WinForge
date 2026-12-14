@@ -1395,6 +1395,64 @@ $tweaksSrc53 = Get-Content -LiteralPath (Join-Path $root "functions\Tweaks.ps1")
 $dnsResilientOk53 = ($null -ne (Get-Command Get-WinForgeTargetDnsAdapters -ErrorAction SilentlyContinue)) -and ($dnsTargetAdapters53.Count -ge 0) -and ($tweaksSrc53 -match 'netsh\.exe interface ipv4 set dnsservers') -and ($tweaksSrc53 -match 'AdminStatus -eq "Up"')
 Assert-True $dnsResilientOk53 "Wave 53: Resilient DNS adapter discovery (physical/virtual/unplugged) and netsh IPv4 fallback verified"
 
+# 54. Win11Debloat-Style Guided Express Mode, Smart Maintenance & Auto Fastest DNS
+$smFnOk54 = ($null -ne (Get-Command Test-WinForgeSystemHealthNeeded -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Invoke-WinForgeSmartMaintenance -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Select-WinForgeFastestDnsProvider -ErrorAction SilentlyContinue))
+$smDryRes54 = Invoke-WinForgeSmartMaintenance -DryRun
+$smDryOk54 = ($null -ne $smDryRes54) -and ($smDryRes54.Success -eq $true) -and ($smDryRes54.DnsFlushed -eq $true)
+$sync.DnsBenchmark = [Hashtable]::Synchronized(@{ Running = $false; Completed = $true; WinnerKey = "Cloudflare"; WinnerAvgMs = 4.2; AvgByKey = @{ Cloudflare = 4.2 }; FamilyMap = @{} })
+$autoDnsPicked54 = Select-WinForgeFastestDnsProvider
+$autoDnsOk54 = ($autoDnsPicked54 -eq "Cloudflare")
+$sync.DnsBenchmark = $null
+$expressXamlOk54 = ($xamlSrc52 -match 'x:Name="GridHomeMain"') -and ($xamlSrc52 -match 'x:Name="GridHomeExpressModules"') -and ($xamlSrc52 -match 'x:Name="BtnHomeExpressStart"') -and ($xamlSrc52 -match 'x:Name="ChkExpressOneDrive"') -and ($xamlSrc52 -match 'x:Name="ChkExpressEdge"') -and ($xamlSrc52 -match 'x:Name="ChkExpressDefender"') -and ($xamlSrc52 -match 'x:Name="ChkExpressXbox"') -and ($xamlSrc52 -match 'x:Name="BtnExpressToApps"') -and ($xamlSrc52 -match 'x:Name="WizardNavExpressPanel"') -and ($xamlSrc52 -match 'x:Name="BtnExpressNavAdvanced"')
+$expressUiOk54 = $false
+if ($expressXamlOk54) {
+    try {
+        [xml]$xr54 = $xamlSrc52 -replace 'mc:Ignorable="d"', '' -replace 'x:Class="[^"]+"', ''
+        $rdr54 = New-Object System.Xml.XmlNodeReader $xr54
+        $win54 = [Windows.Markup.XamlReader]::Load($rdr54)
+        $sync.Form = $win54
+        $sync.Controls = @{}
+        foreach ($en54 in @("GridHomeMain", "GridHomeExpressModules", "BtnHomeExpressStart", "ChkExpressOneDrive", "ChkExpressEdge", "ChkExpressDefender", "ChkExpressXbox", "ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox", "BtnExpressToApps", "BtnExpressBackHome", "WizardNavAdvancedPanel", "WizardNavExpressPanel", "TxtWizardNextLabel", "TxtAppsGoApplyLabel", "BtnWizardNext", "WizardNavBar", "MainTabs", "CmbDnsProvider", "CmbPowerPlan", "ChkPostCleanup", "ChkRestorePoint", "TxtReviewLivePct")) {
+            $el54 = $win54.FindName($en54)
+            if ($el54) { $sync.Controls[$en54] = $el54 }
+        }
+        $sync.DnsItems = @(
+            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "__KEEP__"; Display = "Keep" })),
+            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "__AUTO__"; Display = "Auto" }))
+        )
+        $sync.Controls["CmbDnsProvider"].ItemsSource = $sync.DnsItems
+        Set-WinForgeExpressRecommendedDefaults -ProfileKey "EssentialFresh"
+        $defOk54 = ($sync.SelectedSmartMaintenance -eq $true) -and ($sync.SelectedPowerPlanGuid -eq "ULTIMATE") -and ($sync.SelectedHostsGuard -eq $true) -and ($sync.SelectedDns -eq "__AUTO__") -and ($sync.Controls["ChkPostCleanup"].IsChecked -eq $true)
+        Set-WinForgeExpressHomeView -ShowModules $true
+        $sync.Controls["ChkExpressOneDrive"].IsChecked = $true
+        $sync.Controls["ChkExpressEdge"].IsChecked = $true
+        Sync-WinForgeExpressModuleChecks -Source "Express"
+        $modSyncOk54 = ($sync.Controls["GridHomeExpressModules"].Visibility -eq [System.Windows.Visibility]::Visible) -and ($sync.Controls["ChkQueueOneDrive"].IsChecked -eq $true) -and ($sync.Controls["ChkQueueRemoveEdge"].IsChecked -eq $true)
+        $sync.IsExpressMode = $true
+        Set-WinForgeWizardStep 1
+        $expNavOk54 = ($sync.Controls["WizardNavExpressPanel"].Visibility -eq [System.Windows.Visibility]::Visible) -and ($sync.Controls["WizardNavAdvancedPanel"].Visibility -eq [System.Windows.Visibility]::Collapsed)
+        $dry54 = New-WinForgeDryRunCommandReport
+        $dryOk54 = ($dry54 -match '\[SmartMaint\]') -and ($dry54 -match '\[PowerPlan\]') -and ($dry54 -match '\[HostsGuard\]') -and ($dry54 -match 'Select-WinForgeFastestDnsProvider')
+        $expressUiOk54 = $defOk54 -and $modSyncOk54 -and $expNavOk54 -and $dryOk54
+        $sync.IsExpressMode = $false
+        $sync.InExpressModulesView = $false
+        $win54.Close()
+    } catch { }
+    $sync.Form = $null
+    $sync.Controls = $null
+}
+$sync.SelectedSmartMaintenance = $true
+$sync.SelectedDns = "__AUTO__"
+$cfg54 = Join-Path (Get-WinForgeTempDir) "express_cfg_54.json"
+$null = Export-WinForgeConfig -FilePath $cfg54
+$json54 = Get-Content -LiteralPath $cfg54 -Raw | ConvertFrom-Json
+$sync.SelectedSmartMaintenance = $false; $sync.SelectedDns = "__KEEP__"
+$null = Import-WinForgeConfig -FilePath $cfg54
+$cfgOk54 = ($json54.SmartMaintenance -eq $true) -and ($json54.Dns -eq "__AUTO__") -and ($sync.SelectedSmartMaintenance -eq $true) -and ($sync.SelectedDns -eq "__AUTO__")
+Remove-Item -LiteralPath $cfg54 -Force -ErrorAction SilentlyContinue
+$hlDry54 = (& cmd.exe /c "`"$cmdLauncherPath52`" -Headless -Preset EssentialFresh -DryRun -NoElevation" 2>&1) -join "`n"
+Assert-True ($smFnOk54 -and $smDryOk54 -and $autoDnsOk54 -and $expressXamlOk54 -and $expressUiOk54 -and $cfgOk54 -and ($LASTEXITCODE -eq 0)) "Wave 54: Win11Debloat Express flow, Smart Maintenance, Ultimate Power, Hosts Guard & Auto-Fastest DNS verified"
+
 Remove-Item -LiteralPath $distScript -Force -ErrorAction SilentlyContinue
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })

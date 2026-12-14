@@ -199,6 +199,45 @@ function Start-WinForgeAutoDnsBenchmark {
     return $sync.DnsBenchmarkTask
 }
 
+function Select-WinForgeFastestDnsProvider {
+    <# Returns the fastest measured root DNS provider key, running a single fast probe round if no benchmark winner exists yet. #>
+    param([switch]$ForceProbe)
+
+    if (-not $ForceProbe -and $sync -and $sync.DnsBenchmark -and $sync.DnsBenchmark.WinnerKey -and ([double]$sync.DnsBenchmark.WinnerAvgMs -gt 0)) {
+        return [string]$sync.DnsBenchmark.WinnerKey
+    }
+
+    $roots = @(Get-WinForgeDnsRootProviders)
+    if ($roots.Count -eq 0) { return "" }
+    if ((Get-Command Test-WinForgeInternetConnection -ErrorAction SilentlyContinue) -and (-not (Test-WinForgeInternetConnection))) {
+        return ""
+    }
+
+    $scores = Invoke-WinForgeDnsBenchmarkRound -Providers $roots -TimeoutMs 900
+    $bestKey = ""
+    $bestMs = [double]::MaxValue
+    foreach ($r in $roots) {
+        $val = if ($scores.ContainsKey($r.Key)) { [double]$scores[$r.Key] } else { -1 }
+        if ($val -gt 0 -and $val -lt $bestMs) {
+            $bestMs = $val
+            $bestKey = [string]$r.Key
+        }
+    }
+    if ($bestKey -and $sync) {
+        if (-not $sync.DnsBenchmark) {
+            $sync.DnsBenchmark = [Hashtable]::Synchronized(@{
+                Running = $false; Completed = $true; RoundsCompleted = 1; TotalRounds = 1
+                WinnerKey = $bestKey; WinnerAvgMs = $bestMs; AvgByKey = $scores; FamilyMap = @{}
+            })
+        } else {
+            $sync.DnsBenchmark.WinnerKey = $bestKey
+            $sync.DnsBenchmark.WinnerAvgMs = $bestMs
+            $sync.DnsBenchmark.AvgByKey = $scores
+        }
+    }
+    return $bestKey
+}
+
 function Set-WinForgeSleepPrevention {
     <# Keeps Windows awake during long unattended package installs and clears the lock cleanly afterward. #>
     param([bool]$Enable = $true)

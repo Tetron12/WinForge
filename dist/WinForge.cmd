@@ -1192,6 +1192,45 @@ function Start-WinForgeAutoDnsBenchmark {
     return $sync.DnsBenchmarkTask
 }
 
+function Select-WinForgeFastestDnsProvider {
+    <# Returns the fastest measured root DNS provider key, running a single fast probe round if no benchmark winner exists yet. #>
+    param([switch]$ForceProbe)
+
+    if (-not $ForceProbe -and $sync -and $sync.DnsBenchmark -and $sync.DnsBenchmark.WinnerKey -and ([double]$sync.DnsBenchmark.WinnerAvgMs -gt 0)) {
+        return [string]$sync.DnsBenchmark.WinnerKey
+    }
+
+    $roots = @(Get-WinForgeDnsRootProviders)
+    if ($roots.Count -eq 0) { return "" }
+    if ((Get-Command Test-WinForgeInternetConnection -ErrorAction SilentlyContinue) -and (-not (Test-WinForgeInternetConnection))) {
+        return ""
+    }
+
+    $scores = Invoke-WinForgeDnsBenchmarkRound -Providers $roots -TimeoutMs 900
+    $bestKey = ""
+    $bestMs = [double]::MaxValue
+    foreach ($r in $roots) {
+        $val = if ($scores.ContainsKey($r.Key)) { [double]$scores[$r.Key] } else { -1 }
+        if ($val -gt 0 -and $val -lt $bestMs) {
+            $bestMs = $val
+            $bestKey = [string]$r.Key
+        }
+    }
+    if ($bestKey -and $sync) {
+        if (-not $sync.DnsBenchmark) {
+            $sync.DnsBenchmark = [Hashtable]::Synchronized(@{
+                Running = $false; Completed = $true; RoundsCompleted = 1; TotalRounds = 1
+                WinnerKey = $bestKey; WinnerAvgMs = $bestMs; AvgByKey = $scores; FamilyMap = @{}
+            })
+        } else {
+            $sync.DnsBenchmark.WinnerKey = $bestKey
+            $sync.DnsBenchmark.WinnerAvgMs = $bestMs
+            $sync.DnsBenchmark.AvgByKey = $scores
+        }
+    }
+    return $bestKey
+}
+
 function Set-WinForgeSleepPrevention {
     <# Keeps Windows awake during long unattended package installs and clears the lock cleanly afterward. #>
     param([bool]$Enable = $true)
@@ -2220,10 +2259,11 @@ function Export-WinForgeConfig {
             ComputerName      = $compNameOut
             Dns               = $dnsOut
             UpdatePolicy    = $updatePolicyOut
-            PowerPlanGuid   = $powerPlanOut
-            Hibernation     = $hiberOut
-            HostsGuard      = $hostsGuardOut
-            ServiceModes    = $svcModesOut
+            PowerPlanGuid     = $powerPlanOut
+            Hibernation       = $hiberOut
+            HostsGuard        = $hostsGuardOut
+            SmartMaintenance  = [bool]$sync["SelectedSmartMaintenance"]
+            ServiceModes      = $svcModesOut
             GpuPrimaryTool  = $gpuToolOut
             GpuDdu          = $gpuDduOut
         }
@@ -2277,6 +2317,7 @@ function Import-WinForgeConfig {
         $sync.SelectedPowerPlanGuid   = if ($cfg.PSObject.Properties["PowerPlanGuid"] -and $cfg.PowerPlanGuid) { [string]$cfg.PowerPlanGuid } else { "" }
         $sync.SelectedHibernation     = if ($cfg.PSObject.Properties["Hibernation"] -and $null -ne $cfg.Hibernation) { [bool]$cfg.Hibernation } else { $null }
         $sync.SelectedHostsGuard      = if ($cfg.PSObject.Properties["HostsGuard"] -and $null -ne $cfg.HostsGuard) { [bool]$cfg.HostsGuard } else { $null }
+        $sync.SelectedSmartMaintenance = [bool]($cfg.PSObject.Properties["SmartMaintenance"] -and $cfg.SmartMaintenance)
         $svcMapIn = @{}
         if ($cfg.PSObject.Properties["ServiceModes"] -and $cfg.ServiceModes) {
             foreach ($sp in $cfg.ServiceModes.PSObject.Properties) {
@@ -4035,6 +4076,19 @@ function Restore-WinForgeServicesSnapshot {
     }
 }
 
+function Test-WinForgeSystemHealthNeeded {
+    <# Runs fast DISM /CheckHealth (~1s) to detect whether deep DISM RestoreHealth + SFC repair is actually needed. #>
+    if (-not (Test-WinForgeAdmin)) { return $false }
+    try {
+        $out = (& dism.exe /Online /Cleanup-Image /CheckHealth 2>&1) -join " "
+        if ($LASTEXITCODE -ne 0) { return $true }
+        if ($out -match 'repairable|corrupted|component store corruption') { return $true }
+        return $false
+    } catch {
+        return $false
+    }
+}
+
 function Invoke-WinForgeMaintenanceTask {
     <# Runs built-in Windows maintenance repairs (SystemHealth DISM/SFC, WingetReset, or NetworkFlush) cleanly. #>
     param(
@@ -4101,6 +4155,64 @@ function Invoke-WinForgeMaintenanceTask {
         return $false
     }
     return $false
+}
+
+function Invoke-WinForgeSmartMaintenance {
+    <# Automatically runs Winget repair/reset or DISM+SFC only when health checks detect a problem, then flushes DNS cache. #>
+    param(
+        [switch]$DryRun,
+        [switch]$SkipSystemImageCheck
+    )
+
+    $wingetFixed = $false
+    $sysFixed = $false
+    $dnsFlushed = $false
+
+    $wgOk = if (Get-Command Test-WinForgeWinget -ErrorAction SilentlyContinue) { Test-WinForgeWinget } else { $true }
+    $hasNet = if (Get-Command Test-WinForgeInternetConnection -ErrorAction SilentlyContinue) { Test-WinForgeInternetConnection } else { $true }
+    $wgFresh = if ($wgOk -and (Get-Command Test-WinForgeWingetSourceFresh -ErrorAction SilentlyContinue)) { Test-WinForgeWingetSourceFresh -MaxAgeHours 12 } else { $wgOk }
+    if (-not $wgOk -or ((-not $wgFresh) -and $hasNet)) {
+        if ($DryRun) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [SmartMaint] Winget repair/source reset needed (Ready=$wgOk, Fresh=$wgFresh)"
+            $wingetFixed = $true
+        } else {
+            Write-WinForgeLog -Component "Maintenance" -Message "Smart Maintenance: refreshing or repairing Winget..."
+            $wingetFixed = [bool](Invoke-WinForgeMaintenanceTask -TaskKind "WingetReset")
+        }
+    } else {
+        Write-WinForgeLog -Level "INFO" -Component "Maintenance" -Message "Smart Maintenance: Winget is healthy; source reset skipped."
+    }
+
+    if (-not $SkipSystemImageCheck) {
+        if (-not (Test-WinForgeAdmin)) {
+            Write-WinForgeLog -Level "INFO" -Component "Maintenance" -Message "Smart Maintenance: skipping DISM/SFC image check (admin rights required)."
+        } elseif ($DryRun) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [SmartMaint] Fast DISM /CheckHealth -> run RestoreHealth + SFC only if corruption detected"
+        } elseif (Test-WinForgeSystemHealthNeeded) {
+            Write-WinForgeLog -Level "WARN" -Component "Maintenance" -Message "Smart Maintenance: image health issue detected; running DISM + SFC repair..."
+            $sysFixed = [bool](Invoke-WinForgeMaintenanceTask -TaskKind "SystemHealth")
+        } else {
+            Write-WinForgeLog -Level "INFO" -Component "Maintenance" -Message "Smart Maintenance: Windows component store is healthy; DISM RestoreHealth & SFC skipped."
+        }
+    }
+
+    if ($DryRun) {
+        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [SmartMaint] Clear DNS resolver cache (ipconfig /flushdns)"
+        $dnsFlushed = $true
+    } else {
+        try {
+            if (Get-Command Clear-DnsClientCache -ErrorAction SilentlyContinue) { Clear-DnsClientCache -ErrorAction SilentlyContinue }
+            $null = & ipconfig.exe /flushdns 2>$null
+            $dnsFlushed = ($LASTEXITCODE -eq 0)
+        } catch { }
+    }
+
+    return [PSCustomObject]@{
+        Success        = $true
+        WingetRepaired = $wingetFixed
+        SystemRepaired = $sysFixed
+        DnsFlushed     = $dnsFlushed
+    }
 }
 
 # === Module: StartupManager.ps1 ===
@@ -6138,7 +6250,20 @@ function Register-WinForgeAppsEvents {
         })
     }
     if ($sync["Controls"]["BtnAppsGoApply"]) {
-        $sync["Controls"]["BtnAppsGoApply"].Add_Click({ Set-WinForgeWizardStep 5 })
+        $sync["Controls"]["BtnAppsGoApply"].Add_Click({
+            if ($sync.IsExpressMode) {
+                if (Test-WinForgeStepReady -StepIndex 5) {
+                    Set-WinForgeWizardStep 5
+                    Invoke-WinForgeQueuedSetup -SkipConfirm
+                } else {
+                    $sync.PendingStepJump = 5
+                    $sync.PendingQuickApply = $true
+                    if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
+                }
+            } else {
+                Set-WinForgeWizardStep 5
+            }
+        })
     }
     if ($sync["Controls"]["BtnAppsToggleGroups"]) {
         $sync["Controls"]["BtnAppsToggleGroups"].Add_Click({
@@ -6726,12 +6851,46 @@ function Show-WinForgeUI {
     )
 
     $sync.Controls["BtnHomeStartWizard"].Add_Click({
+        $sync.IsExpressMode = $false
+        Set-WinForgeExpressHomeView -ShowModules $false
         $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
         if ($prof -ne "Custom" -and (-not $sync.UserOverrodeSelections) -and ($sync.LastAppliedProfileKey -ne $prof)) {
             Set-WinForgePresetSelections -ProfileKey $prof
         }
         Set-WinForgeWizardStep 1
     })
+    if ($sync.Controls["BtnHomeExpressStart"]) {
+        $sync.Controls["BtnHomeExpressStart"].Add_Click({
+            $prof = if ($sync.SelectedHomeProfile -and $sync.SelectedHomeProfile -ne "Custom") { $sync.SelectedHomeProfile } else { "EssentialFresh" }
+            $sync.SelectedHomeProfile = $prof
+            $sync.IsExpressMode = $true
+            Set-WinForgeExpressRecommendedDefaults -ProfileKey $prof
+            Sync-WinForgeExpressModuleChecks -Source "Queue"
+            Set-WinForgeExpressHomeView -ShowModules $true
+        })
+    }
+    if ($sync.Controls["BtnExpressBackHome"]) {
+        $sync.Controls["BtnExpressBackHome"].Add_Click({
+            $sync.IsExpressMode = $false
+            Set-WinForgeExpressHomeView -ShowModules $false
+        })
+    }
+    if ($sync.Controls["BtnExpressToApps"]) {
+        $sync.Controls["BtnExpressToApps"].Add_Click({
+            $sync.IsExpressMode = $true
+            Sync-WinForgeExpressModuleChecks -Source "Express"
+            Set-WinForgeWizardStep 1
+        })
+    }
+    foreach ($advBtn in @("BtnExpressSwitchAdvanced", "BtnExpressNavAdvanced")) {
+        if ($sync.Controls[$advBtn]) {
+            $sync.Controls[$advBtn].Add_Click({
+                $sync.IsExpressMode = $false
+                Set-WinForgeExpressHomeView -ShowModules $false
+                Set-WinForgeWizardStep 1
+            })
+        }
+    }
     if ($sync.Controls["BtnHomeCustomSetup"]) {
         $sync.Controls["BtnHomeCustomSetup"].ToolTip = Get-WinForgeText -Key "TipHomeCustomSetup"
         $sync.Controls["BtnHomeCustomSetup"].Add_Click({
@@ -6750,7 +6909,7 @@ function Show-WinForgeUI {
         if (-not (Test-WinForgeStepReady -StepIndex 5)) {
             if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
                 if (-not $sync.UserOverrodeSelections) {
-                    Set-WinForgePresetSelections -ProfileKey $prof
+                    Set-WinForgeExpressRecommendedDefaults -ProfileKey $prof
                 }
                 $sync.PendingStepJump = 5
                 $sync.PendingQuickApply = $true
@@ -6760,7 +6919,7 @@ function Show-WinForgeUI {
         }
         if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
             if (-not $sync.UserOverrodeSelections) {
-                Set-WinForgePresetSelections -ProfileKey $prof
+                Set-WinForgeExpressRecommendedDefaults -ProfileKey $prof
             }
             Set-WinForgeWizardStep 5
             Invoke-WinForgeQueuedSetup -SkipConfirm
@@ -6778,13 +6937,33 @@ function Show-WinForgeUI {
 
     $sync.Controls["BtnWizardBack"].Add_Click({
         $cur = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
+        if ($sync.IsExpressMode -and $cur -eq 1) {
+            Set-WinForgeExpressHomeView -ShowModules $true
+            Set-WinForgeWizardStep 0
+            return
+        }
         Set-WinForgeWizardStep ([Math]::Max(0, $cur - 1))
     })
     $sync.Controls["BtnWizardNext"].Add_Click({
         $cur = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
+        if ($sync.IsExpressMode -and $cur -eq 1) {
+            if (Test-WinForgeStepReady -StepIndex 5) {
+                Set-WinForgeWizardStep 5
+                Invoke-WinForgeQueuedSetup -SkipConfirm
+            } else {
+                $sync.PendingStepJump = 5
+                $sync.PendingQuickApply = $true
+                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
+            }
+            return
+        }
         Set-WinForgeWizardStep ([Math]::Min(5, $cur + 1))
     })
-    $sync.Controls["BtnWizardHome"].Add_Click({ Set-WinForgeWizardStep 0 })
+    $sync.Controls["BtnWizardHome"].Add_Click({
+        $sync.IsExpressMode = $false
+        Set-WinForgeExpressHomeView -ShowModules $false
+        Set-WinForgeWizardStep 0
+    })
     for ($dotIdx = 1; $dotIdx -le 5; $dotIdx++) {
         $dCtrl = $sync.Controls["StepDot$dotIdx"]
         if ($dCtrl) {
@@ -7006,17 +7185,29 @@ function Show-WinForgeUI {
     Register-WinForgeCheckBoxChanged -ControlName "ChkDebloatSelectedOnly" -Handler { Update-WinForgeDebloatView }
     foreach ($topCleanupCtrl in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox")) {
         Register-WinForgeCheckBoxChanged -ControlName $topCleanupCtrl -Handler {
-            $sync.UserOverrodeSelections = $true
+            if (-not $sync.SyncingExpressChecks) { $sync.UserOverrodeSelections = $true }
+            Sync-WinForgeExpressModuleChecks -Source "Queue"
             Update-WinForgeDebloatSelectionCount
             Sync-WinForgeDefenderTamperBanner
         }
     }
-    if ($sync.Controls["BtnOpenSecurity"]) {
-        $sync.Controls["BtnOpenSecurity"].Add_Click({
-            try { Start-Process "windowsdefender://threatsettings" } catch {
-                try { Start-Process "ms-settings:windowsdefender" } catch { }
+    foreach ($expChkCtrl in @("ChkExpressOneDrive", "ChkExpressEdge", "ChkExpressDefender", "ChkExpressXbox")) {
+        if ($sync.Controls[$expChkCtrl]) {
+            Register-WinForgeCheckBoxChanged -ControlName $expChkCtrl -Handler {
+                if (-not $sync.SyncingExpressChecks) { $sync.UserOverrodeSelections = $true }
+                Sync-WinForgeExpressModuleChecks -Source "Express"
+                Update-WinForgeDebloatSelectionCount
             }
-        })
+        }
+    }
+    foreach ($secBtnName in @("BtnOpenSecurity", "BtnExpressOpenSecurity")) {
+        if ($sync.Controls[$secBtnName]) {
+            $sync.Controls[$secBtnName].Add_Click({
+                try { Start-Process "windowsdefender://threatsettings" } catch {
+                    try { Start-Process "ms-settings:windowsdefender" } catch { }
+                }
+            })
+        }
     }
     $wireStep3Restore = {
         param([string]$BtnName, [string]$ConfirmKey, [string]$DoneKey, [string]$FnName)
@@ -7294,7 +7485,10 @@ function Show-WinForgeUI {
         } -OnComplete { Start-WinForgeAutoTweaksScan }
     })
 
-    $dnsModels = @(Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "__KEEP__"; Display = (Get-WinForgeText -Key "DnsKeepCurrent") }))
+    $dnsModels = @(
+        (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "__KEEP__"; Display = (Get-WinForgeText -Key "DnsKeepCurrent") })),
+        (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "__AUTO__"; Display = (Get-WinForgeText -Key "DnsAutoFastest") }))
+    )
     foreach ($dn in $sync.configs.dns.PSObject.Properties.Name) {
         $dnsModels += Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = $dn; Display = $dn })
     }
@@ -7364,6 +7558,14 @@ function Show-WinForgeUI {
             if ($sync.UpdatingUpdateCombo) { return }
             $sel = $sync.Controls["CmbUpdatePolicy"].SelectedItem
             $sync.SelectedUpdatePolicy = if ($sel) { [string]$sel.RawKey } else { "Keep" }
+            if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+        })
+    }
+    if ($sync.Controls["CmbPowerPlan"]) {
+        $sync.Controls["CmbPowerPlan"].Add_SelectionChanged({
+            if ($sync.UpdatingPowerCombo) { return }
+            $sel = $sync.Controls["CmbPowerPlan"].SelectedItem
+            if ($sel -and $sel.RawKey) { $sync.SelectedPowerPlanGuid = [string]$sel.RawKey }
             if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
         })
     }
@@ -7894,12 +8096,14 @@ function Sync-WinForgeCleanupBadge {
 }
 
 function Sync-WinForgeDefenderTamperBanner {
-    <# Shows a contextual one-click Windows Security banner in Step 3 when Defender disable is checked while Tamper Protection is ON. #>
+    <# Shows a contextual one-click Windows Security banner in Step 3 and Express view when Defender disable is checked while Tamper Protection is ON. #>
     if (-not $sync.Controls) { return }
-    if ($sync.Controls["BorderDefenderTamperWarn"]) {
-        $defChecked = [bool]($sync.Controls["ChkQueueDisableDefender"] -and $sync.Controls["ChkQueueDisableDefender"].IsChecked)
-        $showBanner = ($defChecked -and [bool]$sync.DefenderTamperProtected)
-        $sync.Controls["BorderDefenderTamperWarn"].Visibility = if ($showBanner) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    $defChecked = [bool](($sync.Controls["ChkQueueDisableDefender"] -and $sync.Controls["ChkQueueDisableDefender"].IsChecked) -or ($sync.Controls["ChkExpressDefender"] -and $sync.Controls["ChkExpressDefender"].IsChecked))
+    $showBanner = ($defChecked -and [bool]$sync.DefenderTamperProtected)
+    foreach ($bannerName in @("BorderDefenderTamperWarn", "BorderExpressDefenderWarn")) {
+        if ($sync.Controls[$bannerName]) {
+            $sync.Controls[$bannerName].Visibility = if ($showBanner) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        }
     }
 }
 
@@ -7908,6 +8112,10 @@ function Sync-WinForgeTopCleanupBadges {
     Sync-WinForgeCleanupBadge -BadgeName "BadgeEdgeState"     -TextName "TxtEdgeState"     -IsActive ([bool]$sync.EdgePresent)
     Sync-WinForgeCleanupBadge -BadgeName "BadgeDefenderState" -TextName "TxtDefenderState" -IsActive ([bool]$sync.DefenderActive) -ActiveKey "StatusActive" -InactiveKey "StatusDisabled" -ActiveTone "warn"
     Sync-WinForgeCleanupBadge -BadgeName "BadgeXboxState"     -TextName "TxtXboxState"     -IsActive ([bool]$sync.XboxPresent)
+    Sync-WinForgeCleanupBadge -BadgeName "BadgeExpressOneDriveState" -TextName "TxtExpressOneDriveState" -IsActive ([bool]$sync.OneDrivePresent)
+    Sync-WinForgeCleanupBadge -BadgeName "BadgeExpressEdgeState"     -TextName "TxtExpressEdgeState"     -IsActive ([bool]$sync.EdgePresent)
+    Sync-WinForgeCleanupBadge -BadgeName "BadgeExpressDefenderState" -TextName "TxtExpressDefenderState" -IsActive ([bool]$sync.DefenderActive) -ActiveKey "StatusActive" -InactiveKey "StatusDisabled" -ActiveTone "warn"
+    Sync-WinForgeCleanupBadge -BadgeName "BadgeExpressXboxState"     -TextName "TxtExpressXboxState"     -IsActive ([bool]$sync.XboxPresent)
 
     if ($sync.Controls) {
         $tamperTip = if ($sync.DefenderTamperProtected) { Get-WinForgeText -Key "TipDefenderTamper" } else { $null }
@@ -8272,6 +8480,86 @@ function Test-WinForgeStepReady {
     return $true
 }
 
+function Set-WinForgeExpressHomeView {
+    <# Switches Home (Step 0) between profile selection and the Express 1/2 Optional Windows Components view. #>
+    param([bool]$ShowModules = $false)
+    if ($sync) { $sync.InExpressModulesView = $ShowModules }
+    if (-not ($sync -and $sync.Controls)) { return }
+    if ($sync.Controls["GridHomeMain"]) {
+        $sync.Controls["GridHomeMain"].Visibility = if ($ShowModules) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+    }
+    if ($sync.Controls["GridHomeExpressModules"]) {
+        $sync.Controls["GridHomeExpressModules"].Visibility = if ($ShowModules) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
+    if ($ShowModules -and (Get-Command Sync-WinForgeTopCleanupBadges -ErrorAction SilentlyContinue)) {
+        Sync-WinForgeTopCleanupBadges
+    }
+}
+
+function Sync-WinForgeExpressModuleChecks {
+    <# Keeps Express optional component checkboxes and Step 3 queue checkboxes two-way synchronized cleanly. #>
+    param([ValidateSet("Express", "Queue")][string]$Source = "Queue")
+    if (-not ($sync -and $sync.Controls) -or $sync.SyncingExpressChecks) { return }
+    $pairs = @(
+        @{ Express = "ChkExpressOneDrive"; Queue = "ChkQueueOneDrive" },
+        @{ Express = "ChkExpressEdge";     Queue = "ChkQueueRemoveEdge" },
+        @{ Express = "ChkExpressDefender"; Queue = "ChkQueueDisableDefender" },
+        @{ Express = "ChkExpressXbox";     Queue = "ChkQueueRemoveXbox" }
+    )
+    $sync.SyncingExpressChecks = $true
+    try {
+        foreach ($p in $pairs) {
+            $eCtrl = $sync.Controls[$p.Express]
+            $qCtrl = $sync.Controls[$p.Queue]
+            if (-not ($eCtrl -and $qCtrl)) { continue }
+            if ($Source -eq "Express") {
+                $qCtrl.IsChecked = [bool]$eCtrl.IsChecked
+            } else {
+                $eCtrl.IsChecked = [bool]$qCtrl.IsChecked
+            }
+        }
+    } finally {
+        $sync.SyncingExpressChecks = $false
+    }
+    if (Get-Command Sync-WinForgeDefenderTamperBanner -ErrorAction SilentlyContinue) {
+        Sync-WinForgeDefenderTamperBanner
+    }
+}
+
+function Set-WinForgeExpressRecommendedDefaults {
+    <# Prepares all sensible Recommended optimizations (Smart Maintenance, Bloatware, Tweaks, Ultimate Power, Hosts Guard, Auto-Fastest DNS) before user chooses Optional Modules & Apps. #>
+    param([string]$ProfileKey = "EssentialFresh")
+    if ([string]::IsNullOrWhiteSpace($ProfileKey) -or $ProfileKey -eq "Custom") { $ProfileKey = "EssentialFresh" }
+
+    Set-WinForgePresetSelections -ProfileKey $ProfileKey
+    $sync.SelectedSmartMaintenance = $true
+    $sync.SelectedPowerPlanGuid = "ULTIMATE"
+    $sync.SelectedHostsGuard = $true
+    $sync.SelectedDns = "__AUTO__"
+
+    if ($sync.TweakItems) {
+        $ultTw = $sync.TweakItems | Where-Object { $_.Id -eq "WinForge_UltimatePerformance" } | Select-Object -First 1
+        if ($ultTw -and $ultTw.StateKey -ne "StatusApplied") {
+            $ultTw.IsSelected = $true
+            Update-WinForgeTweaksView
+        }
+    }
+    if ($sync.Controls) {
+        if ($sync.Controls["ChkRestorePoint"]) { $sync.Controls["ChkRestorePoint"].IsChecked = $true }
+        if ($sync.Controls["ChkPostCleanup"]) { $sync.Controls["ChkPostCleanup"].IsChecked = $true }
+        if ($sync.Controls["CmbDnsProvider"] -and $sync.DnsItems) {
+            for ($di = 0; $di -lt $sync.DnsItems.Count; $di++) {
+                if ($sync.DnsItems[$di].RawKey -eq "__AUTO__") {
+                    $sync.Controls["CmbDnsProvider"].SelectedIndex = $di
+                    break
+                }
+            }
+        }
+        Sync-WinForgeUpdateAndPowerUi
+    }
+    Write-WinForgeLog -Level "OK" -Component "Profile" -Message "Prepared Recommended Express defaults for '$ProfileKey' (SmartMaint, UltimatePerf, HostsGuard, AutoDNS)."
+}
+
 function Set-WinForgeWizardStep {
     param([int]$StepIndex)
 
@@ -8301,6 +8589,26 @@ function Set-WinForgeWizardStep {
         } else {
             [System.Windows.Visibility]::Visible
         }
+    }
+    $inExpressApps = [bool]($sync.IsExpressMode -and $clamped -eq 1)
+    if ($sync.Controls["WizardNavAdvancedPanel"]) {
+        $sync.Controls["WizardNavAdvancedPanel"].Visibility = if ($inExpressApps) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+    }
+    if ($sync.Controls["WizardNavExpressPanel"]) {
+        $sync.Controls["WizardNavExpressPanel"].Visibility = if ($inExpressApps) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
+    if ($sync.Controls["TxtWizardNextLabel"]) {
+        $nextKey = if ($inExpressApps) { "BtnExpressApplyNow" } else { "BtnWizardNext" }
+        $sync.Controls["TxtWizardNextLabel"].Tag = "loc:$nextKey"
+        $sync.Controls["TxtWizardNextLabel"].Text = Get-WinForgeText -Key $nextKey
+    }
+    if ($sync.Controls["TxtAppsGoApplyLabel"]) {
+        $appGoKey = if ($inExpressApps) { "BtnExpressApplyNow" } else { "BtnGoApply" }
+        $sync.Controls["TxtAppsGoApplyLabel"].Tag = "loc:$appGoKey"
+        $sync.Controls["TxtAppsGoApplyLabel"].Text = Get-WinForgeText -Key $appGoKey
+    }
+    if ($clamped -eq 0) {
+        Set-WinForgeExpressHomeView -ShowModules ([bool]$sync.InExpressModulesView)
     }
 
     if ($clamped -ge 1) {
@@ -8449,6 +8757,12 @@ function Clear-WinForgeCustomSetupSelections {
     $sync.LastAppliedProfileKey = "Custom"
     $sync.UserOverrodeSelections = $true
     $sync.UserTouchedApps = $true
+    $sync.IsExpressMode = $false
+    $sync.InExpressModulesView = $false
+    $sync.SelectedSmartMaintenance = $false
+    $sync.SelectedPowerPlanGuid = ""
+    $sync.SelectedHostsGuard = $null
+    $sync.SelectedDns = "__KEEP__"
 
     if ($sync.AppItems) {
         foreach ($a in $sync.AppItems) { $a.IsSelected = $false }
@@ -8789,7 +9103,18 @@ function Sync-WinForgeUpdateAndPowerUi {
         if ($ppList.Count -gt 0) {
             $sync.PowerPlanItems = $ppList
             $sync.Controls["CmbPowerPlan"].ItemsSource = $ppList
-            $sync.Controls["CmbPowerPlan"].SelectedIndex = $activeIdx
+            $pickedIdx = $activeIdx
+            if ($sync.SelectedPowerPlanGuid) {
+                for ($pi = 0; $pi -lt $ppList.Count; $pi++) {
+                    $rk = [string]$ppList[$pi].RawKey
+                    if (($rk -ieq $sync.SelectedPowerPlanGuid) -or ($sync.SelectedPowerPlanGuid -eq "ULTIMATE" -and ($rk -eq "ULTIMATE" -or $ppList[$pi].Display -match 'Ultimate'))) {
+                        $pickedIdx = $pi
+                        break
+                    }
+                }
+            }
+            $sync.UpdatingPowerCombo = $true
+            try { $sync.Controls["CmbPowerPlan"].SelectedIndex = $pickedIdx } finally { $sync.UpdatingPowerCombo = $false }
         }
     }
     if ($sync.Controls["ChkPowerHibernate"] -and (Get-Command Get-WinForgeHibernationEnabled -ErrorAction SilentlyContinue)) {
@@ -9075,8 +9400,12 @@ function Update-WinForgeReviewSummary {
     foreach ($qSvc in (Get-WinForgeQueuedServiceModes)) {
         $cleanupLabels += "$($qSvc.DisplayName): $($qSvc.TargetMode)"
     }
-    $cleanCache = [bool]($sync.Controls["ChkPostCleanup"] -and $sync.Controls["ChkPostCleanup"].IsChecked)
-    if ($cleanCache) { $cleanupLabels += (Get-WinForgeText -Key "LblCleanCacheShort") }
+    if ($sync.Controls["ChkPostCleanup"] -and $sync.Controls["ChkPostCleanup"].IsChecked) {
+        $cleanupLabels += (Get-WinForgeText -Key "LblCleanCacheShort")
+    }
+    if ($sync.SelectedSmartMaintenance) {
+        $cleanupLabels += (Get-WinForgeText -Key "LblSmartMaintShort")
+    }
     if ($sync.Controls["ChkPostDisableNewStartup"] -and $sync.Controls["ChkPostDisableNewStartup"].IsChecked) {
         $cleanupLabels += (Get-WinForgeText -Key "OptPostDisableNewStartup")
     }
@@ -9091,6 +9420,13 @@ function Update-WinForgeReviewSummary {
     if ($dnsSel -and $dnsSel.RawKey -and $dnsSel.RawKey -ne "__KEEP__") { $tweakLabels += "DNS: $($dnsSel.Display)" }
     $upPolSel = if ($sync.Controls["CmbUpdatePolicy"] -and $sync.Controls["CmbUpdatePolicy"].SelectedItem) { $sync.Controls["CmbUpdatePolicy"].SelectedItem } else { $null }
     if ($upPolSel -and $upPolSel.RawKey -and $upPolSel.RawKey -ne "Keep") { $tweakLabels += "Update: $($upPolSel.Display)" }
+    if ($sync.SelectedPowerPlanGuid) {
+        $ppDisp = if ($sync.Controls["CmbPowerPlan"] -and $sync.Controls["CmbPowerPlan"].SelectedItem) { [string]$sync.Controls["CmbPowerPlan"].SelectedItem.Display } else { [string]$sync.SelectedPowerPlanGuid }
+        $tweakLabels += "Power: $ppDisp"
+    }
+    if ($sync.SelectedHostsGuard -eq $true) {
+        $tweakLabels += (Get-WinForgeText -Key "LblHostsGuardShort")
+    }
     $compName = if ($sync.Controls["TxtComputerName"]) { $sync.Controls["TxtComputerName"].Text.Trim() } else { "" }
     if ($compName -and ($compName -ine $env:COMPUTERNAME)) { $tweakLabels += "PC: $compName" }
     Set-WinForgeReviewCard -CountCtrl "TxtReviewTweaksCount" -ListCtrl "TxtReviewTweaksList" -Labels $tweakLabels -MaxPreview 5 -NoneText $noneTxt
@@ -9157,7 +9493,7 @@ function Set-WinForgeApplyButtonsEnabled {
     param([bool]$Enabled)
     $sync.IsApplyingSetup = (-not $Enabled)
     if ($Enabled) { $sync.CancelSetupRequested = $false }
-    foreach ($btnName in @("BtnApplyAllSetup", "BtnHomeQuickApply", "BtnAppsUninstallSelected")) {
+    foreach ($btnName in @("BtnApplyAllSetup", "BtnHomeQuickApply", "BtnHomeExpressStart", "BtnExpressToApps", "BtnAppsUninstallSelected")) {
         if ($sync.Controls[$btnName]) { $sync.Controls[$btnName].IsEnabled = $Enabled }
     }
     foreach ($cancelName in @("BtnCancelSetup", "BtnReviewCancel")) {
@@ -9192,10 +9528,13 @@ function Update-WinForgeDnsBenchmarkUi {
 
     $keepBase = Get-WinForgeText -Key "DnsKeepCurrent"
     $keepDisplay = if ($sync.CurrentDnsSummary) { "$keepBase  [$($sync.CurrentDnsSummary)]" } else { $keepBase }
+    $autoDisplay = Get-WinForgeText -Key "DnsAutoFastest"
+    $dhcpDisplay = Get-WinForgeText -Key "DnsResetDhcp"
     foreach ($dItem in $sync.DnsItems) {
         $rk = [string]$dItem.RawKey
         if ($rk -eq "__KEEP__") { $dItem.Display = $keepDisplay; continue }
-        if ($rk -eq "__DHCP__") { continue }
+        if ($rk -eq "__AUTO__") { $dItem.Display = $autoDisplay; continue }
+        if ($rk -eq "__DHCP__") { $dItem.Display = $dhcpDisplay; continue }
         $rootKey = if ($famMap -and $famMap.ContainsKey($rk)) { $famMap[$rk] } else { $rk }
         if ($avgByKey -and $avgByKey.ContainsKey($rootKey)) {
             $ms = $avgByKey[$rootKey]
@@ -9345,6 +9684,9 @@ function New-WinForgeDryRunCommandReport {
     if ($hasCtrl -and $sync.Controls["ChkRestorePoint"] -and $sync.Controls["ChkRestorePoint"].IsChecked) {
         $lines += "-> Checkpoint-Computer / SystemRestore::CreateRestorePoint"
     }
+    if ($sync.SelectedSmartMaintenance) {
+        $lines += "-> [SmartMaint] Verify Winget & DISM /CheckHealth (auto-repair only if needed) + Clear DNS cache"
+    }
     if ($tweakList.Count -gt 0) {
         $lines += "-> [Snapshot] Backup pre-change Registry values -> %TEMP%\WinForge\backups\latest_snapshot.json"
     }
@@ -9360,8 +9702,16 @@ function New-WinForgeDryRunCommandReport {
     if ($upPolSel -and $upPolSel -ne "Keep") {
         $lines += "-> [UpdatePolicy] Set-WinForgeWindowsUpdatePolicy -PolicyMode $upPolSel"
     }
+    if ($sync.SelectedPowerPlanGuid) {
+        $lines += "-> [PowerPlan] Set-WinForgePowerPlan -PlanGuidOrAlias $($sync.SelectedPowerPlanGuid)"
+    }
+    if ($sync.SelectedHostsGuard -eq $true) {
+        $lines += "-> [HostsGuard] Invoke-WinForgeHostsTelemetryGuard -Enable `$true"
+    }
     if ($dnsSel -eq "__DHCP__") {
         $lines += "-> [DNS] Set-DnsClientServerAddress -ResetServerAddresses"
+    } elseif ($dnsSel -eq "__AUTO__") {
+        $lines += "-> [DNS] Select-WinForgeFastestDnsProvider + Set-DnsClientServerAddress + DoH"
     } elseif ($dnsSel -and $dnsSel -ne "__KEEP__") {
         $lines += "-> [DNS] Set-DnsClientServerAddress + Add-DnsClientDohServerAddress ($dnsSel)"
     }
@@ -9451,8 +9801,8 @@ function Invoke-WinForgeQueuedSetup {
         $queuedServices = @()
         $tweakList = @()
         $removeOneDrive = $false; $removeEdge = $false; $disableDefender = $false; $removeXbox = $false
-        $createRestore = $false; $cleanCache = $false; $disableNewStartup = $false; $cleanNewShortcuts = $false
-        $dnsSel = "__KEEP__"; $dnsDisplay = ""; $upPolicy = "Keep"; $compName = ""
+        $createRestore = $false; $cleanCache = $false; $disableNewStartup = $false; $cleanNewShortcuts = $false; $smartMaint = $false
+        $dnsSel = "__KEEP__"; $dnsDisplay = ""; $upPolicy = "Keep"; $compName = ""; $powerPlanGuid = ""; $hostsGuard = $null
     } else {
         $selectedApps = @($sync.AppItems | Where-Object { $_.IsSelected })
         $appIds = @($selectedApps | ForEach-Object { $_.Id })
@@ -9476,7 +9826,10 @@ function Invoke-WinForgeQueuedSetup {
         $cleanCache        = [bool]($sync.Controls["ChkPostCleanup"] -and $sync.Controls["ChkPostCleanup"].IsChecked)
         $disableNewStartup = [bool]($sync.Controls["ChkPostDisableNewStartup"] -and $sync.Controls["ChkPostDisableNewStartup"].IsChecked)
         $cleanNewShortcuts = [bool]($sync.Controls["ChkPostCleanShortcuts"] -and $sync.Controls["ChkPostCleanShortcuts"].IsChecked)
-        $createRestore = [bool]($sync.Controls["ChkRestorePoint"] -and $sync.Controls["ChkRestorePoint"].IsChecked)
+        $createRestore     = [bool]($sync.Controls["ChkRestorePoint"] -and $sync.Controls["ChkRestorePoint"].IsChecked)
+        $smartMaint        = [bool]$sync.SelectedSmartMaintenance
+        $powerPlanGuid     = if ($sync.SelectedPowerPlanGuid) { [string]$sync.SelectedPowerPlanGuid } else { "" }
+        $hostsGuard        = $sync.SelectedHostsGuard
         $dnsSel = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { $sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "__KEEP__" }
         $dnsDisplay = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem -and $dnsSel -ne "__KEEP__") { [string]$sync.Controls["CmbDnsProvider"].SelectedItem.Display } else { "" }
         $upPolicy = if ($sync.Controls["CmbUpdatePolicy"] -and $sync.Controls["CmbUpdatePolicy"].SelectedItem) { [string]$sync.Controls["CmbUpdatePolicy"].SelectedItem.RawKey } else { "Keep" }
@@ -9500,8 +9853,8 @@ function Invoke-WinForgeQueuedSetup {
 
         $newAppCnt = @($selectedApps | Where-Object { -not (Test-WinForgeAppInstalled $_) }).Count
         $topCleanCnt = $(if ($removeOneDrive) { 1 } else { 0 }) + $(if ($removeEdge) { 1 } else { 0 }) + $(if ($disableDefender) { 1 } else { 0 }) + $(if ($removeXbox) { 1 } else { 0 }) + $(if ($cleanCache) { 1 } else { 0 }) + $(if ($disableNewStartup) { 1 } else { 0 }) + $(if ($cleanNewShortcuts) { 1 } else { 0 })
-        $cleanCnt = $debloatIds.Count + $queuedServices.Count + $topCleanCnt
-        $tweakCnt = $tweakList.Count + $(if ($dnsSel -and $dnsSel -ne "__KEEP__") { 1 } else { 0 }) + $(if ($upPolicy -and $upPolicy -ne "Keep") { 1 } else { 0 }) + $(if ($compName) { 1 } else { 0 })
+        $cleanCnt = $debloatIds.Count + $queuedServices.Count + $topCleanCnt + $(if ($smartMaint) { 1 } else { 0 })
+        $tweakCnt = $tweakList.Count + $(if ($dnsSel -and $dnsSel -ne "__KEEP__") { 1 } else { 0 }) + $(if ($upPolicy -and $upPolicy -ne "Keep") { 1 } else { 0 }) + $(if ($powerPlanGuid) { 1 } else { 0 }) + $(if ($hostsGuard -eq $true) { 1 } else { 0 }) + $(if ($compName) { 1 } else { 0 })
         if (($newAppCnt + $gpuWingetIds.Count + $cleanCnt + $tweakCnt) -le 0) { return }
 
         if (-not $SkipConfirm -and $sync.Form) {
@@ -9529,21 +9882,26 @@ function Invoke-WinForgeQueuedSetup {
     $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{
         AppIds = $appIds; GpuIds = $gpuWingetIds; DebloatIds = $debloatIds; QueuedServices = $queuedServices; Tweaks = $tweakList
         RemoveOneDrive = $removeOneDrive; RemoveEdge = $removeEdge; DisableDefender = $disableDefender; RemoveXbox = $removeXbox
-        CleanCache = $cleanCache; DisableNewStartup = $disableNewStartup; CleanNewShortcuts = $cleanNewShortcuts
+        CleanCache = $cleanCache; DisableNewStartup = $disableNewStartup; CleanNewShortcuts = $cleanNewShortcuts; SmartMaint = $smartMaint
         CreateRestore = $createRestore; DnsMode = $dnsSel; DnsDisplay = $dnsDisplay; UpdatePolicy = $upPolicy
-        ComputerName = $compName; PowerPlanDisplay = $powerPlanDisp; WingetScope = $wingetScope
+        PowerPlanGuid = $powerPlanGuid; HostsGuard = $hostsGuard; ComputerName = $compName; PowerPlanDisplay = $powerPlanDisp; WingetScope = $wingetScope
     } -ScriptBlock {
-        param($AppIds, $GpuIds, $DebloatIds, $QueuedServices, $Tweaks, $RemoveOneDrive, $RemoveEdge, $DisableDefender, $RemoveXbox, $CleanCache, $DisableNewStartup, $CleanNewShortcuts, $CreateRestore, $DnsMode, $DnsDisplay, $UpdatePolicy, $ComputerName, $PowerPlanDisplay, $WingetScope)
+        param($AppIds, $GpuIds, $DebloatIds, $QueuedServices, $Tweaks, $RemoveOneDrive, $RemoveEdge, $DisableDefender, $RemoveXbox, $CleanCache, $DisableNewStartup, $CleanNewShortcuts, $SmartMaint, $CreateRestore, $DnsMode, $DnsDisplay, $UpdatePolicy, $PowerPlanGuid, $HostsGuard, $ComputerName, $PowerPlanDisplay, $WingetScope)
         $setupSw = [System.Diagnostics.Stopwatch]::StartNew()
         $appsOk = 0; $appsSkip = 0; $appsFail = 0; $installedAppNames = @(); $skippedAppNames = @(); $failedAppNames = @(); $failedAppIds = @(); $failureDetails = @(); $twOk = 0; $twFail = 0; $appliedTweakTitles = @(); $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false; $defChanged = $false; $restorePointFailed = $false; $snapshotPath = ""; $shortcutsRemoved = 0; $startupDisabled = 0; $renamedComp = ""; $compReboot = $false
         $null = Set-WinForgeSleepPrevention -Enable $true
         try {
 
-        $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + @($QueuedServices).Count + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($UpdatePolicy -and $UpdatePolicy -ne "Keep") { 1 } else { 0 }) + $(if ($ComputerName) { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 }) + $(if ($RemoveEdge) { 1 } else { 0 }) + $(if ($DisableDefender) { 1 } else { 0 }) + $(if ($RemoveXbox) { 1 } else { 0 }) + $(if ($CleanCache) { 1 } else { 0 })
+        $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + @($QueuedServices).Count + $(if ($SmartMaint) { 1 } else { 0 }) + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($UpdatePolicy -and $UpdatePolicy -ne "Keep") { 1 } else { 0 }) + $(if ($PowerPlanGuid) { 1 } else { 0 }) + $(if ($HostsGuard -eq $true) { 1 } else { 0 }) + $(if ($ComputerName) { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 }) + $(if ($RemoveEdge) { 1 } else { 0 }) + $(if ($DisableDefender) { 1 } else { 0 }) + $(if ($RemoveXbox) { 1 } else { 0 }) + $(if ($CleanCache) { 1 } else { 0 })
         $progCur = 0
 
         if ($CreateRestore) {
             if (-not (New-WinForgeRestorePoint)) { $restorePointFailed = $true }
+        }
+        if ($SmartMaint -and -not $sync.CancelSetupRequested -and (Get-Command Invoke-WinForgeSmartMaintenance -ErrorAction SilentlyContinue)) {
+            $progCur++
+            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "LblSmartMaintShort")
+            $null = Invoke-WinForgeSmartMaintenance
         }
         if ($Tweaks -and $Tweaks.Count -gt 0 -and -not $sync.CancelSetupRequested) {
             if (Get-Command New-WinForgeTweakSnapshot -ErrorAction SilentlyContinue) {
@@ -9570,11 +9928,33 @@ function Invoke-WinForgeQueuedSetup {
             Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Windows Update: $UpdatePolicy"
             if (Set-WinForgeWindowsUpdatePolicy -PolicyMode $UpdatePolicy) { $twOk++ } else { $otherFail++ }
         }
+        if ($PowerPlanGuid -and -not $sync.CancelSetupRequested -and (Get-Command Set-WinForgePowerPlan -ErrorAction SilentlyContinue)) {
+            $progCur++
+            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Power Plan -> $PowerPlanGuid"
+            if (Set-WinForgePowerPlan -PlanGuidOrAlias $PowerPlanGuid) { $twOk++ } else { $otherFail++ }
+        }
+        if ($HostsGuard -eq $true -and -not $sync.CancelSetupRequested -and (Get-Command Invoke-WinForgeHostsTelemetryGuard -ErrorAction SilentlyContinue)) {
+            $progCur++
+            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "LblHostsGuardShort")
+            if (Invoke-WinForgeHostsTelemetryGuard -Enable $true) { $twOk++ } else { $otherFail++ }
+        }
         if (-not $sync.CancelSetupRequested) {
             if ($DnsMode -eq "__DHCP__") {
                 $progCur++
                 Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "DNS -> DHCP"
                 if (Invoke-WinForgePhysicalAdaptersDns -Reset) { $dnsChanged = $true } else { $otherFail++ }
+            } elseif ($DnsMode -eq "__AUTO__") {
+                $progCur++
+                $pickedDns = if (Get-Command Select-WinForgeFastestDnsProvider -ErrorAction SilentlyContinue) { Select-WinForgeFastestDnsProvider } else { "" }
+                if ($pickedDns) {
+                    Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "DNS -> $pickedDns"
+                    if (Invoke-WinForgePhysicalAdaptersDns -ProviderName $pickedDns) {
+                        $dnsChanged = $true
+                        $DnsDisplay = $pickedDns
+                    } else { $otherFail++ }
+                } else {
+                    Write-WinForgeLog -Level "WARN" -Component "DNS" -Message "Auto-DNS skipped (no reachable resolver)."
+                }
             } elseif ($DnsMode -and $DnsMode -ne "__KEEP__") {
                 $progCur++
                 Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "DNS -> $DnsMode"
@@ -12650,7 +13030,25 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. GPU",
     "NavStepCleanup": "3. Cleanup",
     "NavStepTweaks": "4. Tweaks",
-    "NavStepApply": "5. Apply"
+    "NavStepApply": "5. Apply",
+    "BtnHomeExpressStart": "Recommended Setup",
+    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressStep1Badge": "EXPRESS · STEP 1 / 2",
+    "ExpressStep1Title": "Optional Windows Components — Your Choice",
+    "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
+    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
+    "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
+    "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
+    "ExpressXboxDesc": "Removes Xbox Appx apps and Game Bar overlay. Leave unchecked if you use PC Game Pass or Xbox Live.",
+    "BtnExpressAdvanced": "Advanced (All 5 Steps)",
+    "BtnExpressToApps": "Next: Select Apps",
+    "BtnExpressBackHome": "Back to Profiles",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
+    "BtnExpressApplyNow": "Apply & Start Setup",
+    "DnsAutoFastest": "Auto: Fastest DNS (Benchmark)",
+    "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
+    "LblHostsGuardShort": "Hosts Telemetry Guard"
   },
   "tr-TR": {
     "_meta": {
@@ -13023,7 +13421,25 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. GPU",
     "NavStepCleanup": "3. Temizlik",
     "NavStepTweaks": "4. Ayarlar",
-    "NavStepApply": "5. Uygula"
+    "NavStepApply": "5. Uygula",
+    "BtnHomeExpressStart": "Önerilen Kurulum",
+    "ExpressAutoSummaryShort": "Önerilen Kurulum; Akıllı Bakım (gerekiyorsa DISM/Winget), Gereksiz Uygulamalar, 80+ İnce Ayar, Ultimate Performance, Hosts Koruması ve En Hızlı DNS'i otomatik hazırlar — ardından sadece Edge/OneDrive/Defender ve Uygulamaları sorar.",
+    "ExpressStep1Badge": "HIZLI AKIŞ · ADIM 1 / 2",
+    "ExpressStep1Title": "İsteğe Bağlı Windows Bileşenleri — Senin Kararın",
+    "ExpressStep1Subtitle": "Önerilen tüm sistem ayarları otomatik seçildi. Aşağıdaki bileşenlerden hangilerinin kaldırılacağını seç, sonraki adımda kuracağın uygulamaları belirle.",
+    "ExpressAutoSummaryFull": "Otomatik hazırlandı: Akıllı Sağlık Kontrolü (gerekiyorsa DISM/Winget) · 108 Gereksiz App · Önerilen Tweakler · 9 Telemetri Servisi · Ultimate Performance · Hosts Koruması · Otomatik En Hızlı DNS + DoH · Kurulum Sonu Önbellek Temizliği",
+    "ExpressOneDriveDesc": "OneDrive istemcisini kaldırır ve otomatik bulut eşitlemeyi kapatır. İstediğinde sonradan geri yükleyebilirsin.",
+    "ExpressEdgeDesc": "Microsoft Edge tarayıcısını kaldırır; uygulamalar ve araçlar için gerekli WebView2 bileşenini korur.",
+    "ExpressDefenderDesc": "Gerçek zamanlı Defender korumasını ve SmartScreen'i ilke ile kapatır. Başka antivirüs kullanmıyorsan açık bırakman önerilir.",
+    "ExpressXboxDesc": "Xbox uygulamalarını ve Game Bar katmanını kaldırır. Game Pass veya Xbox Live kullanıyorsan işaretsiz bırak.",
+    "BtnExpressAdvanced": "Gelişmiş (5 Adım)",
+    "BtnExpressToApps": "Devam: Uygulama Seç",
+    "BtnExpressBackHome": "Profillere Dön",
+    "ExpressStep2NavLabel": "Önerilen Kurulum — Adım 2 / 2: Uygulamaları Seç",
+    "BtnExpressApplyNow": "Şimdi Uygula ve Başlat",
+    "DnsAutoFastest": "Otomatik: En Hızlı DNS (Ölçerek Seç)",
+    "LblSmartMaintShort": "Akıllı Sağlık Kontrolü (DISM/Winget)",
+    "LblHostsGuardShort": "Hosts Telemetri Koruması"
   },
   "de-DE": {
     "_meta": {
@@ -13396,7 +13812,25 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. GPU",
     "NavStepCleanup": "3. Bereinigung",
     "NavStepTweaks": "4. Optimierung",
-    "NavStepApply": "5. Anwenden"
+    "NavStepApply": "5. Anwenden",
+    "BtnHomeExpressStart": "Empfohlenes Setup",
+    "ExpressAutoSummaryShort": "Das empfohlene Setup bereitet Smart Maintenance, Bloatware-Bereinigung, über 80 Optimierungen, Höchstleistung, Hosts-Schutz und schnellstes DNS automatisch vor — Sie wählen nur Edge/OneDrive/Defender & Apps.",
+    "ExpressStep1Badge": "EXPRESS · SCHRITT 1 / 2",
+    "ExpressStep1Title": "Optionale Windows-Komponenten — Ihre Wahl",
+    "ExpressStep1Subtitle": "Alle empfohlenen Optimierungen sind bereit. Wählen Sie, welche Kernkomponenten entfernt werden sollen, und wählen Sie danach Ihre Apps.",
+    "ExpressAutoSummaryFull": "Automatisch eingereiht: Smart Check (DISM/Winget bei Bedarf) · 108 sichere Bloatware-Apps · Optimierungen · 9 Telemetrie-Dienste · Ultimative Leistung · Hosts-Schutz · Schnellstes DNS + DoH · Cache-Bereinigung",
+    "ExpressOneDriveDesc": "Deinstalliert OneDrive und deaktiviert Sync-Richtlinien. Jederzeit wiederherstellbar.",
+    "ExpressEdgeDesc": "Entfernt Microsoft Edge sauber und behält WebView2 Runtime für Apps bei.",
+    "ExpressDefenderDesc": "Deaktiviert Echtzeitschutz und SmartScreen per Gruppenrichtlinie.",
+    "ExpressXboxDesc": "Entfernt Xbox-Apps und Game Bar. Für PC Game Pass deaktiviert lassen.",
+    "BtnExpressAdvanced": "Erweitert (Alle 5 Schritte)",
+    "BtnExpressToApps": "Weiter: Apps wählen",
+    "BtnExpressBackHome": "Zurück zu Profilen",
+    "ExpressStep2NavLabel": "Empfohlenes Setup — Schritt 2 / 2: Apps auswählen",
+    "BtnExpressApplyNow": "Jetzt anwenden & starten",
+    "DnsAutoFastest": "Auto: Schnellstes DNS (Benchmark)",
+    "LblSmartMaintShort": "Smart-Systemprüfung (DISM/Winget)",
+    "LblHostsGuardShort": "Hosts-Telemetrieschutz"
   },
   "fr-FR": {
     "_meta": {
@@ -13769,7 +14203,25 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. GPU",
     "NavStepCleanup": "3. Nettoyage",
     "NavStepTweaks": "4. Réglages",
-    "NavStepApply": "5. Appliquer"
+    "NavStepApply": "5. Appliquer",
+    "BtnHomeExpressStart": "Configuration recommandée",
+    "ExpressAutoSummaryShort": "La configuration recommandée prépare maintenance intelligente, nettoyage Bloatware, 80+ réglages, Performances optimales, protection Hosts et DNS le plus rapide — vous choisissez Edge/OneDrive/Defender & Apps.",
+    "ExpressStep1Badge": "EXPRESS · ÉTAPE 1 / 2",
+    "ExpressStep1Title": "Composants Windows optionnels — Votre choix",
+    "ExpressStep1Subtitle": "Toutes les optimisations recommandées sont prêtes. Choisissez les composants à supprimer puis sélectionnez vos applications.",
+    "ExpressAutoSummaryFull": "Pré-sélectionné : Maintenance intelligente (DISM/Winget si requis) · 108 Bloatware · Réglages recommandés · 9 services · Performances optimales · Garde Hosts · DNS le plus rapide + DoH · Nettoyage du cache",
+    "ExpressOneDriveDesc": "Désinstalle OneDrive et désactive la synchronisation cloud. Restaurable à tout moment.",
+    "ExpressEdgeDesc": "Supprime Microsoft Edge proprement tout en conservant WebView2 Runtime.",
+    "ExpressDefenderDesc": "Désactive Windows Defender et SmartScreen par stratégie de groupe.",
+    "ExpressXboxDesc": "Supprime les applications Xbox et la Game Bar. Laissez décoché pour Xbox Live.",
+    "BtnExpressAdvanced": "Avancé (5 étapes)",
+    "BtnExpressToApps": "Suivant : Applications",
+    "BtnExpressBackHome": "Retour aux profils",
+    "ExpressStep2NavLabel": "Express recommandé — Étape 2 / 2 : Choisir les apps",
+    "BtnExpressApplyNow": "Appliquer et démarrer",
+    "DnsAutoFastest": "Auto : DNS le plus rapide (Test)",
+    "LblSmartMaintShort": "Vérification santé (DISM/Winget)",
+    "LblHostsGuardShort": "Protection Hosts télémétrie"
   },
   "es-ES": {
     "_meta": {
@@ -14142,7 +14594,25 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. GPU",
     "NavStepCleanup": "3. Limpieza",
     "NavStepTweaks": "4. Ajustes",
-    "NavStepApply": "5. Aplicar"
+    "NavStepApply": "5. Aplicar",
+    "BtnHomeExpressStart": "Configuración recomendada",
+    "ExpressAutoSummaryShort": "Prepara automáticamente mantenimiento inteligente, limpieza de bloatware, 80+ ajustes, Máximo rendimiento, protección Hosts y DNS más rápido; tú solo eliges Edge/OneDrive/Defender y Apps.",
+    "ExpressStep1Badge": "EXPRÉS · PASO 1 / 2",
+    "ExpressStep1Title": "Componentes opcionales de Windows — Tu elección",
+    "ExpressStep1Subtitle": "Las optimizaciones recomendadas están listas. Elige qué componentes quitar y luego selecciona tus aplicaciones.",
+    "ExpressAutoSummaryFull": "En cola automática: Mantenimiento inteligente (DISM/Winget si hace falta) · 108 Bloatware · Ajustes · 9 servicios · Máximo rendimiento · Hosts Guard · DNS más rápido + DoH · Limpieza de caché",
+    "ExpressOneDriveDesc": "Desinstala OneDrive y desactiva políticas de sincronización en la nube.",
+    "ExpressEdgeDesc": "Elimina Microsoft Edge manteniendo WebView2 Runtime intacto.",
+    "ExpressDefenderDesc": "Desactiva Windows Defender y SmartScreen por directiva de grupo.",
+    "ExpressXboxDesc": "Elimina apps de Xbox y Game Bar. Déjalo sin marcar si usas PC Game Pass.",
+    "BtnExpressAdvanced": "Avanzado (5 pasos)",
+    "BtnExpressToApps": "Siguiente: Elegir Apps",
+    "BtnExpressBackHome": "Volver a perfiles",
+    "ExpressStep2NavLabel": "Exprés recomendado — Paso 2 / 2: Seleccionar apps",
+    "BtnExpressApplyNow": "Aplicar e iniciar",
+    "DnsAutoFastest": "Auto: DNS más rápido (Benchmark)",
+    "LblSmartMaintShort": "Comprobación inteligente (DISM/Winget)",
+    "LblHostsGuardShort": "Protección Hosts de telemetría"
   },
   "pt-BR": {
     "_meta": {
@@ -14515,7 +14985,25 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. GPU",
     "NavStepCleanup": "3. Limpeza",
     "NavStepTweaks": "4. Ajustes",
-    "NavStepApply": "5. Aplicar"
+    "NavStepApply": "5. Aplicar",
+    "BtnHomeExpressStart": "Configuração Recomendada",
+    "ExpressAutoSummaryShort": "Prepara automaticamente manutenção inteligente, limpeza de bloatware, 80+ ajustes, Desempenho Máximo, proteção Hosts e DNS mais rápido — você escolhe apenas Edge/OneDrive/Defender e Apps.",
+    "ExpressStep1Badge": "EXPRESSO · PASSO 1 / 2",
+    "ExpressStep1Title": "Componentes Opcionais do Windows — Sua Escolha",
+    "ExpressStep1Subtitle": "Todas as otimizações recomendadas estão prontas. Decida o que remover e escolha seus aplicativos em seguida.",
+    "ExpressAutoSummaryFull": "Na fila: Manutenção inteligente (DISM/Winget se preciso) · 108 Bloatware · Ajustes · 9 serviços · Desempenho Máximo · Hosts Guard · DNS mais rápido + DoH · Limpeza de cache",
+    "ExpressOneDriveDesc": "Desinstala o OneDrive e desativa políticas de sincronização automática.",
+    "ExpressEdgeDesc": "Remove o Microsoft Edge mantendo o WebView2 Runtime intacto.",
+    "ExpressDefenderDesc": "Desativa o Windows Defender e o SmartScreen via Diretiva de Grupo.",
+    "ExpressXboxDesc": "Remove apps Xbox e Game Bar. Mantenha desmarcado se usar PC Game Pass.",
+    "BtnExpressAdvanced": "Avançado (5 Passos)",
+    "BtnExpressToApps": "Próximo: Escolher Apps",
+    "BtnExpressBackHome": "Voltar aos Perfis",
+    "ExpressStep2NavLabel": "Expresso Recomendado — Passo 2 / 2: Selecionar Apps",
+    "BtnExpressApplyNow": "Aplicar e Iniciar",
+    "DnsAutoFastest": "Auto: DNS Mais Rápido (Benchmark)",
+    "LblSmartMaintShort": "Verificação Inteligente (DISM/Winget)",
+    "LblHostsGuardShort": "Proteção Hosts de Telemetria"
   },
   "ru-RU": {
     "_meta": {
@@ -14888,7 +15376,25 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. GPU",
     "NavStepCleanup": "3. Очистка",
     "NavStepTweaks": "4. Настройки",
-    "NavStepApply": "5. Применить"
+    "NavStepApply": "5. Применить",
+    "BtnHomeExpressStart": "Рекомендуемая настройка",
+    "ExpressAutoSummaryShort": "Автоматически готовит умное обслуживание, очистку bloatware, 80+ твиков, Максимальную производительность, защиту Hosts и самый быстрый DNS — вам остаётся выбрать Edge/OneDrive/Defender и программы.",
+    "ExpressStep1Badge": "ЭКСПРЕСС · ШАГ 1 / 2",
+    "ExpressStep1Title": "Дополнительные компоненты Windows — ваш выбор",
+    "ExpressStep1Subtitle": "Все рекомендуемые оптимизации готовы. Выберите, какие компоненты удалить или оставить, затем выберите программы.",
+    "ExpressAutoSummaryFull": "Автовыбор: Умная диагностика (DISM/Winget при необходимости) · 108 Bloatware · Твики · 9 служб · Максимальная производительность · Hosts Guard · Самый быстрый DNS + DoH · Очистка кэша",
+    "ExpressOneDriveDesc": "Удаляет OneDrive и отключает политики облачной синхронизации.",
+    "ExpressEdgeDesc": "Удаляет Microsoft Edge, сохраняя WebView2 Runtime для приложений.",
+    "ExpressDefenderDesc": "Отключает Windows Defender и SmartScreen через групповую политику.",
+    "ExpressXboxDesc": "Удаляет приложения Xbox и Game Bar. Оставьте снятым для PC Game Pass.",
+    "BtnExpressAdvanced": "Расширенный (5 шагов)",
+    "BtnExpressToApps": "Далее: Выбор программ",
+    "BtnExpressBackHome": "Назад к профилям",
+    "ExpressStep2NavLabel": "Рекомендуемый режим — Шаг 2 / 2: Выбор программ",
+    "BtnExpressApplyNow": "Применить и запустить",
+    "DnsAutoFastest": "Авто: Самый быстрый DNS (тест)",
+    "LblSmartMaintShort": "Умная проверка (DISM/Winget)",
+    "LblHostsGuardShort": "Защита Hosts от телеметрии"
   },
   "zh-CN": {
     "_meta": {
@@ -15261,7 +15767,25 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. 显卡",
     "NavStepCleanup": "3. 清理",
     "NavStepTweaks": "4. 优化",
-    "NavStepApply": "5. 应用"
+    "NavStepApply": "5. 应用",
+    "BtnHomeExpressStart": "推荐设置",
+    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressStep1Badge": "快速 · 步骤 1 / 2",
+    "ExpressStep1Title": "可选 Windows 组件 — 由您决定",
+    "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
+    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
+    "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
+    "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
+    "ExpressXboxDesc": "Removes Xbox Appx apps and Game Bar overlay. Leave unchecked if you use PC Game Pass or Xbox Live.",
+    "BtnExpressAdvanced": "高级 (全部 5 步)",
+    "BtnExpressToApps": "下一步: 选择应用",
+    "BtnExpressBackHome": "返回配置文件",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
+    "BtnExpressApplyNow": "应用并开始安装",
+    "DnsAutoFastest": "自动: 最快 DNS (测速)",
+    "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
+    "LblHostsGuardShort": "Hosts Telemetry Guard"
   },
   "zh-TW": {
     "_meta": {
@@ -15634,7 +16158,25 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. 顯示卡",
     "NavStepCleanup": "3. 清理",
     "NavStepTweaks": "4. 最佳化",
-    "NavStepApply": "5. 套用"
+    "NavStepApply": "5. 套用",
+    "BtnHomeExpressStart": "推薦設定",
+    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressStep1Badge": "快速 · 步驟 1 / 2",
+    "ExpressStep1Title": "選用 Windows 元件 — 由您決定",
+    "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
+    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
+    "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
+    "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
+    "ExpressXboxDesc": "Removes Xbox Appx apps and Game Bar overlay. Leave unchecked if you use PC Game Pass or Xbox Live.",
+    "BtnExpressAdvanced": "進階 (全部 5 步)",
+    "BtnExpressToApps": "下一步: 選擇應用程式",
+    "BtnExpressBackHome": "返回設定檔",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
+    "BtnExpressApplyNow": "套用並開始安裝",
+    "DnsAutoFastest": "自動: 最快 DNS (測速)",
+    "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
+    "LblHostsGuardShort": "Hosts Telemetry Guard"
   },
   "ja-JP": {
     "_meta": {
@@ -16007,7 +16549,25 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. GPU",
     "NavStepCleanup": "3. クリーンアップ",
     "NavStepTweaks": "4. 設定",
-    "NavStepApply": "5. 適用"
+    "NavStepApply": "5. 適用",
+    "BtnHomeExpressStart": "推奨セットアップ",
+    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressStep1Badge": "エクスプレス · ステップ 1 / 2",
+    "ExpressStep1Title": "オプションの Windows コンポーネント — 選択",
+    "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
+    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
+    "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
+    "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
+    "ExpressXboxDesc": "Removes Xbox Appx apps and Game Bar overlay. Leave unchecked if you use PC Game Pass or Xbox Live.",
+    "BtnExpressAdvanced": "詳細設定 (全5ステップ)",
+    "BtnExpressToApps": "次へ: アプリを選択",
+    "BtnExpressBackHome": "プロファイルに戻る",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
+    "BtnExpressApplyNow": "適用してセットアップ開始",
+    "DnsAutoFastest": "自動: 最速 DNS (計測)",
+    "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
+    "LblHostsGuardShort": "Hosts Telemetry Guard"
   },
   "ko-KR": {
     "_meta": {
@@ -16380,7 +16940,25 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. GPU",
     "NavStepCleanup": "3. 정리",
     "NavStepTweaks": "4. 트윅",
-    "NavStepApply": "5. 적용"
+    "NavStepApply": "5. 적용",
+    "BtnHomeExpressStart": "권장 설정",
+    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressStep1Badge": "간편 · 단계 1 / 2",
+    "ExpressStep1Title": "선택적 Windows 구성 요소 — 사용자 선택",
+    "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
+    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
+    "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
+    "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
+    "ExpressXboxDesc": "Removes Xbox Appx apps and Game Bar overlay. Leave unchecked if you use PC Game Pass or Xbox Live.",
+    "BtnExpressAdvanced": "고급 (5단계)",
+    "BtnExpressToApps": "다음: 앱 선택",
+    "BtnExpressBackHome": "프로필로 돌아가기",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
+    "BtnExpressApplyNow": "적용 및 설정 시작",
+    "DnsAutoFastest": "자동: 가장 빠른 DNS (벤치마크)",
+    "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
+    "LblHostsGuardShort": "Hosts Telemetry Guard"
   },
   "it-IT": {
     "_meta": {
@@ -16753,7 +17331,25 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. GPU",
     "NavStepCleanup": "3. Pulizia",
     "NavStepTweaks": "4. Ottimizza",
-    "NavStepApply": "5. Applica"
+    "NavStepApply": "5. Applica",
+    "BtnHomeExpressStart": "Configurazione consigliata",
+    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressStep1Badge": "EXPRESS · PASSO 1 / 2",
+    "ExpressStep1Title": "Componenti opzionali di Windows — La tua scelta",
+    "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
+    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
+    "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
+    "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
+    "ExpressXboxDesc": "Removes Xbox Appx apps and Game Bar overlay. Leave unchecked if you use PC Game Pass or Xbox Live.",
+    "BtnExpressAdvanced": "Avanzate (5 passaggi)",
+    "BtnExpressToApps": "Avanti: Seleziona App",
+    "BtnExpressBackHome": "Torna ai profili",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
+    "BtnExpressApplyNow": "Applica e avvia",
+    "DnsAutoFastest": "Auto: DNS più veloce (Benchmark)",
+    "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
+    "LblHostsGuardShort": "Hosts Telemetry Guard"
   },
   "ar-SA": {
     "_meta": {
@@ -17126,7 +17722,25 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. الرسوميات",
     "NavStepCleanup": "3. التنظيف",
     "NavStepTweaks": "4. التعديلات",
-    "NavStepApply": "5. تطبيق"
+    "NavStepApply": "5. تطبيق",
+    "BtnHomeExpressStart": "الإعداد الموصى به",
+    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressStep1Badge": "سريع · الخطوة 1 / 2",
+    "ExpressStep1Title": "مكونات Windows الاختيارية — اختيارك",
+    "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
+    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
+    "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
+    "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
+    "ExpressXboxDesc": "Removes Xbox Appx apps and Game Bar overlay. Leave unchecked if you use PC Game Pass or Xbox Live.",
+    "BtnExpressAdvanced": "متقدم (5 خطوات)",
+    "BtnExpressToApps": "التالي: اختيار التطبيقات",
+    "BtnExpressBackHome": "العودة إلى الملفات الشخصية",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
+    "BtnExpressApplyNow": "تطبيق وبدء الإعداد",
+    "DnsAutoFastest": "تلقائي: أسرع DNS (اختبار)",
+    "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
+    "LblHostsGuardShort": "Hosts Telemetry Guard"
   },
   "nl-NL": {
     "_meta": {
@@ -17499,7 +18113,25 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. GPU",
     "NavStepCleanup": "3. Opschonen",
     "NavStepTweaks": "4. Tweaks",
-    "NavStepApply": "5. Toepassen"
+    "NavStepApply": "5. Toepassen",
+    "BtnHomeExpressStart": "Aanbevolen installatie",
+    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressStep1Badge": "EXPRESS · STAP 1 / 2",
+    "ExpressStep1Title": "Optionele Windows-onderdelen — Jouw keuze",
+    "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
+    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
+    "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
+    "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
+    "ExpressXboxDesc": "Removes Xbox Appx apps and Game Bar overlay. Leave unchecked if you use PC Game Pass or Xbox Live.",
+    "BtnExpressAdvanced": "Geavanceerd (5 stappen)",
+    "BtnExpressToApps": "Volgende: Apps kiezen",
+    "BtnExpressBackHome": "Terug naar profielen",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
+    "BtnExpressApplyNow": "Toepassen en starten",
+    "DnsAutoFastest": "Auto: Snelste DNS (Benchmark)",
+    "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
+    "LblHostsGuardShort": "Hosts Telemetry Guard"
   },
   "pl-PL": {
     "_meta": {
@@ -17872,7 +18504,25 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. GPU",
     "NavStepCleanup": "3. Czyszczenie",
     "NavStepTweaks": "4. Opcje",
-    "NavStepApply": "5. Zastosuj"
+    "NavStepApply": "5. Zastosuj",
+    "BtnHomeExpressStart": "Zalecana konfiguracja",
+    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressStep1Badge": "EXPRESS · KROK 1 / 2",
+    "ExpressStep1Title": "Opcjonalne składniki Windows — Twój wybór",
+    "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
+    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
+    "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
+    "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
+    "ExpressXboxDesc": "Removes Xbox Appx apps and Game Bar overlay. Leave unchecked if you use PC Game Pass or Xbox Live.",
+    "BtnExpressAdvanced": "Zaawansowane (5 kroków)",
+    "BtnExpressToApps": "Dalej: Wybierz aplikacje",
+    "BtnExpressBackHome": "Wróć do profili",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
+    "BtnExpressApplyNow": "Zastosuj i uruchom",
+    "DnsAutoFastest": "Auto: Najszybszy DNS (Test)",
+    "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
+    "LblHostsGuardShort": "Hosts Telemetry Guard"
   },
   "uk-UA": {
     "_meta": {
@@ -18245,7 +18895,25 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. GPU",
     "NavStepCleanup": "3. Очищення",
     "NavStepTweaks": "4. Налаштування",
-    "NavStepApply": "5. Застосувати"
+    "NavStepApply": "5. Застосувати",
+    "BtnHomeExpressStart": "Рекомендоване налаштування",
+    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressStep1Badge": "ЕКСПРЕС · КРОК 1 / 2",
+    "ExpressStep1Title": "Додаткові компоненти Windows — ваш вибір",
+    "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
+    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
+    "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
+    "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
+    "ExpressXboxDesc": "Removes Xbox Appx apps and Game Bar overlay. Leave unchecked if you use PC Game Pass or Xbox Live.",
+    "BtnExpressAdvanced": "Розширений (5 кроків)",
+    "BtnExpressToApps": "Далі: Вибір програм",
+    "BtnExpressBackHome": "Назад до профілів",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
+    "BtnExpressApplyNow": "Застосувати й почати",
+    "DnsAutoFastest": "Авто: Найшвидший DNS (Тест)",
+    "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
+    "LblHostsGuardShort": "Hosts Telemetry Guard"
   },
   "hi-IN": {
     "_meta": {
@@ -18618,7 +19286,25 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. GPU",
     "NavStepCleanup": "3. सफाई",
     "NavStepTweaks": "4. ट्विक्स",
-    "NavStepApply": "5. लागू करें"
+    "NavStepApply": "5. लागू करें",
+    "BtnHomeExpressStart": "अनुशंसित सेटअप",
+    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressStep1Badge": "एक्सप्रेस · चरण 1 / 2",
+    "ExpressStep1Title": "वैकल्पिक Windows घटक — आपकी पसंद",
+    "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
+    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
+    "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
+    "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
+    "ExpressXboxDesc": "Removes Xbox Appx apps and Game Bar overlay. Leave unchecked if you use PC Game Pass or Xbox Live.",
+    "BtnExpressAdvanced": "उन्नत (सभी 5 चरण)",
+    "BtnExpressToApps": "आगे: ऐप्स चुनें",
+    "BtnExpressBackHome": "प्रोफ़ाइल पर वापस जाएँ",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
+    "BtnExpressApplyNow": "लागू करें और शुरू करें",
+    "DnsAutoFastest": "ऑटो: सबसे तेज़ DNS (बेंचमार्क)",
+    "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
+    "LblHostsGuardShort": "Hosts Telemetry Guard"
   },
   "id-ID": {
     "_meta": {
@@ -18991,7 +19677,25 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. GPU",
     "NavStepCleanup": "3. Pembersihan",
     "NavStepTweaks": "4. Tweak",
-    "NavStepApply": "5. Terapkan"
+    "NavStepApply": "5. Terapkan",
+    "BtnHomeExpressStart": "Pengaturan Direkomendasikan",
+    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressStep1Badge": "EKSPRES · LANGKAH 1 / 2",
+    "ExpressStep1Title": "Komponen Windows Opsional — Pilihan Anda",
+    "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
+    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
+    "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
+    "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
+    "ExpressXboxDesc": "Removes Xbox Appx apps and Game Bar overlay. Leave unchecked if you use PC Game Pass or Xbox Live.",
+    "BtnExpressAdvanced": "Lanjutan (5 Langkah)",
+    "BtnExpressToApps": "Lanjut: Pilih Aplikasi",
+    "BtnExpressBackHome": "Kembali ke Profil",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
+    "BtnExpressApplyNow": "Terapkan & Mulai",
+    "DnsAutoFastest": "Otomatis: DNS Tercepat (Uji)",
+    "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
+    "LblHostsGuardShort": "Hosts Telemetry Guard"
   },
   "vi-VN": {
     "_meta": {
@@ -19364,7 +20068,25 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. GPU",
     "NavStepCleanup": "3. Dọn dẹp",
     "NavStepTweaks": "4. Tinh chỉnh",
-    "NavStepApply": "5. Áp dụng"
+    "NavStepApply": "5. Áp dụng",
+    "BtnHomeExpressStart": "Thiết lập đề xuất",
+    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressStep1Badge": "NHANH · BƯỚC 1 / 2",
+    "ExpressStep1Title": "Thành phần Windows tùy chọn — Lựa chọn của bạn",
+    "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
+    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
+    "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
+    "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
+    "ExpressXboxDesc": "Removes Xbox Appx apps and Game Bar overlay. Leave unchecked if you use PC Game Pass or Xbox Live.",
+    "BtnExpressAdvanced": "Nâng cao (5 bước)",
+    "BtnExpressToApps": "Tiếp theo: Chọn ứng dụng",
+    "BtnExpressBackHome": "Quay lại hồ sơ",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
+    "BtnExpressApplyNow": "Áp dụng & Bắt đầu",
+    "DnsAutoFastest": "Tự động: DNS nhanh nhất (Đo)",
+    "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
+    "LblHostsGuardShort": "Hosts Telemetry Guard"
   },
   "th-TH": {
     "_meta": {
@@ -19737,7 +20459,25 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. GPU",
     "NavStepCleanup": "3. ล้างระบบ",
     "NavStepTweaks": "4. ปรับแต่ง",
-    "NavStepApply": "5. ดำเนินการ"
+    "NavStepApply": "5. ดำเนินการ",
+    "BtnHomeExpressStart": "การตั้งค่าที่แนะนำ",
+    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressStep1Badge": "ด่วน · ขั้นตอน 1 / 2",
+    "ExpressStep1Title": "ส่วนประกอบเสริมของ Windows — ตัวเลือกของคุณ",
+    "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
+    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
+    "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
+    "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
+    "ExpressXboxDesc": "Removes Xbox Appx apps and Game Bar overlay. Leave unchecked if you use PC Game Pass or Xbox Live.",
+    "BtnExpressAdvanced": "ขั้นสูง (5 ขั้นตอน)",
+    "BtnExpressToApps": "ถัดไป: เลือกแอป",
+    "BtnExpressBackHome": "กลับไปที่โปรไฟล์",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
+    "BtnExpressApplyNow": "ใช้และเริ่มตั้งค่า",
+    "DnsAutoFastest": "อัตโนมัติ: DNS ที่เร็วที่สุด",
+    "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
+    "LblHostsGuardShort": "Hosts Telemetry Guard"
   },
   "sv-SE": {
     "_meta": {
@@ -20110,7 +20850,25 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. GPU",
     "NavStepCleanup": "3. Rensning",
     "NavStepTweaks": "4. Tweaks",
-    "NavStepApply": "5. Tillämpa"
+    "NavStepApply": "5. Tillämpa",
+    "BtnHomeExpressStart": "Rekommenderad installation",
+    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressStep1Badge": "EXPRESS · STEG 1 / 2",
+    "ExpressStep1Title": "Valfria Windows-komponenter — Ditt val",
+    "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
+    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
+    "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
+    "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
+    "ExpressXboxDesc": "Removes Xbox Appx apps and Game Bar overlay. Leave unchecked if you use PC Game Pass or Xbox Live.",
+    "BtnExpressAdvanced": "Avancerat (5 steg)",
+    "BtnExpressToApps": "Nästa: Välj appar",
+    "BtnExpressBackHome": "Tillbaka till profiler",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
+    "BtnExpressApplyNow": "Tillämpa och starta",
+    "DnsAutoFastest": "Auto: Snabbaste DNS (Test)",
+    "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
+    "LblHostsGuardShort": "Hosts Telemetry Guard"
   },
   "cs-CZ": {
     "_meta": {
@@ -20483,7 +21241,25 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. GPU",
     "NavStepCleanup": "3. Čištění",
     "NavStepTweaks": "4. Úpravy",
-    "NavStepApply": "5. Použít"
+    "NavStepApply": "5. Použít",
+    "BtnHomeExpressStart": "Doporučené nastavení",
+    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressStep1Badge": "EXPRESS · KROK 1 / 2",
+    "ExpressStep1Title": "Volitelné součásti Windows — Vaše volba",
+    "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
+    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
+    "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
+    "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
+    "ExpressXboxDesc": "Removes Xbox Appx apps and Game Bar overlay. Leave unchecked if you use PC Game Pass or Xbox Live.",
+    "BtnExpressAdvanced": "Pokročilé (5 kroků)",
+    "BtnExpressToApps": "Další: Vybrat aplikace",
+    "BtnExpressBackHome": "Zpět k profilům",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
+    "BtnExpressApplyNow": "Použít a spustit",
+    "DnsAutoFastest": "Auto: Nejrychlejší DNS (Test)",
+    "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
+    "LblHostsGuardShort": "Hosts Telemetry Guard"
   },
   "ro-RO": {
     "_meta": {
@@ -20856,7 +21632,25 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. GPU",
     "NavStepCleanup": "3. Curățare",
     "NavStepTweaks": "4. Setări",
-    "NavStepApply": "5. Aplică"
+    "NavStepApply": "5. Aplică",
+    "BtnHomeExpressStart": "Configurare recomandată",
+    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressStep1Badge": "EXPRESS · PASUL 1 / 2",
+    "ExpressStep1Title": "Componente opționale Windows — Alegerea ta",
+    "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
+    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
+    "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
+    "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
+    "ExpressXboxDesc": "Removes Xbox Appx apps and Game Bar overlay. Leave unchecked if you use PC Game Pass or Xbox Live.",
+    "BtnExpressAdvanced": "Avansat (5 pași)",
+    "BtnExpressToApps": "Următorul: Alege aplicații",
+    "BtnExpressBackHome": "Înapoi la profiluri",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
+    "BtnExpressApplyNow": "Aplică și pornește",
+    "DnsAutoFastest": "Auto: Cel mai rapid DNS (Test)",
+    "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
+    "LblHostsGuardShort": "Hosts Telemetry Guard"
   },
   "el-GR": {
     "_meta": {
@@ -21229,10 +22023,27 @@ $sync.configs.locales = @'
     "NavStepGpu": "2. GPU",
     "NavStepCleanup": "3. Εκκαθάριση",
     "NavStepTweaks": "4. Ρυθμίσεις",
-    "NavStepApply": "5. Εφαρμογή"
+    "NavStepApply": "5. Εφαρμογή",
+    "BtnHomeExpressStart": "Προτεινόμενη ρύθμιση",
+    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressStep1Badge": "EXPRESS · ΒΗΜΑ 1 / 2",
+    "ExpressStep1Title": "Προαιρετικά στοιχεία Windows — Επιλογή σας",
+    "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
+    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
+    "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
+    "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
+    "ExpressXboxDesc": "Removes Xbox Appx apps and Game Bar overlay. Leave unchecked if you use PC Game Pass or Xbox Live.",
+    "BtnExpressAdvanced": "Προχωρημένα (5 βήματα)",
+    "BtnExpressToApps": "Επόμενο: Επιλογή εφαρμογών",
+    "BtnExpressBackHome": "Πίσω στα προφίλ",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
+    "BtnExpressApplyNow": "Εφαρμογή & Έναρξη",
+    "DnsAutoFastest": "Αυτόματο: Ταχύτερο DNS",
+    "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
+    "LblHostsGuardShort": "Hosts Telemetry Guard"
   }
 }
-
 '@ | ConvertFrom-Json
 $sync.configs.presets = @'
 {
@@ -25089,13 +25900,14 @@ $sync.XamlText = @'
                     </Style>
                 </TabControl.ItemContainerStyle>
 
-                <!-- STEP 0: HOME SCREEN (Win11Debloat-style Profile & Mode Selection) -->
+                <!-- STEP 0: HOME SCREEN (Win11Debloat-style Express Guided Mode + Profile Cards) -->
                 <TabItem Header="Home">
                     <Grid MaxWidth="1040" HorizontalAlignment="Stretch">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
+                        <Grid x:Name="GridHomeMain" Visibility="Visible">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
 
                         <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
                             <StackPanel HorizontalAlignment="Stretch" VerticalAlignment="Top">
@@ -25272,38 +26084,47 @@ $sync.XamlText = @'
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <!-- Express 1-Click Scope Toggles (Win11Debloat-style instant scope control) -->
+                            <!-- Express 1-Click Scope Toggles & Smart Auto-Included Summary -->
                             <Border Background="#111722" BorderBrush="#232D3F" BorderThickness="1" CornerRadius="9" Padding="12,7" Margin="0,2,0,2">
-                                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <CheckBox x:Name="ChkQuickApps" IsChecked="True" Margin="0,2,18,2">
-                                        <TextBlock Tag="loc:OptQuickApps" Text="Install Profile Apps" FontSize="12" Foreground="#E2E8F0"/>
-                                    </CheckBox>
-                                    <CheckBox x:Name="ChkQuickCleanup" IsChecked="True" Margin="0,2,18,2">
-                                        <TextBlock Tag="loc:OptQuickCleanup" Text="Remove Bloat &amp; AI" FontSize="12" Foreground="#E2E8F0"/>
-                                    </CheckBox>
-                                    <CheckBox x:Name="ChkQuickTweaks" IsChecked="True" Margin="0,2,0,2">
-                                        <TextBlock Tag="loc:OptQuickTweaks" Text="Privacy &amp; Speed Tweaks" FontSize="12" Foreground="#E2E8F0"/>
-                                    </CheckBox>
-                                </WrapPanel>
+                                <StackPanel>
+                                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <CheckBox x:Name="ChkQuickApps" IsChecked="True" Margin="0,2,18,2">
+                                            <TextBlock Tag="loc:OptQuickApps" Text="Install Profile Apps" FontSize="12" Foreground="#E2E8F0"/>
+                                        </CheckBox>
+                                        <CheckBox x:Name="ChkQuickCleanup" IsChecked="True" Margin="0,2,18,2">
+                                            <TextBlock Tag="loc:OptQuickCleanup" Text="Remove Bloat &amp; AI" FontSize="12" Foreground="#E2E8F0"/>
+                                        </CheckBox>
+                                        <CheckBox x:Name="ChkQuickTweaks" IsChecked="True" Margin="0,2,0,2">
+                                            <TextBlock Tag="loc:OptQuickTweaks" Text="Privacy &amp; Speed Tweaks" FontSize="12" Foreground="#E2E8F0"/>
+                                        </CheckBox>
+                                    </WrapPanel>
+                                    <TextBlock x:Name="TxtHomeExpressAutoHint" Tag="loc:ExpressAutoSummaryShort" Text="Recommended mode auto-runs Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard, and Auto Fastest DNS — then asks only Optional Components &amp; Apps." FontSize="11" Foreground="#7DD3FC" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                </StackPanel>
                             </Border>
                             </StackPanel>
                         </ScrollViewer>
 
-                        <!-- Pinned Home Action Footer Bar (Focused 1-Click Express CTA + Customize) -->
+                        <!-- Pinned Home Action Footer Bar (Express Guided CTA + Instant Quick Apply + Advanced) -->
                         <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="12,9" Margin="0,8,0,0">
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button x:Name="BtnHomeCustomSetup" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0" Height="34" Padding="11,0" Tag="loc:BtnHomeCustomSetup" Content="Custom Setup"/>
-                                    <Button x:Name="BtnHomeStartWizard" Style="{StaticResource SecondaryBtn}" Margin="0,0,7,0" Height="34" Padding="12,0">
+                                    <Button x:Name="BtnHomeCustomSetup" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0" Height="34" Padding="10,0" Tag="loc:BtnHomeCustomSetup" Content="Custom Setup"/>
+                                    <Button x:Name="BtnHomeStartWizard" Style="{StaticResource SecondaryBtn}" Margin="0,0,6,0" Height="34" Padding="10,0">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Tag="loc:BtnHomeStepByStep" Text="Continue" VerticalAlignment="Center"/>
                                             <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="6,1,0,0" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
-                                    <Button x:Name="BtnHomeQuickApply" Style="{StaticResource PrimaryBtn}" Height="34" Padding="16,0">
+                                    <Button x:Name="BtnHomeQuickApply" Style="{StaticResource SecondaryBtn}" Margin="0,0,7,0" Height="34" Padding="11,0" BorderBrush="#264D73" Foreground="#7DD3FC">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="11.5" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="#FFFFFF"/>
+                                            <TextBlock Text="&#xE945;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="#7DD3FC"/>
                                             <TextBlock Tag="loc:BtnHomeQuickApply" Text="Quick Apply" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="BtnHomeExpressStart" Style="{StaticResource PrimaryBtn}" Height="34" Padding="15,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="11.5" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="#FFFFFF"/>
+                                            <TextBlock Tag="loc:BtnHomeExpressStart" Text="Recommended Setup" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
                                 </StackPanel>
@@ -25317,6 +26138,125 @@ $sync.XamlText = @'
                                 </Grid>
                             </DockPanel>
                         </Border>
+                        </Grid>
+
+                        <!-- EXPRESS STEP 1 OF 2: OPTIONAL WINDOWS COMPONENTS (OneDrive / Edge / Defender / Xbox) -->
+                        <Grid x:Name="GridHomeExpressModules" Visibility="Collapsed">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <DockPanel Margin="0,2,0,8">
+                                        <Border DockPanel.Dock="Right" Background="#142336" BorderBrush="#264D73" BorderThickness="1" CornerRadius="10" Padding="10,4" VerticalAlignment="Center">
+                                            <TextBlock Tag="loc:ExpressStep1Badge" Text="EXPRESS · STEP 1 / 2" FontSize="10.5" FontWeight="Bold" Foreground="#7DD3FC"/>
+                                        </Border>
+                                        <StackPanel>
+                                            <TextBlock Tag="loc:ExpressStep1Title" Text="Optional Windows Components — Your Choice" FontSize="18" FontWeight="SemiBold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
+                                            <TextBlock Tag="loc:ExpressStep1Subtitle" Text="All recommended optimizations are ready. Decide which core Windows components to remove or keep, then choose apps next." FontSize="12" Foreground="#94A3B8" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </DockPanel>
+
+                                    <Border Background="#11221B" BorderBrush="#235334" BorderThickness="1" CornerRadius="9" Padding="12,8" Margin="0,0,0,10">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Left" Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#4ADE80" Margin="0,1,9,0" VerticalAlignment="Top"/>
+                                            <TextBlock Tag="loc:ExpressAutoSummaryFull" Text="Auto-queued in Recommended Setup: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup" FontSize="11.5" Foreground="#BBF7D0" TextWrapping="Wrap"/>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <UniformGrid Columns="2" Margin="-5,0,-5,4">
+                                        <!-- OneDrive Card -->
+                                        <Border Background="#151B23" BorderBrush="#263143" BorderThickness="1.3" CornerRadius="11" Padding="14,12" Margin="5,0,5,10">
+                                            <DockPanel LastChildFill="True">
+                                                <Border x:Name="BadgeExpressOneDriveState" DockPanel.Dock="Right" Background="#1E2633" CornerRadius="9" Padding="8,2.5" VerticalAlignment="Top" Margin="8,0,0,0">
+                                                    <TextBlock x:Name="TxtExpressOneDriveState" Text="-" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                                                </Border>
+                                                <StackPanel>
+                                                    <CheckBox x:Name="ChkExpressOneDrive" IsChecked="False" Margin="0,0,0,5">
+                                                        <TextBlock Tag="loc:ChkQueueOneDrive" Text="Remove Microsoft OneDrive" FontSize="13.5" FontWeight="SemiBold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
+                                                    </CheckBox>
+                                                    <TextBlock Tag="loc:ExpressOneDriveDesc" Text="Uninstalls OneDrive client and disables automatic cloud sync policies. You can restore it later anytime." FontSize="11.5" Foreground="#94A3B8" Margin="24,0,0,0" TextWrapping="Wrap"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+
+                                        <!-- Microsoft Edge Card -->
+                                        <Border Background="#151B23" BorderBrush="#263143" BorderThickness="1.3" CornerRadius="11" Padding="14,12" Margin="5,0,5,10">
+                                            <DockPanel LastChildFill="True">
+                                                <Border x:Name="BadgeExpressEdgeState" DockPanel.Dock="Right" Background="#1E2633" CornerRadius="9" Padding="8,2.5" VerticalAlignment="Top" Margin="8,0,0,0">
+                                                    <TextBlock x:Name="TxtExpressEdgeState" Text="-" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                                                </Border>
+                                                <StackPanel>
+                                                    <CheckBox x:Name="ChkExpressEdge" IsChecked="False" Margin="0,0,0,5">
+                                                        <TextBlock Tag="loc:ChkQueueRemoveEdge" Text="Remove Microsoft Edge (keeps WebView2)" FontSize="13.5" FontWeight="SemiBold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
+                                                    </CheckBox>
+                                                    <TextBlock Tag="loc:ExpressEdgeDesc" Text="Cleanly removes Edge browser while preserving WebView2 Runtime required by desktop apps and widgets." FontSize="11.5" Foreground="#94A3B8" Margin="24,0,0,0" TextWrapping="Wrap"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+
+                                        <!-- Windows Defender Card -->
+                                        <Border Background="#151B23" BorderBrush="#263143" BorderThickness="1.3" CornerRadius="11" Padding="14,12" Margin="5,0,5,10">
+                                            <DockPanel LastChildFill="True">
+                                                <Border x:Name="BadgeExpressDefenderState" DockPanel.Dock="Right" Background="#1E2633" CornerRadius="9" Padding="8,2.5" VerticalAlignment="Top" Margin="8,0,0,0">
+                                                    <TextBlock x:Name="TxtExpressDefenderState" Text="-" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                                                </Border>
+                                                <StackPanel>
+                                                    <CheckBox x:Name="ChkExpressDefender" IsChecked="False" Margin="0,0,0,5">
+                                                        <TextBlock Tag="loc:ChkQueueDisableDefender" Text="Disable Windows Defender &amp; SmartScreen" FontSize="13.5" FontWeight="SemiBold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
+                                                    </CheckBox>
+                                                    <TextBlock Tag="loc:ExpressDefenderDesc" Text="Turns off real-time antivirus scanning and SmartScreen via Group Policy. Only disable if using another AV or test box." FontSize="11.5" Foreground="#94A3B8" Margin="24,0,0,0" TextWrapping="Wrap"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+
+                                        <!-- Xbox & Game Bar Card -->
+                                        <Border Background="#151B23" BorderBrush="#263143" BorderThickness="1.3" CornerRadius="11" Padding="14,12" Margin="5,0,5,10">
+                                            <DockPanel LastChildFill="True">
+                                                <Border x:Name="BadgeExpressXboxState" DockPanel.Dock="Right" Background="#1E2633" CornerRadius="9" Padding="8,2.5" VerticalAlignment="Top" Margin="8,0,0,0">
+                                                    <TextBlock x:Name="TxtExpressXboxState" Text="-" FontSize="10.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                                                </Border>
+                                                <StackPanel>
+                                                    <CheckBox x:Name="ChkExpressXbox" IsChecked="False" Margin="0,0,0,5">
+                                                        <TextBlock Tag="loc:ChkQueueRemoveXbox" Text="Remove Xbox &amp; Game Bar" FontSize="13.5" FontWeight="SemiBold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
+                                                    </CheckBox>
+                                                    <TextBlock Tag="loc:ExpressXboxDesc" Text="Removes Xbox Appx apps and Game Bar overlay. Leave unchecked if you play PC Game Pass or Xbox Live games." FontSize="11.5" Foreground="#94A3B8" Margin="24,0,0,0" TextWrapping="Wrap"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                    </UniformGrid>
+
+                                    <Border x:Name="BorderExpressDefenderWarn" Visibility="Collapsed" Background="#2A2013" BorderBrush="#784F16" BorderThickness="1" CornerRadius="9" Padding="12,8" Margin="0,2,0,4">
+                                        <DockPanel>
+                                            <Button x:Name="BtnExpressOpenSecurity" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="26" Padding="10,0" Margin="10,0,0,0" Tag="loc:BtnOpenSecurity" Content="Open Windows Security" BorderBrush="#784F16" Foreground="#FDE68A" FontSize="11"/>
+                                            <TextBlock Tag="loc:TipDefenderTamper" Text="Windows Security Tamper Protection is ON. Turn it off in Windows Security first so Defender stays disabled." Foreground="#FDE68A" FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+
+                            <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="12,9" Margin="0,8,0,0">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button x:Name="BtnExpressSwitchAdvanced" Style="{StaticResource SecondaryBtn}" Height="34" Padding="11,0" Margin="0,0,7,0" Tag="loc:BtnExpressAdvanced" Content="Advanced (All 5 Steps)"/>
+                                        <Button x:Name="BtnExpressToApps" Style="{StaticResource PrimaryBtn}" Height="34" Padding="16,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Tag="loc:BtnExpressToApps" Text="Next: Select Apps" VerticalAlignment="Center"/>
+                                                <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="7,1,0,0" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                    <Button x:Name="BtnExpressBackHome" Style="{StaticResource SecondaryBtn}" Height="34" Padding="12,0" HorizontalAlignment="Left">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE72B;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="0,1,6,0" VerticalAlignment="Center"/>
+                                            <TextBlock Tag="loc:BtnExpressBackHome" Text="Back to Profiles" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                </DockPanel>
+                            </Border>
+                        </Grid>
                     </Grid>
                 </TabItem>
 
@@ -25335,7 +26275,7 @@ $sync.XamlText = @'
                                 <TextBlock x:Name="TxtAppSelectionCount" Text="0 selected" VerticalAlignment="Center" Foreground="#4CC2FF" FontWeight="SemiBold" FontSize="12.5" Margin="0,0,10,0"/>
                                 <Button x:Name="BtnAppsGoApply" Style="{StaticResource PrimaryBtn}" Height="27" Padding="11,0" FontSize="11.5">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Tag="loc:BtnGoApply" Text="Apply Selected" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="TxtAppsGoApplyLabel" Tag="loc:BtnGoApply" Text="Apply Selected" VerticalAlignment="Center"/>
                                         <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="10" Margin="6,1,0,0" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
@@ -26371,27 +27311,35 @@ $sync.XamlText = @'
                     </Button>
                 </StackPanel>
 
-                <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,3">
-                        <Button x:Name="BtnStepNav1" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepApps" Content="1. Apps"/>
-                        <Button x:Name="BtnStepNav2" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepGpu" Content="2. GPU"/>
-                        <Button x:Name="BtnStepNav3" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepCleanup" Content="3. Cleanup"/>
-                        <Button x:Name="BtnStepNav4" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepTweaks" Content="4. Tweaks"/>
-                        <Button x:Name="BtnStepNav5" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Tag="loc:NavStepApply" Content="5. Apply"/>
+                <Grid Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <StackPanel x:Name="WizardNavAdvancedPanel" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,3">
+                            <Button x:Name="BtnStepNav1" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepApps" Content="1. Apps"/>
+                            <Button x:Name="BtnStepNav2" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepGpu" Content="2. GPU"/>
+                            <Button x:Name="BtnStepNav3" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepCleanup" Content="3. Cleanup"/>
+                            <Button x:Name="BtnStepNav4" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepTweaks" Content="4. Tweaks"/>
+                            <Button x:Name="BtnStepNav5" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Tag="loc:NavStepApply" Content="5. Apply"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <Rectangle x:Name="StepDot1" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
+                            <Rectangle x:Name="StepDot2" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
+                            <Rectangle x:Name="StepDot3" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
+                            <Rectangle x:Name="StepDot4" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
+                            <Rectangle x:Name="StepDot5" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
+                            <TextBlock x:Name="TxtWizardStepLabel" Text="Step 1 of 5" FontSize="10.5" FontWeight="Medium" Foreground="#94A3B8" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                        <Rectangle x:Name="StepDot1" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
-                        <Rectangle x:Name="StepDot2" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
-                        <Rectangle x:Name="StepDot3" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
-                        <Rectangle x:Name="StepDot4" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
-                        <Rectangle x:Name="StepDot5" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
-                        <TextBlock x:Name="TxtWizardStepLabel" Text="Step 1 of 5" FontSize="10.5" FontWeight="Medium" Foreground="#94A3B8" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                    <StackPanel x:Name="WizardNavExpressPanel" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                        <Border Background="#142336" BorderBrush="#264D73" BorderThickness="1" CornerRadius="8" Padding="10,4" Margin="0,0,8,0">
+                            <TextBlock x:Name="TxtExpressNavLabel" Tag="loc:ExpressStep2NavLabel" Text="Recommended Express — Step 2 / 2: Select Applications" FontSize="11.5" FontWeight="SemiBold" Foreground="#7DD3FC"/>
+                        </Border>
+                        <Button x:Name="BtnExpressNavAdvanced" Style="{StaticResource SecondaryBtn}" Height="26" Padding="10,0" FontSize="11" Tag="loc:BtnExpressAdvanced" Content="Advanced (All 5 Steps)"/>
                     </StackPanel>
-                </StackPanel>
+                </Grid>
 
                 <Button x:Name="BtnWizardNext" Grid.Column="2" Style="{StaticResource PrimaryBtn}" Height="32" Padding="16,0">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Tag="loc:BtnWizardNext" Text="Next" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TxtWizardNextLabel" Tag="loc:BtnWizardNext" Text="Next" VerticalAlignment="Center"/>
                         <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="7,1,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
@@ -26490,6 +27438,7 @@ function Invoke-WinForgeHeadlessPlan {
         [string]$PowerPlanGuid = "",
         [object]$Hibernation = $null,
         [object]$HostsGuard = $null,
+        [bool]$SmartMaintenance = $false,
         [hashtable]$ServiceModes = @{},
         [string]$Dns = "__KEEP__",
         [switch]$DryRun,
@@ -26562,6 +27511,9 @@ function Invoke-WinForgeHeadlessPlan {
             }
         }
         if (-not $Revert) {
+            if ($SmartMaintenance -and (Get-Command Invoke-WinForgeSmartMaintenance -ErrorAction SilentlyContinue)) {
+                $null = Invoke-WinForgeSmartMaintenance -DryRun
+            }
             if ($UpdatePolicy -and $UpdatePolicy -ne "Keep") {
                 Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [UpdatePolicy] Set-WinForgeWindowsUpdatePolicy -PolicyMode $UpdatePolicy"
             }
@@ -26580,6 +27532,8 @@ function Invoke-WinForgeHeadlessPlan {
             }
             if ($Dns -eq "__DHCP__") {
                 Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [DNS] Set-DnsClientServerAddress -ResetServerAddresses"
+            } elseif ($Dns -eq "__AUTO__") {
+                Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [DNS] Benchmark fastest DNS resolver and apply + DoH"
             } elseif ($Dns -and $Dns -ne "__KEEP__") {
                 Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [DNS] Set-DnsClientServerAddress + DoH ($Dns)"
             }
@@ -26604,6 +27558,9 @@ function Invoke-WinForgeHeadlessPlan {
     try {
         if (-not $SkipRestorePoint -and (Test-WinForgeAdmin)) {
             $null = New-WinForgeRestorePoint
+        }
+        if (-not $Revert -and $SmartMaintenance -and (Get-Command Invoke-WinForgeSmartMaintenance -ErrorAction SilentlyContinue)) {
+            $null = Invoke-WinForgeSmartMaintenance
         }
         $hasAppWork = (-not $Revert) -and ($extraWingetIds.Count -gt 0 -or $resolvedAppIds.Count -gt 0)
         $baselineStartupKeys = if ($hasAppWork -and $DisableNewStartup -and (Get-Command Get-WinForgeStartupItems -ErrorAction SilentlyContinue)) {
@@ -26663,6 +27620,13 @@ function Invoke-WinForgeHeadlessPlan {
         if (-not $Revert) {
             if ($Dns -eq "__DHCP__") {
                 if (-not (Invoke-WinForgePhysicalAdaptersDns -Reset)) { $hadFailure = $true }
+            } elseif ($Dns -eq "__AUTO__") {
+                $autoDnsKey = if (Get-Command Select-WinForgeFastestDnsProvider -ErrorAction SilentlyContinue) { Select-WinForgeFastestDnsProvider } else { "" }
+                if ($autoDnsKey) {
+                    if (-not (Invoke-WinForgePhysicalAdaptersDns -ProviderName $autoDnsKey)) { $hadFailure = $true }
+                } else {
+                    Write-WinForgeLog -Level "WARN" -Component "DNS" -Message "Auto-DNS benchmark skipped (no reachable resolver)."
+                }
             } elseif ($Dns -and $Dns -ne "__KEEP__") {
                 if (-not (Invoke-WinForgePhysicalAdaptersDns -ProviderName $Dns)) { $hadFailure = $true }
             }
@@ -26793,13 +27757,14 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $RestoreSnapsh
             $cfgPwr    = if ($PowerPlan) { $PowerPlan } elseif ($cfgObj.PSObject.Properties["PowerPlanGuid"] -and $cfgObj.PowerPlanGuid) { [string]$cfgObj.PowerPlanGuid } else { "" }
             $cfgHiber  = if ($cfgObj.PSObject.Properties["Hibernation"] -and $null -ne $cfgObj.Hibernation) { [bool]$cfgObj.Hibernation } else { $null }
             $cfgHosts  = if ($cfgObj.PSObject.Properties["HostsGuard"] -and $null -ne $cfgObj.HostsGuard) { [bool]$cfgObj.HostsGuard } else { $null }
+            $cfgSmartM = [bool]($cfgObj.PSObject.Properties["SmartMaintenance"] -and $cfgObj.SmartMaintenance)
             $cfgSvcs   = @{}
             if ($cfgObj.PSObject.Properties["ServiceModes"] -and $cfgObj.ServiceModes) {
                 foreach ($sp in $cfgObj.ServiceModes.PSObject.Properties) {
                     if ($sp.Value -in @("Automatic", "Manual", "Disabled")) { $cfgSvcs[$sp.Name] = [string]$sp.Value }
                 }
             }
-            if (-not (Invoke-WinForgeHeadlessPlan -Apps $cfgApps -CustomApps $cfgCust -RuntimeIds $cfgRtIds -Tweaks $cfgTweaks -DebloatIds $cfgDeb -OneDrive $cfgOd -RemoveEdge $cfgEdge -DisableDefender $cfgDef -RemoveXbox $cfgXbox -CleanCache $cfgCache -DisableNewStartup $cfgDisSt -CleanNewShortcuts $cfgClnSh -ComputerName $cfgComp -GpuPrimaryTool $cfgGpuP -GpuDdu $cfgGpuDdu -WingetScope $cfgScope -UpdatePolicy $cfgUpPol -PowerPlanGuid $cfgPwr -Hibernation $cfgHiber -HostsGuard $cfgHosts -ServiceModes $cfgSvcs -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
+            if (-not (Invoke-WinForgeHeadlessPlan -Apps $cfgApps -CustomApps $cfgCust -RuntimeIds $cfgRtIds -Tweaks $cfgTweaks -DebloatIds $cfgDeb -OneDrive $cfgOd -RemoveEdge $cfgEdge -DisableDefender $cfgDef -RemoveXbox $cfgXbox -CleanCache $cfgCache -DisableNewStartup $cfgDisSt -CleanNewShortcuts $cfgClnSh -ComputerName $cfgComp -GpuPrimaryTool $cfgGpuP -GpuDdu $cfgGpuDdu -WingetScope $cfgScope -UpdatePolicy $cfgUpPol -PowerPlanGuid $cfgPwr -Hibernation $cfgHiber -HostsGuard $cfgHosts -SmartMaintenance $cfgSmartM -ServiceModes $cfgSvcs -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
                 $headlessOk = $false
             }
         } catch {

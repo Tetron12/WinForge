@@ -171,12 +171,14 @@ function Sync-WinForgeCleanupBadge {
 }
 
 function Sync-WinForgeDefenderTamperBanner {
-    <# Shows a contextual one-click Windows Security banner in Step 3 when Defender disable is checked while Tamper Protection is ON. #>
+    <# Shows a contextual one-click Windows Security banner in Step 3 and Express view when Defender disable is checked while Tamper Protection is ON. #>
     if (-not $sync.Controls) { return }
-    if ($sync.Controls["BorderDefenderTamperWarn"]) {
-        $defChecked = [bool]($sync.Controls["ChkQueueDisableDefender"] -and $sync.Controls["ChkQueueDisableDefender"].IsChecked)
-        $showBanner = ($defChecked -and [bool]$sync.DefenderTamperProtected)
-        $sync.Controls["BorderDefenderTamperWarn"].Visibility = if ($showBanner) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    $defChecked = [bool](($sync.Controls["ChkQueueDisableDefender"] -and $sync.Controls["ChkQueueDisableDefender"].IsChecked) -or ($sync.Controls["ChkExpressDefender"] -and $sync.Controls["ChkExpressDefender"].IsChecked))
+    $showBanner = ($defChecked -and [bool]$sync.DefenderTamperProtected)
+    foreach ($bannerName in @("BorderDefenderTamperWarn", "BorderExpressDefenderWarn")) {
+        if ($sync.Controls[$bannerName]) {
+            $sync.Controls[$bannerName].Visibility = if ($showBanner) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        }
     }
 }
 
@@ -185,6 +187,10 @@ function Sync-WinForgeTopCleanupBadges {
     Sync-WinForgeCleanupBadge -BadgeName "BadgeEdgeState"     -TextName "TxtEdgeState"     -IsActive ([bool]$sync.EdgePresent)
     Sync-WinForgeCleanupBadge -BadgeName "BadgeDefenderState" -TextName "TxtDefenderState" -IsActive ([bool]$sync.DefenderActive) -ActiveKey "StatusActive" -InactiveKey "StatusDisabled" -ActiveTone "warn"
     Sync-WinForgeCleanupBadge -BadgeName "BadgeXboxState"     -TextName "TxtXboxState"     -IsActive ([bool]$sync.XboxPresent)
+    Sync-WinForgeCleanupBadge -BadgeName "BadgeExpressOneDriveState" -TextName "TxtExpressOneDriveState" -IsActive ([bool]$sync.OneDrivePresent)
+    Sync-WinForgeCleanupBadge -BadgeName "BadgeExpressEdgeState"     -TextName "TxtExpressEdgeState"     -IsActive ([bool]$sync.EdgePresent)
+    Sync-WinForgeCleanupBadge -BadgeName "BadgeExpressDefenderState" -TextName "TxtExpressDefenderState" -IsActive ([bool]$sync.DefenderActive) -ActiveKey "StatusActive" -InactiveKey "StatusDisabled" -ActiveTone "warn"
+    Sync-WinForgeCleanupBadge -BadgeName "BadgeExpressXboxState"     -TextName "TxtExpressXboxState"     -IsActive ([bool]$sync.XboxPresent)
 
     if ($sync.Controls) {
         $tamperTip = if ($sync.DefenderTamperProtected) { Get-WinForgeText -Key "TipDefenderTamper" } else { $null }

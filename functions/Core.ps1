@@ -738,10 +738,11 @@ function Export-WinForgeConfig {
             ComputerName      = $compNameOut
             Dns               = $dnsOut
             UpdatePolicy    = $updatePolicyOut
-            PowerPlanGuid   = $powerPlanOut
-            Hibernation     = $hiberOut
-            HostsGuard      = $hostsGuardOut
-            ServiceModes    = $svcModesOut
+            PowerPlanGuid     = $powerPlanOut
+            Hibernation       = $hiberOut
+            HostsGuard        = $hostsGuardOut
+            SmartMaintenance  = [bool]$sync["SelectedSmartMaintenance"]
+            ServiceModes      = $svcModesOut
             GpuPrimaryTool  = $gpuToolOut
             GpuDdu          = $gpuDduOut
         }
@@ -795,6 +796,7 @@ function Import-WinForgeConfig {
         $sync.SelectedPowerPlanGuid   = if ($cfg.PSObject.Properties["PowerPlanGuid"] -and $cfg.PowerPlanGuid) { [string]$cfg.PowerPlanGuid } else { "" }
         $sync.SelectedHibernation     = if ($cfg.PSObject.Properties["Hibernation"] -and $null -ne $cfg.Hibernation) { [bool]$cfg.Hibernation } else { $null }
         $sync.SelectedHostsGuard      = if ($cfg.PSObject.Properties["HostsGuard"] -and $null -ne $cfg.HostsGuard) { [bool]$cfg.HostsGuard } else { $null }
+        $sync.SelectedSmartMaintenance = [bool]($cfg.PSObject.Properties["SmartMaintenance"] -and $cfg.SmartMaintenance)
         $svcMapIn = @{}
         if ($cfg.PSObject.Properties["ServiceModes"] -and $cfg.ServiceModes) {
             foreach ($sp in $cfg.ServiceModes.PSObject.Properties) {

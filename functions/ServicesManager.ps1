@@ -158,6 +158,19 @@ function Restore-WinForgeServicesSnapshot {
     }
 }
 
+function Test-WinForgeSystemHealthNeeded {
+    <# Runs fast DISM /CheckHealth (~1s) to detect whether deep DISM RestoreHealth + SFC repair is actually needed. #>
+    if (-not (Test-WinForgeAdmin)) { return $false }
+    try {
+        $out = (& dism.exe /Online /Cleanup-Image /CheckHealth 2>&1) -join " "
+        if ($LASTEXITCODE -ne 0) { return $true }
+        if ($out -match 'repairable|corrupted|component store corruption') { return $true }
+        return $false
+    } catch {
+        return $false
+    }
+}
+
 function Invoke-WinForgeMaintenanceTask {
     <# Runs built-in Windows maintenance repairs (SystemHealth DISM/SFC, WingetReset, or NetworkFlush) cleanly. #>
     param(
@@ -224,4 +237,62 @@ function Invoke-WinForgeMaintenanceTask {
         return $false
     }
     return $false
+}
+
+function Invoke-WinForgeSmartMaintenance {
+    <# Automatically runs Winget repair/reset or DISM+SFC only when health checks detect a problem, then flushes DNS cache. #>
+    param(
+        [switch]$DryRun,
+        [switch]$SkipSystemImageCheck
+    )
+
+    $wingetFixed = $false
+    $sysFixed = $false
+    $dnsFlushed = $false
+
+    $wgOk = if (Get-Command Test-WinForgeWinget -ErrorAction SilentlyContinue) { Test-WinForgeWinget } else { $true }
+    $hasNet = if (Get-Command Test-WinForgeInternetConnection -ErrorAction SilentlyContinue) { Test-WinForgeInternetConnection } else { $true }
+    $wgFresh = if ($wgOk -and (Get-Command Test-WinForgeWingetSourceFresh -ErrorAction SilentlyContinue)) { Test-WinForgeWingetSourceFresh -MaxAgeHours 12 } else { $wgOk }
+    if (-not $wgOk -or ((-not $wgFresh) -and $hasNet)) {
+        if ($DryRun) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [SmartMaint] Winget repair/source reset needed (Ready=$wgOk, Fresh=$wgFresh)"
+            $wingetFixed = $true
+        } else {
+            Write-WinForgeLog -Component "Maintenance" -Message "Smart Maintenance: refreshing or repairing Winget..."
+            $wingetFixed = [bool](Invoke-WinForgeMaintenanceTask -TaskKind "WingetReset")
+        }
+    } else {
+        Write-WinForgeLog -Level "INFO" -Component "Maintenance" -Message "Smart Maintenance: Winget is healthy; source reset skipped."
+    }
+
+    if (-not $SkipSystemImageCheck) {
+        if (-not (Test-WinForgeAdmin)) {
+            Write-WinForgeLog -Level "INFO" -Component "Maintenance" -Message "Smart Maintenance: skipping DISM/SFC image check (admin rights required)."
+        } elseif ($DryRun) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [SmartMaint] Fast DISM /CheckHealth -> run RestoreHealth + SFC only if corruption detected"
+        } elseif (Test-WinForgeSystemHealthNeeded) {
+            Write-WinForgeLog -Level "WARN" -Component "Maintenance" -Message "Smart Maintenance: image health issue detected; running DISM + SFC repair..."
+            $sysFixed = [bool](Invoke-WinForgeMaintenanceTask -TaskKind "SystemHealth")
+        } else {
+            Write-WinForgeLog -Level "INFO" -Component "Maintenance" -Message "Smart Maintenance: Windows component store is healthy; DISM RestoreHealth & SFC skipped."
+        }
+    }
+
+    if ($DryRun) {
+        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [SmartMaint] Clear DNS resolver cache (ipconfig /flushdns)"
+        $dnsFlushed = $true
+    } else {
+        try {
+            if (Get-Command Clear-DnsClientCache -ErrorAction SilentlyContinue) { Clear-DnsClientCache -ErrorAction SilentlyContinue }
+            $null = & ipconfig.exe /flushdns 2>$null
+            $dnsFlushed = ($LASTEXITCODE -eq 0)
+        } catch { }
+    }
+
+    return [PSCustomObject]@{
+        Success        = $true
+        WingetRepaired = $wingetFixed
+        SystemRepaired = $sysFixed
+        DnsFlushed     = $dnsFlushed
+    }
 }

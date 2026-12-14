@@ -201,12 +201,46 @@ function Show-WinForgeUI {
     )
 
     $sync.Controls["BtnHomeStartWizard"].Add_Click({
+        $sync.IsExpressMode = $false
+        Set-WinForgeExpressHomeView -ShowModules $false
         $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
         if ($prof -ne "Custom" -and (-not $sync.UserOverrodeSelections) -and ($sync.LastAppliedProfileKey -ne $prof)) {
             Set-WinForgePresetSelections -ProfileKey $prof
         }
         Set-WinForgeWizardStep 1
     })
+    if ($sync.Controls["BtnHomeExpressStart"]) {
+        $sync.Controls["BtnHomeExpressStart"].Add_Click({
+            $prof = if ($sync.SelectedHomeProfile -and $sync.SelectedHomeProfile -ne "Custom") { $sync.SelectedHomeProfile } else { "EssentialFresh" }
+            $sync.SelectedHomeProfile = $prof
+            $sync.IsExpressMode = $true
+            Set-WinForgeExpressRecommendedDefaults -ProfileKey $prof
+            Sync-WinForgeExpressModuleChecks -Source "Queue"
+            Set-WinForgeExpressHomeView -ShowModules $true
+        })
+    }
+    if ($sync.Controls["BtnExpressBackHome"]) {
+        $sync.Controls["BtnExpressBackHome"].Add_Click({
+            $sync.IsExpressMode = $false
+            Set-WinForgeExpressHomeView -ShowModules $false
+        })
+    }
+    if ($sync.Controls["BtnExpressToApps"]) {
+        $sync.Controls["BtnExpressToApps"].Add_Click({
+            $sync.IsExpressMode = $true
+            Sync-WinForgeExpressModuleChecks -Source "Express"
+            Set-WinForgeWizardStep 1
+        })
+    }
+    foreach ($advBtn in @("BtnExpressSwitchAdvanced", "BtnExpressNavAdvanced")) {
+        if ($sync.Controls[$advBtn]) {
+            $sync.Controls[$advBtn].Add_Click({
+                $sync.IsExpressMode = $false
+                Set-WinForgeExpressHomeView -ShowModules $false
+                Set-WinForgeWizardStep 1
+            })
+        }
+    }
     if ($sync.Controls["BtnHomeCustomSetup"]) {
         $sync.Controls["BtnHomeCustomSetup"].ToolTip = Get-WinForgeText -Key "TipHomeCustomSetup"
         $sync.Controls["BtnHomeCustomSetup"].Add_Click({
@@ -225,7 +259,7 @@ function Show-WinForgeUI {
         if (-not (Test-WinForgeStepReady -StepIndex 5)) {
             if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
                 if (-not $sync.UserOverrodeSelections) {
-                    Set-WinForgePresetSelections -ProfileKey $prof
+                    Set-WinForgeExpressRecommendedDefaults -ProfileKey $prof
                 }
                 $sync.PendingStepJump = 5
                 $sync.PendingQuickApply = $true
@@ -235,7 +269,7 @@ function Show-WinForgeUI {
         }
         if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
             if (-not $sync.UserOverrodeSelections) {
-                Set-WinForgePresetSelections -ProfileKey $prof
+                Set-WinForgeExpressRecommendedDefaults -ProfileKey $prof
             }
             Set-WinForgeWizardStep 5
             Invoke-WinForgeQueuedSetup -SkipConfirm
@@ -253,13 +287,33 @@ function Show-WinForgeUI {
 
     $sync.Controls["BtnWizardBack"].Add_Click({
         $cur = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
+        if ($sync.IsExpressMode -and $cur -eq 1) {
+            Set-WinForgeExpressHomeView -ShowModules $true
+            Set-WinForgeWizardStep 0
+            return
+        }
         Set-WinForgeWizardStep ([Math]::Max(0, $cur - 1))
     })
     $sync.Controls["BtnWizardNext"].Add_Click({
         $cur = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
+        if ($sync.IsExpressMode -and $cur -eq 1) {
+            if (Test-WinForgeStepReady -StepIndex 5) {
+                Set-WinForgeWizardStep 5
+                Invoke-WinForgeQueuedSetup -SkipConfirm
+            } else {
+                $sync.PendingStepJump = 5
+                $sync.PendingQuickApply = $true
+                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
+            }
+            return
+        }
         Set-WinForgeWizardStep ([Math]::Min(5, $cur + 1))
     })
-    $sync.Controls["BtnWizardHome"].Add_Click({ Set-WinForgeWizardStep 0 })
+    $sync.Controls["BtnWizardHome"].Add_Click({
+        $sync.IsExpressMode = $false
+        Set-WinForgeExpressHomeView -ShowModules $false
+        Set-WinForgeWizardStep 0
+    })
     for ($dotIdx = 1; $dotIdx -le 5; $dotIdx++) {
         $dCtrl = $sync.Controls["StepDot$dotIdx"]
         if ($dCtrl) {
@@ -481,17 +535,29 @@ function Show-WinForgeUI {
     Register-WinForgeCheckBoxChanged -ControlName "ChkDebloatSelectedOnly" -Handler { Update-WinForgeDebloatView }
     foreach ($topCleanupCtrl in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox")) {
         Register-WinForgeCheckBoxChanged -ControlName $topCleanupCtrl -Handler {
-            $sync.UserOverrodeSelections = $true
+            if (-not $sync.SyncingExpressChecks) { $sync.UserOverrodeSelections = $true }
+            Sync-WinForgeExpressModuleChecks -Source "Queue"
             Update-WinForgeDebloatSelectionCount
             Sync-WinForgeDefenderTamperBanner
         }
     }
-    if ($sync.Controls["BtnOpenSecurity"]) {
-        $sync.Controls["BtnOpenSecurity"].Add_Click({
-            try { Start-Process "windowsdefender://threatsettings" } catch {
-                try { Start-Process "ms-settings:windowsdefender" } catch { }
+    foreach ($expChkCtrl in @("ChkExpressOneDrive", "ChkExpressEdge", "ChkExpressDefender", "ChkExpressXbox")) {
+        if ($sync.Controls[$expChkCtrl]) {
+            Register-WinForgeCheckBoxChanged -ControlName $expChkCtrl -Handler {
+                if (-not $sync.SyncingExpressChecks) { $sync.UserOverrodeSelections = $true }
+                Sync-WinForgeExpressModuleChecks -Source "Express"
+                Update-WinForgeDebloatSelectionCount
             }
-        })
+        }
+    }
+    foreach ($secBtnName in @("BtnOpenSecurity", "BtnExpressOpenSecurity")) {
+        if ($sync.Controls[$secBtnName]) {
+            $sync.Controls[$secBtnName].Add_Click({
+                try { Start-Process "windowsdefender://threatsettings" } catch {
+                    try { Start-Process "ms-settings:windowsdefender" } catch { }
+                }
+            })
+        }
     }
     $wireStep3Restore = {
         param([string]$BtnName, [string]$ConfirmKey, [string]$DoneKey, [string]$FnName)
@@ -769,7 +835,10 @@ function Show-WinForgeUI {
         } -OnComplete { Start-WinForgeAutoTweaksScan }
     })
 
-    $dnsModels = @(Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "__KEEP__"; Display = (Get-WinForgeText -Key "DnsKeepCurrent") }))
+    $dnsModels = @(
+        (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "__KEEP__"; Display = (Get-WinForgeText -Key "DnsKeepCurrent") })),
+        (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "__AUTO__"; Display = (Get-WinForgeText -Key "DnsAutoFastest") }))
+    )
     foreach ($dn in $sync.configs.dns.PSObject.Properties.Name) {
         $dnsModels += Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = $dn; Display = $dn })
     }
@@ -839,6 +908,14 @@ function Show-WinForgeUI {
             if ($sync.UpdatingUpdateCombo) { return }
             $sel = $sync.Controls["CmbUpdatePolicy"].SelectedItem
             $sync.SelectedUpdatePolicy = if ($sel) { [string]$sel.RawKey } else { "Keep" }
+            if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+        })
+    }
+    if ($sync.Controls["CmbPowerPlan"]) {
+        $sync.Controls["CmbPowerPlan"].Add_SelectionChanged({
+            if ($sync.UpdatingPowerCombo) { return }
+            $sel = $sync.Controls["CmbPowerPlan"].SelectedItem
+            if ($sel -and $sel.RawKey) { $sync.SelectedPowerPlanGuid = [string]$sel.RawKey }
             if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
         })
     }

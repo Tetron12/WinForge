@@ -62,6 +62,7 @@ function Invoke-WinForgeHeadlessPlan {
         [string]$PowerPlanGuid = "",
         [object]$Hibernation = $null,
         [object]$HostsGuard = $null,
+        [bool]$SmartMaintenance = $false,
         [hashtable]$ServiceModes = @{},
         [string]$Dns = "__KEEP__",
         [switch]$DryRun,
@@ -134,6 +135,9 @@ function Invoke-WinForgeHeadlessPlan {
             }
         }
         if (-not $Revert) {
+            if ($SmartMaintenance -and (Get-Command Invoke-WinForgeSmartMaintenance -ErrorAction SilentlyContinue)) {
+                $null = Invoke-WinForgeSmartMaintenance -DryRun
+            }
             if ($UpdatePolicy -and $UpdatePolicy -ne "Keep") {
                 Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [UpdatePolicy] Set-WinForgeWindowsUpdatePolicy -PolicyMode $UpdatePolicy"
             }
@@ -152,6 +156,8 @@ function Invoke-WinForgeHeadlessPlan {
             }
             if ($Dns -eq "__DHCP__") {
                 Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [DNS] Set-DnsClientServerAddress -ResetServerAddresses"
+            } elseif ($Dns -eq "__AUTO__") {
+                Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [DNS] Benchmark fastest DNS resolver and apply + DoH"
             } elseif ($Dns -and $Dns -ne "__KEEP__") {
                 Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [DNS] Set-DnsClientServerAddress + DoH ($Dns)"
             }
@@ -176,6 +182,9 @@ function Invoke-WinForgeHeadlessPlan {
     try {
         if (-not $SkipRestorePoint -and (Test-WinForgeAdmin)) {
             $null = New-WinForgeRestorePoint
+        }
+        if (-not $Revert -and $SmartMaintenance -and (Get-Command Invoke-WinForgeSmartMaintenance -ErrorAction SilentlyContinue)) {
+            $null = Invoke-WinForgeSmartMaintenance
         }
         $hasAppWork = (-not $Revert) -and ($extraWingetIds.Count -gt 0 -or $resolvedAppIds.Count -gt 0)
         $baselineStartupKeys = if ($hasAppWork -and $DisableNewStartup -and (Get-Command Get-WinForgeStartupItems -ErrorAction SilentlyContinue)) {
@@ -235,6 +244,13 @@ function Invoke-WinForgeHeadlessPlan {
         if (-not $Revert) {
             if ($Dns -eq "__DHCP__") {
                 if (-not (Invoke-WinForgePhysicalAdaptersDns -Reset)) { $hadFailure = $true }
+            } elseif ($Dns -eq "__AUTO__") {
+                $autoDnsKey = if (Get-Command Select-WinForgeFastestDnsProvider -ErrorAction SilentlyContinue) { Select-WinForgeFastestDnsProvider } else { "" }
+                if ($autoDnsKey) {
+                    if (-not (Invoke-WinForgePhysicalAdaptersDns -ProviderName $autoDnsKey)) { $hadFailure = $true }
+                } else {
+                    Write-WinForgeLog -Level "WARN" -Component "DNS" -Message "Auto-DNS benchmark skipped (no reachable resolver)."
+                }
             } elseif ($Dns -and $Dns -ne "__KEEP__") {
                 if (-not (Invoke-WinForgePhysicalAdaptersDns -ProviderName $Dns)) { $hadFailure = $true }
             }
@@ -365,13 +381,14 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $RestoreSnapsh
             $cfgPwr    = if ($PowerPlan) { $PowerPlan } elseif ($cfgObj.PSObject.Properties["PowerPlanGuid"] -and $cfgObj.PowerPlanGuid) { [string]$cfgObj.PowerPlanGuid } else { "" }
             $cfgHiber  = if ($cfgObj.PSObject.Properties["Hibernation"] -and $null -ne $cfgObj.Hibernation) { [bool]$cfgObj.Hibernation } else { $null }
             $cfgHosts  = if ($cfgObj.PSObject.Properties["HostsGuard"] -and $null -ne $cfgObj.HostsGuard) { [bool]$cfgObj.HostsGuard } else { $null }
+            $cfgSmartM = [bool]($cfgObj.PSObject.Properties["SmartMaintenance"] -and $cfgObj.SmartMaintenance)
             $cfgSvcs   = @{}
             if ($cfgObj.PSObject.Properties["ServiceModes"] -and $cfgObj.ServiceModes) {
                 foreach ($sp in $cfgObj.ServiceModes.PSObject.Properties) {
                     if ($sp.Value -in @("Automatic", "Manual", "Disabled")) { $cfgSvcs[$sp.Name] = [string]$sp.Value }
                 }
             }
-            if (-not (Invoke-WinForgeHeadlessPlan -Apps $cfgApps -CustomApps $cfgCust -RuntimeIds $cfgRtIds -Tweaks $cfgTweaks -DebloatIds $cfgDeb -OneDrive $cfgOd -RemoveEdge $cfgEdge -DisableDefender $cfgDef -RemoveXbox $cfgXbox -CleanCache $cfgCache -DisableNewStartup $cfgDisSt -CleanNewShortcuts $cfgClnSh -ComputerName $cfgComp -GpuPrimaryTool $cfgGpuP -GpuDdu $cfgGpuDdu -WingetScope $cfgScope -UpdatePolicy $cfgUpPol -PowerPlanGuid $cfgPwr -Hibernation $cfgHiber -HostsGuard $cfgHosts -ServiceModes $cfgSvcs -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
+            if (-not (Invoke-WinForgeHeadlessPlan -Apps $cfgApps -CustomApps $cfgCust -RuntimeIds $cfgRtIds -Tweaks $cfgTweaks -DebloatIds $cfgDeb -OneDrive $cfgOd -RemoveEdge $cfgEdge -DisableDefender $cfgDef -RemoveXbox $cfgXbox -CleanCache $cfgCache -DisableNewStartup $cfgDisSt -CleanNewShortcuts $cfgClnSh -ComputerName $cfgComp -GpuPrimaryTool $cfgGpuP -GpuDdu $cfgGpuDdu -WingetScope $cfgScope -UpdatePolicy $cfgUpPol -PowerPlanGuid $cfgPwr -Hibernation $cfgHiber -HostsGuard $cfgHosts -SmartMaintenance $cfgSmartM -ServiceModes $cfgSvcs -Dns $cfgDns -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
                 $headlessOk = $false
             }
         } catch {
