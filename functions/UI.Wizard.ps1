@@ -321,7 +321,7 @@ function Clear-WinForgeCustomSetupSelections {
     }
     if ($sync.Controls) {
         foreach ($chk in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox", "ChkPostCleanup", "ChkPostDisableNewStartup", "ChkPostCleanShortcuts", "ChkDryRunGui")) {
-            if ($sync.Controls[$chk]) { $sync.Controls[$chk].IsChecked = $false }
+            if ($sync.Controls[$chk]) { $sync.Controls[$chk].IsChecked = (($chk -eq "ChkDryRunGui") -and [bool]$sync.StartInDryRun) }
         }
         if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].Items.Count -gt 0) { $sync.Controls["CmbDnsProvider"].SelectedIndex = 0 }
         if ($sync.Controls["CmbUpdatePolicy"] -and $sync.Controls["CmbUpdatePolicy"].Items.Count -gt 0) { $sync.Controls["CmbUpdatePolicy"].SelectedIndex = 0 }

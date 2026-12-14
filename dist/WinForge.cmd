@@ -39,6 +39,8 @@ exit /b 0
     Runs setup actions without launching the graphical WPF wizard.
 .PARAMETER DryRun
     Previews planned headless actions safely without modifying Windows.
+.PARAMETER DryRunGui
+    Launches the interactive WPF wizard with Dry-Run simulation mode pre-enabled so no changes are applied to Windows.
 .PARAMETER Revert
     Reverts tweaks defined in the target preset or JSON configuration in headless mode.
 .PARAMETER SkipRestorePoint
@@ -78,6 +80,7 @@ param(
     [switch]$NoElevation,
     [switch]$Headless,
     [switch]$DryRun,
+    [switch]$DryRunGui,
     [switch]$Revert,
     [switch]$SkipRestorePoint,
     [switch]$ListPresets,
@@ -276,6 +279,7 @@ if (-not $sync.PendingLogQueue) {
 $sync.RequestedLocale = $Locale
 $sync.EntryScriptPath = $PSCommandPath
 $sync.LogFile = Join-Path $logDir "winforge.log"
+if ($DryRunGui) { $sync.StartInDryRun = $true }
 
 try {
     $Host.UI.RawUI.WindowTitle = "WinForge"
@@ -7530,6 +7534,11 @@ function Show-WinForgeUI {
         })
     }
     $sync.Controls["BtnResetDns"].Add_Click({
+        if ($sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [DNS] Would reset DNS servers to DHCP."
+            if ($sync.StatusText) { $sync.StatusText.Text = "[DRY-RUN] DNS -> DHCP" }
+            return
+        }
         $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
             $ok = Invoke-WinForgePhysicalAdaptersDns -Reset
             $cur = if (Get-Command Get-WinForgeCurrentDnsSummary -ErrorAction SilentlyContinue) { Get-WinForgeCurrentDnsSummary } else { "" }
@@ -7573,6 +7582,11 @@ function Show-WinForgeUI {
         $sync.Controls["BtnApplyPowerPlan"].Add_Click({
             $sel = if ($sync.Controls["CmbPowerPlan"]) { $sync.Controls["CmbPowerPlan"].SelectedItem } else { $null }
             if ($sel -and $sel.RawKey) {
+                if ($sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked) {
+                    Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [PowerPlan] Would activate power plan: $($sel.Display) ($($sel.RawKey))"
+                    if ($sync.StatusText) { $sync.StatusText.Text = "[DRY-RUN] PowerPlan -> $($sel.Display)" }
+                    return
+                }
                 if (Set-WinForgePowerPlan -PlanGuidOrAlias ([string]$sel.RawKey)) {
                     Sync-WinForgeUpdateAndPowerUi
                     if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgPowerPlanApplied" }
@@ -7693,6 +7707,12 @@ function Show-WinForgeUI {
     if ($sync.Controls["BtnToggleHostsGuard"]) {
         $sync.Controls["BtnToggleHostsGuard"].Add_Click({
             $want = (-not (Test-WinForgeHostsGuardActive))
+            if ($sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked) {
+                $sync.SelectedHostsGuard = $want
+                Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [HostsGuard] Would set Hosts Telemetry Guard -> $want"
+                if ($sync.StatusText) { $sync.StatusText.Text = "[DRY-RUN] HostsGuard -> $want" }
+                return
+            }
             if (Invoke-WinForgeHostsTelemetryGuard -Enable $want) {
                 $sync.SelectedHostsGuard = $want
                 Sync-WinForgeUpdateAndPowerUi
@@ -7709,6 +7729,11 @@ function Show-WinForgeUI {
         $sync.Controls[$BtnName].Add_Click({
             if ($sync.Controls["BorderLogContainer"]) { $sync.Controls["BorderLogContainer"].Visibility = [System.Windows.Visibility]::Visible }
             if ($sync.Controls["BtnToggleLogs"]) { $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key "BtnHideLogs" }
+            if ($sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked) {
+                Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [Maintenance] Would run task: $TaskKind"
+                if ($sync.StatusText) { $sync.StatusText.Text = "[DRY-RUN] Maintenance: $TaskKind" }
+                return
+            }
             $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ Kind = $TaskKind } -ScriptBlock {
                 param($Kind)
                 return (Invoke-WinForgeMaintenanceTask -TaskKind $Kind)
@@ -7801,6 +7826,13 @@ function Show-WinForgeUI {
         }
 
         Start-WinForgeAutoStartup
+
+        if ($sync.StartInDryRun) {
+            if ($sync.Controls["ChkDryRunGui"]) { $sync.Controls["ChkDryRunGui"].IsChecked = $true }
+            if ($sync.Controls["TxtAdminBadge"]) { $sync.Controls["TxtAdminBadge"].Text = "$($sync.Controls['TxtAdminBadge'].Text) | DRY-RUN" }
+            if ($sync.StatusText) { $sync.StatusText.Text = "[DRY-RUN] " + (Get-WinForgeText -Key "OptDryRunGui") }
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "Launched GUI in Dry-Run simulation mode (-DryRunGui). No changes will be written to Windows."
+        }
 
         $initMsg = Get-WinForgeText -Key "MsgInitialized" -FormatArgs @($sync.CurrentLocale, [System.Globalization.CultureInfo]::CurrentUICulture.Name)
         Write-WinForgeLog -Level "OK" -Component "WinForge" -Message $initMsg
@@ -8790,7 +8822,7 @@ function Clear-WinForgeCustomSetupSelections {
     }
     if ($sync.Controls) {
         foreach ($chk in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox", "ChkPostCleanup", "ChkPostDisableNewStartup", "ChkPostCleanShortcuts", "ChkDryRunGui")) {
-            if ($sync.Controls[$chk]) { $sync.Controls[$chk].IsChecked = $false }
+            if ($sync.Controls[$chk]) { $sync.Controls[$chk].IsChecked = (($chk -eq "ChkDryRunGui") -and [bool]$sync.StartInDryRun) }
         }
         if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].Items.Count -gt 0) { $sync.Controls["CmbDnsProvider"].SelectedIndex = 0 }
         if ($sync.Controls["CmbUpdatePolicy"] -and $sync.Controls["CmbUpdatePolicy"].Items.Count -gt 0) { $sync.Controls["CmbUpdatePolicy"].SelectedIndex = 0 }

@@ -17,6 +17,8 @@
     Runs setup actions without launching the graphical WPF wizard.
 .PARAMETER DryRun
     Previews planned headless actions safely without modifying Windows.
+.PARAMETER DryRunGui
+    Launches the interactive WPF wizard with Dry-Run simulation mode pre-enabled so no changes are applied to Windows.
 .PARAMETER Revert
     Reverts tweaks defined in the target preset or JSON configuration in headless mode.
 .PARAMETER SkipRestorePoint
@@ -56,6 +58,7 @@ param(
     [switch]$NoElevation,
     [switch]$Headless,
     [switch]$DryRun,
+    [switch]$DryRunGui,
     [switch]$Revert,
     [switch]$SkipRestorePoint,
     [switch]$ListPresets,
@@ -254,6 +257,7 @@ if (-not $sync.PendingLogQueue) {
 $sync.RequestedLocale = $Locale
 $sync.EntryScriptPath = $PSCommandPath
 $sync.LogFile = Join-Path $logDir "winforge.log"
+if ($DryRunGui) { $sync.StartInDryRun = $true }
 
 try {
     $Host.UI.RawUI.WindowTitle = "WinForge"
