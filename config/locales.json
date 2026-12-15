@@ -388,7 +388,23 @@
     "BtnExpressApplyNow": "Apply & Start Setup",
     "DnsAutoFastest": "Auto: Fastest DNS (Benchmark)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "tr-TR": {
     "_meta": {
@@ -779,7 +795,23 @@
     "BtnExpressApplyNow": "Şimdi Uygula ve Başlat",
     "DnsAutoFastest": "Otomatik: En Hızlı DNS (Ölçerek Seç)",
     "LblSmartMaintShort": "Akıllı Sağlık Kontrolü (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetri Koruması"
+    "LblHostsGuardShort": "Hosts Telemetri Koruması",
+    "LblSideQueueTitle": "KUYRUKTAKİ İŞLEMLER",
+    "BtnSidePreview": "Önizle",
+    "BtnSideApply": "Uygula",
+    "BtnSideApplyCount": "Uygula ({0})",
+    "LblSideMetaSummary": "{0} · {1} işlem",
+    "LblSideNavTitle": "BÖLÜMLER",
+    "NavSideHome": "Ana Panel ve Hızlı",
+    "NavSideApps": "Uygulama Kurucu",
+    "NavSideCleanup": "Temizleyici & AI",
+    "NavSideTweaks": "Sistem İnce Ayarları",
+    "NavSideUtilities": "DNS, GPU & Araçlar",
+    "NavSideApply": "Uygula ve Yedekle",
+    "BtnStep3CacheTab": "Önbellek Temizleyici ({0})",
+    "BtnCleanCacheNow": "Önbelleği Temizle",
+    "LblCacheCleanerHint": "Temp, Windows Update, Delivery Optimization, WER, D3DSCache ve küçük resim önbelleklerinin güvenli temizliği.",
+    "MsgConfirmCleanCache": "Temp, Windows Update, WER, shader ve küçük resim önbellekleri şimdi temizlensin mi?"
   },
   "de-DE": {
     "_meta": {
@@ -1170,7 +1202,23 @@
     "BtnExpressApplyNow": "Jetzt anwenden & starten",
     "DnsAutoFastest": "Auto: Schnellstes DNS (Benchmark)",
     "LblSmartMaintShort": "Smart-Systemprüfung (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts-Telemetrieschutz"
+    "LblHostsGuardShort": "Hosts-Telemetrieschutz",
+    "LblSideQueueTitle": "WARTESCHLANGE",
+    "BtnSidePreview": "Vorschau",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Anwenden ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "BEREICHE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "App-Installer",
+    "NavSideCleanup": "Bereinigung & KI",
+    "NavSideTweaks": "System-Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Anwenden & Backup",
+    "BtnStep3CacheTab": "Cache-Reiniger ({0})",
+    "BtnCleanCacheNow": "Caches bereinigen",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "fr-FR": {
     "_meta": {
@@ -1561,7 +1609,23 @@
     "BtnExpressApplyNow": "Appliquer et démarrer",
     "DnsAutoFastest": "Auto : DNS le plus rapide (Test)",
     "LblSmartMaintShort": "Vérification santé (DISM/Winget)",
-    "LblHostsGuardShort": "Protection Hosts télémétrie"
+    "LblHostsGuardShort": "Protection Hosts télémétrie",
+    "LblSideQueueTitle": "FILE D'ATTENTE",
+    "BtnSidePreview": "Aperçu",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Appliquer ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "ESPACE DE TRAVAIL",
+    "NavSideHome": "Accueil & Express",
+    "NavSideApps": "Applications",
+    "NavSideCleanup": "Nettoyeur & IA",
+    "NavSideTweaks": "Réglages système",
+    "NavSideUtilities": "DNS, GPU & Outils",
+    "NavSideApply": "Appliquer & Sauvegarde",
+    "BtnStep3CacheTab": "Nettoyeur cache ({0})",
+    "BtnCleanCacheNow": "Nettoyer les caches",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "es-ES": {
     "_meta": {
@@ -1952,7 +2016,23 @@
     "BtnExpressApplyNow": "Aplicar e iniciar",
     "DnsAutoFastest": "Auto: DNS más rápido (Benchmark)",
     "LblSmartMaintShort": "Comprobación inteligente (DISM/Winget)",
-    "LblHostsGuardShort": "Protección Hosts de telemetría"
+    "LblHostsGuardShort": "Protección Hosts de telemetría",
+    "LblSideQueueTitle": "EN COLA",
+    "BtnSidePreview": "Vista previa",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Aplicar ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "ESPACIO DE TRABAJO",
+    "NavSideHome": "Panel y Exprés",
+    "NavSideApps": "Aplicaciones",
+    "NavSideCleanup": "Limpiador e IA",
+    "NavSideTweaks": "Ajustes del sistema",
+    "NavSideUtilities": "DNS, GPU y Herramientas",
+    "NavSideApply": "Aplicar y Respaldo",
+    "BtnStep3CacheTab": "Limpiador caché ({0})",
+    "BtnCleanCacheNow": "Limpiar cachés ahora",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "pt-BR": {
     "_meta": {
@@ -2343,7 +2423,23 @@
     "BtnExpressApplyNow": "Aplicar e Iniciar",
     "DnsAutoFastest": "Auto: DNS Mais Rápido (Benchmark)",
     "LblSmartMaintShort": "Verificação Inteligente (DISM/Winget)",
-    "LblHostsGuardShort": "Proteção Hosts de Telemetria"
+    "LblHostsGuardShort": "Proteção Hosts de Telemetria",
+    "LblSideQueueTitle": "NA FILA",
+    "BtnSidePreview": "Prévia",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Aplicar ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "ÁREA DE TRABALHO",
+    "NavSideHome": "Painel e Expresso",
+    "NavSideApps": "Aplicativos",
+    "NavSideCleanup": "Limpeza e IA",
+    "NavSideTweaks": "Ajustes do Sistema",
+    "NavSideUtilities": "DNS, GPU e Ferramentas",
+    "NavSideApply": "Aplicar e Backup",
+    "BtnStep3CacheTab": "Limpar Cache ({0})",
+    "BtnCleanCacheNow": "Limpar caches agora",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "ru-RU": {
     "_meta": {
@@ -2734,7 +2830,23 @@
     "BtnExpressApplyNow": "Применить и запустить",
     "DnsAutoFastest": "Авто: Самый быстрый DNS (тест)",
     "LblSmartMaintShort": "Умная проверка (DISM/Winget)",
-    "LblHostsGuardShort": "Защита Hosts от телеметрии"
+    "LblHostsGuardShort": "Защита Hosts от телеметрии",
+    "LblSideQueueTitle": "В ОЧЕРЕДИ",
+    "BtnSidePreview": "Предпросмотр",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Применить ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "РАЗДЕЛЫ",
+    "NavSideHome": "Главная и Экспресс",
+    "NavSideApps": "Программы",
+    "NavSideCleanup": "Очистка и ИИ",
+    "NavSideTweaks": "Твики системы",
+    "NavSideUtilities": "DNS, GPU и Утилиты",
+    "NavSideApply": "Применить и Бекап",
+    "BtnStep3CacheTab": "Очистка кэша ({0})",
+    "BtnCleanCacheNow": "Очистить кэш",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "zh-CN": {
     "_meta": {
@@ -3125,7 +3237,23 @@
     "BtnExpressApplyNow": "应用并开始安装",
     "DnsAutoFastest": "自动: 最快 DNS (测速)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "预览",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "应用 ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "仪表盘与快速",
+    "NavSideApps": "应用安装",
+    "NavSideCleanup": "清理与 AI",
+    "NavSideTweaks": "系统优化",
+    "NavSideUtilities": "DNS、GPU 与工具",
+    "NavSideApply": "应用与备份",
+    "BtnStep3CacheTab": "垃圾清理 ({0})",
+    "BtnCleanCacheNow": "立即清理缓存",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "zh-TW": {
     "_meta": {
@@ -3516,7 +3644,23 @@
     "BtnExpressApplyNow": "套用並開始安裝",
     "DnsAutoFastest": "自動: 最快 DNS (測速)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "預覽",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "套用 ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "儀表板與快速",
+    "NavSideApps": "應用程式",
+    "NavSideCleanup": "清理與 AI",
+    "NavSideTweaks": "系統調校",
+    "NavSideUtilities": "DNS、GPU 與工具",
+    "NavSideApply": "套用與備份",
+    "BtnStep3CacheTab": "快取清理 ({0})",
+    "BtnCleanCacheNow": "立即清理快取",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "ja-JP": {
     "_meta": {
@@ -3907,7 +4051,23 @@
     "BtnExpressApplyNow": "適用してセットアップ開始",
     "DnsAutoFastest": "自動: 最速 DNS (計測)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "プレビュー",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "適用 ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "ダッシュボード",
+    "NavSideApps": "アプリ導入",
+    "NavSideCleanup": "クリーナー & AI",
+    "NavSideTweaks": "システム調整",
+    "NavSideUtilities": "DNS・GPU・ツール",
+    "NavSideApply": "適用 & バックアップ",
+    "BtnStep3CacheTab": "キャッシュ削除 ({0})",
+    "BtnCleanCacheNow": "今すぐ削除",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "ko-KR": {
     "_meta": {
@@ -4298,7 +4458,23 @@
     "BtnExpressApplyNow": "적용 및 설정 시작",
     "DnsAutoFastest": "자동: 가장 빠른 DNS (벤치마크)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "미리보기",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "적용 ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "대시보드 & 간편",
+    "NavSideApps": "앱 설치",
+    "NavSideCleanup": "클리너 & AI",
+    "NavSideTweaks": "시스템 트윅",
+    "NavSideUtilities": "DNS, GPU & 도구",
+    "NavSideApply": "적용 & 백업",
+    "BtnStep3CacheTab": "캐시 정리 ({0})",
+    "BtnCleanCacheNow": "지금 캐시 정리",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "it-IT": {
     "_meta": {
@@ -4689,7 +4865,23 @@
     "BtnExpressApplyNow": "Applica e avvia",
     "DnsAutoFastest": "Auto: DNS più veloce (Benchmark)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "ar-SA": {
     "_meta": {
@@ -5080,7 +5272,23 @@
     "BtnExpressApplyNow": "تطبيق وبدء الإعداد",
     "DnsAutoFastest": "تلقائي: أسرع DNS (اختبار)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "معاينة",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "تطبيق ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "لوحة التحكم",
+    "NavSideApps": "مثبت التطبيقات",
+    "NavSideCleanup": "المنظف والذكاء",
+    "NavSideTweaks": "تعديلات النظام",
+    "NavSideUtilities": "DNS و GPU والأدوات",
+    "NavSideApply": "تطبيق ونسخ احتياطي",
+    "BtnStep3CacheTab": "منظف الملفات ({0})",
+    "BtnCleanCacheNow": "تنظيف الذاكرة المؤقتة",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "nl-NL": {
     "_meta": {
@@ -5471,7 +5679,23 @@
     "BtnExpressApplyNow": "Toepassen en starten",
     "DnsAutoFastest": "Auto: Snelste DNS (Benchmark)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "pl-PL": {
     "_meta": {
@@ -5862,7 +6086,23 @@
     "BtnExpressApplyNow": "Zastosuj i uruchom",
     "DnsAutoFastest": "Auto: Najszybszy DNS (Test)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "uk-UA": {
     "_meta": {
@@ -6253,7 +6493,23 @@
     "BtnExpressApplyNow": "Застосувати й почати",
     "DnsAutoFastest": "Авто: Найшвидший DNS (Тест)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "hi-IN": {
     "_meta": {
@@ -6644,7 +6900,23 @@
     "BtnExpressApplyNow": "लागू करें और शुरू करें",
     "DnsAutoFastest": "ऑटो: सबसे तेज़ DNS (बेंचमार्क)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "id-ID": {
     "_meta": {
@@ -7035,7 +7307,23 @@
     "BtnExpressApplyNow": "Terapkan & Mulai",
     "DnsAutoFastest": "Otomatis: DNS Tercepat (Uji)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "vi-VN": {
     "_meta": {
@@ -7426,7 +7714,23 @@
     "BtnExpressApplyNow": "Áp dụng & Bắt đầu",
     "DnsAutoFastest": "Tự động: DNS nhanh nhất (Đo)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "th-TH": {
     "_meta": {
@@ -7817,7 +8121,23 @@
     "BtnExpressApplyNow": "ใช้และเริ่มตั้งค่า",
     "DnsAutoFastest": "อัตโนมัติ: DNS ที่เร็วที่สุด",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "sv-SE": {
     "_meta": {
@@ -8208,7 +8528,23 @@
     "BtnExpressApplyNow": "Tillämpa och starta",
     "DnsAutoFastest": "Auto: Snabbaste DNS (Test)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "cs-CZ": {
     "_meta": {
@@ -8599,7 +8935,23 @@
     "BtnExpressApplyNow": "Použít a spustit",
     "DnsAutoFastest": "Auto: Nejrychlejší DNS (Test)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "ro-RO": {
     "_meta": {
@@ -8990,7 +9342,23 @@
     "BtnExpressApplyNow": "Aplică și pornește",
     "DnsAutoFastest": "Auto: Cel mai rapid DNS (Test)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "el-GR": {
     "_meta": {
@@ -9381,6 +9749,22 @@
     "BtnExpressApplyNow": "Εφαρμογή & Έναρξη",
     "DnsAutoFastest": "Αυτόματο: Ταχύτερο DNS",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   }
 }

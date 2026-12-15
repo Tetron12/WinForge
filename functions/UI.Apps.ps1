@@ -253,6 +253,7 @@ function Update-WinForgeAppSelectionCount {
             $sync["Controls"]["BtnAppsUninstallSelected"].IsEnabled = ($instSelCount -gt 0)
         }
     }
+    if (Get-Command Sync-WinForgeSidebarUi -ErrorAction SilentlyContinue) { Sync-WinForgeSidebarUi }
 }
 
 function Get-WinForgeAppsGridColumnCount {

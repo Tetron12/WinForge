@@ -91,6 +91,82 @@ function Set-WinForgeExpressRecommendedDefaults {
     Write-WinForgeLog -Level "OK" -Component "Profile" -Message "Prepared Recommended Express defaults for '$ProfileKey' (SmartMaint, UltimatePerf, HostsGuard, AutoDNS)."
 }
 
+function Sync-WinForgeSidebarUi {
+    <# Highlights the active sidebar navigation item and updates queued item badges + action CTA cleanly. #>
+    if (-not ($sync -and $sync.Controls)) { return }
+    $curStep = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
+    $bc = [System.Windows.Media.BrushConverter]::new()
+    $bActBg = $bc.ConvertFromString("#16253A")
+    $bActBd = $bc.ConvertFromString("#38BDF8")
+    $bActFg = $bc.ConvertFromString("#F8FAFC")
+    $bIdleBg = [System.Windows.Media.Brushes]::Transparent
+    $bIdleBd = [System.Windows.Media.Brushes]::Transparent
+    $bIdleFg = $bc.ConvertFromString("#94A3B8")
+
+    for ($si = 0; $si -le 5; $si++) {
+        $sb = $sync.Controls["BtnSideNav$si"]
+        if (-not $sb) { continue }
+        $isAct = ($si -eq $curStep)
+        $sb.Background = if ($isAct) { $bActBg } else { $bIdleBg }
+        $sb.BorderBrush = if ($isAct) { $bActBd } else { $bIdleBd }
+        $sb.Foreground = if ($isAct) { $bActFg } else { $bIdleFg }
+    }
+
+    $selApps = if ($sync.AppItems) { @($sync.AppItems | Where-Object { $_.IsSelected }) } else { @() }
+    $newAppCnt = @($selApps | Where-Object { -not (Test-WinForgeAppInstalled $_) }).Count
+    $gpuCnt = 0
+    if ($sync.GpuCardsModel) {
+        foreach ($g in $sync.GpuCardsModel) {
+            if ($g.QueuePrimaryTool -and $g.PrimaryToolId) { $gpuCnt++ }
+            if ($g.QueueDdu) { $gpuCnt++ }
+        }
+    }
+    if (Get-Command Get-WinForgeQueuedRuntimeItems -ErrorAction SilentlyContinue) {
+        $gpuCnt += @(Get-WinForgeQueuedRuntimeItems -SelectedApps $selApps).Count
+    }
+    $topClean = 0
+    foreach ($tc in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox", "ChkPostCleanup", "ChkPostDisableNewStartup", "ChkPostCleanShortcuts")) {
+        if ($sync.Controls[$tc] -and $sync.Controls[$tc].IsChecked) { $topClean++ }
+    }
+    $appxCnt = if ($sync.DebloatItems) { @($sync.DebloatItems | Where-Object { $_.IsSelected }).Count } else { 0 }
+    $svcCnt = if (Get-Command Get-WinForgeQueuedServiceModes -ErrorAction SilentlyContinue) { @(Get-WinForgeQueuedServiceModes).Count } else { 0 }
+    $smartCnt = if ($sync.SelectedSmartMaintenance) { 1 } else { 0 }
+    $cleanCnt = $topClean + $appxCnt + $svcCnt + $smartCnt
+    $twCnt = if ($sync.TweakItems) { @($sync.TweakItems | Where-Object { $_.IsSelected }).Count } else { 0 }
+    $dnsSelKey = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { [string]$sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "__KEEP__" }
+    $upSelKey = if ($sync.Controls["CmbUpdatePolicy"] -and $sync.Controls["CmbUpdatePolicy"].SelectedItem) { [string]$sync.Controls["CmbUpdatePolicy"].SelectedItem.RawKey } else { "Keep" }
+    $compName = if ($sync.Controls["TxtComputerName"]) { $sync.Controls["TxtComputerName"].Text.Trim() } else { "" }
+    $extraSys = $(if ($dnsSelKey -and $dnsSelKey -ne "__KEEP__") { 1 } else { 0 }) + $(if ($upSelKey -and $upSelKey -ne "Keep") { 1 } else { 0 }) + $(if ($sync.SelectedPowerPlanGuid) { 1 } else { 0 }) + $(if ($sync.SelectedHostsGuard -eq $true) { 1 } else { 0 }) + $(if ($compName -and ($compName -ine $env:COMPUTERNAME)) { 1 } else { 0 })
+    $totalQueued = $newAppCnt + $gpuCnt + $cleanCnt + $twCnt + $extraSys
+
+    $badgePairs = @(
+        @{ Box = "BadgeSideApps";    Txt = "TxtSideAppsBadge";    Val = ($newAppCnt + $gpuCnt) },
+        @{ Box = "BadgeSideCleanup"; Txt = "TxtSideCleanupBadge"; Val = $cleanCnt },
+        @{ Box = "BadgeSideTweaks";  Txt = "TxtSideTweaksBadge";  Val = ($twCnt + $extraSys) },
+        @{ Box = "BadgeSideApply";   Txt = "TxtSideApplyBadge";   Val = $totalQueued }
+    )
+    foreach ($bp in $badgePairs) {
+        if ($sync.Controls[$bp.Box] -and $sync.Controls[$bp.Txt]) {
+            $sync.Controls[$bp.Txt].Text = [string]$bp.Val
+            $sync.Controls[$bp.Box].Visibility = if ($bp.Val -gt 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        }
+    }
+    if ($sync.Controls["TxtSideProfileMeta"]) {
+        $profName = if ($sync.SelectedHomeProfile -eq "Custom") { Get-WinForgeText -Key "BtnHomeCustomSetup" } else {
+            $prObj = Resolve-WinForgePreset -PresetKey $(if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" })
+            if ($prObj -and $prObj.Name) { $prObj.Name } else { "Standard" }
+        }
+        $sync.Controls["TxtSideProfileMeta"].Text = Get-WinForgeText -Key "LblSideMetaSummary" -FormatArgs @($profName, $totalQueued)
+    }
+    if ($sync.Controls["BtnSideApply"]) {
+        $sync.Controls["BtnSideApply"].Content = Get-WinForgeText -Key "BtnSideApplyCount" -FormatArgs @($totalQueued)
+        if (-not $sync.IsApplyingSetup) { $sync.Controls["BtnSideApply"].IsEnabled = ($totalQueued -gt 0) }
+    }
+    if ($sync.Controls["BtnSidePreview"] -and (-not $sync.IsApplyingSetup)) {
+        $sync.Controls["BtnSidePreview"].IsEnabled = ($totalQueued -gt 0)
+    }
+}
+
 function Set-WinForgeWizardStep {
     param([int]$StepIndex)
 
@@ -185,6 +261,11 @@ function Set-WinForgeWizardStep {
             if ($sync.Controls["CmbAppCategory"].Items.Count -gt 0 -and $sync.Controls["CmbAppCategory"].SelectedIndex -lt 0) {
                 $sync.Controls["CmbAppCategory"].SelectedIndex = 0
             }
+        } elseif ($clamped -eq 2) {
+            if ((-not $sync.DnsBenchmarkStarted) -and (Get-Command Start-WinForgeAutoDnsBenchmark -ErrorAction SilentlyContinue)) {
+                $sync.DnsBenchmarkStarted = $true
+                $null = Start-WinForgeAutoDnsBenchmark -DurationSeconds 30 -IntervalSeconds 10
+            }
         } elseif ($clamped -eq 3 -and $sync.Controls["CmbDebloatRisk"]) {
             if ($sync.Controls["CmbDebloatRisk"].Items.Count -eq 0) { Sync-WinForgeUpdateAndPowerUi }
             if ($sync.Controls["CmbDebloatRisk"].Items.Count -gt 0 -and $sync.Controls["CmbDebloatRisk"].SelectedIndex -lt 0) {
@@ -213,6 +294,7 @@ function Set-WinForgeWizardStep {
             Sync-WinForgeResponsiveCardGrids
         }
     }
+    Sync-WinForgeSidebarUi
     if ($sync.Controls["BtnCancelSetup"]) {
         $sync.Controls["BtnCancelSetup"].Visibility = if ($sync.IsApplyingSetup -and ($clamped -ne 5)) {
             [System.Windows.Visibility]::Visible
@@ -280,6 +362,7 @@ function Set-WinForgePresetSelections {
         Update-WinForgeServicesView
     }
     Write-WinForgeLog -Level "OK" -Component "Profile" -Message "Selected profile '$($preset.Name)'."
+    Sync-WinForgeSidebarUi
 }
 
 function Clear-WinForgeCustomSetupSelections {
@@ -334,6 +417,7 @@ function Clear-WinForgeCustomSetupSelections {
         Update-WinForgeServicesView
     }
     New-WinForgeHomeProfiles
+    Sync-WinForgeSidebarUi
     Write-WinForgeLog -Level "OK" -Component "Profile" -Message "Started clean-slate custom setup."
 }
 
@@ -748,6 +832,7 @@ function Update-WinForgeLocalizedDynamicContent {
         $selIdx = [Math]::Max(0, $sync.Controls["CmbDnsProvider"].SelectedIndex)
         foreach ($dItem in $sync.DnsItems) {
             if ($dItem.RawKey -eq "__KEEP__") { $dItem.Display = Get-WinForgeText -Key "DnsKeepCurrent" }
+            elseif ($dItem.RawKey -eq "__AUTO__") { $dItem.Display = Get-WinForgeText -Key "DnsAutoFastest" }
             elseif ($dItem.RawKey -eq "__DHCP__") { $dItem.Display = Get-WinForgeText -Key "DnsResetDhcp" }
         }
         $sync.Controls["CmbDnsProvider"].Items.Refresh()
@@ -814,6 +899,8 @@ function Update-WinForgeLocalizedDynamicContent {
     }
     if ($null -ne $sync.CurrentWizardStep) {
         Set-WinForgeWizardStep $sync.CurrentWizardStep
+    } else {
+        Sync-WinForgeSidebarUi
     }
 }
 
@@ -1024,7 +1111,7 @@ function Set-WinForgeApplyButtonsEnabled {
     param([bool]$Enabled)
     $sync.IsApplyingSetup = (-not $Enabled)
     if ($Enabled) { $sync.CancelSetupRequested = $false }
-    foreach ($btnName in @("BtnApplyAllSetup", "BtnHomeQuickApply", "BtnHomeExpressStart", "BtnExpressToApps", "BtnAppsUninstallSelected")) {
+    foreach ($btnName in @("BtnApplyAllSetup", "BtnHomeQuickApply", "BtnHomeExpressStart", "BtnExpressToApps", "BtnAppsUninstallSelected", "BtnSideApply", "BtnSidePreview", "BtnCleanCacheNow")) {
         if ($sync.Controls[$btnName]) { $sync.Controls[$btnName].IsEnabled = $Enabled }
     }
     foreach ($cancelName in @("BtnCancelSetup", "BtnReviewCancel")) {

@@ -314,6 +314,31 @@ function Show-WinForgeUI {
         Set-WinForgeExpressHomeView -ShowModules $false
         Set-WinForgeWizardStep 0
     })
+    for ($snIdx = 0; $snIdx -le 5; $snIdx++) {
+        $sNav = $sync.Controls["BtnSideNav$snIdx"]
+        if ($sNav) {
+            $sNav.Add_Click({
+                param($sender, $e)
+                if ($null -ne $sender.Tag) {
+                    $sync.IsExpressMode = $false
+                    Set-WinForgeExpressHomeView -ShowModules $false
+                    Set-WinForgeWizardStep ([int]$sender.Tag)
+                }
+            })
+        }
+    }
+    if ($sync.Controls["BtnSidePreview"]) {
+        $sync.Controls["BtnSidePreview"].Add_Click({
+            Set-WinForgeWizardStep 5
+            Show-WinForgeDryRunPreview
+        })
+    }
+    if ($sync.Controls["BtnSideApply"]) {
+        $sync.Controls["BtnSideApply"].Add_Click({
+            Set-WinForgeWizardStep 5
+            Invoke-WinForgeQueuedSetup
+        })
+    }
     for ($dotIdx = 1; $dotIdx -le 5; $dotIdx++) {
         $dCtrl = $sync.Controls["StepDot$dotIdx"]
         if ($dCtrl) {
@@ -599,6 +624,35 @@ function Show-WinForgeUI {
             Sync-WinForgeStep3TabsUi
         })
     }
+    if ($sync.Controls["BtnStep3TabCache"]) {
+        $sync.Controls["BtnStep3TabCache"].Add_Click({
+            $sync.Step3ActiveTab = "Cache"
+            if (-not $sync.CacheTargetItems) { Start-WinForgeAutoCacheScan }
+            Sync-WinForgeStep3TabsUi
+        })
+    }
+    if ($sync.Controls["BtnCacheRefresh"]) {
+        $sync.Controls["BtnCacheRefresh"].Add_Click({ Start-WinForgeAutoCacheScan })
+    }
+    if ($sync.Controls["BtnCleanCacheNow"]) {
+        $sync.Controls["BtnCleanCacheNow"].Add_Click({
+            if ($sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked) {
+                $null = Invoke-WinForgePostCacheCleanup -DryRun
+                if ($sync.Controls["BorderLogContainer"]) { $sync.Controls["BorderLogContainer"].Visibility = [System.Windows.Visibility]::Visible }
+                if ($sync.Controls["BtnToggleLogs"]) { $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key "BtnHideLogs" }
+                if ($sync.StatusText) { $sync.StatusText.Text = "[DRY-RUN] " + (Get-WinForgeText -Key "LblCleanCacheShort") }
+                return
+            }
+            $msg = Get-WinForgeText -Key "MsgConfirmCleanCache"
+            if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) { return }
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+                return (Invoke-WinForgePostCacheCleanup)
+            } -OnComplete {
+                Start-WinForgeAutoCacheScan
+                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgMaintDone" }
+            }
+        })
+    }
     if ($sync.Controls["TxtServicesSearch"]) {
         $sync.Controls["TxtServicesSearch"].Add_TextChanged({ Update-WinForgeServicesView })
     }
@@ -846,7 +900,10 @@ function Show-WinForgeUI {
     $sync.DnsItems = $dnsModels
     $sync.Controls["CmbDnsProvider"].ItemsSource = $dnsModels
     $sync.Controls["CmbDnsProvider"].SelectedIndex = 0
-    $sync.Controls["CmbDnsProvider"].Add_SelectionChanged({ Update-WinForgeDnsBenchmarkUi })
+    $sync.Controls["CmbDnsProvider"].Add_SelectionChanged({
+        Update-WinForgeDnsBenchmarkUi
+        Sync-WinForgeSidebarUi
+    })
 
     if ($sync.Controls["BtnDnsRecommended"]) {
         $sync.Controls["BtnDnsRecommended"].Add_Click({
@@ -914,6 +971,7 @@ function Show-WinForgeUI {
             $sel = $sync.Controls["CmbUpdatePolicy"].SelectedItem
             $sync.SelectedUpdatePolicy = if ($sel) { [string]$sel.RawKey } else { "Keep" }
             if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+            Sync-WinForgeSidebarUi
         })
     }
     if ($sync.Controls["CmbPowerPlan"]) {
@@ -922,6 +980,7 @@ function Show-WinForgeUI {
             $sel = $sync.Controls["CmbPowerPlan"].SelectedItem
             if ($sel -and $sel.RawKey) { $sync.SelectedPowerPlanGuid = [string]$sel.RawKey }
             if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+            Sync-WinForgeSidebarUi
         })
     }
     if ($sync.Controls["BtnApplyPowerPlan"]) {
@@ -1200,7 +1259,7 @@ function Show-WinForgeUI {
         Sync-WinForgeDriverGuardCheckbox
         Update-WinForgeTweakSelectionCount
     }
-    foreach ($respCtrl in @("GridTopCleanup", "LstDebloat", "LstStartup", "LstServices", "LstTweaks")) {
+    foreach ($respCtrl in @("GridTopCleanup", "LstDebloat", "LstStartup", "LstServices", "LstCacheTargets", "LstTweaks")) {
         if ($sync.Controls[$respCtrl]) {
             $sync.Controls[$respCtrl].Add_SizeChanged({ Sync-WinForgeResponsiveCardGrids })
             $sync.Controls[$respCtrl].Add_Loaded({ Sync-WinForgeResponsiveCardGrids })

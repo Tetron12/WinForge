@@ -5768,6 +5768,7 @@ function Update-WinForgeAppSelectionCount {
             $sync["Controls"]["BtnAppsUninstallSelected"].IsEnabled = ($instSelCount -gt 0)
         }
     }
+    if (Get-Command Sync-WinForgeSidebarUi -ErrorAction SilentlyContinue) { Sync-WinForgeSidebarUi }
 }
 
 function Get-WinForgeAppsGridColumnCount {
@@ -6968,6 +6969,31 @@ function Show-WinForgeUI {
         Set-WinForgeExpressHomeView -ShowModules $false
         Set-WinForgeWizardStep 0
     })
+    for ($snIdx = 0; $snIdx -le 5; $snIdx++) {
+        $sNav = $sync.Controls["BtnSideNav$snIdx"]
+        if ($sNav) {
+            $sNav.Add_Click({
+                param($sender, $e)
+                if ($null -ne $sender.Tag) {
+                    $sync.IsExpressMode = $false
+                    Set-WinForgeExpressHomeView -ShowModules $false
+                    Set-WinForgeWizardStep ([int]$sender.Tag)
+                }
+            })
+        }
+    }
+    if ($sync.Controls["BtnSidePreview"]) {
+        $sync.Controls["BtnSidePreview"].Add_Click({
+            Set-WinForgeWizardStep 5
+            Show-WinForgeDryRunPreview
+        })
+    }
+    if ($sync.Controls["BtnSideApply"]) {
+        $sync.Controls["BtnSideApply"].Add_Click({
+            Set-WinForgeWizardStep 5
+            Invoke-WinForgeQueuedSetup
+        })
+    }
     for ($dotIdx = 1; $dotIdx -le 5; $dotIdx++) {
         $dCtrl = $sync.Controls["StepDot$dotIdx"]
         if ($dCtrl) {
@@ -7253,6 +7279,35 @@ function Show-WinForgeUI {
             Sync-WinForgeStep3TabsUi
         })
     }
+    if ($sync.Controls["BtnStep3TabCache"]) {
+        $sync.Controls["BtnStep3TabCache"].Add_Click({
+            $sync.Step3ActiveTab = "Cache"
+            if (-not $sync.CacheTargetItems) { Start-WinForgeAutoCacheScan }
+            Sync-WinForgeStep3TabsUi
+        })
+    }
+    if ($sync.Controls["BtnCacheRefresh"]) {
+        $sync.Controls["BtnCacheRefresh"].Add_Click({ Start-WinForgeAutoCacheScan })
+    }
+    if ($sync.Controls["BtnCleanCacheNow"]) {
+        $sync.Controls["BtnCleanCacheNow"].Add_Click({
+            if ($sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked) {
+                $null = Invoke-WinForgePostCacheCleanup -DryRun
+                if ($sync.Controls["BorderLogContainer"]) { $sync.Controls["BorderLogContainer"].Visibility = [System.Windows.Visibility]::Visible }
+                if ($sync.Controls["BtnToggleLogs"]) { $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key "BtnHideLogs" }
+                if ($sync.StatusText) { $sync.StatusText.Text = "[DRY-RUN] " + (Get-WinForgeText -Key "LblCleanCacheShort") }
+                return
+            }
+            $msg = Get-WinForgeText -Key "MsgConfirmCleanCache"
+            if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) { return }
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+                return (Invoke-WinForgePostCacheCleanup)
+            } -OnComplete {
+                Start-WinForgeAutoCacheScan
+                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgMaintDone" }
+            }
+        })
+    }
     if ($sync.Controls["TxtServicesSearch"]) {
         $sync.Controls["TxtServicesSearch"].Add_TextChanged({ Update-WinForgeServicesView })
     }
@@ -7500,7 +7555,10 @@ function Show-WinForgeUI {
     $sync.DnsItems = $dnsModels
     $sync.Controls["CmbDnsProvider"].ItemsSource = $dnsModels
     $sync.Controls["CmbDnsProvider"].SelectedIndex = 0
-    $sync.Controls["CmbDnsProvider"].Add_SelectionChanged({ Update-WinForgeDnsBenchmarkUi })
+    $sync.Controls["CmbDnsProvider"].Add_SelectionChanged({
+        Update-WinForgeDnsBenchmarkUi
+        Sync-WinForgeSidebarUi
+    })
 
     if ($sync.Controls["BtnDnsRecommended"]) {
         $sync.Controls["BtnDnsRecommended"].Add_Click({
@@ -7568,6 +7626,7 @@ function Show-WinForgeUI {
             $sel = $sync.Controls["CmbUpdatePolicy"].SelectedItem
             $sync.SelectedUpdatePolicy = if ($sel) { [string]$sel.RawKey } else { "Keep" }
             if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+            Sync-WinForgeSidebarUi
         })
     }
     if ($sync.Controls["CmbPowerPlan"]) {
@@ -7576,6 +7635,7 @@ function Show-WinForgeUI {
             $sel = $sync.Controls["CmbPowerPlan"].SelectedItem
             if ($sel -and $sel.RawKey) { $sync.SelectedPowerPlanGuid = [string]$sel.RawKey }
             if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+            Sync-WinForgeSidebarUi
         })
     }
     if ($sync.Controls["BtnApplyPowerPlan"]) {
@@ -7854,7 +7914,7 @@ function Show-WinForgeUI {
         Sync-WinForgeDriverGuardCheckbox
         Update-WinForgeTweakSelectionCount
     }
-    foreach ($respCtrl in @("GridTopCleanup", "LstDebloat", "LstStartup", "LstServices", "LstTweaks")) {
+    foreach ($respCtrl in @("GridTopCleanup", "LstDebloat", "LstStartup", "LstServices", "LstCacheTargets", "LstTweaks")) {
         if ($sync.Controls[$respCtrl]) {
             $sync.Controls[$respCtrl].Add_SizeChanged({ Sync-WinForgeResponsiveCardGrids })
             $sync.Controls[$respCtrl].Add_Loaded({ Sync-WinForgeResponsiveCardGrids })
@@ -8101,12 +8161,14 @@ function Update-WinForgeDebloatSelectionCount {
     }
     $count = @($sync.DebloatItems | Where-Object { $_.IsSelected }).Count + $topExtra
     Update-WinForgeSelectionCounter -ControlName "TxtDebloatSelectionCount" -Count $count
+    if (Get-Command Sync-WinForgeSidebarUi -ErrorAction SilentlyContinue) { Sync-WinForgeSidebarUi }
 }
 
 function Update-WinForgeTweakSelectionCount {
     if (-not $sync.TweakItems) { return }
     $count = @($sync.TweakItems | Where-Object { $_.IsSelected }).Count
     Update-WinForgeSelectionCounter -ControlName "TxtTweakSelectionCount" -Count $count
+    if (Get-Command Sync-WinForgeSidebarUi -ErrorAction SilentlyContinue) { Sync-WinForgeSidebarUi }
 }
 
 function Sync-WinForgeCleanupBadge {
@@ -8170,11 +8232,12 @@ function Sync-WinForgeTopCleanupBadges {
 }
 
 function Sync-WinForgeStep3TabsUi {
-    <# Switches Step 3 between Pre-Installed Apps, Startup Manager, and Windows Services views. #>
+    <# Switches Step 3 between Pre-Installed Apps, Startup Manager, Windows Services, and Junk Cleaner views. #>
     if (-not $sync -or -not $sync.Controls) { return }
     $mode = switch ($sync.Step3ActiveTab) {
         "Startup"  { "Startup" }
         "Services" { "Services" }
+        "Cache"    { "Cache" }
         default    { "Appx" }
     }
 
@@ -8187,15 +8250,20 @@ function Sync-WinForgeStep3TabsUi {
     if ($sync.Controls["PanelStep3Services"]) {
         $sync.Controls["PanelStep3Services"].Visibility = if ($mode -eq "Services") { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
     }
+    if ($sync.Controls["PanelStep3Cache"]) {
+        $sync.Controls["PanelStep3Cache"].Visibility = if ($mode -eq "Cache") { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
 
-    $appxCnt = if ($sync.DebloatItems) { $sync.DebloatItems.Count } else { 0 }
-    $stCnt   = if ($sync.StartupItems) { $sync.StartupItems.Count } else { 0 }
-    $svcCnt  = if ($sync.ServiceItems) { $sync.ServiceItems.Count } else { 0 }
+    $appxCnt  = if ($sync.DebloatItems) { $sync.DebloatItems.Count } else { 0 }
+    $stCnt    = if ($sync.StartupItems) { $sync.StartupItems.Count } else { 0 }
+    $svcCnt   = if ($sync.ServiceItems) { $sync.ServiceItems.Count } else { 0 }
+    $cacheCnt = if ($sync.CacheTargetItems) { $sync.CacheTargetItems.Count } elseif (Get-Command Get-WinForgeCacheCleanupTargets -ErrorAction SilentlyContinue) { @(Get-WinForgeCacheCleanupTargets).Count } else { 0 }
     $bc = [System.Windows.Media.BrushConverter]::new()
     $tabSpecs = @(
         @{ Ctrl = "BtnStep3TabAppx";     Active = ($mode -eq "Appx");     Text = (Get-WinForgeText -Key "BtnStep3AppxTab" -FormatArgs @($appxCnt)) },
         @{ Ctrl = "BtnStep3TabStartup";  Active = ($mode -eq "Startup");  Text = (Get-WinForgeText -Key "BtnStep3StartupTab" -FormatArgs @($stCnt)) },
-        @{ Ctrl = "BtnStep3TabServices"; Active = ($mode -eq "Services"); Text = (Get-WinForgeText -Key "BtnStep3ServicesTab" -FormatArgs @($svcCnt)) }
+        @{ Ctrl = "BtnStep3TabServices"; Active = ($mode -eq "Services"); Text = (Get-WinForgeText -Key "BtnStep3ServicesTab" -FormatArgs @($svcCnt)) },
+        @{ Ctrl = "BtnStep3TabCache";    Active = ($mode -eq "Cache");    Text = (Get-WinForgeText -Key "BtnStep3CacheTab" -FormatArgs @($cacheCnt)) }
     )
     foreach ($ts in $tabSpecs) {
         $b = $sync.Controls[$ts.Ctrl]
@@ -8216,7 +8284,7 @@ function Sync-WinForgeResponsiveCardGrids {
         $topCols = if ($tw -le 0 -or $tw -ge 980) { 4 } else { 2 }
         if ($topGrid.Columns -ne $topCols) { $topGrid.Columns = $topCols }
     }
-    foreach ($listName in @("LstDebloat", "LstStartup", "LstServices", "LstTweaks")) {
+    foreach ($listName in @("LstDebloat", "LstStartup", "LstServices", "LstCacheTargets", "LstTweaks")) {
         $lb = $sync.Controls[$listName]
         if (-not $lb) { continue }
         $ug = Find-WinForgeVisualChild -Parent $lb -TargetType ([System.Windows.Controls.Primitives.UniformGrid])
@@ -8314,6 +8382,63 @@ function Start-WinForgeAutoServicesScan {
         param($items)
         $sync.ServiceItems = @($items)
         Update-WinForgeServicesView
+    }
+}
+
+function Update-WinForgeCacheView {
+    <# Binds discovered Windows junk & cache cleanup targets with measured MB sizes into LstCacheTargets. #>
+    if (-not $sync -or -not ($sync.Controls -and $sync.Controls["LstCacheTargets"])) { return }
+    $items = if ($sync.CacheTargetItems) { @($sync.CacheTargetItems) } else { @() }
+    $totalBytes = [int64]0
+    foreach ($it in $items) {
+        if ($it -and $null -ne $it.Bytes) { $totalBytes += [int64]$it.Bytes }
+    }
+    $totalMb = [math]::Round(($totalBytes / 1MB), 1)
+    if ($sync.Controls["TxtCacheTotalSize"]) {
+        $sync.Controls["TxtCacheTotalSize"].Text = "$totalMb MB"
+    }
+    $bindList = [System.Collections.Generic.List[object]]::new()
+    foreach ($it in $items) {
+        if ($it) { $null = $bindList.Add($it) }
+    }
+    $sync.Controls["LstCacheTargets"].ItemsSource = $bindList
+    Sync-WinForgeStep3TabsUi
+}
+
+function Start-WinForgeAutoCacheScan {
+    <# Scans Windows cache target folders asynchronously and calculates reclaimable sizes for Step 3 Junk Cleaner. #>
+    if (-not (Get-Command Get-WinForgeCacheCleanupTargets -ErrorAction SilentlyContinue)) { return }
+    $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+        $targets = @(Get-WinForgeCacheCleanupTargets)
+        $out = @()
+        foreach ($t in $targets) {
+            $bytes = [int64]0
+            if (-not [string]::IsNullOrWhiteSpace($t.Path) -and (Test-Path -LiteralPath $t.Path)) {
+                try {
+                    $files = if ($t.Filter) {
+                        @(Get-ChildItem -LiteralPath $t.Path -Filter $t.Filter -File -Force -ErrorAction SilentlyContinue)
+                    } else {
+                        @(Get-ChildItem -LiteralPath $t.Path -Recurse -File -Force -ErrorAction SilentlyContinue)
+                    }
+                    foreach ($f in $files) {
+                        if ($t.ExcludePath -and $f.FullName.StartsWith($t.ExcludePath, [StringComparison]::OrdinalIgnoreCase)) { continue }
+                        $bytes += [int64]$f.Length
+                    }
+                } catch { }
+            }
+            $szText = if ($bytes -ge 1MB) { "{0:N1} MB" -f ($bytes / 1MB) } elseif ($bytes -gt 0) { "{0:N0} KB" -f ([Math]::Max(1, $bytes / 1KB)) } else { "0 MB" }
+            $out += [PSCustomObject]@{
+                Label       = $t.Label
+                Path        = if ($t.Filter) { "$($t.Path)\$($t.Filter)" } else { $t.Path }
+                Bytes       = $bytes
+                SizeDisplay = $szText
+            }
+        }
+        return $out
+    } -OnComplete {
+        param($rows)
+        $sync.CacheTargetItems = @($rows)
+        Update-WinForgeCacheView
     }
 }
 
@@ -8592,6 +8717,82 @@ function Set-WinForgeExpressRecommendedDefaults {
     Write-WinForgeLog -Level "OK" -Component "Profile" -Message "Prepared Recommended Express defaults for '$ProfileKey' (SmartMaint, UltimatePerf, HostsGuard, AutoDNS)."
 }
 
+function Sync-WinForgeSidebarUi {
+    <# Highlights the active sidebar navigation item and updates queued item badges + action CTA cleanly. #>
+    if (-not ($sync -and $sync.Controls)) { return }
+    $curStep = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
+    $bc = [System.Windows.Media.BrushConverter]::new()
+    $bActBg = $bc.ConvertFromString("#16253A")
+    $bActBd = $bc.ConvertFromString("#38BDF8")
+    $bActFg = $bc.ConvertFromString("#F8FAFC")
+    $bIdleBg = [System.Windows.Media.Brushes]::Transparent
+    $bIdleBd = [System.Windows.Media.Brushes]::Transparent
+    $bIdleFg = $bc.ConvertFromString("#94A3B8")
+
+    for ($si = 0; $si -le 5; $si++) {
+        $sb = $sync.Controls["BtnSideNav$si"]
+        if (-not $sb) { continue }
+        $isAct = ($si -eq $curStep)
+        $sb.Background = if ($isAct) { $bActBg } else { $bIdleBg }
+        $sb.BorderBrush = if ($isAct) { $bActBd } else { $bIdleBd }
+        $sb.Foreground = if ($isAct) { $bActFg } else { $bIdleFg }
+    }
+
+    $selApps = if ($sync.AppItems) { @($sync.AppItems | Where-Object { $_.IsSelected }) } else { @() }
+    $newAppCnt = @($selApps | Where-Object { -not (Test-WinForgeAppInstalled $_) }).Count
+    $gpuCnt = 0
+    if ($sync.GpuCardsModel) {
+        foreach ($g in $sync.GpuCardsModel) {
+            if ($g.QueuePrimaryTool -and $g.PrimaryToolId) { $gpuCnt++ }
+            if ($g.QueueDdu) { $gpuCnt++ }
+        }
+    }
+    if (Get-Command Get-WinForgeQueuedRuntimeItems -ErrorAction SilentlyContinue) {
+        $gpuCnt += @(Get-WinForgeQueuedRuntimeItems -SelectedApps $selApps).Count
+    }
+    $topClean = 0
+    foreach ($tc in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox", "ChkPostCleanup", "ChkPostDisableNewStartup", "ChkPostCleanShortcuts")) {
+        if ($sync.Controls[$tc] -and $sync.Controls[$tc].IsChecked) { $topClean++ }
+    }
+    $appxCnt = if ($sync.DebloatItems) { @($sync.DebloatItems | Where-Object { $_.IsSelected }).Count } else { 0 }
+    $svcCnt = if (Get-Command Get-WinForgeQueuedServiceModes -ErrorAction SilentlyContinue) { @(Get-WinForgeQueuedServiceModes).Count } else { 0 }
+    $smartCnt = if ($sync.SelectedSmartMaintenance) { 1 } else { 0 }
+    $cleanCnt = $topClean + $appxCnt + $svcCnt + $smartCnt
+    $twCnt = if ($sync.TweakItems) { @($sync.TweakItems | Where-Object { $_.IsSelected }).Count } else { 0 }
+    $dnsSelKey = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { [string]$sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "__KEEP__" }
+    $upSelKey = if ($sync.Controls["CmbUpdatePolicy"] -and $sync.Controls["CmbUpdatePolicy"].SelectedItem) { [string]$sync.Controls["CmbUpdatePolicy"].SelectedItem.RawKey } else { "Keep" }
+    $compName = if ($sync.Controls["TxtComputerName"]) { $sync.Controls["TxtComputerName"].Text.Trim() } else { "" }
+    $extraSys = $(if ($dnsSelKey -and $dnsSelKey -ne "__KEEP__") { 1 } else { 0 }) + $(if ($upSelKey -and $upSelKey -ne "Keep") { 1 } else { 0 }) + $(if ($sync.SelectedPowerPlanGuid) { 1 } else { 0 }) + $(if ($sync.SelectedHostsGuard -eq $true) { 1 } else { 0 }) + $(if ($compName -and ($compName -ine $env:COMPUTERNAME)) { 1 } else { 0 })
+    $totalQueued = $newAppCnt + $gpuCnt + $cleanCnt + $twCnt + $extraSys
+
+    $badgePairs = @(
+        @{ Box = "BadgeSideApps";    Txt = "TxtSideAppsBadge";    Val = ($newAppCnt + $gpuCnt) },
+        @{ Box = "BadgeSideCleanup"; Txt = "TxtSideCleanupBadge"; Val = $cleanCnt },
+        @{ Box = "BadgeSideTweaks";  Txt = "TxtSideTweaksBadge";  Val = ($twCnt + $extraSys) },
+        @{ Box = "BadgeSideApply";   Txt = "TxtSideApplyBadge";   Val = $totalQueued }
+    )
+    foreach ($bp in $badgePairs) {
+        if ($sync.Controls[$bp.Box] -and $sync.Controls[$bp.Txt]) {
+            $sync.Controls[$bp.Txt].Text = [string]$bp.Val
+            $sync.Controls[$bp.Box].Visibility = if ($bp.Val -gt 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        }
+    }
+    if ($sync.Controls["TxtSideProfileMeta"]) {
+        $profName = if ($sync.SelectedHomeProfile -eq "Custom") { Get-WinForgeText -Key "BtnHomeCustomSetup" } else {
+            $prObj = Resolve-WinForgePreset -PresetKey $(if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" })
+            if ($prObj -and $prObj.Name) { $prObj.Name } else { "Standard" }
+        }
+        $sync.Controls["TxtSideProfileMeta"].Text = Get-WinForgeText -Key "LblSideMetaSummary" -FormatArgs @($profName, $totalQueued)
+    }
+    if ($sync.Controls["BtnSideApply"]) {
+        $sync.Controls["BtnSideApply"].Content = Get-WinForgeText -Key "BtnSideApplyCount" -FormatArgs @($totalQueued)
+        if (-not $sync.IsApplyingSetup) { $sync.Controls["BtnSideApply"].IsEnabled = ($totalQueued -gt 0) }
+    }
+    if ($sync.Controls["BtnSidePreview"] -and (-not $sync.IsApplyingSetup)) {
+        $sync.Controls["BtnSidePreview"].IsEnabled = ($totalQueued -gt 0)
+    }
+}
+
 function Set-WinForgeWizardStep {
     param([int]$StepIndex)
 
@@ -8686,6 +8887,11 @@ function Set-WinForgeWizardStep {
             if ($sync.Controls["CmbAppCategory"].Items.Count -gt 0 -and $sync.Controls["CmbAppCategory"].SelectedIndex -lt 0) {
                 $sync.Controls["CmbAppCategory"].SelectedIndex = 0
             }
+        } elseif ($clamped -eq 2) {
+            if ((-not $sync.DnsBenchmarkStarted) -and (Get-Command Start-WinForgeAutoDnsBenchmark -ErrorAction SilentlyContinue)) {
+                $sync.DnsBenchmarkStarted = $true
+                $null = Start-WinForgeAutoDnsBenchmark -DurationSeconds 30 -IntervalSeconds 10
+            }
         } elseif ($clamped -eq 3 -and $sync.Controls["CmbDebloatRisk"]) {
             if ($sync.Controls["CmbDebloatRisk"].Items.Count -eq 0) { Sync-WinForgeUpdateAndPowerUi }
             if ($sync.Controls["CmbDebloatRisk"].Items.Count -gt 0 -and $sync.Controls["CmbDebloatRisk"].SelectedIndex -lt 0) {
@@ -8714,6 +8920,7 @@ function Set-WinForgeWizardStep {
             Sync-WinForgeResponsiveCardGrids
         }
     }
+    Sync-WinForgeSidebarUi
     if ($sync.Controls["BtnCancelSetup"]) {
         $sync.Controls["BtnCancelSetup"].Visibility = if ($sync.IsApplyingSetup -and ($clamped -ne 5)) {
             [System.Windows.Visibility]::Visible
@@ -8781,6 +8988,7 @@ function Set-WinForgePresetSelections {
         Update-WinForgeServicesView
     }
     Write-WinForgeLog -Level "OK" -Component "Profile" -Message "Selected profile '$($preset.Name)'."
+    Sync-WinForgeSidebarUi
 }
 
 function Clear-WinForgeCustomSetupSelections {
@@ -8835,6 +9043,7 @@ function Clear-WinForgeCustomSetupSelections {
         Update-WinForgeServicesView
     }
     New-WinForgeHomeProfiles
+    Sync-WinForgeSidebarUi
     Write-WinForgeLog -Level "OK" -Component "Profile" -Message "Started clean-slate custom setup."
 }
 
@@ -9249,6 +9458,7 @@ function Update-WinForgeLocalizedDynamicContent {
         $selIdx = [Math]::Max(0, $sync.Controls["CmbDnsProvider"].SelectedIndex)
         foreach ($dItem in $sync.DnsItems) {
             if ($dItem.RawKey -eq "__KEEP__") { $dItem.Display = Get-WinForgeText -Key "DnsKeepCurrent" }
+            elseif ($dItem.RawKey -eq "__AUTO__") { $dItem.Display = Get-WinForgeText -Key "DnsAutoFastest" }
             elseif ($dItem.RawKey -eq "__DHCP__") { $dItem.Display = Get-WinForgeText -Key "DnsResetDhcp" }
         }
         $sync.Controls["CmbDnsProvider"].Items.Refresh()
@@ -9315,6 +9525,8 @@ function Update-WinForgeLocalizedDynamicContent {
     }
     if ($null -ne $sync.CurrentWizardStep) {
         Set-WinForgeWizardStep $sync.CurrentWizardStep
+    } else {
+        Sync-WinForgeSidebarUi
     }
 }
 
@@ -9525,7 +9737,7 @@ function Set-WinForgeApplyButtonsEnabled {
     param([bool]$Enabled)
     $sync.IsApplyingSetup = (-not $Enabled)
     if ($Enabled) { $sync.CancelSetupRequested = $false }
-    foreach ($btnName in @("BtnApplyAllSetup", "BtnHomeQuickApply", "BtnHomeExpressStart", "BtnExpressToApps", "BtnAppsUninstallSelected")) {
+    foreach ($btnName in @("BtnApplyAllSetup", "BtnHomeQuickApply", "BtnHomeExpressStart", "BtnExpressToApps", "BtnAppsUninstallSelected", "BtnSideApply", "BtnSidePreview", "BtnCleanCacheNow")) {
         if ($sync.Controls[$btnName]) { $sync.Controls[$btnName].IsEnabled = $Enabled }
     }
     foreach ($cancelName in @("BtnCancelSetup", "BtnReviewCancel")) {
@@ -13080,7 +13292,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "Apply & Start Setup",
     "DnsAutoFastest": "Auto: Fastest DNS (Benchmark)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "tr-TR": {
     "_meta": {
@@ -13471,7 +13699,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "Şimdi Uygula ve Başlat",
     "DnsAutoFastest": "Otomatik: En Hızlı DNS (Ölçerek Seç)",
     "LblSmartMaintShort": "Akıllı Sağlık Kontrolü (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetri Koruması"
+    "LblHostsGuardShort": "Hosts Telemetri Koruması",
+    "LblSideQueueTitle": "KUYRUKTAKİ İŞLEMLER",
+    "BtnSidePreview": "Önizle",
+    "BtnSideApply": "Uygula",
+    "BtnSideApplyCount": "Uygula ({0})",
+    "LblSideMetaSummary": "{0} · {1} işlem",
+    "LblSideNavTitle": "BÖLÜMLER",
+    "NavSideHome": "Ana Panel ve Hızlı",
+    "NavSideApps": "Uygulama Kurucu",
+    "NavSideCleanup": "Temizleyici & AI",
+    "NavSideTweaks": "Sistem İnce Ayarları",
+    "NavSideUtilities": "DNS, GPU & Araçlar",
+    "NavSideApply": "Uygula ve Yedekle",
+    "BtnStep3CacheTab": "Önbellek Temizleyici ({0})",
+    "BtnCleanCacheNow": "Önbelleği Temizle",
+    "LblCacheCleanerHint": "Temp, Windows Update, Delivery Optimization, WER, D3DSCache ve küçük resim önbelleklerinin güvenli temizliği.",
+    "MsgConfirmCleanCache": "Temp, Windows Update, WER, shader ve küçük resim önbellekleri şimdi temizlensin mi?"
   },
   "de-DE": {
     "_meta": {
@@ -13862,7 +14106,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "Jetzt anwenden & starten",
     "DnsAutoFastest": "Auto: Schnellstes DNS (Benchmark)",
     "LblSmartMaintShort": "Smart-Systemprüfung (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts-Telemetrieschutz"
+    "LblHostsGuardShort": "Hosts-Telemetrieschutz",
+    "LblSideQueueTitle": "WARTESCHLANGE",
+    "BtnSidePreview": "Vorschau",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Anwenden ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "BEREICHE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "App-Installer",
+    "NavSideCleanup": "Bereinigung & KI",
+    "NavSideTweaks": "System-Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Anwenden & Backup",
+    "BtnStep3CacheTab": "Cache-Reiniger ({0})",
+    "BtnCleanCacheNow": "Caches bereinigen",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "fr-FR": {
     "_meta": {
@@ -14253,7 +14513,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "Appliquer et démarrer",
     "DnsAutoFastest": "Auto : DNS le plus rapide (Test)",
     "LblSmartMaintShort": "Vérification santé (DISM/Winget)",
-    "LblHostsGuardShort": "Protection Hosts télémétrie"
+    "LblHostsGuardShort": "Protection Hosts télémétrie",
+    "LblSideQueueTitle": "FILE D'ATTENTE",
+    "BtnSidePreview": "Aperçu",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Appliquer ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "ESPACE DE TRAVAIL",
+    "NavSideHome": "Accueil & Express",
+    "NavSideApps": "Applications",
+    "NavSideCleanup": "Nettoyeur & IA",
+    "NavSideTweaks": "Réglages système",
+    "NavSideUtilities": "DNS, GPU & Outils",
+    "NavSideApply": "Appliquer & Sauvegarde",
+    "BtnStep3CacheTab": "Nettoyeur cache ({0})",
+    "BtnCleanCacheNow": "Nettoyer les caches",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "es-ES": {
     "_meta": {
@@ -14644,7 +14920,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "Aplicar e iniciar",
     "DnsAutoFastest": "Auto: DNS más rápido (Benchmark)",
     "LblSmartMaintShort": "Comprobación inteligente (DISM/Winget)",
-    "LblHostsGuardShort": "Protección Hosts de telemetría"
+    "LblHostsGuardShort": "Protección Hosts de telemetría",
+    "LblSideQueueTitle": "EN COLA",
+    "BtnSidePreview": "Vista previa",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Aplicar ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "ESPACIO DE TRABAJO",
+    "NavSideHome": "Panel y Exprés",
+    "NavSideApps": "Aplicaciones",
+    "NavSideCleanup": "Limpiador e IA",
+    "NavSideTweaks": "Ajustes del sistema",
+    "NavSideUtilities": "DNS, GPU y Herramientas",
+    "NavSideApply": "Aplicar y Respaldo",
+    "BtnStep3CacheTab": "Limpiador caché ({0})",
+    "BtnCleanCacheNow": "Limpiar cachés ahora",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "pt-BR": {
     "_meta": {
@@ -15035,7 +15327,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "Aplicar e Iniciar",
     "DnsAutoFastest": "Auto: DNS Mais Rápido (Benchmark)",
     "LblSmartMaintShort": "Verificação Inteligente (DISM/Winget)",
-    "LblHostsGuardShort": "Proteção Hosts de Telemetria"
+    "LblHostsGuardShort": "Proteção Hosts de Telemetria",
+    "LblSideQueueTitle": "NA FILA",
+    "BtnSidePreview": "Prévia",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Aplicar ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "ÁREA DE TRABALHO",
+    "NavSideHome": "Painel e Expresso",
+    "NavSideApps": "Aplicativos",
+    "NavSideCleanup": "Limpeza e IA",
+    "NavSideTweaks": "Ajustes do Sistema",
+    "NavSideUtilities": "DNS, GPU e Ferramentas",
+    "NavSideApply": "Aplicar e Backup",
+    "BtnStep3CacheTab": "Limpar Cache ({0})",
+    "BtnCleanCacheNow": "Limpar caches agora",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "ru-RU": {
     "_meta": {
@@ -15426,7 +15734,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "Применить и запустить",
     "DnsAutoFastest": "Авто: Самый быстрый DNS (тест)",
     "LblSmartMaintShort": "Умная проверка (DISM/Winget)",
-    "LblHostsGuardShort": "Защита Hosts от телеметрии"
+    "LblHostsGuardShort": "Защита Hosts от телеметрии",
+    "LblSideQueueTitle": "В ОЧЕРЕДИ",
+    "BtnSidePreview": "Предпросмотр",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Применить ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "РАЗДЕЛЫ",
+    "NavSideHome": "Главная и Экспресс",
+    "NavSideApps": "Программы",
+    "NavSideCleanup": "Очистка и ИИ",
+    "NavSideTweaks": "Твики системы",
+    "NavSideUtilities": "DNS, GPU и Утилиты",
+    "NavSideApply": "Применить и Бекап",
+    "BtnStep3CacheTab": "Очистка кэша ({0})",
+    "BtnCleanCacheNow": "Очистить кэш",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "zh-CN": {
     "_meta": {
@@ -15817,7 +16141,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "应用并开始安装",
     "DnsAutoFastest": "自动: 最快 DNS (测速)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "预览",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "应用 ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "仪表盘与快速",
+    "NavSideApps": "应用安装",
+    "NavSideCleanup": "清理与 AI",
+    "NavSideTweaks": "系统优化",
+    "NavSideUtilities": "DNS、GPU 与工具",
+    "NavSideApply": "应用与备份",
+    "BtnStep3CacheTab": "垃圾清理 ({0})",
+    "BtnCleanCacheNow": "立即清理缓存",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "zh-TW": {
     "_meta": {
@@ -16208,7 +16548,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "套用並開始安裝",
     "DnsAutoFastest": "自動: 最快 DNS (測速)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "預覽",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "套用 ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "儀表板與快速",
+    "NavSideApps": "應用程式",
+    "NavSideCleanup": "清理與 AI",
+    "NavSideTweaks": "系統調校",
+    "NavSideUtilities": "DNS、GPU 與工具",
+    "NavSideApply": "套用與備份",
+    "BtnStep3CacheTab": "快取清理 ({0})",
+    "BtnCleanCacheNow": "立即清理快取",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "ja-JP": {
     "_meta": {
@@ -16599,7 +16955,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "適用してセットアップ開始",
     "DnsAutoFastest": "自動: 最速 DNS (計測)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "プレビュー",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "適用 ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "ダッシュボード",
+    "NavSideApps": "アプリ導入",
+    "NavSideCleanup": "クリーナー & AI",
+    "NavSideTweaks": "システム調整",
+    "NavSideUtilities": "DNS・GPU・ツール",
+    "NavSideApply": "適用 & バックアップ",
+    "BtnStep3CacheTab": "キャッシュ削除 ({0})",
+    "BtnCleanCacheNow": "今すぐ削除",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "ko-KR": {
     "_meta": {
@@ -16990,7 +17362,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "적용 및 설정 시작",
     "DnsAutoFastest": "자동: 가장 빠른 DNS (벤치마크)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "미리보기",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "적용 ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "대시보드 & 간편",
+    "NavSideApps": "앱 설치",
+    "NavSideCleanup": "클리너 & AI",
+    "NavSideTweaks": "시스템 트윅",
+    "NavSideUtilities": "DNS, GPU & 도구",
+    "NavSideApply": "적용 & 백업",
+    "BtnStep3CacheTab": "캐시 정리 ({0})",
+    "BtnCleanCacheNow": "지금 캐시 정리",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "it-IT": {
     "_meta": {
@@ -17381,7 +17769,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "Applica e avvia",
     "DnsAutoFastest": "Auto: DNS più veloce (Benchmark)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "ar-SA": {
     "_meta": {
@@ -17772,7 +18176,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "تطبيق وبدء الإعداد",
     "DnsAutoFastest": "تلقائي: أسرع DNS (اختبار)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "معاينة",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "تطبيق ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "لوحة التحكم",
+    "NavSideApps": "مثبت التطبيقات",
+    "NavSideCleanup": "المنظف والذكاء",
+    "NavSideTweaks": "تعديلات النظام",
+    "NavSideUtilities": "DNS و GPU والأدوات",
+    "NavSideApply": "تطبيق ونسخ احتياطي",
+    "BtnStep3CacheTab": "منظف الملفات ({0})",
+    "BtnCleanCacheNow": "تنظيف الذاكرة المؤقتة",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "nl-NL": {
     "_meta": {
@@ -18163,7 +18583,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "Toepassen en starten",
     "DnsAutoFastest": "Auto: Snelste DNS (Benchmark)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "pl-PL": {
     "_meta": {
@@ -18554,7 +18990,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "Zastosuj i uruchom",
     "DnsAutoFastest": "Auto: Najszybszy DNS (Test)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "uk-UA": {
     "_meta": {
@@ -18945,7 +19397,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "Застосувати й почати",
     "DnsAutoFastest": "Авто: Найшвидший DNS (Тест)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "hi-IN": {
     "_meta": {
@@ -19336,7 +19804,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "लागू करें और शुरू करें",
     "DnsAutoFastest": "ऑटो: सबसे तेज़ DNS (बेंचमार्क)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "id-ID": {
     "_meta": {
@@ -19727,7 +20211,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "Terapkan & Mulai",
     "DnsAutoFastest": "Otomatis: DNS Tercepat (Uji)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "vi-VN": {
     "_meta": {
@@ -20118,7 +20618,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "Áp dụng & Bắt đầu",
     "DnsAutoFastest": "Tự động: DNS nhanh nhất (Đo)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "th-TH": {
     "_meta": {
@@ -20509,7 +21025,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "ใช้และเริ่มตั้งค่า",
     "DnsAutoFastest": "อัตโนมัติ: DNS ที่เร็วที่สุด",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "sv-SE": {
     "_meta": {
@@ -20900,7 +21432,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "Tillämpa och starta",
     "DnsAutoFastest": "Auto: Snabbaste DNS (Test)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "cs-CZ": {
     "_meta": {
@@ -21291,7 +21839,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "Použít a spustit",
     "DnsAutoFastest": "Auto: Nejrychlejší DNS (Test)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "ro-RO": {
     "_meta": {
@@ -21682,7 +22246,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "Aplică și pornește",
     "DnsAutoFastest": "Auto: Cel mai rapid DNS (Test)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   },
   "el-GR": {
     "_meta": {
@@ -22073,7 +22653,23 @@ $sync.configs.locales = @'
     "BtnExpressApplyNow": "Εφαρμογή & Έναρξη",
     "DnsAutoFastest": "Αυτόματο: Ταχύτερο DNS",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
-    "LblHostsGuardShort": "Hosts Telemetry Guard"
+    "LblHostsGuardShort": "Hosts Telemetry Guard",
+    "LblSideQueueTitle": "QUEUED CHANGES",
+    "BtnSidePreview": "Preview",
+    "BtnSideApply": "Apply",
+    "BtnSideApplyCount": "Apply ({0})",
+    "LblSideMetaSummary": "{0} · {1} queued",
+    "LblSideNavTitle": "WORKSPACE",
+    "NavSideHome": "Dashboard & Express",
+    "NavSideApps": "Apps Installer",
+    "NavSideCleanup": "Cleaner & AI",
+    "NavSideTweaks": "System Tweaks",
+    "NavSideUtilities": "DNS, GPU & Tools",
+    "NavSideApply": "Apply & Backup",
+    "BtnStep3CacheTab": "Junk Cleaner ({0})",
+    "BtnCleanCacheNow": "Clean Caches Now",
+    "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
   }
 }
 '@ | ConvertFrom-Json
@@ -25923,8 +26519,95 @@ $sync.XamlText = @'
             </Grid>
         </Border>
 
-        <!-- MAIN WORKSPACE: TABLESS STEP-BY-STEP WIZARD -->
-        <Grid Grid.Row="1" Background="{StaticResource BgRoot}" Margin="16,10">
+        <!-- MAIN WORKSPACE: OBSIDIAN SIDEBAR + TABLESS CONTENT -->
+        <Grid Grid.Row="1" Background="{StaticResource BgRoot}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- SPARKLE-STYLE OBSIDIAN LEFT SIDEBAR NAVIGATION -->
+            <Border x:Name="SidebarNav" Grid.Column="0" Width="206" Background="#0D1119" BorderBrush="#1F2836" BorderThickness="0,0,1,0" Padding="10,12,10,10">
+                <DockPanel LastChildFill="True">
+                    <Border DockPanel.Dock="Bottom" Background="#121722" BorderBrush="#232D3F" BorderThickness="1" CornerRadius="10" Padding="10,9" Margin="0,10,0,0">
+                        <StackPanel>
+                            <TextBlock Tag="loc:LblSideQueueTitle" Text="QUEUED CHANGES" FontSize="9.5" FontWeight="Bold" Foreground="#64748B"/>
+                            <TextBlock x:Name="TxtSideProfileMeta" Text="-" FontSize="11.5" FontWeight="SemiBold" Foreground="#CBD5E1" Margin="0,3,0,8" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="6"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="BtnSidePreview" Grid.Column="0" Style="{StaticResource SecondaryBtn}" Height="28" Padding="6,0" FontSize="11" Tag="loc:BtnSidePreview" Content="Preview"/>
+                                <Button x:Name="BtnSideApply" Grid.Column="2" Style="{StaticResource PrimaryBtn}" Height="28" Padding="6,0" FontSize="11" Tag="loc:BtnSideApply" Content="Apply (0)"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock Tag="loc:LblSideNavTitle" Text="WORKSPACE" FontSize="9.5" FontWeight="Bold" Foreground="#64748B" Margin="8,0,0,7"/>
+
+                            <Button x:Name="BtnSideNav0" Tag="0" Style="{StaticResource SecondaryBtn}" Height="36" Margin="0,0,0,4" Padding="10,0" HorizontalContentAlignment="Stretch" Background="#16253A" BorderBrush="#38BDF8" Foreground="#F8FAFC">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="&#xE80F;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#38BDF8" Margin="0,0,9,0" VerticalAlignment="Center"/>
+                                    <TextBlock Tag="loc:NavSideHome" Text="Dashboard &amp; Express" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                </DockPanel>
+                            </Button>
+
+                            <Button x:Name="BtnSideNav1" Tag="1" Style="{StaticResource SecondaryBtn}" Height="36" Margin="0,0,0,4" Padding="10,0" HorizontalContentAlignment="Stretch" Background="Transparent" BorderBrush="Transparent" Foreground="#94A3B8">
+                                <DockPanel>
+                                    <Border x:Name="BadgeSideApps" DockPanel.Dock="Right" Background="#172536" CornerRadius="8" Padding="6,1" VerticalAlignment="Center" Margin="6,0,0,0" Visibility="Collapsed">
+                                        <TextBlock x:Name="TxtSideAppsBadge" Text="0" FontSize="10" FontWeight="Bold" Foreground="#7DD3FC"/>
+                                    </Border>
+                                    <TextBlock DockPanel.Dock="Left" Text="&#xE71D;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#38BDF8" Margin="0,0,9,0" VerticalAlignment="Center"/>
+                                    <TextBlock Tag="loc:NavSideApps" Text="Apps Installer" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                </DockPanel>
+                            </Button>
+
+                            <Button x:Name="BtnSideNav3" Tag="3" Style="{StaticResource SecondaryBtn}" Height="36" Margin="0,0,0,4" Padding="10,0" HorizontalContentAlignment="Stretch" Background="Transparent" BorderBrush="Transparent" Foreground="#94A3B8">
+                                <DockPanel>
+                                    <Border x:Name="BadgeSideCleanup" DockPanel.Dock="Right" Background="#272013" CornerRadius="8" Padding="6,1" VerticalAlignment="Center" Margin="6,0,0,0" Visibility="Collapsed">
+                                        <TextBlock x:Name="TxtSideCleanupBadge" Text="0" FontSize="10" FontWeight="Bold" Foreground="#FBBF24"/>
+                                    </Border>
+                                    <TextBlock DockPanel.Dock="Left" Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#FBBF24" Margin="0,0,9,0" VerticalAlignment="Center"/>
+                                    <TextBlock Tag="loc:NavSideCleanup" Text="Cleaner &amp; AI" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                </DockPanel>
+                            </Button>
+
+                            <Button x:Name="BtnSideNav4" Tag="4" Style="{StaticResource SecondaryBtn}" Height="36" Margin="0,0,0,4" Padding="10,0" HorizontalContentAlignment="Stretch" Background="Transparent" BorderBrush="Transparent" Foreground="#94A3B8">
+                                <DockPanel>
+                                    <Border x:Name="BadgeSideTweaks" DockPanel.Dock="Right" Background="#12261C" CornerRadius="8" Padding="6,1" VerticalAlignment="Center" Margin="6,0,0,0" Visibility="Collapsed">
+                                        <TextBlock x:Name="TxtSideTweaksBadge" Text="0" FontSize="10" FontWeight="Bold" Foreground="#86EFAC"/>
+                                    </Border>
+                                    <TextBlock DockPanel.Dock="Left" Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#34D399" Margin="0,0,9,0" VerticalAlignment="Center"/>
+                                    <TextBlock Tag="loc:NavSideTweaks" Text="System Tweaks" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                </DockPanel>
+                            </Button>
+
+                            <Button x:Name="BtnSideNav2" Tag="2" Style="{StaticResource SecondaryBtn}" Height="36" Margin="0,0,0,4" Padding="10,0" HorizontalContentAlignment="Stretch" Background="Transparent" BorderBrush="Transparent" Foreground="#94A3B8">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#A78BFA" Margin="0,0,9,0" VerticalAlignment="Center"/>
+                                    <TextBlock Tag="loc:NavSideUtilities" Text="DNS, GPU &amp; Tools" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                </DockPanel>
+                            </Button>
+
+                            <Button x:Name="BtnSideNav5" Tag="5" Style="{StaticResource SecondaryBtn}" Height="36" Margin="0,0,0,4" Padding="10,0" HorizontalContentAlignment="Stretch" Background="Transparent" BorderBrush="Transparent" Foreground="#94A3B8">
+                                <DockPanel>
+                                    <Border x:Name="BadgeSideApply" DockPanel.Dock="Right" Background="#152436" CornerRadius="8" Padding="6,1" VerticalAlignment="Center" Margin="6,0,0,0" Visibility="Collapsed">
+                                        <TextBlock x:Name="TxtSideApplyBadge" Text="0" FontSize="10" FontWeight="Bold" Foreground="#38BDF8"/>
+                                    </Border>
+                                    <TextBlock DockPanel.Dock="Left" Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#38BDF8" Margin="0,0,9,0" VerticalAlignment="Center"/>
+                                    <TextBlock Tag="loc:NavSideApply" Text="Apply &amp; Backup" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                </DockPanel>
+                            </Button>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <Grid Grid.Column="1" Margin="14,10">
             <TabControl x:Name="MainTabs" Background="Transparent" BorderThickness="0" Padding="0">
                 <TabControl.ItemContainerStyle>
                     <Style TargetType="TabItem">
@@ -26512,12 +27195,74 @@ $sync.XamlText = @'
                 </TabItem>
 
                 <!-- STEP 2: GPU & CORE RUNTIMES -->
-                <TabItem Header="GPU">
+                <!-- STEP 2: DNS, GPU & SYSTEM UTILITIES (Sparkle/WinUtil Layout) -->
+                <TabItem Header="DNS, GPU &amp; Utilities">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
-                            <DockPanel Margin="0,0,0,8">
+                            <Border Style="{StaticResource CardBorder}" Padding="12,10" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,10,2">
+                                            <TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="14.5" Foreground="#38BDF8" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                            <TextBlock Tag="loc:LblDnsTitle" Text="DNS &amp; Network" FontWeight="SemiBold" FontSize="13.5" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                            <ComboBox x:Name="CmbDnsProvider" Style="{StaticResource DarkComboBox}" Height="28" Width="250" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" ToolTip="{Binding SelectedItem.Display, RelativeSource={RelativeSource Self}}"/>
+                                        </StackPanel>
+                                        <Border x:Name="BadgeDnsDoh" Background="#12261C" BorderBrush="#235334" BorderThickness="1" CornerRadius="6" Padding="7,2" Margin="0,2,6,2" VerticalAlignment="Center" Visibility="Collapsed">
+                                            <TextBlock x:Name="TxtDnsDohBadge" Text="DoH" FontSize="10.5" FontWeight="SemiBold" Foreground="#86EFAC"/>
+                                        </Border>
+                                        <Button x:Name="BtnDnsRecommended" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" Margin="0,2,8,2" BorderBrush="#264D73" Background="#152436" Visibility="Collapsed">
+                                            <TextBlock x:Name="TxtDnsRecommendedLabel" Text="" FontSize="11" FontWeight="SemiBold" Foreground="#7DD3FC"/>
+                                        </Button>
+                                        <Button x:Name="BtnVerifyDns" Style="{StaticResource SecondaryBtn}" Height="27" Padding="9,0" FontSize="11" Tag="loc:BtnVerifyDns" Content="Verify DNS" Margin="0,2,5,2"/>
+                                        <Button x:Name="BtnBenchmarkDnsNow" Style="{StaticResource SecondaryBtn}" Height="27" Padding="9,0" FontSize="11" Tag="loc:BtnRetestDns" Content="Re-test DNS" Margin="0,2,5,2"/>
+                                        <Button x:Name="BtnResetDns" Style="{StaticResource SecondaryBtn}" Height="27" Padding="9,0" FontSize="11" Tag="loc:BtnResetDns" Content="Reset DHCP" Margin="0,2,5,2"/>
+                                        <Button x:Name="BtnToggleHostsGuard" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" FontSize="11" Content="Hosts Guard: Off" Margin="0,2,0,2"/>
+                                    </WrapPanel>
+                                    <Border Height="1" Background="#212B3B" Margin="0,4,0,7"/>
+                                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,14,2">
+                                            <TextBlock Text="&#xE895;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#A78BFA" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                            <TextBlock Tag="loc:LblUpdatePolicyTitle" Text="Windows Update:" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                            <ComboBox x:Name="CmbUpdatePolicy" Style="{StaticResource DarkComboBox}" Height="26" Width="190" FontSize="11" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,12,2">
+                                            <TextBlock Text="&#xE945;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#34D399" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                            <TextBlock Tag="loc:LblPowerPlanTitle" Text="Power Plan:" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                            <ComboBox x:Name="CmbPowerPlan" Style="{StaticResource DarkComboBox}" Height="26" Width="195" FontSize="11" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,5,0"/>
+                                            <Button x:Name="BtnApplyPowerPlan" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnApplyPowerPlan" Content="Set Active"/>
+                                        </StackPanel>
+                                        <CheckBox x:Name="ChkPowerHibernate" VerticalAlignment="Center" Margin="0,2,12,2">
+                                            <TextBlock Tag="loc:ChkPowerHibernate" Text="Hibernation" Foreground="#D4D4D8" FontSize="11.5"/>
+                                        </CheckBox>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,2">
+                                            <TextBlock Text="&#xE977;" FontFamily="Segoe MDL2 Assets" FontSize="12.5" Foreground="#38BDF8" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                            <TextBlock Tag="loc:LblComputerNameTitle" Text="PC Name:" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                            <Grid Width="130" Margin="0,0,5,0">
+                                                <TextBox x:Name="TxtComputerName" FlowDirection="LeftToRight" MaxLength="15" Background="#11161F" Foreground="#F4F4F5" BorderBrush="#2A3546" BorderThickness="1" Height="26" Padding="8,2" CaretBrush="#4CC2FF" VerticalContentAlignment="Center" FontSize="11.5">
+                                                    <TextBox.Template>
+                                                        <ControlTemplate TargetType="TextBox">
+                                                            <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7">
+                                                                <ScrollViewer x:Name="PART_ContentHost" Margin="6,0,6,0" VerticalAlignment="Center"/>
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                                                    <Setter TargetName="bd" Property="BorderBrush" Value="#38BDF8"/>
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </TextBox.Template>
+                                                </TextBox>
+                                                <TextBlock x:Name="HintComputerName" Tag="loc:HintComputerName" Text="PC Name..." IsHitTestVisible="False" Foreground="#64748B" VerticalAlignment="Center" Margin="9,0,6,0" FontSize="11" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
+                                            </Grid>
+                                            <Button x:Name="BtnApplyComputerName" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnApplyComputerName" Content="Apply"/>
+                                        </StackPanel>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <DockPanel Margin="0,2,0,8">
                                 <Button x:Name="BtnGpuScanOnline" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnDetectGpu" Content="Re-Scan GPU"/>
-                                <TextBlock Tag="loc:LblStep2Title" Text="Step 2: GPU Driver Diagnostics &amp; Core Runtimes" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                <TextBlock Tag="loc:LblStep2Title" Text="Step 2: GPU Driver Diagnostics &amp; Core Runtimes" FontSize="15.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                             </DockPanel>
                             <Border Style="{StaticResource CardBorder}" Padding="12,8" Margin="0,0,0,8">
                                 <DockPanel>
@@ -26707,7 +27452,8 @@ $sync.XamlText = @'
                         <WrapPanel Grid.Row="3" Orientation="Horizontal" Margin="0,0,0,8">
                             <Button x:Name="BtnStep3TabAppx" Style="{StaticResource SecondaryBtn}" Height="28" Padding="12,0" Margin="0,0,8,2" Background="#16253A" BorderBrush="#38BDF8" Foreground="#F8FAFC" Content="Pre-Installed Apps (0)"/>
                             <Button x:Name="BtnStep3TabStartup" Style="{StaticResource SecondaryBtn}" Height="28" Padding="12,0" Margin="0,0,8,2" Background="#151B23" BorderBrush="#263042" Foreground="#94A3B8" Content="Startup Manager (0)"/>
-                            <Button x:Name="BtnStep3TabServices" Style="{StaticResource SecondaryBtn}" Height="28" Padding="12,0" Margin="0,0,0,2" Background="#151B23" BorderBrush="#263042" Foreground="#94A3B8" Content="Windows Services (0)"/>
+                            <Button x:Name="BtnStep3TabServices" Style="{StaticResource SecondaryBtn}" Height="28" Padding="12,0" Margin="0,0,8,2" Background="#151B23" BorderBrush="#263042" Foreground="#94A3B8" Content="Windows Services (0)"/>
+                            <Button x:Name="BtnStep3TabCache" Style="{StaticResource SecondaryBtn}" Height="28" Padding="12,0" Margin="0,0,0,2" Background="#151B23" BorderBrush="#263042" Foreground="#94A3B8" Content="Junk Cleaner (0)"/>
                         </WrapPanel>
 
                         <Grid x:Name="PanelStep3Appx" Grid.Row="4">
@@ -26922,17 +27668,53 @@ $sync.XamlText = @'
                                 </Border>
                             </StackPanel>
                         </Grid>
+
+                        <Grid x:Name="PanelStep3Cache" Grid.Row="4" Visibility="Collapsed">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <Border Grid.Row="0" Background="#121720" BorderBrush="#232D3F" BorderThickness="1" CornerRadius="10" Padding="10,7" Margin="0,0,0,8">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button x:Name="BtnCacheRefresh" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" FontSize="11" Tag="loc:BtnStartupRefresh" Content="Refresh" Margin="0,0,6,0"/>
+                                        <Button x:Name="BtnCleanCacheNow" Style="{StaticResource PrimaryBtn}" Height="27" Padding="12,0" FontSize="11" Tag="loc:BtnCleanCacheNow" Content="Clean Caches Now"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#38BDF8" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="TxtCacheTotalSize" Text="0 MB" FontSize="12" FontWeight="SemiBold" Foreground="#7DD3FC" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                        <TextBlock Tag="loc:LblCacheCleanerHint" Text="Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache &amp; Thumbnail caches." FontSize="11.5" Foreground="#94A3B8" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <ListBox x:Name="LstCacheTargets" Grid.Row="1" Style="{StaticResource CardGridListBox}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border x:Name="card" Background="#151B23" BorderBrush="#242E3F" BorderThickness="1.1" CornerRadius="10" Padding="11,9" Margin="0,0,7,7" ToolTip="{Binding Path}">
+                                            <StackPanel>
+                                                <DockPanel Margin="0,0,0,4">
+                                                    <Border DockPanel.Dock="Right" Background="#142336" BorderBrush="#264D73" BorderThickness="1" CornerRadius="9" Padding="8,2" VerticalAlignment="Center" Margin="6,0,0,0">
+                                                        <TextBlock Text="{Binding SizeDisplay}" FontSize="10.5" FontWeight="SemiBold" Foreground="#7DD3FC"/>
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" FontSize="13" Foreground="#F4F4F5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding Path}" FlowDirection="LeftToRight" FontFamily="Consolas" Foreground="#94A3B8" FontSize="10.5" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
                     </Grid>
                 </TabItem>
 
-                <!-- STEP 4: SYSTEM TWEAKS & DNS (3-COLUMN CARD GRID) -->
-                <TabItem Header="System Tweaks &amp; DNS">
+                <!-- STEP 4: SYSTEM TWEAKS (FULL-HEIGHT SPARKLE/WINUTIL GRID) -->
+                <TabItem Header="System Tweaks">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
                         <DockPanel Grid.Row="0" Margin="0,0,0,8">
@@ -27014,67 +27796,6 @@ $sync.XamlText = @'
                                 </StackPanel>
                             </Border>
                         </StackPanel>
-
-                        <Border Grid.Row="3" Style="{StaticResource CardBorder}" Margin="0,8,0,0" Padding="11,8">
-                            <StackPanel>
-                                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,4">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,10,2">
-                                        <TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#38BDF8" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                        <TextBlock Tag="loc:LblDnsTitle" Text="DNS &amp; Network" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                        <ComboBox x:Name="CmbDnsProvider" Style="{StaticResource DarkComboBox}" Height="28" Width="245" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" ToolTip="{Binding SelectedItem.Display, RelativeSource={RelativeSource Self}}"/>
-                                    </StackPanel>
-                                    <Border x:Name="BadgeDnsDoh" Background="#12261C" BorderBrush="#235334" BorderThickness="1" CornerRadius="6" Padding="7,2" Margin="0,2,6,2" VerticalAlignment="Center" Visibility="Collapsed">
-                                        <TextBlock x:Name="TxtDnsDohBadge" Text="DoH" FontSize="10.5" FontWeight="SemiBold" Foreground="#86EFAC"/>
-                                    </Border>
-                                    <Button x:Name="BtnDnsRecommended" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" Margin="0,2,8,2" BorderBrush="#264D73" Background="#152436" Visibility="Collapsed">
-                                        <TextBlock x:Name="TxtDnsRecommendedLabel" Text="" FontSize="11" FontWeight="SemiBold" Foreground="#7DD3FC"/>
-                                    </Button>
-                                    <Button x:Name="BtnVerifyDns" Style="{StaticResource SecondaryBtn}" Height="27" Padding="9,0" FontSize="11" Tag="loc:BtnVerifyDns" Content="Verify DNS" Margin="0,2,5,2"/>
-                                    <Button x:Name="BtnBenchmarkDnsNow" Style="{StaticResource SecondaryBtn}" Height="27" Padding="9,0" FontSize="11" Tag="loc:BtnRetestDns" Content="Re-test DNS" Margin="0,2,5,2"/>
-                                    <Button x:Name="BtnResetDns" Style="{StaticResource SecondaryBtn}" Height="27" Padding="9,0" FontSize="11" Tag="loc:BtnResetDns" Content="Reset DHCP" Margin="0,2,0,2"/>
-                                </WrapPanel>
-                                <Border Height="1" Background="#212B3B" Margin="0,2,0,6"/>
-                                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,14,2">
-                                        <TextBlock Text="&#xE895;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#A78BFA" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                        <TextBlock Tag="loc:LblUpdatePolicyTitle" Text="Windows Update:" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                        <ComboBox x:Name="CmbUpdatePolicy" Style="{StaticResource DarkComboBox}" Height="26" Width="190" FontSize="11" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,12,2">
-                                        <TextBlock Text="&#xE945;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#34D399" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                        <TextBlock Tag="loc:LblPowerPlanTitle" Text="Power Plan:" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                        <ComboBox x:Name="CmbPowerPlan" Style="{StaticResource DarkComboBox}" Height="26" Width="195" FontSize="11" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,5,0"/>
-                                        <Button x:Name="BtnApplyPowerPlan" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnApplyPowerPlan" Content="Set Active"/>
-                                    </StackPanel>
-                                    <CheckBox x:Name="ChkPowerHibernate" VerticalAlignment="Center" Margin="0,2,12,2">
-                                        <TextBlock Tag="loc:ChkPowerHibernate" Text="Hibernation" Foreground="#D4D4D8" FontSize="11.5"/>
-                                    </CheckBox>
-                                    <Button x:Name="BtnToggleHostsGuard" Style="{StaticResource SecondaryBtn}" Height="26" Padding="10,0" FontSize="11" Content="Hosts Guard: Off" Margin="0,2,12,2"/>
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,2">
-                                        <TextBlock Text="&#xE977;" FontFamily="Segoe MDL2 Assets" FontSize="12.5" Foreground="#38BDF8" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                        <TextBlock Tag="loc:LblComputerNameTitle" Text="PC Name:" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                        <Grid Width="130" Margin="0,0,5,0">
-                                            <TextBox x:Name="TxtComputerName" FlowDirection="LeftToRight" MaxLength="15" Background="#11161F" Foreground="#F4F4F5" BorderBrush="#2A3546" BorderThickness="1" Height="26" Padding="8,2" CaretBrush="#4CC2FF" VerticalContentAlignment="Center" FontSize="11.5">
-                                                <TextBox.Template>
-                                                    <ControlTemplate TargetType="TextBox">
-                                                        <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7">
-                                                            <ScrollViewer x:Name="PART_ContentHost" Margin="6,0,6,0" VerticalAlignment="Center"/>
-                                                        </Border>
-                                                        <ControlTemplate.Triggers>
-                                                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                                                <Setter TargetName="bd" Property="BorderBrush" Value="#38BDF8"/>
-                                                            </Trigger>
-                                                        </ControlTemplate.Triggers>
-                                                    </ControlTemplate>
-                                                </TextBox.Template>
-                                            </TextBox>
-                                            <TextBlock x:Name="HintComputerName" Tag="loc:HintComputerName" Text="PC Name..." IsHitTestVisible="False" Foreground="#64748B" VerticalAlignment="Center" Margin="9,0,6,0" FontSize="11" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
-                                        </Grid>
-                                        <Button x:Name="BtnApplyComputerName" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnApplyComputerName" Content="Apply"/>
-                                    </StackPanel>
-                                </WrapPanel>
-                            </StackPanel>
-                        </Border>
                     </Grid>
                 </TabItem>
 
@@ -27317,9 +28038,10 @@ $sync.XamlText = @'
                     </Grid>
                 </Border>
             </Border>
+            </Grid>
         </Grid>
 
-        <!-- WIZARD BOTTOM STEP NAVIGATION BAR (Collapsed on Home, Visible on Steps 1..5) -->
+        <!-- WIZARD BOTTOM STEP NAVIGATION BAR (Collapsed on Home, Compact in Steps when Sidebar is present) -->
         <Border x:Name="WizardNavBar" Grid.Row="2" Background="#11161F" BorderBrush="#232D3F" BorderThickness="0,1,0,0" Padding="18,8" Visibility="Collapsed">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -27345,7 +28067,7 @@ $sync.XamlText = @'
 
                 <Grid Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <StackPanel x:Name="WizardNavAdvancedPanel" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,3">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Visibility="Collapsed">
                             <Button x:Name="BtnStepNav1" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepApps" Content="1. Apps"/>
                             <Button x:Name="BtnStepNav2" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepGpu" Content="2. GPU"/>
                             <Button x:Name="BtnStepNav3" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepCleanup" Content="3. Cleanup"/>
@@ -27358,7 +28080,7 @@ $sync.XamlText = @'
                             <Rectangle x:Name="StepDot3" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
                             <Rectangle x:Name="StepDot4" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
                             <Rectangle x:Name="StepDot5" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#334155" Cursor="Hand"/>
-                            <TextBlock x:Name="TxtWizardStepLabel" Text="Step 1 of 5" FontSize="10.5" FontWeight="Medium" Foreground="#94A3B8" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="TxtWizardStepLabel" Text="Step 1 of 5" FontSize="11" FontWeight="Medium" Foreground="#94A3B8" Margin="8,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                     </StackPanel>
                     <StackPanel x:Name="WizardNavExpressPanel" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">

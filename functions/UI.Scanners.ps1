@@ -144,12 +144,14 @@ function Update-WinForgeDebloatSelectionCount {
     }
     $count = @($sync.DebloatItems | Where-Object { $_.IsSelected }).Count + $topExtra
     Update-WinForgeSelectionCounter -ControlName "TxtDebloatSelectionCount" -Count $count
+    if (Get-Command Sync-WinForgeSidebarUi -ErrorAction SilentlyContinue) { Sync-WinForgeSidebarUi }
 }
 
 function Update-WinForgeTweakSelectionCount {
     if (-not $sync.TweakItems) { return }
     $count = @($sync.TweakItems | Where-Object { $_.IsSelected }).Count
     Update-WinForgeSelectionCounter -ControlName "TxtTweakSelectionCount" -Count $count
+    if (Get-Command Sync-WinForgeSidebarUi -ErrorAction SilentlyContinue) { Sync-WinForgeSidebarUi }
 }
 
 function Sync-WinForgeCleanupBadge {
@@ -213,11 +215,12 @@ function Sync-WinForgeTopCleanupBadges {
 }
 
 function Sync-WinForgeStep3TabsUi {
-    <# Switches Step 3 between Pre-Installed Apps, Startup Manager, and Windows Services views. #>
+    <# Switches Step 3 between Pre-Installed Apps, Startup Manager, Windows Services, and Junk Cleaner views. #>
     if (-not $sync -or -not $sync.Controls) { return }
     $mode = switch ($sync.Step3ActiveTab) {
         "Startup"  { "Startup" }
         "Services" { "Services" }
+        "Cache"    { "Cache" }
         default    { "Appx" }
     }
 
@@ -230,15 +233,20 @@ function Sync-WinForgeStep3TabsUi {
     if ($sync.Controls["PanelStep3Services"]) {
         $sync.Controls["PanelStep3Services"].Visibility = if ($mode -eq "Services") { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
     }
+    if ($sync.Controls["PanelStep3Cache"]) {
+        $sync.Controls["PanelStep3Cache"].Visibility = if ($mode -eq "Cache") { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
 
-    $appxCnt = if ($sync.DebloatItems) { $sync.DebloatItems.Count } else { 0 }
-    $stCnt   = if ($sync.StartupItems) { $sync.StartupItems.Count } else { 0 }
-    $svcCnt  = if ($sync.ServiceItems) { $sync.ServiceItems.Count } else { 0 }
+    $appxCnt  = if ($sync.DebloatItems) { $sync.DebloatItems.Count } else { 0 }
+    $stCnt    = if ($sync.StartupItems) { $sync.StartupItems.Count } else { 0 }
+    $svcCnt   = if ($sync.ServiceItems) { $sync.ServiceItems.Count } else { 0 }
+    $cacheCnt = if ($sync.CacheTargetItems) { $sync.CacheTargetItems.Count } elseif (Get-Command Get-WinForgeCacheCleanupTargets -ErrorAction SilentlyContinue) { @(Get-WinForgeCacheCleanupTargets).Count } else { 0 }
     $bc = [System.Windows.Media.BrushConverter]::new()
     $tabSpecs = @(
         @{ Ctrl = "BtnStep3TabAppx";     Active = ($mode -eq "Appx");     Text = (Get-WinForgeText -Key "BtnStep3AppxTab" -FormatArgs @($appxCnt)) },
         @{ Ctrl = "BtnStep3TabStartup";  Active = ($mode -eq "Startup");  Text = (Get-WinForgeText -Key "BtnStep3StartupTab" -FormatArgs @($stCnt)) },
-        @{ Ctrl = "BtnStep3TabServices"; Active = ($mode -eq "Services"); Text = (Get-WinForgeText -Key "BtnStep3ServicesTab" -FormatArgs @($svcCnt)) }
+        @{ Ctrl = "BtnStep3TabServices"; Active = ($mode -eq "Services"); Text = (Get-WinForgeText -Key "BtnStep3ServicesTab" -FormatArgs @($svcCnt)) },
+        @{ Ctrl = "BtnStep3TabCache";    Active = ($mode -eq "Cache");    Text = (Get-WinForgeText -Key "BtnStep3CacheTab" -FormatArgs @($cacheCnt)) }
     )
     foreach ($ts in $tabSpecs) {
         $b = $sync.Controls[$ts.Ctrl]
@@ -259,7 +267,7 @@ function Sync-WinForgeResponsiveCardGrids {
         $topCols = if ($tw -le 0 -or $tw -ge 980) { 4 } else { 2 }
         if ($topGrid.Columns -ne $topCols) { $topGrid.Columns = $topCols }
     }
-    foreach ($listName in @("LstDebloat", "LstStartup", "LstServices", "LstTweaks")) {
+    foreach ($listName in @("LstDebloat", "LstStartup", "LstServices", "LstCacheTargets", "LstTweaks")) {
         $lb = $sync.Controls[$listName]
         if (-not $lb) { continue }
         $ug = Find-WinForgeVisualChild -Parent $lb -TargetType ([System.Windows.Controls.Primitives.UniformGrid])
@@ -357,6 +365,63 @@ function Start-WinForgeAutoServicesScan {
         param($items)
         $sync.ServiceItems = @($items)
         Update-WinForgeServicesView
+    }
+}
+
+function Update-WinForgeCacheView {
+    <# Binds discovered Windows junk & cache cleanup targets with measured MB sizes into LstCacheTargets. #>
+    if (-not $sync -or -not ($sync.Controls -and $sync.Controls["LstCacheTargets"])) { return }
+    $items = if ($sync.CacheTargetItems) { @($sync.CacheTargetItems) } else { @() }
+    $totalBytes = [int64]0
+    foreach ($it in $items) {
+        if ($it -and $null -ne $it.Bytes) { $totalBytes += [int64]$it.Bytes }
+    }
+    $totalMb = [math]::Round(($totalBytes / 1MB), 1)
+    if ($sync.Controls["TxtCacheTotalSize"]) {
+        $sync.Controls["TxtCacheTotalSize"].Text = "$totalMb MB"
+    }
+    $bindList = [System.Collections.Generic.List[object]]::new()
+    foreach ($it in $items) {
+        if ($it) { $null = $bindList.Add($it) }
+    }
+    $sync.Controls["LstCacheTargets"].ItemsSource = $bindList
+    Sync-WinForgeStep3TabsUi
+}
+
+function Start-WinForgeAutoCacheScan {
+    <# Scans Windows cache target folders asynchronously and calculates reclaimable sizes for Step 3 Junk Cleaner. #>
+    if (-not (Get-Command Get-WinForgeCacheCleanupTargets -ErrorAction SilentlyContinue)) { return }
+    $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
+        $targets = @(Get-WinForgeCacheCleanupTargets)
+        $out = @()
+        foreach ($t in $targets) {
+            $bytes = [int64]0
+            if (-not [string]::IsNullOrWhiteSpace($t.Path) -and (Test-Path -LiteralPath $t.Path)) {
+                try {
+                    $files = if ($t.Filter) {
+                        @(Get-ChildItem -LiteralPath $t.Path -Filter $t.Filter -File -Force -ErrorAction SilentlyContinue)
+                    } else {
+                        @(Get-ChildItem -LiteralPath $t.Path -Recurse -File -Force -ErrorAction SilentlyContinue)
+                    }
+                    foreach ($f in $files) {
+                        if ($t.ExcludePath -and $f.FullName.StartsWith($t.ExcludePath, [StringComparison]::OrdinalIgnoreCase)) { continue }
+                        $bytes += [int64]$f.Length
+                    }
+                } catch { }
+            }
+            $szText = if ($bytes -ge 1MB) { "{0:N1} MB" -f ($bytes / 1MB) } elseif ($bytes -gt 0) { "{0:N0} KB" -f ([Math]::Max(1, $bytes / 1KB)) } else { "0 MB" }
+            $out += [PSCustomObject]@{
+                Label       = $t.Label
+                Path        = if ($t.Filter) { "$($t.Path)\$($t.Filter)" } else { $t.Path }
+                Bytes       = $bytes
+                SizeDisplay = $szText
+            }
+        }
+        return $out
+    } -OnComplete {
+        param($rows)
+        $sync.CacheTargetItems = @($rows)
+        Update-WinForgeCacheView
     }
 }
 
