@@ -6529,19 +6529,6 @@ function Register-WinForgeChromeControls {
             $Window.Close()
         }.GetNewClosure())
     }
-    if ($sync.Controls["BtnToggleSidebar"]) {
-        $sync.Controls["BtnToggleSidebar"].Add_Click({
-            $sync.SidebarCollapsed = (-not [bool]$sync.SidebarCollapsed)
-            $isCol = [bool]$sync.SidebarCollapsed
-            $vis = if ($isCol) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
-            if ($sync.Controls["SidebarNav"]) {
-                $sync.Controls["SidebarNav"].Width = if ($isCol) { 62 } else { 232 }
-            }
-            foreach ($name in @("TxtSideNavSection", "BorderSideDock", "TxtSideNavLabel0", "TxtSideNavLabel1", "TxtSideNavLabel2", "TxtSideNavLabel3", "TxtSideNavLabel4", "TxtSideNavLabel5")) {
-                if ($sync.Controls[$name]) { $sync.Controls[$name].Visibility = $vis }
-            }
-        })
-    }
 }
 
 function ConvertFrom-WinForgeBase64Image {
@@ -6893,6 +6880,7 @@ function Show-WinForgeUI {
 
     $sync.UserOverrodeSelections = $false
     $sync.UserTouchedApps = $false
+    $sync.NoDefaultAppsInGui = $true
     $sync.UserTouchedRestartExplorer = $false
     $sync.SelectedHomeProfile = "EssentialFresh"
     $sync.StepScanning = @{ 1 = $true; 2 = $true; 3 = $true; 4 = $true }
@@ -6921,7 +6909,7 @@ function Show-WinForgeUI {
         if ($prof -ne "Custom" -and (-not $sync.UserOverrodeSelections) -and ($sync.LastAppliedProfileKey -ne $prof)) {
             Set-WinForgePresetSelections -ProfileKey $prof
         }
-        Set-WinForgeWizardStep 1
+        Set-WinForgeWizardStep 3
     })
     if ($sync.Controls["BtnHomeExpressStart"]) {
         $sync.Controls["BtnHomeExpressStart"].Add_Click({
@@ -6951,7 +6939,7 @@ function Show-WinForgeUI {
             $sync.Controls[$advBtn].Add_Click({
                 $sync.IsExpressMode = $false
                 Set-WinForgeExpressHomeView -ShowModules $false
-                Set-WinForgeWizardStep 1
+                Set-WinForgeWizardStep 3
             })
         }
     }
@@ -7008,7 +6996,8 @@ function Show-WinForgeUI {
             Set-WinForgeWizardStep 0
             return
         }
-        Set-WinForgeWizardStep ([Math]::Max(0, $cur - 1))
+        $prevStep = Get-WinForgeAdjacentWizardStep -CurrentStep $cur -Direction "Back"
+        Set-WinForgeWizardStep $prevStep
     })
     $sync.Controls["BtnWizardNext"].Add_Click({
         $cur = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
@@ -7023,7 +7012,8 @@ function Show-WinForgeUI {
             }
             return
         }
-        Set-WinForgeWizardStep ([Math]::Min(5, $cur + 1))
+        $nextStep = Get-WinForgeAdjacentWizardStep -CurrentStep $cur -Direction "Next"
+        Set-WinForgeWizardStep $nextStep
     })
     $sync.Controls["BtnWizardHome"].Add_Click({
         $sync.IsExpressMode = $false
@@ -8854,6 +8844,28 @@ function Sync-WinForgeSidebarUi {
     }
 }
 
+function Get-WinForgeWizardStepOrder {
+    <# Defines natural Win11Debloat flow order where App selection comes at the end right before Apply. #>
+    return @(0, 3, 4, 2, 1, 5)
+}
+
+function Get-WinForgeAdjacentWizardStep {
+    param(
+        [int]$CurrentStep,
+        [ValidateSet("Next", "Back")][string]$Direction = "Next"
+    )
+    $order = Get-WinForgeWizardStepOrder
+    $idx = [Array]::IndexOf($order, $CurrentStep)
+    if ($idx -lt 0) { $idx = 0 }
+    if ($Direction -eq "Next") {
+        $nextIdx = [Math]::Min($order.Count - 1, $idx + 1)
+        return $order[$nextIdx]
+    } else {
+        $prevIdx = [Math]::Max(0, $idx - 1)
+        return $order[$prevIdx]
+    }
+}
+
 function Set-WinForgeWizardStep {
     param([int]$StepIndex)
 
@@ -8907,9 +8919,9 @@ function Set-WinForgeWizardStep {
 
     if ($clamped -ge 1) {
         $bc = [System.Windows.Media.BrushConverter]::new()
-        $bActive = $bc.ConvertFromString("#38BDF8")
+        $bActive = $bc.ConvertFromString("#4F90E6")
         $bDone = $bc.ConvertFromString("#2563EB")
-        $bIdle = $bc.ConvertFromString("#334155")
+        $bIdle = $bc.ConvertFromString("#243144")
         $stepKeyMap = @{
             1 = "StepAppsTitle"
             2 = "StepGpuTitle"
@@ -8917,29 +8929,33 @@ function Set-WinForgeWizardStep {
             4 = "StepTweaksTitle"
             5 = "StepReviewTitle"
         }
-        $bNavActBg = $bc.ConvertFromString("#16253A")
-        $bNavIdleBg = $bc.ConvertFromString("#1B222D")
-        $bNavIdleBd = $bc.ConvertFromString("#2D3849")
-        $bNavActFg = $bc.ConvertFromString("#F8FAFC")
-        $bNavIdleFg = $bc.ConvertFromString("#CBD5E1")
+        $visualOrder = @(3, 4, 2, 1, 5)
+        $visIdx = [Array]::IndexOf($visualOrder, $clamped)
+        $visNum = if ($visIdx -ge 0) { $visIdx + 1 } else { $clamped }
+        $bNavActBg = $bc.ConvertFromString("#17253B")
+        $bNavIdleBg = $bc.ConvertFromString("#131C2C")
+        $bNavIdleBd = $bc.ConvertFromString("#1F2A3D")
+        $bNavActFg = $bc.ConvertFromString("#FFFFFF")
+        $bNavIdleFg = $bc.ConvertFromString("#7E92A9")
         for ($i = 1; $i -le 5; $i++) {
+            $stepAtPos = $visualOrder[$i - 1]
             $dot = $sync.Controls["StepDot$i"]
             if ($dot) {
-                $dot.Fill = if ($i -eq $clamped) { $bActive } elseif ($i -lt $clamped) { $bDone } else { $bIdle }
-                $dot.Width = if ($i -eq $clamped) { 24 } else { 8 }
-                $dot.ToolTip = Get-WinForgeText -Key $stepKeyMap[$i]
+                $dot.Fill = if ($i -eq $visNum) { $bActive } elseif ($i -lt $visNum) { $bDone } else { $bIdle }
+                $dot.Width = if ($i -eq $visNum) { 24 } else { 8 }
+                $dot.ToolTip = Get-WinForgeText -Key $stepKeyMap[$stepAtPos]
             }
             $navPill = $sync.Controls["BtnStepNav$i"]
             if ($navPill) {
-                $isCur = ($i -eq $clamped)
+                $isCur = ($i -eq $visNum)
                 $navPill.Background = if ($isCur) { $bNavActBg } else { $bNavIdleBg }
-                $navPill.BorderBrush = if ($isCur) { $bActive } elseif ($i -lt $clamped) { $bDone } else { $bNavIdleBd }
+                $navPill.BorderBrush = if ($isCur) { $bActive } elseif ($i -lt $visNum) { $bDone } else { $bNavIdleBd }
                 $navPill.Foreground = if ($isCur) { $bNavActFg } else { $bNavIdleFg }
             }
         }
         if ($sync.Controls["TxtWizardStepLabel"]) {
             $sTitle = Get-WinForgeText -Key $stepKeyMap[$clamped]
-            $sync.Controls["TxtWizardStepLabel"].Text = Get-WinForgeText -Key "LblWizardStep" -FormatArgs @($clamped, 5, $sTitle)
+            $sync.Controls["TxtWizardStepLabel"].Text = Get-WinForgeText -Key "LblWizardStep" -FormatArgs @($visNum, 5, $sTitle)
         }
         if ($clamped -eq 1 -and $sync.Controls["CmbAppCategory"]) {
             if ((-not $sync.Controls["CmbAppCategory"].ItemsSource) -and $sync.AppCatItems) {
@@ -9007,8 +9023,9 @@ function Set-WinForgePresetSelections {
     $wantTweaks = if ($sync.Controls -and $sync.Controls["ChkQuickTweaks"]) { [bool]$sync.Controls["ChkQuickTweaks"].IsChecked } else { $true }
 
     if ($sync.AppItems -and (-not ($InitialSync -and $sync.UserTouchedApps))) {
+        $skipPresetApps = [bool]($sync.NoDefaultAppsInGui)
         foreach ($a in $sync.AppItems) {
-            $a.IsSelected = ($wantApps -and ($preset.Apps -contains $a.Id) -and (-not (Test-WinForgeAppInstalled $a)))
+            $a.IsSelected = ((-not $skipPresetApps) -and $wantApps -and ($preset.Apps -contains $a.Id) -and (-not (Test-WinForgeAppInstalled $a)))
         }
         Sync-WinForgeRuntimeSelection -FromApps
         Update-WinForgeAppsView
@@ -26441,42 +26458,6 @@ $sync.XamlText = @'
             </Setter>
         </Style>
 
-        <!-- Sparkle Left Navigation Rail Button (BorderBrush paints glowing 3px left indicator pill!) -->
-        <Style x:Key="SideNavBtn" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#7E92A9"/>
-            <Setter Property="Height" Value="38"/>
-            <Setter Property="Margin" Value="0,0,0,4"/>
-            <Setter Property="Padding" Value="8,0,10,0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="9" Padding="{TemplateBinding Padding}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Border x:Name="indicator" Grid.Column="0" Width="3.5" Height="18" CornerRadius="2"
-                                        Background="{TemplateBinding BorderBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                <ContentPresenter Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
-                            </Grid>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#172336"/>
-                                <Setter Property="Foreground" Value="#F8FAFC"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <!-- Frameless Window Caption Button Style -->
         <Style x:Key="CaptionIconBtn" TargetType="Button">
             <Setter Property="Width" Value="42"/>
@@ -26715,11 +26696,8 @@ $sync.XamlText = @'
                         </Button>
                     </StackPanel>
 
-                    <!-- Left Brand + Collapsible Sidebar Hamburger -->
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button x:Name="BtnToggleSidebar" shell:WindowChrome.IsHitTestVisibleInChrome="True" Style="{StaticResource SecondaryBtn}" Width="30" Height="30" Padding="0" Background="Transparent" BorderBrush="Transparent" Margin="0,0,10,0" ToolTip="Toggle Sidebar">
-                            <TextBlock Text="&#xE700;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#94A3B8" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                        </Button>
+                    <!-- Left Brand -->
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
                         <Border Width="26" Height="26" CornerRadius="7" Background="#17253B" BorderBrush="#284266" BorderThickness="1" Margin="0,0,9,0">
                             <Image x:Name="ImgLogo" Width="18" Height="18" RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                         </Border>
@@ -26728,78 +26706,9 @@ $sync.XamlText = @'
                 </DockPanel>
             </Border>
 
-            <!-- MAIN BODY: SPARKLE TRANSLUCENT LEFT RAIL + ELEVATED STAGE -->
+            <!-- MAIN BODY: FULL-WIDTH WIN11DEBLOAT WORKSPACE (No Left Sidebar) -->
             <Grid Grid.Row="1" Background="{StaticResource SparkleSurface}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-
-                <!-- SPARKLE LEFT NAVIGATION RAIL (nav.tsx: pure nav links without side clutter) -->
-                <Border x:Name="SidebarNav" Grid.Column="0" Width="232" Background="{StaticResource SparkleBg}" BorderBrush="#1B263B" BorderThickness="0,0,1,0" Padding="10,14,10,12">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <StackPanel>
-                            <TextBlock x:Name="TxtSideNavSection" Tag="loc:LblSideNavTitle" Text="WORKSPACE" FontSize="9.5" FontWeight="Bold" Foreground="#4B5970" Margin="10,0,0,8"/>
-
-                                <Button x:Name="BtnSideNav0" Tag="0" Style="{StaticResource SideNavBtn}" Background="#17253B" BorderBrush="#4F90E6" Foreground="#FFFFFF">
-                                    <DockPanel>
-                                        <TextBlock DockPanel.Dock="Left" Text="&#xE80F;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#4F90E6" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                        <TextBlock x:Name="TxtSideNavLabel0" Tag="loc:NavSideHome" Text="Dashboard" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                    </DockPanel>
-                                </Button>
-
-                                <Button x:Name="BtnSideNav1" Tag="1" Style="{StaticResource SideNavBtn}">
-                                    <DockPanel>
-                                        <Border x:Name="BadgeSideApps" DockPanel.Dock="Right" Background="#172B47" CornerRadius="8" Padding="6,1" VerticalAlignment="Center" Margin="6,0,0,0" Visibility="Collapsed">
-                                            <TextBlock x:Name="TxtSideAppsBadge" Text="0" FontSize="10" FontWeight="Bold" Foreground="#60A5FA"/>
-                                        </Border>
-                                        <TextBlock DockPanel.Dock="Left" Text="&#xE71D;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#4F90E6" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                        <TextBlock x:Name="TxtSideNavLabel1" Tag="loc:NavSideApps" Text="Apps" FontSize="12.5" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                    </DockPanel>
-                                </Button>
-
-                                <Button x:Name="BtnSideNav3" Tag="3" Style="{StaticResource SideNavBtn}">
-                                    <DockPanel>
-                                        <Border x:Name="BadgeSideCleanup" DockPanel.Dock="Right" Background="#2B2114" CornerRadius="8" Padding="6,1" VerticalAlignment="Center" Margin="6,0,0,0" Visibility="Collapsed">
-                                            <TextBlock x:Name="TxtSideCleanupBadge" Text="0" FontSize="10" FontWeight="Bold" Foreground="#FBBF24"/>
-                                        </Border>
-                                        <TextBlock DockPanel.Dock="Left" Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FBBF24" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                        <TextBlock x:Name="TxtSideNavLabel3" Tag="loc:NavSideCleanup" Text="Debloat &amp; Clean" FontSize="12.5" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                    </DockPanel>
-                                </Button>
-
-                                <Button x:Name="BtnSideNav4" Tag="4" Style="{StaticResource SideNavBtn}">
-                                    <DockPanel>
-                                        <Border x:Name="BadgeSideTweaks" DockPanel.Dock="Right" Background="#132D24" CornerRadius="8" Padding="6,1" VerticalAlignment="Center" Margin="6,0,0,0" Visibility="Collapsed">
-                                            <TextBlock x:Name="TxtSideTweaksBadge" Text="0" FontSize="10" FontWeight="Bold" Foreground="#3DB58A"/>
-                                        </Border>
-                                        <TextBlock DockPanel.Dock="Left" Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#3DB58A" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                        <TextBlock x:Name="TxtSideNavLabel4" Tag="loc:NavSideTweaks" Text="Tweaks" FontSize="12.5" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                    </DockPanel>
-                                </Button>
-
-                                <Button x:Name="BtnSideNav2" Tag="2" Style="{StaticResource SideNavBtn}">
-                                    <DockPanel>
-                                        <TextBlock DockPanel.Dock="Left" Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#A78BFA" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                        <TextBlock x:Name="TxtSideNavLabel2" Tag="loc:NavSideUtilities" Text="System &amp; DNS" FontSize="12.5" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                    </DockPanel>
-                                </Button>
-
-                                <Button x:Name="BtnSideNav5" Tag="5" Style="{StaticResource SideNavBtn}">
-                                    <DockPanel>
-                                        <Border x:Name="BadgeSideApply" DockPanel.Dock="Right" Background="#172B47" CornerRadius="8" Padding="6,1" VerticalAlignment="Center" Margin="6,0,0,0" Visibility="Collapsed">
-                                            <TextBlock x:Name="TxtSideApplyBadge" Text="0" FontSize="10" FontWeight="Bold" Foreground="#4F90E6"/>
-                                        </Border>
-                                        <TextBlock DockPanel.Dock="Left" Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#38BDF8" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                        <TextBlock x:Name="TxtSideNavLabel5" Tag="loc:NavSideApply" Text="Apply &amp; Backup" FontSize="12.5" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                    </DockPanel>
-                                </Button>
-                            </StackPanel>
-                    </ScrollViewer>
-                </Border>
-
-                <!-- RIGHT WORKSPACE PAGES -->
-                <Grid Grid.Column="1" Margin="18,14,18,12">
+                <Grid Margin="22,14,22,12">
                     <TabControl x:Name="MainTabs" Background="Transparent" BorderThickness="0" Padding="0">
                         <TabControl.ItemContainerStyle>
                             <Style TargetType="TabItem">
@@ -26985,7 +26894,7 @@ $sync.XamlText = @'
                                             </StackPanel>
                                         </Button>
                                     </StackPanel>
-                                    <TextBlock Tag="loc:LblStep1Title" Text="Select Applications to Install" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                    <TextBlock Tag="loc:StepAppsTitle" Text="Applications &amp; Bundles" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                                 </DockPanel>
 
                                 <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="11,8" Margin="0,0,0,9">
@@ -27273,7 +27182,7 @@ $sync.XamlText = @'
 
                                     <DockPanel Margin="0,2,0,8">
                                         <Button x:Name="BtnGpuScanOnline" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnDetectGpu" Content="Re-Scan GPU"/>
-                                        <TextBlock Tag="loc:LblStep2Title" Text="GPU Driver Diagnostics &amp; Core Runtimes" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                        <TextBlock Tag="loc:StepGpuTitle" Text="GPU Driver Diagnostics &amp; Core Runtimes" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                                     </DockPanel>
                                     <Border Style="{StaticResource CardBorder}" Padding="13,10" Margin="0,0,0,9">
                                         <DockPanel>
@@ -27389,7 +27298,7 @@ $sync.XamlText = @'
 
                                 <DockPanel Grid.Row="0" Margin="0,0,0,9">
                                     <TextBlock x:Name="TxtDebloatSelectionCount" DockPanel.Dock="Right" Text="0 selected" VerticalAlignment="Center" Foreground="#FBBF24" FontWeight="SemiBold" FontSize="12.5"/>
-                                    <TextBlock Tag="loc:LblStep3Title" Text="App Cleanup, Cleaner &amp; Startup" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                    <TextBlock Tag="loc:StepCleanupTitle" Text="App Cleanup, Cleaner &amp; Startup" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                                 </DockPanel>
 
                                 <UniformGrid x:Name="GridTopCleanup" Grid.Row="1" Columns="4" Margin="-4,0,-4,8">
@@ -27727,7 +27636,7 @@ $sync.XamlText = @'
 
                                 <DockPanel Grid.Row="0" Margin="0,0,0,9">
                                     <TextBlock x:Name="TxtTweakSelectionCount" DockPanel.Dock="Right" Text="0 selected" VerticalAlignment="Center" Foreground="#3DB58A" FontWeight="SemiBold" FontSize="12.5"/>
-                                    <TextBlock Tag="loc:LblStep4Title" Text="System Tweaks" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                    <TextBlock Tag="loc:StepTweaksTitle" Text="System Tweaks" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                                 </DockPanel>
 
                                 <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="10,8" Margin="0,0,0,9">

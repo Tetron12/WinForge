@@ -339,42 +339,6 @@
             </Setter>
         </Style>
 
-        <!-- Sparkle Left Navigation Rail Button (BorderBrush paints glowing 3px left indicator pill!) -->
-        <Style x:Key="SideNavBtn" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#7E92A9"/>
-            <Setter Property="Height" Value="38"/>
-            <Setter Property="Margin" Value="0,0,0,4"/>
-            <Setter Property="Padding" Value="8,0,10,0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="9" Padding="{TemplateBinding Padding}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Border x:Name="indicator" Grid.Column="0" Width="3.5" Height="18" CornerRadius="2"
-                                        Background="{TemplateBinding BorderBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                <ContentPresenter Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
-                            </Grid>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#172336"/>
-                                <Setter Property="Foreground" Value="#F8FAFC"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <!-- Frameless Window Caption Button Style -->
         <Style x:Key="CaptionIconBtn" TargetType="Button">
             <Setter Property="Width" Value="42"/>
@@ -613,11 +577,8 @@
                         </Button>
                     </StackPanel>
 
-                    <!-- Left Brand + Collapsible Sidebar Hamburger -->
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button x:Name="BtnToggleSidebar" shell:WindowChrome.IsHitTestVisibleInChrome="True" Style="{StaticResource SecondaryBtn}" Width="30" Height="30" Padding="0" Background="Transparent" BorderBrush="Transparent" Margin="0,0,10,0" ToolTip="Toggle Sidebar">
-                            <TextBlock Text="&#xE700;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#94A3B8" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                        </Button>
+                    <!-- Left Brand -->
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
                         <Border Width="26" Height="26" CornerRadius="7" Background="#17253B" BorderBrush="#284266" BorderThickness="1" Margin="0,0,9,0">
                             <Image x:Name="ImgLogo" Width="18" Height="18" RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                         </Border>
@@ -626,78 +587,9 @@
                 </DockPanel>
             </Border>
 
-            <!-- MAIN BODY: SPARKLE TRANSLUCENT LEFT RAIL + ELEVATED STAGE -->
+            <!-- MAIN BODY: FULL-WIDTH WIN11DEBLOAT WORKSPACE (No Left Sidebar) -->
             <Grid Grid.Row="1" Background="{StaticResource SparkleSurface}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-
-                <!-- SPARKLE LEFT NAVIGATION RAIL (nav.tsx: pure nav links without side clutter) -->
-                <Border x:Name="SidebarNav" Grid.Column="0" Width="232" Background="{StaticResource SparkleBg}" BorderBrush="#1B263B" BorderThickness="0,0,1,0" Padding="10,14,10,12">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <StackPanel>
-                            <TextBlock x:Name="TxtSideNavSection" Tag="loc:LblSideNavTitle" Text="WORKSPACE" FontSize="9.5" FontWeight="Bold" Foreground="#4B5970" Margin="10,0,0,8"/>
-
-                                <Button x:Name="BtnSideNav0" Tag="0" Style="{StaticResource SideNavBtn}" Background="#17253B" BorderBrush="#4F90E6" Foreground="#FFFFFF">
-                                    <DockPanel>
-                                        <TextBlock DockPanel.Dock="Left" Text="&#xE80F;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#4F90E6" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                        <TextBlock x:Name="TxtSideNavLabel0" Tag="loc:NavSideHome" Text="Dashboard" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                    </DockPanel>
-                                </Button>
-
-                                <Button x:Name="BtnSideNav1" Tag="1" Style="{StaticResource SideNavBtn}">
-                                    <DockPanel>
-                                        <Border x:Name="BadgeSideApps" DockPanel.Dock="Right" Background="#172B47" CornerRadius="8" Padding="6,1" VerticalAlignment="Center" Margin="6,0,0,0" Visibility="Collapsed">
-                                            <TextBlock x:Name="TxtSideAppsBadge" Text="0" FontSize="10" FontWeight="Bold" Foreground="#60A5FA"/>
-                                        </Border>
-                                        <TextBlock DockPanel.Dock="Left" Text="&#xE71D;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#4F90E6" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                        <TextBlock x:Name="TxtSideNavLabel1" Tag="loc:NavSideApps" Text="Apps" FontSize="12.5" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                    </DockPanel>
-                                </Button>
-
-                                <Button x:Name="BtnSideNav3" Tag="3" Style="{StaticResource SideNavBtn}">
-                                    <DockPanel>
-                                        <Border x:Name="BadgeSideCleanup" DockPanel.Dock="Right" Background="#2B2114" CornerRadius="8" Padding="6,1" VerticalAlignment="Center" Margin="6,0,0,0" Visibility="Collapsed">
-                                            <TextBlock x:Name="TxtSideCleanupBadge" Text="0" FontSize="10" FontWeight="Bold" Foreground="#FBBF24"/>
-                                        </Border>
-                                        <TextBlock DockPanel.Dock="Left" Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FBBF24" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                        <TextBlock x:Name="TxtSideNavLabel3" Tag="loc:NavSideCleanup" Text="Debloat &amp; Clean" FontSize="12.5" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                    </DockPanel>
-                                </Button>
-
-                                <Button x:Name="BtnSideNav4" Tag="4" Style="{StaticResource SideNavBtn}">
-                                    <DockPanel>
-                                        <Border x:Name="BadgeSideTweaks" DockPanel.Dock="Right" Background="#132D24" CornerRadius="8" Padding="6,1" VerticalAlignment="Center" Margin="6,0,0,0" Visibility="Collapsed">
-                                            <TextBlock x:Name="TxtSideTweaksBadge" Text="0" FontSize="10" FontWeight="Bold" Foreground="#3DB58A"/>
-                                        </Border>
-                                        <TextBlock DockPanel.Dock="Left" Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#3DB58A" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                        <TextBlock x:Name="TxtSideNavLabel4" Tag="loc:NavSideTweaks" Text="Tweaks" FontSize="12.5" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                    </DockPanel>
-                                </Button>
-
-                                <Button x:Name="BtnSideNav2" Tag="2" Style="{StaticResource SideNavBtn}">
-                                    <DockPanel>
-                                        <TextBlock DockPanel.Dock="Left" Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#A78BFA" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                        <TextBlock x:Name="TxtSideNavLabel2" Tag="loc:NavSideUtilities" Text="System &amp; DNS" FontSize="12.5" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                    </DockPanel>
-                                </Button>
-
-                                <Button x:Name="BtnSideNav5" Tag="5" Style="{StaticResource SideNavBtn}">
-                                    <DockPanel>
-                                        <Border x:Name="BadgeSideApply" DockPanel.Dock="Right" Background="#172B47" CornerRadius="8" Padding="6,1" VerticalAlignment="Center" Margin="6,0,0,0" Visibility="Collapsed">
-                                            <TextBlock x:Name="TxtSideApplyBadge" Text="0" FontSize="10" FontWeight="Bold" Foreground="#4F90E6"/>
-                                        </Border>
-                                        <TextBlock DockPanel.Dock="Left" Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#38BDF8" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                        <TextBlock x:Name="TxtSideNavLabel5" Tag="loc:NavSideApply" Text="Apply &amp; Backup" FontSize="12.5" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                    </DockPanel>
-                                </Button>
-                            </StackPanel>
-                    </ScrollViewer>
-                </Border>
-
-                <!-- RIGHT WORKSPACE PAGES -->
-                <Grid Grid.Column="1" Margin="18,14,18,12">
+                <Grid Margin="22,14,22,12">
                     <TabControl x:Name="MainTabs" Background="Transparent" BorderThickness="0" Padding="0">
                         <TabControl.ItemContainerStyle>
                             <Style TargetType="TabItem">
@@ -883,7 +775,7 @@
                                             </StackPanel>
                                         </Button>
                                     </StackPanel>
-                                    <TextBlock Tag="loc:LblStep1Title" Text="Select Applications to Install" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                    <TextBlock Tag="loc:StepAppsTitle" Text="Applications &amp; Bundles" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                                 </DockPanel>
 
                                 <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="11,8" Margin="0,0,0,9">
@@ -1171,7 +1063,7 @@
 
                                     <DockPanel Margin="0,2,0,8">
                                         <Button x:Name="BtnGpuScanOnline" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnDetectGpu" Content="Re-Scan GPU"/>
-                                        <TextBlock Tag="loc:LblStep2Title" Text="GPU Driver Diagnostics &amp; Core Runtimes" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                        <TextBlock Tag="loc:StepGpuTitle" Text="GPU Driver Diagnostics &amp; Core Runtimes" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                                     </DockPanel>
                                     <Border Style="{StaticResource CardBorder}" Padding="13,10" Margin="0,0,0,9">
                                         <DockPanel>
@@ -1287,7 +1179,7 @@
 
                                 <DockPanel Grid.Row="0" Margin="0,0,0,9">
                                     <TextBlock x:Name="TxtDebloatSelectionCount" DockPanel.Dock="Right" Text="0 selected" VerticalAlignment="Center" Foreground="#FBBF24" FontWeight="SemiBold" FontSize="12.5"/>
-                                    <TextBlock Tag="loc:LblStep3Title" Text="App Cleanup, Cleaner &amp; Startup" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                    <TextBlock Tag="loc:StepCleanupTitle" Text="App Cleanup, Cleaner &amp; Startup" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                                 </DockPanel>
 
                                 <UniformGrid x:Name="GridTopCleanup" Grid.Row="1" Columns="4" Margin="-4,0,-4,8">
@@ -1625,7 +1517,7 @@
 
                                 <DockPanel Grid.Row="0" Margin="0,0,0,9">
                                     <TextBlock x:Name="TxtTweakSelectionCount" DockPanel.Dock="Right" Text="0 selected" VerticalAlignment="Center" Foreground="#3DB58A" FontWeight="SemiBold" FontSize="12.5"/>
-                                    <TextBlock Tag="loc:LblStep4Title" Text="System Tweaks" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                    <TextBlock Tag="loc:StepTweaksTitle" Text="System Tweaks" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                                 </DockPanel>
 
                                 <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="10,8" Margin="0,0,0,9">

@@ -185,6 +185,7 @@ function Show-WinForgeUI {
 
     $sync.UserOverrodeSelections = $false
     $sync.UserTouchedApps = $false
+    $sync.NoDefaultAppsInGui = $true
     $sync.UserTouchedRestartExplorer = $false
     $sync.SelectedHomeProfile = "EssentialFresh"
     $sync.StepScanning = @{ 1 = $true; 2 = $true; 3 = $true; 4 = $true }
@@ -213,7 +214,7 @@ function Show-WinForgeUI {
         if ($prof -ne "Custom" -and (-not $sync.UserOverrodeSelections) -and ($sync.LastAppliedProfileKey -ne $prof)) {
             Set-WinForgePresetSelections -ProfileKey $prof
         }
-        Set-WinForgeWizardStep 1
+        Set-WinForgeWizardStep 3
     })
     if ($sync.Controls["BtnHomeExpressStart"]) {
         $sync.Controls["BtnHomeExpressStart"].Add_Click({
@@ -243,7 +244,7 @@ function Show-WinForgeUI {
             $sync.Controls[$advBtn].Add_Click({
                 $sync.IsExpressMode = $false
                 Set-WinForgeExpressHomeView -ShowModules $false
-                Set-WinForgeWizardStep 1
+                Set-WinForgeWizardStep 3
             })
         }
     }
@@ -300,7 +301,8 @@ function Show-WinForgeUI {
             Set-WinForgeWizardStep 0
             return
         }
-        Set-WinForgeWizardStep ([Math]::Max(0, $cur - 1))
+        $prevStep = Get-WinForgeAdjacentWizardStep -CurrentStep $cur -Direction "Back"
+        Set-WinForgeWizardStep $prevStep
     })
     $sync.Controls["BtnWizardNext"].Add_Click({
         $cur = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
@@ -315,7 +317,8 @@ function Show-WinForgeUI {
             }
             return
         }
-        Set-WinForgeWizardStep ([Math]::Min(5, $cur + 1))
+        $nextStep = Get-WinForgeAdjacentWizardStep -CurrentStep $cur -Direction "Next"
+        Set-WinForgeWizardStep $nextStep
     })
     $sync.Controls["BtnWizardHome"].Add_Click({
         $sync.IsExpressMode = $false

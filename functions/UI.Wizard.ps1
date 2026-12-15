@@ -167,6 +167,28 @@ function Sync-WinForgeSidebarUi {
     }
 }
 
+function Get-WinForgeWizardStepOrder {
+    <# Defines natural Win11Debloat flow order where App selection comes at the end right before Apply. #>
+    return @(0, 3, 4, 2, 1, 5)
+}
+
+function Get-WinForgeAdjacentWizardStep {
+    param(
+        [int]$CurrentStep,
+        [ValidateSet("Next", "Back")][string]$Direction = "Next"
+    )
+    $order = Get-WinForgeWizardStepOrder
+    $idx = [Array]::IndexOf($order, $CurrentStep)
+    if ($idx -lt 0) { $idx = 0 }
+    if ($Direction -eq "Next") {
+        $nextIdx = [Math]::Min($order.Count - 1, $idx + 1)
+        return $order[$nextIdx]
+    } else {
+        $prevIdx = [Math]::Max(0, $idx - 1)
+        return $order[$prevIdx]
+    }
+}
+
 function Set-WinForgeWizardStep {
     param([int]$StepIndex)
 
@@ -220,9 +242,9 @@ function Set-WinForgeWizardStep {
 
     if ($clamped -ge 1) {
         $bc = [System.Windows.Media.BrushConverter]::new()
-        $bActive = $bc.ConvertFromString("#38BDF8")
+        $bActive = $bc.ConvertFromString("#4F90E6")
         $bDone = $bc.ConvertFromString("#2563EB")
-        $bIdle = $bc.ConvertFromString("#334155")
+        $bIdle = $bc.ConvertFromString("#243144")
         $stepKeyMap = @{
             1 = "StepAppsTitle"
             2 = "StepGpuTitle"
@@ -230,29 +252,33 @@ function Set-WinForgeWizardStep {
             4 = "StepTweaksTitle"
             5 = "StepReviewTitle"
         }
-        $bNavActBg = $bc.ConvertFromString("#16253A")
-        $bNavIdleBg = $bc.ConvertFromString("#1B222D")
-        $bNavIdleBd = $bc.ConvertFromString("#2D3849")
-        $bNavActFg = $bc.ConvertFromString("#F8FAFC")
-        $bNavIdleFg = $bc.ConvertFromString("#CBD5E1")
+        $visualOrder = @(3, 4, 2, 1, 5)
+        $visIdx = [Array]::IndexOf($visualOrder, $clamped)
+        $visNum = if ($visIdx -ge 0) { $visIdx + 1 } else { $clamped }
+        $bNavActBg = $bc.ConvertFromString("#17253B")
+        $bNavIdleBg = $bc.ConvertFromString("#131C2C")
+        $bNavIdleBd = $bc.ConvertFromString("#1F2A3D")
+        $bNavActFg = $bc.ConvertFromString("#FFFFFF")
+        $bNavIdleFg = $bc.ConvertFromString("#7E92A9")
         for ($i = 1; $i -le 5; $i++) {
+            $stepAtPos = $visualOrder[$i - 1]
             $dot = $sync.Controls["StepDot$i"]
             if ($dot) {
-                $dot.Fill = if ($i -eq $clamped) { $bActive } elseif ($i -lt $clamped) { $bDone } else { $bIdle }
-                $dot.Width = if ($i -eq $clamped) { 24 } else { 8 }
-                $dot.ToolTip = Get-WinForgeText -Key $stepKeyMap[$i]
+                $dot.Fill = if ($i -eq $visNum) { $bActive } elseif ($i -lt $visNum) { $bDone } else { $bIdle }
+                $dot.Width = if ($i -eq $visNum) { 24 } else { 8 }
+                $dot.ToolTip = Get-WinForgeText -Key $stepKeyMap[$stepAtPos]
             }
             $navPill = $sync.Controls["BtnStepNav$i"]
             if ($navPill) {
-                $isCur = ($i -eq $clamped)
+                $isCur = ($i -eq $visNum)
                 $navPill.Background = if ($isCur) { $bNavActBg } else { $bNavIdleBg }
-                $navPill.BorderBrush = if ($isCur) { $bActive } elseif ($i -lt $clamped) { $bDone } else { $bNavIdleBd }
+                $navPill.BorderBrush = if ($isCur) { $bActive } elseif ($i -lt $visNum) { $bDone } else { $bNavIdleBd }
                 $navPill.Foreground = if ($isCur) { $bNavActFg } else { $bNavIdleFg }
             }
         }
         if ($sync.Controls["TxtWizardStepLabel"]) {
             $sTitle = Get-WinForgeText -Key $stepKeyMap[$clamped]
-            $sync.Controls["TxtWizardStepLabel"].Text = Get-WinForgeText -Key "LblWizardStep" -FormatArgs @($clamped, 5, $sTitle)
+            $sync.Controls["TxtWizardStepLabel"].Text = Get-WinForgeText -Key "LblWizardStep" -FormatArgs @($visNum, 5, $sTitle)
         }
         if ($clamped -eq 1 -and $sync.Controls["CmbAppCategory"]) {
             if ((-not $sync.Controls["CmbAppCategory"].ItemsSource) -and $sync.AppCatItems) {
@@ -320,8 +346,9 @@ function Set-WinForgePresetSelections {
     $wantTweaks = if ($sync.Controls -and $sync.Controls["ChkQuickTweaks"]) { [bool]$sync.Controls["ChkQuickTweaks"].IsChecked } else { $true }
 
     if ($sync.AppItems -and (-not ($InitialSync -and $sync.UserTouchedApps))) {
+        $skipPresetApps = [bool]($sync.NoDefaultAppsInGui)
         foreach ($a in $sync.AppItems) {
-            $a.IsSelected = ($wantApps -and ($preset.Apps -contains $a.Id) -and (-not (Test-WinForgeAppInstalled $a)))
+            $a.IsSelected = ((-not $skipPresetApps) -and $wantApps -and ($preset.Apps -contains $a.Id) -and (-not (Test-WinForgeAppInstalled $a)))
         }
         Sync-WinForgeRuntimeSelection -FromApps
         Update-WinForgeAppsView

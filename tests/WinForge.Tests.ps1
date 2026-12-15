@@ -139,7 +139,7 @@ try {
         $cleanHeaderOk = (-not $sync.Controls.ContainsKey("BtnRestorePoint")) -and (-not $sync.Controls.ContainsKey("BtnExportCfg")) -and (-not $sync.Controls.ContainsKey("BtnImportCfg")) -and (-not $sync.Controls.ContainsKey("TxtCultureCode")) -and ($null -ne $sync.Controls["CmbLocale"]) -and (-not $sync.Controls.ContainsKey("BtnBundleEssential")) -and (-not $sync.Controls.ContainsKey("BtnBundleDev")) -and (-not $sync.Controls.ContainsKey("BtnOvRepairWinget")) -and (-not $sync.Controls.ContainsKey("BtnOvRestartExplorer")) -and (-not $sync.Controls.ContainsKey("BtnRestartExplorer")) -and (-not $sync.Controls.ContainsKey("ChkRestartExplorer"))
         New-WinForgeHomeProfiles
         $telLocOk = $true
-        foreach ($tk in @("TelOsLabel", "TelCpuLabel", "TelRamLabel", "TelToolingLabel", "HomeWelcomeTitle", "OptQuickApps", "OptQuickCleanup", "OptQuickTweaks", "BtnHomeQuickApply", "BtnHomeReloadLast", "LblSideQueueTitle", "BtnSidePreview", "BtnSideApply", "BtnCopySummary", "BtnLoadConfig", "BtnSaveConfig", "LblMaintTools", "BtnMaintHealth", "BtnMaintWingetReset", "BtnMaintNetFlush", "BtnRestoreSnapshot", "BtnSnapshotDiff")) {
+        foreach ($tk in @("TelOsLabel", "TelCpuLabel", "TelRamLabel", "TelToolingLabel", "HomeWelcomeTitle", "OptQuickApps", "OptQuickCleanup", "OptQuickTweaks", "BtnHomeQuickApply", "BtnHomeReloadLast", "LblSideQueueTitle", "BtnSidePreview", "BtnSideApply", "BtnCopySummary", "BtnLoadConfig", "BtnSaveConfig", "LblMaintTools", "BtnMaintHealth", "BtnMaintWingetReset", "BtnMaintNetFlush", "BtnRestoreSnapshot", "BtnSnapshotDiff", "LblSideNavTitle", "NavSideHome", "NavSideApps", "NavSideCleanup", "NavSideTweaks", "NavSideUtilities", "NavSideApply", "LblStep1Title", "LblStep2Title", "LblStep3Title", "LblStep4Title")) {
             if ([string]::IsNullOrWhiteSpace((Get-WinForgeText -Key $tk))) { $telLocOk = $false }
         }
         $twoProfilesOk = (-not $sync.Controls.ContainsKey("HomeProfileItems")) -and (-not $sync.Controls.ContainsKey("TelOS")) -and (-not $sync.Controls.ContainsKey("TelCPU")) -and (-not $sync.Controls.ContainsKey("ChkQuickApps")) -and (-not $sync.Controls.ContainsKey("BtnHomeQuickApply")) -and ($null -ne $sync.Controls["BtnHomeExpressStart"]) -and ($null -ne $sync.Controls["BtnHomeStartWizard"]) -and $telLocOk
@@ -1457,8 +1457,8 @@ $hlDry54 = (& cmd.exe /c "`"$cmdLauncherPath52`" -Headless -Preset EssentialFres
 Assert-True ($smFnOk54 -and $smDryOk54 -and $autoDnsOk54 -and $expressXamlOk54 -and $expressUiOk54 -and $cfgOk54 -and ($LASTEXITCODE -eq 0)) "Wave 54: Win11Debloat Express flow, Smart Maintenance, Ultimate Power, Hosts Guard & Auto-Fastest DNS verified"
 
 # 55. Sparkle/WinUtil Obsidian Sidebar Navigation, Live Queue Badges, DNS+Utilities Tab & Junk Cleaner Tab
-$sideXamlOk55 = ($xamlSrc52 -match 'x:Name="SidebarNav"') -and ($xamlSrc52 -match 'x:Name="BtnSideNav0"') -and ($xamlSrc52 -match 'x:Name="BtnSideNav5"') -and (-not ($xamlSrc52 -match 'x:Name="BorderSideDock"')) -and (-not ($xamlSrc52 -match 'x:Name="BtnSideApply"')) -and ($xamlSrc52 -match 'x:Name="BtnStep3TabCache"') -and ($xamlSrc52 -match 'x:Name="PanelStep3Cache"') -and ($xamlSrc52 -match 'x:Name="LstCacheTargets"') -and ($xamlSrc52 -match 'x:Name="BtnCleanCacheNow"')
-$sideFnOk55 = ($null -ne (Get-Command Sync-WinForgeSidebarUi -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Update-WinForgeCacheView -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Start-WinForgeAutoCacheScan -ErrorAction SilentlyContinue))
+$sideXamlOk55 = (-not ($xamlSrc52 -match 'x:Name="SidebarNav"')) -and ($xamlSrc52 -match 'x:Name="BtnWizardBack"') -and ($xamlSrc52 -match 'x:Name="BtnWizardNext"') -and ($xamlSrc52 -match 'x:Name="BtnStep3TabCache"') -and ($xamlSrc52 -match 'x:Name="PanelStep3Cache"') -and ($xamlSrc52 -match 'x:Name="LstCacheTargets"') -and ($xamlSrc52 -match 'x:Name="BtnCleanCacheNow"')
+$sideFnOk55 = ($null -ne (Get-Command Get-WinForgeAdjacentWizardStep -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Update-WinForgeCacheView -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Start-WinForgeAutoCacheScan -ErrorAction SilentlyContinue))
 $sideLiveOk55 = $false
 if ($sideXamlOk55) {
     try {
@@ -1467,7 +1467,7 @@ if ($sideXamlOk55) {
         $win55 = [Windows.Markup.XamlReader]::Load($rdr55)
         $sync.Form = $win55
         $sync.Controls = @{}
-        foreach ($en55 in @("SidebarNav", "BtnSideNav0", "BtnSideNav1", "BtnSideNav2", "BtnSideNav3", "BtnSideNav4", "BtnSideNav5", "BadgeSideApps", "TxtSideAppsBadge", "BadgeSideCleanup", "TxtSideCleanupBadge", "BadgeSideTweaks", "TxtSideTweaksBadge", "BadgeSideApply", "TxtSideApplyBadge", "BtnStep3TabAppx", "BtnStep3TabStartup", "BtnStep3TabServices", "BtnStep3TabCache", "PanelStep3Appx", "PanelStep3Startup", "PanelStep3Services", "PanelStep3Cache", "LstCacheTargets", "TxtCacheTotalSize", "BtnCleanCacheNow", "MainTabs", "WizardNavBar", "WizardNavAdvancedPanel", "WizardNavExpressPanel", "BtnWizardNext", "TxtWizardNextLabel", "TxtAppsGoApplyLabel")) {
+        foreach ($en55 in @("BtnWizardBack", "BtnWizardHome", "BtnStep3TabAppx", "BtnStep3TabStartup", "BtnStep3TabServices", "BtnStep3TabCache", "PanelStep3Appx", "PanelStep3Startup", "PanelStep3Services", "PanelStep3Cache", "LstCacheTargets", "TxtCacheTotalSize", "BtnCleanCacheNow", "MainTabs", "WizardNavBar", "WizardNavAdvancedPanel", "WizardNavExpressPanel", "BtnWizardNext", "TxtWizardNextLabel", "TxtAppsGoApplyLabel")) {
             $el55 = $win55.FindName($en55)
             if ($el55) { $sync.Controls[$en55] = $el55 }
         }
@@ -1476,10 +1476,16 @@ if ($sideXamlOk55) {
         $sync.CacheTargetItems = @([PSCustomObject]@{ Label = "User Temp"; Path = "C:\Temp"; Bytes = 2097152; SizeDisplay = "2.0 MB" })
         Update-WinForgeCacheView
         $cacheTabOk55 = ($sync.Controls["PanelStep3Cache"].Visibility -eq [System.Windows.Visibility]::Visible) -and ($sync.Controls["TxtCacheTotalSize"].Text -eq "2 MB") -and ($sync.Controls["MainTabs"].SelectedIndex -eq 2)
-        $sync.SelectedSmartMaintenance = $true
-        Sync-WinForgeSidebarUi
-        $sideBadgeOk55 = ($sync.Controls["BadgeSideApply"].Visibility -eq [System.Windows.Visibility]::Visible)
-        $sideLiveOk55 = $cacheTabOk55 -and $sideBadgeOk55
+        $orderOk55 = ((Get-WinForgeAdjacentWizardStep -CurrentStep 0 -Direction "Next") -eq 3) -and ((Get-WinForgeAdjacentWizardStep -CurrentStep 3 -Direction "Next") -eq 4) -and ((Get-WinForgeAdjacentWizardStep -CurrentStep 4 -Direction "Next") -eq 2) -and ((Get-WinForgeAdjacentWizardStep -CurrentStep 2 -Direction "Next") -eq 1) -and ((Get-WinForgeAdjacentWizardStep -CurrentStep 1 -Direction "Next") -eq 5) -and ((Get-WinForgeAdjacentWizardStep -CurrentStep 1 -Direction "Back") -eq 2)
+        $sync.NoDefaultAppsInGui = $true
+        $sync.UserTouchedApps = $false
+        $prevApps55 = $sync.AppItems
+        $sync.AppItems = @([PSCustomObject]@{ Id = "7zip"; Name = "7-Zip"; Category = "Utilities"; IsSelected = $true })
+        Set-WinForgePresetSelections -ProfileKey "EssentialFresh" -InitialSync
+        $noDefAppsOk55 = (-not $sync.AppItems[0].IsSelected)
+        $sync.AppItems = $prevApps55
+        $sync.NoDefaultAppsInGui = $false
+        $sideLiveOk55 = $cacheTabOk55 -and $orderOk55 -and $noDefAppsOk55
         $sync.Step3ActiveTab = "Appx"
         $sync.CacheTargetItems = $null
         $win55.Close()
@@ -1487,7 +1493,7 @@ if ($sideXamlOk55) {
     $sync.Form = $null
     $sync.Controls = $null
 }
-Assert-True ($sideXamlOk55 -and $sideFnOk55 -and $sideLiveOk55) "Wave 55: Obsidian Sidebar navigation, live queue badges, DNS+GPU+Utilities view & Step 3 Junk Cleaner verified"
+Assert-True ($sideXamlOk55 -and $sideFnOk55 -and $sideLiveOk55) "Wave 55: Win11Debloat sidebar-free Back/Next flow (Apps at end, 0 default selected apps), DNS+Utilities view & Junk Cleaner verified"
 
 Remove-Item -LiteralPath $distScript -Force -ErrorAction SilentlyContinue
 

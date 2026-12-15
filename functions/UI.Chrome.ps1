@@ -76,19 +76,6 @@ function Register-WinForgeChromeControls {
             $Window.Close()
         }.GetNewClosure())
     }
-    if ($sync.Controls["BtnToggleSidebar"]) {
-        $sync.Controls["BtnToggleSidebar"].Add_Click({
-            $sync.SidebarCollapsed = (-not [bool]$sync.SidebarCollapsed)
-            $isCol = [bool]$sync.SidebarCollapsed
-            $vis = if ($isCol) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
-            if ($sync.Controls["SidebarNav"]) {
-                $sync.Controls["SidebarNav"].Width = if ($isCol) { 62 } else { 232 }
-            }
-            foreach ($name in @("TxtSideNavSection", "BorderSideDock", "TxtSideNavLabel0", "TxtSideNavLabel1", "TxtSideNavLabel2", "TxtSideNavLabel3", "TxtSideNavLabel4", "TxtSideNavLabel5")) {
-                if ($sync.Controls[$name]) { $sync.Controls[$name].Visibility = $vis }
-            }
-        })
-    }
 }
 
 function ConvertFrom-WinForgeBase64Image {
