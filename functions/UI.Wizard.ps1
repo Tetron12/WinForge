@@ -1780,6 +1780,17 @@ function Invoke-WinForgeQueuedSetup {
             DetailedReport    = $repText
             NeedReboot        = $needRebootVal
         }
+            if ($twFail -gt 0 -and $twOk -eq 0 -and $snapshotPath -and (Get-Command Restore-WinForgeTweakSnapshot -ErrorAction SilentlyContinue)) {
+                Write-WinForgeLog -Level "WARN" -Component "Snapshot" -Message "Auto-restoring pre-change tweak snapshot after failure..."
+                $null = Restore-WinForgeTweakSnapshot -SnapshotPath $snapshotPath
+            }
+        } catch {
+            Write-WinForgeLog -Level "ERR" -Component "Setup" -Message "Setup encountered an unexpected error: $($_.Exception.Message)"
+            if ($snapshotPath -and (Get-Command Restore-WinForgeTweakSnapshot -ErrorAction SilentlyContinue)) {
+                Write-WinForgeLog -Level "WARN" -Component "Snapshot" -Message "Auto-rolling back registry snapshot after setup error..."
+                $null = Restore-WinForgeTweakSnapshot -SnapshotPath $snapshotPath
+            }
+            throw
         } finally {
             $null = Set-WinForgeSleepPrevention -Enable $false
         }

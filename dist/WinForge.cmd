@@ -10467,6 +10467,17 @@ function Invoke-WinForgeQueuedSetup {
             DetailedReport    = $repText
             NeedReboot        = $needRebootVal
         }
+            if ($twFail -gt 0 -and $twOk -eq 0 -and $snapshotPath -and (Get-Command Restore-WinForgeTweakSnapshot -ErrorAction SilentlyContinue)) {
+                Write-WinForgeLog -Level "WARN" -Component "Snapshot" -Message "Auto-restoring pre-change tweak snapshot after failure..."
+                $null = Restore-WinForgeTweakSnapshot -SnapshotPath $snapshotPath
+            }
+        } catch {
+            Write-WinForgeLog -Level "ERR" -Component "Setup" -Message "Setup encountered an unexpected error: $($_.Exception.Message)"
+            if ($snapshotPath -and (Get-Command Restore-WinForgeTweakSnapshot -ErrorAction SilentlyContinue)) {
+                Write-WinForgeLog -Level "WARN" -Component "Snapshot" -Message "Auto-rolling back registry snapshot after setup error..."
+                $null = Restore-WinForgeTweakSnapshot -SnapshotPath $snapshotPath
+            }
+            throw
         } finally {
             $null = Set-WinForgeSleepPrevention -Enable $false
         }
@@ -26724,22 +26735,11 @@ $sync.XamlText = @'
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- SPARKLE LEFT NAVIGATION RAIL (nav.tsx: clean borderless items + glowing 3px vertical pill) -->
+                <!-- SPARKLE LEFT NAVIGATION RAIL (nav.tsx: pure nav links without side clutter) -->
                 <Border x:Name="SidebarNav" Grid.Column="0" Width="232" Background="{StaticResource SparkleBg}" BorderBrush="#1B263B" BorderThickness="0,0,1,0" Padding="10,14,10,12">
-                    <DockPanel LastChildFill="True">
-                        <!-- Bottom Queue Summary Card -->
-                        <Border x:Name="BorderSideDock" DockPanel.Dock="Bottom" Background="{StaticResource SparkleCard}" BorderBrush="{StaticResource SparkleBorder}" BorderThickness="1" CornerRadius="12" Padding="11,10" Margin="0,12,0,0">
-                            <StackPanel>
-                                <TextBlock x:Name="TxtSideDockHeading" Tag="loc:LblSideQueueTitle" Text="QUEUED CHANGES" FontSize="9.5" FontWeight="Bold" Foreground="#4B5970"/>
-                                <TextBlock x:Name="TxtSideProfileMeta" Text="-" FontSize="11.5" FontWeight="SemiBold" Foreground="#CBD5E1" Margin="0,3,0,9" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                                <Button x:Name="BtnSideApply" Style="{StaticResource PrimaryBtn}" Height="31" Padding="8,0" FontSize="11.5" Tag="loc:BtnSideApply" Content="Apply (0)" Margin="0,0,0,6"/>
-                                <Button x:Name="BtnSidePreview" Style="{StaticResource SecondaryBtn}" Height="27" Padding="8,0" FontSize="11" Tag="loc:BtnSidePreview" Content="Preview Plan"/>
-                            </StackPanel>
-                        </Border>
-
-                        <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <StackPanel>
-                                <TextBlock x:Name="TxtSideNavSection" Tag="loc:LblSideNavTitle" Text="WORKSPACE" FontSize="9.5" FontWeight="Bold" Foreground="#4B5970" Margin="10,0,0,8"/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock x:Name="TxtSideNavSection" Tag="loc:LblSideNavTitle" Text="WORKSPACE" FontSize="9.5" FontWeight="Bold" Foreground="#4B5970" Margin="10,0,0,8"/>
 
                                 <Button x:Name="BtnSideNav0" Tag="0" Style="{StaticResource SideNavBtn}" Background="#17253B" BorderBrush="#4F90E6" Foreground="#FFFFFF">
                                     <DockPanel>
@@ -26795,8 +26795,7 @@ $sync.XamlText = @'
                                     </DockPanel>
                                 </Button>
                             </StackPanel>
-                        </ScrollViewer>
-                    </DockPanel>
+                    </ScrollViewer>
                 </Border>
 
                 <!-- RIGHT WORKSPACE PAGES -->
@@ -27753,8 +27752,6 @@ $sync.XamlText = @'
                                         <Button x:Name="BtnTweaksScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Height="28" Width="28" Padding="0" Margin="0,2,4,2">
                                             <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                         </Button>
-                                        <Button x:Name="BtnTweaksSnapshotDiff" Style="{StaticResource SecondaryBtn}" Height="28" Padding="9,0" FontSize="11" Tag="loc:BtnSnapshotDiff" Content="Snapshot Diff" Visibility="Collapsed" BorderBrush="#284B73" Foreground="#7DD3FC" Margin="0,2,4,2"/>
-                                        <Button x:Name="BtnTweaksRestoreSnapshot" Style="{StaticResource SecondaryBtn}" Height="28" Padding="9,0" FontSize="11" Tag="loc:BtnRestoreSnapshot" Content="Restore Snapshot" Visibility="Collapsed" BorderBrush="#284B73" Foreground="#7DD3FC" Margin="0,2,4,2"/>
                                         <Button x:Name="BtnTweaksRevert" Style="{StaticResource SecondaryBtn}" Height="28" Padding="9,0" FontSize="11" Tag="loc:BtnRevertSelected" Content="Revert Selected" Margin="0,2,0,2"/>
                                     </WrapPanel>
                                 </Border>
@@ -27809,17 +27806,10 @@ $sync.XamlText = @'
                         <TabItem Header="Review &amp; Apply">
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
                                 <StackPanel MaxWidth="1100" HorizontalAlignment="Stretch">
-                                    <DockPanel Margin="0,0,0,11">
-                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                                            <Button x:Name="BtnReviewCopySummary" Style="{StaticResource SecondaryBtn}" Height="29" Padding="11,0" Tag="loc:BtnCopySummary" Content="Copy Summary" Margin="0,0,6,0"/>
-                                            <Button x:Name="BtnReviewLoadCfg" Style="{StaticResource SecondaryBtn}" Height="29" Padding="11,0" Tag="loc:BtnLoadConfig" Content="Load Config" Margin="0,0,6,0"/>
-                                            <Button x:Name="BtnReviewSaveCfg" Style="{StaticResource SecondaryBtn}" Height="29" Padding="11,0" Tag="loc:BtnSaveConfig" Content="Save Config"/>
-                                        </StackPanel>
-                                        <StackPanel>
-                                            <TextBlock Tag="loc:StepReviewTitle" Text="Review &amp; Apply" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                            <TextBlock Tag="loc:ReviewSubtitle" Text="Inspect queued changes before applying them safely to Windows." FontSize="12" Foreground="{StaticResource SparkleTextSecondary}" Margin="0,2,0,0" TextWrapping="Wrap"/>
-                                        </StackPanel>
-                                    </DockPanel>
+                                    <StackPanel Margin="0,0,0,11">
+                                        <TextBlock Tag="loc:StepReviewTitle" Text="Review &amp; Apply" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                        <TextBlock Tag="loc:ReviewSubtitle" Text="Inspect queued changes before applying them safely to Windows." FontSize="12" Foreground="{StaticResource SparkleTextSecondary}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
 
                                     <UniformGrid Columns="2" Margin="-5,0,-5,8">
                                         <Button x:Name="BtnReviewCardApps" Style="{StaticResource ReviewCardBtn}" Margin="5,0,5,8">
@@ -27975,19 +27965,6 @@ $sync.XamlText = @'
                                             </WrapPanel>
                                             <TextBox x:Name="TxtReviewDetailedReport" FlowDirection="LeftToRight" Visibility="Collapsed" IsReadOnly="True" VerticalScrollBarVisibility="Auto" MaxHeight="140" Margin="0,9,0,0" Padding="9,7" Background="#0C121F" Foreground="#CBD5E1" BorderBrush="#225943" BorderThickness="1" FontFamily="Consolas" FontSize="11.5" TextWrapping="Wrap"/>
                                         </StackPanel>
-                                    </Border>
-
-                                    <Border Style="{StaticResource CardBorder}" Margin="0">
-                                        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,14,2">
-                                                <TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#4F90E6" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                                <TextBlock Tag="loc:LblMaintTools" Text="Quick Maintenance &amp; Recovery" FontSize="12" FontWeight="SemiBold" Foreground="#E2E8F0" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                                            </StackPanel>
-                                            <Button x:Name="BtnMaintHealth" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11" Tag="loc:BtnMaintHealth" Content="DISM + SFC Repair" Margin="0,2,6,2"/>
-                                            <Button x:Name="BtnMaintWingetReset" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11" Tag="loc:BtnMaintWingetReset" Content="Reset Winget" Margin="0,2,6,2"/>
-                                            <Button x:Name="BtnMaintNetFlush" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11" Tag="loc:BtnMaintNetFlush" Content="Flush DNS" Margin="0,2,6,2"/>
-                                            <Button x:Name="BtnMaintRestoreSnapshot" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11" Tag="loc:BtnRestoreSnapshot" Content="Restore Snapshot" BorderBrush="#284B73" Foreground="#7DD3FC" Margin="0,2,0,2"/>
-                                        </WrapPanel>
                                     </Border>
                                 </StackPanel>
                             </ScrollViewer>
