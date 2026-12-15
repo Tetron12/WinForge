@@ -199,11 +199,28 @@ function Set-WinForgeWizardStep {
         }
         return
     }
+    $prevStep = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { -1 }
     $sync.CurrentWizardStep = $clamped
     if (-not $sync.Controls) { return }
 
     if ($sync.Controls["MainTabs"]) {
         $sync.Controls["MainTabs"].SelectedIndex = $clamped
+        if ($prevStep -ne $clamped) {
+            try {
+                $tabs = $sync.Controls["MainTabs"]
+                $ease = New-Object System.Windows.Media.Animation.QuadraticEase
+                $ease.EasingMode = [System.Windows.Media.Animation.EasingMode]::EaseOut
+                $dur = [System.Windows.Duration]::new([TimeSpan]::FromMilliseconds(180))
+                $opAnim = New-Object System.Windows.Media.Animation.DoubleAnimation 0.45, 1.0, $dur
+                $opAnim.EasingFunction = $ease
+                $tabs.BeginAnimation([System.Windows.UIElement]::OpacityProperty, $opAnim)
+                if ($sync.Controls["MainTabsSlide"]) {
+                    $slAnim = New-Object System.Windows.Media.Animation.DoubleAnimation 8.0, 0.0, $dur
+                    $slAnim.EasingFunction = $ease
+                    $sync.Controls["MainTabsSlide"].BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, $slAnim)
+                }
+            } catch { }
+        }
     }
     if ($sync.Controls["WizardNavBar"]) {
         $sync.Controls["WizardNavBar"].Visibility = if ($clamped -eq 0) {
