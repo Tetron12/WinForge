@@ -333,10 +333,6 @@
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="bd" Property="Opacity" Value="0.40"/>
                             </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="bd" Property="BorderBrush" Value="#4F90E6"/>
-                                <Setter TargetName="bd" Property="BorderThickness" Value="1.5"/>
-                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -372,10 +368,6 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="bd" Property="Background" Value="#172336"/>
                                 <Setter Property="Foreground" Value="#F8FAFC"/>
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="bd" Property="BorderBrush" Value="#4F90E6"/>
-                                <Setter TargetName="bd" Property="BorderThickness" Value="1"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -570,8 +562,8 @@
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
                         <!-- Dry-Run Simulation Pill Switch Always Visible -->
                         <Border x:Name="BadgeDryRunHeader" Background="#131C2C" BorderBrush="#212F44" BorderThickness="1" CornerRadius="8" Padding="9,3" Margin="0,0,8,0" VerticalAlignment="Center">
-                            <CheckBox x:Name="ChkDryRunGui" Style="{StaticResource PillToggleSwitch}" IsChecked="False" ToolTip="Preview all actions safely without changing Windows">
-                                <TextBlock Tag="loc:OptDryRunGui" Text="Dry-Run" Foreground="#7DD3FC" FontSize="11.5" FontWeight="SemiBold"/>
+                            <CheckBox x:Name="ChkDryRunGui" Tag="tip:OptDryRunGui" Style="{StaticResource PillToggleSwitch}" IsChecked="False" ToolTip="Preview all actions safely without changing Windows">
+                                <TextBlock Text="DRY-RUN" FlowDirection="LeftToRight" Foreground="#7DD3FC" FontSize="11" FontWeight="SemiBold"/>
                             </CheckBox>
                         </Border>
 
@@ -629,10 +621,7 @@
                         <Border Width="26" Height="26" CornerRadius="7" Background="#17253B" BorderBrush="#284266" BorderThickness="1" Margin="0,0,9,0">
                             <Image x:Name="ImgLogo" Width="18" Height="18" RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="WinForge" FlowDirection="LeftToRight" FontSize="14.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
-                        <Border Background="#131C2C" BorderBrush="#212F44" BorderThickness="1" CornerRadius="8" Padding="8,2" Margin="9,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Tag="loc:AppSubtitle" Text="Windows Suite" FontSize="10.5" FontWeight="Medium" Foreground="#7E92A9"/>
-                        </Border>
+                        <TextBlock Tag="tip:AppSubtitle" Text="WinForge" FlowDirection="LeftToRight" FontSize="15" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                     </StackPanel>
                 </DockPanel>
             </Border>
@@ -645,7 +634,7 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- SPARKLE LEFT NAVIGATION RAIL (nav.tsx: clean borderless items + glowing 3px vertical pill) -->
-                <Border x:Name="SidebarNav" Grid.Column="0" Width="214" Background="{StaticResource SparkleBg}" BorderBrush="#1B263B" BorderThickness="0,0,1,0" Padding="10,14,10,12">
+                <Border x:Name="SidebarNav" Grid.Column="0" Width="232" Background="{StaticResource SparkleBg}" BorderBrush="#1B263B" BorderThickness="0,0,1,0" Padding="10,14,10,12">
                     <DockPanel LastChildFill="True">
                         <!-- Bottom Queue Summary Card -->
                         <Border x:Name="BorderSideDock" DockPanel.Dock="Bottom" Background="{StaticResource SparkleCard}" BorderBrush="{StaticResource SparkleBorder}" BorderThickness="1" CornerRadius="12" Padding="11,10" Margin="0,12,0,0">
@@ -1545,60 +1534,64 @@
                                 </DockPanel>
 
                                 <UniformGrid x:Name="GridTopCleanup" Grid.Row="1" Columns="4" Margin="-4,0,-4,8">
-                                    <Border Style="{StaticResource CardBorder}" Padding="11,9" Margin="4,0,4,6">
-                                        <DockPanel>
-                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
-                                                <Button x:Name="BtnRestoreOneDrive" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="23" Padding="7,0" Margin="0,0,5,0" FontSize="10.5" Foreground="#3DB58A" BorderBrush="#235334" Tag="loc:BtnRestoreOneDrive" Content="Restore"/>
-                                                <Border x:Name="BadgeOneDriveState" Background="#1E293B" CornerRadius="8" Padding="7,2" VerticalAlignment="Center">
+                                    <Border Style="{StaticResource CardBorder}" Padding="12,10" Margin="4,0,4,6">
+                                        <StackPanel>
+                                            <DockPanel LastChildFill="True">
+                                                <CheckBox x:Name="ChkQueueOneDrive" IsChecked="False" Style="{StaticResource PillToggleSwitch}" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="8,1,0,0"/>
+                                                <TextBlock Tag="loc:ChkQueueOneDrive" Text="Remove OneDrive" TextWrapping="Wrap" Foreground="#F8FAFC" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            </DockPanel>
+                                            <WrapPanel Orientation="Horizontal" Margin="0,8,0,0" VerticalAlignment="Center">
+                                                <Border x:Name="BadgeOneDriveState" Background="#1E293B" CornerRadius="7" Padding="7,2" Margin="0,2,6,0" VerticalAlignment="Center">
                                                     <TextBlock x:Name="TxtOneDriveState" Text="-" FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8"/>
                                                 </Border>
-                                            </StackPanel>
-                                            <CheckBox x:Name="ChkQueueOneDrive" IsChecked="False" Style="{StaticResource PillToggleSwitch}" VerticalAlignment="Center">
-                                                <TextBlock Tag="loc:ChkQueueOneDrive" Text="OneDrive" TextWrapping="Wrap" Foreground="#E2E8F0" FontSize="11.5" FontWeight="SemiBold"/>
-                                            </CheckBox>
-                                        </DockPanel>
+                                                <Button x:Name="BtnRestoreOneDrive" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="23" Padding="8,0" FontSize="10.5" Foreground="#3DB58A" BorderBrush="#235334" Margin="0,2,0,0" Tag="loc:BtnRestoreOneDrive" Content="Restore"/>
+                                            </WrapPanel>
+                                        </StackPanel>
                                     </Border>
 
-                                    <Border Style="{StaticResource CardBorder}" Padding="11,9" Margin="4,0,4,6">
-                                        <DockPanel>
-                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
-                                                <Button x:Name="BtnRestoreEdge" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="23" Padding="7,0" Margin="0,0,5,0" FontSize="10.5" Foreground="#3DB58A" BorderBrush="#235334" Tag="loc:BtnRestoreEdge" Content="Restore"/>
-                                                <Border x:Name="BadgeEdgeState" Background="#1E293B" CornerRadius="8" Padding="7,2" VerticalAlignment="Center">
+                                    <Border Style="{StaticResource CardBorder}" Padding="12,10" Margin="4,0,4,6">
+                                        <StackPanel>
+                                            <DockPanel LastChildFill="True">
+                                                <CheckBox x:Name="ChkQueueRemoveEdge" IsChecked="False" Style="{StaticResource PillToggleSwitch}" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="8,1,0,0"/>
+                                                <TextBlock Tag="loc:ChkQueueRemoveEdge" Text="Remove Microsoft Edge" TextWrapping="Wrap" Foreground="#F8FAFC" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            </DockPanel>
+                                            <WrapPanel Orientation="Horizontal" Margin="0,8,0,0" VerticalAlignment="Center">
+                                                <Border x:Name="BadgeEdgeState" Background="#1E293B" CornerRadius="7" Padding="7,2" Margin="0,2,6,0" VerticalAlignment="Center">
                                                     <TextBlock x:Name="TxtEdgeState" Text="-" FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8"/>
                                                 </Border>
-                                            </StackPanel>
-                                            <CheckBox x:Name="ChkQueueRemoveEdge" IsChecked="False" Style="{StaticResource PillToggleSwitch}" VerticalAlignment="Center">
-                                                <TextBlock Tag="loc:ChkQueueRemoveEdge" Text="Microsoft Edge" TextWrapping="Wrap" Foreground="#E2E8F0" FontSize="11.5" FontWeight="SemiBold"/>
-                                            </CheckBox>
-                                        </DockPanel>
+                                                <Button x:Name="BtnRestoreEdge" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="23" Padding="8,0" FontSize="10.5" Foreground="#3DB58A" BorderBrush="#235334" Margin="0,2,0,0" Tag="loc:BtnRestoreEdge" Content="Restore"/>
+                                            </WrapPanel>
+                                        </StackPanel>
                                     </Border>
 
-                                    <Border x:Name="CardDefenderCleanup" Style="{StaticResource CardBorder}" Padding="11,9" Margin="4,0,4,6">
-                                        <DockPanel>
-                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
-                                                <Button x:Name="BtnRestoreDefender" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="23" Padding="7,0" Margin="0,0,5,0" FontSize="10.5" Foreground="#3DB58A" BorderBrush="#235334" Tag="loc:BtnRestoreDefender" Content="Restore"/>
-                                                <Border x:Name="BadgeDefenderState" Background="#1E293B" CornerRadius="8" Padding="7,2" VerticalAlignment="Center">
+                                    <Border x:Name="CardDefenderCleanup" Style="{StaticResource CardBorder}" Padding="12,10" Margin="4,0,4,6">
+                                        <StackPanel>
+                                            <DockPanel LastChildFill="True">
+                                                <CheckBox x:Name="ChkQueueDisableDefender" IsChecked="False" Style="{StaticResource PillToggleSwitch}" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="8,1,0,0"/>
+                                                <TextBlock Tag="loc:ChkQueueDisableDefender" Text="Disable Windows Defender" TextWrapping="Wrap" Foreground="#F8FAFC" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            </DockPanel>
+                                            <WrapPanel Orientation="Horizontal" Margin="0,8,0,0" VerticalAlignment="Center">
+                                                <Border x:Name="BadgeDefenderState" Background="#1E293B" CornerRadius="7" Padding="7,2" Margin="0,2,6,0" VerticalAlignment="Center">
                                                     <TextBlock x:Name="TxtDefenderState" Text="-" FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8"/>
                                                 </Border>
-                                            </StackPanel>
-                                            <CheckBox x:Name="ChkQueueDisableDefender" IsChecked="False" Style="{StaticResource PillToggleSwitch}" VerticalAlignment="Center">
-                                                <TextBlock Tag="loc:ChkQueueDisableDefender" Text="Defender" TextWrapping="Wrap" Foreground="#E2E8F0" FontSize="11.5" FontWeight="SemiBold"/>
-                                            </CheckBox>
-                                        </DockPanel>
+                                                <Button x:Name="BtnRestoreDefender" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="23" Padding="8,0" FontSize="10.5" Foreground="#3DB58A" BorderBrush="#235334" Margin="0,2,0,0" Tag="loc:BtnRestoreDefender" Content="Restore"/>
+                                            </WrapPanel>
+                                        </StackPanel>
                                     </Border>
 
-                                    <Border Style="{StaticResource CardBorder}" Padding="11,9" Margin="4,0,4,6">
-                                        <DockPanel>
-                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
-                                                <Button x:Name="BtnRestoreXbox" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="23" Padding="7,0" Margin="0,0,5,0" FontSize="10.5" Foreground="#3DB58A" BorderBrush="#235334" Tag="loc:BtnRestoreXbox" Content="Restore"/>
-                                                <Border x:Name="BadgeXboxState" Background="#1E293B" CornerRadius="8" Padding="7,2" VerticalAlignment="Center">
+                                    <Border Style="{StaticResource CardBorder}" Padding="12,10" Margin="4,0,4,6">
+                                        <StackPanel>
+                                            <DockPanel LastChildFill="True">
+                                                <CheckBox x:Name="ChkQueueRemoveXbox" IsChecked="False" Style="{StaticResource PillToggleSwitch}" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="8,1,0,0"/>
+                                                <TextBlock Tag="loc:ChkQueueRemoveXbox" Text="Remove Xbox &amp; GameBar" TextWrapping="Wrap" Foreground="#F8FAFC" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            </DockPanel>
+                                            <WrapPanel Orientation="Horizontal" Margin="0,8,0,0" VerticalAlignment="Center">
+                                                <Border x:Name="BadgeXboxState" Background="#1E293B" CornerRadius="7" Padding="7,2" Margin="0,2,6,0" VerticalAlignment="Center">
                                                     <TextBlock x:Name="TxtXboxState" Text="-" FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8"/>
                                                 </Border>
-                                            </StackPanel>
-                                            <CheckBox x:Name="ChkQueueRemoveXbox" IsChecked="False" Style="{StaticResource PillToggleSwitch}" VerticalAlignment="Center">
-                                                <TextBlock Tag="loc:ChkQueueRemoveXbox" Text="Xbox &amp; GameBar" TextWrapping="Wrap" Foreground="#E2E8F0" FontSize="11.5" FontWeight="SemiBold"/>
-                                            </CheckBox>
-                                        </DockPanel>
+                                                <Button x:Name="BtnRestoreXbox" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="23" Padding="8,0" FontSize="10.5" Foreground="#3DB58A" BorderBrush="#235334" Margin="0,2,0,0" Tag="loc:BtnRestoreXbox" Content="Restore"/>
+                                            </WrapPanel>
+                                        </StackPanel>
                                     </Border>
                                 </UniformGrid>
 
@@ -1653,20 +1646,20 @@
                                             <DataTemplate>
                                                 <Border x:Name="card" Background="{StaticResource SparkleCard}" BorderBrush="{StaticResource SparkleBorder}" BorderThickness="1.2" CornerRadius="11" Padding="12,10" Margin="0,0,8,8" Cursor="Hand" ToolTip="{Binding DescriptionDisplay}">
                                                     <StackPanel>
-                                                        <DockPanel Margin="0,0,0,5">
+                                                        <DockPanel Margin="0,0,0,5" LastChildFill="True">
                                                             <CheckBox x:Name="chkCard" DockPanel.Dock="Right" Style="{StaticResource PillToggleSwitch}" IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="8,0,0,0" VerticalAlignment="Center"/>
-                                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="#FFFFFF" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="165"/>
-                                                                <Border Background="{Binding StatusBg}" CornerRadius="7" Padding="6,1.5" Margin="7,0,0,0" VerticalAlignment="Center">
-                                                                    <TextBlock Text="{Binding StatusLabel}" FontSize="9.5" FontWeight="SemiBold" Foreground="{Binding StatusFg}"/>
-                                                                </Border>
-                                                            </StackPanel>
+                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="#FFFFFF" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                                         </DockPanel>
-                                                        <TextBlock FontSize="10.5" Margin="0,0,0,4" TextTrimming="CharacterEllipsis">
-                                                            <Run Text="{Binding CategoryDisplay}" Foreground="#7E92A9"/>
-                                                            <Run Text=" · " Foreground="#4B5970"/>
-                                                            <Run Text="{Binding PackageId}" FontFamily="Consolas" Foreground="#4F90E6"/>
-                                                        </TextBlock>
+                                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                                            <Border Background="{Binding StatusBg}" CornerRadius="6" Padding="6,1.5" Margin="0,0,6,0" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding StatusLabel}" FontSize="9.5" FontWeight="SemiBold" Foreground="{Binding StatusFg}"/>
+                                                            </Border>
+                                                            <TextBlock FontSize="10.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                                                <Run Text="{Binding CategoryDisplay}" Foreground="#7E92A9"/>
+                                                                <Run Text=" · " Foreground="#4B5970"/>
+                                                                <Run Text="{Binding PackageId}" FontFamily="Consolas" Foreground="#4F90E6"/>
+                                                            </TextBlock>
+                                                        </StackPanel>
                                                         <TextBlock Text="{Binding DescriptionDisplay}" Foreground="#7E92A9" FontSize="11.5" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis"/>
                                                     </StackPanel>
                                                 </Border>
@@ -1911,14 +1904,14 @@
                                         <DataTemplate>
                                             <Border x:Name="card" Background="{StaticResource SparkleCard}" BorderBrush="{StaticResource SparkleBorder}" BorderThickness="1.2" CornerRadius="11" Padding="13,11" Margin="0,0,8,8" Cursor="Hand" ToolTip="{Binding Description}">
                                                 <StackPanel>
-                                                    <DockPanel Margin="0,0,0,6">
+                                                    <DockPanel Margin="0,0,0,6" LastChildFill="True">
                                                         <CheckBox x:Name="chkCard" DockPanel.Dock="Right" Style="{StaticResource PillToggleSwitch}" IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="8,0,0,0" VerticalAlignment="Center"/>
-                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                            <Border Background="{Binding StateBg}" CornerRadius="6" Padding="6,1.5" Margin="0,0,7,0" VerticalAlignment="Center">
+                                                        <DockPanel LastChildFill="True" VerticalAlignment="Center">
+                                                            <Border DockPanel.Dock="Left" Background="{Binding StateBg}" CornerRadius="6" Padding="6,2" Margin="0,0,7,0" VerticalAlignment="Center">
                                                                 <Ellipse Width="5.5" Height="5.5" Fill="{Binding StateDot}"/>
                                                             </Border>
-                                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12.5" Foreground="#FFFFFF" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="190"/>
-                                                        </StackPanel>
+                                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12.5" Foreground="#FFFFFF" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                        </DockPanel>
                                                     </DockPanel>
                                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                                                         <TextBlock Text="{Binding CategoryDisplay}" Foreground="#4F90E6" FontSize="10.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
