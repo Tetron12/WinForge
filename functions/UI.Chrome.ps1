@@ -40,6 +40,57 @@ namespace WinForge {
     })
 }
 
+function Register-WinForgeChromeControls {
+    <# Wires Sparkle/Win11Debloat custom frameless titlebar buttons, maximize margin adjustment, and collapsible rail toggle. #>
+    param([Parameter(Mandatory = $true)][System.Windows.Window]$Window)
+
+    $sync.SidebarCollapsed = $false
+    $updateMaxState = {
+        $isMax = ($Window.WindowState -eq [System.Windows.WindowState]::Maximized)
+        if ($sync.Controls["TxtWindowMaxGlyph"]) {
+            $sync.Controls["TxtWindowMaxGlyph"].Text = if ($isMax) { [string][char]0xE923 } else { [string][char]0xE922 }
+        }
+        if ($sync.Controls["RootWindowBorder"]) {
+            $sync.Controls["RootWindowBorder"].Margin = if ($isMax) { New-Object System.Windows.Thickness(7) } else { New-Object System.Windows.Thickness(0) }
+        }
+    }
+    $Window.Add_StateChanged($updateMaxState)
+    & $updateMaxState
+
+    if ($sync.Controls["BtnWindowMin"]) {
+        $sync.Controls["BtnWindowMin"].Add_Click({
+            $Window.WindowState = [System.Windows.WindowState]::Minimized
+        }.GetNewClosure())
+    }
+    if ($sync.Controls["BtnWindowMax"]) {
+        $sync.Controls["BtnWindowMax"].Add_Click({
+            $Window.WindowState = if ($Window.WindowState -eq [System.Windows.WindowState]::Maximized) {
+                [System.Windows.WindowState]::Normal
+            } else {
+                [System.Windows.WindowState]::Maximized
+            }
+        }.GetNewClosure())
+    }
+    if ($sync.Controls["BtnWindowClose"]) {
+        $sync.Controls["BtnWindowClose"].Add_Click({
+            $Window.Close()
+        }.GetNewClosure())
+    }
+    if ($sync.Controls["BtnToggleSidebar"]) {
+        $sync.Controls["BtnToggleSidebar"].Add_Click({
+            $sync.SidebarCollapsed = (-not [bool]$sync.SidebarCollapsed)
+            $isCol = [bool]$sync.SidebarCollapsed
+            $vis = if ($isCol) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+            if ($sync.Controls["SidebarNav"]) {
+                $sync.Controls["SidebarNav"].Width = if ($isCol) { 62 } else { 214 }
+            }
+            foreach ($name in @("TxtSideNavSection", "BorderSideDock", "TxtSideNavLabel0", "TxtSideNavLabel1", "TxtSideNavLabel2", "TxtSideNavLabel3", "TxtSideNavLabel4", "TxtSideNavLabel5")) {
+                if ($sync.Controls[$name]) { $sync.Controls[$name].Visibility = $vis }
+            }
+        })
+    }
+}
+
 function ConvertFrom-WinForgeBase64Image {
     param([string]$Base64Text)
     if ([string]::IsNullOrWhiteSpace($Base64Text)) { return $null }

@@ -252,9 +252,9 @@ function Sync-WinForgeStep3TabsUi {
         $b = $sync.Controls[$ts.Ctrl]
         if (-not $b) { continue }
         $b.Content = $ts.Text
-        $b.Background = $bc.ConvertFromString($(if ($ts.Active) { "#16253A" } else { "#151B23" }))
-        $b.BorderBrush = $bc.ConvertFromString($(if ($ts.Active) { "#38BDF8" } else { "#263042" }))
-        $b.Foreground = $bc.ConvertFromString($(if ($ts.Active) { "#F8FAFC" } else { "#94A3B8" }))
+        $b.Background = $bc.ConvertFromString($(if ($ts.Active) { "#17253B" } else { "Transparent" }))
+        $b.BorderBrush = $bc.ConvertFromString($(if ($ts.Active) { "#4F90E6" } else { "Transparent" }))
+        $b.Foreground = $bc.ConvertFromString($(if ($ts.Active) { "#FFFFFF" } else { "#7E92A9" }))
     }
 }
 

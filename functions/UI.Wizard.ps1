@@ -96,12 +96,12 @@ function Sync-WinForgeSidebarUi {
     if (-not ($sync -and $sync.Controls)) { return }
     $curStep = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
     $bc = [System.Windows.Media.BrushConverter]::new()
-    $bActBg = $bc.ConvertFromString("#16253A")
-    $bActBd = $bc.ConvertFromString("#38BDF8")
-    $bActFg = $bc.ConvertFromString("#F8FAFC")
+    $bActBg = $bc.ConvertFromString("#17253B")
+    $bActBd = $bc.ConvertFromString("#4F90E6")
+    $bActFg = $bc.ConvertFromString("#FFFFFF")
     $bIdleBg = [System.Windows.Media.Brushes]::Transparent
     $bIdleBd = [System.Windows.Media.Brushes]::Transparent
-    $bIdleFg = $bc.ConvertFromString("#94A3B8")
+    $bIdleFg = $bc.ConvertFromString("#7E92A9")
 
     for ($si = 0; $si -le 5; $si++) {
         $sb = $sync.Controls["BtnSideNav$si"]
@@ -487,9 +487,9 @@ function New-WinForgeHomeProfiles {
             AccentColor     = $m.Accent
             BadgeBg         = $m.Bg
             BadgeBorder     = $m.Border
-            CardBg          = if ($isSel) { $m.CardSelBg } else { "#151B23" }
-            CardBorder      = if ($isSel) { $m.Accent } else { "#263042" }
-            TopStripeBrush  = if ($isSel) { $m.Accent } else { "#232D3F" }
+            CardBg          = if ($isSel) { $m.CardSelBg } else { "#131C2C" }
+            CardBorder      = if ($isSel) { $m.Accent } else { "#1F2A3D" }
+            TopStripeBrush  = if ($isSel) { $m.Accent } else { "#1F2A3D" }
             HoverBorder     = $m.Accent
             RingBrush       = if ($isSel) { $m.Accent } else { "#475569" }
             DotVisibility   = if ($isSel) { "Visible" } else { "Collapsed" }

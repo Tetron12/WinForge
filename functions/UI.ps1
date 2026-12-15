@@ -101,16 +101,17 @@ function Show-WinForgeUI {
         }
     }
 
+    Register-WinForgeChromeControls -Window $window
     $sync.LogBox = $sync.Controls["LogBox"]
     $sync.StatusText = $sync.Controls["StatusText"]
     $sync.ProgressBar = $sync.Controls["ProgressBar"]
 
     if ($sync.configs.assets) {
-        if ($sync.configs.assets.LogoPng) {
+        if ($sync.configs.assets.LogoPng -and $sync.Controls["ImgLogo"]) {
             $logoImg = ConvertFrom-WinForgeBase64Image $sync.configs.assets.LogoPng
             if ($logoImg) { $sync.Controls["ImgLogo"].Source = $logoImg }
         }
-        if ($sync.configs.assets.HeaderJpg) {
+        if ($sync.configs.assets.HeaderJpg -and $sync.Controls["ImgHeaderBg"]) {
             $hdrImg = ConvertFrom-WinForgeBase64Image $sync.configs.assets.HeaderJpg
             if ($hdrImg) { $sync.Controls["ImgHeaderBg"].Source = $hdrImg }
         }
