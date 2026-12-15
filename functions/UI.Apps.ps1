@@ -253,7 +253,6 @@ function Update-WinForgeAppSelectionCount {
             $sync["Controls"]["BtnAppsUninstallSelected"].IsEnabled = ($instSelCount -gt 0)
         }
     }
-    if (Get-Command Sync-WinForgeSidebarUi -ErrorAction SilentlyContinue) { Sync-WinForgeSidebarUi }
 }
 
 function Get-WinForgeAppsGridColumnCount {
@@ -737,17 +736,6 @@ function Register-WinForgeAppsEvents {
             $panel.Visibility = if ($isOpen) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
             $bcTools = [System.Windows.Media.BrushConverter]::new()
             $sync["Controls"]["BtnAppsToggleTools"].BorderBrush = $bcTools.ConvertFromString($(if ($isOpen) { "#2D3849" } else { "#38BDF8" }))
-        })
-    }
-    if ($sync["Controls"]["BtnAppsGoApply"]) {
-        $sync["Controls"]["BtnAppsGoApply"].Add_Click({
-            if (Test-WinForgeStepReady -StepIndex 5) {
-                Set-WinForgeWizardStep 5
-            } else {
-                $sync.PendingStepJump = 5
-                $sync.PendingQuickApply = $false
-                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
-            }
         })
     }
     if ($sync["Controls"]["BtnAppsToggleGroups"]) {

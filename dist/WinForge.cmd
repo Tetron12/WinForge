@@ -485,7 +485,7 @@ function Enable-WinForgeFastWingetNetwork {
 }
 
 function Test-WinForgeWingetPackageInstalled {
-    <# Verifies that a package is genuinely installed after Winget exits, avoiding silent fake successes. #>
+    <# Verifies that a package is genuinely installed (fast Uninstall registry lookup first, then Winget fallback). #>
     param(
         [Parameter(Mandatory = $true)][string]$RawId,
         [string]$ExpectedName = ""
@@ -493,6 +493,34 @@ function Test-WinForgeWingetPackageInstalled {
 
     $target = Resolve-WinForgeWingetTarget -RawId $RawId
     if (-not $target.PackageId) { return $false }
+
+    $nameCandidates = @()
+    if (-not [string]::IsNullOrWhiteSpace($ExpectedName)) {
+        $nameCandidates += $ExpectedName.Trim()
+    }
+    if ($target.PackageId -eq "Google.Chrome" -and ($nameCandidates -notcontains "Google Chrome")) {
+        $nameCandidates += "Google Chrome"
+    }
+    $pkgLeaf = ($target.PackageId -split '\.')[-1]
+    if ($nameCandidates.Count -gt 0 -or $pkgLeaf) {
+        foreach ($regRoot in @(
+            "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
+            "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*",
+            "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*"
+        )) {
+            try {
+                foreach ($entry in @(Get-ItemProperty $regRoot -ErrorAction SilentlyContinue)) {
+                    $dn = if ($entry.PSObject.Properties["DisplayName"]) { [string]$entry.DisplayName } else { "" }
+                    $keyName = if ($entry.PSObject.Properties["PSChildName"]) { [string]$entry.PSChildName } else { "" }
+                    if ($keyName -and ($keyName -ieq $target.PackageId)) { return $true }
+                    if (-not $dn) { continue }
+                    foreach ($cand in $nameCandidates) {
+                        if ($dn -ieq $cand -or $dn -like "$cand *") { return $true }
+                    }
+                }
+            } catch { }
+        }
+    }
 
     $prevEnc = $null
     try {
@@ -511,27 +539,6 @@ function Test-WinForgeWingetPackageInstalled {
         if ($prevEnc) { try { [Console]::OutputEncoding = $prevEnc } catch { } }
     }
 
-    if (-not [string]::IsNullOrWhiteSpace($ExpectedName)) {
-        $nameCandidates = @($ExpectedName.Trim())
-        if ($target.PackageId -eq "Google.Chrome" -and ($nameCandidates -notcontains "Google Chrome")) {
-            $nameCandidates += "Google Chrome"
-        }
-        foreach ($regRoot in @(
-            "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
-            "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*",
-            "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*"
-        )) {
-            try {
-                foreach ($entry in @(Get-ItemProperty $regRoot -ErrorAction SilentlyContinue)) {
-                    $dn = if ($entry.PSObject.Properties["DisplayName"]) { [string]$entry.DisplayName } else { "" }
-                    if (-not $dn) { continue }
-                    foreach ($cand in $nameCandidates) {
-                        if ($dn -ieq $cand -or $dn -like "$cand *") { return $true }
-                    }
-                }
-            } catch { }
-        }
-    }
     return $false
 }
 
@@ -1821,6 +1828,25 @@ function Set-WinForgeProgressUiDirect {
             if ($sync.Controls["TxtReviewLiveStep"] -and $Label) { $sync.Controls["TxtReviewLiveStep"].Text = $Label }
         }
     }
+    if ($sync.Controls -and $sync.Controls["StagePill1"]) {
+        $activeStage = if ($null -ne $sync["ActiveSetupStage"]) { [int]$sync["ActiveSetupStage"] } else { 0 }
+        $bc = [System.Windows.Media.BrushConverter]::new()
+        $bDoneBg = $bc.ConvertFromString("#12261F"); $bDoneBd = $bc.ConvertFromString("#3DB58A"); $bDoneFg = $bc.ConvertFromString("#86EFAC")
+        $bActBg  = $bc.ConvertFromString("#172B47"); $bActBd  = $bc.ConvertFromString("#4F90E6"); $bActFg  = $bc.ConvertFromString("#E0F2FE")
+        $bIdleBg = $bc.ConvertFromString("#0E1525"); $bIdleBd = $bc.ConvertFromString("#212F44"); $bIdleFg = $bc.ConvertFromString("#64748B")
+        for ($st = 1; $st -le 4; $st++) {
+            $pill = $sync.Controls["StagePill$st"]
+            $stTxt = $sync.Controls["StageText$st"]
+            if (-not $pill -or -not $stTxt) { continue }
+            if ($activeStage -gt $st) {
+                $pill.Background = $bDoneBg; $pill.BorderBrush = $bDoneBd; $stTxt.Foreground = $bDoneFg
+            } elseif ($activeStage -eq $st) {
+                $pill.Background = $bActBg; $pill.BorderBrush = $bActBd; $stTxt.Foreground = $bActFg
+            } else {
+                $pill.Background = $bIdleBg; $pill.BorderBrush = $bIdleBd; $stTxt.Foreground = $bIdleFg
+            }
+        }
+    }
 }
 
 function Set-WinForgeBusyState {
@@ -2211,14 +2237,8 @@ function Export-WinForgeConfig {
         $powerPlanOut = if ($hasUi -and $sync["Controls"]["CmbPowerPlan"] -and $sync["Controls"]["CmbPowerPlan"].SelectedItem) {
             [string]$sync["Controls"]["CmbPowerPlan"].SelectedItem.RawKey
         } elseif ($sync["SelectedPowerPlanGuid"]) { [string]$sync["SelectedPowerPlanGuid"] } else { "" }
-        $hiberOut = if ($hasUi -and $sync["Controls"]["ChkPowerHibernate"]) {
-            [bool]$sync["Controls"]["ChkPowerHibernate"].IsChecked
-        } elseif ($null -ne $sync["SelectedHibernation"]) { [bool]$sync["SelectedHibernation"] } else { $null }
-        $hostsGuardOut = if ($null -ne $sync["SelectedHostsGuard"]) {
-            [bool]$sync["SelectedHostsGuard"]
-        } elseif (Get-Command Test-WinForgeHostsGuardActive -ErrorAction SilentlyContinue) {
-            [bool](Test-WinForgeHostsGuardActive)
-        } else { $false }
+        $hiberOut = if ($null -ne $sync["SelectedHibernation"]) { [bool]$sync["SelectedHibernation"] } else { $null }
+        $hostsGuardOut = if ($null -ne $sync["SelectedHostsGuard"]) { [bool]$sync["SelectedHostsGuard"] } else { $null }
         $svcModesOut = [ordered]@{}
         if ($sync["ServiceItems"]) {
             foreach ($sv in $sync["ServiceItems"]) {
@@ -2267,6 +2287,7 @@ function Export-WinForgeConfig {
             Hibernation       = $hiberOut
             HostsGuard        = $hostsGuardOut
             SmartMaintenance  = [bool]$sync["SelectedSmartMaintenance"]
+            AutoApply         = [bool]$sync["PendingAutoApplyAfterElevate"]
             ServiceModes      = $svcModesOut
             GpuPrimaryTool  = $gpuToolOut
             GpuDdu          = $gpuDduOut
@@ -2322,6 +2343,7 @@ function Import-WinForgeConfig {
         $sync.SelectedHibernation     = if ($cfg.PSObject.Properties["Hibernation"] -and $null -ne $cfg.Hibernation) { [bool]$cfg.Hibernation } else { $null }
         $sync.SelectedHostsGuard      = if ($cfg.PSObject.Properties["HostsGuard"] -and $null -ne $cfg.HostsGuard) { [bool]$cfg.HostsGuard } else { $null }
         $sync.SelectedSmartMaintenance = [bool]($cfg.PSObject.Properties["SmartMaintenance"] -and $cfg.SmartMaintenance)
+        $sync.ImportedAutoApply        = [bool]($cfg.PSObject.Properties["AutoApply"] -and $cfg.AutoApply)
         $svcMapIn = @{}
         if ($cfg.PSObject.Properties["ServiceModes"] -and $cfg.ServiceModes) {
             foreach ($sp in $cfg.ServiceModes.PSObject.Properties) {
@@ -2375,6 +2397,14 @@ function Import-WinForgeConfig {
         }
         if ($hasUi -and $sync.Controls["TxtComputerName"] -and $cfg.PSObject.Properties["ComputerName"]) {
             $sync.Controls["TxtComputerName"].Text = if ($sync.SelectedComputerName) { $sync.SelectedComputerName } else { $env:COMPUTERNAME }
+        }
+        if ($hasUi -and $sync.Controls["ChkPowerHibernate"] -and $null -ne $sync.SelectedHibernation) {
+            $sync.UpdatingHiber = $true
+            try { $sync.Controls["ChkPowerHibernate"].IsChecked = [bool]$sync.SelectedHibernation } finally { $sync.UpdatingHiber = $false }
+        }
+        if ($hasUi -and $sync.Controls["ChkHostsGuard"] -and $null -ne $sync.SelectedHostsGuard) {
+            $sync.UpdatingHostsGuard = $true
+            try { $sync.Controls["ChkHostsGuard"].IsChecked = [bool]$sync.SelectedHostsGuard } finally { $sync.UpdatingHostsGuard = $false }
         }
         if ($hasUi -and $sync.Controls["CmbDnsProvider"] -and $sync.DnsItems -and $cfg.PSObject.Properties["Dns"]) {
             for ($di = 0; $di -lt $sync.DnsItems.Count; $di++) {
@@ -5768,7 +5798,6 @@ function Update-WinForgeAppSelectionCount {
             $sync["Controls"]["BtnAppsUninstallSelected"].IsEnabled = ($instSelCount -gt 0)
         }
     }
-    if (Get-Command Sync-WinForgeSidebarUi -ErrorAction SilentlyContinue) { Sync-WinForgeSidebarUi }
 }
 
 function Get-WinForgeAppsGridColumnCount {
@@ -6254,17 +6283,6 @@ function Register-WinForgeAppsEvents {
             $sync["Controls"]["BtnAppsToggleTools"].BorderBrush = $bcTools.ConvertFromString($(if ($isOpen) { "#2D3849" } else { "#38BDF8" }))
         })
     }
-    if ($sync["Controls"]["BtnAppsGoApply"]) {
-        $sync["Controls"]["BtnAppsGoApply"].Add_Click({
-            if (Test-WinForgeStepReady -StepIndex 5) {
-                Set-WinForgeWizardStep 5
-            } else {
-                $sync.PendingStepJump = 5
-                $sync.PendingQuickApply = $false
-                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
-            }
-        })
-    }
     if ($sync["Controls"]["BtnAppsToggleGroups"]) {
         $sync["Controls"]["BtnAppsToggleGroups"].Add_Click({
             $groups = if ($sync["AppCategoryGroups"]) { @($sync["AppCategoryGroups"]) } else { @() }
@@ -6574,8 +6592,8 @@ function Set-WinForgeTelemetryView {
     }
     if ($sync.Controls["TelPS"]) { $sync.Controls["TelPS"].Text = "PS $($Telemetry.PSVersion)" }
     if ($sync.Controls["TelSecurity"]) {
-        $tpmTxt = if ($Telemetry.TpmReady) { "TPM 2.0" } else { "TPM Off" }
-        $sbTxt  = if ($Telemetry.SecureBootState) { "SB $($Telemetry.SecureBootState)" } else { "SB N/A" }
+        $tpmTxt = if ($Telemetry.TpmReady) { "TPM 2.0" } else { "TPM -" }
+        $sbTxt  = if ($Telemetry.SecureBootState) { "SB $($Telemetry.SecureBootState)" } else { "SB -" }
         $sync.Controls["TelSecurity"].Text = "$tpmTxt  $sep  $sbTxt"
     }
 }
@@ -6617,7 +6635,9 @@ function Update-WinForgeTelemetry {
 }
 
 function Invoke-WinForgeElevate {
-    <# Relaunches WinForge with UAC elevation, supporting file and in-memory iex runs while preserving step and selections via %TEMP%\WinForge. #>
+    <# Relaunches WinForge with UAC elevation, preserving step, dry-run mode, AutoApply intent, and selections via %TEMP%\WinForge. #>
+    param([switch]$AutoApply)
+
     $workDir = Get-WinForgeTempDir
     $entry = if ($sync.EntryScriptPath -and (Test-Path -LiteralPath $sync.EntryScriptPath)) {
         $sync.EntryScriptPath
@@ -6633,17 +6653,19 @@ function Invoke-WinForgeElevate {
     $isTmpEntry = ($entry -like "*winforge_uac_entry.ps1")
     $statePath = Join-Path $workDir "elevate_state.json"
     try {
+        $sync["PendingAutoApplyAfterElevate"] = [bool]$AutoApply
         if (Get-Command Export-WinForgeConfig -ErrorAction SilentlyContinue) {
             $null = Export-WinForgeConfig -FilePath $statePath
         }
         $psCmd = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
         $locArg = if ($sync.CurrentLocale) { $sync.CurrentLocale } else { "en-US" }
+        $dryArg = if ($sync.StartInDryRun -or ($sync.Controls -and $sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked)) { " -DryRunGui" } else { "" }
         $safeScript = $entry -replace "'", "''"
         $safeLoc = $locArg -replace "'", "''"
         $cmdLine = if ($isTmpEntry) {
-            "`$env:WINFORGE_TMP_ENTRY = '$safeScript'; & '$safeScript' -Locale '$safeLoc'"
+            "`$env:WINFORGE_TMP_ENTRY = '$safeScript'; & '$safeScript' -Locale '$safeLoc'$dryArg"
         } else {
-            "& '$safeScript' -Locale '$safeLoc'"
+            "& '$safeScript' -Locale '$safeLoc'$dryArg"
         }
         $encCmd = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmdLine))
         $args = @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $encCmd)
@@ -6651,6 +6673,7 @@ function Invoke-WinForgeElevate {
         if ($sync.Form) { $sync.Form.Close() }
         return $true
     } catch {
+        $sync["PendingAutoApplyAfterElevate"] = $false
         Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue
         if ($isTmpEntry) { Remove-Item -LiteralPath $entry -Force -ErrorAction SilentlyContinue }
         Write-WinForgeLog -Level "WARN" -Component "Elevation" -Message "Elevation cancelled or failed: $($_.Exception.Message)"
@@ -6916,43 +6939,6 @@ function Show-WinForgeUI {
             Set-WinForgeWizardStep 1
         })
     }
-    if ($sync.Controls["BtnHomeQuickApply"]) {
-        $sync.Controls["BtnHomeQuickApply"].Add_Click({
-            $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
-            if ($prof -eq "Custom") {
-                Set-WinForgeWizardStep 5
-                Invoke-WinForgeQueuedSetup -SkipConfirm
-                return
-            }
-            if (-not (Test-WinForgeStepReady -StepIndex 5)) {
-                if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
-                    if (-not $sync.UserOverrodeSelections) {
-                        Set-WinForgeExpressRecommendedDefaults -ProfileKey $prof
-                    }
-                    $sync.PendingStepJump = 5
-                    $sync.PendingQuickApply = $true
-                    if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
-                }
-                return
-            }
-            if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
-                if (-not $sync.UserOverrodeSelections) {
-                    Set-WinForgeExpressRecommendedDefaults -ProfileKey $prof
-                }
-                Set-WinForgeWizardStep 5
-                Invoke-WinForgeQueuedSetup -SkipConfirm
-            }
-        })
-    }
-    foreach ($qChk in @("ChkQuickApps", "ChkQuickCleanup", "ChkQuickTweaks")) {
-        Register-WinForgeCheckBoxChanged -ControlName $qChk -Handler {
-            $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
-            if ($prof -ne "Custom") {
-                $sync.UserTouchedApps = $false
-                Set-WinForgePresetSelections -ProfileKey $prof -InitialSync
-            }
-        }
-    }
 
     $sync.Controls["BtnWizardBack"].Add_Click({
         $cur = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
@@ -6984,44 +6970,11 @@ function Show-WinForgeUI {
         Set-WinForgeExpressHomeView -ShowModules $false
         Set-WinForgeWizardStep 0
     })
-    for ($snIdx = 0; $snIdx -le 5; $snIdx++) {
-        $sNav = $sync.Controls["BtnSideNav$snIdx"]
-        if ($sNav) {
-            $sNav.Add_Click({
-                param($sender, $e)
-                if ($null -ne $sender.Tag) {
-                    $sync.IsExpressMode = $false
-                    Set-WinForgeExpressHomeView -ShowModules $false
-                    Set-WinForgeWizardStep ([int]$sender.Tag)
-                }
-            })
-        }
-    }
-    if ($sync.Controls["BtnSidePreview"]) {
-        $sync.Controls["BtnSidePreview"].Add_Click({
-            Set-WinForgeWizardStep 5
-            Show-WinForgeDryRunPreview
-        })
-    }
-    if ($sync.Controls["BtnSideApply"]) {
-        $sync.Controls["BtnSideApply"].Add_Click({
-            Set-WinForgeWizardStep 5
-            Invoke-WinForgeQueuedSetup
-        })
-    }
     for ($dotIdx = 1; $dotIdx -le 5; $dotIdx++) {
         $dCtrl = $sync.Controls["StepDot$dotIdx"]
         if ($dCtrl) {
             $dCtrl.Tag = $dotIdx
             $dCtrl.Add_MouseLeftButtonUp({
-                param($sender, $e)
-                if ($sender.Tag) { Set-WinForgeWizardStep ([int]$sender.Tag) }
-            })
-        }
-        $navBtn = $sync.Controls["BtnStepNav$dotIdx"]
-        if ($navBtn) {
-            $navBtn.Tag = $dotIdx
-            $navBtn.Add_Click({
                 param($sender, $e)
                 if ($sender.Tag) { Set-WinForgeWizardStep ([int]$sender.Tag) }
             })
@@ -7094,11 +7047,6 @@ function Show-WinForgeUI {
             if ($p -and (Import-WinForgeConfig -FilePath $p)) {
                 if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgProfileLoaded" -FormatArgs @([System.IO.Path]::GetFileName($p)) }
             }
-        })
-    }
-    if ($sync.Controls["BtnPreviewPlan"]) {
-        $sync.Controls["BtnPreviewPlan"].Add_Click({
-            Show-WinForgeDryRunPreview
         })
     }
     if ($sync.Controls["BtnRetryFailed"]) {
@@ -7346,12 +7294,13 @@ function Show-WinForgeUI {
             if (-not $sync.ServiceItems) { return }
             $targets = @($sync.ServiceItems | Where-Object { $_.Present -and $_.Recommendation -eq "safe" -and $_.StartMode -ne $_.TargetMode })
             if ($targets.Count -eq 0) { return }
-            $msg = Get-WinForgeText -Key "MsgConfirmServicesSafe" -FormatArgs @($targets.Count)
-            if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) { return }
-            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ Items = $targets } -ScriptBlock {
-                param($Items)
-                foreach ($it in $Items) { $null = Set-WinForgeServiceStartMode -ServiceName $it.Name -StartMode $it.TargetMode }
-            } -OnComplete { Start-WinForgeAutoServicesScan }
+            if (-not $sync["SelectedServiceModes"]) { $sync["SelectedServiceModes"] = @{} }
+            foreach ($it in $targets) {
+                $sync["SelectedServiceModes"][[string]$it.Name] = [string]$it.TargetMode
+            }
+            Update-WinForgeServicesView
+            if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+            if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgServicesQueued" -FormatArgs @($targets.Count) }
         })
     }
     if ($sync.Controls["BtnServicesRestoreDefaults"]) {
@@ -7381,14 +7330,17 @@ function Show-WinForgeUI {
                         "BtnSvcDisable" { "Disabled" }
                         default         { "" }
                     }
-                    if ($newMode -and $svc.StartMode -ne $newMode) {
-                        $btn.IsEnabled = $false
-                        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ SvcName = $svc.Name; Mode = $newMode } -ScriptBlock {
-                            param($SvcName, $Mode)
-                            return (Set-WinForgeServiceStartMode -ServiceName $SvcName -StartMode $Mode)
-                        } -OnComplete {
-                            Start-WinForgeAutoServicesScan
+                    if ($newMode) {
+                        if (-not $sync["SelectedServiceModes"]) { $sync["SelectedServiceModes"] = @{} }
+                        if ($svc.StartMode -eq $newMode) {
+                            if ($sync["SelectedServiceModes"].ContainsKey($svc.Name)) {
+                                $sync["SelectedServiceModes"].Remove($svc.Name)
+                            }
+                        } else {
+                            $sync["SelectedServiceModes"][[string]$svc.Name] = $newMode
                         }
+                        Update-WinForgeServicesView
+                        if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
                     }
                 }
             }
@@ -7572,7 +7524,7 @@ function Show-WinForgeUI {
     $sync.Controls["CmbDnsProvider"].SelectedIndex = 0
     $sync.Controls["CmbDnsProvider"].Add_SelectionChanged({
         Update-WinForgeDnsBenchmarkUi
-        Sync-WinForgeSidebarUi
+        if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
     })
 
     if ($sync.Controls["BtnDnsRecommended"]) {
@@ -7607,30 +7559,17 @@ function Show-WinForgeUI {
         })
     }
     $sync.Controls["BtnResetDns"].Add_Click({
-        if ($sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked) {
-            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [DNS] Would reset DNS servers to DHCP."
-            if ($sync.StatusText) { $sync.StatusText.Text = "[DRY-RUN] DNS -> DHCP" }
-            return
-        }
-        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
-            $ok = Invoke-WinForgePhysicalAdaptersDns -Reset
-            $cur = if (Get-Command Get-WinForgeCurrentDnsSummary -ErrorAction SilentlyContinue) { Get-WinForgeCurrentDnsSummary } else { "" }
-            return @{ Ok = $ok; CurrentDns = $cur }
-        } -OnComplete {
-            param($res)
-            if ($res -and $res.ContainsKey("CurrentDns")) {
-                $sync.CurrentDnsSummary = [string]$res.CurrentDns
-                if ($sync.Controls["CmbDnsProvider"] -and $sync.DnsItems) {
-                    for ($di = 0; $di -lt $sync.DnsItems.Count; $di++) {
-                        if ($sync.DnsItems[$di].RawKey -eq "__KEEP__") {
-                            $sync.Controls["CmbDnsProvider"].SelectedIndex = $di
-                            break
-                        }
-                    }
+        if ($sync.Controls["CmbDnsProvider"] -and $sync.DnsItems) {
+            for ($di = 0; $di -lt $sync.DnsItems.Count; $di++) {
+                if ($sync.DnsItems[$di].RawKey -eq "__DHCP__") {
+                    $sync.Controls["CmbDnsProvider"].SelectedIndex = $di
+                    break
                 }
-                Update-WinForgeDnsBenchmarkUi
             }
         }
+        $sync.SelectedDns = "__DHCP__"
+        if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+        if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "DnsResetDhcp" }
     })
 
     Sync-WinForgeUpdateAndPowerUi
@@ -7641,7 +7580,6 @@ function Show-WinForgeUI {
             $sel = $sync.Controls["CmbUpdatePolicy"].SelectedItem
             $sync.SelectedUpdatePolicy = if ($sel) { [string]$sel.RawKey } else { "Keep" }
             if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
-            Sync-WinForgeSidebarUi
         })
     }
     if ($sync.Controls["CmbPowerPlan"]) {
@@ -7650,33 +7588,20 @@ function Show-WinForgeUI {
             $sel = $sync.Controls["CmbPowerPlan"].SelectedItem
             if ($sel -and $sel.RawKey) { $sync.SelectedPowerPlanGuid = [string]$sel.RawKey }
             if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
-            Sync-WinForgeSidebarUi
-        })
-    }
-    if ($sync.Controls["BtnApplyPowerPlan"]) {
-        $sync.Controls["BtnApplyPowerPlan"].Add_Click({
-            $sel = if ($sync.Controls["CmbPowerPlan"]) { $sync.Controls["CmbPowerPlan"].SelectedItem } else { $null }
-            if ($sel -and $sel.RawKey) {
-                if ($sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked) {
-                    Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [PowerPlan] Would activate power plan: $($sel.Display) ($($sel.RawKey))"
-                    if ($sync.StatusText) { $sync.StatusText.Text = "[DRY-RUN] PowerPlan -> $($sel.Display)" }
-                    return
-                }
-                if (Set-WinForgePowerPlan -PlanGuidOrAlias ([string]$sel.RawKey)) {
-                    Sync-WinForgeUpdateAndPowerUi
-                    if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgPowerPlanApplied" }
-                }
-            }
         })
     }
     if ($sync.Controls["ChkPowerHibernate"]) {
         Register-WinForgeCheckBoxChanged -ControlName "ChkPowerHibernate" -Handler {
             if ($sync.UpdatingHiber) { return }
-            $want = [bool]$sync.Controls["ChkPowerHibernate"].IsChecked
-            if (-not (Set-WinForgeHibernationEnabled -Enabled $want)) {
-                $sync.UpdatingHiber = $true
-                try { $sync.Controls["ChkPowerHibernate"].IsChecked = (Get-WinForgeHibernationEnabled) } finally { $sync.UpdatingHiber = $false }
-            }
+            $sync.SelectedHibernation = [bool]$sync.Controls["ChkPowerHibernate"].IsChecked
+            if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+        }
+    }
+    if ($sync.Controls["ChkHostsGuard"]) {
+        Register-WinForgeCheckBoxChanged -ControlName "ChkHostsGuard" -Handler {
+            if ($sync.UpdatingHostsGuard) { return }
+            $sync.SelectedHostsGuard = [bool]$sync.Controls["ChkHostsGuard"].IsChecked
+            if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
         }
     }
 
@@ -7734,66 +7659,6 @@ function Show-WinForgeUI {
         $sync.Controls["TxtComputerName"].Add_TextChanged({
             if ($sync.Controls["HintComputerName"]) {
                 $sync.Controls["HintComputerName"].Visibility = if ([string]::IsNullOrEmpty($sync.Controls["TxtComputerName"].Text)) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
-            }
-        })
-        $sync.Controls["TxtComputerName"].Add_KeyDown({
-            param($sender, $e)
-            if ($e.Key -eq [System.Windows.Input.Key]::Enter -and $sync.Controls["BtnApplyComputerName"]) {
-                $sync.Controls["BtnApplyComputerName"].RaiseEvent((New-Object System.Windows.RoutedEventArgs([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
-                $e.Handled = $true
-            }
-        })
-    }
-    if ($sync.Controls["BtnApplyComputerName"]) {
-        $sync.Controls["BtnApplyComputerName"].Add_Click({
-            $newPc = if ($sync.Controls["TxtComputerName"]) { $sync.Controls["TxtComputerName"].Text.Trim() } else { "" }
-            $isValid = if (Get-Command Test-WinForgeComputerName -ErrorAction SilentlyContinue) {
-                Test-WinForgeComputerName -Name $newPc
-            } else {
-                ($newPc -match '^(?![0-9]+$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,13}[A-Za-z0-9])?$')
-            }
-            if (-not $isValid) {
-                [System.Windows.MessageBox]::Show($window, (Get-WinForgeText -Key "MsgComputerNameInvalid"), "WinForge", [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning) | Out-Null
-                if ($sync.Controls["TxtComputerName"]) { $null = $sync.Controls["TxtComputerName"].Focus() }
-                return
-            }
-            if ($newPc -ieq $env:COMPUTERNAME) {
-                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgComputerNameApplied" -FormatArgs @($newPc) }
-                return
-            }
-            $sync.Controls["BtnApplyComputerName"].IsEnabled = $false
-            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ TargetName = $newPc } -ScriptBlock {
-                param($TargetName)
-                if (Get-Command Set-WinForgeComputerName -ErrorAction SilentlyContinue) {
-                    return (Set-WinForgeComputerName -NewName $TargetName)
-                }
-                return $null
-            } -OnComplete ({
-                param($res)
-                if ($sync.Controls["BtnApplyComputerName"]) { $sync.Controls["BtnApplyComputerName"].IsEnabled = $true }
-                if ($res -and ($res -eq $true -or ($res.PSObject.Properties["Success"] -and $res.Success) -or ($res.PSObject.Properties["Changed"] -and $res.Changed))) {
-                    $needReb = ($res.PSObject.Properties["RebootRequired"] -and [bool]$res.RebootRequired) -or ($res -is [bool] -and $res)
-                    $msgKey = if ($needReb) { "MsgComputerNameReboot" } else { "MsgComputerNameApplied" }
-                    if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key $msgKey -FormatArgs @($newPc) }
-                }
-            }.GetNewClosure())
-        })
-    }
-    if ($sync.Controls["BtnToggleHostsGuard"]) {
-        $sync.Controls["BtnToggleHostsGuard"].Add_Click({
-            $want = (-not (Test-WinForgeHostsGuardActive))
-            if ($sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked) {
-                $sync.SelectedHostsGuard = $want
-                Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [HostsGuard] Would set Hosts Telemetry Guard -> $want"
-                if ($sync.StatusText) { $sync.StatusText.Text = "[DRY-RUN] HostsGuard -> $want" }
-                return
-            }
-            if (Invoke-WinForgeHostsTelemetryGuard -Enable $want) {
-                $sync.SelectedHostsGuard = $want
-                Sync-WinForgeUpdateAndPowerUi
-                if ($sync.StatusText) {
-                    $sync.StatusText.Text = Get-WinForgeText -Key $(if ($want) { "MsgHostsGuardEnabled" } else { "MsgHostsGuardDisabled" })
-                }
             }
         })
     }
@@ -7895,6 +7760,11 @@ function Show-WinForgeUI {
             Remove-Item -LiteralPath $elevState -Force -ErrorAction SilentlyContinue
             if ($null -ne $sync.ImportedWizardStep -and [int]$sync.ImportedWizardStep -gt 0) {
                 $sync.PendingStepJump = [int]$sync.ImportedWizardStep
+            }
+            if ($sync.ImportedAutoApply) {
+                $sync.PendingStepJump = 5
+                $sync.PendingQuickApply = $true
+                $sync.ImportedAutoApply = $false
             }
         } else {
             Select-WinForgeHomeProfile -ProfileKey $sync.SelectedHomeProfile -InitialSync
@@ -8175,14 +8045,12 @@ function Update-WinForgeDebloatSelectionCount {
     }
     $count = @($sync.DebloatItems | Where-Object { $_.IsSelected }).Count + $topExtra
     Update-WinForgeSelectionCounter -ControlName "TxtDebloatSelectionCount" -Count $count
-    if (Get-Command Sync-WinForgeSidebarUi -ErrorAction SilentlyContinue) { Sync-WinForgeSidebarUi }
 }
 
 function Update-WinForgeTweakSelectionCount {
     if (-not $sync.TweakItems) { return }
     $count = @($sync.TweakItems | Where-Object { $_.IsSelected }).Count
     Update-WinForgeSelectionCounter -ControlName "TxtTweakSelectionCount" -Count $count
-    if (Get-Command Sync-WinForgeSidebarUi -ErrorAction SilentlyContinue) { Sync-WinForgeSidebarUi }
 }
 
 function Sync-WinForgeCleanupBadge {
@@ -8718,6 +8586,10 @@ function Set-WinForgeExpressRecommendedDefaults {
     if ($sync.Controls) {
         if ($sync.Controls["ChkRestorePoint"]) { $sync.Controls["ChkRestorePoint"].IsChecked = $true }
         if ($sync.Controls["ChkPostCleanup"]) { $sync.Controls["ChkPostCleanup"].IsChecked = $true }
+        if ($sync.Controls["ChkHostsGuard"]) {
+            $sync.UpdatingHostsGuard = $true
+            try { $sync.Controls["ChkHostsGuard"].IsChecked = $true } finally { $sync.UpdatingHostsGuard = $false }
+        }
         if ($sync.Controls["CmbDnsProvider"] -and $sync.DnsItems) {
             for ($di = 0; $di -lt $sync.DnsItems.Count; $di++) {
                 if ($sync.DnsItems[$di].RawKey -eq "__AUTO__") {
@@ -8729,82 +8601,6 @@ function Set-WinForgeExpressRecommendedDefaults {
         Sync-WinForgeUpdateAndPowerUi
     }
     Write-WinForgeLog -Level "OK" -Component "Profile" -Message "Prepared Recommended Express defaults for '$ProfileKey' (SmartMaint, UltimatePerf, HostsGuard, AutoDNS)."
-}
-
-function Sync-WinForgeSidebarUi {
-    <# Highlights the active sidebar navigation item and updates queued item badges + action CTA cleanly. #>
-    if (-not ($sync -and $sync.Controls)) { return }
-    $curStep = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
-    $bc = [System.Windows.Media.BrushConverter]::new()
-    $bActBg = $bc.ConvertFromString("#17253B")
-    $bActBd = $bc.ConvertFromString("#4F90E6")
-    $bActFg = $bc.ConvertFromString("#FFFFFF")
-    $bIdleBg = [System.Windows.Media.Brushes]::Transparent
-    $bIdleBd = [System.Windows.Media.Brushes]::Transparent
-    $bIdleFg = $bc.ConvertFromString("#7E92A9")
-
-    for ($si = 0; $si -le 5; $si++) {
-        $sb = $sync.Controls["BtnSideNav$si"]
-        if (-not $sb) { continue }
-        $isAct = ($si -eq $curStep)
-        $sb.Background = if ($isAct) { $bActBg } else { $bIdleBg }
-        $sb.BorderBrush = if ($isAct) { $bActBd } else { $bIdleBd }
-        $sb.Foreground = if ($isAct) { $bActFg } else { $bIdleFg }
-    }
-
-    $selApps = if ($sync.AppItems) { @($sync.AppItems | Where-Object { $_.IsSelected }) } else { @() }
-    $newAppCnt = @($selApps | Where-Object { -not (Test-WinForgeAppInstalled $_) }).Count
-    $gpuCnt = 0
-    if ($sync.GpuCardsModel) {
-        foreach ($g in $sync.GpuCardsModel) {
-            if ($g.QueuePrimaryTool -and $g.PrimaryToolId) { $gpuCnt++ }
-            if ($g.QueueDdu) { $gpuCnt++ }
-        }
-    }
-    if (Get-Command Get-WinForgeQueuedRuntimeItems -ErrorAction SilentlyContinue) {
-        $gpuCnt += @(Get-WinForgeQueuedRuntimeItems -SelectedApps $selApps).Count
-    }
-    $topClean = 0
-    foreach ($tc in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox", "ChkPostCleanup", "ChkPostDisableNewStartup", "ChkPostCleanShortcuts")) {
-        if ($sync.Controls[$tc] -and $sync.Controls[$tc].IsChecked) { $topClean++ }
-    }
-    $appxCnt = if ($sync.DebloatItems) { @($sync.DebloatItems | Where-Object { $_.IsSelected }).Count } else { 0 }
-    $svcCnt = if (Get-Command Get-WinForgeQueuedServiceModes -ErrorAction SilentlyContinue) { @(Get-WinForgeQueuedServiceModes).Count } else { 0 }
-    $smartCnt = if ($sync.SelectedSmartMaintenance) { 1 } else { 0 }
-    $cleanCnt = $topClean + $appxCnt + $svcCnt + $smartCnt
-    $twCnt = if ($sync.TweakItems) { @($sync.TweakItems | Where-Object { $_.IsSelected }).Count } else { 0 }
-    $dnsSelKey = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { [string]$sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "__KEEP__" }
-    $upSelKey = if ($sync.Controls["CmbUpdatePolicy"] -and $sync.Controls["CmbUpdatePolicy"].SelectedItem) { [string]$sync.Controls["CmbUpdatePolicy"].SelectedItem.RawKey } else { "Keep" }
-    $compName = if ($sync.Controls["TxtComputerName"]) { $sync.Controls["TxtComputerName"].Text.Trim() } else { "" }
-    $extraSys = $(if ($dnsSelKey -and $dnsSelKey -ne "__KEEP__") { 1 } else { 0 }) + $(if ($upSelKey -and $upSelKey -ne "Keep") { 1 } else { 0 }) + $(if ($sync.SelectedPowerPlanGuid) { 1 } else { 0 }) + $(if ($sync.SelectedHostsGuard -eq $true) { 1 } else { 0 }) + $(if ($compName -and ($compName -ine $env:COMPUTERNAME)) { 1 } else { 0 })
-    $totalQueued = $newAppCnt + $gpuCnt + $cleanCnt + $twCnt + $extraSys
-
-    $badgePairs = @(
-        @{ Box = "BadgeSideApps";    Txt = "TxtSideAppsBadge";    Val = ($newAppCnt + $gpuCnt) },
-        @{ Box = "BadgeSideCleanup"; Txt = "TxtSideCleanupBadge"; Val = $cleanCnt },
-        @{ Box = "BadgeSideTweaks";  Txt = "TxtSideTweaksBadge";  Val = ($twCnt + $extraSys) },
-        @{ Box = "BadgeSideApply";   Txt = "TxtSideApplyBadge";   Val = $totalQueued }
-    )
-    foreach ($bp in $badgePairs) {
-        if ($sync.Controls[$bp.Box] -and $sync.Controls[$bp.Txt]) {
-            $sync.Controls[$bp.Txt].Text = [string]$bp.Val
-            $sync.Controls[$bp.Box].Visibility = if ($bp.Val -gt 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
-        }
-    }
-    if ($sync.Controls["TxtSideProfileMeta"]) {
-        $profName = if ($sync.SelectedHomeProfile -eq "Custom") { Get-WinForgeText -Key "BtnHomeCustomSetup" } else {
-            $prObj = Resolve-WinForgePreset -PresetKey $(if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" })
-            if ($prObj -and $prObj.Name) { $prObj.Name } else { "Standard" }
-        }
-        $sync.Controls["TxtSideProfileMeta"].Text = Get-WinForgeText -Key "LblSideMetaSummary" -FormatArgs @($profName, $totalQueued)
-    }
-    if ($sync.Controls["BtnSideApply"]) {
-        $sync.Controls["BtnSideApply"].Content = Get-WinForgeText -Key "BtnSideApplyCount" -FormatArgs @($totalQueued)
-        if (-not $sync.IsApplyingSetup) { $sync.Controls["BtnSideApply"].IsEnabled = ($totalQueued -gt 0) }
-    }
-    if ($sync.Controls["BtnSidePreview"] -and (-not $sync.IsApplyingSetup)) {
-        $sync.Controls["BtnSidePreview"].IsEnabled = ($totalQueued -gt 0)
-    }
 }
 
 function Get-WinForgeWizardStepOrder {
@@ -8888,11 +8684,6 @@ function Set-WinForgeWizardStep {
         $sync.Controls["TxtWizardNextLabel"].Tag = "loc:$nextKey"
         $sync.Controls["TxtWizardNextLabel"].Text = Get-WinForgeText -Key $nextKey
     }
-    if ($sync.Controls["TxtAppsGoApplyLabel"]) {
-        $appGoKey = if ($inExpressApps) { "BtnExpressApplyNow" } else { "BtnGoApply" }
-        $sync.Controls["TxtAppsGoApplyLabel"].Tag = "loc:$appGoKey"
-        $sync.Controls["TxtAppsGoApplyLabel"].Text = Get-WinForgeText -Key $appGoKey
-    }
     if ($clamped -eq 0) {
         Set-WinForgeExpressHomeView -ShowModules ([bool]$sync.InExpressModulesView)
     }
@@ -8912,11 +8703,6 @@ function Set-WinForgeWizardStep {
         $visualOrder = @(3, 4, 2, 1, 5)
         $visIdx = [Array]::IndexOf($visualOrder, $clamped)
         $visNum = if ($visIdx -ge 0) { $visIdx + 1 } else { $clamped }
-        $bNavActBg = $bc.ConvertFromString("#17253B")
-        $bNavIdleBg = $bc.ConvertFromString("#131C2C")
-        $bNavIdleBd = $bc.ConvertFromString("#1F2A3D")
-        $bNavActFg = $bc.ConvertFromString("#FFFFFF")
-        $bNavIdleFg = $bc.ConvertFromString("#7E92A9")
         for ($i = 1; $i -le 5; $i++) {
             $stepAtPos = $visualOrder[$i - 1]
             $dot = $sync.Controls["StepDot$i"]
@@ -8924,13 +8710,6 @@ function Set-WinForgeWizardStep {
                 $dot.Fill = if ($i -eq $visNum) { $bActive } elseif ($i -lt $visNum) { $bDone } else { $bIdle }
                 $dot.Width = if ($i -eq $visNum) { 24 } else { 8 }
                 $dot.ToolTip = Get-WinForgeText -Key $stepKeyMap[$stepAtPos]
-            }
-            $navPill = $sync.Controls["BtnStepNav$i"]
-            if ($navPill) {
-                $isCur = ($i -eq $visNum)
-                $navPill.Background = if ($isCur) { $bNavActBg } else { $bNavIdleBg }
-                $navPill.BorderBrush = if ($isCur) { $bActive } elseif ($i -lt $visNum) { $bDone } else { $bNavIdleBd }
-                $navPill.Foreground = if ($isCur) { $bNavActFg } else { $bNavIdleFg }
             }
         }
         if ($sync.Controls["TxtWizardStepLabel"]) {
@@ -8977,7 +8756,6 @@ function Set-WinForgeWizardStep {
             Sync-WinForgeResponsiveCardGrids
         }
     }
-    Sync-WinForgeSidebarUi
     if ($sync.Controls["BtnCancelSetup"]) {
         $sync.Controls["BtnCancelSetup"].Visibility = if ($sync.IsApplyingSetup -and ($clamped -ne 5)) {
             [System.Windows.Visibility]::Visible
@@ -9046,7 +8824,6 @@ function Set-WinForgePresetSelections {
         Update-WinForgeServicesView
     }
     Write-WinForgeLog -Level "OK" -Component "Profile" -Message "Selected profile '$($preset.Name)'."
-    Sync-WinForgeSidebarUi
 }
 
 function Clear-WinForgeCustomSetupSelections {
@@ -9059,6 +8836,7 @@ function Clear-WinForgeCustomSetupSelections {
     $sync.InExpressModulesView = $false
     $sync.SelectedSmartMaintenance = $false
     $sync.SelectedPowerPlanGuid = ""
+    $sync.SelectedHibernation = $null
     $sync.SelectedHostsGuard = $null
     $sync.SelectedDns = "__KEEP__"
 
@@ -9087,7 +8865,7 @@ function Clear-WinForgeCustomSetupSelections {
         Sync-WinForgeDriverGuardCheckbox
     }
     if ($sync.Controls) {
-        foreach ($chk in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox", "ChkPostCleanup", "ChkPostDisableNewStartup", "ChkPostCleanShortcuts", "ChkDryRunGui")) {
+        foreach ($chk in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox", "ChkPostCleanup", "ChkPostDisableNewStartup", "ChkPostCleanShortcuts", "ChkHostsGuard", "ChkDryRunGui")) {
             if ($sync.Controls[$chk]) { $sync.Controls[$chk].IsChecked = (($chk -eq "ChkDryRunGui") -and [bool]$sync.StartInDryRun) }
         }
         if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].Items.Count -gt 0) { $sync.Controls["CmbDnsProvider"].SelectedIndex = 0 }
@@ -9101,7 +8879,6 @@ function Clear-WinForgeCustomSetupSelections {
         Update-WinForgeServicesView
     }
     New-WinForgeHomeProfiles
-    Sync-WinForgeSidebarUi
     Write-WinForgeLog -Level "OK" -Component "Profile" -Message "Started clean-slate custom setup."
 }
 
@@ -9418,7 +9195,9 @@ function Sync-WinForgeUpdateAndPowerUi {
     }
     if ($sync.Controls["ChkPowerHibernate"] -and (Get-Command Get-WinForgeHibernationEnabled -ErrorAction SilentlyContinue)) {
         $sync.UpdatingHiber = $true
-        try { $sync.Controls["ChkPowerHibernate"].IsChecked = (Get-WinForgeHibernationEnabled) } finally { $sync.UpdatingHiber = $false }
+        try {
+            $sync.Controls["ChkPowerHibernate"].IsChecked = if ($null -ne $sync.SelectedHibernation) { [bool]$sync.SelectedHibernation } else { (Get-WinForgeHibernationEnabled) }
+        } finally { $sync.UpdatingHiber = $false }
     }
     if ($sync.Controls["TxtComputerName"] -and [string]::IsNullOrWhiteSpace($sync.Controls["TxtComputerName"].Text)) {
         $sync.Controls["TxtComputerName"].Text = [string]$env:COMPUTERNAME
@@ -9436,12 +9215,10 @@ function Sync-WinForgeUpdateAndPowerUi {
     if ($sync.Controls["BtnMaintRestoreSnapshot"]) {
         $sync.Controls["BtnMaintRestoreSnapshot"].IsEnabled = $hasSnap
     }
-    if ($sync.Controls["BtnToggleHostsGuard"] -and (Get-Command Test-WinForgeHostsGuardActive -ErrorAction SilentlyContinue)) {
-        $hgOn = (Test-WinForgeHostsGuardActive)
-        $sync.Controls["BtnToggleHostsGuard"].Content = Get-WinForgeText -Key $(if ($hgOn) { "BtnHostsGuardOn" } else { "BtnHostsGuardOff" })
-        $bcHg = [System.Windows.Media.BrushConverter]::new()
-        $sync.Controls["BtnToggleHostsGuard"].BorderBrush = $bcHg.ConvertFromString($(if ($hgOn) { "#235334" } else { "#34343D" }))
-        $sync.Controls["BtnToggleHostsGuard"].Foreground = $bcHg.ConvertFromString($(if ($hgOn) { "#86EFAC" } else { "#E4E4E7" }))
+    if ($sync.Controls["ChkHostsGuard"] -and (Get-Command Test-WinForgeHostsGuardActive -ErrorAction SilentlyContinue)) {
+        $hgState = if ($null -ne $sync.SelectedHostsGuard) { [bool]$sync.SelectedHostsGuard } else { (Test-WinForgeHostsGuardActive) }
+        $sync.UpdatingHostsGuard = $true
+        try { $sync.Controls["ChkHostsGuard"].IsChecked = $hgState } finally { $sync.UpdatingHostsGuard = $false }
     }
     foreach ($riskComboName in @("CmbDebloatRisk", "CmbTweakRisk")) {
         if ($sync.Controls[$riskComboName]) {
@@ -9584,8 +9361,6 @@ function Update-WinForgeLocalizedDynamicContent {
     }
     if ($null -ne $sync.CurrentWizardStep) {
         Set-WinForgeWizardStep $sync.CurrentWizardStep
-    } else {
-        Sync-WinForgeSidebarUi
     }
 }
 
@@ -9600,6 +9375,16 @@ function Set-WinForgeReviewCard {
     $count = if ($Labels) { $Labels.Count } else { 0 }
     if ($sync.Controls[$CountCtrl]) {
         $sync.Controls[$CountCtrl].Text = Get-WinForgeText -Key "LblQueuedCount" -FormatArgs @($count)
+    }
+    $cardBtnMap = @{
+        "TxtReviewAppsList"    = "BtnReviewCardApps"
+        "TxtReviewGpuList"     = "BtnReviewCardGpu"
+        "TxtReviewCleanupList" = "BtnReviewCardCleanup"
+        "TxtReviewTweaksList"  = "BtnReviewCardTweaks"
+    }
+    $cardName = $cardBtnMap[$ListCtrl]
+    if ($cardName -and $sync.Controls[$cardName]) {
+        $sync.Controls[$cardName].Opacity = if ($count -eq 0) { 0.64 } else { 1.0 }
     }
     if ($sync.Controls[$ListCtrl]) {
         if ($count -eq 0) {
@@ -9720,31 +9505,49 @@ function Update-WinForgeReviewSummary {
     $selectedTweakItems = @($sync.TweakItems | Where-Object { $_.IsSelected })
     $tweakLabels = @($selectedTweakItems | ForEach-Object { $_.Title })
     $dnsSel = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { $sync.Controls["CmbDnsProvider"].SelectedItem } else { $null }
-    if ($dnsSel -and $dnsSel.RawKey -and $dnsSel.RawKey -ne "__KEEP__") { $tweakLabels += "DNS: $($dnsSel.Display)" }
+    if ($dnsSel -and $dnsSel.RawKey -and $dnsSel.RawKey -ne "__KEEP__") { $tweakLabels += "$(Get-WinForgeText -Key 'LblReviewPrefixDns'): $($dnsSel.Display)" }
     $upPolSel = if ($sync.Controls["CmbUpdatePolicy"] -and $sync.Controls["CmbUpdatePolicy"].SelectedItem) { $sync.Controls["CmbUpdatePolicy"].SelectedItem } else { $null }
-    if ($upPolSel -and $upPolSel.RawKey -and $upPolSel.RawKey -ne "Keep") { $tweakLabels += "Update: $($upPolSel.Display)" }
+    if ($upPolSel -and $upPolSel.RawKey -and $upPolSel.RawKey -ne "Keep") { $tweakLabels += "$(Get-WinForgeText -Key 'LblReviewPrefixUpdate'): $($upPolSel.Display)" }
     if ($sync.SelectedPowerPlanGuid) {
         $ppDisp = if ($sync.Controls["CmbPowerPlan"] -and $sync.Controls["CmbPowerPlan"].SelectedItem) { [string]$sync.Controls["CmbPowerPlan"].SelectedItem.Display } else { [string]$sync.SelectedPowerPlanGuid }
-        $tweakLabels += "Power: $ppDisp"
+        $tweakLabels += "$(Get-WinForgeText -Key 'LblReviewPrefixPower'): $ppDisp"
+    }
+    if ($null -ne $sync.SelectedHibernation) {
+        $hbState = Get-WinForgeText -Key $(if ($sync.SelectedHibernation) { "SvcStateRunning" } else { "SvcModeDisabled" })
+        $tweakLabels += "$(Get-WinForgeText -Key 'ChkPowerHibernate'): $hbState"
     }
     if ($sync.SelectedHostsGuard -eq $true) {
         $tweakLabels += (Get-WinForgeText -Key "LblHostsGuardShort")
     }
     $compName = if ($sync.Controls["TxtComputerName"]) { $sync.Controls["TxtComputerName"].Text.Trim() } else { "" }
-    if ($compName -and ($compName -ine $env:COMPUTERNAME)) { $tweakLabels += "PC: $compName" }
+    if ($compName -and ($compName -ine $env:COMPUTERNAME)) { $tweakLabels += "$(Get-WinForgeText -Key 'LblReviewPrefixPc'): $compName" }
     Set-WinForgeReviewCard -CountCtrl "TxtReviewTweaksCount" -ListCtrl "TxtReviewTweaksList" -Labels $tweakLabels -MaxPreview 5 -NoneText $noneTxt
 
     $totalActions = $newApps.Count + $gpuLabels.Count + $cleanupLabels.Count + $tweakLabels.Count
+    if ($sync.Controls["BorderReviewHighlights"] -and $sync.Controls["TxtReviewHighlights"]) {
+        if ($totalActions -gt 0) {
+            $hiParts = @()
+            if ($sync.Controls["ChkRestorePoint"] -and $sync.Controls["ChkRestorePoint"].IsChecked) { $hiParts += (Get-WinForgeText -Key "ReviewHighlightRestore") }
+            if ($sync.SelectedSmartMaintenance) { $hiParts += (Get-WinForgeText -Key "LblSmartMaintShort") }
+            if ($cleanupLabels.Count -gt 0) { $hiParts += (Get-WinForgeText -Key "ReviewHighlightCleanup" -FormatArgs @($cleanupLabels.Count)) }
+            if ($tweakLabels.Count -gt 0) { $hiParts += (Get-WinForgeText -Key "ReviewHighlightTweaks" -FormatArgs @($tweakLabels.Count)) }
+            if (($newApps.Count + $gpuLabels.Count) -gt 0) { $hiParts += (Get-WinForgeText -Key "ReviewHighlightApps" -FormatArgs @(($newApps.Count + $gpuLabels.Count))) }
+            $sync.Controls["TxtReviewHighlights"].Text = ($hiParts -join "  $([char]0x00B7)  ")
+            $sync.Controls["BorderReviewHighlights"].Visibility = [System.Windows.Visibility]::Visible
+        } else {
+            $sync.Controls["BorderReviewHighlights"].Visibility = [System.Windows.Visibility]::Collapsed
+        }
+    }
     if ($sync.Controls["BtnApplyAllSetup"]) {
         $isTestOnly = [bool]($sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked)
         $applyKey = if ($isTestOnly) { "BtnApplyTestOnly" } else { "BtnApplyAllSetup" }
         $sync.Controls["BtnApplyAllSetup"].Content = Get-WinForgeText -Key $applyKey -FormatArgs @($totalActions)
+        $bcApply = [System.Windows.Media.BrushConverter]::new()
+        $sync.Controls["BtnApplyAllSetup"].Background = $bcApply.ConvertFromString($(if ($isTestOnly) { "#0E7490" } else { "#4F90E6" }))
+        $sync.Controls["BtnApplyAllSetup"].BorderBrush = $bcApply.ConvertFromString($(if ($isTestOnly) { "#22D3EE" } else { "#4F90E6" }))
         if (-not $sync.IsApplyingSetup) {
             $sync.Controls["BtnApplyAllSetup"].IsEnabled = ($totalActions -gt 0)
         }
-    }
-    if ($sync.Controls["BtnPreviewPlan"]) {
-        $sync.Controls["BtnPreviewPlan"].IsEnabled = ($totalActions -gt 0) -and (-not $sync.IsApplyingSetup)
     }
     if ($sync.Controls["BorderReviewDiskWarn"]) {
         $freeGb = if ($sync.LastTelemetry -and $null -ne $sync.LastTelemetry.DiskFreeGB) { [double]$sync.LastTelemetry.DiskFreeGB } else { 100.0 }
@@ -9797,8 +9600,13 @@ function Set-WinForgeApplyButtonsEnabled {
     <# Prevents duplicate setup runs and toggles live progress / cancel controls while a job is active. #>
     param([bool]$Enabled)
     $sync.IsApplyingSetup = (-not $Enabled)
-    if ($Enabled) { $sync.CancelSetupRequested = $false }
-    foreach ($btnName in @("BtnApplyAllSetup", "BtnHomeQuickApply", "BtnHomeExpressStart", "BtnExpressToApps", "BtnAppsUninstallSelected", "BtnSideApply", "BtnSidePreview", "BtnCleanCacheNow")) {
+    if ($Enabled) {
+        $sync.CancelSetupRequested = $false
+        $sync["ActiveSetupStage"] = 0
+    } else {
+        $sync["ActiveSetupStage"] = 1
+    }
+    foreach ($btnName in @("BtnApplyAllSetup", "BtnHomeExpressStart", "BtnExpressToApps", "BtnAppsUninstallSelected", "BtnCleanCacheNow")) {
         if ($sync.Controls[$btnName]) { $sync.Controls[$btnName].IsEnabled = $Enabled }
     }
     foreach ($cancelName in @("BtnCancelSetup", "BtnReviewCancel")) {
@@ -10010,6 +9818,9 @@ function New-WinForgeDryRunCommandReport {
     if ($sync.SelectedPowerPlanGuid) {
         $lines += "-> [PowerPlan] Set-WinForgePowerPlan -PlanGuidOrAlias $($sync.SelectedPowerPlanGuid)"
     }
+    if ($null -ne $sync.SelectedHibernation) {
+        $lines += "-> [Power] Set-WinForgeHibernationEnabled -Enabled:$([bool]$sync.SelectedHibernation)"
+    }
     if ($sync.SelectedHostsGuard -eq $true) {
         $lines += "-> [HostsGuard] Invoke-WinForgeHostsTelemetryGuard -Enable `$true"
     }
@@ -10071,7 +9882,7 @@ function Show-WinForgeDryRunPreview {
         $sync.Controls["BorderReviewResult"].Background = $bc.ConvertFromString($pal.Bg)
         $sync.Controls["BorderReviewResult"].BorderBrush = $bc.ConvertFromString($pal.Dot)
         $sync.Controls["TxtReviewResultTitle"].Foreground = $bc.ConvertFromString($pal.Fg)
-        $sync.Controls["TxtReviewResultTitle"].Text = Get-WinForgeText -Key "BtnPreviewPlan"
+        $sync.Controls["TxtReviewResultTitle"].Text = Get-WinForgeText -Key "OptDryRunGui"
         $sync.Controls["TxtReviewResultDetail"].Text = Get-WinForgeText -Key "MsgDryRunDone"
         if ($sync.Controls["TxtReviewDetailedReport"]) {
             $sync.Controls["TxtReviewDetailedReport"].Text = $rep
@@ -10134,6 +9945,7 @@ function Invoke-WinForgeQueuedSetup {
         $createRestore     = [bool]($sync.Controls["ChkRestorePoint"] -and $sync.Controls["ChkRestorePoint"].IsChecked)
         $smartMaint        = [bool]$sync.SelectedSmartMaintenance
         $powerPlanGuid     = if ($sync.SelectedPowerPlanGuid) { [string]$sync.SelectedPowerPlanGuid } else { "" }
+        $hibernationSel    = $sync.SelectedHibernation
         $hostsGuard        = $sync.SelectedHostsGuard
         $dnsSel = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { $sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "__KEEP__" }
         $dnsDisplay = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem -and $dnsSel -ne "__KEEP__") { [string]$sync.Controls["CmbDnsProvider"].SelectedItem.Display } else { "" }
@@ -10159,8 +9971,18 @@ function Invoke-WinForgeQueuedSetup {
         $newAppCnt = @($selectedApps | Where-Object { -not (Test-WinForgeAppInstalled $_) }).Count
         $topCleanCnt = $(if ($removeOneDrive) { 1 } else { 0 }) + $(if ($removeEdge) { 1 } else { 0 }) + $(if ($disableDefender) { 1 } else { 0 }) + $(if ($removeXbox) { 1 } else { 0 }) + $(if ($cleanCache) { 1 } else { 0 }) + $(if ($disableNewStartup) { 1 } else { 0 }) + $(if ($cleanNewShortcuts) { 1 } else { 0 })
         $cleanCnt = $debloatIds.Count + $queuedServices.Count + $topCleanCnt + $(if ($smartMaint) { 1 } else { 0 })
-        $tweakCnt = $tweakList.Count + $(if ($dnsSel -and $dnsSel -ne "__KEEP__") { 1 } else { 0 }) + $(if ($upPolicy -and $upPolicy -ne "Keep") { 1 } else { 0 }) + $(if ($powerPlanGuid) { 1 } else { 0 }) + $(if ($hostsGuard -eq $true) { 1 } else { 0 }) + $(if ($compName) { 1 } else { 0 })
+        $tweakCnt = $tweakList.Count + $(if ($dnsSel -and $dnsSel -ne "__KEEP__") { 1 } else { 0 }) + $(if ($upPolicy -and $upPolicy -ne "Keep") { 1 } else { 0 }) + $(if ($powerPlanGuid) { 1 } else { 0 }) + $(if ($null -ne $hibernationSel) { 1 } else { 0 }) + $(if ($hostsGuard -eq $true) { 1 } else { 0 }) + $(if ($compName) { 1 } else { 0 })
         if (($newAppCnt + $gpuWingetIds.Count + $cleanCnt + $tweakCnt) -le 0) { return }
+
+        $canAutoElevate = (-not (Test-WinForgeAdmin)) -and $sync.Form -and (($sync.EntryScriptPath -and (Test-Path -LiteralPath $sync.EntryScriptPath)) -or $sync.IsCompiled) -and (Get-Command Invoke-WinForgeElevate -ErrorAction SilentlyContinue)
+        if ($canAutoElevate -and -not $SkipConfirm) {
+            $elevPrompt = Get-WinForgeText -Key "MsgConfirmElevateToApply"
+            $elevAns = [System.Windows.MessageBox]::Show($sync.Form, $elevPrompt, "WinForge", [System.Windows.MessageBoxButton]::YesNoCancel, [System.Windows.MessageBoxImage]::Warning)
+            if ($elevAns -eq [System.Windows.MessageBoxResult]::Cancel) { return }
+            if ($elevAns -eq [System.Windows.MessageBoxResult]::Yes) {
+                if (Invoke-WinForgeElevate -AutoApply) { return }
+            }
+        }
 
         if (-not $SkipConfirm -and $sync.Form) {
             $confirmMsg = Get-WinForgeText -Key "MsgConfirmApply" -FormatArgs @($newAppCnt, $gpuWingetIds.Count, $cleanCnt, $tweakCnt)
@@ -10173,6 +9995,8 @@ function Invoke-WinForgeQueuedSetup {
             )
             if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { return }
         }
+    } else {
+        $hibernationSel = $null
     }
 
     $sync.CancelSetupRequested = $false
@@ -10189,17 +10013,18 @@ function Invoke-WinForgeQueuedSetup {
         RemoveOneDrive = $removeOneDrive; RemoveEdge = $removeEdge; DisableDefender = $disableDefender; RemoveXbox = $removeXbox
         CleanCache = $cleanCache; DisableNewStartup = $disableNewStartup; CleanNewShortcuts = $cleanNewShortcuts; SmartMaint = $smartMaint
         CreateRestore = $createRestore; DnsMode = $dnsSel; DnsDisplay = $dnsDisplay; UpdatePolicy = $upPolicy
-        PowerPlanGuid = $powerPlanGuid; HostsGuard = $hostsGuard; ComputerName = $compName; PowerPlanDisplay = $powerPlanDisp; WingetScope = $wingetScope
+        PowerPlanGuid = $powerPlanGuid; Hibernation = $hibernationSel; HostsGuard = $hostsGuard; ComputerName = $compName; PowerPlanDisplay = $powerPlanDisp; WingetScope = $wingetScope
     } -ScriptBlock {
-        param($AppIds, $GpuIds, $DebloatIds, $QueuedServices, $Tweaks, $RemoveOneDrive, $RemoveEdge, $DisableDefender, $RemoveXbox, $CleanCache, $DisableNewStartup, $CleanNewShortcuts, $SmartMaint, $CreateRestore, $DnsMode, $DnsDisplay, $UpdatePolicy, $PowerPlanGuid, $HostsGuard, $ComputerName, $PowerPlanDisplay, $WingetScope)
+        param($AppIds, $GpuIds, $DebloatIds, $QueuedServices, $Tweaks, $RemoveOneDrive, $RemoveEdge, $DisableDefender, $RemoveXbox, $CleanCache, $DisableNewStartup, $CleanNewShortcuts, $SmartMaint, $CreateRestore, $DnsMode, $DnsDisplay, $UpdatePolicy, $PowerPlanGuid, $Hibernation, $HostsGuard, $ComputerName, $PowerPlanDisplay, $WingetScope)
         $setupSw = [System.Diagnostics.Stopwatch]::StartNew()
         $appsOk = 0; $appsSkip = 0; $appsFail = 0; $installedAppNames = @(); $skippedAppNames = @(); $failedAppNames = @(); $failedAppIds = @(); $failureDetails = @(); $twOk = 0; $twFail = 0; $appliedTweakTitles = @(); $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false; $defChanged = $false; $restorePointFailed = $false; $snapshotPath = ""; $shortcutsRemoved = 0; $startupDisabled = 0; $renamedComp = ""; $compReboot = $false
         $null = Set-WinForgeSleepPrevention -Enable $true
         try {
 
-        $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + @($QueuedServices).Count + $(if ($SmartMaint) { 1 } else { 0 }) + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($UpdatePolicy -and $UpdatePolicy -ne "Keep") { 1 } else { 0 }) + $(if ($PowerPlanGuid) { 1 } else { 0 }) + $(if ($HostsGuard -eq $true) { 1 } else { 0 }) + $(if ($ComputerName) { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 }) + $(if ($RemoveEdge) { 1 } else { 0 }) + $(if ($DisableDefender) { 1 } else { 0 }) + $(if ($RemoveXbox) { 1 } else { 0 }) + $(if ($CleanCache) { 1 } else { 0 })
+        $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + @($QueuedServices).Count + $(if ($SmartMaint) { 1 } else { 0 }) + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($UpdatePolicy -and $UpdatePolicy -ne "Keep") { 1 } else { 0 }) + $(if ($PowerPlanGuid) { 1 } else { 0 }) + $(if ($null -ne $Hibernation) { 1 } else { 0 }) + $(if ($HostsGuard -eq $true) { 1 } else { 0 }) + $(if ($ComputerName) { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 }) + $(if ($RemoveEdge) { 1 } else { 0 }) + $(if ($DisableDefender) { 1 } else { 0 }) + $(if ($RemoveXbox) { 1 } else { 0 }) + $(if ($CleanCache) { 1 } else { 0 })
         $progCur = 0
 
+        $sync["ActiveSetupStage"] = 1
         if ($CreateRestore) {
             if (-not (New-WinForgeRestorePoint)) { $restorePointFailed = $true }
         }
@@ -10208,6 +10033,7 @@ function Invoke-WinForgeQueuedSetup {
             Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "LblSmartMaintShort")
             $null = Invoke-WinForgeSmartMaintenance
         }
+        $sync["ActiveSetupStage"] = 2
         if ($Tweaks -and $Tweaks.Count -gt 0 -and -not $sync.CancelSetupRequested) {
             if (Get-Command New-WinForgeTweakSnapshot -ErrorAction SilentlyContinue) {
                 $snapshotPath = New-WinForgeTweakSnapshot -Tweaks $Tweaks
@@ -10238,6 +10064,11 @@ function Invoke-WinForgeQueuedSetup {
             Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Power Plan -> $PowerPlanGuid"
             if (Set-WinForgePowerPlan -PlanGuidOrAlias $PowerPlanGuid) { $twOk++ } else { $otherFail++ }
         }
+        if ($null -ne $Hibernation -and -not $sync.CancelSetupRequested -and (Get-Command Set-WinForgeHibernationEnabled -ErrorAction SilentlyContinue)) {
+            $progCur++
+            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Hibernation -> $([bool]$Hibernation)"
+            if (Set-WinForgeHibernationEnabled -Enabled ([bool]$Hibernation)) { $twOk++ } else { $otherFail++ }
+        }
         if ($HostsGuard -eq $true -and -not $sync.CancelSetupRequested -and (Get-Command Invoke-WinForgeHostsTelemetryGuard -ErrorAction SilentlyContinue)) {
             $progCur++
             Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "LblHostsGuardShort")
@@ -10266,6 +10097,7 @@ function Invoke-WinForgeQueuedSetup {
                 if (Invoke-WinForgePhysicalAdaptersDns -ProviderName $DnsMode) { $dnsChanged = $true } else { $otherFail++ }
             }
         }
+        $sync["ActiveSetupStage"] = 3
         if ($DebloatIds -and $DebloatIds.Count -gt 0 -and -not $sync.CancelSetupRequested) {
             $progCur++
             Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "ProgressApplyingCleanup")
@@ -10299,6 +10131,8 @@ function Invoke-WinForgeQueuedSetup {
             Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Xbox & Game Bar"
             if (Invoke-WinForgeXboxUninstall) { $debCount++ } else { $otherFail++ }
         }
+
+        $sync["ActiveSetupStage"] = 4
 
         $baselineStartupKeys = @()
         $baselineShortcuts = @()
@@ -10436,6 +10270,12 @@ function Invoke-WinForgeQueuedSetup {
         if ($restorePointFailed)             { $repLines += (Get-WinForgeText -Key "ReviewRestorePointSkippedNote") }
         $repText = $repLines -join [Environment]::NewLine
 
+        if ($twFail -gt 0 -and $twOk -eq 0 -and $snapshotPath -and (Get-Command Restore-WinForgeTweakSnapshot -ErrorAction SilentlyContinue)) {
+            Write-WinForgeLog -Level "WARN" -Component "Snapshot" -Message "Auto-restoring pre-change tweak snapshot after failure..."
+            $null = Restore-WinForgeTweakSnapshot -SnapshotPath $snapshotPath
+        }
+        $sync["ActiveSetupStage"] = 5
+
         return [PSCustomObject]@{
             AppsInstalled     = $appsOk
             AppsSkipped       = $appsSkip
@@ -10463,10 +10303,6 @@ function Invoke-WinForgeQueuedSetup {
             DetailedReport    = $repText
             NeedReboot        = $needRebootVal
         }
-            if ($twFail -gt 0 -and $twOk -eq 0 -and $snapshotPath -and (Get-Command Restore-WinForgeTweakSnapshot -ErrorAction SilentlyContinue)) {
-                Write-WinForgeLog -Level "WARN" -Component "Snapshot" -Message "Auto-restoring pre-change tweak snapshot after failure..."
-                $null = Restore-WinForgeTweakSnapshot -SnapshotPath $snapshotPath
-            }
         } catch {
             Write-WinForgeLog -Level "ERR" -Component "Setup" -Message "Setup encountered an unexpected error: $($_.Exception.Message)"
             if ($snapshotPath -and (Get-Command Restore-WinForgeTweakSnapshot -ErrorAction SilentlyContinue)) {
@@ -13222,11 +13058,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "Scheduled Task",
     "GpuWuOffline": "Offline or Windows Update unreachable. Check vendor portal.",
     "OptDryRunGui": "Test only (do not modify Windows)",
-    "BtnPreviewPlan": "Preview Commands",
     "MsgDryRunDone": "Simulation preview generated (no changes applied to Windows).",
     "ReviewDiskWarnText": "Low free space on system drive ({0} GB free). Large development tools may require more disk space.",
     "BtnHomeReloadLast": "Last Profile",
-    "BtnApplyPowerPlan": "Set Active",
     "BtnAppsOffline": "Offline Bundle",
     "BtnMaintHealth": "DISM + SFC Repair",
     "BtnMaintNetFlush": "Flush DNS & Winsock",
@@ -13247,11 +13081,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "Clear Edge block policies and reinstall Microsoft Edge via Winget?",
     "MsgConfirmRestoreSnapshot": "Restore registry settings back to the pre-WinForge snapshot?",
     "MsgConfirmServicesRestore": "Restore modified Windows services to their pre-WinForge startup modes?",
-    "MsgConfirmServicesSafe": "Apply recommended startup modes to {0} safe optional services?",
     "MsgEdgeRestored": "Microsoft Edge policies cleared and browser restored.",
     "MsgMaintDone": "Maintenance task completed.",
     "MsgOfflineBundleDone": "Offline download finished: {0} downloaded, {1} failed.",
-    "MsgPowerPlanApplied": "Active Windows power plan updated.",
     "MsgServicesRestored": "Windows service startup snapshot restored.",
     "MsgSnapshotRestored": "Registry snapshot restored: {0} restored, {1} failed.",
     "PowerPlanUltimate": "Ultimate Performance",
@@ -13291,15 +13123,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "Import PC Apps",
     "BtnAppsImportWinget": "Import JSON",
     "BtnDeleteStartup": "Delete",
-    "BtnHostsGuardOff": "Hosts Guard: Off",
-    "BtnHostsGuardOn": "Hosts Guard: On",
     "BtnRestoreSelectedSnapshot": "Restore Selected Snapshot",
     "BtnSnapshotDiff": "Snapshot Diff",
     "LblPostActionTitle": "After setup:",
     "LblSnapshotDiffMeta": "Total entries: {0} | Changed vs live: {1} | Created: {2}",
     "MsgConfirmDeleteStartup": "Permanently remove startup entry '{0}'?",
-    "MsgHostsGuardDisabled": "Removed WinForge telemetry entries from Windows hosts file.",
-    "MsgHostsGuardEnabled": "Enabled telemetry & ad hosts guard with backup.",
     "MsgImportedPcApps": "Imported {0} installed Winget application(s) from this PC.",
     "MsgWingetJsonExported": "Exported {0} packages to official Winget JSON format.",
     "MsgWingetJsonImported": "Imported {0} Winget packages from JSON.",
@@ -13316,7 +13144,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "Started clean custom setup (all preset selections cleared).",
     "LblComputerNameTitle": "Computer Name:",
     "HintComputerName": "PC-NAME",
-    "BtnApplyComputerName": "Rename PC",
     "MsgComputerNameApplied": "Computer name updated.",
     "MsgComputerNameInvalid": "Enter a valid Windows computer name (1-15 characters: letters, digits, or '-' only; cannot start/end with '-' or be all digits).",
     "MsgComputerNameReboot": "Computer name changed. Restart Windows to complete the rename.",
@@ -13339,12 +13166,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "Remove Bloat & AI",
     "OptQuickTweaks": "Privacy & Speed Tweaks",
     "BtnAppsTools": "Tools",
-    "BtnGoApply": "Apply Selected",
-    "NavStepApps": "1. Apps",
-    "NavStepGpu": "2. GPU",
-    "NavStepCleanup": "3. Cleanup",
-    "NavStepTweaks": "4. Tweaks",
-    "NavStepApply": "5. Apply",
     "BtnHomeExpressStart": "Recommended Setup",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
     "ExpressStep1Badge": "EXPRESS · STEP 1 / 3",
@@ -13366,8 +13187,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "QUEUED CHANGES",
     "BtnSidePreview": "Preview",
     "BtnSideApply": "Apply",
-    "BtnSideApplyCount": "Apply ({0})",
-    "LblSideMetaSummary": "{0} · {1} queued",
     "LblSideNavTitle": "WORKSPACE",
     "NavSideHome": "Dashboard & Express",
     "NavSideApps": "Apps Installer",
@@ -13379,7 +13198,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
     "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
-    "BtnApplyTestOnly": "Run Test ({0} actions)"
+    "BtnApplyTestOnly": "Run Test ({0} actions)",
+    "HomeExpressBtnSub": "Smart health, bloat removal, tweaks & fastest DNS",
+    "HomeCustomBtnSub": "Review and choose every setting step by step",
+    "OptHostsGuardQueue": "Block telemetry hosts",
+    "MsgServicesQueued": "Queued {0} service change(s) for final apply.",
+    "MsgConfirmElevateToApply": "Administrator rights are required to apply all system changes.\n\nRestart WinForge as Administrator and start setup automatically?",
+    "StageMaint": "1. Health Check",
+    "StageTweaks": "2. Tweaks & DNS",
+    "StageCleanup": "3. Cleanup",
+    "StageApps": "4. Applications",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "Update",
+    "LblReviewPrefixPower": "Power",
+    "LblReviewPrefixPc": "PC",
+    "ReviewHighlightRestore": "Restore point",
+    "ReviewHighlightCleanup": "{0} cleanup",
+    "ReviewHighlightTweaks": "{0} tweaks",
+    "ReviewHighlightApps": "{0} apps"
   },
   "tr-TR": {
     "_meta": {
@@ -13628,11 +13464,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "Zamanlanmış Görev",
     "GpuWuOffline": "Çevrimdışı veya Windows Update'e ulaşılamıyor. Üretici portalını kontrol edin.",
     "OptDryRunGui": "Sadece test et (Windows'ta değişiklik yapma)",
-    "BtnPreviewPlan": "Komutları Önizle",
     "MsgDryRunDone": "Simülasyon önizlemesi oluşturuldu (Windows'ta değişiklik yapılmadı).",
     "ReviewDiskWarnText": "Sistem sürücüsünde boş alan az ({0} GB boş). Büyük geliştirici paketleri daha fazla disk alanı gerektirebilir.",
     "BtnHomeReloadLast": "Son Profil",
-    "BtnApplyPowerPlan": "Etkinleştir",
     "BtnAppsOffline": "Çevrimdışı Paket",
     "BtnMaintHealth": "DISM + SFC Onarım",
     "BtnMaintNetFlush": "DNS & Winsock Sıfırla",
@@ -13653,11 +13487,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "Edge engelleme politikaları temizlenip Microsoft Edge Winget ile yeniden kurulsun mu?",
     "MsgConfirmRestoreSnapshot": "Kayıt defteri ayarları WinForge öncesi anlık yedeğe geri döndürülsün mü?",
     "MsgConfirmServicesRestore": "Değiştirilen Windows servisleri WinForge öncesi başlangıç türlerine döndürülsün mü?",
-    "MsgConfirmServicesSafe": "{0} güvenli isteğe bağlı servise önerilen başlangıç türü uygulansın mı?",
     "MsgEdgeRestored": "Microsoft Edge politikaları temizlendi ve tarayıcı geri yüklendi.",
     "MsgMaintDone": "Bakım görevi tamamlandı.",
     "MsgOfflineBundleDone": "Çevrimdışı indirme bitti: {0} indirildi, {1} başarısız.",
-    "MsgPowerPlanApplied": "Etkin Windows güç planı güncellendi.",
     "MsgServicesRestored": "Windows servis başlangıç yedeği geri yüklendi.",
     "MsgSnapshotRestored": "Kayıt defteri yedeği geri yüklendi: {0} geri alındı, {1} başarısız.",
     "PowerPlanUltimate": "Nihai Performans",
@@ -13697,15 +13529,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "PC Uygulamalarını Al",
     "BtnAppsImportWinget": "JSON İçe Aktar",
     "BtnDeleteStartup": "Sil",
-    "BtnHostsGuardOff": "Hosts Koruması: Kapalı",
-    "BtnHostsGuardOn": "Hosts Koruması: Açık",
     "BtnRestoreSelectedSnapshot": "Seçili Yedeği Geri Yükle",
     "BtnSnapshotDiff": "Yedek Geçmişi & Fark",
     "LblPostActionTitle": "İşlem sonrası:",
     "LblSnapshotDiffMeta": "Toplam kayıt: {0} | Değişen: {1} | Tarih: {2}",
     "MsgConfirmDeleteStartup": "'{0}' başlangıç kaydı kalıcı olarak silinsin mi?",
-    "MsgHostsGuardDisabled": "WinForge telemetri engelleri Windows hosts dosyasından kaldırıldı.",
-    "MsgHostsGuardEnabled": "Yedekli telemetri ve reklam hosts koruması etkinleştirildi.",
     "MsgImportedPcApps": "Bu bilgisayarda kurulu {0} Winget uygulaması listeye eklendi.",
     "MsgWingetJsonExported": "{0} paket resmi Winget JSON biçiminde dışa aktarıldı.",
     "MsgWingetJsonImported": "JSON dosyasından {0} Winget paketi içe aktarıldı.",
@@ -13722,7 +13550,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "Temiz özel kurulum başlatıldı (tüm profil seçimleri temizlendi).",
     "LblComputerNameTitle": "Bilgisayar Adı:",
     "HintComputerName": "BILGISAYAR-ADI",
-    "BtnApplyComputerName": "Adı Uygula",
     "MsgComputerNameApplied": "Bilgisayar adı güncellendi.",
     "MsgComputerNameInvalid": "Geçerli bir Windows bilgisayar adı girin (1-15 karakter: yalnızca harf, rakam veya '-'; '-' ile başlayıp bitemez ve sadece rakam olamaz).",
     "MsgComputerNameReboot": "Bilgisayar adı değiştirildi. Değişikliğin tamamlanması için Windows’u yeniden başlatın.",
@@ -13745,12 +13572,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "Gereksiz Uygulama & AI Temizliği",
     "OptQuickTweaks": "Gizlilik & Hız Ayarları",
     "BtnAppsTools": "Araçlar",
-    "BtnGoApply": "Kuruluma Geç",
-    "NavStepApps": "1. Uygulamalar",
-    "NavStepGpu": "2. GPU",
-    "NavStepCleanup": "3. Temizlik",
-    "NavStepTweaks": "4. Ayarlar",
-    "NavStepApply": "5. Uygula",
     "BtnHomeExpressStart": "Önerilen Kurulum",
     "ExpressAutoSummaryShort": "Önerilen Kurulum; Akıllı Bakım (gerekiyorsa DISM/Winget), Gereksiz Uygulamalar, 80+ İnce Ayar, Ultimate Performance, Hosts Koruması ve En Hızlı DNS'i otomatik hazırlar — ardından sadece Edge/OneDrive/Defender ve Uygulamaları sorar.",
     "ExpressStep1Badge": "HIZLI AKIŞ · ADIM 1 / 3",
@@ -13772,8 +13593,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "KUYRUKTAKİ İŞLEMLER",
     "BtnSidePreview": "Önizle",
     "BtnSideApply": "Uygula",
-    "BtnSideApplyCount": "Uygula ({0})",
-    "LblSideMetaSummary": "{0} · {1} işlem",
     "LblSideNavTitle": "BÖLÜMLER",
     "NavSideHome": "Ana Panel ve Hızlı",
     "NavSideApps": "Uygulama Kurucu",
@@ -13785,7 +13604,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "Önbelleği Temizle",
     "LblCacheCleanerHint": "Temp, Windows Update, Delivery Optimization, WER, D3DSCache ve küçük resim önbelleklerinin güvenli temizliği.",
     "MsgConfirmCleanCache": "Temp, Windows Update, WER, shader ve küçük resim önbellekleri şimdi temizlensin mi?",
-    "BtnApplyTestOnly": "Sadece Test Et ({0} işlem)"
+    "BtnApplyTestOnly": "Sadece Test Et ({0} işlem)",
+    "HomeExpressBtnSub": "Akıllı bakım, güvenli temizlik, ince ayarlar & en hızlı DNS",
+    "HomeCustomBtnSub": "Tüm adımları ve uygulamaları tek tek kendin seç",
+    "OptHostsGuardQueue": "Telemetri alan adlarını engelle (Hosts)",
+    "MsgServicesQueued": "{0} servis değişikliği son uygulama için kuyruğa alındı.",
+    "MsgConfirmElevateToApply": "Tüm sistem ayarlarını uygulamak için Yönetici izni gerekiyor.\n\nYönetici olarak yeniden başlatıp kurulumu otomatik başlatmak ister misiniz?",
+    "StageMaint": "1. Bakım",
+    "StageTweaks": "2. İnce Ayar & DNS",
+    "StageCleanup": "3. Temizlik",
+    "StageApps": "4. Uygulamalar",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "Güncelleme",
+    "LblReviewPrefixPower": "Güç Planı",
+    "LblReviewPrefixPc": "Bilgisayar",
+    "ReviewHighlightRestore": "Geri yükleme noktası",
+    "ReviewHighlightCleanup": "{0} temizlik",
+    "ReviewHighlightTweaks": "{0} sistem ayarı",
+    "ReviewHighlightApps": "{0} uygulama"
   },
   "de-DE": {
     "_meta": {
@@ -14034,11 +13870,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "Geplante Aufgabe",
     "GpuWuOffline": "Offline oder Windows Update nicht erreichbar. Überprüfen Sie das Anbieterportal.",
     "OptDryRunGui": "Nur testen (Windows nicht ändern)",
-    "BtnPreviewPlan": "Vorschaubefehle",
     "MsgDryRunDone": "Simulationsvorschau generiert (keine Änderungen auf Windows angewendet).",
     "ReviewDiskWarnText": "Wenig freier Speicherplatz auf dem Systemlaufwerk ({0} GB frei). Große Entwicklungstools benötigen möglicherweise mehr Speicherplatz.",
     "BtnHomeReloadLast": "Letztes Profil",
-    "BtnApplyPowerPlan": "Aktivieren",
     "BtnAppsOffline": "Offline-Paket",
     "BtnMaintHealth": "DISM + SFC Reparatur",
     "BtnMaintNetFlush": "DNS & Winsock leeren",
@@ -14059,11 +13893,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "Edge-Sperrrichtlinien entfernen und Microsoft Edge über Winget neu installieren?",
     "MsgConfirmRestoreSnapshot": "Registrierungseinstellungen auf den Vorher-Snapshot zurücksetzen?",
     "MsgConfirmServicesRestore": "Geänderte Windows-Dienste auf ihre ursprünglichen Starttypen zurücksetzen?",
-    "MsgConfirmServicesSafe": "Empfohlene Starttypen auf {0} sichere optionale Dienste anwenden?",
     "MsgEdgeRestored": "Microsoft Edge-Richtlinien entfernt und Browser wiederhergestellt.",
     "MsgMaintDone": "Wartungsaufgabe abgeschlossen.",
     "MsgOfflineBundleDone": "Offline-Download abgeschlossen: {0} geladen, {1} fehlgeschlagen.",
-    "MsgPowerPlanApplied": "Aktiver Windows-Energiesparplan aktualisiert.",
     "MsgServicesRestored": "Dienst-Starttyp-Snapshot wiederhergestellt.",
     "MsgSnapshotRestored": "Registrierungs-Snapshot wiederhergestellt: {0} OK, {1} fehlgeschlagen.",
     "PowerPlanUltimate": "Ultimative Leistung",
@@ -14103,15 +13935,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "PC-Apps importieren",
     "BtnAppsImportWinget": "JSON Import",
     "BtnDeleteStartup": "Löschen",
-    "BtnHostsGuardOff": "Hosts-Schutz: Aus",
-    "BtnHostsGuardOn": "Hosts-Schutz: Ein",
     "BtnRestoreSelectedSnapshot": "Ausgewählten Snapshot wiederherstellen",
     "BtnSnapshotDiff": "Snapshot-Verlauf",
     "LblPostActionTitle": "Nach Abschluss:",
     "LblSnapshotDiffMeta": "Einträge: {0} | Geändert: {1} | Erstellt: {2}",
     "MsgConfirmDeleteStartup": "Autostart-Eintrag '{0}' dauerhaft löschen?",
-    "MsgHostsGuardDisabled": "WinForge-Telemetrie-Einträge aus hosts entfernt.",
-    "MsgHostsGuardEnabled": "Telemetrie- & Werbe-Hosts-Schutz mit Backup aktiviert.",
     "MsgImportedPcApps": "{0} installierte Winget-App(s) von diesem PC importiert.",
     "MsgWingetJsonExported": "{0} Pakete im offiziellen Winget-JSON-Format exportiert.",
     "MsgWingetJsonImported": "{0} Winget-Pakete aus JSON importiert.",
@@ -14128,7 +13956,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "Leeres benutzerdefiniertes Setup gestartet (alle Profilauswahlen gelöscht).",
     "LblComputerNameTitle": "Computername:",
     "HintComputerName": "PC-NAME",
-    "BtnApplyComputerName": "Umbenennen",
     "MsgComputerNameApplied": "Computername aktualisiert.",
     "MsgComputerNameInvalid": "Gültigen Windows-Computernamen eingeben (1-15 Zeichen: nur Buchstaben, Ziffern oder '-'; darf nicht mit '-' beginnen/enden oder nur aus Ziffern bestehen).",
     "MsgComputerNameReboot": "Computername geändert. Starten Sie Windows neu, um die Umbenennung abzuschließen.",
@@ -14151,12 +13978,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "Bloatware & KI entfernen",
     "OptQuickTweaks": "Datenschutz & Tempo-Optimierung",
     "BtnAppsTools": "Werkzeuge",
-    "BtnGoApply": "Auswahl anwenden",
-    "NavStepApps": "1. Apps",
-    "NavStepGpu": "2. GPU",
-    "NavStepCleanup": "3. Bereinigung",
-    "NavStepTweaks": "4. Optimierung",
-    "NavStepApply": "5. Anwenden",
     "BtnHomeExpressStart": "Empfohlenes Setup",
     "ExpressAutoSummaryShort": "Das empfohlene Setup bereitet Smart Maintenance, Bloatware-Bereinigung, über 80 Optimierungen, Höchstleistung, Hosts-Schutz und schnellstes DNS automatisch vor — Sie wählen nur Edge/OneDrive/Defender & Apps.",
     "ExpressStep1Badge": "EXPRESS · SCHRITT 1 / 3",
@@ -14178,8 +13999,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "WARTESCHLANGE",
     "BtnSidePreview": "Vorschau",
     "BtnSideApply": "Apply",
-    "BtnSideApplyCount": "Anwenden ({0})",
-    "LblSideMetaSummary": "{0} · {1} queued",
     "LblSideNavTitle": "BEREICHE",
     "NavSideHome": "Dashboard & Express",
     "NavSideApps": "App-Installer",
@@ -14191,7 +14010,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "Caches bereinigen",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
     "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
-    "BtnApplyTestOnly": "Nur testen ({0} Aktionen)"
+    "BtnApplyTestOnly": "Nur testen ({0} Aktionen)",
+    "HomeExpressBtnSub": "Systemcheck, Bereinigung, Tweaks & schnellstes DNS",
+    "HomeCustomBtnSub": "Jede Einstellung Schritt für Schritt selbst wählen",
+    "OptHostsGuardQueue": "Telemetrie-Hosts blockieren",
+    "MsgServicesQueued": "{0} Dienständerung(en) für das Ende vorgemerkt.",
+    "MsgConfirmElevateToApply": "Administratorrechte sind erforderlich.\n\nAls Administrator neu starten und Einrichtung automatisch beginnen?",
+    "StageMaint": "1. Systemcheck",
+    "StageTweaks": "2. Tweaks & DNS",
+    "StageCleanup": "3. Bereinigung",
+    "StageApps": "4. Apps",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "Update",
+    "LblReviewPrefixPower": "Energie",
+    "LblReviewPrefixPc": "PC",
+    "ReviewHighlightRestore": "Wiederherstellungspunkt",
+    "ReviewHighlightCleanup": "{0} Bereinigung",
+    "ReviewHighlightTweaks": "{0} Tweaks",
+    "ReviewHighlightApps": "{0} Apps"
   },
   "fr-FR": {
     "_meta": {
@@ -14440,11 +14276,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "Tâche planifiée",
     "GpuWuOffline": "Hors ligne ou Windows Update inaccessible. Consultez le portail des fournisseurs.",
     "OptDryRunGui": "Tester uniquement (ne pas modifier Windows)",
-    "BtnPreviewPlan": "Commandes d'aperçu",
     "MsgDryRunDone": "Aperçu de la simulation généré (aucune modification appliquée à Windows).",
     "ReviewDiskWarnText": "Espace libre faible sur le lecteur système ({0} Go d'espace libre). Les outils de développement volumineux peuvent nécessiter plus d'espace disque.",
     "BtnHomeReloadLast": "Dernier profil",
-    "BtnApplyPowerPlan": "Activer",
     "BtnAppsOffline": "Pack hors ligne",
     "BtnMaintHealth": "Réparation DISM + SFC",
     "BtnMaintNetFlush": "Vider DNS & Winsock",
@@ -14465,11 +14299,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "Supprimer les blocages Edge et réinstaller Microsoft Edge via Winget ?",
     "MsgConfirmRestoreSnapshot": "Restaurer les clés de registre vers l'instantané pré-WinForge ?",
     "MsgConfirmServicesRestore": "Restaurer les services Windows modifiés à leur mode initial ?",
-    "MsgConfirmServicesSafe": "Appliquer le mode recommandé à {0} services optionnels sûrs ?",
     "MsgEdgeRestored": "Stratégies Edge effacées et navigateur restauré.",
     "MsgMaintDone": "Tâche de maintenance terminée.",
     "MsgOfflineBundleDone": "Téléchargement hors ligne terminé : {0} réussi(s), {1} échoué(s).",
-    "MsgPowerPlanApplied": "Mode d'alimentation Windows actif mis à jour.",
     "MsgServicesRestored": "Instantané des services Windows restauré.",
     "MsgSnapshotRestored": "Instantané registre restauré : {0} restauré(s), {1} échoué(s).",
     "PowerPlanUltimate": "Performances optimales",
@@ -14509,15 +14341,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "Importer apps PC",
     "BtnAppsImportWinget": "Importer JSON",
     "BtnDeleteStartup": "Supprimer",
-    "BtnHostsGuardOff": "Garde Hosts : Désact.",
-    "BtnHostsGuardOn": "Garde Hosts : Activé",
     "BtnRestoreSelectedSnapshot": "Restaurer l'instantané choisi",
     "BtnSnapshotDiff": "Historique & Diff",
     "LblPostActionTitle": "Après exécution :",
     "LblSnapshotDiffMeta": "Entrées : {0} | Modifiées : {1} | Créé : {2}",
     "MsgConfirmDeleteStartup": "Supprimer définitivement l'entrée de démarrage '{0}' ?",
-    "MsgHostsGuardDisabled": "Entrées de télémétrie WinForge retirées du fichier hosts.",
-    "MsgHostsGuardEnabled": "Protection hosts télémétrie & pub activée avec sauvegarde.",
     "MsgImportedPcApps": "{0} application(s) Winget installée(s) importée(s).",
     "MsgWingetJsonExported": "{0} paquets exportés au format JSON Winget officiel.",
     "MsgWingetJsonImported": "{0} paquets Winget importés depuis le JSON.",
@@ -14534,7 +14362,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "Configuration personnalisée vierge démarrée (sélections de profil effacées).",
     "LblComputerNameTitle": "Nom du PC :",
     "HintComputerName": "NOM-DU-PC",
-    "BtnApplyComputerName": "Renommer",
     "MsgComputerNameApplied": "Nom de l’ordinateur mis à jour.",
     "MsgComputerNameInvalid": "Entrez un nom d’ordinateur Windows valide (1-15 caractères : lettres, chiffres ou '-' ; ni au début/fin ni uniquement des chiffres).",
     "MsgComputerNameReboot": "Nom de l’ordinateur modifié. Redémarrez Windows pour finaliser le changement.",
@@ -14557,12 +14384,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "Supprimer bloatware et IA",
     "OptQuickTweaks": "Confidentialité et performances",
     "BtnAppsTools": "Outils",
-    "BtnGoApply": "Appliquer la sélection",
-    "NavStepApps": "1. Apps",
-    "NavStepGpu": "2. GPU",
-    "NavStepCleanup": "3. Nettoyage",
-    "NavStepTweaks": "4. Réglages",
-    "NavStepApply": "5. Appliquer",
     "BtnHomeExpressStart": "Configuration recommandée",
     "ExpressAutoSummaryShort": "La configuration recommandée prépare maintenance intelligente, nettoyage Bloatware, 80+ réglages, Performances optimales, protection Hosts et DNS le plus rapide — vous choisissez Edge/OneDrive/Defender & Apps.",
     "ExpressStep1Badge": "EXPRESS · ÉTAPE 1 / 3",
@@ -14584,8 +14405,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "FILE D'ATTENTE",
     "BtnSidePreview": "Aperçu",
     "BtnSideApply": "Apply",
-    "BtnSideApplyCount": "Appliquer ({0})",
-    "LblSideMetaSummary": "{0} · {1} queued",
     "LblSideNavTitle": "ESPACE DE TRAVAIL",
     "NavSideHome": "Accueil & Express",
     "NavSideApps": "Applications",
@@ -14597,7 +14416,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "Nettoyer les caches",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
     "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
-    "BtnApplyTestOnly": "Tester ({0} actions)"
+    "BtnApplyTestOnly": "Tester ({0} actions)",
+    "HomeExpressBtnSub": "Santé système, nettoyage, réglages & DNS le plus rapide",
+    "HomeCustomBtnSub": "Choisir chaque réglage étape par étape",
+    "OptHostsGuardQueue": "Bloquer les hôtes de télémétrie",
+    "MsgServicesQueued": "{0} modification(s) de service en file d'attente.",
+    "MsgConfirmElevateToApply": "Droits administrateur requis.\n\nRedémarrer en tant qu'administrateur et lancer l'installation ?",
+    "StageMaint": "1. Santé",
+    "StageTweaks": "2. Réglages & DNS",
+    "StageCleanup": "3. Nettoyage",
+    "StageApps": "4. Applications",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "Mises à jour",
+    "LblReviewPrefixPower": "Énergie",
+    "LblReviewPrefixPc": "PC",
+    "ReviewHighlightRestore": "Point de restauration",
+    "ReviewHighlightCleanup": "{0} nettoyage",
+    "ReviewHighlightTweaks": "{0} réglages",
+    "ReviewHighlightApps": "{0} applications"
   },
   "es-ES": {
     "_meta": {
@@ -14846,11 +14682,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "Tarea programada",
     "GpuWuOffline": "Sin conexión o Windows Update inalcanzable. Consultar portal de proveedores.",
     "OptDryRunGui": "Solo probar (no modificar Windows)",
-    "BtnPreviewPlan": "Comandos de vista previa",
     "MsgDryRunDone": "Vista previa de la simulación generada (no se aplicaron cambios a Windows).",
     "ReviewDiskWarnText": "Poco espacio libre en la unidad del sistema ({0} GB libres). Las herramientas de desarrollo grandes pueden requerir más espacio en disco.",
     "BtnHomeReloadLast": "Último perfil",
-    "BtnApplyPowerPlan": "Activar",
     "BtnAppsOffline": "Paquete sin conexión",
     "BtnMaintHealth": "Reparar DISM + SFC",
     "BtnMaintNetFlush": "Limpiar DNS y Winsock",
@@ -14871,11 +14705,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "¿Quitar bloqueos de Edge y reinstalar Microsoft Edge con Winget?",
     "MsgConfirmRestoreSnapshot": "¿Restaurar el registro a la instantánea previa a WinForge?",
     "MsgConfirmServicesRestore": "¿Restaurar servicios modificados a su inicio original?",
-    "MsgConfirmServicesSafe": "¿Aplicar inicio recomendado a {0} servicios opcionales seguros?",
     "MsgEdgeRestored": "Políticas de Edge borradas y navegador restaurado.",
     "MsgMaintDone": "Tarea de mantenimiento completada.",
     "MsgOfflineBundleDone": "Descarga sin conexión lista: {0} ok, {1} fallidos.",
-    "MsgPowerPlanApplied": "Plan de energía activo actualizado.",
     "MsgServicesRestored": "Instantánea de servicios restaurada.",
     "MsgSnapshotRestored": "Instantánea de registro restaurada: {0} ok, {1} fallidos.",
     "PowerPlanUltimate": "Máximo rendimiento",
@@ -14915,15 +14747,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "Importar apps PC",
     "BtnAppsImportWinget": "Importar JSON",
     "BtnDeleteStartup": "Eliminar",
-    "BtnHostsGuardOff": "Hosts Guard: No",
-    "BtnHostsGuardOn": "Hosts Guard: Sí",
     "BtnRestoreSelectedSnapshot": "Restaurar instantánea elegida",
     "BtnSnapshotDiff": "Historial y Diff",
     "LblPostActionTitle": "Al finalizar:",
     "LblSnapshotDiffMeta": "Entradas: {0} | Cambiadas: {1} | Fecha: {2}",
     "MsgConfirmDeleteStartup": "¿Eliminar permanentemente la entrada de inicio '{0}'?",
-    "MsgHostsGuardDisabled": "Entradas de telemetría WinForge quitadas de hosts.",
-    "MsgHostsGuardEnabled": "Protección hosts de telemetría y anuncios activada con copia.",
     "MsgImportedPcApps": "Se importaron {0} aplicación(es) Winget de este PC.",
     "MsgWingetJsonExported": "Se exportaron {0} paquetes en formato JSON oficial Winget.",
     "MsgWingetJsonImported": "Se importaron {0} paquetes Winget desde JSON.",
@@ -14940,7 +14768,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "Configuración personalizada limpia iniciada (selecciones del perfil borradas).",
     "LblComputerNameTitle": "Nombre del PC:",
     "HintComputerName": "NOMBRE-PC",
-    "BtnApplyComputerName": "Renombrar",
     "MsgComputerNameApplied": "Nombre del equipo actualizado.",
     "MsgComputerNameInvalid": "Introduzca un nombre de equipo válido (1-15 caracteres: letras, dígitos o '-'; no puede empezar/terminar con '-' ni ser solo dígitos).",
     "MsgComputerNameReboot": "Nombre del equipo cambiado. Reinicie Windows para completar el cambio.",
@@ -14963,12 +14790,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "Eliminar bloatware e IA",
     "OptQuickTweaks": "Privacidad y rendimiento",
     "BtnAppsTools": "Herramientas",
-    "BtnGoApply": "Aplicar selección",
-    "NavStepApps": "1. Apps",
-    "NavStepGpu": "2. GPU",
-    "NavStepCleanup": "3. Limpieza",
-    "NavStepTweaks": "4. Ajustes",
-    "NavStepApply": "5. Aplicar",
     "BtnHomeExpressStart": "Configuración recomendada",
     "ExpressAutoSummaryShort": "Prepara automáticamente mantenimiento inteligente, limpieza de bloatware, 80+ ajustes, Máximo rendimiento, protección Hosts y DNS más rápido; tú solo eliges Edge/OneDrive/Defender y Apps.",
     "ExpressStep1Badge": "EXPRÉS · PASO 1 / 3",
@@ -14990,8 +14811,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "EN COLA",
     "BtnSidePreview": "Vista previa",
     "BtnSideApply": "Apply",
-    "BtnSideApplyCount": "Aplicar ({0})",
-    "LblSideMetaSummary": "{0} · {1} queued",
     "LblSideNavTitle": "ESPACIO DE TRABAJO",
     "NavSideHome": "Panel y Exprés",
     "NavSideApps": "Aplicaciones",
@@ -15003,7 +14822,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "Limpiar cachés ahora",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
     "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
-    "BtnApplyTestOnly": "Probar ({0} acciones)"
+    "BtnApplyTestOnly": "Probar ({0} acciones)",
+    "HomeExpressBtnSub": "Salud del sistema, limpieza, ajustes y DNS más rápido",
+    "HomeCustomBtnSub": "Elige cada ajuste y aplicación paso a paso",
+    "OptHostsGuardQueue": "Bloquear hosts de telemetría",
+    "MsgServicesQueued": "{0} cambio(s) de servicio en cola para el final.",
+    "MsgConfirmElevateToApply": "Se requieren permisos de administrador.\n\n¿Reiniciar como administrador e iniciar automáticamente?",
+    "StageMaint": "1. Salud",
+    "StageTweaks": "2. Ajustes y DNS",
+    "StageCleanup": "3. Limpieza",
+    "StageApps": "4. Aplicaciones",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "Actualización",
+    "LblReviewPrefixPower": "Energía",
+    "LblReviewPrefixPc": "PC",
+    "ReviewHighlightRestore": "Punto de restauración",
+    "ReviewHighlightCleanup": "{0} limpieza",
+    "ReviewHighlightTweaks": "{0} ajustes",
+    "ReviewHighlightApps": "{0} aplicaciones"
   },
   "pt-BR": {
     "_meta": {
@@ -15252,11 +15088,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "Tarefa agendada",
     "GpuWuOffline": "Off-line ou Windows Update inacessível. Verifique o portal do fornecedor.",
     "OptDryRunGui": "Apenas testar (não alterar o Windows)",
-    "BtnPreviewPlan": "Comandos de visualização",
     "MsgDryRunDone": "Visualização da simulação gerada (nenhuma alteração aplicada ao Windows).",
     "ReviewDiskWarnText": "Pouco espaço livre na unidade do sistema ({0} GB livre). Grandes ferramentas de desenvolvimento podem exigir mais espaço em disco.",
     "BtnHomeReloadLast": "Último perfil",
-    "BtnApplyPowerPlan": "Ativar",
     "BtnAppsOffline": "Pacote offline",
     "BtnMaintHealth": "Reparo DISM + SFC",
     "BtnMaintNetFlush": "Limpar DNS e Winsock",
@@ -15277,11 +15111,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "Remover políticas de bloqueio do Edge e reinstalar via Winget?",
     "MsgConfirmRestoreSnapshot": "Restaurar o registro para o snapshot anterior ao WinForge?",
     "MsgConfirmServicesRestore": "Restaurar os serviços modificados para o modo original?",
-    "MsgConfirmServicesSafe": "Aplicar modo recomendado a {0} serviços opcionais seguros?",
     "MsgEdgeRestored": "Políticas do Edge removidas e navegador restaurado.",
     "MsgMaintDone": "Tarefa de manutenção concluída.",
     "MsgOfflineBundleDone": "Download offline concluído: {0} baixado(s), {1} falha(s).",
-    "MsgPowerPlanApplied": "Plano de energia ativo atualizado.",
     "MsgServicesRestored": "Snapshot dos serviços restaurado.",
     "MsgSnapshotRestored": "Snapshot do registro restaurado: {0} ok, {1} falha(s).",
     "PowerPlanUltimate": "Desempenho Máximo",
@@ -15321,15 +15153,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "Importar apps PC",
     "BtnAppsImportWinget": "Importar JSON",
     "BtnDeleteStartup": "Excluir",
-    "BtnHostsGuardOff": "Proteção Hosts: Desativada",
-    "BtnHostsGuardOn": "Proteção Hosts: Ativada",
     "BtnRestoreSelectedSnapshot": "Restaurar snapshot escolhido",
     "BtnSnapshotDiff": "Histórico e Diff",
     "LblPostActionTitle": "Após concluir:",
     "LblSnapshotDiffMeta": "Entradas: {0} | Alteradas: {1} | Criado: {2}",
     "MsgConfirmDeleteStartup": "Remover permanentemente a entrada '{0}'?",
-    "MsgHostsGuardDisabled": "Entradas de telemetria removidas do arquivo hosts.",
-    "MsgHostsGuardEnabled": "Proteção hosts de telemetria e anúncios ativada com backup.",
     "MsgImportedPcApps": "Importado(s) {0} app(s) Winget instalado(s) neste PC.",
     "MsgWingetJsonExported": "Exportados {0} pacotes no formato JSON oficial Winget.",
     "MsgWingetJsonImported": "Importados {0} pacotes Winget do JSON.",
@@ -15346,7 +15174,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "Configuração personalizada limpa iniciada (seleções de perfil limpas).",
     "LblComputerNameTitle": "Nome do PC:",
     "HintComputerName": "NOME-DO-PC",
-    "BtnApplyComputerName": "Renomear",
     "MsgComputerNameApplied": "Nome do computador atualizado.",
     "MsgComputerNameInvalid": "Digite um nome de computador válido (1-15 caracteres: letras, dígitos ou '-'; não pode começar/terminar com '-' nem ter só dígitos).",
     "MsgComputerNameReboot": "Nome do computador alterado. Reinicie o Windows para concluir a renomeação.",
@@ -15369,12 +15196,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "Remover bloatware e IA",
     "OptQuickTweaks": "Privacidade e desempenho",
     "BtnAppsTools": "Ferramentas",
-    "BtnGoApply": "Aplicar seleção",
-    "NavStepApps": "1. Apps",
-    "NavStepGpu": "2. GPU",
-    "NavStepCleanup": "3. Limpeza",
-    "NavStepTweaks": "4. Ajustes",
-    "NavStepApply": "5. Aplicar",
     "BtnHomeExpressStart": "Configuração Recomendada",
     "ExpressAutoSummaryShort": "Prepara automaticamente manutenção inteligente, limpeza de bloatware, 80+ ajustes, Desempenho Máximo, proteção Hosts e DNS mais rápido — você escolhe apenas Edge/OneDrive/Defender e Apps.",
     "ExpressStep1Badge": "EXPRESSO · PASSO 1 / 3",
@@ -15396,8 +15217,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "NA FILA",
     "BtnSidePreview": "Prévia",
     "BtnSideApply": "Apply",
-    "BtnSideApplyCount": "Aplicar ({0})",
-    "LblSideMetaSummary": "{0} · {1} queued",
     "LblSideNavTitle": "ÁREA DE TRABALHO",
     "NavSideHome": "Painel e Expresso",
     "NavSideApps": "Aplicativos",
@@ -15409,7 +15228,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "Limpar caches agora",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
     "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
-    "BtnApplyTestOnly": "Testar ({0} ações)"
+    "BtnApplyTestOnly": "Testar ({0} ações)",
+    "HomeExpressBtnSub": "Saúde, limpeza segura, ajustes e DNS mais rápido",
+    "HomeCustomBtnSub": "Escolha cada opção e app passo a passo",
+    "OptHostsGuardQueue": "Bloquear hosts de telemetria",
+    "MsgServicesQueued": "{0} alteração(ões) de serviço na fila final.",
+    "MsgConfirmElevateToApply": "Permissões de administrador necessárias.\n\nReiniciar como administrador e iniciar automaticamente?",
+    "StageMaint": "1. Saúde",
+    "StageTweaks": "2. Ajustes e DNS",
+    "StageCleanup": "3. Limpeza",
+    "StageApps": "4. Aplicativos",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "Atualização",
+    "LblReviewPrefixPower": "Energia",
+    "LblReviewPrefixPc": "PC",
+    "ReviewHighlightRestore": "Ponto de restauração",
+    "ReviewHighlightCleanup": "{0} limpeza",
+    "ReviewHighlightTweaks": "{0} ajustes",
+    "ReviewHighlightApps": "{0} apps"
   },
   "ru-RU": {
     "_meta": {
@@ -15658,11 +15494,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "Запланированная задача",
     "GpuWuOffline": "Не в сети или Центр обновления Windows недоступен. Проверьте портал поставщиков.",
     "OptDryRunGui": "Только тест (не изменять Windows)",
-    "BtnPreviewPlan": "Команды предварительного просмотра",
     "MsgDryRunDone": "Создан предварительный просмотр моделирования (в Windows изменения не применяются).",
     "ReviewDiskWarnText": "Недостаточно свободного места на системном диске ({0} ГБ свободно). Большим инструментам разработки может потребоваться больше места на диске.",
     "BtnHomeReloadLast": "Последний профиль",
-    "BtnApplyPowerPlan": "Применить",
     "BtnAppsOffline": "Офлайн-пакет",
     "BtnMaintHealth": "Ремонт DISM + SFC",
     "BtnMaintNetFlush": "Сброс DNS и Winsock",
@@ -15683,11 +15517,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "Снять блокировки Edge и переустановить Microsoft Edge через Winget?",
     "MsgConfirmRestoreSnapshot": "Восстановить реестр к снимку до WinForge?",
     "MsgConfirmServicesRestore": "Восстановить исходный тип запуска изменённых служб?",
-    "MsgConfirmServicesSafe": "Применить рекомендуемый запуск к {0} безопасным службам?",
     "MsgEdgeRestored": "Политики Edge очищены, браузер восстановлен.",
     "MsgMaintDone": "Задача обслуживания выполнена.",
     "MsgOfflineBundleDone": "Офлайн-загрузка: {0} готово, {1} ошибок.",
-    "MsgPowerPlanApplied": "Схема электропитания обновлена.",
     "MsgServicesRestored": "Снимок служб восстановлен.",
     "MsgSnapshotRestored": "Снимок реестра восстановлен: {0} успешно, {1} ошибок.",
     "PowerPlanUltimate": "Максимальная производительность",
@@ -15727,15 +15559,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "Импорт с ПК",
     "BtnAppsImportWinget": "Импорт JSON",
     "BtnDeleteStartup": "Удалить",
-    "BtnHostsGuardOff": "Hosts-защита: Выкл",
-    "BtnHostsGuardOn": "Hosts-защита: Вкл",
     "BtnRestoreSelectedSnapshot": "Восстановить выбранный снимок",
     "BtnSnapshotDiff": "История и Diff",
     "LblPostActionTitle": "После завершения:",
     "LblSnapshotDiffMeta": "Всего: {0} | Изменено: {1} | Создан: {2}",
     "MsgConfirmDeleteStartup": "Навсегда удалить элемент автозагрузки '{0}'?",
-    "MsgHostsGuardDisabled": "Записи телеметрии WinForge удалены из файла hosts.",
-    "MsgHostsGuardEnabled": "Включена защита hosts от телеметрии с резервной копией.",
     "MsgImportedPcApps": "Импортировано установленных приложений Winget: {0}.",
     "MsgWingetJsonExported": "Экспортировано {0} пакетов в формат Winget JSON.",
     "MsgWingetJsonImported": "Импортировано {0} пакетов Winget из JSON.",
@@ -15752,7 +15580,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "Запущена чистая настройка (все выборы профиля сброшены).",
     "LblComputerNameTitle": "Имя компьютера:",
     "HintComputerName": "ИМЯ-ПК",
-    "BtnApplyComputerName": "Переименовать",
     "MsgComputerNameApplied": "Имя компьютера обновлено.",
     "MsgComputerNameInvalid": "Введите корректное имя компьютера (1-15 символов: буквы, цифры или '-'; нельзя начинать/заканчивать на '-' или использовать только цифры).",
     "MsgComputerNameReboot": "Имя компьютера изменено. Перезагрузите Windows для завершения переименования.",
@@ -15775,12 +15602,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "Удалить лишнее и ИИ",
     "OptQuickTweaks": "Приватность и оптимизация",
     "BtnAppsTools": "Инструменты",
-    "BtnGoApply": "Перейти к установке",
-    "NavStepApps": "1. Программы",
-    "NavStepGpu": "2. GPU",
-    "NavStepCleanup": "3. Очистка",
-    "NavStepTweaks": "4. Настройки",
-    "NavStepApply": "5. Применить",
     "BtnHomeExpressStart": "Рекомендуемая настройка",
     "ExpressAutoSummaryShort": "Автоматически готовит умное обслуживание, очистку bloatware, 80+ твиков, Максимальную производительность, защиту Hosts и самый быстрый DNS — вам остаётся выбрать Edge/OneDrive/Defender и программы.",
     "ExpressStep1Badge": "ЭКСПРЕСС · ШАГ 1 / 3",
@@ -15802,8 +15623,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "В ОЧЕРЕДИ",
     "BtnSidePreview": "Предпросмотр",
     "BtnSideApply": "Apply",
-    "BtnSideApplyCount": "Применить ({0})",
-    "LblSideMetaSummary": "{0} · {1} queued",
     "LblSideNavTitle": "РАЗДЕЛЫ",
     "NavSideHome": "Главная и Экспресс",
     "NavSideApps": "Программы",
@@ -15815,7 +15634,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "Очистить кэш",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
     "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
-    "BtnApplyTestOnly": "Только тест ({0})"
+    "BtnApplyTestOnly": "Только тест ({0})",
+    "HomeExpressBtnSub": "Проверка, очистка, твики и быстрый DNS",
+    "HomeCustomBtnSub": "Выбор каждого параметра шаг за шагом",
+    "OptHostsGuardQueue": "Блокировка телеметрии (Hosts)",
+    "MsgServicesQueued": "В очередь добавлено служб: {0}.",
+    "MsgConfirmElevateToApply": "Требуются права администратора.\n\nПерезапустить от имени администратора и применить?",
+    "StageMaint": "1. Проверка",
+    "StageTweaks": "2. Твики и DNS",
+    "StageCleanup": "3. Очистка",
+    "StageApps": "4. Программы",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "Обновления",
+    "LblReviewPrefixPower": "Питание",
+    "LblReviewPrefixPc": "ПК",
+    "ReviewHighlightRestore": "Точка восстановления",
+    "ReviewHighlightCleanup": "Очистка: {0}",
+    "ReviewHighlightTweaks": "Твики: {0}",
+    "ReviewHighlightApps": "Программы: {0}"
   },
   "zh-CN": {
     "_meta": {
@@ -16064,11 +15900,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "计划任务",
     "GpuWuOffline": "脱机或无法访问 Windows 更新。检查供应商门户。",
     "OptDryRunGui": "仅测试（不修改 Windows）",
-    "BtnPreviewPlan": "预览命令",
     "MsgDryRunDone": "生成模拟预览（未对 Windows 应用任何更改）。",
     "ReviewDiskWarnText": "系统驱动器上的可用空间不足（{0} GB 可用空间）。大型开发工具可能需要更多磁盘空间。",
     "BtnHomeReloadLast": "最后的简介",
-    "BtnApplyPowerPlan": "启用",
     "BtnAppsOffline": "离线安装包",
     "BtnMaintHealth": "DISM + SFC 修复",
     "BtnMaintNetFlush": "刷新 DNS 与 Winsock",
@@ -16089,11 +15923,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "清除 Edge 拦截策略并通过 Winget 重新安装 Microsoft Edge？",
     "MsgConfirmRestoreSnapshot": "将注册表设置还原到 WinForge 运行前快照？",
     "MsgConfirmServicesRestore": "将修改过的 Windows 服务还原到原始启动模式？",
-    "MsgConfirmServicesSafe": "对 {0} 个安全可选服务应用推荐启动模式？",
     "MsgEdgeRestored": "已清除 Edge 策略并恢复浏览器。",
     "MsgMaintDone": "维护任务已完成。",
     "MsgOfflineBundleDone": "离线下载完成：{0} 成功，{1} 失败。",
-    "MsgPowerPlanApplied": "已切换当前 Windows 电源计划。",
     "MsgServicesRestored": "已还原 Windows 服务快照。",
     "MsgSnapshotRestored": "注册表快照已还原：{0} 项成功，{1} 项失败。",
     "PowerPlanUltimate": "卓越性能",
@@ -16133,15 +15965,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "导入本机应用",
     "BtnAppsImportWinget": "导入 JSON",
     "BtnDeleteStartup": "删除",
-    "BtnHostsGuardOff": "Hosts 防护：关",
-    "BtnHostsGuardOn": "Hosts 防护：开",
     "BtnRestoreSelectedSnapshot": "还原所选快照",
     "BtnSnapshotDiff": "快照历史与对比",
     "LblPostActionTitle": "完成后：",
     "LblSnapshotDiffMeta": "总条目：{0} | 已更改：{1} | 时间：{2}",
     "MsgConfirmDeleteStartup": "确定永久删除启动项 '{0}'？",
-    "MsgHostsGuardDisabled": "已从 Windows hosts 移除遥测屏蔽项。",
-    "MsgHostsGuardEnabled": "已启用带备份的遥测与广告 hosts 防护。",
     "MsgImportedPcApps": "已从本机导入 {0} 个已安装 Winget 应用。",
     "MsgWingetJsonExported": "已导出 {0} 个软件包为官方 Winget JSON 格式。",
     "MsgWingetJsonImported": "已从 JSON 导入 {0} 个 Winget 软件包。",
@@ -16158,7 +15986,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "已启动空白自定义配置（已清空所有预设选择）。",
     "LblComputerNameTitle": "计算机名：",
     "HintComputerName": "计算机名",
-    "BtnApplyComputerName": "重命名",
     "MsgComputerNameApplied": "计算机名已更新。",
     "MsgComputerNameInvalid": "请输入有效的 Windows 计算机名（1-15 个字符：仅限字母、数字或 '-'，不能以 '-' 开头/结尾或全为数字）。",
     "MsgComputerNameReboot": "计算机名已更改。请重启 Windows 以完成重命名。",
@@ -16181,12 +16008,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "清理预装软件与 AI",
     "OptQuickTweaks": "隐私与性能优化",
     "BtnAppsTools": "高级工具",
-    "BtnGoApply": "前往应用设置",
-    "NavStepApps": "1. 应用",
-    "NavStepGpu": "2. 显卡",
-    "NavStepCleanup": "3. 清理",
-    "NavStepTweaks": "4. 优化",
-    "NavStepApply": "5. 应用",
     "BtnHomeExpressStart": "推荐设置",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
     "ExpressStep1Badge": "快速 · 步骤 1 / 3",
@@ -16208,8 +16029,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "QUEUED CHANGES",
     "BtnSidePreview": "预览",
     "BtnSideApply": "Apply",
-    "BtnSideApplyCount": "应用 ({0})",
-    "LblSideMetaSummary": "{0} · {1} queued",
     "LblSideNavTitle": "WORKSPACE",
     "NavSideHome": "仪表盘与快速",
     "NavSideApps": "应用安装",
@@ -16221,7 +16040,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "立即清理缓存",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
     "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
-    "BtnApplyTestOnly": "仅测试 ({0} 项)"
+    "BtnApplyTestOnly": "仅测试 ({0} 项)",
+    "HomeExpressBtnSub": "智能体检、精简清理、优化与最快 DNS",
+    "HomeCustomBtnSub": "逐步自定义每项设置和应用",
+    "OptHostsGuardQueue": "屏蔽遥测域名 (Hosts)",
+    "MsgServicesQueued": "已将 {0} 项服务更改加入最终队列。",
+    "MsgConfirmElevateToApply": "需要管理员权限。\n\n是否以管理员身份重启并自动开始安装？",
+    "StageMaint": "1. 体检",
+    "StageTweaks": "2. 优化与 DNS",
+    "StageCleanup": "3. 清理",
+    "StageApps": "4. 应用程序",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "更新",
+    "LblReviewPrefixPower": "电源",
+    "LblReviewPrefixPc": "电脑",
+    "ReviewHighlightRestore": "还原点",
+    "ReviewHighlightCleanup": "{0} 项清理",
+    "ReviewHighlightTweaks": "{0} 项优化",
+    "ReviewHighlightApps": "{0} 个应用"
   },
   "zh-TW": {
     "_meta": {
@@ -16470,11 +16306,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "計劃任務",
     "GpuWuOffline": "離線或無法存取 Windows 更新。檢查供應商入口網站。",
     "OptDryRunGui": "僅測試（不修改 Windows）",
-    "BtnPreviewPlan": "預覽命令",
     "MsgDryRunDone": "產生模擬預覽（未對 Windows 套用任何變更）。",
     "ReviewDiskWarnText": "系統磁碟機上的可用空間不足（{0} GB 可用空間）。大型開發工具可能需要更多磁碟空間。",
     "BtnHomeReloadLast": "最後的簡介",
-    "BtnApplyPowerPlan": "套用",
     "BtnAppsOffline": "離線封裝",
     "BtnMaintHealth": "DISM + SFC 修復",
     "BtnMaintNetFlush": "重設 DNS 與 Winsock",
@@ -16495,11 +16329,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "清除 Edge 封鎖原則並透過 Winget 重新安裝 Microsoft Edge？",
     "MsgConfirmRestoreSnapshot": "將登錄設定還原至 WinForge 執行前快照？",
     "MsgConfirmServicesRestore": "將修改過的 Windows 服務還原至原始啟動模式？",
-    "MsgConfirmServicesSafe": "套用建議啟動模式至 {0} 個安全可選服務？",
     "MsgEdgeRestored": "已清除 Edge 原則並還原瀏覽器。",
     "MsgMaintDone": "維護工作已完成。",
     "MsgOfflineBundleDone": "離線下載完成：{0} 成功，{1} 失敗。",
-    "MsgPowerPlanApplied": "已更新作用中的 Windows 電源計畫。",
     "MsgServicesRestored": "已還原 Windows 服務快照。",
     "MsgSnapshotRestored": "登錄快照已還原：{0} 成功，{1} 失敗。",
     "PowerPlanUltimate": "終極效能",
@@ -16539,15 +16371,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "匯入本機應用",
     "BtnAppsImportWinget": "匯入 JSON",
     "BtnDeleteStartup": "刪除",
-    "BtnHostsGuardOff": "Hosts 防護：關",
-    "BtnHostsGuardOn": "Hosts 防護：開",
     "BtnRestoreSelectedSnapshot": "還原所選快照",
     "BtnSnapshotDiff": "快照歷程與差異",
     "LblPostActionTitle": "完成後：",
     "LblSnapshotDiffMeta": "總項目：{0} | 已變更：{1} | 建立：{2}",
     "MsgConfirmDeleteStartup": "永久移除開機啟動項目 '{0}'？",
-    "MsgHostsGuardDisabled": "已從 Windows hosts 移除遙測封鎖項目。",
-    "MsgHostsGuardEnabled": "已啟用含備份的遙測與廣告 hosts 防護。",
     "MsgImportedPcApps": "已從本機匯入 {0} 個已安裝 Winget 應用程式。",
     "MsgWingetJsonExported": "已匯出 {0} 個套件為官方 Winget JSON 格式。",
     "MsgWingetJsonImported": "已從 JSON 匯入 {0} 個 Winget 套件。",
@@ -16564,7 +16392,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "已啟動空白自訂設定（已清除所有設定檔選取）。",
     "LblComputerNameTitle": "電腦名稱：",
     "HintComputerName": "電腦名稱",
-    "BtnApplyComputerName": "重新命名",
     "MsgComputerNameApplied": "已更新電腦名稱。",
     "MsgComputerNameInvalid": "請輸入有效的 Windows 電腦名稱（1-15 個字元：僅限字母、數字或 '-'，不可用 '-' 開頭/結尾或全為數字）。",
     "MsgComputerNameReboot": "已變更電腦名稱。請重新啟動 Windows 以完成重新命名。",
@@ -16587,12 +16414,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "清理預載軟體與 AI",
     "OptQuickTweaks": "隱私與效能最佳化",
     "BtnAppsTools": "進階工具",
-    "BtnGoApply": "前往套用設定",
-    "NavStepApps": "1. 應用程式",
-    "NavStepGpu": "2. 顯示卡",
-    "NavStepCleanup": "3. 清理",
-    "NavStepTweaks": "4. 最佳化",
-    "NavStepApply": "5. 套用",
     "BtnHomeExpressStart": "推薦設定",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
     "ExpressStep1Badge": "快速 · 步驟 1 / 3",
@@ -16614,8 +16435,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "QUEUED CHANGES",
     "BtnSidePreview": "預覽",
     "BtnSideApply": "Apply",
-    "BtnSideApplyCount": "套用 ({0})",
-    "LblSideMetaSummary": "{0} · {1} queued",
     "LblSideNavTitle": "WORKSPACE",
     "NavSideHome": "儀表板與快速",
     "NavSideApps": "應用程式",
@@ -16627,7 +16446,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "立即清理快取",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
     "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
-    "BtnApplyTestOnly": "僅測試 ({0} 項)"
+    "BtnApplyTestOnly": "僅測試 ({0} 項)",
+    "HomeExpressBtnSub": "智慧健檢、安全清理、微調與最快 DNS",
+    "HomeCustomBtnSub": "逐步自訂每項設定與應用程式",
+    "OptHostsGuardQueue": "封鎖遙測網域 (Hosts)",
+    "MsgServicesQueued": "已將 {0} 項服務變更加入最終佇列。",
+    "MsgConfirmElevateToApply": "需要系統管理員權限。\n\n是否以管理員身分重啟並自動套用？",
+    "StageMaint": "1. 健檢",
+    "StageTweaks": "2. 微調與 DNS",
+    "StageCleanup": "3. 清理",
+    "StageApps": "4. 應用程式",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "更新",
+    "LblReviewPrefixPower": "電源",
+    "LblReviewPrefixPc": "電腦",
+    "ReviewHighlightRestore": "還原點",
+    "ReviewHighlightCleanup": "{0} 項清理",
+    "ReviewHighlightTweaks": "{0} 項微調",
+    "ReviewHighlightApps": "{0} 個應用"
   },
   "ja-JP": {
     "_meta": {
@@ -16876,11 +16712,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "スケジュールされたタスク",
     "GpuWuOffline": "オフラインまたは Windows Update にアクセスできません。ベンダーポータルを確認してください。",
     "OptDryRunGui": "テストのみ（Windows を変更しない）",
-    "BtnPreviewPlan": "プレビューコマンド",
     "MsgDryRunDone": "シミュレーション プレビューが生成されました (Windows には変更は適用されません)。",
     "ReviewDiskWarnText": "システム ドライブの空き容量が少なくなっています ({0} GB の空き容量)。大規模な開発ツールでは、より多くのディスク容量が必要になる場合があります。",
     "BtnHomeReloadLast": "最後のプロフィール",
-    "BtnApplyPowerPlan": "有効化",
     "BtnAppsOffline": "オフライン取得",
     "BtnMaintHealth": "DISM + SFC 修復",
     "BtnMaintNetFlush": "DNS・Winsock 初期化",
@@ -16901,11 +16735,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "Edge ブロックポリシーを解除して Microsoft Edge を再インストールしますか？",
     "MsgConfirmRestoreSnapshot": "レジストリを WinForge 実行前のスナップショットに戻しますか？",
     "MsgConfirmServicesRestore": "変更した Windows サービスを元のスタートアップ種類に戻しますか？",
-    "MsgConfirmServicesSafe": "{0} 個の安全なサービスに推奨スタートアップ設定を適用しますか？",
     "MsgEdgeRestored": "Edge ポリシーを解除しブラウザーを復元しました。",
     "MsgMaintDone": "メンテナンス作業が完了しました。",
     "MsgOfflineBundleDone": "オフライン取得完了: {0} 成功、{1} 失敗。",
-    "MsgPowerPlanApplied": "アクティブな電源プランを更新しました。",
     "MsgServicesRestored": "サービスのスナップショットを復元しました。",
     "MsgSnapshotRestored": "レジストリスナップショットを復元: {0} 件成功、{1} 件失敗。",
     "PowerPlanUltimate": "究極のパフォーマンス",
@@ -16945,15 +16777,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "PCアプリ取込",
     "BtnAppsImportWinget": "JSON 取込",
     "BtnDeleteStartup": "削除",
-    "BtnHostsGuardOff": "Hosts保護: オフ",
-    "BtnHostsGuardOn": "Hosts保護: オン",
     "BtnRestoreSelectedSnapshot": "選択したスナップショットを復元",
     "BtnSnapshotDiff": "履歴と差分",
     "LblPostActionTitle": "完了後:",
     "LblSnapshotDiffMeta": "総数: {0} | 変更済: {1} | 作成: {2}",
     "MsgConfirmDeleteStartup": "スタートアップ項目 '{0}' を完全に削除しますか？",
-    "MsgHostsGuardDisabled": "Windows hosts からテレメトリ項目を削除しました。",
-    "MsgHostsGuardEnabled": "バックアップ付きでテレメトリ保護を有効化しました。",
     "MsgImportedPcApps": "このPCから {0} 個の Winget アプリを取り込みました。",
     "MsgWingetJsonExported": "{0} 個のパッケージを Winget JSON 形式で出力しました。",
     "MsgWingetJsonImported": "JSON から {0} 個の Winget パッケージを取り込みました。",
@@ -16970,7 +16798,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "白紙のカスタム構成を開始しました（プロファイル選択をすべて解除）。",
     "LblComputerNameTitle": "コンピューター名:",
     "HintComputerName": "PC名",
-    "BtnApplyComputerName": "名前を変更",
     "MsgComputerNameApplied": "コンピューター名を更新しました。",
     "MsgComputerNameInvalid": "有効な Windows コンピューター名を入力してください（1〜15文字：英数字と '-' のみ。先頭/末尾の '-' や数字のみは不可）。",
     "MsgComputerNameReboot": "コンピューター名を変更しました。反映するには Windows を再起動してください。",
@@ -16993,12 +16820,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "不要アプリ・AI を削除",
     "OptQuickTweaks": "プライバシーと高速化設定",
     "BtnAppsTools": "ツール",
-    "BtnGoApply": "選択項目を適用",
-    "NavStepApps": "1. アプリ",
-    "NavStepGpu": "2. GPU",
-    "NavStepCleanup": "3. クリーンアップ",
-    "NavStepTweaks": "4. 設定",
-    "NavStepApply": "5. 適用",
     "BtnHomeExpressStart": "推奨セットアップ",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
     "ExpressStep1Badge": "エクスプレス · ステップ 1 / 3",
@@ -17020,8 +16841,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "QUEUED CHANGES",
     "BtnSidePreview": "プレビュー",
     "BtnSideApply": "Apply",
-    "BtnSideApplyCount": "適用 ({0})",
-    "LblSideMetaSummary": "{0} · {1} queued",
     "LblSideNavTitle": "WORKSPACE",
     "NavSideHome": "ダッシュボード",
     "NavSideApps": "アプリ導入",
@@ -17033,7 +16852,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "今すぐ削除",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
     "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
-    "BtnApplyTestOnly": "テスト実行 ({0} 件)"
+    "BtnApplyTestOnly": "テスト実行 ({0} 件)",
+    "HomeExpressBtnSub": "スマート点検・整理・調整・最速 DNS",
+    "HomeCustomBtnSub": "各設定とアϗリを順に選択",
+    "OptHostsGuardQueue": "テレメトリホストをブロック",
+    "MsgServicesQueued": "{0} 件のサービス変更をキューに追加しました。",
+    "MsgConfirmElevateToApply": "管理者権限が必要です。\n\n管理者として再起動し、自動的に適用しますか？",
+    "StageMaint": "1. 点検",
+    "StageTweaks": "2. 調整 & DNS",
+    "StageCleanup": "3. 整理",
+    "StageApps": "4. アプリ",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "更新",
+    "LblReviewPrefixPower": "電源",
+    "LblReviewPrefixPc": "PC",
+    "ReviewHighlightRestore": "復元ポイント",
+    "ReviewHighlightCleanup": "整理 {0}件",
+    "ReviewHighlightTweaks": "調整 {0}件",
+    "ReviewHighlightApps": "アプリ {0}件"
   },
   "ko-KR": {
     "_meta": {
@@ -17282,11 +17118,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "예약된 작업",
     "GpuWuOffline": "오프라인 또는 Windows 업데이트에 연결할 수 없습니다. 공급업체 포털을 확인하세요.",
     "OptDryRunGui": "테스트만 실행 (Windows 수정 안 함)",
-    "BtnPreviewPlan": "미리보기 명령",
     "MsgDryRunDone": "시뮬레이션 미리보기가 생성되었습니다(Windows에는 변경 사항이 적용되지 않음).",
     "ReviewDiskWarnText": "시스템 드라이브의 여유 공간이 부족합니다({0} GB 여유 공간). 대규모 개발 도구에는 더 많은 디스크 공간이 필요할 수 있습니다.",
     "BtnHomeReloadLast": "마지막 프로필",
-    "BtnApplyPowerPlan": "적용",
     "BtnAppsOffline": "오프라인 번들",
     "BtnMaintHealth": "DISM + SFC 복구",
     "BtnMaintNetFlush": "DNS 및 Winsock 초기화",
@@ -17307,11 +17141,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "Edge 차단 정책을 지우고 Winget으로 Microsoft Edge를 다시 설치할까요?",
     "MsgConfirmRestoreSnapshot": "WinForge 이전 레지스트리 스냅샷으로 복원할까요?",
     "MsgConfirmServicesRestore": "변경된 Windows 서비스를 원래 시작 유형으로 복원할까요?",
-    "MsgConfirmServicesSafe": "{0}개의 안전한 서비스에 권장 시작 모드를 적용할까요?",
     "MsgEdgeRestored": "Microsoft Edge 정책을 지우고 브라우저를 복원했습니다.",
     "MsgMaintDone": "유지 관리 작업이 완료되었습니다.",
     "MsgOfflineBundleDone": "오프라인 다운로드 완료: {0}개 성공, {1}개 실패.",
-    "MsgPowerPlanApplied": "활성 전원 관리 옵션이 업데이트되었습니다.",
     "MsgServicesRestored": "서비스 스냅샷이 복원되었습니다.",
     "MsgSnapshotRestored": "레지스트리 스냅샷 복원 완료: {0}개 복원, {1}개 실패.",
     "PowerPlanUltimate": "최고의 성능",
@@ -17351,15 +17183,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "PC 앱 가져오기",
     "BtnAppsImportWinget": "JSON 가져오기",
     "BtnDeleteStartup": "삭제",
-    "BtnHostsGuardOff": "Hosts 보호: 끔",
-    "BtnHostsGuardOn": "Hosts 보호: 켬",
     "BtnRestoreSelectedSnapshot": "선택한 스냅샷 복원",
     "BtnSnapshotDiff": "스냅샷 기록 및 비교",
     "LblPostActionTitle": "완료 후:",
     "LblSnapshotDiffMeta": "총 항목: {0} | 변경됨: {1} | 생성: {2}",
     "MsgConfirmDeleteStartup": "시작 프로그램 항목 '{0}'을(를) 영구 삭제할까요?",
-    "MsgHostsGuardDisabled": "Windows hosts에서 원격 분석 항목을 제거했습니다.",
-    "MsgHostsGuardEnabled": "백업과 함께 원격 분석/광고 hosts 보호를 켰습니다.",
     "MsgImportedPcApps": "이 PC에서 설치된 Winget 앱 {0}개를 가져왔습니다.",
     "MsgWingetJsonExported": "{0}개 패키지를 공식 Winget JSON 형식으로 내보냈습니다.",
     "MsgWingetJsonImported": "JSON에서 {0}개 Winget 패키지를 가져왔습니다.",
@@ -17376,7 +17204,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "빈 사용자 지정 설정을 시작했습니다(모든 프로필 선택 해제됨).",
     "LblComputerNameTitle": "컴퓨터 이름:",
     "HintComputerName": "PC-이름",
-    "BtnApplyComputerName": "이름 변경",
     "MsgComputerNameApplied": "컴퓨터 이름이 업데이트되었습니다.",
     "MsgComputerNameInvalid": "유효한 Windows 컴퓨터 이름을 입력하세요(1~15자: 영숫자 또는 '-'만 가능, '-'로 시작/끝나거나 숫자만 불가).",
     "MsgComputerNameReboot": "컴퓨터 이름이 변경되었습니다. 이름 변경을 완료하려면 Windows를 다시 시작하세요.",
@@ -17399,12 +17226,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "불필요한 앱 및 AI 제거",
     "OptQuickTweaks": "개인정보 및 성능 최적화",
     "BtnAppsTools": "도구",
-    "BtnGoApply": "선택 항목 적용",
-    "NavStepApps": "1. 앱",
-    "NavStepGpu": "2. GPU",
-    "NavStepCleanup": "3. 정리",
-    "NavStepTweaks": "4. 트윅",
-    "NavStepApply": "5. 적용",
     "BtnHomeExpressStart": "권장 설정",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
     "ExpressStep1Badge": "간편 · 단계 1 / 3",
@@ -17426,8 +17247,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "QUEUED CHANGES",
     "BtnSidePreview": "미리보기",
     "BtnSideApply": "Apply",
-    "BtnSideApplyCount": "적용 ({0})",
-    "LblSideMetaSummary": "{0} · {1} queued",
     "LblSideNavTitle": "WORKSPACE",
     "NavSideHome": "대시보드 & 간편",
     "NavSideApps": "앱 설치",
@@ -17439,7 +17258,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "지금 캐시 정리",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
     "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
-    "BtnApplyTestOnly": "테스트 실행 ({0}개)"
+    "BtnApplyTestOnly": "테스트 실행 ({0}개)",
+    "HomeExpressBtnSub": "스마트 점검, 정리, 최적화 및 최고 속도 DNS",
+    "HomeCustomBtnSub": "모든 설정과 앱을 단계별로 직접 선택",
+    "OptHostsGuardQueue": "원격 측정 호스트 차단",
+    "MsgServicesQueued": "{0}개 서비스 변경이 대기열에 추가되었습니다.",
+    "MsgConfirmElevateToApply": "관리자 권한이 필요합니다.\n\n관리자로 다시 시작하고 설정을 자동 적용할까요?",
+    "StageMaint": "1. 점검",
+    "StageTweaks": "2. 최적화 & DNS",
+    "StageCleanup": "3. 정리",
+    "StageApps": "4. 앱 설치",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "업데이트",
+    "LblReviewPrefixPower": "전원",
+    "LblReviewPrefixPc": "PC",
+    "ReviewHighlightRestore": "복원 지점",
+    "ReviewHighlightCleanup": "정리 {0}개",
+    "ReviewHighlightTweaks": "최적화 {0}개",
+    "ReviewHighlightApps": "앱 {0}개"
   },
   "it-IT": {
     "_meta": {
@@ -17688,11 +17524,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "Attività pianificata",
     "GpuWuOffline": "Offline o Windows Update irraggiungibile. Controlla il portale del venditore.",
     "OptDryRunGui": "Solo test (non modificare Windows)",
-    "BtnPreviewPlan": "Comandi di anteprima",
     "MsgDryRunDone": "Anteprima della simulazione generata (nessuna modifica applicata a Windows).",
     "ReviewDiskWarnText": "Spazio libero insufficiente sull'unità di sistema ({0} GB liberi). Strumenti di sviluppo di grandi dimensioni potrebbero richiedere più spazio su disco.",
     "BtnHomeReloadLast": "Ultimo profilo",
-    "BtnApplyPowerPlan": "Attiva",
     "BtnAppsOffline": "Pacchetto offline",
     "BtnMaintHealth": "Ripara DISM + SFC",
     "BtnMaintNetFlush": "Svuota DNS e Winsock",
@@ -17713,11 +17547,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "Rimuovere i blocchi di Edge e reinstallare Microsoft Edge via Winget?",
     "MsgConfirmRestoreSnapshot": "Ripristinare il registro allo snapshot precedente a WinForge?",
     "MsgConfirmServicesRestore": "Ripristinare i servizi Windows modificati all'avvio originale?",
-    "MsgConfirmServicesSafe": "Applicare la modalità consigliata a {0} servizi opzionali sicuri?",
     "MsgEdgeRestored": "Criteri Edge rimossi e browser ripristinato.",
     "MsgMaintDone": "Manutenzione completata.",
     "MsgOfflineBundleDone": "Download offline completato: {0} riusciti, {1} falliti.",
-    "MsgPowerPlanApplied": "Combinazione risparmio energia aggiornata.",
     "MsgServicesRestored": "Snapshot servizi Windows ripristinato.",
     "MsgSnapshotRestored": "Snapshot registro ripristinato: {0} OK, {1} falliti.",
     "PowerPlanUltimate": "Prestazioni eccellenti",
@@ -17757,15 +17589,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "Importa app PC",
     "BtnAppsImportWinget": "Importa JSON",
     "BtnDeleteStartup": "Elimina",
-    "BtnHostsGuardOff": "Protezione Hosts: Off",
-    "BtnHostsGuardOn": "Protezione Hosts: On",
     "BtnRestoreSelectedSnapshot": "Ripristina snapshot scelto",
     "BtnSnapshotDiff": "Cronologia e Diff",
     "LblPostActionTitle": "Dopo l'esecuzione:",
     "LblSnapshotDiffMeta": "Voci: {0} | Modificate: {1} | Data: {2}",
     "MsgConfirmDeleteStartup": "Rimuovere definitivamente la voce di avvio '{0}'?",
-    "MsgHostsGuardDisabled": "Voci di telemetria WinForge rimosse da hosts.",
-    "MsgHostsGuardEnabled": "Protezione hosts telemetria e annunci attivata con backup.",
     "MsgImportedPcApps": "Importate {0} app Winget installate su questo PC.",
     "MsgWingetJsonExported": "Esportati {0} pacchetti in formato JSON Winget ufficiale.",
     "MsgWingetJsonImported": "Importati {0} pacchetti Winget da JSON.",
@@ -17782,7 +17610,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "Configurazione personalizzata pulita avviata (selezioni profilo azzerate).",
     "LblComputerNameTitle": "Nome computer:",
     "HintComputerName": "NOME-PC",
-    "BtnApplyComputerName": "Rinomina PC",
     "MsgComputerNameApplied": "Nome computer aggiornato.",
     "MsgComputerNameInvalid": "Inserisci un nome computer Windows valido (1-15 caratteri: lettere, cifre o '-'; non può iniziare/finire con '-' né essere solo cifre).",
     "MsgComputerNameReboot": "Nome computer modificato. Riavvia Windows per completare la ridenominazione.",
@@ -17805,12 +17632,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "Rimuovi bloatware e IA",
     "OptQuickTweaks": "Privacy e prestazioni",
     "BtnAppsTools": "Strumenti",
-    "BtnGoApply": "Applica selezione",
-    "NavStepApps": "1. App",
-    "NavStepGpu": "2. GPU",
-    "NavStepCleanup": "3. Pulizia",
-    "NavStepTweaks": "4. Ottimizza",
-    "NavStepApply": "5. Applica",
     "BtnHomeExpressStart": "Configurazione consigliata",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
     "ExpressStep1Badge": "EXPRESS · PASSO 1 / 3",
@@ -17832,8 +17653,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "QUEUED CHANGES",
     "BtnSidePreview": "Preview",
     "BtnSideApply": "Apply",
-    "BtnSideApplyCount": "Apply ({0})",
-    "LblSideMetaSummary": "{0} · {1} queued",
     "LblSideNavTitle": "WORKSPACE",
     "NavSideHome": "Dashboard & Express",
     "NavSideApps": "Apps Installer",
@@ -17845,7 +17664,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
     "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
-    "BtnApplyTestOnly": "Esegui test ({0} azioni)"
+    "BtnApplyTestOnly": "Esegui test ({0} azioni)",
+    "HomeExpressBtnSub": "Controllo, pulizia sicura, tweak e DNS più veloce",
+    "HomeCustomBtnSub": "Scegli ogni impostazione passo dopo passo",
+    "OptHostsGuardQueue": "Blocca host di telemetria",
+    "MsgServicesQueued": "{0} modifiche ai servizi messe in coda.",
+    "MsgConfirmElevateToApply": "Sono necessari i diritti di amministratore.\n\nRiavviare come amministratore e applicare automaticamente?",
+    "StageMaint": "1. Controllo",
+    "StageTweaks": "2. Tweak & DNS",
+    "StageCleanup": "3. Pulizia",
+    "StageApps": "4. Applicazioni",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "Aggiornamenti",
+    "LblReviewPrefixPower": "Energia",
+    "LblReviewPrefixPc": "PC",
+    "ReviewHighlightRestore": "Punto di ripristino",
+    "ReviewHighlightCleanup": "{0} pulizia",
+    "ReviewHighlightTweaks": "{0} tweak",
+    "ReviewHighlightApps": "{0} app"
   },
   "ar-SA": {
     "_meta": {
@@ -18094,11 +17930,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "المهمة المجدولة",
     "GpuWuOffline": "غير متصل أو Windows Update غير قابل للوصول. تحقق من بوابة البائع.",
     "OptDryRunGui": "اختبار فقط (دون تعديل Windows)",
-    "BtnPreviewPlan": "أوامر المعاينة",
     "MsgDryRunDone": "تم إنشاء معاينة المحاكاة (لم يتم تطبيق أي تغييرات على نظام التشغيل Windows).",
     "ReviewDiskWarnText": "مساحة حرة منخفضة على محرك أقراص النظام ({0} جيجابايت خالية). قد تتطلب أدوات التطوير الكبيرة مساحة أكبر على القرص.",
     "BtnHomeReloadLast": "الملف الشخصي الأخير",
-    "BtnApplyPowerPlan": "تفعيل",
     "BtnAppsOffline": "حزمة غير متصلة",
     "BtnMaintHealth": "إصلاح DISM + SFC",
     "BtnMaintNetFlush": "تنظيف DNS و Winsock",
@@ -18119,11 +17953,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "مسح سياسات حظر Edge وإعادة تثبيت Microsoft Edge عبر Winget؟",
     "MsgConfirmRestoreSnapshot": "استعادة السجل إلى اللقطة السابقة لـ WinForge؟",
     "MsgConfirmServicesRestore": "استعادة خدمات Windows المعدلة إلى وضع البدء الأصلي؟",
-    "MsgConfirmServicesSafe": "تطبيق البدء الموصى به على {0} خدمة آمنة؟",
     "MsgEdgeRestored": "تمت إزالة حظر Edge واستعادة المتصفح.",
     "MsgMaintDone": "اكتملت مهمة الصيانة.",
     "MsgOfflineBundleDone": "انتهى التنزيل غير المتصل: {0} نجح، {1} فشل.",
-    "MsgPowerPlanApplied": "تم تحديث خطة الطاقة النشطة.",
     "MsgServicesRestored": "تمت استعادة لقطة الخدمات.",
     "MsgSnapshotRestored": "تمت استعادة لقطة السجل: {0} نجح، {1} فشل.",
     "PowerPlanUltimate": "الأداء الفائق",
@@ -18163,15 +17995,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "استيراد تطبيقات الجهاز",
     "BtnAppsImportWinget": "استيراد JSON",
     "BtnDeleteStartup": "حذف",
-    "BtnHostsGuardOff": "حماية Hosts: متوقفة",
-    "BtnHostsGuardOn": "حماية Hosts: مفعّلة",
     "BtnRestoreSelectedSnapshot": "استعادة اللقطة المحددة",
     "BtnSnapshotDiff": "سجل اللقطات والفروق",
     "LblPostActionTitle": "بعد الانتهاء:",
     "LblSnapshotDiffMeta": "الإجمالي: {0} | المتغيرة: {1} | التاريخ: {2}",
     "MsgConfirmDeleteStartup": "هل تريد حذف عنصر بدء التشغيل '{0}' نهائياً؟",
-    "MsgHostsGuardDisabled": "تمت إزالة قيود القياس من ملف hosts.",
-    "MsgHostsGuardEnabled": "تم تفعيل حماية hosts ضد التتبع والإعلانات مع نسخة احتياطية.",
     "MsgImportedPcApps": "تم استيراد {0} تطبيق Winget مثبت من هذا الجهاز.",
     "MsgWingetJsonExported": "تم تصدير {0} حزمة بتنسيق Winget JSON الرسمي.",
     "MsgWingetJsonImported": "تم استيراد {0} حزمة Winget من ملف JSON.",
@@ -18188,7 +18016,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "بدأ إعداد مخصص فارغ (تم مسح جميع تحديدات الملف التعريفي).",
     "LblComputerNameTitle": "اسم الكمبيوتر:",
     "HintComputerName": "اسم-الجهاز",
-    "BtnApplyComputerName": "إعادة التسمية",
     "MsgComputerNameApplied": "تم تحديث اسم الكمبيوتر.",
     "MsgComputerNameInvalid": "أدخل اسم كمبيوتر Windows صالحًا (1-15 حرفًا: أحرف أو أرقام أو '-' فقط؛ لا يبدأ أو ينتهي بـ '-' ولا يكون أرقامًا فقط).",
     "MsgComputerNameReboot": "تم تغيير اسم الكمبيوتر. أعد تشغيل Windows لإكمال إعادة التسمية.",
@@ -18211,12 +18038,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "إزالة التطبيقات الزائدة والذكاء الاصطناعي",
     "OptQuickTweaks": "تحسينات الخصوصية والسرعة",
     "BtnAppsTools": "الأدوات",
-    "BtnGoApply": "تطبيق المحدد",
-    "NavStepApps": "1. التطبيقات",
-    "NavStepGpu": "2. الرسوميات",
-    "NavStepCleanup": "3. التنظيف",
-    "NavStepTweaks": "4. التعديلات",
-    "NavStepApply": "5. تطبيق",
     "BtnHomeExpressStart": "الإعداد الموصى به",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
     "ExpressStep1Badge": "سريع · الخطوة 1 / 3",
@@ -18238,8 +18059,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "QUEUED CHANGES",
     "BtnSidePreview": "معاينة",
     "BtnSideApply": "Apply",
-    "BtnSideApplyCount": "تطبيق ({0})",
-    "LblSideMetaSummary": "{0} · {1} queued",
     "LblSideNavTitle": "WORKSPACE",
     "NavSideHome": "لوحة التحكم",
     "NavSideApps": "مثبت التطبيقات",
@@ -18251,7 +18070,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "تنظيف الذاكرة المؤقتة",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
     "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
-    "BtnApplyTestOnly": "اختبار فقط ({0})"
+    "BtnApplyTestOnly": "اختبار فقط ({0})",
+    "HomeExpressBtnSub": "فحص ذكي وتنظيف وتحسين وأسرع DNS",
+    "HomeCustomBtnSub": "اختر كل إعداد خطوة بخطوة",
+    "OptHostsGuardQueue": "حظر مضيفي التتبع (Hosts)",
+    "MsgServicesQueued": "تمت إضافة {0} تغيير خدمة إلى قائمة التطبيق.",
+    "MsgConfirmElevateToApply": "مطلوب صلاحيات المسؤول.\n\nإعادة التشغيل كمسؤول والبدء تلقائيًا؟",
+    "StageMaint": "1. الفحص",
+    "StageTweaks": "2. التحسين و DNS",
+    "StageCleanup": "3. التنظيف",
+    "StageApps": "4. التطبيقات",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "التحديثات",
+    "LblReviewPrefixPower": "الطاقة",
+    "LblReviewPrefixPc": "الجهاز",
+    "ReviewHighlightRestore": "نقطة استعادة",
+    "ReviewHighlightCleanup": "{0} تنظيف",
+    "ReviewHighlightTweaks": "{0} تحسين",
+    "ReviewHighlightApps": "{0} تطبيق"
   },
   "nl-NL": {
     "_meta": {
@@ -18500,11 +18336,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "Geplande taak",
     "GpuWuOffline": "Offline of Windows Update onbereikbaar. Controleer het leveranciersportaal.",
     "OptDryRunGui": "Alleen testen (Windows niet wijzigen)",
-    "BtnPreviewPlan": "Voorbeeldopdrachten",
     "MsgDryRunDone": "Simulatievoorbeeld gegenereerd (geen wijzigingen toegepast op Windows).",
     "ReviewDiskWarnText": "Weinig vrije ruimte op systeemschijf ({0} GB vrij). Grote ontwikkeltools hebben mogelijk meer schijfruimte nodig.",
     "BtnHomeReloadLast": "Laatste profiel",
-    "BtnApplyPowerPlan": "Activeren",
     "BtnAppsOffline": "Offline bundel",
     "BtnMaintHealth": "DISM + SFC herstel",
     "BtnMaintNetFlush": "DNS & Winsock legen",
@@ -18525,11 +18359,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "Edge-blokkades wissen en Microsoft Edge opnieuw installeren via Winget?",
     "MsgConfirmRestoreSnapshot": "Register herstellen naar snapshot vóór WinForge?",
     "MsgConfirmServicesRestore": "Gewijzigde Windows-services herstellen naar oorspronkelijke startmodus?",
-    "MsgConfirmServicesSafe": "Aanbevolen startmodus toepassen op {0} veilige services?",
     "MsgEdgeRestored": "Edge-beleid gewist en browser hersteld.",
     "MsgMaintDone": "Onderhoudstaak voltooid.",
     "MsgOfflineBundleDone": "Offline download voltooid: {0} gelukt, {1} mislukt.",
-    "MsgPowerPlanApplied": "Actief energiebeheerschema bijgewerkt.",
     "MsgServicesRestored": "Snapshot van Windows-services hersteld.",
     "MsgSnapshotRestored": "Registersnapshot hersteld: {0} hersteld, {1} mislukt.",
     "PowerPlanUltimate": "Ultieme prestaties",
@@ -18569,15 +18401,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "PC-apps importeren",
     "BtnAppsImportWinget": "JSON Importeren",
     "BtnDeleteStartup": "Verwijderen",
-    "BtnHostsGuardOff": "Hosts-bescherming: Uit",
-    "BtnHostsGuardOn": "Hosts-bescherming: Aan",
     "BtnRestoreSelectedSnapshot": "Geselecteerde snapshot herstellen",
     "BtnSnapshotDiff": "Snapshot-diff",
     "LblPostActionTitle": "Na afloop:",
     "LblSnapshotDiffMeta": "Items: {0} | Gewijzigd: {1} | Gemaakt: {2}",
     "MsgConfirmDeleteStartup": "Opstartitem '{0}' permanent verwijderen?",
-    "MsgHostsGuardDisabled": "WinForge-telemetrieregel uit hosts verwijderd.",
-    "MsgHostsGuardEnabled": "Telemetrie- en advertentie-hosts-bescherming met back-up actief.",
     "MsgImportedPcApps": "{0} geïnstalleerde Winget-app(s) van deze pc geïmporteerd.",
     "MsgWingetJsonExported": "{0} pakketten geëxporteerd naar officieel Winget JSON.",
     "MsgWingetJsonImported": "{0} Winget-pakketten uit JSON geïmporteerd.",
@@ -18594,7 +18422,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "Schone aangepaste setup gestart (alle profielselecties gewist).",
     "LblComputerNameTitle": "Computernaam:",
     "HintComputerName": "PC-NAAM",
-    "BtnApplyComputerName": "Hernoemen",
     "MsgComputerNameApplied": "Computernaam bijgewerkt.",
     "MsgComputerNameInvalid": "Voer een geldige Windows-computernaam in (1-15 tekens: letters, cijfers of '-'; niet beginnen/eindigen met '-' of alleen cijfers).",
     "MsgComputerNameReboot": "Computernaam gewijzigd. Start Windows opnieuw om de naamswijziging te voltooien.",
@@ -18617,12 +18444,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "Bloatware en AI verwijderen",
     "OptQuickTweaks": "Privacy en snelheid",
     "BtnAppsTools": "Hulpmiddelen",
-    "BtnGoApply": "Selectie toepassen",
-    "NavStepApps": "1. Apps",
-    "NavStepGpu": "2. GPU",
-    "NavStepCleanup": "3. Opschonen",
-    "NavStepTweaks": "4. Tweaks",
-    "NavStepApply": "5. Toepassen",
     "BtnHomeExpressStart": "Aanbevolen installatie",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
     "ExpressStep1Badge": "EXPRESS · STAP 1 / 3",
@@ -18644,8 +18465,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "QUEUED CHANGES",
     "BtnSidePreview": "Preview",
     "BtnSideApply": "Apply",
-    "BtnSideApplyCount": "Apply ({0})",
-    "LblSideMetaSummary": "{0} · {1} queued",
     "LblSideNavTitle": "WORKSPACE",
     "NavSideHome": "Dashboard & Express",
     "NavSideApps": "Apps Installer",
@@ -18657,7 +18476,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
     "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
-    "BtnApplyTestOnly": "Alleen testen ({0} acties)"
+    "BtnApplyTestOnly": "Alleen testen ({0} acties)",
+    "HomeExpressBtnSub": "Systeemcheck, opschoning, tweaks & snelste DNS",
+    "HomeCustomBtnSub": "Kies elke instelling stap voor stap zelf",
+    "OptHostsGuardQueue": "Telemetrie-hosts blokkeren",
+    "MsgServicesQueued": "{0} servicewijziging(en) in wachtrij geplaatst.",
+    "MsgConfirmElevateToApply": "Administratorrechten vereist.\n\nOpnieuw opstarten als administrator en direct starten?",
+    "StageMaint": "1. Check",
+    "StageTweaks": "2. Tweaks & DNS",
+    "StageCleanup": "3. Opschonen",
+    "StageApps": "4. Apps",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "Updates",
+    "LblReviewPrefixPower": "Energie",
+    "LblReviewPrefixPc": "PC",
+    "ReviewHighlightRestore": "Herstelpunt",
+    "ReviewHighlightCleanup": "{0} opschoning",
+    "ReviewHighlightTweaks": "{0} tweaks",
+    "ReviewHighlightApps": "{0} apps"
   },
   "pl-PL": {
     "_meta": {
@@ -18906,11 +18742,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "Zaplanowane zadanie",
     "GpuWuOffline": "Tryb offline lub usługa Windows Update nieosiągalna. Sprawdź portal dostawców.",
     "OptDryRunGui": "Tylko testuj (nie zmieniaj systemu Windows)",
-    "BtnPreviewPlan": "Podgląd poleceń",
     "MsgDryRunDone": "Wygenerowano podgląd symulacji (żadne zmiany nie zostały zastosowane w systemie Windows).",
     "ReviewDiskWarnText": "Mało wolnego miejsca na dysku systemowym ({0} GB wolnego miejsca). Duże narzędzia programistyczne mogą wymagać więcej miejsca na dysku.",
     "BtnHomeReloadLast": "Ostatni profil",
-    "BtnApplyPowerPlan": "Aktywuj",
     "BtnAppsOffline": "Paczka offline",
     "BtnMaintHealth": "Naprawa DISM + SFC",
     "BtnMaintNetFlush": "Wyczyść DNS i Winsock",
@@ -18931,11 +18765,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "Usunąć blokady Edge i zainstalować Microsoft Edge przez Winget?",
     "MsgConfirmRestoreSnapshot": "Przywrócić rejestr do migawki sprzed WinForge?",
     "MsgConfirmServicesRestore": "Przywrócić zmodyfikowane usługi Windows do pierwotnego uruchomienia?",
-    "MsgConfirmServicesSafe": "Zastosować zalecany tryb do {0} bezpiecznych usług?",
     "MsgEdgeRestored": "Zasady Edge usunięte, przeglądarka przywrócona.",
     "MsgMaintDone": "Zadanie konserwacji zakończone.",
     "MsgOfflineBundleDone": "Pobieranie offline zakończone: {0} pobrano, {1} błędów.",
-    "MsgPowerPlanApplied": "Aktywny plan zasilania zaktualizowany.",
     "MsgServicesRestored": "Przywrócono migawkę usług Windows.",
     "MsgSnapshotRestored": "Migawka rejestru przywrócona: {0} OK, {1} błędów.",
     "PowerPlanUltimate": "Najwyższa wydajność",
@@ -18975,15 +18807,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "Importuj z PC",
     "BtnAppsImportWinget": "Importuj JSON",
     "BtnDeleteStartup": "Usuń",
-    "BtnHostsGuardOff": "Ochrona Hosts: Wył",
-    "BtnHostsGuardOn": "Ochrona Hosts: Wł",
     "BtnRestoreSelectedSnapshot": "Przywróć wybraną migawkę",
     "BtnSnapshotDiff": "Historia i Diff",
     "LblPostActionTitle": "Po zakończeniu:",
     "LblSnapshotDiffMeta": "Wpisy: {0} | Zmienione: {1} | Data: {2}",
     "MsgConfirmDeleteStartup": "Trwale usunąć wpis autostartu '{0}'?",
-    "MsgHostsGuardDisabled": "Usunięto reguły telemetrii WinForge z pliku hosts.",
-    "MsgHostsGuardEnabled": "Włączono ochronę hosts przed telemetrią z kopią zapasową.",
     "MsgImportedPcApps": "Zaimportowano {0} zainstalowanych aplikacji Winget z tego PC.",
     "MsgWingetJsonExported": "Wyeksportowano {0} pakietów do formatu Winget JSON.",
     "MsgWingetJsonImported": "Zaimportowano {0} pakietów Winget z JSON.",
@@ -19000,7 +18828,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "Rozpoczęto czystą własną konfigurację (wyczyszczono wybory profilu).",
     "LblComputerNameTitle": "Nazwa komputera:",
     "HintComputerName": "NAZWA-PC",
-    "BtnApplyComputerName": "Zmień nazwę",
     "MsgComputerNameApplied": "Zaktualizowano nazwę komputera.",
     "MsgComputerNameInvalid": "Wpisz poprawną nazwę komputera Windows (1-15 znaków: litery, cyfry lub '-'; bez '-' na początku/końcu i nie same cyfry).",
     "MsgComputerNameReboot": "Zmieniono nazwę komputera. Uruchom ponownie system Windows, aby zakończyć zmianę.",
@@ -19023,12 +18850,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "Usuń zbędne aplikacje i AI",
     "OptQuickTweaks": "Prywatność i wydajność",
     "BtnAppsTools": "Narzędzia",
-    "BtnGoApply": "Zastosuj wybrane",
-    "NavStepApps": "1. Aplikacje",
-    "NavStepGpu": "2. GPU",
-    "NavStepCleanup": "3. Czyszczenie",
-    "NavStepTweaks": "4. Opcje",
-    "NavStepApply": "5. Zastosuj",
     "BtnHomeExpressStart": "Zalecana konfiguracja",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
     "ExpressStep1Badge": "EXPRESS · KROK 1 / 3",
@@ -19050,8 +18871,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "QUEUED CHANGES",
     "BtnSidePreview": "Preview",
     "BtnSideApply": "Apply",
-    "BtnSideApplyCount": "Apply ({0})",
-    "LblSideMetaSummary": "{0} · {1} queued",
     "LblSideNavTitle": "WORKSPACE",
     "NavSideHome": "Dashboard & Express",
     "NavSideApps": "Apps Installer",
@@ -19063,7 +18882,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
     "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
-    "BtnApplyTestOnly": "Tylko test ({0} akcji)"
+    "BtnApplyTestOnly": "Tylko test ({0} akcji)",
+    "HomeExpressBtnSub": "Konserwacja, czyszczenie, poprawki i najszybszy DNS",
+    "HomeCustomBtnSub": "Wybierz każde ustawienie krok po kroku",
+    "OptHostsGuardQueue": "Blokuj hosty telemetrii",
+    "MsgServicesQueued": "Dodano {0} zmian(y) usług do kolejki końcowej.",
+    "MsgConfirmElevateToApply": "Wymagane uprawnienia administratora.\n\nUruchomić ponownie jako administrator i zastosować automatycznie?",
+    "StageMaint": "1. Kontrola",
+    "StageTweaks": "2. Poprawki & DNS",
+    "StageCleanup": "3. Czyszczenie",
+    "StageApps": "4. Aplikacje",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "Aktualizacje",
+    "LblReviewPrefixPower": "Zasilanie",
+    "LblReviewPrefixPc": "Komputer",
+    "ReviewHighlightRestore": "Punkt przywracania",
+    "ReviewHighlightCleanup": "{0} czyszczenie",
+    "ReviewHighlightTweaks": "{0} poprawek",
+    "ReviewHighlightApps": "{0} aplikacji"
   },
   "uk-UA": {
     "_meta": {
@@ -19312,11 +19148,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "Заплановане завдання",
     "GpuWuOffline": "Офлайн або служба Windows Update недоступна. Перевірте портал постачальника.",
     "OptDryRunGui": "Лише тест (не змінювати Windows)",
-    "BtnPreviewPlan": "Команди попереднього перегляду",
     "MsgDryRunDone": "Створено попередній перегляд симуляції (до Windows не застосовано жодних змін).",
     "ReviewDiskWarnText": "Мало вільного місця на системному диску ({0} Гб вільного місця). Для великих засобів розробки може знадобитися більше дискового простору.",
     "BtnHomeReloadLast": "Останній профіль",
-    "BtnApplyPowerPlan": "Активувати",
     "BtnAppsOffline": "Офлайн-пакет",
     "BtnMaintHealth": "Ремонт DISM + SFC",
     "BtnMaintNetFlush": "Скинути DNS і Winsock",
@@ -19337,11 +19171,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "Очистити блокування Edge та перевстановити Microsoft Edge через Winget?",
     "MsgConfirmRestoreSnapshot": "Відновити реєстр до знімка до WinForge?",
     "MsgConfirmServicesRestore": "Відновити змінені служби Windows до початкового запуску?",
-    "MsgConfirmServicesSafe": "Застосувати рекомендований запуск до {0} безпечних служб?",
     "MsgEdgeRestored": "Політики Edge очищено, браузер відновлено.",
     "MsgMaintDone": "Завдання обслуговування виконано.",
     "MsgOfflineBundleDone": "Офлайн-завантаження завершено: {0} успішно, {1} помилок.",
-    "MsgPowerPlanApplied": "Активний план живлення оновлено.",
     "MsgServicesRestored": "Знімок служб Windows відновлено.",
     "MsgSnapshotRestored": "Знімок реєстру відновлено: {0} успішно, {1} помилок.",
     "PowerPlanUltimate": "Максимальна продуктивність",
@@ -19381,15 +19213,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "Імпорт із ПК",
     "BtnAppsImportWinget": "Імпорт JSON",
     "BtnDeleteStartup": "Видалити",
-    "BtnHostsGuardOff": "Захист Hosts: Вимк",
-    "BtnHostsGuardOn": "Захист Hosts: Увімк",
     "BtnRestoreSelectedSnapshot": "Відновити вибраний знімок",
     "BtnSnapshotDiff": "Історія та Diff",
     "LblPostActionTitle": "Після завершення:",
     "LblSnapshotDiffMeta": "Записів: {0} | Змінено: {1} | Дата: {2}",
     "MsgConfirmDeleteStartup": "Назавжди видалити запис автозапуску '{0}'?",
-    "MsgHostsGuardDisabled": "Записи телеметрії WinForge видалено з файлу hosts.",
-    "MsgHostsGuardEnabled": "Увімкнено захист hosts від телеметрії з резервною копією.",
     "MsgImportedPcApps": "Імпортовано встановлених програм Winget із ПК: {0}.",
     "MsgWingetJsonExported": "Експортовано {0} пакетів у формат Winget JSON.",
     "MsgWingetJsonImported": "Імпортовано {0} пакетів Winget із JSON.",
@@ -19406,7 +19234,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "Запущено чисте власне налаштування (усі вибори профілю очищено).",
     "LblComputerNameTitle": "Ім’я комп’ютера:",
     "HintComputerName": "ІМЯ-ПК",
-    "BtnApplyComputerName": "Перейменувати",
     "MsgComputerNameApplied": "Ім’я комп’ютера оновлено.",
     "MsgComputerNameInvalid": "Введіть дійсне ім’я комп’ютера (1-15 символів: літери, цифри або '-'; не може починатися/закінчуватися '-' або містити лише цифри).",
     "MsgComputerNameReboot": "Ім’я комп’ютера змінено. Перезавантажте Windows для завершення перейменування.",
@@ -19429,12 +19256,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "Видалити зайве та ШІ",
     "OptQuickTweaks": "Приватність і швидкодія",
     "BtnAppsTools": "Інструменти",
-    "BtnGoApply": "Застосувати вибране",
-    "NavStepApps": "1. Програми",
-    "NavStepGpu": "2. GPU",
-    "NavStepCleanup": "3. Очищення",
-    "NavStepTweaks": "4. Налаштування",
-    "NavStepApply": "5. Застосувати",
     "BtnHomeExpressStart": "Рекомендоване налаштування",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
     "ExpressStep1Badge": "ЕКСПРЕС · КРОК 1 / 3",
@@ -19456,8 +19277,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "QUEUED CHANGES",
     "BtnSidePreview": "Preview",
     "BtnSideApply": "Apply",
-    "BtnSideApplyCount": "Apply ({0})",
-    "LblSideMetaSummary": "{0} · {1} queued",
     "LblSideNavTitle": "WORKSPACE",
     "NavSideHome": "Dashboard & Express",
     "NavSideApps": "Apps Installer",
@@ -19469,7 +19288,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
     "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
-    "BtnApplyTestOnly": "Лише тест ({0})"
+    "BtnApplyTestOnly": "Лише тест ({0})",
+    "HomeExpressBtnSub": "Перевірка, очищення, твіки та швидкий DNS",
+    "HomeCustomBtnSub": "Оберіть кожне налаштування крок за кроком",
+    "OptHostsGuardQueue": "Блокувати хости телеметрії",
+    "MsgServicesQueued": "Додано {0} змін служб до черги.",
+    "MsgConfirmElevateToApply": "Потрібні права адміністратора.\n\nПерезапустити та застосувати автоматично?",
+    "StageMaint": "1. Перевірка",
+    "StageTweaks": "2. Твіки і DNS",
+    "StageCleanup": "3. Очищення",
+    "StageApps": "4. Програми",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "Оновлення",
+    "LblReviewPrefixPower": "Живлення",
+    "LblReviewPrefixPc": "ПК",
+    "ReviewHighlightRestore": "Точка відновлення",
+    "ReviewHighlightCleanup": "Очищення: {0}",
+    "ReviewHighlightTweaks": "Твіки: {0}",
+    "ReviewHighlightApps": "Програми: {0}"
   },
   "hi-IN": {
     "_meta": {
@@ -19718,11 +19554,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "निर्धारित कार्य",
     "GpuWuOffline": "ऑफ़लाइन या Windows अद्यतन पहुंच योग्य नहीं है. विक्रेता पोर्टल की जाँच करें.",
     "OptDryRunGui": "केवल परीक्षण (Windows में बदलाव न करें)",
-    "BtnPreviewPlan": "पूर्वावलोकन आदेश",
     "MsgDryRunDone": "सिमुलेशन पूर्वावलोकन उत्पन्न हुआ (विंडोज़ पर कोई परिवर्तन लागू नहीं हुआ)।",
     "ReviewDiskWarnText": "सिस्टम ड्राइव पर कम खाली स्थान ({0} जीबी मुक्त)। बड़े विकास उपकरणों के लिए अधिक डिस्क स्थान की आवश्यकता हो सकती है।",
     "BtnHomeReloadLast": "अंतिम प्रोफ़ाइल",
-    "BtnApplyPowerPlan": "सक्रिय करें",
     "BtnAppsOffline": "ऑफ़लाइन बंडल",
     "BtnMaintHealth": "DISM + SFC मरम्मत",
     "BtnMaintNetFlush": "DNS और Winsock रीसेट",
@@ -19743,11 +19577,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "Edge ब्लॉक नीतियां हटाएं और Winget से Microsoft Edge फिर इंस्टॉल करें?",
     "MsgConfirmRestoreSnapshot": "WinForge से पहले के स्नैपशॉट पर रजिस्ट्री वापस करें?",
     "MsgConfirmServicesRestore": "संशोधित Windows सेवाओं को मूल स्टार्टअप मोड पर वापस लाएं?",
-    "MsgConfirmServicesSafe": "{0} सुरक्षित वैकल्पिक सेवाओं पर अनुशंसित मोड लागू करें?",
     "MsgEdgeRestored": "Edge नीतियां साफ़ की गईं और ब्राउज़र पुनर्स्थापित हुआ।",
     "MsgMaintDone": "रखरखाव कार्य पूरा हुआ।",
     "MsgOfflineBundleDone": "ऑफ़लाइन डाउनलोड समाप्त: {0} पूर्ण, {1} विफल।",
-    "MsgPowerPlanApplied": "सक्रिय पावर प्लान अपडेट किया गया।",
     "MsgServicesRestored": "सेवा स्नैपशॉट पुनर्स्थापित किया गया।",
     "MsgSnapshotRestored": "रजिस्ट्री स्नैपशॉट पुनर्स्थापित: {0} पूर्ण, {1} विफल।",
     "PowerPlanUltimate": "अल्टीमेट परफॉर्मेंस",
@@ -19787,15 +19619,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "PC ऐप्स लाएं",
     "BtnAppsImportWinget": "JSON आयात",
     "BtnDeleteStartup": "हटाएं",
-    "BtnHostsGuardOff": "Hosts सुरक्षा: बंद",
-    "BtnHostsGuardOn": "Hosts सुरक्षा: चालू",
     "BtnRestoreSelectedSnapshot": "चयनित स्नैपशॉट पुनर्स्थापित करें",
     "BtnSnapshotDiff": "स्नैपशॉट अंतर",
     "LblPostActionTitle": "सेटअप के बाद:",
     "LblSnapshotDiffMeta": "कुल प्रविष्टियां: {0} | बदली हुई: {1} | दिनांक: {2}",
     "MsgConfirmDeleteStartup": "स्टार्टअप प्रविष्टि '{0}' स्थायी रूप से हटाएं?",
-    "MsgHostsGuardDisabled": "Windows hosts फ़ाइल से WinForge टेलीमेट्री नियम हटाए गए।",
-    "MsgHostsGuardEnabled": "बैकअप के साथ टेलीमेट्री और विज्ञापन hosts सुरक्षा सक्षम।",
     "MsgImportedPcApps": "इस PC से {0} इंस्टॉल Winget ऐप्स जोड़े गए।",
     "MsgWingetJsonExported": "{0} पैकेज आधिकारिक Winget JSON में निर्यात किए गए।",
     "MsgWingetJsonImported": "JSON से {0} Winget पैकेज आयात किए गए।",
@@ -19812,7 +19640,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "स्वच्छ कस्टम सेटअप शुरू हुआ (सभी प्रोफ़ाइल चयन साफ़ किए गए)।",
     "LblComputerNameTitle": "कंप्यूटर का नाम:",
     "HintComputerName": "PC-नाम",
-    "BtnApplyComputerName": "नाम बदलें",
     "MsgComputerNameApplied": "कंप्यूटर का नाम अपडेट किया गया।",
     "MsgComputerNameInvalid": "मान्य Windows कंप्यूटर नाम दर्ज करें (1-15 वर्ण: अक्षर, अंक या '-'; '-' से शुरू/समाप्त या केवल अंक नहीं)।",
     "MsgComputerNameReboot": "कंप्यूटर का नाम बदला गया। नाम परिवर्तन पूरा करने के लिए Windows पुनरारंभ करें।",
@@ -19835,12 +19662,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "ब्लोटवेयर और AI हटाएं",
     "OptQuickTweaks": "गोपनीयता और गति सुधार",
     "BtnAppsTools": "टूल्स",
-    "BtnGoApply": "चयन लागू करें",
-    "NavStepApps": "1. ऐप्स",
-    "NavStepGpu": "2. GPU",
-    "NavStepCleanup": "3. सफाई",
-    "NavStepTweaks": "4. ट्विक्स",
-    "NavStepApply": "5. लागू करें",
     "BtnHomeExpressStart": "अनुशंसित सेटअप",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
     "ExpressStep1Badge": "एक्सप्रेस · चरण 1 / 3",
@@ -19862,8 +19683,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "QUEUED CHANGES",
     "BtnSidePreview": "Preview",
     "BtnSideApply": "Apply",
-    "BtnSideApplyCount": "Apply ({0})",
-    "LblSideMetaSummary": "{0} · {1} queued",
     "LblSideNavTitle": "WORKSPACE",
     "NavSideHome": "Dashboard & Express",
     "NavSideApps": "Apps Installer",
@@ -19875,7 +19694,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
     "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
-    "BtnApplyTestOnly": "परीक्षण चलाएं ({0})"
+    "BtnApplyTestOnly": "परीक्षण चलाएं ({0})",
+    "HomeExpressBtnSub": "स्मार्ट जांच, सफाई, ट्वीक्स और सबसे तेज DNS",
+    "HomeCustomBtnSub": "हर सेटिंग को चरण-दर-चरण चुनें",
+    "OptHostsGuardQueue": "टेलीमेट्री होस्ट ब्लॉक करें",
+    "MsgServicesQueued": "अंतिम लागू करने के लिए {0} सेवा बदलाव कतार में हैं।",
+    "MsgConfirmElevateToApply": "सिस्टम बदलाव के लिए एडमिन अधिकार चाहिए।\n\nक्या एडमिन के रूप में पुनः प्रारंभ करें?",
+    "StageMaint": "1. जांच",
+    "StageTweaks": "2. ट्वीक्स & DNS",
+    "StageCleanup": "3. सफाई",
+    "StageApps": "4. एप्स",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "अपडेट",
+    "LblReviewPrefixPower": "पावर",
+    "LblReviewPrefixPc": "पीसी",
+    "ReviewHighlightRestore": "रिस्टोर पॉइंट",
+    "ReviewHighlightCleanup": "{0} सफाई",
+    "ReviewHighlightTweaks": "{0} ट्वीक्स",
+    "ReviewHighlightApps": "{0} एप्स"
   },
   "id-ID": {
     "_meta": {
@@ -20124,11 +19960,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "Tugas Terjadwal",
     "GpuWuOffline": "Offline atau Pembaruan Windows tidak dapat dijangkau. Periksa portal vendor.",
     "OptDryRunGui": "Hanya uji coba (jangan ubah Windows)",
-    "BtnPreviewPlan": "Perintah Pratinjau",
     "MsgDryRunDone": "Pratinjau simulasi dihasilkan (tidak ada perubahan yang diterapkan pada Windows).",
     "ReviewDiskWarnText": "Ruang kosong rendah pada drive sistem ({0} GB gratis). Alat pengembangan yang besar mungkin memerlukan lebih banyak ruang disk.",
     "BtnHomeReloadLast": "Profil Terakhir",
-    "BtnApplyPowerPlan": "Aktifkan",
     "BtnAppsOffline": "Bundel Offline",
     "BtnMaintHealth": "Perbaikan DISM + SFC",
     "BtnMaintNetFlush": "Bersihkan DNS & Winsock",
@@ -20149,11 +19983,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "Hapus kebijakan blokir Edge dan pasang ulang Microsoft Edge via Winget?",
     "MsgConfirmRestoreSnapshot": "Pulihkan registri ke snapshot sebelum WinForge?",
     "MsgConfirmServicesRestore": "Pulihkan layanan Windows yang diubah ke mode awal?",
-    "MsgConfirmServicesSafe": "Terapkan mode disarankan ke {0} layanan aman?",
     "MsgEdgeRestored": "Kebijakan Edge dihapus dan browser dipulihkan.",
     "MsgMaintDone": "Tugas pemeliharaan selesai.",
     "MsgOfflineBundleDone": "Unduhan offline selesai: {0} berhasil, {1} gagal.",
-    "MsgPowerPlanApplied": "Paket daya aktif diperbarui.",
     "MsgServicesRestored": "Snapshot layanan dipulihkan.",
     "MsgSnapshotRestored": "Snapshot registri dipulihkan: {0} berhasil, {1} gagal.",
     "PowerPlanUltimate": "Performa Tertinggi",
@@ -20193,15 +20025,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "Impor App PC",
     "BtnAppsImportWinget": "Impor JSON",
     "BtnDeleteStartup": "Hapus",
-    "BtnHostsGuardOff": "Pelindung Hosts: Mati",
-    "BtnHostsGuardOn": "Pelindung Hosts: Hidup",
     "BtnRestoreSelectedSnapshot": "Pulihkan Snapshot Terpilih",
     "BtnSnapshotDiff": "Riwayat & Diff",
     "LblPostActionTitle": "Setelah selesai:",
     "LblSnapshotDiffMeta": "Total entri: {0} | Berubah: {1} | Dibuat: {2}",
     "MsgConfirmDeleteStartup": "Hapus permanen entri startup '{0}'?",
-    "MsgHostsGuardDisabled": "Entri telemetri WinForge dihapus dari file hosts.",
-    "MsgHostsGuardEnabled": "Pelindung hosts telemetri & iklan dengan cadangan diaktifkan.",
     "MsgImportedPcApps": "{0} aplikasi Winget terpasang dari PC ini diimpor.",
     "MsgWingetJsonExported": "{0} paket diekspor ke format JSON Winget resmi.",
     "MsgWingetJsonImported": "{0} paket Winget diimpor dari JSON.",
@@ -20218,7 +20046,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "Pengaturan kustom bersih dimulai (semua pilihan profil dihapus).",
     "LblComputerNameTitle": "Nama Komputer:",
     "HintComputerName": "NAMA-PC",
-    "BtnApplyComputerName": "Ubah Nama",
     "MsgComputerNameApplied": "Nama komputer diperbarui.",
     "MsgComputerNameInvalid": "Masukkan nama komputer Windows yang valid (1-15 karakter: huruf, angka, atau '-'; tidak boleh diawali/diakhiri '-' atau hanya angka).",
     "MsgComputerNameReboot": "Nama komputer diubah. Mulai ulang Windows untuk menyelesaikan penggantian nama.",
@@ -20241,12 +20068,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "Hapus Bloatware & AI",
     "OptQuickTweaks": "Privasi & Performa",
     "BtnAppsTools": "Alat",
-    "BtnGoApply": "Terapkan Pilihan",
-    "NavStepApps": "1. Aplikasi",
-    "NavStepGpu": "2. GPU",
-    "NavStepCleanup": "3. Pembersihan",
-    "NavStepTweaks": "4. Tweak",
-    "NavStepApply": "5. Terapkan",
     "BtnHomeExpressStart": "Pengaturan Direkomendasikan",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
     "ExpressStep1Badge": "EKSPRES · LANGKAH 1 / 3",
@@ -20268,8 +20089,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "QUEUED CHANGES",
     "BtnSidePreview": "Preview",
     "BtnSideApply": "Apply",
-    "BtnSideApplyCount": "Apply ({0})",
-    "LblSideMetaSummary": "{0} · {1} queued",
     "LblSideNavTitle": "WORKSPACE",
     "NavSideHome": "Dashboard & Express",
     "NavSideApps": "Apps Installer",
@@ -20281,7 +20100,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
     "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
-    "BtnApplyTestOnly": "Jalankan Tes ({0} aksi)"
+    "BtnApplyTestOnly": "Jalankan Tes ({0} aksi)",
+    "HomeExpressBtnSub": "Perawatan pintar, pembersihan, tweak & DNS tercepat",
+    "HomeCustomBtnSub": "Pilih setiap pengaturan langkah demi langkah",
+    "OptHostsGuardQueue": "Blokir host telemetri",
+    "MsgServicesQueued": "{0} perubahan layanan masuk antrean akhir.",
+    "MsgConfirmElevateToApply": "Diperlukan hak Administrator.\n\nMulai ulang sebagai Administrator dan terapkan otomatis?",
+    "StageMaint": "1. Cek Sistem",
+    "StageTweaks": "2. Tweak & DNS",
+    "StageCleanup": "3. Pembersihan",
+    "StageApps": "4. Aplikasi",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "Pembaruan",
+    "LblReviewPrefixPower": "Daya",
+    "LblReviewPrefixPc": "PC",
+    "ReviewHighlightRestore": "Titik pemulihan",
+    "ReviewHighlightCleanup": "{0} pembersihan",
+    "ReviewHighlightTweaks": "{0} tweak",
+    "ReviewHighlightApps": "{0} aplikasi"
   },
   "vi-VN": {
     "_meta": {
@@ -20530,11 +20366,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "Nhiệm vụ theo lịch trình",
     "GpuWuOffline": "Ngoại tuyến hoặc Windows Update không thể truy cập được. Kiểm tra cổng thông tin nhà cung cấp.",
     "OptDryRunGui": "Chỉ kiểm tra (không thay đổi Windows)",
-    "BtnPreviewPlan": "Lệnh xem trước",
     "MsgDryRunDone": "Đã tạo bản xem trước mô phỏng (không có thay đổi nào được áp dụng cho Windows).",
     "ReviewDiskWarnText": "Dung lượng trống trên ổ đĩa hệ thống thấp ({0} GB miễn phí). Các công cụ phát triển lớn có thể yêu cầu nhiều dung lượng ổ đĩa hơn.",
     "BtnHomeReloadLast": "Hồ sơ cuối cùng",
-    "BtnApplyPowerPlan": "Kích hoạt",
     "BtnAppsOffline": "Gói Ngoại tuyến",
     "BtnMaintHealth": "Sửa DISM + SFC",
     "BtnMaintNetFlush": "Xóa DNS & Winsock",
@@ -20555,11 +20389,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "Xóa chính sách chặn Edge và cài lại Microsoft Edge qua Winget?",
     "MsgConfirmRestoreSnapshot": "Khôi phục registry về ảnh chụp trước WinForge?",
     "MsgConfirmServicesRestore": "Khôi phục các dịch vụ đã chỉnh về chế độ ban đầu?",
-    "MsgConfirmServicesSafe": "Áp dụng chế độ khuyến nghị cho {0} dịch vụ an toàn?",
     "MsgEdgeRestored": "Đã xóa chính sách Edge và khôi phục trình duyệt.",
     "MsgMaintDone": "Đã hoàn tất tác vụ bảo trì.",
     "MsgOfflineBundleDone": "Tải ngoại tuyến xong: {0} thành công, {1} lỗi.",
-    "MsgPowerPlanApplied": "Đã cập nhật gói nguồn hoạt động.",
     "MsgServicesRestored": "Đã khôi phục ảnh chụp dịch vụ.",
     "MsgSnapshotRestored": "Đã khôi phục ảnh chụp registry: {0} thành công, {1} lỗi.",
     "PowerPlanUltimate": "Hiệu năng Tối đa",
@@ -20599,15 +20431,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "Nhập app từ PC",
     "BtnAppsImportWinget": "Nhập JSON",
     "BtnDeleteStartup": "Xóa",
-    "BtnHostsGuardOff": "Bảo vệ Hosts: Tắt",
-    "BtnHostsGuardOn": "Bảo vệ Hosts: Bật",
     "BtnRestoreSelectedSnapshot": "Khôi phục Snapshot đã chọn",
     "BtnSnapshotDiff": "Lịch sử & Diff",
     "LblPostActionTitle": "Sau khi xong:",
     "LblSnapshotDiffMeta": "Tổng mục: {0} | Đã đổi: {1} | Tạo lúc: {2}",
     "MsgConfirmDeleteStartup": "Xóa vĩnh viễn mục khởi động '{0}'?",
-    "MsgHostsGuardDisabled": "Đã gỡ mục đo từ xa WinForge khỏi tệp hosts.",
-    "MsgHostsGuardEnabled": "Đã bật bảo vệ hosts chặn quảng cáo & đo từ xa kèm sao lưu.",
     "MsgImportedPcApps": "Đã nhập {0} ứng dụng Winget đã cài trên PC này.",
     "MsgWingetJsonExported": "Đã xuất {0} gói theo chuẩn Winget JSON.",
     "MsgWingetJsonImported": "Đã nhập {0} gói Winget từ tệp JSON.",
@@ -20624,7 +20452,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "Đã bắt đầu thiết lập tùy chỉnh trống (đã xóa mọi lựa chọn hồ sơ).",
     "LblComputerNameTitle": "Tên máy tính:",
     "HintComputerName": "TEN-MAY",
-    "BtnApplyComputerName": "Đổi tên PC",
     "MsgComputerNameApplied": "Đã cập nhật tên máy tính.",
     "MsgComputerNameInvalid": "Nhập tên máy tính Windows hợp lệ (1-15 ký tự: chữ cái, số hoặc '-'; không bắt đầu/kết thúc bằng '-' hoặc chỉ gồm số).",
     "MsgComputerNameReboot": "Đã đổi tên máy tính. Khởi động lại Windows để hoàn tất việc đổi tên.",
@@ -20647,12 +20474,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "Gỡ ứng dụng rác & AI",
     "OptQuickTweaks": "Quyền riêng tư & Hiệu năng",
     "BtnAppsTools": "Công cụ",
-    "BtnGoApply": "Áp dụng mục đã chọn",
-    "NavStepApps": "1. Ứng dụng",
-    "NavStepGpu": "2. GPU",
-    "NavStepCleanup": "3. Dọn dẹp",
-    "NavStepTweaks": "4. Tinh chỉnh",
-    "NavStepApply": "5. Áp dụng",
     "BtnHomeExpressStart": "Thiết lập đề xuất",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
     "ExpressStep1Badge": "NHANH · BƯỚC 1 / 3",
@@ -20674,8 +20495,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "QUEUED CHANGES",
     "BtnSidePreview": "Preview",
     "BtnSideApply": "Apply",
-    "BtnSideApplyCount": "Apply ({0})",
-    "LblSideMetaSummary": "{0} · {1} queued",
     "LblSideNavTitle": "WORKSPACE",
     "NavSideHome": "Dashboard & Express",
     "NavSideApps": "Apps Installer",
@@ -20687,7 +20506,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
     "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
-    "BtnApplyTestOnly": "Chạy thử ({0} tác vụ)"
+    "BtnApplyTestOnly": "Chạy thử ({0} tác vụ)",
+    "HomeExpressBtnSub": "Kiểm tra thông minh, dọn dẹp, tinh chỉnh & DNS nhanh nhất",
+    "HomeCustomBtnSub": "Chọn từng cài đặt và ứng dụng theo từng bước",
+    "OptHostsGuardQueue": "Chặn máy chủ thu thập dữ liệu",
+    "MsgServicesQueued": "Đã đưa {0} thay đổi dịch vụ vào hàng đợi cuối.",
+    "MsgConfirmElevateToApply": "Cần quyền Quản trị viên.\n\nKhởi động lại với quyền Quản trị viên và tự động áp dụng?",
+    "StageMaint": "1. Kiểm tra",
+    "StageTweaks": "2. Tinh chỉnh & DNS",
+    "StageCleanup": "3. Dọn dẹp",
+    "StageApps": "4. Ứng dụng",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "Cập nhật",
+    "LblReviewPrefixPower": "Nguồn điện",
+    "LblReviewPrefixPc": "Máy tính",
+    "ReviewHighlightRestore": "Điểm khôi phục",
+    "ReviewHighlightCleanup": "{0} dọn dẹp",
+    "ReviewHighlightTweaks": "{0} tinh chỉnh",
+    "ReviewHighlightApps": "{0} ứng dụng"
   },
   "th-TH": {
     "_meta": {
@@ -20936,11 +20772,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "งานที่กำหนดเวลาไว้",
     "GpuWuOffline": "ไม่สามารถเข้าถึงได้แบบออฟไลน์หรือ Windows Update ตรวจสอบพอร์ทัลผู้ขาย",
     "OptDryRunGui": "ทดสอบเท่านั้น (ไม่แก้ไข Windows)",
-    "BtnPreviewPlan": "ดูตัวอย่างคำสั่ง",
     "MsgDryRunDone": "สร้างตัวอย่างการจำลองแล้ว (ไม่มีการเปลี่ยนแปลงกับ Windows)",
     "ReviewDiskWarnText": "พื้นที่ว่างบนไดรฟ์ระบบเหลือน้อย ({0} GB ฟรี) เครื่องมือพัฒนาขนาดใหญ่อาจต้องใช้พื้นที่ดิสก์มากขึ้น",
     "BtnHomeReloadLast": "โปรไฟล์ล่าสุด",
-    "BtnApplyPowerPlan": "ใช้งาน",
     "BtnAppsOffline": "ชุดออฟไลน์",
     "BtnMaintHealth": "ซ่อม DISM + SFC",
     "BtnMaintNetFlush": "ล้าง DNS และ Winsock",
@@ -20961,11 +20795,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "ล้างนโยบายบล็อก Edge และติดตั้ง Microsoft Edge ใหม่ผ่าน Winget หรือไม่?",
     "MsgConfirmRestoreSnapshot": "กู้คืนรีจิสตรีกลับไปยังสแนปช็อตก่อน WinForge หรือไม่?",
     "MsgConfirmServicesRestore": "กู้คืนบริการ Windows ที่แก้ไขกลับสู่โหมดเริ่มต้นเดิมหรือไม่?",
-    "MsgConfirmServicesSafe": "ใช้โหมดเริ่มต้นที่แนะนำกับ {0} บริการที่ปลอดภัยหรือไม่?",
     "MsgEdgeRestored": "ล้างนโยบาย Edge และกู้คืนเบราว์เซอร์แล้ว",
     "MsgMaintDone": "งานบำรุงรักษาเสร็จสมบูรณ์",
     "MsgOfflineBundleDone": "ดาวน์โหลดออฟไลน์เสร็จสิ้น: สำเร็จ {0}, ล้มเหลว {1}",
-    "MsgPowerPlanApplied": "อัปเดตแผนพลังงานที่ใช้งานอยู่แล้ว",
     "MsgServicesRestored": "กู้คืนสแนปช็อตบริการแล้ว",
     "MsgSnapshotRestored": "กู้คืนสแนปช็อตรีจิสตรี: สำเร็จ {0}, ล้มเหลว {1}",
     "PowerPlanUltimate": "ประสิทธิภาพสูงสุด",
@@ -21005,15 +20837,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "นำเข้าแอปเครื่องนี้",
     "BtnAppsImportWinget": "นำเข้า JSON",
     "BtnDeleteStartup": "ลบ",
-    "BtnHostsGuardOff": "ป้องกัน Hosts: ปิด",
-    "BtnHostsGuardOn": "ป้องกัน Hosts: เปิด",
     "BtnRestoreSelectedSnapshot": "กู้คืนสแนปช็อตที่เลือก",
     "BtnSnapshotDiff": "ประวัติและ Diff",
     "LblPostActionTitle": "หลังเสร็จสิ้น:",
     "LblSnapshotDiffMeta": "ทั้งหมด: {0} | เปลี่ยนแปลง: {1} | สร้าง: {2}",
     "MsgConfirmDeleteStartup": "ลบรายการเริ่มต้นระบบ '{0}' ถาวรหรือไม่?",
-    "MsgHostsGuardDisabled": "ลบรายการเทเลเมทรี WinForge ออกจากไฟล์ hosts แล้ว",
-    "MsgHostsGuardEnabled": "เปิดใช้การป้องกัน hosts พร้อมไฟล์สำรองแล้ว",
     "MsgImportedPcApps": "นำเข้าแอป Winget จากเครื่องนี้ {0} รายการแล้ว",
     "MsgWingetJsonExported": "ส่งออก {0} แพ็กเกจเป็นรูปแบบ Winget JSON แล้ว",
     "MsgWingetJsonImported": "นำเข้า {0} แพ็กเกจ Winget จาก JSON แล้ว",
@@ -21030,7 +20858,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "เริ่มการตั้งค่าเองแบบว่างแล้ว (ล้างการเลือกโปรไฟล์ทั้งหมด)",
     "LblComputerNameTitle": "ชื่อคอมพิวเตอร์:",
     "HintComputerName": "ชื่อ-PC",
-    "BtnApplyComputerName": "เปลี่ยนชื่อ",
     "MsgComputerNameApplied": "อัปเดตชื่อคอมพิวเตอร์แล้ว",
     "MsgComputerNameInvalid": "ป้อนชื่อคอมพิวเตอร์ Windows ที่ถูกต้อง (1-15 ตัวอักษร: ตัวอักษร ตัวเลข หรือ '-' ห้ามขึ้นต้น/ลงท้ายด้วย '-' หรือมีแต่ตัวเลข)",
     "MsgComputerNameReboot": "เปลี่ยนชื่อคอมพิวเตอร์แล้ว รีสตาร์ท Windows เพื่อดำเนินการให้เสร็จสมบูรณ์",
@@ -21053,12 +20880,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "ลบแอปส่วนเกินและ AI",
     "OptQuickTweaks": "ปรับแต่งความเป็นส่วนตัวและความเร็ว",
     "BtnAppsTools": "เครื่องมือ",
-    "BtnGoApply": "ไปที่หน้าติดตั้ง",
-    "NavStepApps": "1. แอป",
-    "NavStepGpu": "2. GPU",
-    "NavStepCleanup": "3. ล้างระบบ",
-    "NavStepTweaks": "4. ปรับแต่ง",
-    "NavStepApply": "5. ดำเนินการ",
     "BtnHomeExpressStart": "การตั้งค่าที่แนะนำ",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
     "ExpressStep1Badge": "ด่วน · ขั้นตอน 1 / 3",
@@ -21080,8 +20901,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "QUEUED CHANGES",
     "BtnSidePreview": "Preview",
     "BtnSideApply": "Apply",
-    "BtnSideApplyCount": "Apply ({0})",
-    "LblSideMetaSummary": "{0} · {1} queued",
     "LblSideNavTitle": "WORKSPACE",
     "NavSideHome": "Dashboard & Express",
     "NavSideApps": "Apps Installer",
@@ -21093,7 +20912,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
     "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
-    "BtnApplyTestOnly": "ทดสอบเท่านั้น ({0})"
+    "BtnApplyTestOnly": "ทดสอบเท่านั้น ({0})",
+    "HomeExpressBtnSub": "ตรวจสอบ ล้างขยะ ปรับแต่ง และ DNS ที่เร็วที่สุด",
+    "HomeCustomBtnSub": "เลือกทุกการตั้งค่าทีละขั้นตอน",
+    "OptHostsGuardQueue": "บล็อกโฮสต์เทเลเมทรี",
+    "MsgServicesQueued": "จัดคิวการเปลี่ยนบริการ {0} รายการแล้ว",
+    "MsgConfirmElevateToApply": "ต้องการสิทธิ์ผู้ดูแลระบบ\n\nเริ่มใหม่ในฐานะผู้ดูแลและติดตั้งอัตโนมัติหรือไม่?",
+    "StageMaint": "1. ตรวจสอบ",
+    "StageTweaks": "2. ปรับแต่ง & DNS",
+    "StageCleanup": "3. ล้างระบบ",
+    "StageApps": "4. แอป",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "อัปเดต",
+    "LblReviewPrefixPower": "พลังงาน",
+    "LblReviewPrefixPc": "คอมพิวเตอร์",
+    "ReviewHighlightRestore": "จุดคืนค่า",
+    "ReviewHighlightCleanup": "ล้าง {0}",
+    "ReviewHighlightTweaks": "ปรับแต่ง {0}",
+    "ReviewHighlightApps": "แอป {0}"
   },
   "sv-SE": {
     "_meta": {
@@ -21342,11 +21178,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "Schemalagd uppgift",
     "GpuWuOffline": "Offline eller Windows Update går inte att nå. Kontrollera leverantörsportalen.",
     "OptDryRunGui": "Endast test (ändra inte Windows)",
-    "BtnPreviewPlan": "Förhandsgranska kommandon",
     "MsgDryRunDone": "Simuleringsförhandsvisning genererad (inga ändringar tillämpas på Windows).",
     "ReviewDiskWarnText": "Lite ledigt utrymme på systemenheten ({0} GB ledigt). Stora utvecklingsverktyg kan kräva mer diskutrymme.",
     "BtnHomeReloadLast": "Senaste profilen",
-    "BtnApplyPowerPlan": "Aktivera",
     "BtnAppsOffline": "Offlinepaket",
     "BtnMaintHealth": "DISM + SFC-reparation",
     "BtnMaintNetFlush": "Rensa DNS & Winsock",
@@ -21367,11 +21201,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "Ta bort Edge-blockering och installera om Microsoft Edge via Winget?",
     "MsgConfirmRestoreSnapshot": "Återställ registret till ögonblicksbilden före WinForge?",
     "MsgConfirmServicesRestore": "Återställ ändrade tjänster till ursprungliga startlägen?",
-    "MsgConfirmServicesSafe": "Tillämpa rekommenderat läge på {0} säkra tjänster?",
     "MsgEdgeRestored": "Edge-principer rensade och webbläsaren återställd.",
     "MsgMaintDone": "Underhållsuppgift slutförd.",
     "MsgOfflineBundleDone": "Offlinenedladdning klar: {0} lyckades, {1} misslyckades.",
-    "MsgPowerPlanApplied": "Aktivt energischema uppdaterat.",
     "MsgServicesRestored": "Tjänsternas ögonblicksbild återställd.",
     "MsgSnapshotRestored": "Registerbild återställd: {0} OK, {1} misslyckades.",
     "PowerPlanUltimate": "Ultimat prestanda",
@@ -21411,15 +21243,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "Importera PC-appar",
     "BtnAppsImportWinget": "Importera JSON",
     "BtnDeleteStartup": "Ta bort",
-    "BtnHostsGuardOff": "Hosts-skydd: Av",
-    "BtnHostsGuardOn": "Hosts-skydd: På",
     "BtnRestoreSelectedSnapshot": "Återställ vald ögonblicksbild",
     "BtnSnapshotDiff": "Historik & Diff",
     "LblPostActionTitle": "Efter installation:",
     "LblSnapshotDiffMeta": "Poster: {0} | Ändrade: {1} | Skapad: {2}",
     "MsgConfirmDeleteStartup": "Ta bort autostartpost '{0}' permanent?",
-    "MsgHostsGuardDisabled": "Tog bort WinForge-telemetri från hosts-filen.",
-    "MsgHostsGuardEnabled": "Aktiverade hosts-skydd för telemetri & annonser med säkerhetskopia.",
     "MsgImportedPcApps": "Importerade {0} installerade Winget-app(ar) från denna PC.",
     "MsgWingetJsonExported": "Exporterade {0} paket i officiellt Winget JSON-format.",
     "MsgWingetJsonImported": "Importerade {0} Winget-paket från JSON.",
@@ -21436,7 +21264,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "Startade ren anpassad konfiguration (alla profilval rensade).",
     "LblComputerNameTitle": "Datornamn:",
     "HintComputerName": "DATORNAMN",
-    "BtnApplyComputerName": "Byt namn",
     "MsgComputerNameApplied": "Datornamnet har uppdaterats.",
     "MsgComputerNameInvalid": "Ange ett giltigt Windows-datornamn (1-15 tecken: bokstäver, siffror eller '-'; får inte börja/sluta med '-' eller bara vara siffror).",
     "MsgComputerNameReboot": "Datornamnet ändrades. Starta om Windows för att slutföra namnbytet.",
@@ -21459,12 +21286,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "Ta bort bloatware & AI",
     "OptQuickTweaks": "Integritet och prestanda",
     "BtnAppsTools": "Verktyg",
-    "BtnGoApply": "Tillämpa valda",
-    "NavStepApps": "1. Appar",
-    "NavStepGpu": "2. GPU",
-    "NavStepCleanup": "3. Rensning",
-    "NavStepTweaks": "4. Tweaks",
-    "NavStepApply": "5. Tillämpa",
     "BtnHomeExpressStart": "Rekommenderad installation",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
     "ExpressStep1Badge": "EXPRESS · STEG 1 / 3",
@@ -21486,8 +21307,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "QUEUED CHANGES",
     "BtnSidePreview": "Preview",
     "BtnSideApply": "Apply",
-    "BtnSideApplyCount": "Apply ({0})",
-    "LblSideMetaSummary": "{0} · {1} queued",
     "LblSideNavTitle": "WORKSPACE",
     "NavSideHome": "Dashboard & Express",
     "NavSideApps": "Apps Installer",
@@ -21499,7 +21318,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
     "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
-    "BtnApplyTestOnly": "Kör test ({0} åtgärder)"
+    "BtnApplyTestOnly": "Kör test ({0} åtgärder)",
+    "HomeExpressBtnSub": "Smart hälsa, rensning, optimering & snabbaste DNS",
+    "HomeCustomBtnSub": "Granska och välj varje inställning steg för steg",
+    "OptHostsGuardQueue": "Blockera telemetri-värdar",
+    "MsgServicesQueued": "Köade {0} tjänständring(ar) till slutet.",
+    "MsgConfirmElevateToApply": "Administratörsrättigheter krävs.\n\nStarta om som administratör och kör automatiskt?",
+    "StageMaint": "1. Kontroll",
+    "StageTweaks": "2. Optimering",
+    "StageCleanup": "3. Rensning",
+    "StageApps": "4. Appar",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "Uppdatering",
+    "LblReviewPrefixPower": "Energi",
+    "LblReviewPrefixPc": "Dator",
+    "ReviewHighlightRestore": "Återställningspunkt",
+    "ReviewHighlightCleanup": "{0} rensning",
+    "ReviewHighlightTweaks": "{0} justeringar",
+    "ReviewHighlightApps": "{0} appar"
   },
   "cs-CZ": {
     "_meta": {
@@ -21748,11 +21584,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "Naplánovaný úkol",
     "GpuWuOffline": "Offline nebo Windows Update nedostupné. Zkontrolujte portál dodavatele.",
     "OptDryRunGui": "Pouze test (neupravovat Windows)",
-    "BtnPreviewPlan": "Náhled příkazů",
     "MsgDryRunDone": "Vygenerován náhled simulace (pro Windows nebyly použity žádné změny).",
     "ReviewDiskWarnText": "Málo volného místa na systémové jednotce ({0} GB volného místa). Velké vývojové nástroje mohou vyžadovat více místa na disku.",
     "BtnHomeReloadLast": "Poslední profil",
-    "BtnApplyPowerPlan": "Aktivovat",
     "BtnAppsOffline": "Offline balíček",
     "BtnMaintHealth": "Oprava DISM + SFC",
     "BtnMaintNetFlush": "Vyčistit DNS a Winsock",
@@ -21773,11 +21607,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "Odstranit blokace Edge a přeinstalovat Microsoft Edge přes Winget?",
     "MsgConfirmRestoreSnapshot": "Obnovit registr ze snímku před WinForge?",
     "MsgConfirmServicesRestore": "Obnovit upravené služby Windows do původního spouštění?",
-    "MsgConfirmServicesSafe": "Použít doporučený režim pro {0} bezpečných služeb?",
     "MsgEdgeRestored": "Zásady Edge smazány a prohlížeč obnoven.",
     "MsgMaintDone": "Úkol údržby dokončen.",
     "MsgOfflineBundleDone": "Offline stahování hotovo: {0} staženo, {1} selhalo.",
-    "MsgPowerPlanApplied": "Aktivní schéma napájení aktualizováno.",
     "MsgServicesRestored": "Snímek služeb Windows obnoven.",
     "MsgSnapshotRestored": "Snímek registru obnoven: {0} OK, {1} selhalo.",
     "PowerPlanUltimate": "Maximální výkon",
@@ -21817,15 +21649,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "Importovat z PC",
     "BtnAppsImportWinget": "Importovat JSON",
     "BtnDeleteStartup": "Smazat",
-    "BtnHostsGuardOff": "Ochrana Hosts: Vyp",
-    "BtnHostsGuardOn": "Ochrana Hosts: Zap",
     "BtnRestoreSelectedSnapshot": "Obnovit vybraný snímek",
     "BtnSnapshotDiff": "Historie a Diff",
     "LblPostActionTitle": "Po dokončení:",
     "LblSnapshotDiffMeta": "Položek: {0} | Změněno: {1} | Datum: {2}",
     "MsgConfirmDeleteStartup": "Trvale odstranit položku po spuštění '{0}'?",
-    "MsgHostsGuardDisabled": "Záznamy telemetrie WinForge odstraněny ze souboru hosts.",
-    "MsgHostsGuardEnabled": "Ochrana hosts proti telemetrii zapnuta se zálohou.",
     "MsgImportedPcApps": "Importováno {0} nainstalovaných aplikací Winget z tohoto PC.",
     "MsgWingetJsonExported": "Exportováno {0} balíčků do oficiálního formátu Winget JSON.",
     "MsgWingetJsonImported": "Importováno {0} balíčků Winget z JSON.",
@@ -21842,7 +21670,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "Spuštěno čisté vlastní nastavení (všechny volby profilu vymazány).",
     "LblComputerNameTitle": "Název počítače:",
     "HintComputerName": "NAZEV-PC",
-    "BtnApplyComputerName": "Přejmenovat",
     "MsgComputerNameApplied": "Název počítače byl aktualizován.",
     "MsgComputerNameInvalid": "Zadejte platný název počítače Windows (1-15 znaků: písmena, číslice nebo '-'; nesmí začínat/končit '-' ani být jen z číslic).",
     "MsgComputerNameReboot": "Název počítače změněn. Dokončete přejmenování restartováním Windows.",
@@ -21865,12 +21692,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "Odstranit bloatware a AI",
     "OptQuickTweaks": "Soukromí a výkon",
     "BtnAppsTools": "Nástroje",
-    "BtnGoApply": "Použít vybrané",
-    "NavStepApps": "1. Aplikace",
-    "NavStepGpu": "2. GPU",
-    "NavStepCleanup": "3. Čištění",
-    "NavStepTweaks": "4. Úpravy",
-    "NavStepApply": "5. Použít",
     "BtnHomeExpressStart": "Doporučené nastavení",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
     "ExpressStep1Badge": "EXPRESS · KROK 1 / 3",
@@ -21892,8 +21713,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "QUEUED CHANGES",
     "BtnSidePreview": "Preview",
     "BtnSideApply": "Apply",
-    "BtnSideApplyCount": "Apply ({0})",
-    "LblSideMetaSummary": "{0} · {1} queued",
     "LblSideNavTitle": "WORKSPACE",
     "NavSideHome": "Dashboard & Express",
     "NavSideApps": "Apps Installer",
@@ -21905,7 +21724,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
     "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
-    "BtnApplyTestOnly": "Spustit test ({0} akcí)"
+    "BtnApplyTestOnly": "Spustit test ({0} akcí)",
+    "HomeExpressBtnSub": "Chytrá údržba, čištění, ladění & nejrychlejší DNS",
+    "HomeCustomBtnSub": "Vyberte každé nastavení krok za krokem",
+    "OptHostsGuardQueue": "Blokovat hostitele telemetrie",
+    "MsgServicesQueued": "{0} změn služeb zařazeno do fronty.",
+    "MsgConfirmElevateToApply": "Vyžadována práva správce.\n\nRestartovat jako správce a automaticky spustit?",
+    "StageMaint": "1. Kontrola",
+    "StageTweaks": "2. Ladění & DNS",
+    "StageCleanup": "3. Čištění",
+    "StageApps": "4. Aplikace",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "Aktualizace",
+    "LblReviewPrefixPower": "Napájení",
+    "LblReviewPrefixPc": "PC",
+    "ReviewHighlightRestore": "Bod obnovení",
+    "ReviewHighlightCleanup": "{0} čištění",
+    "ReviewHighlightTweaks": "{0} ladění",
+    "ReviewHighlightApps": "{0} aplikací"
   },
   "ro-RO": {
     "_meta": {
@@ -22154,11 +21990,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "Sarcină programată",
     "GpuWuOffline": "Offline sau Windows Update inaccesibil. Verificați portalul furnizorului.",
     "OptDryRunGui": "Doar testare (nu modifica Windows)",
-    "BtnPreviewPlan": "Previzualizare comenzi",
     "MsgDryRunDone": "Previzualizare simulare generată (nicio modificare aplicată Windows).",
     "ReviewDiskWarnText": "Spațiu liber redus pe unitatea de sistem ({0} GB liber). Instrumentele de dezvoltare mari pot necesita mai mult spațiu pe disc.",
     "BtnHomeReloadLast": "Ultimul profil",
-    "BtnApplyPowerPlan": "Activează",
     "BtnAppsOffline": "Pachet Offline",
     "BtnMaintHealth": "Reparare DISM + SFC",
     "BtnMaintNetFlush": "Golire DNS & Winsock",
@@ -22179,11 +22013,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "Ștergeți blocările Edge și reinstalați Microsoft Edge prin Winget?",
     "MsgConfirmRestoreSnapshot": "Restaurați registrul la instantaneul de dinainte de WinForge?",
     "MsgConfirmServicesRestore": "Restaurați serviciile modificate la modul inițial de pornire?",
-    "MsgConfirmServicesSafe": "Aplicați modul recomandat pentru {0} servicii sigure?",
     "MsgEdgeRestored": "Politicile Edge șterse și browserul restaurat.",
     "MsgMaintDone": "Sarcina de mentenanță a fost finalizată.",
     "MsgOfflineBundleDone": "Descărcare offline gata: {0} reușite, {1} eșuate.",
-    "MsgPowerPlanApplied": "Planul activ de energie actualizat.",
     "MsgServicesRestored": "Instantaneul serviciilor restaurat.",
     "MsgSnapshotRestored": "Instantaneul registrului restaurat: {0} OK, {1} eșuate.",
     "PowerPlanUltimate": "Performanță Maximă",
@@ -22223,15 +22055,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "Importă din PC",
     "BtnAppsImportWinget": "Importă JSON",
     "BtnDeleteStartup": "Șterge",
-    "BtnHostsGuardOff": "Protecție Hosts: Oprit",
-    "BtnHostsGuardOn": "Protecție Hosts: Pornit",
     "BtnRestoreSelectedSnapshot": "Restaurează instantaneul ales",
     "BtnSnapshotDiff": "Istoric și Diff",
     "LblPostActionTitle": "După finalizare:",
     "LblSnapshotDiffMeta": "Total: {0} | Modificate: {1} | Data: {2}",
     "MsgConfirmDeleteStartup": "Ștergeți permanent intrarea de pornire '{0}'?",
-    "MsgHostsGuardDisabled": "Intrările de telemetrie WinForge au fost șterse din hosts.",
-    "MsgHostsGuardEnabled": "Protecție hosts anti-telemetrie activată cu copie de rezervă.",
     "MsgImportedPcApps": "Importate {0} aplicații Winget instalate de pe acest PC.",
     "MsgWingetJsonExported": "Exportate {0} pachete în format oficial Winget JSON.",
     "MsgWingetJsonImported": "Importate {0} pachete Winget din JSON.",
@@ -22248,7 +22076,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "Configurare personalizată curată pornită (selecțiile profilului șterse).",
     "LblComputerNameTitle": "Nume computer:",
     "HintComputerName": "NUME-PC",
-    "BtnApplyComputerName": "Redenumește",
     "MsgComputerNameApplied": "Numele computerului a fost actualizat.",
     "MsgComputerNameInvalid": "Introduceți un nume de computer valid (1-15 caractere: litere, cifre sau '-'; fără '-' la început/sfârșit și nu doar cifre).",
     "MsgComputerNameReboot": "Numele computerului a fost schimbat. Reporniți Windows pentru a finaliza redenumirea.",
@@ -22271,12 +22098,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "Elimină bloatware și AI",
     "OptQuickTweaks": "Confidențialitate și viteză",
     "BtnAppsTools": "Instrumente",
-    "BtnGoApply": "Aplică selecția",
-    "NavStepApps": "1. Aplicații",
-    "NavStepGpu": "2. GPU",
-    "NavStepCleanup": "3. Curățare",
-    "NavStepTweaks": "4. Setări",
-    "NavStepApply": "5. Aplică",
     "BtnHomeExpressStart": "Configurare recomandată",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
     "ExpressStep1Badge": "EXPRESS · PASUL 1 / 3",
@@ -22298,8 +22119,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "QUEUED CHANGES",
     "BtnSidePreview": "Preview",
     "BtnSideApply": "Apply",
-    "BtnSideApplyCount": "Apply ({0})",
-    "LblSideMetaSummary": "{0} · {1} queued",
     "LblSideNavTitle": "WORKSPACE",
     "NavSideHome": "Dashboard & Express",
     "NavSideApps": "Apps Installer",
@@ -22311,7 +22130,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
     "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
-    "BtnApplyTestOnly": "Rulează test ({0} acțiuni)"
+    "BtnApplyTestOnly": "Rulează test ({0} acțiuni)",
+    "HomeExpressBtnSub": "Mentenanță, curățare, optimizări și cel mai rapid DNS",
+    "HomeCustomBtnSub": "Alege fiecare setare pas cu pas",
+    "OptHostsGuardQueue": "Blochează gazdele de telemetrie",
+    "MsgServicesQueued": "{0} modificări de servicii adăugate în coadă.",
+    "MsgConfirmElevateToApply": "Drepturi de administrator necesare.\n\nReporniți ca administrator și aplicați automat?",
+    "StageMaint": "1. Verificare",
+    "StageTweaks": "2. Optimizări",
+    "StageCleanup": "3. Curățare",
+    "StageApps": "4. Aplicații",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "Actualizări",
+    "LblReviewPrefixPower": "Energie",
+    "LblReviewPrefixPc": "PC",
+    "ReviewHighlightRestore": "Punct de restaurare",
+    "ReviewHighlightCleanup": "{0} curățare",
+    "ReviewHighlightTweaks": "{0} optimizări",
+    "ReviewHighlightApps": "{0} aplicații"
   },
   "el-GR": {
     "_meta": {
@@ -22560,11 +22396,9 @@ $sync.configs.locales = @'
     "ScopeScheduledTask": "Προγραμματισμένη εργασία",
     "GpuWuOffline": "Εκτός σύνδεσης ή το Windows Update δεν είναι προσβάσιμο. Ελέγξτε την πύλη προμηθευτή.",
     "OptDryRunGui": "Μόνο δοκιμή (χωρίς αλλαγή στα Windows)",
-    "BtnPreviewPlan": "Εντολές προεπισκόπησης",
     "MsgDryRunDone": "Δημιουργήθηκε προεπισκόπηση προσομοίωσης (δεν εφαρμόστηκαν αλλαγές στα Windows).",
     "ReviewDiskWarnText": "Χαμηλό ελεύθερο χώρο στη μονάδα δίσκου συστήματος ({0} GB δωρεάν). Τα μεγάλα εργαλεία ανάπτυξης ενδέχεται να απαιτούν περισσότερο χώρο στο δίσκο.",
     "BtnHomeReloadLast": "Τελευταίο προφίλ",
-    "BtnApplyPowerPlan": "Ενεργοποίηση",
     "BtnAppsOffline": "Πακέτο Offline",
     "BtnMaintHealth": "Επισκευή DISM + SFC",
     "BtnMaintNetFlush": "Εκκαθάριση DNS & Winsock",
@@ -22585,11 +22419,9 @@ $sync.configs.locales = @'
     "MsgConfirmRestoreEdge": "Κατάργηση αποκλεισμού Edge και επανεγκατάσταση Microsoft Edge μέσω Winget;",
     "MsgConfirmRestoreSnapshot": "Επαναφορά μητρώου στο στιγμιότυπο πριν το WinForge;",
     "MsgConfirmServicesRestore": "Επαναφορά τροποποιημένων υπηρεσιών στον αρχικό τρόπο εκκίνησης;",
-    "MsgConfirmServicesSafe": "Εφαρμογή προτεινόμενης λειτουργίας σε {0} ασφαλείς υπηρεσίες;",
     "MsgEdgeRestored": "Οι πολιτικές Edge καθαρίστηκαν και ο browser αποκαταστάθηκε.",
     "MsgMaintDone": "Η συντήρηση ολοκληρώθηκε.",
     "MsgOfflineBundleDone": "Λήψη offline έτοιμη: {0} επιτυχείς, {1} αποτυχίες.",
-    "MsgPowerPlanApplied": "Ενημερώθηκε το ενεργό σχέδιο ενέργειας.",
     "MsgServicesRestored": "Αποκαταστάθηκε το στιγμιότυπο υπηρεσιών.",
     "MsgSnapshotRestored": "Αποκαταστάθηκε το στιγμιότυπο μητρώου: {0} ΟΚ, {1} αποτυχίες.",
     "PowerPlanUltimate": "Υπέρτατη Απόδοση",
@@ -22629,15 +22461,11 @@ $sync.configs.locales = @'
     "BtnAppsImportPc": "Εισαγωγή από PC",
     "BtnAppsImportWinget": "Εισαγωγή JSON",
     "BtnDeleteStartup": "Διαγραφή",
-    "BtnHostsGuardOff": "Προστασία Hosts: Όχι",
-    "BtnHostsGuardOn": "Προστασία Hosts: Ναι",
     "BtnRestoreSelectedSnapshot": "Επαναφορά επιλεγμένου στιγμιότυπου",
     "BtnSnapshotDiff": "Ιστορικό & Diff",
     "LblPostActionTitle": "Μετά την ολοκλήρωση:",
     "LblSnapshotDiffMeta": "Σύνολο: {0} | Αλλαγμένα: {1} | Ημερ/νία: {2}",
     "MsgConfirmDeleteStartup": "Μόνιμη αφαίρεση καταχώρησης εκκίνησης '{0}';",
-    "MsgHostsGuardDisabled": "Αφαιρέθηκαν οι καταχωρήσεις τηλεμετρίας από το αρχείο hosts.",
-    "MsgHostsGuardEnabled": "Ενεργοποιήθηκε προστασία hosts με αντίγραφο ασφαλείας.",
     "MsgImportedPcApps": "Εισήχθησαν {0} εγκατεστημένες εφαρμογές Winget από αυτό το PC.",
     "MsgWingetJsonExported": "Εξήχθησαν {0} πακέτα σε επίσημη μορφή Winget JSON.",
     "MsgWingetJsonImported": "Εισήχθησαν {0} πακέτα Winget από JSON.",
@@ -22654,7 +22482,6 @@ $sync.configs.locales = @'
     "MsgCustomSetupLoaded": "Ξεκίνησε καθαρή προσαρμοσμένη ρύθμιση (όλες οι επιλογές προφίλ καθαρίστηκαν).",
     "LblComputerNameTitle": "Όνομα υπολογιστή:",
     "HintComputerName": "ΟΝΟΜΑ-PC",
-    "BtnApplyComputerName": "Μετονομασία",
     "MsgComputerNameApplied": "Το όνομα υπολογιστή ενημερώθηκε.",
     "MsgComputerNameInvalid": "Εισαγάγετε έγκυρο όνομα υπολογιστή Windows (1-15 χαρακτήρες: γράμματα, ψηφία ή '-'; όχι '-' στην αρχή/τέλος ούτε μόνο ψηφία).",
     "MsgComputerNameReboot": "Το όνομα υπολογιστή άλλαξε. Επανεκκινήστε τα Windows για ολοκλήρωση.",
@@ -22677,12 +22504,6 @@ $sync.configs.locales = @'
     "OptQuickCleanup": "Αφαίρεση περιττών εφαρμογών & AI",
     "OptQuickTweaks": "Απόρρητο & Βελτιστοποίηση",
     "BtnAppsTools": "Εργαλεία",
-    "BtnGoApply": "Εφαρμογή επιλογών",
-    "NavStepApps": "1. Εφαρμογές",
-    "NavStepGpu": "2. GPU",
-    "NavStepCleanup": "3. Εκκαθάριση",
-    "NavStepTweaks": "4. Ρυθμίσεις",
-    "NavStepApply": "5. Εφαρμογή",
     "BtnHomeExpressStart": "Προτεινόμενη ρύθμιση",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
     "ExpressStep1Badge": "EXPRESS · ΒΗΜΑ 1 / 3",
@@ -22704,8 +22525,6 @@ $sync.configs.locales = @'
     "LblSideQueueTitle": "QUEUED CHANGES",
     "BtnSidePreview": "Preview",
     "BtnSideApply": "Apply",
-    "BtnSideApplyCount": "Apply ({0})",
-    "LblSideMetaSummary": "{0} · {1} queued",
     "LblSideNavTitle": "WORKSPACE",
     "NavSideHome": "Dashboard & Express",
     "NavSideApps": "Apps Installer",
@@ -22717,7 +22536,24 @@ $sync.configs.locales = @'
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
     "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
-    "BtnApplyTestOnly": "Δοκιμή μόνο ({0})"
+    "BtnApplyTestOnly": "Δοκιμή μόνο ({0})",
+    "HomeExpressBtnSub": "Έλεγχος, καθαρισμός, βελτιστοποίηση & ταχύτερο DNS",
+    "HomeCustomBtnSub": "Επιλέξτε κάθε ρύθμιση βήμα προς βήμα",
+    "OptHostsGuardQueue": "Φραγή τηλεμετρίας (Hosts)",
+    "MsgServicesQueued": "Προστέθηκαν {0} αλλαγές υπηρεσιών στην ουρά.",
+    "MsgConfirmElevateToApply": "Απαιτούνται δικαιώματα διαχειριστή.\n\nΕπανεκκίνηση και αυτόματη εφαρμογή;",
+    "StageMaint": "1. Έλεγχος",
+    "StageTweaks": "2. Ρυθμίσεις",
+    "StageCleanup": "3. Καθαρισμός",
+    "StageApps": "4. Εφαρμογές",
+    "LblReviewPrefixDns": "DNS",
+    "LblReviewPrefixUpdate": "Ενημερώσεις",
+    "LblReviewPrefixPower": "Ενέργεια",
+    "LblReviewPrefixPc": "Υπολογιστής",
+    "ReviewHighlightRestore": "Σημείο επαναφοράς",
+    "ReviewHighlightCleanup": "{0} καθαρισμός",
+    "ReviewHighlightTweaks": "{0} ρυθμίσεις",
+    "ReviewHighlightApps": "{0} εφαρμογές"
   }
 }
 
@@ -26689,19 +26525,25 @@ $sync.XamlText = @'
                                                     <DropShadowEffect Color="#000000" BlurRadius="26" ShadowDepth="8" Opacity="0.45"/>
                                                 </Border.Effect>
                                                 <UniformGrid Columns="2" Rows="1">
-                                                    <Button x:Name="BtnHomeExpressStart" Tag="tip:ExpressAutoSummaryShort" Style="{StaticResource PrimaryBtn}" Height="50" Padding="16,0" Margin="0,0,8,0">
+                                                    <Button x:Name="BtnHomeExpressStart" Tag="tip:ExpressAutoSummaryShort" Style="{StaticResource PrimaryBtn}" Height="66" Padding="16,8" Margin="0,0,8,0">
                                                         <Button.Effect>
                                                             <DropShadowEffect Color="#4F90E6" BlurRadius="18" ShadowDepth="0" Opacity="0.34"/>
                                                         </Button.Effect>
-                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                                            <TextBlock Text="&#xE735;" FontFamily="Segoe MDL2 Assets" FontSize="14.5" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                                            <TextBlock Tag="loc:BtnHomeExpressStart" Text="Recommended Setup" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                                <TextBlock Text="&#xE735;" FontFamily="Segoe MDL2 Assets" FontSize="14.5" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                                <TextBlock Tag="loc:BtnHomeExpressStart" Text="Recommended Setup" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                            </StackPanel>
+                                                            <TextBlock Tag="loc:HomeExpressBtnSub" Text="Smart health, bloat removal, tweaks &amp; fastest DNS" FontSize="11" Foreground="#DBEAFE" Opacity="0.88" Margin="0,3,0,0" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                                         </StackPanel>
                                                     </Button>
-                                                    <Button x:Name="BtnHomeStartWizard" Style="{StaticResource SecondaryBtn}" Height="50" Padding="16,0" Margin="8,0,0,0" Background="#172236" BorderBrush="#2A3C58">
-                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                                            <TextBlock Tag="loc:BtnHomeStepByStep" Text="Custom Mode" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                                            <TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Margin="8,1,0,0" VerticalAlignment="Center" Foreground="#7E92A9"/>
+                                                    <Button x:Name="BtnHomeStartWizard" Style="{StaticResource SecondaryBtn}" Height="66" Padding="16,8" Margin="8,0,0,0" Background="#172236" BorderBrush="#2A3C58">
+                                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                                <TextBlock Tag="loc:BtnHomeStepByStep" Text="Custom Mode" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                                <TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Margin="8,1,0,0" VerticalAlignment="Center" Foreground="#7E92A9"/>
+                                                            </StackPanel>
+                                                            <TextBlock Tag="loc:HomeCustomBtnSub" Text="Review and choose every setting step by step" FontSize="11" Foreground="#7E92A9" Margin="0,3,0,0" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                                         </StackPanel>
                                                     </Button>
                                                 </UniformGrid>
@@ -26854,70 +26696,59 @@ $sync.XamlText = @'
                                 </Grid.RowDefinitions>
 
                                 <DockPanel Grid.Row="0" Margin="0,0,0,9">
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock x:Name="TxtAppSelectionCount" Text="0 selected" VerticalAlignment="Center" Foreground="{StaticResource SparkleAccent}" FontWeight="SemiBold" FontSize="12.5" Margin="0,0,12,0"/>
-                                        <Button x:Name="BtnAppsGoApply" Style="{StaticResource PrimaryBtn}" Height="30" Padding="14,0" FontSize="12">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock x:Name="TxtAppsGoApplyLabel" Tag="loc:BtnGoApply" Text="Apply Selected" VerticalAlignment="Center"/>
-                                                <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="10" Margin="6,1,0,0" VerticalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Button>
-                                    </StackPanel>
+                                    <TextBlock x:Name="TxtAppSelectionCount" DockPanel.Dock="Right" Text="0 selected" VerticalAlignment="Center" Foreground="{StaticResource SparkleAccent}" FontWeight="SemiBold" FontSize="12.5"/>
                                     <TextBlock Tag="loc:StepAppsTitle" Text="Applications &amp; Bundles" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                                 </DockPanel>
 
                                 <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="11,8" Margin="0,0,0,9">
                                     <StackPanel>
-                                        <DockPanel Margin="0,0,0,6" LastChildFill="True">
+                                        <DockPanel LastChildFill="True">
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
-                                                <Grid Width="162" Margin="0,0,5,0">
-                                                    <TextBox x:Name="TxtCustomWingetId" FlowDirection="LeftToRight" Background="#0E1525" Foreground="#F8FAFC" BorderBrush="#212F44" BorderThickness="1" Height="28" Padding="8,3" CaretBrush="#4F90E6" VerticalContentAlignment="Center" FontSize="11"/>
-                                                    <TextBlock x:Name="HintCustomWingetId" Tag="loc:PlaceholderCustomWingetId" Text="Custom Winget ID..." IsHitTestVisible="False" Foreground="#4B5970" VerticalAlignment="Center" Margin="9,0,6,0" FontSize="11" TextTrimming="CharacterEllipsis"/>
-                                                </Grid>
-                                                <Button x:Name="BtnAddCustomApp" Style="{StaticResource SecondaryBtn}" Height="28" Padding="9,0" FontSize="11" Tag="loc:BtnAddCustomApp" Content="+ Add ID" Margin="0,0,4,0"/>
-                                                <Button x:Name="BtnSearchCustomWinget" Style="{StaticResource SecondaryBtn}" Height="28" Padding="9,0" FontSize="11" Tag="loc:BtnSearchWinget" Content="Search"/>
-                                            </StackPanel>
-                                            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Grid Width="178" Margin="0,1,6,1">
-                                                    <TextBox x:Name="TxtAppSearch" Style="{StaticResource DarkTextBox}" Width="178" Height="28"/>
-                                                    <TextBlock x:Name="HintAppSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#4B5970" VerticalAlignment="Center" Margin="28,0,26,0" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
-                                                    <Button x:Name="BtnAppSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand"/>
-                                                </Grid>
-                                                <ComboBox x:Name="CmbAppCategory" Style="{StaticResource DarkComboBox}" Height="28" Width="140" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,1,6,1"/>
-                                                <CheckBox x:Name="ChkAppsHideInstalled" Style="{StaticResource PillToggleSwitch}" VerticalAlignment="Center" Margin="4,2,0,2">
-                                                    <TextBlock Tag="loc:ChkAppsHideInstalled" Text="Hide installed" Foreground="#CBD5E1" FontSize="11.5"/>
-                                                </CheckBox>
-                                                <CheckBox x:Name="ChkAppsInstalledOnly" Style="{StaticResource PillToggleSwitch}" VerticalAlignment="Center" Margin="10,2,0,2">
-                                                    <TextBlock Tag="loc:ChkAppsInstalledOnly" Text="Installed only" Foreground="#3DB58A" FontSize="11.5"/>
-                                                </CheckBox>
-                                                <CheckBox x:Name="ChkAppsSelectedOnly" Style="{StaticResource PillToggleSwitch}" VerticalAlignment="Center" Margin="10,2,0,2">
-                                                    <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#CBD5E1" FontSize="11.5"/>
-                                                </CheckBox>
-                                            </WrapPanel>
-                                        </DockPanel>
-                                        <Border Height="1" Background="#1F2A3D" Margin="0,0,0,6"/>
-                                        <DockPanel VerticalAlignment="Center">
-                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Button x:Name="BtnAppsToggleTools" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnAppsTools" Content="Tools" Margin="0,2,5,2"/>
-                                                <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Height="26" Width="28" Padding="0" Tag="tip:TipRescan" Margin="0,2,0,2">
-                                                    <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                                <Button x:Name="BtnAppsToggleTools" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11.5" Tag="loc:BtnAppsTools" Content="Tools" Margin="0,0,5,0"/>
+                                                <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Height="28" Width="30" Padding="0" Tag="tip:TipRescan">
+                                                    <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                                 </Button>
                                             </StackPanel>
                                             <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,2,5,2"/>
-                                                <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,2,5,2"/>
-                                                <Button x:Name="BtnAppsToggleGroups" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnAppsExpandAll" Content="Expand All" Margin="0,2,5,2"/>
-                                                <Button x:Name="BtnAppsUninstallSelected" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnUninstallSelected" Content="Uninstall Selected" IsEnabled="False" Foreground="#FCA5A5" BorderBrush="#7F1D1D" Margin="0,2,5,2"/>
+                                                <Grid Width="210" Margin="0,1,7,1">
+                                                    <TextBox x:Name="TxtAppSearch" Style="{StaticResource DarkTextBox}" Width="210" Height="28"/>
+                                                    <TextBlock x:Name="HintAppSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#4B5970" VerticalAlignment="Center" Margin="28,0,26,0" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
+                                                    <Button x:Name="BtnAppSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand"/>
+                                                </Grid>
+                                                <ComboBox x:Name="CmbAppCategory" Style="{StaticResource DarkComboBox}" Height="28" Width="156" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,1,8,1"/>
+                                                <CheckBox x:Name="ChkAppsHideInstalled" Style="{StaticResource PillToggleSwitch}" VerticalAlignment="Center" Margin="2,2,0,2">
+                                                    <TextBlock Tag="loc:ChkAppsHideInstalled" Text="Hide installed" Foreground="#CBD5E1" FontSize="11.5"/>
+                                                </CheckBox>
                                             </WrapPanel>
                                         </DockPanel>
-                                        <Border x:Name="PanelAppsAdvancedTools" Visibility="Collapsed" Background="#0E1525" BorderBrush="#1F2A3D" BorderThickness="1" CornerRadius="8" Padding="8,6" Margin="0,6,0,0">
-                                            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                <ComboBox x:Name="CmbWingetScope" Style="{StaticResource DarkComboBox}" Height="26" Width="138" FontSize="11" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,2,6,2"/>
-                                                <Button x:Name="BtnAppsOfflineDownload" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnAppsOffline" Content="Offline" IsEnabled="False" Margin="0,2,6,2"/>
-                                                <Button x:Name="BtnAppsImportPc" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnAppsImportPc" Content="Import PC" Margin="0,2,6,2"/>
-                                                <Button x:Name="BtnAppsImportWinget" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnAppsImportWinget" Content="Import JSON" Margin="0,2,6,2"/>
-                                                <Button x:Name="BtnAppsExportWinget" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnAppsExportWinget" Content="Export JSON" Margin="0,2,0,2"/>
-                                            </WrapPanel>
+                                        <Border x:Name="PanelAppsAdvancedTools" Visibility="Collapsed" Background="#0E1525" BorderBrush="#1F2A3D" BorderThickness="1" CornerRadius="8" Padding="9,7" Margin="0,7,0,0">
+                                            <StackPanel>
+                                                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,5">
+                                                    <Grid Width="170" Margin="0,2,5,2">
+                                                        <TextBox x:Name="TxtCustomWingetId" FlowDirection="LeftToRight" Background="#131C2C" Foreground="#F8FAFC" BorderBrush="#212F44" BorderThickness="1" Height="26" Padding="8,2" CaretBrush="#4F90E6" VerticalContentAlignment="Center" FontSize="11"/>
+                                                        <TextBlock x:Name="HintCustomWingetId" Tag="loc:PlaceholderCustomWingetId" Text="Custom Winget ID..." IsHitTestVisible="False" Foreground="#4B5970" VerticalAlignment="Center" Margin="9,0,6,0" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                                    </Grid>
+                                                    <Button x:Name="BtnAddCustomApp" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnAddCustomApp" Content="+ Add ID" Margin="0,2,4,2"/>
+                                                    <Button x:Name="BtnSearchCustomWinget" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnSearchWinget" Content="Search" Margin="0,2,10,2"/>
+                                                    <CheckBox x:Name="ChkAppsInstalledOnly" Style="{StaticResource PillToggleSwitch}" VerticalAlignment="Center" Margin="0,2,10,2">
+                                                        <TextBlock Tag="loc:ChkAppsInstalledOnly" Text="Installed only" Foreground="#3DB58A" FontSize="11"/>
+                                                    </CheckBox>
+                                                    <CheckBox x:Name="ChkAppsSelectedOnly" Style="{StaticResource PillToggleSwitch}" VerticalAlignment="Center" Margin="0,2,0,2">
+                                                        <TextBlock Tag="loc:ChkAppsSelectedOnly" Text="Selected only" Foreground="#CBD5E1" FontSize="11"/>
+                                                    </CheckBox>
+                                                </WrapPanel>
+                                                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button x:Name="BtnAppsSelectVisible" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,2,5,2"/>
+                                                    <Button x:Name="BtnAppsClear" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,2,5,2"/>
+                                                    <Button x:Name="BtnAppsToggleGroups" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnAppsExpandAll" Content="Expand All" Margin="0,2,5,2"/>
+                                                    <Button x:Name="BtnAppsUninstallSelected" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnUninstallSelected" Content="Uninstall Selected" IsEnabled="False" Foreground="#FCA5A5" BorderBrush="#7F1D1D" Margin="0,2,6,2"/>
+                                                    <ComboBox x:Name="CmbWingetScope" Style="{StaticResource DarkComboBox}" Height="26" Width="134" FontSize="11" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,2,6,2"/>
+                                                    <Button x:Name="BtnAppsOfflineDownload" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnAppsOffline" Content="Offline" IsEnabled="False" Margin="0,2,5,2"/>
+                                                    <Button x:Name="BtnAppsImportPc" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnAppsImportPc" Content="Import PC" Margin="0,2,5,2"/>
+                                                    <Button x:Name="BtnAppsImportWinget" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnAppsImportWinget" Content="Import JSON" Margin="0,2,5,2"/>
+                                                    <Button x:Name="BtnAppsExportWinget" Style="{StaticResource SecondaryBtn}" Height="26" Padding="9,0" FontSize="11" Tag="loc:BtnAppsExportWinget" Content="Export JSON" Margin="0,2,0,2"/>
+                                                </WrapPanel>
+                                            </StackPanel>
                                         </Border>
                                     </StackPanel>
                                 </Border>
@@ -27024,8 +26855,11 @@ $sync.XamlText = @'
                                                                                 <TextBlock Text="{Binding WingetId}" FlowDirection="LeftToRight" FontSize="10" Foreground="{StaticResource SparkleTextSecondary}" TextTrimming="CharacterEllipsis"/>
                                                                             </StackPanel>
                                                                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
-                                                                                <Border Background="{Binding StatusBg}" CornerRadius="6" Padding="4,3" Margin="0,0,6,0" ToolTip="{Binding StatusLabel}">
-                                                                                    <Ellipse Width="6" Height="6" Fill="{Binding StatusDot}"/>
+                                                                                <Border x:Name="badgeInst" Background="{Binding StatusBg}" CornerRadius="6" Padding="5,2" Margin="0,0,6,0" ToolTip="{Binding StatusLabel}">
+                                                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                                        <Ellipse Width="6" Height="6" Fill="{Binding StatusDot}" VerticalAlignment="Center"/>
+                                                                                        <TextBlock x:Name="txtInst" Text="{Binding StatusLabel}" FontSize="9.5" FontWeight="SemiBold" Foreground="{Binding StatusFg}" Margin="4,0,0,0" Visibility="Collapsed" VerticalAlignment="Center"/>
+                                                                                    </StackPanel>
                                                                                 </Border>
                                                                                 <CheckBox x:Name="chkCard" IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center"/>
                                                                             </StackPanel>
@@ -27039,6 +26873,7 @@ $sync.XamlText = @'
                                                                         <DataTrigger Binding="{Binding IsInstalled}" Value="True">
                                                                             <Setter TargetName="card" Property="Background" Value="#10251D"/>
                                                                             <Setter TargetName="card" Property="BorderBrush" Value="#3DB58A"/>
+                                                                            <Setter TargetName="txtInst" Property="Visibility" Value="Visible"/>
                                                                         </DataTrigger>
                                                                         <DataTrigger Binding="{Binding IsChecked, ElementName=chkCard}" Value="True">
                                                                             <Setter TargetName="card" Property="Background" Value="#162947"/>
@@ -27112,21 +26947,22 @@ $sync.XamlText = @'
                                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,6">
                                                     <TextBlock Text="&#xE945;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#3DB58A" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                                     <TextBlock Tag="loc:LblPowerPlanTitle" Text="Power Plan:" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                                    <ComboBox x:Name="CmbPowerPlan" Style="{StaticResource DarkComboBox}" Height="28" Width="200" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,0,6,0"/>
-                                                    <Button x:Name="BtnApplyPowerPlan" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11" Tag="loc:BtnApplyPowerPlan" Content="Set Active"/>
+                                                    <ComboBox x:Name="CmbPowerPlan" Style="{StaticResource DarkComboBox}" Height="28" Width="220" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
                                                 </StackPanel>
 
                                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,10,0">
-                                                    <CheckBox x:Name="ChkPowerHibernate" Style="{StaticResource PillToggleSwitch}" VerticalAlignment="Center" Margin="0,0,16,0">
+                                                    <CheckBox x:Name="ChkPowerHibernate" Style="{StaticResource PillToggleSwitch}" VerticalAlignment="Center" Margin="0,0,18,0">
                                                         <TextBlock Tag="loc:ChkPowerHibernate" Text="Hibernation" Foreground="#CBD5E1" FontSize="12"/>
                                                     </CheckBox>
-                                                    <Button x:Name="BtnToggleHostsGuard" Style="{StaticResource SecondaryBtn}" Height="28" Padding="11,0" FontSize="11.5" Content="Hosts Guard: Off"/>
+                                                    <CheckBox x:Name="ChkHostsGuard" Style="{StaticResource PillToggleSwitch}" VerticalAlignment="Center">
+                                                        <TextBlock Tag="loc:OptHostsGuardQueue" Text="Telemetry Hosts Guard" Foreground="#CBD5E1" FontSize="12"/>
+                                                    </CheckBox>
                                                 </StackPanel>
 
                                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,0,0">
                                                     <TextBlock Text="&#xE977;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#4F90E6" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                                     <TextBlock Tag="loc:LblComputerNameTitle" Text="PC Name:" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                                    <Grid Width="146" Margin="0,0,6,0">
+                                                    <Grid Width="190">
                                                         <TextBox x:Name="TxtComputerName" FlowDirection="LeftToRight" MaxLength="15" Background="#0E1525" Foreground="#F8FAFC" BorderBrush="#212F44" BorderThickness="1" Height="28" Padding="8,2" CaretBrush="#4F90E6" VerticalContentAlignment="Center" FontSize="11.5">
                                                             <TextBox.Template>
                                                                 <ControlTemplate TargetType="TextBox">
@@ -27143,7 +26979,6 @@ $sync.XamlText = @'
                                                         </TextBox>
                                                         <TextBlock x:Name="HintComputerName" Tag="loc:HintComputerName" Text="PC Name..." IsHitTestVisible="False" Foreground="#4B5970" VerticalAlignment="Center" Margin="9,0,6,0" FontSize="11" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
                                                     </Grid>
-                                                    <Button x:Name="BtnApplyComputerName" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11" Tag="loc:BtnApplyComputerName" Content="Apply"/>
                                                 </StackPanel>
                                             </UniformGrid>
                                         </StackPanel>
@@ -27270,65 +27105,65 @@ $sync.XamlText = @'
                                     <TextBlock Tag="loc:StepCleanupTitle" Text="App Cleanup, Cleaner &amp; Startup" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                                 </DockPanel>
 
-                                <UniformGrid x:Name="GridTopCleanup" Grid.Row="1" Columns="4" Margin="-4,0,-4,8">
-                                    <Border Style="{StaticResource CardBorder}" Padding="12,10" Margin="4,0,4,6">
-                                        <StackPanel>
-                                            <DockPanel LastChildFill="True">
-                                                <CheckBox x:Name="ChkQueueOneDrive" IsChecked="False" Style="{StaticResource PillToggleSwitch}" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="8,1,0,0"/>
-                                                <TextBlock Tag="loc:ChkQueueOneDrive" Text="Remove OneDrive" TextWrapping="Wrap" Foreground="#F8FAFC" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                            </DockPanel>
-                                            <WrapPanel Orientation="Horizontal" Margin="0,8,0,0" VerticalAlignment="Center">
-                                                <Border x:Name="BadgeOneDriveState" Background="#1E293B" CornerRadius="7" Padding="7,2" Margin="0,2,6,0" VerticalAlignment="Center">
-                                                    <TextBlock x:Name="TxtOneDriveState" Text="-" FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8"/>
-                                                </Border>
-                                                <Button x:Name="BtnRestoreOneDrive" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="23" Padding="8,0" FontSize="10.5" Foreground="#3DB58A" BorderBrush="#235334" Margin="0,2,0,0" Tag="loc:BtnRestoreOneDrive" Content="Restore"/>
-                                            </WrapPanel>
-                                        </StackPanel>
+                                <UniformGrid x:Name="GridTopCleanup" Grid.Row="1" Columns="4" Margin="-4,0,-4,6">
+                                    <Border Style="{StaticResource CardBorder}" Padding="10,7" Margin="4,0,4,4">
+                                        <DockPanel LastChildFill="True">
+                                            <CheckBox x:Name="ChkQueueOneDrive" IsChecked="False" Style="{StaticResource PillToggleSwitch}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Tag="loc:ChkQueueOneDrive" Text="Remove OneDrive" TextTrimming="CharacterEllipsis" Foreground="#F8FAFC" FontSize="11.5" FontWeight="SemiBold"/>
+                                                <StackPanel Orientation="Horizontal" Margin="0,3,0,0" VerticalAlignment="Center">
+                                                    <Border x:Name="BadgeOneDriveState" Background="#1E293B" CornerRadius="6" Padding="6,1" Margin="0,0,5,0" VerticalAlignment="Center">
+                                                        <TextBlock x:Name="TxtOneDriveState" Text="-" FontSize="9.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                                                    </Border>
+                                                    <Button x:Name="BtnRestoreOneDrive" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="20" Padding="7,0" FontSize="10" Foreground="#3DB58A" BorderBrush="#235334" Tag="loc:BtnRestoreOneDrive" Content="Restore"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </DockPanel>
                                     </Border>
 
-                                    <Border Style="{StaticResource CardBorder}" Padding="12,10" Margin="4,0,4,6">
-                                        <StackPanel>
-                                            <DockPanel LastChildFill="True">
-                                                <CheckBox x:Name="ChkQueueRemoveEdge" IsChecked="False" Style="{StaticResource PillToggleSwitch}" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="8,1,0,0"/>
-                                                <TextBlock Tag="loc:ChkQueueRemoveEdge" Text="Remove Microsoft Edge" TextWrapping="Wrap" Foreground="#F8FAFC" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                            </DockPanel>
-                                            <WrapPanel Orientation="Horizontal" Margin="0,8,0,0" VerticalAlignment="Center">
-                                                <Border x:Name="BadgeEdgeState" Background="#1E293B" CornerRadius="7" Padding="7,2" Margin="0,2,6,0" VerticalAlignment="Center">
-                                                    <TextBlock x:Name="TxtEdgeState" Text="-" FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8"/>
-                                                </Border>
-                                                <Button x:Name="BtnRestoreEdge" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="23" Padding="8,0" FontSize="10.5" Foreground="#3DB58A" BorderBrush="#235334" Margin="0,2,0,0" Tag="loc:BtnRestoreEdge" Content="Restore"/>
-                                            </WrapPanel>
-                                        </StackPanel>
+                                    <Border Style="{StaticResource CardBorder}" Padding="10,7" Margin="4,0,4,4">
+                                        <DockPanel LastChildFill="True">
+                                            <CheckBox x:Name="ChkQueueRemoveEdge" IsChecked="False" Style="{StaticResource PillToggleSwitch}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Tag="loc:ChkQueueRemoveEdge" Text="Remove Microsoft Edge" TextTrimming="CharacterEllipsis" Foreground="#F8FAFC" FontSize="11.5" FontWeight="SemiBold"/>
+                                                <StackPanel Orientation="Horizontal" Margin="0,3,0,0" VerticalAlignment="Center">
+                                                    <Border x:Name="BadgeEdgeState" Background="#1E293B" CornerRadius="6" Padding="6,1" Margin="0,0,5,0" VerticalAlignment="Center">
+                                                        <TextBlock x:Name="TxtEdgeState" Text="-" FontSize="9.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                                                    </Border>
+                                                    <Button x:Name="BtnRestoreEdge" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="20" Padding="7,0" FontSize="10" Foreground="#3DB58A" BorderBrush="#235334" Tag="loc:BtnRestoreEdge" Content="Restore"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </DockPanel>
                                     </Border>
 
-                                    <Border x:Name="CardDefenderCleanup" Style="{StaticResource CardBorder}" Padding="12,10" Margin="4,0,4,6">
-                                        <StackPanel>
-                                            <DockPanel LastChildFill="True">
-                                                <CheckBox x:Name="ChkQueueDisableDefender" IsChecked="False" Style="{StaticResource PillToggleSwitch}" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="8,1,0,0"/>
-                                                <TextBlock Tag="loc:ChkQueueDisableDefender" Text="Disable Windows Defender" TextWrapping="Wrap" Foreground="#F8FAFC" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                            </DockPanel>
-                                            <WrapPanel Orientation="Horizontal" Margin="0,8,0,0" VerticalAlignment="Center">
-                                                <Border x:Name="BadgeDefenderState" Background="#1E293B" CornerRadius="7" Padding="7,2" Margin="0,2,6,0" VerticalAlignment="Center">
-                                                    <TextBlock x:Name="TxtDefenderState" Text="-" FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8"/>
-                                                </Border>
-                                                <Button x:Name="BtnRestoreDefender" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="23" Padding="8,0" FontSize="10.5" Foreground="#3DB58A" BorderBrush="#235334" Margin="0,2,0,0" Tag="loc:BtnRestoreDefender" Content="Restore"/>
-                                            </WrapPanel>
-                                        </StackPanel>
+                                    <Border x:Name="CardDefenderCleanup" Style="{StaticResource CardBorder}" Padding="10,7" Margin="4,0,4,4">
+                                        <DockPanel LastChildFill="True">
+                                            <CheckBox x:Name="ChkQueueDisableDefender" IsChecked="False" Style="{StaticResource PillToggleSwitch}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Tag="loc:ChkQueueDisableDefender" Text="Disable Windows Defender" TextTrimming="CharacterEllipsis" Foreground="#F8FAFC" FontSize="11.5" FontWeight="SemiBold"/>
+                                                <StackPanel Orientation="Horizontal" Margin="0,3,0,0" VerticalAlignment="Center">
+                                                    <Border x:Name="BadgeDefenderState" Background="#1E293B" CornerRadius="6" Padding="6,1" Margin="0,0,5,0" VerticalAlignment="Center">
+                                                        <TextBlock x:Name="TxtDefenderState" Text="-" FontSize="9.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                                                    </Border>
+                                                    <Button x:Name="BtnRestoreDefender" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="20" Padding="7,0" FontSize="10" Foreground="#3DB58A" BorderBrush="#235334" Tag="loc:BtnRestoreDefender" Content="Restore"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </DockPanel>
                                     </Border>
 
-                                    <Border Style="{StaticResource CardBorder}" Padding="12,10" Margin="4,0,4,6">
-                                        <StackPanel>
-                                            <DockPanel LastChildFill="True">
-                                                <CheckBox x:Name="ChkQueueRemoveXbox" IsChecked="False" Style="{StaticResource PillToggleSwitch}" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="8,1,0,0"/>
-                                                <TextBlock Tag="loc:ChkQueueRemoveXbox" Text="Remove Xbox &amp; GameBar" TextWrapping="Wrap" Foreground="#F8FAFC" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                            </DockPanel>
-                                            <WrapPanel Orientation="Horizontal" Margin="0,8,0,0" VerticalAlignment="Center">
-                                                <Border x:Name="BadgeXboxState" Background="#1E293B" CornerRadius="7" Padding="7,2" Margin="0,2,6,0" VerticalAlignment="Center">
-                                                    <TextBlock x:Name="TxtXboxState" Text="-" FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8"/>
-                                                </Border>
-                                                <Button x:Name="BtnRestoreXbox" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="23" Padding="8,0" FontSize="10.5" Foreground="#3DB58A" BorderBrush="#235334" Margin="0,2,0,0" Tag="loc:BtnRestoreXbox" Content="Restore"/>
-                                            </WrapPanel>
-                                        </StackPanel>
+                                    <Border Style="{StaticResource CardBorder}" Padding="10,7" Margin="4,0,4,4">
+                                        <DockPanel LastChildFill="True">
+                                            <CheckBox x:Name="ChkQueueRemoveXbox" IsChecked="False" Style="{StaticResource PillToggleSwitch}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Tag="loc:ChkQueueRemoveXbox" Text="Remove Xbox &amp; GameBar" TextTrimming="CharacterEllipsis" Foreground="#F8FAFC" FontSize="11.5" FontWeight="SemiBold"/>
+                                                <StackPanel Orientation="Horizontal" Margin="0,3,0,0" VerticalAlignment="Center">
+                                                    <Border x:Name="BadgeXboxState" Background="#1E293B" CornerRadius="6" Padding="6,1" Margin="0,0,5,0" VerticalAlignment="Center">
+                                                        <TextBlock x:Name="TxtXboxState" Text="-" FontSize="9.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                                                    </Border>
+                                                    <Button x:Name="BtnRestoreXbox" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="20" Padding="7,0" FontSize="10" Foreground="#3DB58A" BorderBrush="#235334" Tag="loc:BtnRestoreXbox" Content="Restore"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </DockPanel>
                                     </Border>
                                 </UniformGrid>
 
@@ -27689,6 +27524,13 @@ $sync.XamlText = @'
                                         <TextBlock Tag="loc:ReviewSubtitle" Text="Inspect queued changes before applying them safely to Windows." FontSize="12" Foreground="{StaticResource SparkleTextSecondary}" Margin="0,2,0,0" TextWrapping="Wrap"/>
                                     </StackPanel>
 
+                                    <Border x:Name="BorderReviewHighlights" Background="#101B2D" BorderBrush="#243856" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,0,9" Visibility="Collapsed">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Left" Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#60A5FA" Margin="0,1,8,0" VerticalAlignment="Top"/>
+                                            <TextBlock x:Name="TxtReviewHighlights" Text="" FontSize="11.5" Foreground="#DBEAFE" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </Border>
+
                                     <UniformGrid Columns="2" Margin="-5,0,-5,8">
                                         <Button x:Name="BtnReviewCardApps" Style="{StaticResource ReviewCardBtn}" Margin="5,0,5,8">
                                             <StackPanel>
@@ -27768,10 +27610,11 @@ $sync.XamlText = @'
 
                                     <Border Style="{StaticResource CardBorder}" Margin="0,0,0,9">
                                         <DockPanel>
-                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
-                                                <Button x:Name="BtnPreviewPlan" Style="{StaticResource SecondaryBtn}" Height="36" Padding="13,0" Margin="0,0,8,0" Tag="loc:BtnPreviewPlan" Content="Preview Commands"/>
-                                                <Button x:Name="BtnApplyAllSetup" Style="{StaticResource PrimaryBtn}" Height="36" Padding="20,0" Content="Apply Setup"/>
-                                            </StackPanel>
+                                            <Button x:Name="BtnApplyAllSetup" DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Height="40" Padding="22,0" Margin="14,0,0,0" VerticalAlignment="Center" Content="Apply Setup">
+                                                <Button.Effect>
+                                                    <DropShadowEffect Color="#4F90E6" BlurRadius="16" ShadowDepth="0" Opacity="0.32"/>
+                                                </Button.Effect>
+                                            </Button>
                                             <StackPanel VerticalAlignment="Center">
                                                 <CheckBox x:Name="ChkRestorePoint" Style="{StaticResource PillToggleSwitch}" IsChecked="True" Margin="0,0,0,7">
                                                     <TextBlock Tag="loc:OptCreateRestorePoint" Text="Create a System Restore Point before making changes (Recommended)" Foreground="#E2E8F0" FontSize="12" TextWrapping="Wrap"/>
@@ -27827,6 +27670,20 @@ $sync.XamlText = @'
                                             <Grid Height="7" Margin="0,0,0,6" ClipToBounds="True">
                                                 <ProgressBar x:Name="PbReviewLive" Height="7" IsIndeterminate="True" Foreground="#4F90E6" Background="#1E293B" BorderThickness="0"/>
                                             </Grid>
+                                            <UniformGrid Columns="4" Margin="0,2,0,7">
+                                                <Border x:Name="StagePill1" Background="#0E1525" BorderBrush="#212F44" BorderThickness="1" CornerRadius="7" Padding="8,4" Margin="0,0,4,0">
+                                                    <TextBlock x:Name="StageText1" Tag="loc:StageMaint" Text="1. Health Check" FontSize="10.5" FontWeight="SemiBold" Foreground="#64748B" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                </Border>
+                                                <Border x:Name="StagePill2" Background="#0E1525" BorderBrush="#212F44" BorderThickness="1" CornerRadius="7" Padding="8,4" Margin="2,0,2,0">
+                                                    <TextBlock x:Name="StageText2" Tag="loc:StageTweaks" Text="2. Tweaks &amp; DNS" FontSize="10.5" FontWeight="SemiBold" Foreground="#64748B" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                </Border>
+                                                <Border x:Name="StagePill3" Background="#0E1525" BorderBrush="#212F44" BorderThickness="1" CornerRadius="7" Padding="8,4" Margin="2,0,2,0">
+                                                    <TextBlock x:Name="StageText3" Tag="loc:StageCleanup" Text="3. Cleanup" FontSize="10.5" FontWeight="SemiBold" Foreground="#64748B" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                </Border>
+                                                <Border x:Name="StagePill4" Background="#0E1525" BorderBrush="#212F44" BorderThickness="1" CornerRadius="7" Padding="8,4" Margin="4,0,0,0">
+                                                    <TextBlock x:Name="StageText4" Tag="loc:StageApps" Text="4. Applications" FontSize="10.5" FontWeight="SemiBold" Foreground="#64748B" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                </Border>
+                                            </UniformGrid>
                                             <TextBlock x:Name="TxtReviewLiveStep" Text="" FontSize="12" Foreground="#BAE6FD" TextTrimming="CharacterEllipsis"/>
                                         </StackPanel>
                                     </Border>
@@ -27904,13 +27761,6 @@ $sync.XamlText = @'
 
                     <Grid Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <StackPanel x:Name="WizardNavAdvancedPanel" HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Visibility="Collapsed">
-                                <Button x:Name="BtnStepNav1" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepApps" Content="1. Apps"/>
-                                <Button x:Name="BtnStepNav2" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepGpu" Content="2. GPU"/>
-                                <Button x:Name="BtnStepNav3" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepCleanup" Content="3. Cleanup"/>
-                                <Button x:Name="BtnStepNav4" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Margin="0,0,4,0" Tag="loc:NavStepTweaks" Content="4. Tweaks"/>
-                                <Button x:Name="BtnStepNav5" Style="{StaticResource SecondaryBtn}" Height="25" Padding="9,0" FontSize="11" Tag="loc:NavStepApply" Content="5. Apply"/>
-                            </StackPanel>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                 <Rectangle x:Name="StepDot1" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#243144" Cursor="Hand"/>
                                 <Rectangle x:Name="StepDot2" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#243144" Cursor="Hand"/>

@@ -126,8 +126,8 @@ function Set-WinForgeTelemetryView {
     }
     if ($sync.Controls["TelPS"]) { $sync.Controls["TelPS"].Text = "PS $($Telemetry.PSVersion)" }
     if ($sync.Controls["TelSecurity"]) {
-        $tpmTxt = if ($Telemetry.TpmReady) { "TPM 2.0" } else { "TPM Off" }
-        $sbTxt  = if ($Telemetry.SecureBootState) { "SB $($Telemetry.SecureBootState)" } else { "SB N/A" }
+        $tpmTxt = if ($Telemetry.TpmReady) { "TPM 2.0" } else { "TPM -" }
+        $sbTxt  = if ($Telemetry.SecureBootState) { "SB $($Telemetry.SecureBootState)" } else { "SB -" }
         $sync.Controls["TelSecurity"].Text = "$tpmTxt  $sep  $sbTxt"
     }
 }
@@ -169,7 +169,9 @@ function Update-WinForgeTelemetry {
 }
 
 function Invoke-WinForgeElevate {
-    <# Relaunches WinForge with UAC elevation, supporting file and in-memory iex runs while preserving step and selections via %TEMP%\WinForge. #>
+    <# Relaunches WinForge with UAC elevation, preserving step, dry-run mode, AutoApply intent, and selections via %TEMP%\WinForge. #>
+    param([switch]$AutoApply)
+
     $workDir = Get-WinForgeTempDir
     $entry = if ($sync.EntryScriptPath -and (Test-Path -LiteralPath $sync.EntryScriptPath)) {
         $sync.EntryScriptPath
@@ -185,17 +187,19 @@ function Invoke-WinForgeElevate {
     $isTmpEntry = ($entry -like "*winforge_uac_entry.ps1")
     $statePath = Join-Path $workDir "elevate_state.json"
     try {
+        $sync["PendingAutoApplyAfterElevate"] = [bool]$AutoApply
         if (Get-Command Export-WinForgeConfig -ErrorAction SilentlyContinue) {
             $null = Export-WinForgeConfig -FilePath $statePath
         }
         $psCmd = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
         $locArg = if ($sync.CurrentLocale) { $sync.CurrentLocale } else { "en-US" }
+        $dryArg = if ($sync.StartInDryRun -or ($sync.Controls -and $sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked)) { " -DryRunGui" } else { "" }
         $safeScript = $entry -replace "'", "''"
         $safeLoc = $locArg -replace "'", "''"
         $cmdLine = if ($isTmpEntry) {
-            "`$env:WINFORGE_TMP_ENTRY = '$safeScript'; & '$safeScript' -Locale '$safeLoc'"
+            "`$env:WINFORGE_TMP_ENTRY = '$safeScript'; & '$safeScript' -Locale '$safeLoc'$dryArg"
         } else {
-            "& '$safeScript' -Locale '$safeLoc'"
+            "& '$safeScript' -Locale '$safeLoc'$dryArg"
         }
         $encCmd = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmdLine))
         $args = @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $encCmd)
@@ -203,6 +207,7 @@ function Invoke-WinForgeElevate {
         if ($sync.Form) { $sync.Form.Close() }
         return $true
     } catch {
+        $sync["PendingAutoApplyAfterElevate"] = $false
         Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue
         if ($isTmpEntry) { Remove-Item -LiteralPath $entry -Force -ErrorAction SilentlyContinue }
         Write-WinForgeLog -Level "WARN" -Component "Elevation" -Message "Elevation cancelled or failed: $($_.Exception.Message)"

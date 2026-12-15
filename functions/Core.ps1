@@ -296,6 +296,25 @@ function Set-WinForgeProgressUiDirect {
             if ($sync.Controls["TxtReviewLiveStep"] -and $Label) { $sync.Controls["TxtReviewLiveStep"].Text = $Label }
         }
     }
+    if ($sync.Controls -and $sync.Controls["StagePill1"]) {
+        $activeStage = if ($null -ne $sync["ActiveSetupStage"]) { [int]$sync["ActiveSetupStage"] } else { 0 }
+        $bc = [System.Windows.Media.BrushConverter]::new()
+        $bDoneBg = $bc.ConvertFromString("#12261F"); $bDoneBd = $bc.ConvertFromString("#3DB58A"); $bDoneFg = $bc.ConvertFromString("#86EFAC")
+        $bActBg  = $bc.ConvertFromString("#172B47"); $bActBd  = $bc.ConvertFromString("#4F90E6"); $bActFg  = $bc.ConvertFromString("#E0F2FE")
+        $bIdleBg = $bc.ConvertFromString("#0E1525"); $bIdleBd = $bc.ConvertFromString("#212F44"); $bIdleFg = $bc.ConvertFromString("#64748B")
+        for ($st = 1; $st -le 4; $st++) {
+            $pill = $sync.Controls["StagePill$st"]
+            $stTxt = $sync.Controls["StageText$st"]
+            if (-not $pill -or -not $stTxt) { continue }
+            if ($activeStage -gt $st) {
+                $pill.Background = $bDoneBg; $pill.BorderBrush = $bDoneBd; $stTxt.Foreground = $bDoneFg
+            } elseif ($activeStage -eq $st) {
+                $pill.Background = $bActBg; $pill.BorderBrush = $bActBd; $stTxt.Foreground = $bActFg
+            } else {
+                $pill.Background = $bIdleBg; $pill.BorderBrush = $bIdleBd; $stTxt.Foreground = $bIdleFg
+            }
+        }
+    }
 }
 
 function Set-WinForgeBusyState {
@@ -686,14 +705,8 @@ function Export-WinForgeConfig {
         $powerPlanOut = if ($hasUi -and $sync["Controls"]["CmbPowerPlan"] -and $sync["Controls"]["CmbPowerPlan"].SelectedItem) {
             [string]$sync["Controls"]["CmbPowerPlan"].SelectedItem.RawKey
         } elseif ($sync["SelectedPowerPlanGuid"]) { [string]$sync["SelectedPowerPlanGuid"] } else { "" }
-        $hiberOut = if ($hasUi -and $sync["Controls"]["ChkPowerHibernate"]) {
-            [bool]$sync["Controls"]["ChkPowerHibernate"].IsChecked
-        } elseif ($null -ne $sync["SelectedHibernation"]) { [bool]$sync["SelectedHibernation"] } else { $null }
-        $hostsGuardOut = if ($null -ne $sync["SelectedHostsGuard"]) {
-            [bool]$sync["SelectedHostsGuard"]
-        } elseif (Get-Command Test-WinForgeHostsGuardActive -ErrorAction SilentlyContinue) {
-            [bool](Test-WinForgeHostsGuardActive)
-        } else { $false }
+        $hiberOut = if ($null -ne $sync["SelectedHibernation"]) { [bool]$sync["SelectedHibernation"] } else { $null }
+        $hostsGuardOut = if ($null -ne $sync["SelectedHostsGuard"]) { [bool]$sync["SelectedHostsGuard"] } else { $null }
         $svcModesOut = [ordered]@{}
         if ($sync["ServiceItems"]) {
             foreach ($sv in $sync["ServiceItems"]) {
@@ -742,6 +755,7 @@ function Export-WinForgeConfig {
             Hibernation       = $hiberOut
             HostsGuard        = $hostsGuardOut
             SmartMaintenance  = [bool]$sync["SelectedSmartMaintenance"]
+            AutoApply         = [bool]$sync["PendingAutoApplyAfterElevate"]
             ServiceModes      = $svcModesOut
             GpuPrimaryTool  = $gpuToolOut
             GpuDdu          = $gpuDduOut
@@ -797,6 +811,7 @@ function Import-WinForgeConfig {
         $sync.SelectedHibernation     = if ($cfg.PSObject.Properties["Hibernation"] -and $null -ne $cfg.Hibernation) { [bool]$cfg.Hibernation } else { $null }
         $sync.SelectedHostsGuard      = if ($cfg.PSObject.Properties["HostsGuard"] -and $null -ne $cfg.HostsGuard) { [bool]$cfg.HostsGuard } else { $null }
         $sync.SelectedSmartMaintenance = [bool]($cfg.PSObject.Properties["SmartMaintenance"] -and $cfg.SmartMaintenance)
+        $sync.ImportedAutoApply        = [bool]($cfg.PSObject.Properties["AutoApply"] -and $cfg.AutoApply)
         $svcMapIn = @{}
         if ($cfg.PSObject.Properties["ServiceModes"] -and $cfg.ServiceModes) {
             foreach ($sp in $cfg.ServiceModes.PSObject.Properties) {
@@ -850,6 +865,14 @@ function Import-WinForgeConfig {
         }
         if ($hasUi -and $sync.Controls["TxtComputerName"] -and $cfg.PSObject.Properties["ComputerName"]) {
             $sync.Controls["TxtComputerName"].Text = if ($sync.SelectedComputerName) { $sync.SelectedComputerName } else { $env:COMPUTERNAME }
+        }
+        if ($hasUi -and $sync.Controls["ChkPowerHibernate"] -and $null -ne $sync.SelectedHibernation) {
+            $sync.UpdatingHiber = $true
+            try { $sync.Controls["ChkPowerHibernate"].IsChecked = [bool]$sync.SelectedHibernation } finally { $sync.UpdatingHiber = $false }
+        }
+        if ($hasUi -and $sync.Controls["ChkHostsGuard"] -and $null -ne $sync.SelectedHostsGuard) {
+            $sync.UpdatingHostsGuard = $true
+            try { $sync.Controls["ChkHostsGuard"].IsChecked = [bool]$sync.SelectedHostsGuard } finally { $sync.UpdatingHostsGuard = $false }
         }
         if ($hasUi -and $sync.Controls["CmbDnsProvider"] -and $sync.DnsItems -and $cfg.PSObject.Properties["Dns"]) {
             for ($di = 0; $di -lt $sync.DnsItems.Count; $di++) {

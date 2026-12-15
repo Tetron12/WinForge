@@ -191,7 +191,7 @@ function Enable-WinForgeFastWingetNetwork {
 }
 
 function Test-WinForgeWingetPackageInstalled {
-    <# Verifies that a package is genuinely installed after Winget exits, avoiding silent fake successes. #>
+    <# Verifies that a package is genuinely installed (fast Uninstall registry lookup first, then Winget fallback). #>
     param(
         [Parameter(Mandatory = $true)][string]$RawId,
         [string]$ExpectedName = ""
@@ -199,6 +199,34 @@ function Test-WinForgeWingetPackageInstalled {
 
     $target = Resolve-WinForgeWingetTarget -RawId $RawId
     if (-not $target.PackageId) { return $false }
+
+    $nameCandidates = @()
+    if (-not [string]::IsNullOrWhiteSpace($ExpectedName)) {
+        $nameCandidates += $ExpectedName.Trim()
+    }
+    if ($target.PackageId -eq "Google.Chrome" -and ($nameCandidates -notcontains "Google Chrome")) {
+        $nameCandidates += "Google Chrome"
+    }
+    $pkgLeaf = ($target.PackageId -split '\.')[-1]
+    if ($nameCandidates.Count -gt 0 -or $pkgLeaf) {
+        foreach ($regRoot in @(
+            "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
+            "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*",
+            "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*"
+        )) {
+            try {
+                foreach ($entry in @(Get-ItemProperty $regRoot -ErrorAction SilentlyContinue)) {
+                    $dn = if ($entry.PSObject.Properties["DisplayName"]) { [string]$entry.DisplayName } else { "" }
+                    $keyName = if ($entry.PSObject.Properties["PSChildName"]) { [string]$entry.PSChildName } else { "" }
+                    if ($keyName -and ($keyName -ieq $target.PackageId)) { return $true }
+                    if (-not $dn) { continue }
+                    foreach ($cand in $nameCandidates) {
+                        if ($dn -ieq $cand -or $dn -like "$cand *") { return $true }
+                    }
+                }
+            } catch { }
+        }
+    }
 
     $prevEnc = $null
     try {
@@ -217,27 +245,6 @@ function Test-WinForgeWingetPackageInstalled {
         if ($prevEnc) { try { [Console]::OutputEncoding = $prevEnc } catch { } }
     }
 
-    if (-not [string]::IsNullOrWhiteSpace($ExpectedName)) {
-        $nameCandidates = @($ExpectedName.Trim())
-        if ($target.PackageId -eq "Google.Chrome" -and ($nameCandidates -notcontains "Google Chrome")) {
-            $nameCandidates += "Google Chrome"
-        }
-        foreach ($regRoot in @(
-            "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
-            "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*",
-            "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*"
-        )) {
-            try {
-                foreach ($entry in @(Get-ItemProperty $regRoot -ErrorAction SilentlyContinue)) {
-                    $dn = if ($entry.PSObject.Properties["DisplayName"]) { [string]$entry.DisplayName } else { "" }
-                    if (-not $dn) { continue }
-                    foreach ($cand in $nameCandidates) {
-                        if ($dn -ieq $cand -or $dn -like "$cand *") { return $true }
-                    }
-                }
-            } catch { }
-        }
-    }
     return $false
 }
 

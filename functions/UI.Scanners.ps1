@@ -144,14 +144,12 @@ function Update-WinForgeDebloatSelectionCount {
     }
     $count = @($sync.DebloatItems | Where-Object { $_.IsSelected }).Count + $topExtra
     Update-WinForgeSelectionCounter -ControlName "TxtDebloatSelectionCount" -Count $count
-    if (Get-Command Sync-WinForgeSidebarUi -ErrorAction SilentlyContinue) { Sync-WinForgeSidebarUi }
 }
 
 function Update-WinForgeTweakSelectionCount {
     if (-not $sync.TweakItems) { return }
     $count = @($sync.TweakItems | Where-Object { $_.IsSelected }).Count
     Update-WinForgeSelectionCounter -ControlName "TxtTweakSelectionCount" -Count $count
-    if (Get-Command Sync-WinForgeSidebarUi -ErrorAction SilentlyContinue) { Sync-WinForgeSidebarUi }
 }
 
 function Sync-WinForgeCleanupBadge {

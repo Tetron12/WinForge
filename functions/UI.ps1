@@ -255,43 +255,6 @@ function Show-WinForgeUI {
             Set-WinForgeWizardStep 1
         })
     }
-    if ($sync.Controls["BtnHomeQuickApply"]) {
-        $sync.Controls["BtnHomeQuickApply"].Add_Click({
-            $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
-            if ($prof -eq "Custom") {
-                Set-WinForgeWizardStep 5
-                Invoke-WinForgeQueuedSetup -SkipConfirm
-                return
-            }
-            if (-not (Test-WinForgeStepReady -StepIndex 5)) {
-                if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
-                    if (-not $sync.UserOverrodeSelections) {
-                        Set-WinForgeExpressRecommendedDefaults -ProfileKey $prof
-                    }
-                    $sync.PendingStepJump = 5
-                    $sync.PendingQuickApply = $true
-                    if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
-                }
-                return
-            }
-            if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
-                if (-not $sync.UserOverrodeSelections) {
-                    Set-WinForgeExpressRecommendedDefaults -ProfileKey $prof
-                }
-                Set-WinForgeWizardStep 5
-                Invoke-WinForgeQueuedSetup -SkipConfirm
-            }
-        })
-    }
-    foreach ($qChk in @("ChkQuickApps", "ChkQuickCleanup", "ChkQuickTweaks")) {
-        Register-WinForgeCheckBoxChanged -ControlName $qChk -Handler {
-            $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
-            if ($prof -ne "Custom") {
-                $sync.UserTouchedApps = $false
-                Set-WinForgePresetSelections -ProfileKey $prof -InitialSync
-            }
-        }
-    }
 
     $sync.Controls["BtnWizardBack"].Add_Click({
         $cur = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
@@ -323,44 +286,11 @@ function Show-WinForgeUI {
         Set-WinForgeExpressHomeView -ShowModules $false
         Set-WinForgeWizardStep 0
     })
-    for ($snIdx = 0; $snIdx -le 5; $snIdx++) {
-        $sNav = $sync.Controls["BtnSideNav$snIdx"]
-        if ($sNav) {
-            $sNav.Add_Click({
-                param($sender, $e)
-                if ($null -ne $sender.Tag) {
-                    $sync.IsExpressMode = $false
-                    Set-WinForgeExpressHomeView -ShowModules $false
-                    Set-WinForgeWizardStep ([int]$sender.Tag)
-                }
-            })
-        }
-    }
-    if ($sync.Controls["BtnSidePreview"]) {
-        $sync.Controls["BtnSidePreview"].Add_Click({
-            Set-WinForgeWizardStep 5
-            Show-WinForgeDryRunPreview
-        })
-    }
-    if ($sync.Controls["BtnSideApply"]) {
-        $sync.Controls["BtnSideApply"].Add_Click({
-            Set-WinForgeWizardStep 5
-            Invoke-WinForgeQueuedSetup
-        })
-    }
     for ($dotIdx = 1; $dotIdx -le 5; $dotIdx++) {
         $dCtrl = $sync.Controls["StepDot$dotIdx"]
         if ($dCtrl) {
             $dCtrl.Tag = $dotIdx
             $dCtrl.Add_MouseLeftButtonUp({
-                param($sender, $e)
-                if ($sender.Tag) { Set-WinForgeWizardStep ([int]$sender.Tag) }
-            })
-        }
-        $navBtn = $sync.Controls["BtnStepNav$dotIdx"]
-        if ($navBtn) {
-            $navBtn.Tag = $dotIdx
-            $navBtn.Add_Click({
                 param($sender, $e)
                 if ($sender.Tag) { Set-WinForgeWizardStep ([int]$sender.Tag) }
             })
@@ -433,11 +363,6 @@ function Show-WinForgeUI {
             if ($p -and (Import-WinForgeConfig -FilePath $p)) {
                 if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgProfileLoaded" -FormatArgs @([System.IO.Path]::GetFileName($p)) }
             }
-        })
-    }
-    if ($sync.Controls["BtnPreviewPlan"]) {
-        $sync.Controls["BtnPreviewPlan"].Add_Click({
-            Show-WinForgeDryRunPreview
         })
     }
     if ($sync.Controls["BtnRetryFailed"]) {
@@ -685,12 +610,13 @@ function Show-WinForgeUI {
             if (-not $sync.ServiceItems) { return }
             $targets = @($sync.ServiceItems | Where-Object { $_.Present -and $_.Recommendation -eq "safe" -and $_.StartMode -ne $_.TargetMode })
             if ($targets.Count -eq 0) { return }
-            $msg = Get-WinForgeText -Key "MsgConfirmServicesSafe" -FormatArgs @($targets.Count)
-            if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) { return }
-            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ Items = $targets } -ScriptBlock {
-                param($Items)
-                foreach ($it in $Items) { $null = Set-WinForgeServiceStartMode -ServiceName $it.Name -StartMode $it.TargetMode }
-            } -OnComplete { Start-WinForgeAutoServicesScan }
+            if (-not $sync["SelectedServiceModes"]) { $sync["SelectedServiceModes"] = @{} }
+            foreach ($it in $targets) {
+                $sync["SelectedServiceModes"][[string]$it.Name] = [string]$it.TargetMode
+            }
+            Update-WinForgeServicesView
+            if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+            if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgServicesQueued" -FormatArgs @($targets.Count) }
         })
     }
     if ($sync.Controls["BtnServicesRestoreDefaults"]) {
@@ -720,14 +646,17 @@ function Show-WinForgeUI {
                         "BtnSvcDisable" { "Disabled" }
                         default         { "" }
                     }
-                    if ($newMode -and $svc.StartMode -ne $newMode) {
-                        $btn.IsEnabled = $false
-                        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ SvcName = $svc.Name; Mode = $newMode } -ScriptBlock {
-                            param($SvcName, $Mode)
-                            return (Set-WinForgeServiceStartMode -ServiceName $SvcName -StartMode $Mode)
-                        } -OnComplete {
-                            Start-WinForgeAutoServicesScan
+                    if ($newMode) {
+                        if (-not $sync["SelectedServiceModes"]) { $sync["SelectedServiceModes"] = @{} }
+                        if ($svc.StartMode -eq $newMode) {
+                            if ($sync["SelectedServiceModes"].ContainsKey($svc.Name)) {
+                                $sync["SelectedServiceModes"].Remove($svc.Name)
+                            }
+                        } else {
+                            $sync["SelectedServiceModes"][[string]$svc.Name] = $newMode
                         }
+                        Update-WinForgeServicesView
+                        if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
                     }
                 }
             }
@@ -911,7 +840,7 @@ function Show-WinForgeUI {
     $sync.Controls["CmbDnsProvider"].SelectedIndex = 0
     $sync.Controls["CmbDnsProvider"].Add_SelectionChanged({
         Update-WinForgeDnsBenchmarkUi
-        Sync-WinForgeSidebarUi
+        if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
     })
 
     if ($sync.Controls["BtnDnsRecommended"]) {
@@ -946,30 +875,17 @@ function Show-WinForgeUI {
         })
     }
     $sync.Controls["BtnResetDns"].Add_Click({
-        if ($sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked) {
-            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [DNS] Would reset DNS servers to DHCP."
-            if ($sync.StatusText) { $sync.StatusText.Text = "[DRY-RUN] DNS -> DHCP" }
-            return
-        }
-        $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
-            $ok = Invoke-WinForgePhysicalAdaptersDns -Reset
-            $cur = if (Get-Command Get-WinForgeCurrentDnsSummary -ErrorAction SilentlyContinue) { Get-WinForgeCurrentDnsSummary } else { "" }
-            return @{ Ok = $ok; CurrentDns = $cur }
-        } -OnComplete {
-            param($res)
-            if ($res -and $res.ContainsKey("CurrentDns")) {
-                $sync.CurrentDnsSummary = [string]$res.CurrentDns
-                if ($sync.Controls["CmbDnsProvider"] -and $sync.DnsItems) {
-                    for ($di = 0; $di -lt $sync.DnsItems.Count; $di++) {
-                        if ($sync.DnsItems[$di].RawKey -eq "__KEEP__") {
-                            $sync.Controls["CmbDnsProvider"].SelectedIndex = $di
-                            break
-                        }
-                    }
+        if ($sync.Controls["CmbDnsProvider"] -and $sync.DnsItems) {
+            for ($di = 0; $di -lt $sync.DnsItems.Count; $di++) {
+                if ($sync.DnsItems[$di].RawKey -eq "__DHCP__") {
+                    $sync.Controls["CmbDnsProvider"].SelectedIndex = $di
+                    break
                 }
-                Update-WinForgeDnsBenchmarkUi
             }
         }
+        $sync.SelectedDns = "__DHCP__"
+        if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+        if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "DnsResetDhcp" }
     })
 
     Sync-WinForgeUpdateAndPowerUi
@@ -980,7 +896,6 @@ function Show-WinForgeUI {
             $sel = $sync.Controls["CmbUpdatePolicy"].SelectedItem
             $sync.SelectedUpdatePolicy = if ($sel) { [string]$sel.RawKey } else { "Keep" }
             if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
-            Sync-WinForgeSidebarUi
         })
     }
     if ($sync.Controls["CmbPowerPlan"]) {
@@ -989,33 +904,20 @@ function Show-WinForgeUI {
             $sel = $sync.Controls["CmbPowerPlan"].SelectedItem
             if ($sel -and $sel.RawKey) { $sync.SelectedPowerPlanGuid = [string]$sel.RawKey }
             if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
-            Sync-WinForgeSidebarUi
-        })
-    }
-    if ($sync.Controls["BtnApplyPowerPlan"]) {
-        $sync.Controls["BtnApplyPowerPlan"].Add_Click({
-            $sel = if ($sync.Controls["CmbPowerPlan"]) { $sync.Controls["CmbPowerPlan"].SelectedItem } else { $null }
-            if ($sel -and $sel.RawKey) {
-                if ($sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked) {
-                    Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [PowerPlan] Would activate power plan: $($sel.Display) ($($sel.RawKey))"
-                    if ($sync.StatusText) { $sync.StatusText.Text = "[DRY-RUN] PowerPlan -> $($sel.Display)" }
-                    return
-                }
-                if (Set-WinForgePowerPlan -PlanGuidOrAlias ([string]$sel.RawKey)) {
-                    Sync-WinForgeUpdateAndPowerUi
-                    if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgPowerPlanApplied" }
-                }
-            }
         })
     }
     if ($sync.Controls["ChkPowerHibernate"]) {
         Register-WinForgeCheckBoxChanged -ControlName "ChkPowerHibernate" -Handler {
             if ($sync.UpdatingHiber) { return }
-            $want = [bool]$sync.Controls["ChkPowerHibernate"].IsChecked
-            if (-not (Set-WinForgeHibernationEnabled -Enabled $want)) {
-                $sync.UpdatingHiber = $true
-                try { $sync.Controls["ChkPowerHibernate"].IsChecked = (Get-WinForgeHibernationEnabled) } finally { $sync.UpdatingHiber = $false }
-            }
+            $sync.SelectedHibernation = [bool]$sync.Controls["ChkPowerHibernate"].IsChecked
+            if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+        }
+    }
+    if ($sync.Controls["ChkHostsGuard"]) {
+        Register-WinForgeCheckBoxChanged -ControlName "ChkHostsGuard" -Handler {
+            if ($sync.UpdatingHostsGuard) { return }
+            $sync.SelectedHostsGuard = [bool]$sync.Controls["ChkHostsGuard"].IsChecked
+            if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
         }
     }
 
@@ -1073,66 +975,6 @@ function Show-WinForgeUI {
         $sync.Controls["TxtComputerName"].Add_TextChanged({
             if ($sync.Controls["HintComputerName"]) {
                 $sync.Controls["HintComputerName"].Visibility = if ([string]::IsNullOrEmpty($sync.Controls["TxtComputerName"].Text)) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
-            }
-        })
-        $sync.Controls["TxtComputerName"].Add_KeyDown({
-            param($sender, $e)
-            if ($e.Key -eq [System.Windows.Input.Key]::Enter -and $sync.Controls["BtnApplyComputerName"]) {
-                $sync.Controls["BtnApplyComputerName"].RaiseEvent((New-Object System.Windows.RoutedEventArgs([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
-                $e.Handled = $true
-            }
-        })
-    }
-    if ($sync.Controls["BtnApplyComputerName"]) {
-        $sync.Controls["BtnApplyComputerName"].Add_Click({
-            $newPc = if ($sync.Controls["TxtComputerName"]) { $sync.Controls["TxtComputerName"].Text.Trim() } else { "" }
-            $isValid = if (Get-Command Test-WinForgeComputerName -ErrorAction SilentlyContinue) {
-                Test-WinForgeComputerName -Name $newPc
-            } else {
-                ($newPc -match '^(?![0-9]+$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,13}[A-Za-z0-9])?$')
-            }
-            if (-not $isValid) {
-                [System.Windows.MessageBox]::Show($window, (Get-WinForgeText -Key "MsgComputerNameInvalid"), "WinForge", [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning) | Out-Null
-                if ($sync.Controls["TxtComputerName"]) { $null = $sync.Controls["TxtComputerName"].Focus() }
-                return
-            }
-            if ($newPc -ieq $env:COMPUTERNAME) {
-                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgComputerNameApplied" -FormatArgs @($newPc) }
-                return
-            }
-            $sync.Controls["BtnApplyComputerName"].IsEnabled = $false
-            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ TargetName = $newPc } -ScriptBlock {
-                param($TargetName)
-                if (Get-Command Set-WinForgeComputerName -ErrorAction SilentlyContinue) {
-                    return (Set-WinForgeComputerName -NewName $TargetName)
-                }
-                return $null
-            } -OnComplete ({
-                param($res)
-                if ($sync.Controls["BtnApplyComputerName"]) { $sync.Controls["BtnApplyComputerName"].IsEnabled = $true }
-                if ($res -and ($res -eq $true -or ($res.PSObject.Properties["Success"] -and $res.Success) -or ($res.PSObject.Properties["Changed"] -and $res.Changed))) {
-                    $needReb = ($res.PSObject.Properties["RebootRequired"] -and [bool]$res.RebootRequired) -or ($res -is [bool] -and $res)
-                    $msgKey = if ($needReb) { "MsgComputerNameReboot" } else { "MsgComputerNameApplied" }
-                    if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key $msgKey -FormatArgs @($newPc) }
-                }
-            }.GetNewClosure())
-        })
-    }
-    if ($sync.Controls["BtnToggleHostsGuard"]) {
-        $sync.Controls["BtnToggleHostsGuard"].Add_Click({
-            $want = (-not (Test-WinForgeHostsGuardActive))
-            if ($sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked) {
-                $sync.SelectedHostsGuard = $want
-                Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [HostsGuard] Would set Hosts Telemetry Guard -> $want"
-                if ($sync.StatusText) { $sync.StatusText.Text = "[DRY-RUN] HostsGuard -> $want" }
-                return
-            }
-            if (Invoke-WinForgeHostsTelemetryGuard -Enable $want) {
-                $sync.SelectedHostsGuard = $want
-                Sync-WinForgeUpdateAndPowerUi
-                if ($sync.StatusText) {
-                    $sync.StatusText.Text = Get-WinForgeText -Key $(if ($want) { "MsgHostsGuardEnabled" } else { "MsgHostsGuardDisabled" })
-                }
             }
         })
     }
@@ -1234,6 +1076,11 @@ function Show-WinForgeUI {
             Remove-Item -LiteralPath $elevState -Force -ErrorAction SilentlyContinue
             if ($null -ne $sync.ImportedWizardStep -and [int]$sync.ImportedWizardStep -gt 0) {
                 $sync.PendingStepJump = [int]$sync.ImportedWizardStep
+            }
+            if ($sync.ImportedAutoApply) {
+                $sync.PendingStepJump = 5
+                $sync.PendingQuickApply = $true
+                $sync.ImportedAutoApply = $false
             }
         } else {
             Select-WinForgeHomeProfile -ProfileKey $sync.SelectedHomeProfile -InitialSync
