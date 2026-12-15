@@ -194,7 +194,6 @@ function Show-WinForgeUI {
 
     if ($sync.Controls["TelHost"]) { $sync.Controls["TelHost"].Text = $env:COMPUTERNAME }
     if ($sync.Controls["TelPS"]) { $sync.Controls["TelPS"].Text = "PS $($PSVersionTable.PSVersion.Major).$($PSVersionTable.PSVersion.Minor)" }
-    Set-WinForgeAdminHeaderUi -IsAdmin (Test-WinForgeAdmin)
 
     if ($sync.Controls["HomeProfileItems"]) {
         $sync.Controls["HomeProfileItems"].AddHandler(
@@ -309,10 +308,9 @@ function Show-WinForgeUI {
         if ($sync.IsExpressMode -and $cur -eq 1) {
             if (Test-WinForgeStepReady -StepIndex 5) {
                 Set-WinForgeWizardStep 5
-                Invoke-WinForgeQueuedSetup -SkipConfirm
             } else {
                 $sync.PendingStepJump = 5
-                $sync.PendingQuickApply = $true
+                $sync.PendingQuickApply = $false
                 if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
             }
             return
@@ -385,8 +383,8 @@ function Show-WinForgeUI {
         }
     }
     $sync.Controls["BtnApplyAllSetup"].Add_Click({ Invoke-WinForgeQueuedSetup })
-    if ($sync.Controls["BtnElevateAdmin"]) {
-        $sync.Controls["BtnElevateAdmin"].Add_Click({ $null = Invoke-WinForgeElevate })
+    Register-WinForgeCheckBoxChanged -ControlName "ChkDryRunGui" -Handler {
+        if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
     }
     if ($sync.Controls["BtnReviewElevate"]) {
         $sync.Controls["BtnReviewElevate"].Add_Click({ $null = Invoke-WinForgeElevate })
@@ -1245,8 +1243,7 @@ function Show-WinForgeUI {
 
         if ($sync.StartInDryRun) {
             if ($sync.Controls["ChkDryRunGui"]) { $sync.Controls["ChkDryRunGui"].IsChecked = $true }
-            if ($sync.Controls["TxtAdminBadge"]) { $sync.Controls["TxtAdminBadge"].Text = "$($sync.Controls['TxtAdminBadge'].Text) | DRY-RUN" }
-            if ($sync.StatusText) { $sync.StatusText.Text = "[DRY-RUN] " + (Get-WinForgeText -Key "OptDryRunGui") }
+            if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "OptDryRunGui" }
             Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "Launched GUI in Dry-Run simulation mode (-DryRunGui). No changes will be written to Windows."
         }
 

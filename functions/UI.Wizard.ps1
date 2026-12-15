@@ -925,9 +925,6 @@ function Update-WinForgeLocalizedDynamicContent {
     }
 
     if ($sync.LastTelemetry) {
-        if ($sync.Controls["TxtAdminBadge"]) {
-            $sync.Controls["TxtAdminBadge"].Text = if ($sync.LastTelemetry.IsAdmin) { Get-WinForgeText -Key "BadgeAdmin" } else { Get-WinForgeText -Key "BadgeStandardUser" }
-        }
         if ($sync.Controls["TelWinget"]) {
             $sync.Controls["TelWinget"].Text = if ($sync.LastTelemetry.WingetReady) { Get-WinForgeText -Key "TelWingetReady" } else { Get-WinForgeText -Key "TelWingetMissing" }
         }
@@ -1099,7 +1096,9 @@ function Update-WinForgeReviewSummary {
 
     $totalActions = $newApps.Count + $gpuLabels.Count + $cleanupLabels.Count + $tweakLabels.Count
     if ($sync.Controls["BtnApplyAllSetup"]) {
-        $sync.Controls["BtnApplyAllSetup"].Content = Get-WinForgeText -Key "BtnApplyAllSetup" -FormatArgs @($totalActions)
+        $isTestOnly = [bool]($sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked)
+        $applyKey = if ($isTestOnly) { "BtnApplyTestOnly" } else { "BtnApplyAllSetup" }
+        $sync.Controls["BtnApplyAllSetup"].Content = Get-WinForgeText -Key $applyKey -FormatArgs @($totalActions)
         if (-not $sync.IsApplyingSetup) {
             $sync.Controls["BtnApplyAllSetup"].IsEnabled = ($totalActions -gt 0)
         }

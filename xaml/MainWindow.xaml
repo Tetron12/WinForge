@@ -524,27 +524,6 @@
                 <DockPanel LastChildFill="True">
                     <!-- Right Controls + Caption Buttons -->
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                        <!-- Dry-Run Simulation Pill Switch Always Visible -->
-                        <Border x:Name="BadgeDryRunHeader" Background="#131C2C" BorderBrush="#212F44" BorderThickness="1" CornerRadius="8" Padding="9,3" Margin="0,0,8,0" VerticalAlignment="Center">
-                            <CheckBox x:Name="ChkDryRunGui" Tag="tip:OptDryRunGui" Style="{StaticResource PillToggleSwitch}" IsChecked="False" ToolTip="Preview all actions safely without changing Windows">
-                                <TextBlock Text="DRY-RUN" FlowDirection="LeftToRight" Foreground="#7DD3FC" FontSize="11" FontWeight="SemiBold"/>
-                            </CheckBox>
-                        </Border>
-
-                        <!-- Admin Shield Badge + Elevation Pill -->
-                        <Border x:Name="BadgeAdmin" Background="#172A1E" BorderBrush="#235334" BorderThickness="1" CornerRadius="8" Padding="8,4" Margin="0,0,6,0" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="&#xEA18;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="#4ADE80" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                <TextBlock x:Name="TxtAdminBadge" Text="ADMIN" FontSize="10.5" FontWeight="Bold" Foreground="#4ADE80" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
-                        <Button x:Name="BtnElevateAdmin" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="26" Padding="8,0" Margin="0,0,6,0" Background="#2A2013" BorderBrush="#784F16" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE7EF;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="#FDE68A" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                <TextBlock Tag="loc:BtnRestartAsAdmin" Text="Admin" FontSize="10.5" FontWeight="SemiBold" Foreground="#FDE68A"/>
-                            </StackPanel>
-                        </Button>
-
                         <!-- Global Language Switcher -->
                         <Border Background="#131C2C" BorderBrush="#212F44" BorderThickness="1" CornerRadius="8" Padding="7,1" Margin="0,0,6,0" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -668,7 +647,7 @@
                                         <StackPanel>
                                             <DockPanel Margin="0,2,0,10">
                                                 <Border DockPanel.Dock="Right" Background="#172B47" BorderBrush="#284B73" BorderThickness="1" CornerRadius="10" Padding="11,4" VerticalAlignment="Center">
-                                                    <TextBlock Tag="loc:ExpressStep1Badge" Text="EXPRESS · STEP 1 / 2" FontSize="10.5" FontWeight="Bold" Foreground="#60A5FA"/>
+                                                    <TextBlock Tag="loc:ExpressStep1Badge" Text="RECOMMENDED · STEP 1 / 3" FontSize="10.5" FontWeight="Bold" Foreground="#60A5FA"/>
                                                 </Border>
                                                 <StackPanel>
                                                     <TextBlock Tag="loc:ExpressStep1Title" Text="Optional Windows Components — Your Choice" FontSize="19" FontWeight="SemiBold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
@@ -1733,10 +1712,13 @@
                                                         <TextBlock Tag="loc:OptPostCleanShortcuts" Text="Remove new Desktop shortcuts created during setup" Foreground="#CBD5E1" FontSize="11.5" TextWrapping="Wrap"/>
                                                     </CheckBox>
                                                 </WrapPanel>
-                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
                                                     <TextBlock Tag="loc:LblPostActionTitle" Text="After setup:" Foreground="#7E92A9" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                                     <ComboBox x:Name="CmbPostAction" Style="{StaticResource DarkComboBox}" Height="27" Width="170" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
                                                 </StackPanel>
+                                                <CheckBox x:Name="ChkDryRunGui" Style="{StaticResource PillToggleSwitch}" IsChecked="False">
+                                                    <TextBlock Tag="loc:OptDryRunGui" Text="Test mode only (do not modify Windows)" Foreground="#7DD3FC" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                </CheckBox>
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
@@ -1865,7 +1847,7 @@
                         </StackPanel>
                         <StackPanel x:Name="WizardNavExpressPanel" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
                             <Border Background="#172B47" BorderBrush="#284B73" BorderThickness="1" CornerRadius="8" Padding="10,4" Margin="0,0,8,0">
-                                <TextBlock x:Name="TxtExpressNavLabel" Tag="loc:ExpressStep2NavLabel" Text="Recommended Express — Step 2 / 2: Select Applications" FontSize="11.5" FontWeight="SemiBold" Foreground="#7DD3FC"/>
+                                <TextBlock x:Name="TxtExpressNavLabel" Tag="loc:ExpressStep2NavLabel" Text="Recommended Setup — Step 2 / 3: Select Applications" FontSize="11.5" FontWeight="SemiBold" Foreground="#7DD3FC"/>
                             </Border>
                             <Button x:Name="BtnExpressNavAdvanced" Style="{StaticResource SecondaryBtn}" Height="26" Padding="10,0" FontSize="11" Tag="loc:BtnExpressAdvanced" Content="Advanced (All 5 Steps)"/>
                         </StackPanel>

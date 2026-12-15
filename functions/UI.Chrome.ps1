@@ -108,33 +108,6 @@ function Get-WinForgeStatusPalette {
     }
 }
 
-function Set-WinForgeAdminHeaderUi {
-    <# Updates header admin badge and elevation button state from an admin boolean without blocking calls. #>
-    param([bool]$IsAdmin)
-
-    $bc = [System.Windows.Media.BrushConverter]::new()
-    $badge = $sync.Controls["BadgeAdmin"]
-    $txtAdmin = $sync.Controls["TxtAdminBadge"]
-    if ($txtAdmin -and $badge) {
-        if ($IsAdmin) {
-            $txtAdmin.Text = Get-WinForgeText -Key "BadgeAdmin"
-            $txtAdmin.Foreground = $bc.ConvertFromString("#4ADE80")
-            $badge.Background = $bc.ConvertFromString("#172A1E")
-            $badge.BorderBrush = $bc.ConvertFromString("#235334")
-        } else {
-            $txtAdmin.Text = Get-WinForgeText -Key "BadgeStandardUser"
-            $txtAdmin.Foreground = $bc.ConvertFromString("#FBBF24")
-            $badge.Background = $bc.ConvertFromString("#2A2013")
-            $badge.BorderBrush = $bc.ConvertFromString("#784F16")
-        }
-    }
-    $btnElev = $sync.Controls["BtnElevateAdmin"]
-    if ($btnElev) {
-        $canElev = (-not $IsAdmin) -and (($sync.EntryScriptPath -and (Test-Path -LiteralPath $sync.EntryScriptPath)) -or $sync.IsCompiled)
-        $btnElev.Visibility = if ($canElev) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
-    }
-}
-
 function Set-WinForgeTelemetryView {
     <# Binds a telemetry snapshot safely when telemetry labels exist in UI. #>
     param([Parameter(Mandatory = $true)]$Telemetry)
@@ -157,8 +130,6 @@ function Set-WinForgeTelemetryView {
         $sbTxt  = if ($Telemetry.SecureBootState) { "SB $($Telemetry.SecureBootState)" } else { "SB N/A" }
         $sync.Controls["TelSecurity"].Text = "$tpmTxt  $sep  $sbTxt"
     }
-
-    Set-WinForgeAdminHeaderUi -IsAdmin ([bool]$Telemetry.IsAdmin)
 }
 
 function Update-WinForgeTelemetry {

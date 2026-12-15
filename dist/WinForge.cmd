@@ -6256,17 +6256,12 @@ function Register-WinForgeAppsEvents {
     }
     if ($sync["Controls"]["BtnAppsGoApply"]) {
         $sync["Controls"]["BtnAppsGoApply"].Add_Click({
-            if ($sync.IsExpressMode) {
-                if (Test-WinForgeStepReady -StepIndex 5) {
-                    Set-WinForgeWizardStep 5
-                    Invoke-WinForgeQueuedSetup -SkipConfirm
-                } else {
-                    $sync.PendingStepJump = 5
-                    $sync.PendingQuickApply = $true
-                    if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
-                }
-            } else {
+            if (Test-WinForgeStepReady -StepIndex 5) {
                 Set-WinForgeWizardStep 5
+            } else {
+                $sync.PendingStepJump = 5
+                $sync.PendingQuickApply = $false
+                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
             }
         })
     }
@@ -6561,33 +6556,6 @@ function Get-WinForgeStatusPalette {
     }
 }
 
-function Set-WinForgeAdminHeaderUi {
-    <# Updates header admin badge and elevation button state from an admin boolean without blocking calls. #>
-    param([bool]$IsAdmin)
-
-    $bc = [System.Windows.Media.BrushConverter]::new()
-    $badge = $sync.Controls["BadgeAdmin"]
-    $txtAdmin = $sync.Controls["TxtAdminBadge"]
-    if ($txtAdmin -and $badge) {
-        if ($IsAdmin) {
-            $txtAdmin.Text = Get-WinForgeText -Key "BadgeAdmin"
-            $txtAdmin.Foreground = $bc.ConvertFromString("#4ADE80")
-            $badge.Background = $bc.ConvertFromString("#172A1E")
-            $badge.BorderBrush = $bc.ConvertFromString("#235334")
-        } else {
-            $txtAdmin.Text = Get-WinForgeText -Key "BadgeStandardUser"
-            $txtAdmin.Foreground = $bc.ConvertFromString("#FBBF24")
-            $badge.Background = $bc.ConvertFromString("#2A2013")
-            $badge.BorderBrush = $bc.ConvertFromString("#784F16")
-        }
-    }
-    $btnElev = $sync.Controls["BtnElevateAdmin"]
-    if ($btnElev) {
-        $canElev = (-not $IsAdmin) -and (($sync.EntryScriptPath -and (Test-Path -LiteralPath $sync.EntryScriptPath)) -or $sync.IsCompiled)
-        $btnElev.Visibility = if ($canElev) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
-    }
-}
-
 function Set-WinForgeTelemetryView {
     <# Binds a telemetry snapshot safely when telemetry labels exist in UI. #>
     param([Parameter(Mandatory = $true)]$Telemetry)
@@ -6610,8 +6578,6 @@ function Set-WinForgeTelemetryView {
         $sbTxt  = if ($Telemetry.SecureBootState) { "SB $($Telemetry.SecureBootState)" } else { "SB N/A" }
         $sync.Controls["TelSecurity"].Text = "$tpmTxt  $sep  $sbTxt"
     }
-
-    Set-WinForgeAdminHeaderUi -IsAdmin ([bool]$Telemetry.IsAdmin)
 }
 
 function Update-WinForgeTelemetry {
@@ -6889,7 +6855,6 @@ function Show-WinForgeUI {
 
     if ($sync.Controls["TelHost"]) { $sync.Controls["TelHost"].Text = $env:COMPUTERNAME }
     if ($sync.Controls["TelPS"]) { $sync.Controls["TelPS"].Text = "PS $($PSVersionTable.PSVersion.Major).$($PSVersionTable.PSVersion.Minor)" }
-    Set-WinForgeAdminHeaderUi -IsAdmin (Test-WinForgeAdmin)
 
     if ($sync.Controls["HomeProfileItems"]) {
         $sync.Controls["HomeProfileItems"].AddHandler(
@@ -7004,10 +6969,9 @@ function Show-WinForgeUI {
         if ($sync.IsExpressMode -and $cur -eq 1) {
             if (Test-WinForgeStepReady -StepIndex 5) {
                 Set-WinForgeWizardStep 5
-                Invoke-WinForgeQueuedSetup -SkipConfirm
             } else {
                 $sync.PendingStepJump = 5
-                $sync.PendingQuickApply = $true
+                $sync.PendingQuickApply = $false
                 if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
             }
             return
@@ -7080,8 +7044,8 @@ function Show-WinForgeUI {
         }
     }
     $sync.Controls["BtnApplyAllSetup"].Add_Click({ Invoke-WinForgeQueuedSetup })
-    if ($sync.Controls["BtnElevateAdmin"]) {
-        $sync.Controls["BtnElevateAdmin"].Add_Click({ $null = Invoke-WinForgeElevate })
+    Register-WinForgeCheckBoxChanged -ControlName "ChkDryRunGui" -Handler {
+        if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
     }
     if ($sync.Controls["BtnReviewElevate"]) {
         $sync.Controls["BtnReviewElevate"].Add_Click({ $null = Invoke-WinForgeElevate })
@@ -7940,8 +7904,7 @@ function Show-WinForgeUI {
 
         if ($sync.StartInDryRun) {
             if ($sync.Controls["ChkDryRunGui"]) { $sync.Controls["ChkDryRunGui"].IsChecked = $true }
-            if ($sync.Controls["TxtAdminBadge"]) { $sync.Controls["TxtAdminBadge"].Text = "$($sync.Controls['TxtAdminBadge'].Text) | DRY-RUN" }
-            if ($sync.StatusText) { $sync.StatusText.Text = "[DRY-RUN] " + (Get-WinForgeText -Key "OptDryRunGui") }
+            if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "OptDryRunGui" }
             Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "Launched GUI in Dry-Run simulation mode (-DryRunGui). No changes will be written to Windows."
         }
 
@@ -9602,9 +9565,6 @@ function Update-WinForgeLocalizedDynamicContent {
     }
 
     if ($sync.LastTelemetry) {
-        if ($sync.Controls["TxtAdminBadge"]) {
-            $sync.Controls["TxtAdminBadge"].Text = if ($sync.LastTelemetry.IsAdmin) { Get-WinForgeText -Key "BadgeAdmin" } else { Get-WinForgeText -Key "BadgeStandardUser" }
-        }
         if ($sync.Controls["TelWinget"]) {
             $sync.Controls["TelWinget"].Text = if ($sync.LastTelemetry.WingetReady) { Get-WinForgeText -Key "TelWingetReady" } else { Get-WinForgeText -Key "TelWingetMissing" }
         }
@@ -9776,7 +9736,9 @@ function Update-WinForgeReviewSummary {
 
     $totalActions = $newApps.Count + $gpuLabels.Count + $cleanupLabels.Count + $tweakLabels.Count
     if ($sync.Controls["BtnApplyAllSetup"]) {
-        $sync.Controls["BtnApplyAllSetup"].Content = Get-WinForgeText -Key "BtnApplyAllSetup" -FormatArgs @($totalActions)
+        $isTestOnly = [bool]($sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked)
+        $applyKey = if ($isTestOnly) { "BtnApplyTestOnly" } else { "BtnApplyAllSetup" }
+        $sync.Controls["BtnApplyAllSetup"].Content = Get-WinForgeText -Key $applyKey -FormatArgs @($totalActions)
         if (-not $sync.IsApplyingSetup) {
             $sync.Controls["BtnApplyAllSetup"].IsEnabled = ($totalActions -gt 0)
         }
@@ -13035,8 +12997,6 @@ $sync.configs.locales = @'
     "StatusApplied": "Applied",
     "StatusDefault": "Default",
     "StatusInstalled": "Installed",
-    "BadgeAdmin": "ADMIN",
-    "BadgeStandardUser": "STANDARD",
     "BtnShowLogs": "Logs",
     "BtnHideLogs": "Hide Logs",
     "TelOsLabel": "SYSTEM",
@@ -13261,7 +13221,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "Operation cancelled by user.",
     "ScopeScheduledTask": "Scheduled Task",
     "GpuWuOffline": "Offline or Windows Update unreachable. Check vendor portal.",
-    "OptDryRunGui": "Simulation mode (Dry-Run: preview commands without modifying Windows)",
+    "OptDryRunGui": "Test only (do not modify Windows)",
     "BtnPreviewPlan": "Preview Commands",
     "MsgDryRunDone": "Simulation preview generated (no changes applied to Windows).",
     "ReviewDiskWarnText": "Low free space on system drive ({0} GB free). Large development tools may require more disk space.",
@@ -13387,7 +13347,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. Apply",
     "BtnHomeExpressStart": "Recommended Setup",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
-    "ExpressStep1Badge": "EXPRESS · STEP 1 / 2",
+    "ExpressStep1Badge": "EXPRESS · STEP 1 / 3",
     "ExpressStep1Title": "Optional Windows Components — Your Choice",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
     "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
@@ -13398,8 +13358,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "Advanced (All 5 Steps)",
     "BtnExpressToApps": "Next: Select Apps",
     "BtnExpressBackHome": "Back to Profiles",
-    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
-    "BtnExpressApplyNow": "Apply & Start Setup",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 3: Select Applications",
+    "BtnExpressApplyNow": "Review & Apply",
     "DnsAutoFastest": "Auto: Fastest DNS (Benchmark)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
     "LblHostsGuardShort": "Hosts Telemetry Guard",
@@ -13418,7 +13378,8 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
+    "BtnApplyTestOnly": "Run Test ({0} actions)"
   },
   "tr-TR": {
     "_meta": {
@@ -13442,8 +13403,6 @@ $sync.configs.locales = @'
     "StatusApplied": "Uygulandı",
     "StatusDefault": "Varsayılan",
     "StatusInstalled": "Kurulu",
-    "BadgeAdmin": "YÖNETİCİ",
-    "BadgeStandardUser": "STANDART",
     "BtnShowLogs": "Kayıtlar",
     "BtnHideLogs": "Kayıtları Gizle",
     "TelOsLabel": "İŞLETİM SİSTEMİ",
@@ -13668,7 +13627,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "İşlem kullanıcı tarafından iptal edildi.",
     "ScopeScheduledTask": "Zamanlanmış Görev",
     "GpuWuOffline": "Çevrimdışı veya Windows Update'e ulaşılamıyor. Üretici portalını kontrol edin.",
-    "OptDryRunGui": "Simülasyon modu (Dry-Run: Windows'u değiştirmeden komutları önizle)",
+    "OptDryRunGui": "Sadece test et (Windows'ta değişiklik yapma)",
     "BtnPreviewPlan": "Komutları Önizle",
     "MsgDryRunDone": "Simülasyon önizlemesi oluşturuldu (Windows'ta değişiklik yapılmadı).",
     "ReviewDiskWarnText": "Sistem sürücüsünde boş alan az ({0} GB boş). Büyük geliştirici paketleri daha fazla disk alanı gerektirebilir.",
@@ -13794,7 +13753,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. Uygula",
     "BtnHomeExpressStart": "Önerilen Kurulum",
     "ExpressAutoSummaryShort": "Önerilen Kurulum; Akıllı Bakım (gerekiyorsa DISM/Winget), Gereksiz Uygulamalar, 80+ İnce Ayar, Ultimate Performance, Hosts Koruması ve En Hızlı DNS'i otomatik hazırlar — ardından sadece Edge/OneDrive/Defender ve Uygulamaları sorar.",
-    "ExpressStep1Badge": "HIZLI AKIŞ · ADIM 1 / 2",
+    "ExpressStep1Badge": "HIZLI AKIŞ · ADIM 1 / 3",
     "ExpressStep1Title": "İsteğe Bağlı Windows Bileşenleri — Senin Kararın",
     "ExpressStep1Subtitle": "Önerilen tüm sistem ayarları otomatik seçildi. Aşağıdaki bileşenlerden hangilerinin kaldırılacağını seç, sonraki adımda kuracağın uygulamaları belirle.",
     "ExpressAutoSummaryFull": "Otomatik hazırlandı: Akıllı Sağlık Kontrolü (gerekiyorsa DISM/Winget) · 108 Gereksiz App · Önerilen Tweakler · 9 Telemetri Servisi · Ultimate Performance · Hosts Koruması · Otomatik En Hızlı DNS + DoH · Kurulum Sonu Önbellek Temizliği",
@@ -13805,8 +13764,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "Gelişmiş (5 Adım)",
     "BtnExpressToApps": "Devam: Uygulama Seç",
     "BtnExpressBackHome": "Profillere Dön",
-    "ExpressStep2NavLabel": "Önerilen Kurulum — Adım 2 / 2: Uygulamaları Seç",
-    "BtnExpressApplyNow": "Şimdi Uygula ve Başlat",
+    "ExpressStep2NavLabel": "Önerilen Kurulum — Adım 2 / 3: Uygulamaları Seç",
+    "BtnExpressApplyNow": "İncele ve Uygula",
     "DnsAutoFastest": "Otomatik: En Hızlı DNS (Ölçerek Seç)",
     "LblSmartMaintShort": "Akıllı Sağlık Kontrolü (DISM/Winget)",
     "LblHostsGuardShort": "Hosts Telemetri Koruması",
@@ -13825,7 +13784,8 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "Önbellek Temizleyici ({0})",
     "BtnCleanCacheNow": "Önbelleği Temizle",
     "LblCacheCleanerHint": "Temp, Windows Update, Delivery Optimization, WER, D3DSCache ve küçük resim önbelleklerinin güvenli temizliği.",
-    "MsgConfirmCleanCache": "Temp, Windows Update, WER, shader ve küçük resim önbellekleri şimdi temizlensin mi?"
+    "MsgConfirmCleanCache": "Temp, Windows Update, WER, shader ve küçük resim önbellekleri şimdi temizlensin mi?",
+    "BtnApplyTestOnly": "Sadece Test Et ({0} işlem)"
   },
   "de-DE": {
     "_meta": {
@@ -13849,8 +13809,6 @@ $sync.configs.locales = @'
     "StatusApplied": "Angewendet",
     "StatusDefault": "Standard",
     "StatusInstalled": "Installiert",
-    "BadgeAdmin": "ADMIN",
-    "BadgeStandardUser": "STANDARD",
     "BtnShowLogs": "Protokoll",
     "BtnHideLogs": "Ausblenden",
     "TelOsLabel": "SYSTEM",
@@ -14075,7 +14033,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "Vorgang vom Benutzer abgebrochen.",
     "ScopeScheduledTask": "Geplante Aufgabe",
     "GpuWuOffline": "Offline oder Windows Update nicht erreichbar. Überprüfen Sie das Anbieterportal.",
-    "OptDryRunGui": "Simulationsmodus (Dry-Run: Vorschau der Befehle ohne Änderung von Windows)",
+    "OptDryRunGui": "Nur testen (Windows nicht ändern)",
     "BtnPreviewPlan": "Vorschaubefehle",
     "MsgDryRunDone": "Simulationsvorschau generiert (keine Änderungen auf Windows angewendet).",
     "ReviewDiskWarnText": "Wenig freier Speicherplatz auf dem Systemlaufwerk ({0} GB frei). Große Entwicklungstools benötigen möglicherweise mehr Speicherplatz.",
@@ -14201,7 +14159,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. Anwenden",
     "BtnHomeExpressStart": "Empfohlenes Setup",
     "ExpressAutoSummaryShort": "Das empfohlene Setup bereitet Smart Maintenance, Bloatware-Bereinigung, über 80 Optimierungen, Höchstleistung, Hosts-Schutz und schnellstes DNS automatisch vor — Sie wählen nur Edge/OneDrive/Defender & Apps.",
-    "ExpressStep1Badge": "EXPRESS · SCHRITT 1 / 2",
+    "ExpressStep1Badge": "EXPRESS · SCHRITT 1 / 3",
     "ExpressStep1Title": "Optionale Windows-Komponenten — Ihre Wahl",
     "ExpressStep1Subtitle": "Alle empfohlenen Optimierungen sind bereit. Wählen Sie, welche Kernkomponenten entfernt werden sollen, und wählen Sie danach Ihre Apps.",
     "ExpressAutoSummaryFull": "Automatisch eingereiht: Smart Check (DISM/Winget bei Bedarf) · 108 sichere Bloatware-Apps · Optimierungen · 9 Telemetrie-Dienste · Ultimative Leistung · Hosts-Schutz · Schnellstes DNS + DoH · Cache-Bereinigung",
@@ -14212,8 +14170,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "Erweitert (Alle 5 Schritte)",
     "BtnExpressToApps": "Weiter: Apps wählen",
     "BtnExpressBackHome": "Zurück zu Profilen",
-    "ExpressStep2NavLabel": "Empfohlenes Setup — Schritt 2 / 2: Apps auswählen",
-    "BtnExpressApplyNow": "Jetzt anwenden & starten",
+    "ExpressStep2NavLabel": "Empfohlenes Setup — Schritt 2 / 3: Apps auswählen",
+    "BtnExpressApplyNow": "Prüfen & Anwenden",
     "DnsAutoFastest": "Auto: Schnellstes DNS (Benchmark)",
     "LblSmartMaintShort": "Smart-Systemprüfung (DISM/Winget)",
     "LblHostsGuardShort": "Hosts-Telemetrieschutz",
@@ -14232,7 +14190,8 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "Cache-Reiniger ({0})",
     "BtnCleanCacheNow": "Caches bereinigen",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
+    "BtnApplyTestOnly": "Nur testen ({0} Aktionen)"
   },
   "fr-FR": {
     "_meta": {
@@ -14256,8 +14215,6 @@ $sync.configs.locales = @'
     "StatusApplied": "Appliqué",
     "StatusDefault": "Par défaut",
     "StatusInstalled": "Installé",
-    "BadgeAdmin": "ADMINISTRATEUR",
-    "BadgeStandardUser": "NORME",
     "BtnShowLogs": "Journaux",
     "BtnHideLogs": "Masquer",
     "TelOsLabel": "SYSTÈME",
@@ -14482,7 +14439,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "Opération annulée par l'utilisateur.",
     "ScopeScheduledTask": "Tâche planifiée",
     "GpuWuOffline": "Hors ligne ou Windows Update inaccessible. Consultez le portail des fournisseurs.",
-    "OptDryRunGui": "Mode simulation (Dry-Run : prévisualiser les commandes sans modifier Windows)",
+    "OptDryRunGui": "Tester uniquement (ne pas modifier Windows)",
     "BtnPreviewPlan": "Commandes d'aperçu",
     "MsgDryRunDone": "Aperçu de la simulation généré (aucune modification appliquée à Windows).",
     "ReviewDiskWarnText": "Espace libre faible sur le lecteur système ({0} Go d'espace libre). Les outils de développement volumineux peuvent nécessiter plus d'espace disque.",
@@ -14608,7 +14565,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. Appliquer",
     "BtnHomeExpressStart": "Configuration recommandée",
     "ExpressAutoSummaryShort": "La configuration recommandée prépare maintenance intelligente, nettoyage Bloatware, 80+ réglages, Performances optimales, protection Hosts et DNS le plus rapide — vous choisissez Edge/OneDrive/Defender & Apps.",
-    "ExpressStep1Badge": "EXPRESS · ÉTAPE 1 / 2",
+    "ExpressStep1Badge": "EXPRESS · ÉTAPE 1 / 3",
     "ExpressStep1Title": "Composants Windows optionnels — Votre choix",
     "ExpressStep1Subtitle": "Toutes les optimisations recommandées sont prêtes. Choisissez les composants à supprimer puis sélectionnez vos applications.",
     "ExpressAutoSummaryFull": "Pré-sélectionné : Maintenance intelligente (DISM/Winget si requis) · 108 Bloatware · Réglages recommandés · 9 services · Performances optimales · Garde Hosts · DNS le plus rapide + DoH · Nettoyage du cache",
@@ -14619,8 +14576,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "Avancé (5 étapes)",
     "BtnExpressToApps": "Suivant : Applications",
     "BtnExpressBackHome": "Retour aux profils",
-    "ExpressStep2NavLabel": "Express recommandé — Étape 2 / 2 : Choisir les apps",
-    "BtnExpressApplyNow": "Appliquer et démarrer",
+    "ExpressStep2NavLabel": "Express recommandé — Étape 2 / 3 : Choisir les apps",
+    "BtnExpressApplyNow": "Vérifier et appliquer",
     "DnsAutoFastest": "Auto : DNS le plus rapide (Test)",
     "LblSmartMaintShort": "Vérification santé (DISM/Winget)",
     "LblHostsGuardShort": "Protection Hosts télémétrie",
@@ -14639,7 +14596,8 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "Nettoyeur cache ({0})",
     "BtnCleanCacheNow": "Nettoyer les caches",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
+    "BtnApplyTestOnly": "Tester ({0} actions)"
   },
   "es-ES": {
     "_meta": {
@@ -14663,8 +14621,6 @@ $sync.configs.locales = @'
     "StatusApplied": "Aplicado",
     "StatusDefault": "Predeterminado",
     "StatusInstalled": "Instalado",
-    "BadgeAdmin": "ADMINISTRADOR",
-    "BadgeStandardUser": "ESTÁNDAR",
     "BtnShowLogs": "Registros",
     "BtnHideLogs": "Ocultar",
     "TelOsLabel": "SISTEMA",
@@ -14889,7 +14845,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "Operación cancelada por el usuario.",
     "ScopeScheduledTask": "Tarea programada",
     "GpuWuOffline": "Sin conexión o Windows Update inalcanzable. Consultar portal de proveedores.",
-    "OptDryRunGui": "Modo de simulación (Dry-Run: vista previa de comandos sin modificar Windows)",
+    "OptDryRunGui": "Solo probar (no modificar Windows)",
     "BtnPreviewPlan": "Comandos de vista previa",
     "MsgDryRunDone": "Vista previa de la simulación generada (no se aplicaron cambios a Windows).",
     "ReviewDiskWarnText": "Poco espacio libre en la unidad del sistema ({0} GB libres). Las herramientas de desarrollo grandes pueden requerir más espacio en disco.",
@@ -15015,7 +14971,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. Aplicar",
     "BtnHomeExpressStart": "Configuración recomendada",
     "ExpressAutoSummaryShort": "Prepara automáticamente mantenimiento inteligente, limpieza de bloatware, 80+ ajustes, Máximo rendimiento, protección Hosts y DNS más rápido; tú solo eliges Edge/OneDrive/Defender y Apps.",
-    "ExpressStep1Badge": "EXPRÉS · PASO 1 / 2",
+    "ExpressStep1Badge": "EXPRÉS · PASO 1 / 3",
     "ExpressStep1Title": "Componentes opcionales de Windows — Tu elección",
     "ExpressStep1Subtitle": "Las optimizaciones recomendadas están listas. Elige qué componentes quitar y luego selecciona tus aplicaciones.",
     "ExpressAutoSummaryFull": "En cola automática: Mantenimiento inteligente (DISM/Winget si hace falta) · 108 Bloatware · Ajustes · 9 servicios · Máximo rendimiento · Hosts Guard · DNS más rápido + DoH · Limpieza de caché",
@@ -15026,8 +14982,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "Avanzado (5 pasos)",
     "BtnExpressToApps": "Siguiente: Elegir Apps",
     "BtnExpressBackHome": "Volver a perfiles",
-    "ExpressStep2NavLabel": "Exprés recomendado — Paso 2 / 2: Seleccionar apps",
-    "BtnExpressApplyNow": "Aplicar e iniciar",
+    "ExpressStep2NavLabel": "Exprés recomendado — Paso 2 / 3: Seleccionar apps",
+    "BtnExpressApplyNow": "Revisar y aplicar",
     "DnsAutoFastest": "Auto: DNS más rápido (Benchmark)",
     "LblSmartMaintShort": "Comprobación inteligente (DISM/Winget)",
     "LblHostsGuardShort": "Protección Hosts de telemetría",
@@ -15046,7 +15002,8 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "Limpiador caché ({0})",
     "BtnCleanCacheNow": "Limpiar cachés ahora",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
+    "BtnApplyTestOnly": "Probar ({0} acciones)"
   },
   "pt-BR": {
     "_meta": {
@@ -15070,8 +15027,6 @@ $sync.configs.locales = @'
     "StatusApplied": "Aplicado",
     "StatusDefault": "Padrão",
     "StatusInstalled": "Instalado",
-    "BadgeAdmin": "ADMINISTRADOR",
-    "BadgeStandardUser": "PADRÃO",
     "BtnShowLogs": "Registros",
     "BtnHideLogs": "Ocultar",
     "TelOsLabel": "SISTEMA",
@@ -15296,7 +15251,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "Operação cancelada pelo usuário.",
     "ScopeScheduledTask": "Tarefa agendada",
     "GpuWuOffline": "Off-line ou Windows Update inacessível. Verifique o portal do fornecedor.",
-    "OptDryRunGui": "Modo de simulação (Dry-Run: visualizar comandos sem modificar o Windows)",
+    "OptDryRunGui": "Apenas testar (não alterar o Windows)",
     "BtnPreviewPlan": "Comandos de visualização",
     "MsgDryRunDone": "Visualização da simulação gerada (nenhuma alteração aplicada ao Windows).",
     "ReviewDiskWarnText": "Pouco espaço livre na unidade do sistema ({0} GB livre). Grandes ferramentas de desenvolvimento podem exigir mais espaço em disco.",
@@ -15422,7 +15377,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. Aplicar",
     "BtnHomeExpressStart": "Configuração Recomendada",
     "ExpressAutoSummaryShort": "Prepara automaticamente manutenção inteligente, limpeza de bloatware, 80+ ajustes, Desempenho Máximo, proteção Hosts e DNS mais rápido — você escolhe apenas Edge/OneDrive/Defender e Apps.",
-    "ExpressStep1Badge": "EXPRESSO · PASSO 1 / 2",
+    "ExpressStep1Badge": "EXPRESSO · PASSO 1 / 3",
     "ExpressStep1Title": "Componentes Opcionais do Windows — Sua Escolha",
     "ExpressStep1Subtitle": "Todas as otimizações recomendadas estão prontas. Decida o que remover e escolha seus aplicativos em seguida.",
     "ExpressAutoSummaryFull": "Na fila: Manutenção inteligente (DISM/Winget se preciso) · 108 Bloatware · Ajustes · 9 serviços · Desempenho Máximo · Hosts Guard · DNS mais rápido + DoH · Limpeza de cache",
@@ -15433,8 +15388,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "Avançado (5 Passos)",
     "BtnExpressToApps": "Próximo: Escolher Apps",
     "BtnExpressBackHome": "Voltar aos Perfis",
-    "ExpressStep2NavLabel": "Expresso Recomendado — Passo 2 / 2: Selecionar Apps",
-    "BtnExpressApplyNow": "Aplicar e Iniciar",
+    "ExpressStep2NavLabel": "Expresso Recomendado — Passo 2 / 3: Selecionar Apps",
+    "BtnExpressApplyNow": "Revisar e aplicar",
     "DnsAutoFastest": "Auto: DNS Mais Rápido (Benchmark)",
     "LblSmartMaintShort": "Verificação Inteligente (DISM/Winget)",
     "LblHostsGuardShort": "Proteção Hosts de Telemetria",
@@ -15453,7 +15408,8 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "Limpar Cache ({0})",
     "BtnCleanCacheNow": "Limpar caches agora",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
+    "BtnApplyTestOnly": "Testar ({0} ações)"
   },
   "ru-RU": {
     "_meta": {
@@ -15477,8 +15433,6 @@ $sync.configs.locales = @'
     "StatusApplied": "Применено",
     "StatusDefault": "По умолчанию",
     "StatusInstalled": "Установлено",
-    "BadgeAdmin": "АДМИН",
-    "BadgeStandardUser": "ОБЫЧНЫЙ",
     "BtnShowLogs": "Журнал",
     "BtnHideLogs": "Скрыть",
     "TelOsLabel": "СИСТЕМА",
@@ -15703,7 +15657,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "Операция отменена пользователем.",
     "ScopeScheduledTask": "Запланированная задача",
     "GpuWuOffline": "Не в сети или Центр обновления Windows недоступен. Проверьте портал поставщиков.",
-    "OptDryRunGui": "Режим моделирования (пробный запуск: предварительный просмотр команд без изменения Windows)",
+    "OptDryRunGui": "Только тест (не изменять Windows)",
     "BtnPreviewPlan": "Команды предварительного просмотра",
     "MsgDryRunDone": "Создан предварительный просмотр моделирования (в Windows изменения не применяются).",
     "ReviewDiskWarnText": "Недостаточно свободного места на системном диске ({0} ГБ свободно). Большим инструментам разработки может потребоваться больше места на диске.",
@@ -15829,7 +15783,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. Применить",
     "BtnHomeExpressStart": "Рекомендуемая настройка",
     "ExpressAutoSummaryShort": "Автоматически готовит умное обслуживание, очистку bloatware, 80+ твиков, Максимальную производительность, защиту Hosts и самый быстрый DNS — вам остаётся выбрать Edge/OneDrive/Defender и программы.",
-    "ExpressStep1Badge": "ЭКСПРЕСС · ШАГ 1 / 2",
+    "ExpressStep1Badge": "ЭКСПРЕСС · ШАГ 1 / 3",
     "ExpressStep1Title": "Дополнительные компоненты Windows — ваш выбор",
     "ExpressStep1Subtitle": "Все рекомендуемые оптимизации готовы. Выберите, какие компоненты удалить или оставить, затем выберите программы.",
     "ExpressAutoSummaryFull": "Автовыбор: Умная диагностика (DISM/Winget при необходимости) · 108 Bloatware · Твики · 9 служб · Максимальная производительность · Hosts Guard · Самый быстрый DNS + DoH · Очистка кэша",
@@ -15840,8 +15794,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "Расширенный (5 шагов)",
     "BtnExpressToApps": "Далее: Выбор программ",
     "BtnExpressBackHome": "Назад к профилям",
-    "ExpressStep2NavLabel": "Рекомендуемый режим — Шаг 2 / 2: Выбор программ",
-    "BtnExpressApplyNow": "Применить и запустить",
+    "ExpressStep2NavLabel": "Рекомендуемый режим — Шаг 2 / 3: Выбор программ",
+    "BtnExpressApplyNow": "Проверка и применение",
     "DnsAutoFastest": "Авто: Самый быстрый DNS (тест)",
     "LblSmartMaintShort": "Умная проверка (DISM/Winget)",
     "LblHostsGuardShort": "Защита Hosts от телеметрии",
@@ -15860,7 +15814,8 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "Очистка кэша ({0})",
     "BtnCleanCacheNow": "Очистить кэш",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
+    "BtnApplyTestOnly": "Только тест ({0})"
   },
   "zh-CN": {
     "_meta": {
@@ -15884,8 +15839,6 @@ $sync.configs.locales = @'
     "StatusApplied": "已应用",
     "StatusDefault": "默认",
     "StatusInstalled": "已安装",
-    "BadgeAdmin": "管理员",
-    "BadgeStandardUser": "标准用户",
     "BtnShowLogs": "日志",
     "BtnHideLogs": "隐藏日志",
     "TelOsLabel": "操作系统",
@@ -16110,7 +16063,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "操作被用户取消。",
     "ScopeScheduledTask": "计划任务",
     "GpuWuOffline": "脱机或无法访问 Windows 更新。检查供应商门户。",
-    "OptDryRunGui": "模拟模式（试运行：无需修改 Windows 即可预览命令）",
+    "OptDryRunGui": "仅测试（不修改 Windows）",
     "BtnPreviewPlan": "预览命令",
     "MsgDryRunDone": "生成模拟预览（未对 Windows 应用任何更改）。",
     "ReviewDiskWarnText": "系统驱动器上的可用空间不足（{0} GB 可用空间）。大型开发工具可能需要更多磁盘空间。",
@@ -16236,7 +16189,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. 应用",
     "BtnHomeExpressStart": "推荐设置",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
-    "ExpressStep1Badge": "快速 · 步骤 1 / 2",
+    "ExpressStep1Badge": "快速 · 步骤 1 / 3",
     "ExpressStep1Title": "可选 Windows 组件 — 由您决定",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
     "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
@@ -16247,8 +16200,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "高级 (全部 5 步)",
     "BtnExpressToApps": "下一步: 选择应用",
     "BtnExpressBackHome": "返回配置文件",
-    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
-    "BtnExpressApplyNow": "应用并开始安装",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 3: Select Applications",
+    "BtnExpressApplyNow": "检查并应用",
     "DnsAutoFastest": "自动: 最快 DNS (测速)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
     "LblHostsGuardShort": "Hosts Telemetry Guard",
@@ -16267,7 +16220,8 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "垃圾清理 ({0})",
     "BtnCleanCacheNow": "立即清理缓存",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
+    "BtnApplyTestOnly": "仅测试 ({0} 项)"
   },
   "zh-TW": {
     "_meta": {
@@ -16291,8 +16245,6 @@ $sync.configs.locales = @'
     "StatusApplied": "已套用",
     "StatusDefault": "預設",
     "StatusInstalled": "已安裝",
-    "BadgeAdmin": "系統管理員",
-    "BadgeStandardUser": "標準使用者",
     "BtnShowLogs": "記錄",
     "BtnHideLogs": "隱藏記錄",
     "TelOsLabel": "作業系統",
@@ -16517,7 +16469,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "操作被使用者取消。",
     "ScopeScheduledTask": "計劃任務",
     "GpuWuOffline": "離線或無法存取 Windows 更新。檢查供應商入口網站。",
-    "OptDryRunGui": "模擬模式（試運行：無需修改 Windows 即可預覽命令）",
+    "OptDryRunGui": "僅測試（不修改 Windows）",
     "BtnPreviewPlan": "預覽命令",
     "MsgDryRunDone": "產生模擬預覽（未對 Windows 套用任何變更）。",
     "ReviewDiskWarnText": "系統磁碟機上的可用空間不足（{0} GB 可用空間）。大型開發工具可能需要更多磁碟空間。",
@@ -16643,7 +16595,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. 套用",
     "BtnHomeExpressStart": "推薦設定",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
-    "ExpressStep1Badge": "快速 · 步驟 1 / 2",
+    "ExpressStep1Badge": "快速 · 步驟 1 / 3",
     "ExpressStep1Title": "選用 Windows 元件 — 由您決定",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
     "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
@@ -16654,8 +16606,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "進階 (全部 5 步)",
     "BtnExpressToApps": "下一步: 選擇應用程式",
     "BtnExpressBackHome": "返回設定檔",
-    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
-    "BtnExpressApplyNow": "套用並開始安裝",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 3: Select Applications",
+    "BtnExpressApplyNow": "檢視並套用",
     "DnsAutoFastest": "自動: 最快 DNS (測速)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
     "LblHostsGuardShort": "Hosts Telemetry Guard",
@@ -16674,7 +16626,8 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "快取清理 ({0})",
     "BtnCleanCacheNow": "立即清理快取",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
+    "BtnApplyTestOnly": "僅測試 ({0} 項)"
   },
   "ja-JP": {
     "_meta": {
@@ -16698,8 +16651,6 @@ $sync.configs.locales = @'
     "StatusApplied": "適用済み",
     "StatusDefault": "既定",
     "StatusInstalled": "インストール済み",
-    "BadgeAdmin": "管理者",
-    "BadgeStandardUser": "標準",
     "BtnShowLogs": "ログ",
     "BtnHideLogs": "非表示",
     "TelOsLabel": "システム",
@@ -16924,7 +16875,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "操作はユーザーによってキャンセルされました。",
     "ScopeScheduledTask": "スケジュールされたタスク",
     "GpuWuOffline": "オフラインまたは Windows Update にアクセスできません。ベンダーポータルを確認してください。",
-    "OptDryRunGui": "シミュレーション モード (ドライラン: Windows を変更せずにコマンドをプレビュー)",
+    "OptDryRunGui": "テストのみ（Windows を変更しない）",
     "BtnPreviewPlan": "プレビューコマンド",
     "MsgDryRunDone": "シミュレーション プレビューが生成されました (Windows には変更は適用されません)。",
     "ReviewDiskWarnText": "システム ドライブの空き容量が少なくなっています ({0} GB の空き容量)。大規模な開発ツールでは、より多くのディスク容量が必要になる場合があります。",
@@ -17050,7 +17001,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. 適用",
     "BtnHomeExpressStart": "推奨セットアップ",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
-    "ExpressStep1Badge": "エクスプレス · ステップ 1 / 2",
+    "ExpressStep1Badge": "エクスプレス · ステップ 1 / 3",
     "ExpressStep1Title": "オプションの Windows コンポーネント — 選択",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
     "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
@@ -17061,8 +17012,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "詳細設定 (全5ステップ)",
     "BtnExpressToApps": "次へ: アプリを選択",
     "BtnExpressBackHome": "プロファイルに戻る",
-    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
-    "BtnExpressApplyNow": "適用してセットアップ開始",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 3: Select Applications",
+    "BtnExpressApplyNow": "確認して適用",
     "DnsAutoFastest": "自動: 最速 DNS (計測)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
     "LblHostsGuardShort": "Hosts Telemetry Guard",
@@ -17081,7 +17032,8 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "キャッシュ削除 ({0})",
     "BtnCleanCacheNow": "今すぐ削除",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
+    "BtnApplyTestOnly": "テスト実行 ({0} 件)"
   },
   "ko-KR": {
     "_meta": {
@@ -17105,8 +17057,6 @@ $sync.configs.locales = @'
     "StatusApplied": "적용됨",
     "StatusDefault": "기본값",
     "StatusInstalled": "설치됨",
-    "BadgeAdmin": "관리자",
-    "BadgeStandardUser": "표준",
     "BtnShowLogs": "로그",
     "BtnHideLogs": "숨기기",
     "TelOsLabel": "시스템",
@@ -17331,7 +17281,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "사용자가 작업을 취소했습니다.",
     "ScopeScheduledTask": "예약된 작업",
     "GpuWuOffline": "오프라인 또는 Windows 업데이트에 연결할 수 없습니다. 공급업체 포털을 확인하세요.",
-    "OptDryRunGui": "시뮬레이션 모드(Dry-Run: Windows를 수정하지 않고 명령 미리 보기)",
+    "OptDryRunGui": "테스트만 실행 (Windows 수정 안 함)",
     "BtnPreviewPlan": "미리보기 명령",
     "MsgDryRunDone": "시뮬레이션 미리보기가 생성되었습니다(Windows에는 변경 사항이 적용되지 않음).",
     "ReviewDiskWarnText": "시스템 드라이브의 여유 공간이 부족합니다({0} GB 여유 공간). 대규모 개발 도구에는 더 많은 디스크 공간이 필요할 수 있습니다.",
@@ -17457,7 +17407,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. 적용",
     "BtnHomeExpressStart": "권장 설정",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
-    "ExpressStep1Badge": "간편 · 단계 1 / 2",
+    "ExpressStep1Badge": "간편 · 단계 1 / 3",
     "ExpressStep1Title": "선택적 Windows 구성 요소 — 사용자 선택",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
     "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
@@ -17468,8 +17418,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "고급 (5단계)",
     "BtnExpressToApps": "다음: 앱 선택",
     "BtnExpressBackHome": "프로필로 돌아가기",
-    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
-    "BtnExpressApplyNow": "적용 및 설정 시작",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 3: Select Applications",
+    "BtnExpressApplyNow": "검토 및 적용",
     "DnsAutoFastest": "자동: 가장 빠른 DNS (벤치마크)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
     "LblHostsGuardShort": "Hosts Telemetry Guard",
@@ -17488,7 +17438,8 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "캐시 정리 ({0})",
     "BtnCleanCacheNow": "지금 캐시 정리",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
+    "BtnApplyTestOnly": "테스트 실행 ({0}개)"
   },
   "it-IT": {
     "_meta": {
@@ -17512,8 +17463,6 @@ $sync.configs.locales = @'
     "StatusApplied": "Applicato",
     "StatusDefault": "Predefinito",
     "StatusInstalled": "Installato",
-    "BadgeAdmin": "AMMINISTRATORE",
-    "BadgeStandardUser": "STANDARD",
     "BtnShowLogs": "Log",
     "BtnHideLogs": "Nascondi",
     "TelOsLabel": "SISTEMA",
@@ -17738,7 +17687,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "Operazione annullata dall'utente.",
     "ScopeScheduledTask": "Attività pianificata",
     "GpuWuOffline": "Offline o Windows Update irraggiungibile. Controlla il portale del venditore.",
-    "OptDryRunGui": "Modalità di simulazione (Dry-Run: anteprima dei comandi senza modificare Windows)",
+    "OptDryRunGui": "Solo test (non modificare Windows)",
     "BtnPreviewPlan": "Comandi di anteprima",
     "MsgDryRunDone": "Anteprima della simulazione generata (nessuna modifica applicata a Windows).",
     "ReviewDiskWarnText": "Spazio libero insufficiente sull'unità di sistema ({0} GB liberi). Strumenti di sviluppo di grandi dimensioni potrebbero richiedere più spazio su disco.",
@@ -17864,7 +17813,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. Applica",
     "BtnHomeExpressStart": "Configurazione consigliata",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
-    "ExpressStep1Badge": "EXPRESS · PASSO 1 / 2",
+    "ExpressStep1Badge": "EXPRESS · PASSO 1 / 3",
     "ExpressStep1Title": "Componenti opzionali di Windows — La tua scelta",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
     "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
@@ -17875,8 +17824,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "Avanzate (5 passaggi)",
     "BtnExpressToApps": "Avanti: Seleziona App",
     "BtnExpressBackHome": "Torna ai profili",
-    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
-    "BtnExpressApplyNow": "Applica e avvia",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 3: Select Applications",
+    "BtnExpressApplyNow": "Controlla e applica",
     "DnsAutoFastest": "Auto: DNS più veloce (Benchmark)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
     "LblHostsGuardShort": "Hosts Telemetry Guard",
@@ -17895,7 +17844,8 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
+    "BtnApplyTestOnly": "Esegui test ({0} azioni)"
   },
   "ar-SA": {
     "_meta": {
@@ -17919,8 +17869,6 @@ $sync.configs.locales = @'
     "StatusApplied": "مُطبّق",
     "StatusDefault": "افتراضي",
     "StatusInstalled": "مثبّت",
-    "BadgeAdmin": "مسؤول",
-    "BadgeStandardUser": "قياسي",
     "BtnShowLogs": "السجل",
     "BtnHideLogs": "إخفاء",
     "TelOsLabel": "النظام",
@@ -18145,7 +18093,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "تم إلغاء العملية من قبل المستخدم.",
     "ScopeScheduledTask": "المهمة المجدولة",
     "GpuWuOffline": "غير متصل أو Windows Update غير قابل للوصول. تحقق من بوابة البائع.",
-    "OptDryRunGui": "وضع المحاكاة (التشغيل الجاف: معاينة الأوامر دون تعديل Windows)",
+    "OptDryRunGui": "اختبار فقط (دون تعديل Windows)",
     "BtnPreviewPlan": "أوامر المعاينة",
     "MsgDryRunDone": "تم إنشاء معاينة المحاكاة (لم يتم تطبيق أي تغييرات على نظام التشغيل Windows).",
     "ReviewDiskWarnText": "مساحة حرة منخفضة على محرك أقراص النظام ({0} جيجابايت خالية). قد تتطلب أدوات التطوير الكبيرة مساحة أكبر على القرص.",
@@ -18271,7 +18219,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. تطبيق",
     "BtnHomeExpressStart": "الإعداد الموصى به",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
-    "ExpressStep1Badge": "سريع · الخطوة 1 / 2",
+    "ExpressStep1Badge": "سريع · الخطوة 1 / 3",
     "ExpressStep1Title": "مكونات Windows الاختيارية — اختيارك",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
     "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
@@ -18282,8 +18230,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "متقدم (5 خطوات)",
     "BtnExpressToApps": "التالي: اختيار التطبيقات",
     "BtnExpressBackHome": "العودة إلى الملفات الشخصية",
-    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
-    "BtnExpressApplyNow": "تطبيق وبدء الإعداد",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 3: Select Applications",
+    "BtnExpressApplyNow": "مراجعة وتطبيق",
     "DnsAutoFastest": "تلقائي: أسرع DNS (اختبار)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
     "LblHostsGuardShort": "Hosts Telemetry Guard",
@@ -18302,7 +18250,8 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "منظف الملفات ({0})",
     "BtnCleanCacheNow": "تنظيف الذاكرة المؤقتة",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
+    "BtnApplyTestOnly": "اختبار فقط ({0})"
   },
   "nl-NL": {
     "_meta": {
@@ -18326,8 +18275,6 @@ $sync.configs.locales = @'
     "StatusApplied": "Toegepast",
     "StatusDefault": "Standaard",
     "StatusInstalled": "Geïnstalleerd",
-    "BadgeAdmin": "BEHEERDER",
-    "BadgeStandardUser": "STANDAARD",
     "BtnShowLogs": "Logboek",
     "BtnHideLogs": "Verbergen",
     "TelOsLabel": "SYSTEEM",
@@ -18552,7 +18499,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "Bewerking geannuleerd door gebruiker.",
     "ScopeScheduledTask": "Geplande taak",
     "GpuWuOffline": "Offline of Windows Update onbereikbaar. Controleer het leveranciersportaal.",
-    "OptDryRunGui": "Simulatiemodus (Dry-Run: voorbeeldopdrachten bekijken zonder Windows aan te passen)",
+    "OptDryRunGui": "Alleen testen (Windows niet wijzigen)",
     "BtnPreviewPlan": "Voorbeeldopdrachten",
     "MsgDryRunDone": "Simulatievoorbeeld gegenereerd (geen wijzigingen toegepast op Windows).",
     "ReviewDiskWarnText": "Weinig vrije ruimte op systeemschijf ({0} GB vrij). Grote ontwikkeltools hebben mogelijk meer schijfruimte nodig.",
@@ -18678,7 +18625,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. Toepassen",
     "BtnHomeExpressStart": "Aanbevolen installatie",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
-    "ExpressStep1Badge": "EXPRESS · STAP 1 / 2",
+    "ExpressStep1Badge": "EXPRESS · STAP 1 / 3",
     "ExpressStep1Title": "Optionele Windows-onderdelen — Jouw keuze",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
     "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
@@ -18689,8 +18636,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "Geavanceerd (5 stappen)",
     "BtnExpressToApps": "Volgende: Apps kiezen",
     "BtnExpressBackHome": "Terug naar profielen",
-    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
-    "BtnExpressApplyNow": "Toepassen en starten",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 3: Select Applications",
+    "BtnExpressApplyNow": "Controleren en toepassen",
     "DnsAutoFastest": "Auto: Snelste DNS (Benchmark)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
     "LblHostsGuardShort": "Hosts Telemetry Guard",
@@ -18709,7 +18656,8 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
+    "BtnApplyTestOnly": "Alleen testen ({0} acties)"
   },
   "pl-PL": {
     "_meta": {
@@ -18733,8 +18681,6 @@ $sync.configs.locales = @'
     "StatusApplied": "Zastosowano",
     "StatusDefault": "Domyślne",
     "StatusInstalled": "Zainstalowano",
-    "BadgeAdmin": "ADMIN",
-    "BadgeStandardUser": "STANDARDOWE",
     "BtnShowLogs": "Dziennik",
     "BtnHideLogs": "Ukryj",
     "TelOsLabel": "SYSTEMU",
@@ -18959,7 +18905,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "Operacja anulowana przez użytkownika.",
     "ScopeScheduledTask": "Zaplanowane zadanie",
     "GpuWuOffline": "Tryb offline lub usługa Windows Update nieosiągalna. Sprawdź portal dostawców.",
-    "OptDryRunGui": "Tryb symulacji (Dry-Run: podgląd poleceń bez modyfikowania systemu Windows)",
+    "OptDryRunGui": "Tylko testuj (nie zmieniaj systemu Windows)",
     "BtnPreviewPlan": "Podgląd poleceń",
     "MsgDryRunDone": "Wygenerowano podgląd symulacji (żadne zmiany nie zostały zastosowane w systemie Windows).",
     "ReviewDiskWarnText": "Mało wolnego miejsca na dysku systemowym ({0} GB wolnego miejsca). Duże narzędzia programistyczne mogą wymagać więcej miejsca na dysku.",
@@ -19085,7 +19031,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. Zastosuj",
     "BtnHomeExpressStart": "Zalecana konfiguracja",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
-    "ExpressStep1Badge": "EXPRESS · KROK 1 / 2",
+    "ExpressStep1Badge": "EXPRESS · KROK 1 / 3",
     "ExpressStep1Title": "Opcjonalne składniki Windows — Twój wybór",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
     "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
@@ -19096,8 +19042,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "Zaawansowane (5 kroków)",
     "BtnExpressToApps": "Dalej: Wybierz aplikacje",
     "BtnExpressBackHome": "Wróć do profili",
-    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
-    "BtnExpressApplyNow": "Zastosuj i uruchom",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 3: Select Applications",
+    "BtnExpressApplyNow": "Sprawdź i zastosuj",
     "DnsAutoFastest": "Auto: Najszybszy DNS (Test)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
     "LblHostsGuardShort": "Hosts Telemetry Guard",
@@ -19116,7 +19062,8 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
+    "BtnApplyTestOnly": "Tylko test ({0} akcji)"
   },
   "uk-UA": {
     "_meta": {
@@ -19140,8 +19087,6 @@ $sync.configs.locales = @'
     "StatusApplied": "Застосовано",
     "StatusDefault": "Типово",
     "StatusInstalled": "Встановлено",
-    "BadgeAdmin": "АДМІН",
-    "BadgeStandardUser": "ЗВИЧАЙНИЙ",
     "BtnShowLogs": "Журнал",
     "BtnHideLogs": "Сховати",
     "TelOsLabel": "СИСТЕМА",
@@ -19366,7 +19311,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "Операцію скасовано користувачем.",
     "ScopeScheduledTask": "Заплановане завдання",
     "GpuWuOffline": "Офлайн або служба Windows Update недоступна. Перевірте портал постачальника.",
-    "OptDryRunGui": "Режим симуляції (Dry-Run: попередній перегляд команд без зміни Windows)",
+    "OptDryRunGui": "Лише тест (не змінювати Windows)",
     "BtnPreviewPlan": "Команди попереднього перегляду",
     "MsgDryRunDone": "Створено попередній перегляд симуляції (до Windows не застосовано жодних змін).",
     "ReviewDiskWarnText": "Мало вільного місця на системному диску ({0} Гб вільного місця). Для великих засобів розробки може знадобитися більше дискового простору.",
@@ -19492,7 +19437,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. Застосувати",
     "BtnHomeExpressStart": "Рекомендоване налаштування",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
-    "ExpressStep1Badge": "ЕКСПРЕС · КРОК 1 / 2",
+    "ExpressStep1Badge": "ЕКСПРЕС · КРОК 1 / 3",
     "ExpressStep1Title": "Додаткові компоненти Windows — ваш вибір",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
     "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
@@ -19503,8 +19448,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "Розширений (5 кроків)",
     "BtnExpressToApps": "Далі: Вибір програм",
     "BtnExpressBackHome": "Назад до профілів",
-    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
-    "BtnExpressApplyNow": "Застосувати й почати",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 3: Select Applications",
+    "BtnExpressApplyNow": "Перевірка та застосування",
     "DnsAutoFastest": "Авто: Найшвидший DNS (Тест)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
     "LblHostsGuardShort": "Hosts Telemetry Guard",
@@ -19523,7 +19468,8 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
+    "BtnApplyTestOnly": "Лише тест ({0})"
   },
   "hi-IN": {
     "_meta": {
@@ -19547,8 +19493,6 @@ $sync.configs.locales = @'
     "StatusApplied": "लागू",
     "StatusDefault": "डिफ़ॉल्ट",
     "StatusInstalled": "इंस्टॉल है",
-    "BadgeAdmin": "व्यवस्थापक",
-    "BadgeStandardUser": "मानक",
     "BtnShowLogs": "लॉग",
     "BtnHideLogs": "लॉग छिपाएँ",
     "TelOsLabel": "प्रणाली",
@@ -19773,7 +19717,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "उपयोगकर्ता द्वारा कार्रवाई रद्द कर दी गई.",
     "ScopeScheduledTask": "निर्धारित कार्य",
     "GpuWuOffline": "ऑफ़लाइन या Windows अद्यतन पहुंच योग्य नहीं है. विक्रेता पोर्टल की जाँच करें.",
-    "OptDryRunGui": "सिमुलेशन मोड (ड्राई-रन: विंडोज़ को संशोधित किए बिना पूर्वावलोकन कमांड)",
+    "OptDryRunGui": "केवल परीक्षण (Windows में बदलाव न करें)",
     "BtnPreviewPlan": "पूर्वावलोकन आदेश",
     "MsgDryRunDone": "सिमुलेशन पूर्वावलोकन उत्पन्न हुआ (विंडोज़ पर कोई परिवर्तन लागू नहीं हुआ)।",
     "ReviewDiskWarnText": "सिस्टम ड्राइव पर कम खाली स्थान ({0} जीबी मुक्त)। बड़े विकास उपकरणों के लिए अधिक डिस्क स्थान की आवश्यकता हो सकती है।",
@@ -19899,7 +19843,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. लागू करें",
     "BtnHomeExpressStart": "अनुशंसित सेटअप",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
-    "ExpressStep1Badge": "एक्सप्रेस · चरण 1 / 2",
+    "ExpressStep1Badge": "एक्सप्रेस · चरण 1 / 3",
     "ExpressStep1Title": "वैकल्पिक Windows घटक — आपकी पसंद",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
     "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
@@ -19910,8 +19854,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "उन्नत (सभी 5 चरण)",
     "BtnExpressToApps": "आगे: ऐप्स चुनें",
     "BtnExpressBackHome": "प्रोफ़ाइल पर वापस जाएँ",
-    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
-    "BtnExpressApplyNow": "लागू करें और शुरू करें",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 3: Select Applications",
+    "BtnExpressApplyNow": "समीक्षा करें और लागू करें",
     "DnsAutoFastest": "ऑटो: सबसे तेज़ DNS (बेंचमार्क)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
     "LblHostsGuardShort": "Hosts Telemetry Guard",
@@ -19930,7 +19874,8 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
+    "BtnApplyTestOnly": "परीक्षण चलाएं ({0})"
   },
   "id-ID": {
     "_meta": {
@@ -19954,8 +19899,6 @@ $sync.configs.locales = @'
     "StatusApplied": "Diterapkan",
     "StatusDefault": "Bawaan",
     "StatusInstalled": "Terinstal",
-    "BadgeAdmin": "ADMIN",
-    "BadgeStandardUser": "STANDAR",
     "BtnShowLogs": "Log",
     "BtnHideLogs": "Sembunyikan Log",
     "TelOsLabel": "SISTEM",
@@ -20180,7 +20123,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "Operasi dibatalkan oleh pengguna.",
     "ScopeScheduledTask": "Tugas Terjadwal",
     "GpuWuOffline": "Offline atau Pembaruan Windows tidak dapat dijangkau. Periksa portal vendor.",
-    "OptDryRunGui": "Mode simulasi (Dry-Run: pratinjau perintah tanpa memodifikasi Windows)",
+    "OptDryRunGui": "Hanya uji coba (jangan ubah Windows)",
     "BtnPreviewPlan": "Perintah Pratinjau",
     "MsgDryRunDone": "Pratinjau simulasi dihasilkan (tidak ada perubahan yang diterapkan pada Windows).",
     "ReviewDiskWarnText": "Ruang kosong rendah pada drive sistem ({0} GB gratis). Alat pengembangan yang besar mungkin memerlukan lebih banyak ruang disk.",
@@ -20306,7 +20249,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. Terapkan",
     "BtnHomeExpressStart": "Pengaturan Direkomendasikan",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
-    "ExpressStep1Badge": "EKSPRES · LANGKAH 1 / 2",
+    "ExpressStep1Badge": "EKSPRES · LANGKAH 1 / 3",
     "ExpressStep1Title": "Komponen Windows Opsional — Pilihan Anda",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
     "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
@@ -20317,8 +20260,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "Lanjutan (5 Langkah)",
     "BtnExpressToApps": "Lanjut: Pilih Aplikasi",
     "BtnExpressBackHome": "Kembali ke Profil",
-    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
-    "BtnExpressApplyNow": "Terapkan & Mulai",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 3: Select Applications",
+    "BtnExpressApplyNow": "Tinjau & Terapkan",
     "DnsAutoFastest": "Otomatis: DNS Tercepat (Uji)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
     "LblHostsGuardShort": "Hosts Telemetry Guard",
@@ -20337,7 +20280,8 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
+    "BtnApplyTestOnly": "Jalankan Tes ({0} aksi)"
   },
   "vi-VN": {
     "_meta": {
@@ -20361,8 +20305,6 @@ $sync.configs.locales = @'
     "StatusApplied": "Đã áp dụng",
     "StatusDefault": "Mặc định",
     "StatusInstalled": "Đã cài đặt",
-    "BadgeAdmin": "QUẢN TRỊ",
-    "BadgeStandardUser": "TIÊU CHUẨN",
     "BtnShowLogs": "Nhật ký",
     "BtnHideLogs": "Ẩn nhật ký",
     "TelOsLabel": "HỆ THỐNG",
@@ -20587,7 +20529,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "Người dùng đã hủy thao tác.",
     "ScopeScheduledTask": "Nhiệm vụ theo lịch trình",
     "GpuWuOffline": "Ngoại tuyến hoặc Windows Update không thể truy cập được. Kiểm tra cổng thông tin nhà cung cấp.",
-    "OptDryRunGui": "Chế độ mô phỏng (Dry-Run: xem trước lệnh mà không cần sửa đổi Windows)",
+    "OptDryRunGui": "Chỉ kiểm tra (không thay đổi Windows)",
     "BtnPreviewPlan": "Lệnh xem trước",
     "MsgDryRunDone": "Đã tạo bản xem trước mô phỏng (không có thay đổi nào được áp dụng cho Windows).",
     "ReviewDiskWarnText": "Dung lượng trống trên ổ đĩa hệ thống thấp ({0} GB miễn phí). Các công cụ phát triển lớn có thể yêu cầu nhiều dung lượng ổ đĩa hơn.",
@@ -20713,7 +20655,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. Áp dụng",
     "BtnHomeExpressStart": "Thiết lập đề xuất",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
-    "ExpressStep1Badge": "NHANH · BƯỚC 1 / 2",
+    "ExpressStep1Badge": "NHANH · BƯỚC 1 / 3",
     "ExpressStep1Title": "Thành phần Windows tùy chọn — Lựa chọn của bạn",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
     "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
@@ -20724,8 +20666,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "Nâng cao (5 bước)",
     "BtnExpressToApps": "Tiếp theo: Chọn ứng dụng",
     "BtnExpressBackHome": "Quay lại hồ sơ",
-    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
-    "BtnExpressApplyNow": "Áp dụng & Bắt đầu",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 3: Select Applications",
+    "BtnExpressApplyNow": "Xem lại & Áp dụng",
     "DnsAutoFastest": "Tự động: DNS nhanh nhất (Đo)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
     "LblHostsGuardShort": "Hosts Telemetry Guard",
@@ -20744,7 +20686,8 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
+    "BtnApplyTestOnly": "Chạy thử ({0} tác vụ)"
   },
   "th-TH": {
     "_meta": {
@@ -20768,8 +20711,6 @@ $sync.configs.locales = @'
     "StatusApplied": "ใช้งานแล้ว",
     "StatusDefault": "ค่าเริ่มต้น",
     "StatusInstalled": "ติดตั้งแล้ว",
-    "BadgeAdmin": "ผู้ดูแลระบบ",
-    "BadgeStandardUser": "มาตรฐาน",
     "BtnShowLogs": "บันทึก",
     "BtnHideLogs": "ซ่อนบันทึก",
     "TelOsLabel": "ระบบ",
@@ -20994,7 +20935,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "การดำเนินการยกเลิกโดยผู้ใช้",
     "ScopeScheduledTask": "งานที่กำหนดเวลาไว้",
     "GpuWuOffline": "ไม่สามารถเข้าถึงได้แบบออฟไลน์หรือ Windows Update ตรวจสอบพอร์ทัลผู้ขาย",
-    "OptDryRunGui": "โหมดจำลอง (Dry-Run: ดูตัวอย่างคำสั่งโดยไม่ต้องแก้ไข Windows)",
+    "OptDryRunGui": "ทดสอบเท่านั้น (ไม่แก้ไข Windows)",
     "BtnPreviewPlan": "ดูตัวอย่างคำสั่ง",
     "MsgDryRunDone": "สร้างตัวอย่างการจำลองแล้ว (ไม่มีการเปลี่ยนแปลงกับ Windows)",
     "ReviewDiskWarnText": "พื้นที่ว่างบนไดรฟ์ระบบเหลือน้อย ({0} GB ฟรี) เครื่องมือพัฒนาขนาดใหญ่อาจต้องใช้พื้นที่ดิสก์มากขึ้น",
@@ -21120,7 +21061,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. ดำเนินการ",
     "BtnHomeExpressStart": "การตั้งค่าที่แนะนำ",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
-    "ExpressStep1Badge": "ด่วน · ขั้นตอน 1 / 2",
+    "ExpressStep1Badge": "ด่วน · ขั้นตอน 1 / 3",
     "ExpressStep1Title": "ส่วนประกอบเสริมของ Windows — ตัวเลือกของคุณ",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
     "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
@@ -21131,8 +21072,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "ขั้นสูง (5 ขั้นตอน)",
     "BtnExpressToApps": "ถัดไป: เลือกแอป",
     "BtnExpressBackHome": "กลับไปที่โปรไฟล์",
-    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
-    "BtnExpressApplyNow": "ใช้และเริ่มตั้งค่า",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 3: Select Applications",
+    "BtnExpressApplyNow": "ตรวจสอบและใช้งาน",
     "DnsAutoFastest": "อัตโนมัติ: DNS ที่เร็วที่สุด",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
     "LblHostsGuardShort": "Hosts Telemetry Guard",
@@ -21151,7 +21092,8 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
+    "BtnApplyTestOnly": "ทดสอบเท่านั้น ({0})"
   },
   "sv-SE": {
     "_meta": {
@@ -21175,8 +21117,6 @@ $sync.configs.locales = @'
     "StatusApplied": "Tillämpad",
     "StatusDefault": "Standard",
     "StatusInstalled": "Installerad",
-    "BadgeAdmin": "ADMIN",
-    "BadgeStandardUser": "STANDARD",
     "BtnShowLogs": "Loggar",
     "BtnHideLogs": "Göm loggar",
     "TelOsLabel": "SYSTEM",
@@ -21401,7 +21341,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "Åtgärden avbröts av användaren.",
     "ScopeScheduledTask": "Schemalagd uppgift",
     "GpuWuOffline": "Offline eller Windows Update går inte att nå. Kontrollera leverantörsportalen.",
-    "OptDryRunGui": "Simuleringsläge (Dry-Run: förhandsgranska kommandon utan att ändra Windows)",
+    "OptDryRunGui": "Endast test (ändra inte Windows)",
     "BtnPreviewPlan": "Förhandsgranska kommandon",
     "MsgDryRunDone": "Simuleringsförhandsvisning genererad (inga ändringar tillämpas på Windows).",
     "ReviewDiskWarnText": "Lite ledigt utrymme på systemenheten ({0} GB ledigt). Stora utvecklingsverktyg kan kräva mer diskutrymme.",
@@ -21527,7 +21467,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. Tillämpa",
     "BtnHomeExpressStart": "Rekommenderad installation",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
-    "ExpressStep1Badge": "EXPRESS · STEG 1 / 2",
+    "ExpressStep1Badge": "EXPRESS · STEG 1 / 3",
     "ExpressStep1Title": "Valfria Windows-komponenter — Ditt val",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
     "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
@@ -21538,8 +21478,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "Avancerat (5 steg)",
     "BtnExpressToApps": "Nästa: Välj appar",
     "BtnExpressBackHome": "Tillbaka till profiler",
-    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
-    "BtnExpressApplyNow": "Tillämpa och starta",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 3: Select Applications",
+    "BtnExpressApplyNow": "Granska & verkställ",
     "DnsAutoFastest": "Auto: Snabbaste DNS (Test)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
     "LblHostsGuardShort": "Hosts Telemetry Guard",
@@ -21558,7 +21498,8 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
+    "BtnApplyTestOnly": "Kör test ({0} åtgärder)"
   },
   "cs-CZ": {
     "_meta": {
@@ -21582,8 +21523,6 @@ $sync.configs.locales = @'
     "StatusApplied": "Použito",
     "StatusDefault": "Výchozí",
     "StatusInstalled": "Nainstalováno",
-    "BadgeAdmin": "SPRÁVCE",
-    "BadgeStandardUser": "STANDARDNÍ",
     "BtnShowLogs": "Protokoly",
     "BtnHideLogs": "Skrýt protokoly",
     "TelOsLabel": "SYSTÉM",
@@ -21808,7 +21747,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "Operace zrušena uživatelem.",
     "ScopeScheduledTask": "Naplánovaný úkol",
     "GpuWuOffline": "Offline nebo Windows Update nedostupné. Zkontrolujte portál dodavatele.",
-    "OptDryRunGui": "Režim simulace (Dry-Run: náhled příkazů bez úpravy Windows)",
+    "OptDryRunGui": "Pouze test (neupravovat Windows)",
     "BtnPreviewPlan": "Náhled příkazů",
     "MsgDryRunDone": "Vygenerován náhled simulace (pro Windows nebyly použity žádné změny).",
     "ReviewDiskWarnText": "Málo volného místa na systémové jednotce ({0} GB volného místa). Velké vývojové nástroje mohou vyžadovat více místa na disku.",
@@ -21934,7 +21873,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. Použít",
     "BtnHomeExpressStart": "Doporučené nastavení",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
-    "ExpressStep1Badge": "EXPRESS · KROK 1 / 2",
+    "ExpressStep1Badge": "EXPRESS · KROK 1 / 3",
     "ExpressStep1Title": "Volitelné součásti Windows — Vaše volba",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
     "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
@@ -21945,8 +21884,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "Pokročilé (5 kroků)",
     "BtnExpressToApps": "Další: Vybrat aplikace",
     "BtnExpressBackHome": "Zpět k profilům",
-    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
-    "BtnExpressApplyNow": "Použít a spustit",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 3: Select Applications",
+    "BtnExpressApplyNow": "Zkontrolovat a použít",
     "DnsAutoFastest": "Auto: Nejrychlejší DNS (Test)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
     "LblHostsGuardShort": "Hosts Telemetry Guard",
@@ -21965,7 +21904,8 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
+    "BtnApplyTestOnly": "Spustit test ({0} akcí)"
   },
   "ro-RO": {
     "_meta": {
@@ -21989,8 +21929,6 @@ $sync.configs.locales = @'
     "StatusApplied": "Aplicat",
     "StatusDefault": "Implicit",
     "StatusInstalled": "Instalat",
-    "BadgeAdmin": "ADMIN",
-    "BadgeStandardUser": "STANDARD",
     "BtnShowLogs": "Bușteni",
     "BtnHideLogs": "Ascunde jurnalele",
     "TelOsLabel": "SISTEMUL",
@@ -22215,7 +22153,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "Operațiune anulată de utilizator.",
     "ScopeScheduledTask": "Sarcină programată",
     "GpuWuOffline": "Offline sau Windows Update inaccesibil. Verificați portalul furnizorului.",
-    "OptDryRunGui": "Mod simulare (Dry-Run: previzualizare comenzi fără modificarea Windows)",
+    "OptDryRunGui": "Doar testare (nu modifica Windows)",
     "BtnPreviewPlan": "Previzualizare comenzi",
     "MsgDryRunDone": "Previzualizare simulare generată (nicio modificare aplicată Windows).",
     "ReviewDiskWarnText": "Spațiu liber redus pe unitatea de sistem ({0} GB liber). Instrumentele de dezvoltare mari pot necesita mai mult spațiu pe disc.",
@@ -22341,7 +22279,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. Aplică",
     "BtnHomeExpressStart": "Configurare recomandată",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
-    "ExpressStep1Badge": "EXPRESS · PASUL 1 / 2",
+    "ExpressStep1Badge": "EXPRESS · PASUL 1 / 3",
     "ExpressStep1Title": "Componente opționale Windows — Alegerea ta",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
     "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
@@ -22352,8 +22290,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "Avansat (5 pași)",
     "BtnExpressToApps": "Următorul: Alege aplicații",
     "BtnExpressBackHome": "Înapoi la profiluri",
-    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
-    "BtnExpressApplyNow": "Aplică și pornește",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 3: Select Applications",
+    "BtnExpressApplyNow": "Revizuiește și aplică",
     "DnsAutoFastest": "Auto: Cel mai rapid DNS (Test)",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
     "LblHostsGuardShort": "Hosts Telemetry Guard",
@@ -22372,7 +22310,8 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
+    "BtnApplyTestOnly": "Rulează test ({0} acțiuni)"
   },
   "el-GR": {
     "_meta": {
@@ -22396,8 +22335,6 @@ $sync.configs.locales = @'
     "StatusApplied": "Εφαρμόστηκε",
     "StatusDefault": "Προεπιλογή",
     "StatusInstalled": "Εγκατεστημένο",
-    "BadgeAdmin": "ΔΙΑΧΕΙΡΙΣΤΗΣ",
-    "BadgeStandardUser": "ΠΡΟΤΥΠΟ",
     "BtnShowLogs": "κούτσουρα",
     "BtnHideLogs": "Απόκρυψη αρχείων καταγραφής",
     "TelOsLabel": "ΣΥΣΤΗΜΑ",
@@ -22622,7 +22559,7 @@ $sync.configs.locales = @'
     "MsgBatchCancelled": "Η λειτουργία ακυρώθηκε από τον χρήστη.",
     "ScopeScheduledTask": "Προγραμματισμένη εργασία",
     "GpuWuOffline": "Εκτός σύνδεσης ή το Windows Update δεν είναι προσβάσιμο. Ελέγξτε την πύλη προμηθευτή.",
-    "OptDryRunGui": "Λειτουργία προσομοίωσης (Dry-Run: εντολές προεπισκόπησης χωρίς τροποποίηση των Windows)",
+    "OptDryRunGui": "Μόνο δοκιμή (χωρίς αλλαγή στα Windows)",
     "BtnPreviewPlan": "Εντολές προεπισκόπησης",
     "MsgDryRunDone": "Δημιουργήθηκε προεπισκόπηση προσομοίωσης (δεν εφαρμόστηκαν αλλαγές στα Windows).",
     "ReviewDiskWarnText": "Χαμηλό ελεύθερο χώρο στη μονάδα δίσκου συστήματος ({0} GB δωρεάν). Τα μεγάλα εργαλεία ανάπτυξης ενδέχεται να απαιτούν περισσότερο χώρο στο δίσκο.",
@@ -22748,7 +22685,7 @@ $sync.configs.locales = @'
     "NavStepApply": "5. Εφαρμογή",
     "BtnHomeExpressStart": "Προτεινόμενη ρύθμιση",
     "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
-    "ExpressStep1Badge": "EXPRESS · ΒΗΜΑ 1 / 2",
+    "ExpressStep1Badge": "EXPRESS · ΒΗΜΑ 1 / 3",
     "ExpressStep1Title": "Προαιρετικά στοιχεία Windows — Επιλογή σας",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
     "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
@@ -22759,8 +22696,8 @@ $sync.configs.locales = @'
     "BtnExpressAdvanced": "Προχωρημένα (5 βήματα)",
     "BtnExpressToApps": "Επόμενο: Επιλογή εφαρμογών",
     "BtnExpressBackHome": "Πίσω στα προφίλ",
-    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 2: Select Applications",
-    "BtnExpressApplyNow": "Εφαρμογή & Έναρξη",
+    "ExpressStep2NavLabel": "Recommended Express — Step 2 / 3: Select Applications",
+    "BtnExpressApplyNow": "Έλεγχος & εφαρμογή",
     "DnsAutoFastest": "Αυτόματο: Ταχύτερο DNS",
     "LblSmartMaintShort": "Smart Health Check (DISM/Winget)",
     "LblHostsGuardShort": "Hosts Telemetry Guard",
@@ -22779,9 +22716,11 @@ $sync.configs.locales = @'
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
     "BtnCleanCacheNow": "Clean Caches Now",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?"
+    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
+    "BtnApplyTestOnly": "Δοκιμή μόνο ({0})"
   }
 }
+
 '@ | ConvertFrom-Json
 $sync.configs.presets = @'
 {
@@ -26660,27 +26599,6 @@ $sync.XamlText = @'
                 <DockPanel LastChildFill="True">
                     <!-- Right Controls + Caption Buttons -->
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                        <!-- Dry-Run Simulation Pill Switch Always Visible -->
-                        <Border x:Name="BadgeDryRunHeader" Background="#131C2C" BorderBrush="#212F44" BorderThickness="1" CornerRadius="8" Padding="9,3" Margin="0,0,8,0" VerticalAlignment="Center">
-                            <CheckBox x:Name="ChkDryRunGui" Tag="tip:OptDryRunGui" Style="{StaticResource PillToggleSwitch}" IsChecked="False" ToolTip="Preview all actions safely without changing Windows">
-                                <TextBlock Text="DRY-RUN" FlowDirection="LeftToRight" Foreground="#7DD3FC" FontSize="11" FontWeight="SemiBold"/>
-                            </CheckBox>
-                        </Border>
-
-                        <!-- Admin Shield Badge + Elevation Pill -->
-                        <Border x:Name="BadgeAdmin" Background="#172A1E" BorderBrush="#235334" BorderThickness="1" CornerRadius="8" Padding="8,4" Margin="0,0,6,0" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="&#xEA18;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="#4ADE80" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                <TextBlock x:Name="TxtAdminBadge" Text="ADMIN" FontSize="10.5" FontWeight="Bold" Foreground="#4ADE80" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Border>
-                        <Button x:Name="BtnElevateAdmin" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="26" Padding="8,0" Margin="0,0,6,0" Background="#2A2013" BorderBrush="#784F16" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE7EF;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="#FDE68A" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                <TextBlock Tag="loc:BtnRestartAsAdmin" Text="Admin" FontSize="10.5" FontWeight="SemiBold" Foreground="#FDE68A"/>
-                            </StackPanel>
-                        </Button>
-
                         <!-- Global Language Switcher -->
                         <Border Background="#131C2C" BorderBrush="#212F44" BorderThickness="1" CornerRadius="8" Padding="7,1" Margin="0,0,6,0" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -26804,7 +26722,7 @@ $sync.XamlText = @'
                                         <StackPanel>
                                             <DockPanel Margin="0,2,0,10">
                                                 <Border DockPanel.Dock="Right" Background="#172B47" BorderBrush="#284B73" BorderThickness="1" CornerRadius="10" Padding="11,4" VerticalAlignment="Center">
-                                                    <TextBlock Tag="loc:ExpressStep1Badge" Text="EXPRESS · STEP 1 / 2" FontSize="10.5" FontWeight="Bold" Foreground="#60A5FA"/>
+                                                    <TextBlock Tag="loc:ExpressStep1Badge" Text="RECOMMENDED · STEP 1 / 3" FontSize="10.5" FontWeight="Bold" Foreground="#60A5FA"/>
                                                 </Border>
                                                 <StackPanel>
                                                     <TextBlock Tag="loc:ExpressStep1Title" Text="Optional Windows Components — Your Choice" FontSize="19" FontWeight="SemiBold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
@@ -27869,10 +27787,13 @@ $sync.XamlText = @'
                                                         <TextBlock Tag="loc:OptPostCleanShortcuts" Text="Remove new Desktop shortcuts created during setup" Foreground="#CBD5E1" FontSize="11.5" TextWrapping="Wrap"/>
                                                     </CheckBox>
                                                 </WrapPanel>
-                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
                                                     <TextBlock Tag="loc:LblPostActionTitle" Text="After setup:" Foreground="#7E92A9" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                                     <ComboBox x:Name="CmbPostAction" Style="{StaticResource DarkComboBox}" Height="27" Width="170" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
                                                 </StackPanel>
+                                                <CheckBox x:Name="ChkDryRunGui" Style="{StaticResource PillToggleSwitch}" IsChecked="False">
+                                                    <TextBlock Tag="loc:OptDryRunGui" Text="Test mode only (do not modify Windows)" Foreground="#7DD3FC" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                </CheckBox>
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
@@ -28001,7 +27922,7 @@ $sync.XamlText = @'
                         </StackPanel>
                         <StackPanel x:Name="WizardNavExpressPanel" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
                             <Border Background="#172B47" BorderBrush="#284B73" BorderThickness="1" CornerRadius="8" Padding="10,4" Margin="0,0,8,0">
-                                <TextBlock x:Name="TxtExpressNavLabel" Tag="loc:ExpressStep2NavLabel" Text="Recommended Express — Step 2 / 2: Select Applications" FontSize="11.5" FontWeight="SemiBold" Foreground="#7DD3FC"/>
+                                <TextBlock x:Name="TxtExpressNavLabel" Tag="loc:ExpressStep2NavLabel" Text="Recommended Setup — Step 2 / 3: Select Applications" FontSize="11.5" FontWeight="SemiBold" Foreground="#7DD3FC"/>
                             </Border>
                             <Button x:Name="BtnExpressNavAdvanced" Style="{StaticResource SecondaryBtn}" Height="26" Padding="10,0" FontSize="11" Tag="loc:BtnExpressAdvanced" Content="Advanced (All 5 Steps)"/>
                         </StackPanel>
