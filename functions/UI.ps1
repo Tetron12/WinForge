@@ -223,6 +223,10 @@ function Show-WinForgeUI {
             Set-WinForgeExpressRecommendedDefaults -ProfileKey $prof
             Sync-WinForgeExpressModuleChecks -Source "Queue"
             Set-WinForgeExpressHomeView -ShowModules $true
+            if ((-not $sync.DnsBenchmarkStarted) -and (Get-Command Start-WinForgeAutoDnsBenchmark -ErrorAction SilentlyContinue)) {
+                $sync.DnsBenchmarkStarted = $true
+                $null = Start-WinForgeAutoDnsBenchmark -DurationSeconds 6 -IntervalSeconds 3
+            }
         })
     }
     if ($sync.Controls["BtnExpressBackHome"]) {
@@ -246,14 +250,6 @@ function Show-WinForgeUI {
                 Set-WinForgeWizardStep 3
             })
         }
-    }
-    if ($sync.Controls["BtnHomeCustomSetup"]) {
-        $sync.Controls["BtnHomeCustomSetup"].ToolTip = Get-WinForgeText -Key "TipHomeCustomSetup"
-        $sync.Controls["BtnHomeCustomSetup"].Add_Click({
-            Clear-WinForgeCustomSetupSelections
-            if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgCustomSetupLoaded" }
-            Set-WinForgeWizardStep 1
-        })
     }
 
     $sync.Controls["BtnWizardBack"].Add_Click({
@@ -435,6 +431,34 @@ function Show-WinForgeUI {
             }
         })
     }
+    if ($sync.Controls["BtnReviewResetSelections"]) {
+        $sync.Controls["BtnReviewResetSelections"].Add_Click({
+            Clear-WinForgeCustomSetupSelections
+            Update-WinForgeReviewSummary
+            if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgCustomSetupLoaded" }
+        })
+    }
+    if ($sync.Controls["BtnReviewRollback"]) {
+        $sync.Controls["BtnReviewRollback"].Add_Click({
+            $snap = [string]$sync["LastSetupSnapshotPath"]
+            if (-not $snap -or -not (Test-Path -LiteralPath $snap)) { return }
+            $msg = Get-WinForgeText -Key "MsgConfirmRestoreSnapshot"
+            if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) { return }
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ Path = $snap } -ScriptBlock {
+                param($Path)
+                $res = Restore-WinForgeTweakSnapshot -SnapshotPath $Path
+                Invoke-WinForgeAutoShellRefresh
+                return $res
+            } -OnComplete {
+                param($res)
+                if ($sync.StatusText -and $res) {
+                    $sync.StatusText.Text = Get-WinForgeText -Key "MsgSnapshotRestored" -FormatArgs @([int]$res.Restored, [int]$res.Failed)
+                }
+                if ($sync.Controls["BtnReviewRollback"]) { $sync.Controls["BtnReviewRollback"].Visibility = [System.Windows.Visibility]::Collapsed }
+                Start-WinForgeAutoTweaksScan
+            }
+        })
+    }
     if ($sync.Controls["BtnReviewRestartExplorer"]) {
         $sync.Controls["BtnReviewRestartExplorer"].Add_Click({
             Restart-WinForgeExplorer
@@ -570,21 +594,11 @@ function Show-WinForgeUI {
     }
     if ($sync.Controls["BtnCleanCacheNow"]) {
         $sync.Controls["BtnCleanCacheNow"].Add_Click({
-            if ($sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked) {
-                $null = Invoke-WinForgePostCacheCleanup -DryRun
-                if ($sync.Controls["BorderLogContainer"]) { $sync.Controls["BorderLogContainer"].Visibility = [System.Windows.Visibility]::Visible }
-                if ($sync.Controls["BtnToggleLogs"]) { $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key "BtnHideLogs" }
-                if ($sync.StatusText) { $sync.StatusText.Text = "[DRY-RUN] " + (Get-WinForgeText -Key "LblCleanCacheShort") }
-                return
+            if ($sync.Controls["ChkPostCleanup"]) {
+                $sync.Controls["ChkPostCleanup"].IsChecked = $true
             }
-            $msg = Get-WinForgeText -Key "MsgConfirmCleanCache"
-            if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) { return }
-            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
-                return (Invoke-WinForgePostCacheCleanup)
-            } -OnComplete {
-                Start-WinForgeAutoCacheScan
-                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgMaintDone" }
-            }
+            if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+            if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgCacheQueued" }
         })
     }
     if ($sync.Controls["TxtServicesSearch"]) {

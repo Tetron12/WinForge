@@ -383,9 +383,8 @@
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "Queue Cache Cleanup",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Run Test ({0} actions)",
     "HomeExpressBtnSub": "Smart health, bloat removal, tweaks & fastest DNS",
     "HomeCustomBtnSub": "Review and choose every setting step by step",
@@ -403,7 +402,11 @@
     "ReviewHighlightRestore": "Restore point",
     "ReviewHighlightCleanup": "{0} cleanup",
     "ReviewHighlightTweaks": "{0} tweaks",
-    "ReviewHighlightApps": "{0} apps"
+    "ReviewHighlightApps": "{0} apps",
+    "MsgCacheQueued": "Cache cleanup queued for final apply.",
+    "BtnResetSetup": "Reset Selections",
+    "BtnRollbackChanges": "Undo Changes",
+    "LblEditShort": "Edit"
   },
   "tr-TR": {
     "_meta": {
@@ -789,9 +792,8 @@
     "NavSideUtilities": "DNS, GPU & Araçlar",
     "NavSideApply": "Uygula ve Yedekle",
     "BtnStep3CacheTab": "Önbellek Temizleyici ({0})",
-    "BtnCleanCacheNow": "Önbelleği Temizle",
+    "BtnCleanCacheNow": "Önbellek Temizliğini Kuyruğa Ekle",
     "LblCacheCleanerHint": "Temp, Windows Update, Delivery Optimization, WER, D3DSCache ve küçük resim önbelleklerinin güvenli temizliği.",
-    "MsgConfirmCleanCache": "Temp, Windows Update, WER, shader ve küçük resim önbellekleri şimdi temizlensin mi?",
     "BtnApplyTestOnly": "Sadece Test Et ({0} işlem)",
     "HomeExpressBtnSub": "Akıllı bakım, güvenli temizlik, ince ayarlar & en hızlı DNS",
     "HomeCustomBtnSub": "Tüm adımları ve uygulamaları tek tek kendin seç",
@@ -809,7 +811,11 @@
     "ReviewHighlightRestore": "Geri yükleme noktası",
     "ReviewHighlightCleanup": "{0} temizlik",
     "ReviewHighlightTweaks": "{0} sistem ayarı",
-    "ReviewHighlightApps": "{0} uygulama"
+    "ReviewHighlightApps": "{0} uygulama",
+    "MsgCacheQueued": "Önbellek temizliği son uygulama kuyruğuna eklendi.",
+    "BtnResetSetup": "Seçimleri Sıfırla",
+    "BtnRollbackChanges": "Değişiklikleri Geri Al",
+    "LblEditShort": "Düzenle"
   },
   "de-DE": {
     "_meta": {
@@ -1195,9 +1201,8 @@
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Anwenden & Backup",
     "BtnStep3CacheTab": "Cache-Reiniger ({0})",
-    "BtnCleanCacheNow": "Caches bereinigen",
+    "BtnCleanCacheNow": "Bereinigung vormerken",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Nur testen ({0} Aktionen)",
     "HomeExpressBtnSub": "Systemcheck, Bereinigung, Tweaks & schnellstes DNS",
     "HomeCustomBtnSub": "Jede Einstellung Schritt für Schritt selbst wählen",
@@ -1215,7 +1220,11 @@
     "ReviewHighlightRestore": "Wiederherstellungspunkt",
     "ReviewHighlightCleanup": "{0} Bereinigung",
     "ReviewHighlightTweaks": "{0} Tweaks",
-    "ReviewHighlightApps": "{0} Apps"
+    "ReviewHighlightApps": "{0} Apps",
+    "MsgCacheQueued": "Cache-Bereinigung für das Ende vorgemerkt.",
+    "BtnResetSetup": "Auswahl zurücksetzen",
+    "BtnRollbackChanges": "Änderungen rückgängig",
+    "LblEditShort": "Bearbeiten"
   },
   "fr-FR": {
     "_meta": {
@@ -1601,9 +1610,8 @@
     "NavSideUtilities": "DNS, GPU & Outils",
     "NavSideApply": "Appliquer & Sauvegarde",
     "BtnStep3CacheTab": "Nettoyeur cache ({0})",
-    "BtnCleanCacheNow": "Nettoyer les caches",
+    "BtnCleanCacheNow": "Mettre en file d'attente",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Tester ({0} actions)",
     "HomeExpressBtnSub": "Santé système, nettoyage, réglages & DNS le plus rapide",
     "HomeCustomBtnSub": "Choisir chaque réglage étape par étape",
@@ -1621,7 +1629,11 @@
     "ReviewHighlightRestore": "Point de restauration",
     "ReviewHighlightCleanup": "{0} nettoyage",
     "ReviewHighlightTweaks": "{0} réglages",
-    "ReviewHighlightApps": "{0} applications"
+    "ReviewHighlightApps": "{0} applications",
+    "MsgCacheQueued": "Nettoyage du cache ajouté à la file finale.",
+    "BtnResetSetup": "Réinitialiser les choix",
+    "BtnRollbackChanges": "Annuler les changements",
+    "LblEditShort": "Modifier"
   },
   "es-ES": {
     "_meta": {
@@ -2007,9 +2019,8 @@
     "NavSideUtilities": "DNS, GPU y Herramientas",
     "NavSideApply": "Aplicar y Respaldo",
     "BtnStep3CacheTab": "Limpiador caché ({0})",
-    "BtnCleanCacheNow": "Limpiar cachés ahora",
+    "BtnCleanCacheNow": "Poner en cola",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Probar ({0} acciones)",
     "HomeExpressBtnSub": "Salud del sistema, limpieza, ajustes y DNS más rápido",
     "HomeCustomBtnSub": "Elige cada ajuste y aplicación paso a paso",
@@ -2027,7 +2038,11 @@
     "ReviewHighlightRestore": "Punto de restauración",
     "ReviewHighlightCleanup": "{0} limpieza",
     "ReviewHighlightTweaks": "{0} ajustes",
-    "ReviewHighlightApps": "{0} aplicaciones"
+    "ReviewHighlightApps": "{0} aplicaciones",
+    "MsgCacheQueued": "Limpieza de caché en cola para el final.",
+    "BtnResetSetup": "Restablecer selección",
+    "BtnRollbackChanges": "Deshacer cambios",
+    "LblEditShort": "Editar"
   },
   "pt-BR": {
     "_meta": {
@@ -2413,9 +2428,8 @@
     "NavSideUtilities": "DNS, GPU e Ferramentas",
     "NavSideApply": "Aplicar e Backup",
     "BtnStep3CacheTab": "Limpar Cache ({0})",
-    "BtnCleanCacheNow": "Limpar caches agora",
+    "BtnCleanCacheNow": "Adicionar à fila",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Testar ({0} ações)",
     "HomeExpressBtnSub": "Saúde, limpeza segura, ajustes e DNS mais rápido",
     "HomeCustomBtnSub": "Escolha cada opção e app passo a passo",
@@ -2433,7 +2447,11 @@
     "ReviewHighlightRestore": "Ponto de restauração",
     "ReviewHighlightCleanup": "{0} limpeza",
     "ReviewHighlightTweaks": "{0} ajustes",
-    "ReviewHighlightApps": "{0} apps"
+    "ReviewHighlightApps": "{0} apps",
+    "MsgCacheQueued": "Limpeza de cache adicionada à fila final.",
+    "BtnResetSetup": "Limpar seleções",
+    "BtnRollbackChanges": "Desfazer alterações",
+    "LblEditShort": "Editar"
   },
   "ru-RU": {
     "_meta": {
@@ -2819,9 +2837,8 @@
     "NavSideUtilities": "DNS, GPU и Утилиты",
     "NavSideApply": "Применить и Бекап",
     "BtnStep3CacheTab": "Очистка кэша ({0})",
-    "BtnCleanCacheNow": "Очистить кэш",
+    "BtnCleanCacheNow": "Добавить в очередь",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Только тест ({0})",
     "HomeExpressBtnSub": "Проверка, очистка, твики и быстрый DNS",
     "HomeCustomBtnSub": "Выбор каждого параметра шаг за шагом",
@@ -2839,7 +2856,11 @@
     "ReviewHighlightRestore": "Точка восстановления",
     "ReviewHighlightCleanup": "Очистка: {0}",
     "ReviewHighlightTweaks": "Твики: {0}",
-    "ReviewHighlightApps": "Программы: {0}"
+    "ReviewHighlightApps": "Программы: {0}",
+    "MsgCacheQueued": "Очистка кэша добавлена в очередь.",
+    "BtnResetSetup": "Сбросить выбор",
+    "BtnRollbackChanges": "Откатить изменения",
+    "LblEditShort": "Изменить"
   },
   "zh-CN": {
     "_meta": {
@@ -3225,9 +3246,8 @@
     "NavSideUtilities": "DNS、GPU 与工具",
     "NavSideApply": "应用与备份",
     "BtnStep3CacheTab": "垃圾清理 ({0})",
-    "BtnCleanCacheNow": "立即清理缓存",
+    "BtnCleanCacheNow": "加入清理队列",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "仅测试 ({0} 项)",
     "HomeExpressBtnSub": "智能体检、精简清理、优化与最快 DNS",
     "HomeCustomBtnSub": "逐步自定义每项设置和应用",
@@ -3245,7 +3265,11 @@
     "ReviewHighlightRestore": "还原点",
     "ReviewHighlightCleanup": "{0} 项清理",
     "ReviewHighlightTweaks": "{0} 项优化",
-    "ReviewHighlightApps": "{0} 个应用"
+    "ReviewHighlightApps": "{0} 个应用",
+    "MsgCacheQueued": "缓存清理已加入最终队列。",
+    "BtnResetSetup": "重置选择",
+    "BtnRollbackChanges": "撤销更改",
+    "LblEditShort": "编辑"
   },
   "zh-TW": {
     "_meta": {
@@ -3631,9 +3655,8 @@
     "NavSideUtilities": "DNS、GPU 與工具",
     "NavSideApply": "套用與備份",
     "BtnStep3CacheTab": "快取清理 ({0})",
-    "BtnCleanCacheNow": "立即清理快取",
+    "BtnCleanCacheNow": "加入清理佇列",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "僅測試 ({0} 項)",
     "HomeExpressBtnSub": "智慧健檢、安全清理、微調與最快 DNS",
     "HomeCustomBtnSub": "逐步自訂每項設定與應用程式",
@@ -3651,7 +3674,11 @@
     "ReviewHighlightRestore": "還原點",
     "ReviewHighlightCleanup": "{0} 項清理",
     "ReviewHighlightTweaks": "{0} 項微調",
-    "ReviewHighlightApps": "{0} 個應用"
+    "ReviewHighlightApps": "{0} 個應用",
+    "MsgCacheQueued": "快取清理已加入最終佇列。",
+    "BtnResetSetup": "重設選擇",
+    "BtnRollbackChanges": "還原變更",
+    "LblEditShort": "編輯"
   },
   "ja-JP": {
     "_meta": {
@@ -4037,9 +4064,8 @@
     "NavSideUtilities": "DNS・GPU・ツール",
     "NavSideApply": "適用 & バックアップ",
     "BtnStep3CacheTab": "キャッシュ削除 ({0})",
-    "BtnCleanCacheNow": "今すぐ削除",
+    "BtnCleanCacheNow": "キューに追加",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "テスト実行 ({0} 件)",
     "HomeExpressBtnSub": "スマート点検・整理・調整・最速 DNS",
     "HomeCustomBtnSub": "各設定とアϗリを順に選択",
@@ -4057,7 +4083,11 @@
     "ReviewHighlightRestore": "復元ポイント",
     "ReviewHighlightCleanup": "整理 {0}件",
     "ReviewHighlightTweaks": "調整 {0}件",
-    "ReviewHighlightApps": "アプリ {0}件"
+    "ReviewHighlightApps": "アプリ {0}件",
+    "MsgCacheQueued": "キャッシュ削除を最終キューに追加しました。",
+    "BtnResetSetup": "選択をリセット",
+    "BtnRollbackChanges": "変更を元に戻す",
+    "LblEditShort": "編集"
   },
   "ko-KR": {
     "_meta": {
@@ -4443,9 +4473,8 @@
     "NavSideUtilities": "DNS, GPU & 도구",
     "NavSideApply": "적용 & 백업",
     "BtnStep3CacheTab": "캐시 정리 ({0})",
-    "BtnCleanCacheNow": "지금 캐시 정리",
+    "BtnCleanCacheNow": "정리 대기열 추가",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "테스트 실행 ({0}개)",
     "HomeExpressBtnSub": "스마트 점검, 정리, 최적화 및 최고 속도 DNS",
     "HomeCustomBtnSub": "모든 설정과 앱을 단계별로 직접 선택",
@@ -4463,7 +4492,11 @@
     "ReviewHighlightRestore": "복원 지점",
     "ReviewHighlightCleanup": "정리 {0}개",
     "ReviewHighlightTweaks": "최적화 {0}개",
-    "ReviewHighlightApps": "앱 {0}개"
+    "ReviewHighlightApps": "앱 {0}개",
+    "MsgCacheQueued": "캐시 정리가 최종 대기열에 추가되었습니다.",
+    "BtnResetSetup": "선택 초기화",
+    "BtnRollbackChanges": "변경 사항 되돌리기",
+    "LblEditShort": "편집"
   },
   "it-IT": {
     "_meta": {
@@ -4849,9 +4882,8 @@
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "Aggiungi alla coda",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Esegui test ({0} azioni)",
     "HomeExpressBtnSub": "Controllo, pulizia sicura, tweak e DNS più veloce",
     "HomeCustomBtnSub": "Scegli ogni impostazione passo dopo passo",
@@ -4869,7 +4901,11 @@
     "ReviewHighlightRestore": "Punto di ripristino",
     "ReviewHighlightCleanup": "{0} pulizia",
     "ReviewHighlightTweaks": "{0} tweak",
-    "ReviewHighlightApps": "{0} app"
+    "ReviewHighlightApps": "{0} app",
+    "MsgCacheQueued": "Pulizia cache in coda per l'applicazione finale.",
+    "BtnResetSetup": "Azzera scelte",
+    "BtnRollbackChanges": "Annulla modifiche",
+    "LblEditShort": "Modifica"
   },
   "ar-SA": {
     "_meta": {
@@ -5255,9 +5291,8 @@
     "NavSideUtilities": "DNS و GPU والأدوات",
     "NavSideApply": "تطبيق ونسخ احتياطي",
     "BtnStep3CacheTab": "منظف الملفات ({0})",
-    "BtnCleanCacheNow": "تنظيف الذاكرة المؤقتة",
+    "BtnCleanCacheNow": "إضافة للقائمة",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "اختبار فقط ({0})",
     "HomeExpressBtnSub": "فحص ذكي وتنظيف وتحسين وأسرع DNS",
     "HomeCustomBtnSub": "اختر كل إعداد خطوة بخطوة",
@@ -5275,7 +5310,11 @@
     "ReviewHighlightRestore": "نقطة استعادة",
     "ReviewHighlightCleanup": "{0} تنظيف",
     "ReviewHighlightTweaks": "{0} تحسين",
-    "ReviewHighlightApps": "{0} تطبيق"
+    "ReviewHighlightApps": "{0} تطبيق",
+    "MsgCacheQueued": "تمت إضافة تنظيف الذاكرة المؤقتة للقائمة.",
+    "BtnResetSetup": "إعادة تعيين",
+    "BtnRollbackChanges": "تراجع عن التغييرات",
+    "LblEditShort": "تعديل"
   },
   "nl-NL": {
     "_meta": {
@@ -5661,9 +5700,8 @@
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "Toevoegen aan wachtrij",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Alleen testen ({0} acties)",
     "HomeExpressBtnSub": "Systeemcheck, opschoning, tweaks & snelste DNS",
     "HomeCustomBtnSub": "Kies elke instelling stap voor stap zelf",
@@ -5681,7 +5719,11 @@
     "ReviewHighlightRestore": "Herstelpunt",
     "ReviewHighlightCleanup": "{0} opschoning",
     "ReviewHighlightTweaks": "{0} tweaks",
-    "ReviewHighlightApps": "{0} apps"
+    "ReviewHighlightApps": "{0} apps",
+    "MsgCacheQueued": "Cache-opruiming in wachtrij gezet.",
+    "BtnResetSetup": "Selecties wissen",
+    "BtnRollbackChanges": "Wijzigingen terugdraaien",
+    "LblEditShort": "Bewerken"
   },
   "pl-PL": {
     "_meta": {
@@ -6067,9 +6109,8 @@
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "Dodaj do kolejki",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Tylko test ({0} akcji)",
     "HomeExpressBtnSub": "Konserwacja, czyszczenie, poprawki i najszybszy DNS",
     "HomeCustomBtnSub": "Wybierz każde ustawienie krok po kroku",
@@ -6087,7 +6128,11 @@
     "ReviewHighlightRestore": "Punkt przywracania",
     "ReviewHighlightCleanup": "{0} czyszczenie",
     "ReviewHighlightTweaks": "{0} poprawek",
-    "ReviewHighlightApps": "{0} aplikacji"
+    "ReviewHighlightApps": "{0} aplikacji",
+    "MsgCacheQueued": "Czyszczenie pamięci dodane do kolejki końcowej.",
+    "BtnResetSetup": "Resetuj wybór",
+    "BtnRollbackChanges": "Cofnij zmiany",
+    "LblEditShort": "Edytuj"
   },
   "uk-UA": {
     "_meta": {
@@ -6473,9 +6518,8 @@
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "Додати до черги",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Лише тест ({0})",
     "HomeExpressBtnSub": "Перевірка, очищення, твіки та швидкий DNS",
     "HomeCustomBtnSub": "Оберіть кожне налаштування крок за кроком",
@@ -6493,7 +6537,11 @@
     "ReviewHighlightRestore": "Точка відновлення",
     "ReviewHighlightCleanup": "Очищення: {0}",
     "ReviewHighlightTweaks": "Твіки: {0}",
-    "ReviewHighlightApps": "Програми: {0}"
+    "ReviewHighlightApps": "Програми: {0}",
+    "MsgCacheQueued": "Очищення кешу додано до черги.",
+    "BtnResetSetup": "Скинути вибір",
+    "BtnRollbackChanges": "Повернути зміни",
+    "LblEditShort": "Змінити"
   },
   "hi-IN": {
     "_meta": {
@@ -6879,9 +6927,8 @@
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "कतार में जोड़ें",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "परीक्षण चलाएं ({0})",
     "HomeExpressBtnSub": "स्मार्ट जांच, सफाई, ट्वीक्स और सबसे तेज DNS",
     "HomeCustomBtnSub": "हर सेटिंग को चरण-दर-चरण चुनें",
@@ -6899,7 +6946,11 @@
     "ReviewHighlightRestore": "रिस्टोर पॉइंट",
     "ReviewHighlightCleanup": "{0} सफाई",
     "ReviewHighlightTweaks": "{0} ट्वीक्स",
-    "ReviewHighlightApps": "{0} एप्स"
+    "ReviewHighlightApps": "{0} एप्स",
+    "MsgCacheQueued": "कैश सफाई अंतिम कतार में जोड़ी गई।",
+    "BtnResetSetup": "चयन रीसेट करें",
+    "BtnRollbackChanges": "बदलाव वापस लें",
+    "LblEditShort": "संपादित"
   },
   "id-ID": {
     "_meta": {
@@ -7285,9 +7336,8 @@
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "Masukkan ke Antrean",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Jalankan Tes ({0} aksi)",
     "HomeExpressBtnSub": "Perawatan pintar, pembersihan, tweak & DNS tercepat",
     "HomeCustomBtnSub": "Pilih setiap pengaturan langkah demi langkah",
@@ -7305,7 +7355,11 @@
     "ReviewHighlightRestore": "Titik pemulihan",
     "ReviewHighlightCleanup": "{0} pembersihan",
     "ReviewHighlightTweaks": "{0} tweak",
-    "ReviewHighlightApps": "{0} aplikasi"
+    "ReviewHighlightApps": "{0} aplikasi",
+    "MsgCacheQueued": "Pembersihan cache masuk antrean akhir.",
+    "BtnResetSetup": "Reset Pilihan",
+    "BtnRollbackChanges": "Urungkan Perubahan",
+    "LblEditShort": "Ubah"
   },
   "vi-VN": {
     "_meta": {
@@ -7691,9 +7745,8 @@
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "Thêm vào hàng đợi",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Chạy thử ({0} tác vụ)",
     "HomeExpressBtnSub": "Kiểm tra thông minh, dọn dẹp, tinh chỉnh & DNS nhanh nhất",
     "HomeCustomBtnSub": "Chọn từng cài đặt và ứng dụng theo từng bước",
@@ -7711,7 +7764,11 @@
     "ReviewHighlightRestore": "Điểm khôi phục",
     "ReviewHighlightCleanup": "{0} dọn dẹp",
     "ReviewHighlightTweaks": "{0} tinh chỉnh",
-    "ReviewHighlightApps": "{0} ứng dụng"
+    "ReviewHighlightApps": "{0} ứng dụng",
+    "MsgCacheQueued": "Đã đưa dọn bộ nhớ đệm vào hàng đợi cuối.",
+    "BtnResetSetup": "Đặt lại lựa chọn",
+    "BtnRollbackChanges": "Hoàn tác thay đổi",
+    "LblEditShort": "Sửa"
   },
   "th-TH": {
     "_meta": {
@@ -8097,9 +8154,8 @@
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "เพิ่มลงคิว",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "ทดสอบเท่านั้น ({0})",
     "HomeExpressBtnSub": "ตรวจสอบ ล้างขยะ ปรับแต่ง และ DNS ที่เร็วที่สุด",
     "HomeCustomBtnSub": "เลือกทุกการตั้งค่าทีละขั้นตอน",
@@ -8117,7 +8173,11 @@
     "ReviewHighlightRestore": "จุดคืนค่า",
     "ReviewHighlightCleanup": "ล้าง {0}",
     "ReviewHighlightTweaks": "ปรับแต่ง {0}",
-    "ReviewHighlightApps": "แอป {0}"
+    "ReviewHighlightApps": "แอป {0}",
+    "MsgCacheQueued": "เพิ่มการล้างแคชลงคิวแล้ว",
+    "BtnResetSetup": "รีเซ็ตการเลือก",
+    "BtnRollbackChanges": "ย้อนคืนการเปลี่ยนแปลง",
+    "LblEditShort": "แก้ไข"
   },
   "sv-SE": {
     "_meta": {
@@ -8503,9 +8563,8 @@
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "Köa rensning",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Kör test ({0} åtgärder)",
     "HomeExpressBtnSub": "Smart hälsa, rensning, optimering & snabbaste DNS",
     "HomeCustomBtnSub": "Granska och välj varje inställning steg för steg",
@@ -8523,7 +8582,11 @@
     "ReviewHighlightRestore": "Återställningspunkt",
     "ReviewHighlightCleanup": "{0} rensning",
     "ReviewHighlightTweaks": "{0} justeringar",
-    "ReviewHighlightApps": "{0} appar"
+    "ReviewHighlightApps": "{0} appar",
+    "MsgCacheQueued": "Cacherensning köad till slutet.",
+    "BtnResetSetup": "Återställ val",
+    "BtnRollbackChanges": "Ångra ändringar",
+    "LblEditShort": "Ändra"
   },
   "cs-CZ": {
     "_meta": {
@@ -8909,9 +8972,8 @@
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "Zařadit do fronty",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Spustit test ({0} akcí)",
     "HomeExpressBtnSub": "Chytrá údržba, čištění, ladění & nejrychlejší DNS",
     "HomeCustomBtnSub": "Vyberte každé nastavení krok za krokem",
@@ -8929,7 +8991,11 @@
     "ReviewHighlightRestore": "Bod obnovení",
     "ReviewHighlightCleanup": "{0} čištění",
     "ReviewHighlightTweaks": "{0} ladění",
-    "ReviewHighlightApps": "{0} aplikací"
+    "ReviewHighlightApps": "{0} aplikací",
+    "MsgCacheQueued": "Čištění mezipaměti zařazeno do fronty.",
+    "BtnResetSetup": "Obnovit výběr",
+    "BtnRollbackChanges": "Vrátit změny",
+    "LblEditShort": "Upravit"
   },
   "ro-RO": {
     "_meta": {
@@ -9315,9 +9381,8 @@
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "Adaugă în coadă",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Rulează test ({0} acțiuni)",
     "HomeExpressBtnSub": "Mentenanță, curățare, optimizări și cel mai rapid DNS",
     "HomeCustomBtnSub": "Alege fiecare setare pas cu pas",
@@ -9335,7 +9400,11 @@
     "ReviewHighlightRestore": "Punct de restaurare",
     "ReviewHighlightCleanup": "{0} curățare",
     "ReviewHighlightTweaks": "{0} optimizări",
-    "ReviewHighlightApps": "{0} aplicații"
+    "ReviewHighlightApps": "{0} aplicații",
+    "MsgCacheQueued": "Curățarea cache adăugată în coada finală.",
+    "BtnResetSetup": "Resetează selecția",
+    "BtnRollbackChanges": "Anulează modificările",
+    "LblEditShort": "Editează"
   },
   "el-GR": {
     "_meta": {
@@ -9721,9 +9790,8 @@
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "Προσθήκη στην ουρά",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Δοκιμή μόνο ({0})",
     "HomeExpressBtnSub": "Έλεγχος, καθαρισμός, βελτιστοποίηση & ταχύτερο DNS",
     "HomeCustomBtnSub": "Επιλέξτε κάθε ρύθμιση βήμα προς βήμα",
@@ -9741,6 +9809,10 @@
     "ReviewHighlightRestore": "Σημείο επαναφοράς",
     "ReviewHighlightCleanup": "{0} καθαρισμός",
     "ReviewHighlightTweaks": "{0} ρυθμίσεις",
-    "ReviewHighlightApps": "{0} εφαρμογές"
+    "ReviewHighlightApps": "{0} εφαρμογές",
+    "MsgCacheQueued": "Ο καθαρισμός μπήκε στην ουρά.",
+    "BtnResetSetup": "Επαναφορά επιλογών",
+    "BtnRollbackChanges": "Αναίρεση αλλαγών",
+    "LblEditShort": "Επεξεργ."
   }
 }

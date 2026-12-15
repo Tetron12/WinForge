@@ -136,16 +136,26 @@ function Set-WinForgeWizardStep {
         if ($prevStep -ne $clamped) {
             try {
                 $tabs = $sync.Controls["MainTabs"]
+                $order = Get-WinForgeWizardStepOrder
+                $prevPos = [Array]::IndexOf($order, $prevStep)
+                $nextPos = [Array]::IndexOf($order, $clamped)
+                $dirOffset = if ($prevStep -lt 0) { 0.0 } elseif ($prevPos -ge 0 -and $nextPos -gt $prevPos) { 16.0 } elseif ($prevPos -ge 0 -and $nextPos -lt $prevPos) { -16.0 } else { 0.0 }
                 $ease = New-Object System.Windows.Media.Animation.QuadraticEase
                 $ease.EasingMode = [System.Windows.Media.Animation.EasingMode]::EaseOut
                 $dur = [System.Windows.Duration]::new([TimeSpan]::FromMilliseconds(180))
-                $opAnim = New-Object System.Windows.Media.Animation.DoubleAnimation 0.45, 1.0, $dur
+                $opAnim = New-Object System.Windows.Media.Animation.DoubleAnimation 0.50, 1.0, $dur
                 $opAnim.EasingFunction = $ease
                 $tabs.BeginAnimation([System.Windows.UIElement]::OpacityProperty, $opAnim)
                 if ($sync.Controls["MainTabsSlide"]) {
-                    $slAnim = New-Object System.Windows.Media.Animation.DoubleAnimation 8.0, 0.0, $dur
-                    $slAnim.EasingFunction = $ease
-                    $sync.Controls["MainTabsSlide"].BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, $slAnim)
+                    if ($dirOffset -ne 0.0) {
+                        $slX = New-Object System.Windows.Media.Animation.DoubleAnimation $dirOffset, 0.0, $dur
+                        $slX.EasingFunction = $ease
+                        $sync.Controls["MainTabsSlide"].BeginAnimation([System.Windows.Media.TranslateTransform]::XProperty, $slX)
+                    } else {
+                        $slY = New-Object System.Windows.Media.Animation.DoubleAnimation 8.0, 0.0, $dur
+                        $slY.EasingFunction = $ease
+                        $sync.Controls["MainTabsSlide"].BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, $slY)
+                    }
                 }
             } catch { }
         }
@@ -530,10 +540,18 @@ function New-WinForgeLocalizedGpuCards {
         } else {
             "$btnTool ($toolShort)"
         }
+        $vStyle = switch -Regex ([string]$g.VendorName) {
+            'NVIDIA' { @{ Bg = "#12261C"; Border = "#225943"; Fg = "#3DB58A" } }
+            'AMD|ATI|Radeon' { @{ Bg = "#2C1619"; Border = "#7F1D1D"; Fg = "#F87171" } }
+            default  { @{ Bg = "#172B47"; Border = "#284B73"; Fg = "#4F90E6" } }
+        }
         $cards += [PSCustomObject]@{
-            Name              = $g.Name
-            VendorTag         = if ($g.VendorId) { "VEN_$($g.VendorId) / DEV_$($g.DeviceId)" } else { $g.VendorName }
-            DriverDisplay     = if ($g.FriendlyVersion -ne $g.DriverVersion) { "$($g.FriendlyVersion) ($($g.DriverVersion))" } else { $g.DriverVersion }
+            Name               = $g.Name
+            VendorTag          = if ($g.VendorId) { "VEN_$($g.VendorId) / DEV_$($g.DeviceId)" } else { $g.VendorName }
+            VendorAccentBg     = $vStyle.Bg
+            VendorAccentBorder = $vStyle.Border
+            VendorAccentFg     = $vStyle.Fg
+            DriverDisplay      = if ($g.FriendlyVersion -ne $g.DriverVersion) { "$($g.FriendlyVersion) ($($g.DriverVersion))" } else { $g.DriverVersion }
             DriverDateDisplay = if ($g.DriverAgeDays -ge 0) { "$($g.DriverDate) ($($g.DriverAgeDays)$daysShort)" } else { $g.DriverDate }
             InfAndVram        = "{0} / {1} MB" -f $(if ($g.InfName) { $g.InfName } else { "N/A" }), $g.VRAMMB
             WindowsUpdateInfo = Get-WinForgeText -Key $g.WuKey -FormatArgs $g.WuArgs
@@ -844,9 +862,6 @@ function Update-WinForgeLocalizedDynamicContent {
     if (Get-Command Sync-WinForgeStep3TabsUi -ErrorAction SilentlyContinue) { Sync-WinForgeStep3TabsUi }
     if (Get-Command Update-WinForgeStartupView -ErrorAction SilentlyContinue) { Update-WinForgeStartupView }
     if (Get-Command Update-WinForgeServicesView -ErrorAction SilentlyContinue) { Update-WinForgeServicesView }
-    if ($sync.Controls["BtnHomeCustomSetup"]) {
-        $sync.Controls["BtnHomeCustomSetup"].ToolTip = Get-WinForgeText -Key "TipHomeCustomSetup"
-    }
     if ($sync.Controls["BorderLogContainer"] -and $sync.Controls["BtnToggleLogs"]) {
         $isVis = ($sync.Controls["BorderLogContainer"].Visibility -eq [System.Windows.Visibility]::Visible)
         $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key $(if ($isVis) { "BtnHideLogs" } else { "BtnShowLogs" })
@@ -1188,6 +1203,16 @@ function Update-WinForgeDnsBenchmarkUi {
                 }
                 $sync.Controls["BtnDnsRecommended"].ToolTip = ($rankLines -join [Environment]::NewLine)
             }
+            if ($sync.Controls["BadgeDnsSpeed"] -and $sync.Controls["TxtDnsSpeedBadge"] -and $sync.Controls["DotDnsSpeed"]) {
+                $msVal = [double]$bench.WinnerAvgMs
+                $spdPal = if ($msVal -le 30) { Get-WinForgeStatusPalette "positive" } elseif ($msVal -le 70) { Get-WinForgeStatusPalette "warn" } else { Get-WinForgeStatusPalette "danger" }
+                $sync.Controls["BadgeDnsSpeed"].Background = $bc.ConvertFromString($spdPal.Bg)
+                $sync.Controls["BadgeDnsSpeed"].BorderBrush = $bc.ConvertFromString($spdPal.Dot)
+                $sync.Controls["DotDnsSpeed"].Fill = $bc.ConvertFromString($spdPal.Dot)
+                $sync.Controls["TxtDnsSpeedBadge"].Foreground = $bc.ConvertFromString($spdPal.Fg)
+                $sync.Controls["TxtDnsSpeedBadge"].Text = "$msVal ms"
+                $sync.Controls["BadgeDnsSpeed"].Visibility = [System.Windows.Visibility]::Visible
+            }
         }
     }
 
@@ -1513,11 +1538,13 @@ function Invoke-WinForgeQueuedSetup {
         $null = Set-WinForgeSleepPrevention -Enable $true
         try {
 
-        $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + @($QueuedServices).Count + $(if ($SmartMaint) { 1 } else { 0 }) + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($UpdatePolicy -and $UpdatePolicy -ne "Keep") { 1 } else { 0 }) + $(if ($PowerPlanGuid) { 1 } else { 0 }) + $(if ($null -ne $Hibernation) { 1 } else { 0 }) + $(if ($HostsGuard -eq $true) { 1 } else { 0 }) + $(if ($ComputerName) { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 }) + $(if ($RemoveEdge) { 1 } else { 0 }) + $(if ($DisableDefender) { 1 } else { 0 }) + $(if ($RemoveXbox) { 1 } else { 0 }) + $(if ($CleanCache) { 1 } else { 0 })
+        $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + @($QueuedServices).Count + $(if ($CreateRestore) { 1 } else { 0 }) + $(if ($SmartMaint) { 1 } else { 0 }) + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($UpdatePolicy -and $UpdatePolicy -ne "Keep") { 1 } else { 0 }) + $(if ($PowerPlanGuid) { 1 } else { 0 }) + $(if ($null -ne $Hibernation) { 1 } else { 0 }) + $(if ($HostsGuard -eq $true) { 1 } else { 0 }) + $(if ($ComputerName) { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 }) + $(if ($RemoveEdge) { 1 } else { 0 }) + $(if ($DisableDefender) { 1 } else { 0 }) + $(if ($RemoveXbox) { 1 } else { 0 }) + $(if ($CleanCache) { 1 } else { 0 })
         $progCur = 0
 
         $sync["ActiveSetupStage"] = 1
         if ($CreateRestore) {
+            $progCur++
+            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "OptCreateRestorePoint")
             if (-not (New-WinForgeRestorePoint)) { $restorePointFailed = $true }
         }
         if ($SmartMaint -and -not $sync.CancelSetupRequested -and (Get-Command Invoke-WinForgeSmartMaintenance -ErrorAction SilentlyContinue)) {
@@ -1844,6 +1871,11 @@ function Invoke-WinForgeQueuedSetup {
                 $hasFails = ($sync.LastFailedAppIds.Count -gt 0)
                 $sync.Controls["BtnRetryFailed"].Visibility = if ($hasFails) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
                 if ($hasFails) { $null = $sync.Controls["BtnRetryFailed"].Focus() }
+            }
+            $sync["LastSetupSnapshotPath"] = if ($res.SnapshotPath) { [string]$res.SnapshotPath } else { "" }
+            if ($sync.Controls["BtnReviewRollback"]) {
+                $hasSnapRes = (-not [string]::IsNullOrWhiteSpace($sync["LastSetupSnapshotPath"])) -and (Test-Path -LiteralPath $sync["LastSetupSnapshotPath"])
+                $sync.Controls["BtnReviewRollback"].Visibility = if ($hasSnapRes) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
             }
             if ($sync.Controls["BtnRebootNow"]) {
                 $sync.Controls["BtnRebootNow"].Visibility = if ($res.NeedReboot) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }

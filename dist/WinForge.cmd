@@ -753,6 +753,7 @@ function Install-WinForgeApps {
         $noWgDetails = @($AppIds | ForEach-Object { [PSCustomObject]@{ Name = [string]$_; WingetId = [string]$_; ExitCode = -1; ReasonKey = $wingetDiag.ReasonKey; Reason = $wingetDiag.Reason } })
         return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = $AppIds.Count; SuccessCount = 0; FailedCount = $AppIds.Count; RebootRequired = $false; InstalledNames = @(); SkippedNames = @(); FailedNames = @($AppIds); FailedIds = @($AppIds); FailureDetails = $noWgDetails }
     }
+    $null = Enable-WinForgeFastWingetNetwork
 
     $installedSet = $null
     if ($sync -and $sync["InstalledWingetSet"] -and $sync["InstalledWingetScanTime"]) {
@@ -6907,6 +6908,10 @@ function Show-WinForgeUI {
             Set-WinForgeExpressRecommendedDefaults -ProfileKey $prof
             Sync-WinForgeExpressModuleChecks -Source "Queue"
             Set-WinForgeExpressHomeView -ShowModules $true
+            if ((-not $sync.DnsBenchmarkStarted) -and (Get-Command Start-WinForgeAutoDnsBenchmark -ErrorAction SilentlyContinue)) {
+                $sync.DnsBenchmarkStarted = $true
+                $null = Start-WinForgeAutoDnsBenchmark -DurationSeconds 6 -IntervalSeconds 3
+            }
         })
     }
     if ($sync.Controls["BtnExpressBackHome"]) {
@@ -6930,14 +6935,6 @@ function Show-WinForgeUI {
                 Set-WinForgeWizardStep 3
             })
         }
-    }
-    if ($sync.Controls["BtnHomeCustomSetup"]) {
-        $sync.Controls["BtnHomeCustomSetup"].ToolTip = Get-WinForgeText -Key "TipHomeCustomSetup"
-        $sync.Controls["BtnHomeCustomSetup"].Add_Click({
-            Clear-WinForgeCustomSetupSelections
-            if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgCustomSetupLoaded" }
-            Set-WinForgeWizardStep 1
-        })
     }
 
     $sync.Controls["BtnWizardBack"].Add_Click({
@@ -7119,6 +7116,34 @@ function Show-WinForgeUI {
             }
         })
     }
+    if ($sync.Controls["BtnReviewResetSelections"]) {
+        $sync.Controls["BtnReviewResetSelections"].Add_Click({
+            Clear-WinForgeCustomSetupSelections
+            Update-WinForgeReviewSummary
+            if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgCustomSetupLoaded" }
+        })
+    }
+    if ($sync.Controls["BtnReviewRollback"]) {
+        $sync.Controls["BtnReviewRollback"].Add_Click({
+            $snap = [string]$sync["LastSetupSnapshotPath"]
+            if (-not $snap -or -not (Test-Path -LiteralPath $snap)) { return }
+            $msg = Get-WinForgeText -Key "MsgConfirmRestoreSnapshot"
+            if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) { return }
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ Path = $snap } -ScriptBlock {
+                param($Path)
+                $res = Restore-WinForgeTweakSnapshot -SnapshotPath $Path
+                Invoke-WinForgeAutoShellRefresh
+                return $res
+            } -OnComplete {
+                param($res)
+                if ($sync.StatusText -and $res) {
+                    $sync.StatusText.Text = Get-WinForgeText -Key "MsgSnapshotRestored" -FormatArgs @([int]$res.Restored, [int]$res.Failed)
+                }
+                if ($sync.Controls["BtnReviewRollback"]) { $sync.Controls["BtnReviewRollback"].Visibility = [System.Windows.Visibility]::Collapsed }
+                Start-WinForgeAutoTweaksScan
+            }
+        })
+    }
     if ($sync.Controls["BtnReviewRestartExplorer"]) {
         $sync.Controls["BtnReviewRestartExplorer"].Add_Click({
             Restart-WinForgeExplorer
@@ -7254,21 +7279,11 @@ function Show-WinForgeUI {
     }
     if ($sync.Controls["BtnCleanCacheNow"]) {
         $sync.Controls["BtnCleanCacheNow"].Add_Click({
-            if ($sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked) {
-                $null = Invoke-WinForgePostCacheCleanup -DryRun
-                if ($sync.Controls["BorderLogContainer"]) { $sync.Controls["BorderLogContainer"].Visibility = [System.Windows.Visibility]::Visible }
-                if ($sync.Controls["BtnToggleLogs"]) { $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key "BtnHideLogs" }
-                if ($sync.StatusText) { $sync.StatusText.Text = "[DRY-RUN] " + (Get-WinForgeText -Key "LblCleanCacheShort") }
-                return
+            if ($sync.Controls["ChkPostCleanup"]) {
+                $sync.Controls["ChkPostCleanup"].IsChecked = $true
             }
-            $msg = Get-WinForgeText -Key "MsgConfirmCleanCache"
-            if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) { return }
-            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
-                return (Invoke-WinForgePostCacheCleanup)
-            } -OnComplete {
-                Start-WinForgeAutoCacheScan
-                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgMaintDone" }
-            }
+            if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
+            if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgCacheQueued" }
         })
     }
     if ($sync.Controls["TxtServicesSearch"]) {
@@ -8644,16 +8659,26 @@ function Set-WinForgeWizardStep {
         if ($prevStep -ne $clamped) {
             try {
                 $tabs = $sync.Controls["MainTabs"]
+                $order = Get-WinForgeWizardStepOrder
+                $prevPos = [Array]::IndexOf($order, $prevStep)
+                $nextPos = [Array]::IndexOf($order, $clamped)
+                $dirOffset = if ($prevStep -lt 0) { 0.0 } elseif ($prevPos -ge 0 -and $nextPos -gt $prevPos) { 16.0 } elseif ($prevPos -ge 0 -and $nextPos -lt $prevPos) { -16.0 } else { 0.0 }
                 $ease = New-Object System.Windows.Media.Animation.QuadraticEase
                 $ease.EasingMode = [System.Windows.Media.Animation.EasingMode]::EaseOut
                 $dur = [System.Windows.Duration]::new([TimeSpan]::FromMilliseconds(180))
-                $opAnim = New-Object System.Windows.Media.Animation.DoubleAnimation 0.45, 1.0, $dur
+                $opAnim = New-Object System.Windows.Media.Animation.DoubleAnimation 0.50, 1.0, $dur
                 $opAnim.EasingFunction = $ease
                 $tabs.BeginAnimation([System.Windows.UIElement]::OpacityProperty, $opAnim)
                 if ($sync.Controls["MainTabsSlide"]) {
-                    $slAnim = New-Object System.Windows.Media.Animation.DoubleAnimation 8.0, 0.0, $dur
-                    $slAnim.EasingFunction = $ease
-                    $sync.Controls["MainTabsSlide"].BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, $slAnim)
+                    if ($dirOffset -ne 0.0) {
+                        $slX = New-Object System.Windows.Media.Animation.DoubleAnimation $dirOffset, 0.0, $dur
+                        $slX.EasingFunction = $ease
+                        $sync.Controls["MainTabsSlide"].BeginAnimation([System.Windows.Media.TranslateTransform]::XProperty, $slX)
+                    } else {
+                        $slY = New-Object System.Windows.Media.Animation.DoubleAnimation 8.0, 0.0, $dur
+                        $slY.EasingFunction = $ease
+                        $sync.Controls["MainTabsSlide"].BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, $slY)
+                    }
                 }
             } catch { }
         }
@@ -9038,10 +9063,18 @@ function New-WinForgeLocalizedGpuCards {
         } else {
             "$btnTool ($toolShort)"
         }
+        $vStyle = switch -Regex ([string]$g.VendorName) {
+            'NVIDIA' { @{ Bg = "#12261C"; Border = "#225943"; Fg = "#3DB58A" } }
+            'AMD|ATI|Radeon' { @{ Bg = "#2C1619"; Border = "#7F1D1D"; Fg = "#F87171" } }
+            default  { @{ Bg = "#172B47"; Border = "#284B73"; Fg = "#4F90E6" } }
+        }
         $cards += [PSCustomObject]@{
-            Name              = $g.Name
-            VendorTag         = if ($g.VendorId) { "VEN_$($g.VendorId) / DEV_$($g.DeviceId)" } else { $g.VendorName }
-            DriverDisplay     = if ($g.FriendlyVersion -ne $g.DriverVersion) { "$($g.FriendlyVersion) ($($g.DriverVersion))" } else { $g.DriverVersion }
+            Name               = $g.Name
+            VendorTag          = if ($g.VendorId) { "VEN_$($g.VendorId) / DEV_$($g.DeviceId)" } else { $g.VendorName }
+            VendorAccentBg     = $vStyle.Bg
+            VendorAccentBorder = $vStyle.Border
+            VendorAccentFg     = $vStyle.Fg
+            DriverDisplay      = if ($g.FriendlyVersion -ne $g.DriverVersion) { "$($g.FriendlyVersion) ($($g.DriverVersion))" } else { $g.DriverVersion }
             DriverDateDisplay = if ($g.DriverAgeDays -ge 0) { "$($g.DriverDate) ($($g.DriverAgeDays)$daysShort)" } else { $g.DriverDate }
             InfAndVram        = "{0} / {1} MB" -f $(if ($g.InfName) { $g.InfName } else { "N/A" }), $g.VRAMMB
             WindowsUpdateInfo = Get-WinForgeText -Key $g.WuKey -FormatArgs $g.WuArgs
@@ -9352,9 +9385,6 @@ function Update-WinForgeLocalizedDynamicContent {
     if (Get-Command Sync-WinForgeStep3TabsUi -ErrorAction SilentlyContinue) { Sync-WinForgeStep3TabsUi }
     if (Get-Command Update-WinForgeStartupView -ErrorAction SilentlyContinue) { Update-WinForgeStartupView }
     if (Get-Command Update-WinForgeServicesView -ErrorAction SilentlyContinue) { Update-WinForgeServicesView }
-    if ($sync.Controls["BtnHomeCustomSetup"]) {
-        $sync.Controls["BtnHomeCustomSetup"].ToolTip = Get-WinForgeText -Key "TipHomeCustomSetup"
-    }
     if ($sync.Controls["BorderLogContainer"] -and $sync.Controls["BtnToggleLogs"]) {
         $isVis = ($sync.Controls["BorderLogContainer"].Visibility -eq [System.Windows.Visibility]::Visible)
         $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key $(if ($isVis) { "BtnHideLogs" } else { "BtnShowLogs" })
@@ -9696,6 +9726,16 @@ function Update-WinForgeDnsBenchmarkUi {
                 }
                 $sync.Controls["BtnDnsRecommended"].ToolTip = ($rankLines -join [Environment]::NewLine)
             }
+            if ($sync.Controls["BadgeDnsSpeed"] -and $sync.Controls["TxtDnsSpeedBadge"] -and $sync.Controls["DotDnsSpeed"]) {
+                $msVal = [double]$bench.WinnerAvgMs
+                $spdPal = if ($msVal -le 30) { Get-WinForgeStatusPalette "positive" } elseif ($msVal -le 70) { Get-WinForgeStatusPalette "warn" } else { Get-WinForgeStatusPalette "danger" }
+                $sync.Controls["BadgeDnsSpeed"].Background = $bc.ConvertFromString($spdPal.Bg)
+                $sync.Controls["BadgeDnsSpeed"].BorderBrush = $bc.ConvertFromString($spdPal.Dot)
+                $sync.Controls["DotDnsSpeed"].Fill = $bc.ConvertFromString($spdPal.Dot)
+                $sync.Controls["TxtDnsSpeedBadge"].Foreground = $bc.ConvertFromString($spdPal.Fg)
+                $sync.Controls["TxtDnsSpeedBadge"].Text = "$msVal ms"
+                $sync.Controls["BadgeDnsSpeed"].Visibility = [System.Windows.Visibility]::Visible
+            }
         }
     }
 
@@ -10021,11 +10061,13 @@ function Invoke-WinForgeQueuedSetup {
         $null = Set-WinForgeSleepPrevention -Enable $true
         try {
 
-        $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + @($QueuedServices).Count + $(if ($SmartMaint) { 1 } else { 0 }) + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($UpdatePolicy -and $UpdatePolicy -ne "Keep") { 1 } else { 0 }) + $(if ($PowerPlanGuid) { 1 } else { 0 }) + $(if ($null -ne $Hibernation) { 1 } else { 0 }) + $(if ($HostsGuard -eq $true) { 1 } else { 0 }) + $(if ($ComputerName) { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 }) + $(if ($RemoveEdge) { 1 } else { 0 }) + $(if ($DisableDefender) { 1 } else { 0 }) + $(if ($RemoveXbox) { 1 } else { 0 }) + $(if ($CleanCache) { 1 } else { 0 })
+        $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + @($QueuedServices).Count + $(if ($CreateRestore) { 1 } else { 0 }) + $(if ($SmartMaint) { 1 } else { 0 }) + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($UpdatePolicy -and $UpdatePolicy -ne "Keep") { 1 } else { 0 }) + $(if ($PowerPlanGuid) { 1 } else { 0 }) + $(if ($null -ne $Hibernation) { 1 } else { 0 }) + $(if ($HostsGuard -eq $true) { 1 } else { 0 }) + $(if ($ComputerName) { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 }) + $(if ($RemoveEdge) { 1 } else { 0 }) + $(if ($DisableDefender) { 1 } else { 0 }) + $(if ($RemoveXbox) { 1 } else { 0 }) + $(if ($CleanCache) { 1 } else { 0 })
         $progCur = 0
 
         $sync["ActiveSetupStage"] = 1
         if ($CreateRestore) {
+            $progCur++
+            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "OptCreateRestorePoint")
             if (-not (New-WinForgeRestorePoint)) { $restorePointFailed = $true }
         }
         if ($SmartMaint -and -not $sync.CancelSetupRequested -and (Get-Command Invoke-WinForgeSmartMaintenance -ErrorAction SilentlyContinue)) {
@@ -10352,6 +10394,11 @@ function Invoke-WinForgeQueuedSetup {
                 $hasFails = ($sync.LastFailedAppIds.Count -gt 0)
                 $sync.Controls["BtnRetryFailed"].Visibility = if ($hasFails) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
                 if ($hasFails) { $null = $sync.Controls["BtnRetryFailed"].Focus() }
+            }
+            $sync["LastSetupSnapshotPath"] = if ($res.SnapshotPath) { [string]$res.SnapshotPath } else { "" }
+            if ($sync.Controls["BtnReviewRollback"]) {
+                $hasSnapRes = (-not [string]::IsNullOrWhiteSpace($sync["LastSetupSnapshotPath"])) -and (Test-Path -LiteralPath $sync["LastSetupSnapshotPath"])
+                $sync.Controls["BtnReviewRollback"].Visibility = if ($hasSnapRes) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
             }
             if ($sync.Controls["BtnRebootNow"]) {
                 $sync.Controls["BtnRebootNow"].Visibility = if ($res.NeedReboot) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
@@ -13195,9 +13242,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "Queue Cache Cleanup",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Run Test ({0} actions)",
     "HomeExpressBtnSub": "Smart health, bloat removal, tweaks & fastest DNS",
     "HomeCustomBtnSub": "Review and choose every setting step by step",
@@ -13215,7 +13261,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "Restore point",
     "ReviewHighlightCleanup": "{0} cleanup",
     "ReviewHighlightTweaks": "{0} tweaks",
-    "ReviewHighlightApps": "{0} apps"
+    "ReviewHighlightApps": "{0} apps",
+    "MsgCacheQueued": "Cache cleanup queued for final apply.",
+    "BtnResetSetup": "Reset Selections",
+    "BtnRollbackChanges": "Undo Changes",
+    "LblEditShort": "Edit"
   },
   "tr-TR": {
     "_meta": {
@@ -13601,9 +13651,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS, GPU & Araçlar",
     "NavSideApply": "Uygula ve Yedekle",
     "BtnStep3CacheTab": "Önbellek Temizleyici ({0})",
-    "BtnCleanCacheNow": "Önbelleği Temizle",
+    "BtnCleanCacheNow": "Önbellek Temizliğini Kuyruğa Ekle",
     "LblCacheCleanerHint": "Temp, Windows Update, Delivery Optimization, WER, D3DSCache ve küçük resim önbelleklerinin güvenli temizliği.",
-    "MsgConfirmCleanCache": "Temp, Windows Update, WER, shader ve küçük resim önbellekleri şimdi temizlensin mi?",
     "BtnApplyTestOnly": "Sadece Test Et ({0} işlem)",
     "HomeExpressBtnSub": "Akıllı bakım, güvenli temizlik, ince ayarlar & en hızlı DNS",
     "HomeCustomBtnSub": "Tüm adımları ve uygulamaları tek tek kendin seç",
@@ -13621,7 +13670,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "Geri yükleme noktası",
     "ReviewHighlightCleanup": "{0} temizlik",
     "ReviewHighlightTweaks": "{0} sistem ayarı",
-    "ReviewHighlightApps": "{0} uygulama"
+    "ReviewHighlightApps": "{0} uygulama",
+    "MsgCacheQueued": "Önbellek temizliği son uygulama kuyruğuna eklendi.",
+    "BtnResetSetup": "Seçimleri Sıfırla",
+    "BtnRollbackChanges": "Değişiklikleri Geri Al",
+    "LblEditShort": "Düzenle"
   },
   "de-DE": {
     "_meta": {
@@ -14007,9 +14060,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Anwenden & Backup",
     "BtnStep3CacheTab": "Cache-Reiniger ({0})",
-    "BtnCleanCacheNow": "Caches bereinigen",
+    "BtnCleanCacheNow": "Bereinigung vormerken",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Nur testen ({0} Aktionen)",
     "HomeExpressBtnSub": "Systemcheck, Bereinigung, Tweaks & schnellstes DNS",
     "HomeCustomBtnSub": "Jede Einstellung Schritt für Schritt selbst wählen",
@@ -14027,7 +14079,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "Wiederherstellungspunkt",
     "ReviewHighlightCleanup": "{0} Bereinigung",
     "ReviewHighlightTweaks": "{0} Tweaks",
-    "ReviewHighlightApps": "{0} Apps"
+    "ReviewHighlightApps": "{0} Apps",
+    "MsgCacheQueued": "Cache-Bereinigung für das Ende vorgemerkt.",
+    "BtnResetSetup": "Auswahl zurücksetzen",
+    "BtnRollbackChanges": "Änderungen rückgängig",
+    "LblEditShort": "Bearbeiten"
   },
   "fr-FR": {
     "_meta": {
@@ -14413,9 +14469,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS, GPU & Outils",
     "NavSideApply": "Appliquer & Sauvegarde",
     "BtnStep3CacheTab": "Nettoyeur cache ({0})",
-    "BtnCleanCacheNow": "Nettoyer les caches",
+    "BtnCleanCacheNow": "Mettre en file d'attente",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Tester ({0} actions)",
     "HomeExpressBtnSub": "Santé système, nettoyage, réglages & DNS le plus rapide",
     "HomeCustomBtnSub": "Choisir chaque réglage étape par étape",
@@ -14433,7 +14488,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "Point de restauration",
     "ReviewHighlightCleanup": "{0} nettoyage",
     "ReviewHighlightTweaks": "{0} réglages",
-    "ReviewHighlightApps": "{0} applications"
+    "ReviewHighlightApps": "{0} applications",
+    "MsgCacheQueued": "Nettoyage du cache ajouté à la file finale.",
+    "BtnResetSetup": "Réinitialiser les choix",
+    "BtnRollbackChanges": "Annuler les changements",
+    "LblEditShort": "Modifier"
   },
   "es-ES": {
     "_meta": {
@@ -14819,9 +14878,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS, GPU y Herramientas",
     "NavSideApply": "Aplicar y Respaldo",
     "BtnStep3CacheTab": "Limpiador caché ({0})",
-    "BtnCleanCacheNow": "Limpiar cachés ahora",
+    "BtnCleanCacheNow": "Poner en cola",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Probar ({0} acciones)",
     "HomeExpressBtnSub": "Salud del sistema, limpieza, ajustes y DNS más rápido",
     "HomeCustomBtnSub": "Elige cada ajuste y aplicación paso a paso",
@@ -14839,7 +14897,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "Punto de restauración",
     "ReviewHighlightCleanup": "{0} limpieza",
     "ReviewHighlightTweaks": "{0} ajustes",
-    "ReviewHighlightApps": "{0} aplicaciones"
+    "ReviewHighlightApps": "{0} aplicaciones",
+    "MsgCacheQueued": "Limpieza de caché en cola para el final.",
+    "BtnResetSetup": "Restablecer selección",
+    "BtnRollbackChanges": "Deshacer cambios",
+    "LblEditShort": "Editar"
   },
   "pt-BR": {
     "_meta": {
@@ -15225,9 +15287,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS, GPU e Ferramentas",
     "NavSideApply": "Aplicar e Backup",
     "BtnStep3CacheTab": "Limpar Cache ({0})",
-    "BtnCleanCacheNow": "Limpar caches agora",
+    "BtnCleanCacheNow": "Adicionar à fila",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Testar ({0} ações)",
     "HomeExpressBtnSub": "Saúde, limpeza segura, ajustes e DNS mais rápido",
     "HomeCustomBtnSub": "Escolha cada opção e app passo a passo",
@@ -15245,7 +15306,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "Ponto de restauração",
     "ReviewHighlightCleanup": "{0} limpeza",
     "ReviewHighlightTweaks": "{0} ajustes",
-    "ReviewHighlightApps": "{0} apps"
+    "ReviewHighlightApps": "{0} apps",
+    "MsgCacheQueued": "Limpeza de cache adicionada à fila final.",
+    "BtnResetSetup": "Limpar seleções",
+    "BtnRollbackChanges": "Desfazer alterações",
+    "LblEditShort": "Editar"
   },
   "ru-RU": {
     "_meta": {
@@ -15631,9 +15696,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS, GPU и Утилиты",
     "NavSideApply": "Применить и Бекап",
     "BtnStep3CacheTab": "Очистка кэша ({0})",
-    "BtnCleanCacheNow": "Очистить кэш",
+    "BtnCleanCacheNow": "Добавить в очередь",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Только тест ({0})",
     "HomeExpressBtnSub": "Проверка, очистка, твики и быстрый DNS",
     "HomeCustomBtnSub": "Выбор каждого параметра шаг за шагом",
@@ -15651,7 +15715,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "Точка восстановления",
     "ReviewHighlightCleanup": "Очистка: {0}",
     "ReviewHighlightTweaks": "Твики: {0}",
-    "ReviewHighlightApps": "Программы: {0}"
+    "ReviewHighlightApps": "Программы: {0}",
+    "MsgCacheQueued": "Очистка кэша добавлена в очередь.",
+    "BtnResetSetup": "Сбросить выбор",
+    "BtnRollbackChanges": "Откатить изменения",
+    "LblEditShort": "Изменить"
   },
   "zh-CN": {
     "_meta": {
@@ -16037,9 +16105,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS、GPU 与工具",
     "NavSideApply": "应用与备份",
     "BtnStep3CacheTab": "垃圾清理 ({0})",
-    "BtnCleanCacheNow": "立即清理缓存",
+    "BtnCleanCacheNow": "加入清理队列",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "仅测试 ({0} 项)",
     "HomeExpressBtnSub": "智能体检、精简清理、优化与最快 DNS",
     "HomeCustomBtnSub": "逐步自定义每项设置和应用",
@@ -16057,7 +16124,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "还原点",
     "ReviewHighlightCleanup": "{0} 项清理",
     "ReviewHighlightTweaks": "{0} 项优化",
-    "ReviewHighlightApps": "{0} 个应用"
+    "ReviewHighlightApps": "{0} 个应用",
+    "MsgCacheQueued": "缓存清理已加入最终队列。",
+    "BtnResetSetup": "重置选择",
+    "BtnRollbackChanges": "撤销更改",
+    "LblEditShort": "编辑"
   },
   "zh-TW": {
     "_meta": {
@@ -16443,9 +16514,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS、GPU 與工具",
     "NavSideApply": "套用與備份",
     "BtnStep3CacheTab": "快取清理 ({0})",
-    "BtnCleanCacheNow": "立即清理快取",
+    "BtnCleanCacheNow": "加入清理佇列",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "僅測試 ({0} 項)",
     "HomeExpressBtnSub": "智慧健檢、安全清理、微調與最快 DNS",
     "HomeCustomBtnSub": "逐步自訂每項設定與應用程式",
@@ -16463,7 +16533,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "還原點",
     "ReviewHighlightCleanup": "{0} 項清理",
     "ReviewHighlightTweaks": "{0} 項微調",
-    "ReviewHighlightApps": "{0} 個應用"
+    "ReviewHighlightApps": "{0} 個應用",
+    "MsgCacheQueued": "快取清理已加入最終佇列。",
+    "BtnResetSetup": "重設選擇",
+    "BtnRollbackChanges": "還原變更",
+    "LblEditShort": "編輯"
   },
   "ja-JP": {
     "_meta": {
@@ -16849,9 +16923,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS・GPU・ツール",
     "NavSideApply": "適用 & バックアップ",
     "BtnStep3CacheTab": "キャッシュ削除 ({0})",
-    "BtnCleanCacheNow": "今すぐ削除",
+    "BtnCleanCacheNow": "キューに追加",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "テスト実行 ({0} 件)",
     "HomeExpressBtnSub": "スマート点検・整理・調整・最速 DNS",
     "HomeCustomBtnSub": "各設定とアϗリを順に選択",
@@ -16869,7 +16942,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "復元ポイント",
     "ReviewHighlightCleanup": "整理 {0}件",
     "ReviewHighlightTweaks": "調整 {0}件",
-    "ReviewHighlightApps": "アプリ {0}件"
+    "ReviewHighlightApps": "アプリ {0}件",
+    "MsgCacheQueued": "キャッシュ削除を最終キューに追加しました。",
+    "BtnResetSetup": "選択をリセット",
+    "BtnRollbackChanges": "変更を元に戻す",
+    "LblEditShort": "編集"
   },
   "ko-KR": {
     "_meta": {
@@ -17255,9 +17332,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS, GPU & 도구",
     "NavSideApply": "적용 & 백업",
     "BtnStep3CacheTab": "캐시 정리 ({0})",
-    "BtnCleanCacheNow": "지금 캐시 정리",
+    "BtnCleanCacheNow": "정리 대기열 추가",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "테스트 실행 ({0}개)",
     "HomeExpressBtnSub": "스마트 점검, 정리, 최적화 및 최고 속도 DNS",
     "HomeCustomBtnSub": "모든 설정과 앱을 단계별로 직접 선택",
@@ -17275,7 +17351,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "복원 지점",
     "ReviewHighlightCleanup": "정리 {0}개",
     "ReviewHighlightTweaks": "최적화 {0}개",
-    "ReviewHighlightApps": "앱 {0}개"
+    "ReviewHighlightApps": "앱 {0}개",
+    "MsgCacheQueued": "캐시 정리가 최종 대기열에 추가되었습니다.",
+    "BtnResetSetup": "선택 초기화",
+    "BtnRollbackChanges": "변경 사항 되돌리기",
+    "LblEditShort": "편집"
   },
   "it-IT": {
     "_meta": {
@@ -17661,9 +17741,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "Aggiungi alla coda",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Esegui test ({0} azioni)",
     "HomeExpressBtnSub": "Controllo, pulizia sicura, tweak e DNS più veloce",
     "HomeCustomBtnSub": "Scegli ogni impostazione passo dopo passo",
@@ -17681,7 +17760,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "Punto di ripristino",
     "ReviewHighlightCleanup": "{0} pulizia",
     "ReviewHighlightTweaks": "{0} tweak",
-    "ReviewHighlightApps": "{0} app"
+    "ReviewHighlightApps": "{0} app",
+    "MsgCacheQueued": "Pulizia cache in coda per l'applicazione finale.",
+    "BtnResetSetup": "Azzera scelte",
+    "BtnRollbackChanges": "Annulla modifiche",
+    "LblEditShort": "Modifica"
   },
   "ar-SA": {
     "_meta": {
@@ -18067,9 +18150,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS و GPU والأدوات",
     "NavSideApply": "تطبيق ونسخ احتياطي",
     "BtnStep3CacheTab": "منظف الملفات ({0})",
-    "BtnCleanCacheNow": "تنظيف الذاكرة المؤقتة",
+    "BtnCleanCacheNow": "إضافة للقائمة",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "اختبار فقط ({0})",
     "HomeExpressBtnSub": "فحص ذكي وتنظيف وتحسين وأسرع DNS",
     "HomeCustomBtnSub": "اختر كل إعداد خطوة بخطوة",
@@ -18087,7 +18169,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "نقطة استعادة",
     "ReviewHighlightCleanup": "{0} تنظيف",
     "ReviewHighlightTweaks": "{0} تحسين",
-    "ReviewHighlightApps": "{0} تطبيق"
+    "ReviewHighlightApps": "{0} تطبيق",
+    "MsgCacheQueued": "تمت إضافة تنظيف الذاكرة المؤقتة للقائمة.",
+    "BtnResetSetup": "إعادة تعيين",
+    "BtnRollbackChanges": "تراجع عن التغييرات",
+    "LblEditShort": "تعديل"
   },
   "nl-NL": {
     "_meta": {
@@ -18473,9 +18559,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "Toevoegen aan wachtrij",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Alleen testen ({0} acties)",
     "HomeExpressBtnSub": "Systeemcheck, opschoning, tweaks & snelste DNS",
     "HomeCustomBtnSub": "Kies elke instelling stap voor stap zelf",
@@ -18493,7 +18578,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "Herstelpunt",
     "ReviewHighlightCleanup": "{0} opschoning",
     "ReviewHighlightTweaks": "{0} tweaks",
-    "ReviewHighlightApps": "{0} apps"
+    "ReviewHighlightApps": "{0} apps",
+    "MsgCacheQueued": "Cache-opruiming in wachtrij gezet.",
+    "BtnResetSetup": "Selecties wissen",
+    "BtnRollbackChanges": "Wijzigingen terugdraaien",
+    "LblEditShort": "Bewerken"
   },
   "pl-PL": {
     "_meta": {
@@ -18879,9 +18968,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "Dodaj do kolejki",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Tylko test ({0} akcji)",
     "HomeExpressBtnSub": "Konserwacja, czyszczenie, poprawki i najszybszy DNS",
     "HomeCustomBtnSub": "Wybierz każde ustawienie krok po kroku",
@@ -18899,7 +18987,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "Punkt przywracania",
     "ReviewHighlightCleanup": "{0} czyszczenie",
     "ReviewHighlightTweaks": "{0} poprawek",
-    "ReviewHighlightApps": "{0} aplikacji"
+    "ReviewHighlightApps": "{0} aplikacji",
+    "MsgCacheQueued": "Czyszczenie pamięci dodane do kolejki końcowej.",
+    "BtnResetSetup": "Resetuj wybór",
+    "BtnRollbackChanges": "Cofnij zmiany",
+    "LblEditShort": "Edytuj"
   },
   "uk-UA": {
     "_meta": {
@@ -19285,9 +19377,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "Додати до черги",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Лише тест ({0})",
     "HomeExpressBtnSub": "Перевірка, очищення, твіки та швидкий DNS",
     "HomeCustomBtnSub": "Оберіть кожне налаштування крок за кроком",
@@ -19305,7 +19396,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "Точка відновлення",
     "ReviewHighlightCleanup": "Очищення: {0}",
     "ReviewHighlightTweaks": "Твіки: {0}",
-    "ReviewHighlightApps": "Програми: {0}"
+    "ReviewHighlightApps": "Програми: {0}",
+    "MsgCacheQueued": "Очищення кешу додано до черги.",
+    "BtnResetSetup": "Скинути вибір",
+    "BtnRollbackChanges": "Повернути зміни",
+    "LblEditShort": "Змінити"
   },
   "hi-IN": {
     "_meta": {
@@ -19691,9 +19786,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "कतार में जोड़ें",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "परीक्षण चलाएं ({0})",
     "HomeExpressBtnSub": "स्मार्ट जांच, सफाई, ट्वीक्स और सबसे तेज DNS",
     "HomeCustomBtnSub": "हर सेटिंग को चरण-दर-चरण चुनें",
@@ -19711,7 +19805,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "रिस्टोर पॉइंट",
     "ReviewHighlightCleanup": "{0} सफाई",
     "ReviewHighlightTweaks": "{0} ट्वीक्स",
-    "ReviewHighlightApps": "{0} एप्स"
+    "ReviewHighlightApps": "{0} एप्स",
+    "MsgCacheQueued": "कैश सफाई अंतिम कतार में जोड़ी गई।",
+    "BtnResetSetup": "चयन रीसेट करें",
+    "BtnRollbackChanges": "बदलाव वापस लें",
+    "LblEditShort": "संपादित"
   },
   "id-ID": {
     "_meta": {
@@ -20097,9 +20195,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "Masukkan ke Antrean",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Jalankan Tes ({0} aksi)",
     "HomeExpressBtnSub": "Perawatan pintar, pembersihan, tweak & DNS tercepat",
     "HomeCustomBtnSub": "Pilih setiap pengaturan langkah demi langkah",
@@ -20117,7 +20214,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "Titik pemulihan",
     "ReviewHighlightCleanup": "{0} pembersihan",
     "ReviewHighlightTweaks": "{0} tweak",
-    "ReviewHighlightApps": "{0} aplikasi"
+    "ReviewHighlightApps": "{0} aplikasi",
+    "MsgCacheQueued": "Pembersihan cache masuk antrean akhir.",
+    "BtnResetSetup": "Reset Pilihan",
+    "BtnRollbackChanges": "Urungkan Perubahan",
+    "LblEditShort": "Ubah"
   },
   "vi-VN": {
     "_meta": {
@@ -20503,9 +20604,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "Thêm vào hàng đợi",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Chạy thử ({0} tác vụ)",
     "HomeExpressBtnSub": "Kiểm tra thông minh, dọn dẹp, tinh chỉnh & DNS nhanh nhất",
     "HomeCustomBtnSub": "Chọn từng cài đặt và ứng dụng theo từng bước",
@@ -20523,7 +20623,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "Điểm khôi phục",
     "ReviewHighlightCleanup": "{0} dọn dẹp",
     "ReviewHighlightTweaks": "{0} tinh chỉnh",
-    "ReviewHighlightApps": "{0} ứng dụng"
+    "ReviewHighlightApps": "{0} ứng dụng",
+    "MsgCacheQueued": "Đã đưa dọn bộ nhớ đệm vào hàng đợi cuối.",
+    "BtnResetSetup": "Đặt lại lựa chọn",
+    "BtnRollbackChanges": "Hoàn tác thay đổi",
+    "LblEditShort": "Sửa"
   },
   "th-TH": {
     "_meta": {
@@ -20909,9 +21013,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "เพิ่มลงคิว",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "ทดสอบเท่านั้น ({0})",
     "HomeExpressBtnSub": "ตรวจสอบ ล้างขยะ ปรับแต่ง และ DNS ที่เร็วที่สุด",
     "HomeCustomBtnSub": "เลือกทุกการตั้งค่าทีละขั้นตอน",
@@ -20929,7 +21032,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "จุดคืนค่า",
     "ReviewHighlightCleanup": "ล้าง {0}",
     "ReviewHighlightTweaks": "ปรับแต่ง {0}",
-    "ReviewHighlightApps": "แอป {0}"
+    "ReviewHighlightApps": "แอป {0}",
+    "MsgCacheQueued": "เพิ่มการล้างแคชลงคิวแล้ว",
+    "BtnResetSetup": "รีเซ็ตการเลือก",
+    "BtnRollbackChanges": "ย้อนคืนการเปลี่ยนแปลง",
+    "LblEditShort": "แก้ไข"
   },
   "sv-SE": {
     "_meta": {
@@ -21315,9 +21422,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "Köa rensning",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Kör test ({0} åtgärder)",
     "HomeExpressBtnSub": "Smart hälsa, rensning, optimering & snabbaste DNS",
     "HomeCustomBtnSub": "Granska och välj varje inställning steg för steg",
@@ -21335,7 +21441,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "Återställningspunkt",
     "ReviewHighlightCleanup": "{0} rensning",
     "ReviewHighlightTweaks": "{0} justeringar",
-    "ReviewHighlightApps": "{0} appar"
+    "ReviewHighlightApps": "{0} appar",
+    "MsgCacheQueued": "Cacherensning köad till slutet.",
+    "BtnResetSetup": "Återställ val",
+    "BtnRollbackChanges": "Ångra ändringar",
+    "LblEditShort": "Ändra"
   },
   "cs-CZ": {
     "_meta": {
@@ -21721,9 +21831,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "Zařadit do fronty",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Spustit test ({0} akcí)",
     "HomeExpressBtnSub": "Chytrá údržba, čištění, ladění & nejrychlejší DNS",
     "HomeCustomBtnSub": "Vyberte každé nastavení krok za krokem",
@@ -21741,7 +21850,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "Bod obnovení",
     "ReviewHighlightCleanup": "{0} čištění",
     "ReviewHighlightTweaks": "{0} ladění",
-    "ReviewHighlightApps": "{0} aplikací"
+    "ReviewHighlightApps": "{0} aplikací",
+    "MsgCacheQueued": "Čištění mezipaměti zařazeno do fronty.",
+    "BtnResetSetup": "Obnovit výběr",
+    "BtnRollbackChanges": "Vrátit změny",
+    "LblEditShort": "Upravit"
   },
   "ro-RO": {
     "_meta": {
@@ -22127,9 +22240,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "Adaugă în coadă",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Rulează test ({0} acțiuni)",
     "HomeExpressBtnSub": "Mentenanță, curățare, optimizări și cel mai rapid DNS",
     "HomeCustomBtnSub": "Alege fiecare setare pas cu pas",
@@ -22147,7 +22259,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "Punct de restaurare",
     "ReviewHighlightCleanup": "{0} curățare",
     "ReviewHighlightTweaks": "{0} optimizări",
-    "ReviewHighlightApps": "{0} aplicații"
+    "ReviewHighlightApps": "{0} aplicații",
+    "MsgCacheQueued": "Curățarea cache adăugată în coada finală.",
+    "BtnResetSetup": "Resetează selecția",
+    "BtnRollbackChanges": "Anulează modificările",
+    "LblEditShort": "Editează"
   },
   "el-GR": {
     "_meta": {
@@ -22533,9 +22649,8 @@ $sync.configs.locales = @'
     "NavSideUtilities": "DNS, GPU & Tools",
     "NavSideApply": "Apply & Backup",
     "BtnStep3CacheTab": "Junk Cleaner ({0})",
-    "BtnCleanCacheNow": "Clean Caches Now",
+    "BtnCleanCacheNow": "Προσθήκη στην ουρά",
     "LblCacheCleanerHint": "Safe cleanup of Temp, Windows Update, Delivery Optimization, WER, D3DSCache & Thumbnail caches.",
-    "MsgConfirmCleanCache": "Clean temporary, Windows Update, WER, shader, and thumbnail caches now?",
     "BtnApplyTestOnly": "Δοκιμή μόνο ({0})",
     "HomeExpressBtnSub": "Έλεγχος, καθαρισμός, βελτιστοποίηση & ταχύτερο DNS",
     "HomeCustomBtnSub": "Επιλέξτε κάθε ρύθμιση βήμα προς βήμα",
@@ -22553,7 +22668,11 @@ $sync.configs.locales = @'
     "ReviewHighlightRestore": "Σημείο επαναφοράς",
     "ReviewHighlightCleanup": "{0} καθαρισμός",
     "ReviewHighlightTweaks": "{0} ρυθμίσεις",
-    "ReviewHighlightApps": "{0} εφαρμογές"
+    "ReviewHighlightApps": "{0} εφαρμογές",
+    "MsgCacheQueued": "Ο καθαρισμός μπήκε στην ουρά.",
+    "BtnResetSetup": "Επαναφορά επιλογών",
+    "BtnRollbackChanges": "Αναίρεση αλλαγών",
+    "LblEditShort": "Επεξεργ."
   }
 }
 
@@ -26580,7 +26699,19 @@ $sync.XamlText = @'
                                             </Border>
 
                                             <UniformGrid Columns="2" Margin="-5,0,-5,4">
-                                                <Border Background="#CC131C2C" BorderBrush="#24354F" BorderThickness="1.2" CornerRadius="13" Margin="5,0,5,10" Padding="15,13">
+                                                <Border CornerRadius="13" Margin="5,0,5,10" Padding="15,13" BorderThickness="1.2">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="#CC131C2C"/>
+                                                            <Setter Property="BorderBrush" Value="#24354F"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsChecked, ElementName=ChkExpressOneDrive}" Value="True">
+                                                                    <Setter Property="Background" Value="#1B2840"/>
+                                                                    <Setter Property="BorderBrush" Value="#4F90E6"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
                                                     <DockPanel>
                                                         <Border DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="10" Background="#172B47" BorderBrush="#284B73" BorderThickness="1" VerticalAlignment="Top" Margin="0,0,12,0">
                                                             <TextBlock Text="&#xE753;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#4F90E6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -26598,7 +26729,19 @@ $sync.XamlText = @'
                                                     </DockPanel>
                                                 </Border>
 
-                                                <Border Background="#CC131C2C" BorderBrush="#24354F" BorderThickness="1.2" CornerRadius="13" Margin="5,0,5,10" Padding="15,13">
+                                                <Border CornerRadius="13" Margin="5,0,5,10" Padding="15,13" BorderThickness="1.2">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="#CC131C2C"/>
+                                                            <Setter Property="BorderBrush" Value="#24354F"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsChecked, ElementName=ChkExpressEdge}" Value="True">
+                                                                    <Setter Property="Background" Value="#16293B"/>
+                                                                    <Setter Property="BorderBrush" Value="#38BDF8"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
                                                     <DockPanel>
                                                         <Border DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="10" Background="#132B38" BorderBrush="#24546B" BorderThickness="1" VerticalAlignment="Top" Margin="0,0,12,0">
                                                             <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#38BDF8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -26616,7 +26759,19 @@ $sync.XamlText = @'
                                                     </DockPanel>
                                                 </Border>
 
-                                                <Border Background="#CC131C2C" BorderBrush="#24354F" BorderThickness="1.2" CornerRadius="13" Margin="5,0,5,10" Padding="15,13">
+                                                <Border CornerRadius="13" Margin="5,0,5,10" Padding="15,13" BorderThickness="1.2">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="#CC131C2C"/>
+                                                            <Setter Property="BorderBrush" Value="#24354F"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsChecked, ElementName=ChkExpressDefender}" Value="True">
+                                                                    <Setter Property="Background" Value="#261E14"/>
+                                                                    <Setter Property="BorderBrush" Value="#F59E0B"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
                                                     <DockPanel>
                                                         <Border DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="10" Background="#132D24" BorderBrush="#225943" BorderThickness="1" VerticalAlignment="Top" Margin="0,0,12,0">
                                                             <TextBlock Text="&#xEA18;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#3DB58A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -26634,7 +26789,19 @@ $sync.XamlText = @'
                                                     </DockPanel>
                                                 </Border>
 
-                                                <Border Background="#CC131C2C" BorderBrush="#24354F" BorderThickness="1.2" CornerRadius="13" Margin="5,0,5,10" Padding="15,13">
+                                                <Border CornerRadius="13" Margin="5,0,5,10" Padding="15,13" BorderThickness="1.2">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="#CC131C2C"/>
+                                                            <Setter Property="BorderBrush" Value="#24354F"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsChecked, ElementName=ChkExpressXbox}" Value="True">
+                                                                    <Setter Property="Background" Value="#211B38"/>
+                                                                    <Setter Property="BorderBrush" Value="#A78BFA"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
                                                     <DockPanel>
                                                         <Border DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="10" Background="#251D40" BorderBrush="#4C3B82" BorderThickness="1" VerticalAlignment="Top" Margin="0,0,12,0">
                                                             <TextBlock Text="&#xE7FC;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#A78BFA" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -26914,6 +27081,12 @@ $sync.XamlText = @'
                                         <StackPanel>
                                             <DockPanel Margin="0,0,0,10">
                                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Border x:Name="BadgeDnsSpeed" Background="#12261C" BorderBrush="#235334" BorderThickness="1" CornerRadius="7" Padding="8,2.5" Margin="0,0,6,0" VerticalAlignment="Center" Visibility="Collapsed">
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <Ellipse x:Name="DotDnsSpeed" Width="6" Height="6" Fill="#3DB58A" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                            <TextBlock x:Name="TxtDnsSpeedBadge" Text="0 ms" FontSize="10.5" FontWeight="SemiBold" Foreground="#3DB58A"/>
+                                                        </StackPanel>
+                                                    </Border>
                                                     <Border x:Name="BadgeDnsDoh" Background="#12261C" BorderBrush="#235334" BorderThickness="1" CornerRadius="7" Padding="8,2.5" Margin="0,0,6,0" VerticalAlignment="Center" Visibility="Collapsed">
                                                         <TextBlock x:Name="TxtDnsDohBadge" Text="DoH" FontSize="10.5" FontWeight="SemiBold" Foreground="#3DB58A"/>
                                                     </Border>
@@ -27023,9 +27196,11 @@ $sync.XamlText = @'
                                                                     <ColumnDefinition Width="*"/>
                                                                     <ColumnDefinition Width="Auto"/>
                                                                 </Grid.ColumnDefinitions>
-                                                                <TextBlock Grid.Column="0" Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#4F90E6" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                                                <TextBlock Grid.Column="0" Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{Binding VendorAccentFg}" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                                                 <TextBlock Grid.Column="1" Text="{Binding Name}" FlowDirection="LeftToRight" FontSize="14.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                                                <TextBlock Grid.Column="2" Text="{Binding VendorTag}" FlowDirection="LeftToRight" FontSize="11" Foreground="#7E92A9" Margin="10,1,0,0" FontFamily="Consolas" VerticalAlignment="Center"/>
+                                                                <Border Grid.Column="2" Background="{Binding VendorAccentBg}" BorderBrush="{Binding VendorAccentBorder}" BorderThickness="1" CornerRadius="7" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding VendorTag}" FlowDirection="LeftToRight" FontSize="10.5" FontWeight="SemiBold" Foreground="{Binding VendorAccentFg}" FontFamily="Consolas" VerticalAlignment="Center"/>
+                                                                </Border>
                                                             </Grid>
                                                         </DockPanel>
                                                         <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,9">
@@ -27519,10 +27694,13 @@ $sync.XamlText = @'
                         <TabItem Header="Review &amp; Apply">
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
                                 <StackPanel MaxWidth="1100" HorizontalAlignment="Stretch">
-                                    <StackPanel Margin="0,0,0,11">
-                                        <TextBlock Tag="loc:StepReviewTitle" Text="Review &amp; Apply" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                        <TextBlock Tag="loc:ReviewSubtitle" Text="Inspect queued changes before applying them safely to Windows." FontSize="12" Foreground="{StaticResource SparkleTextSecondary}" Margin="0,2,0,0" TextWrapping="Wrap"/>
-                                    </StackPanel>
+                                    <DockPanel Margin="0,0,0,11">
+                                        <Button x:Name="BtnReviewResetSelections" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11" Tag="loc:BtnResetSetup" Content="Reset Selections" VerticalAlignment="Center"/>
+                                        <StackPanel>
+                                            <TextBlock Tag="loc:StepReviewTitle" Text="Review &amp; Apply" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                            <TextBlock Tag="loc:ReviewSubtitle" Text="Inspect queued changes before applying them safely to Windows." FontSize="12" Foreground="{StaticResource SparkleTextSecondary}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </DockPanel>
 
                                     <Border x:Name="BorderReviewHighlights" Background="#101B2D" BorderBrush="#243856" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,0,9" Visibility="Collapsed">
                                         <DockPanel>
@@ -27534,65 +27712,77 @@ $sync.XamlText = @'
                                     <UniformGrid Columns="2" Margin="-5,0,-5,8">
                                         <Button x:Name="BtnReviewCardApps" Style="{StaticResource ReviewCardBtn}" Margin="5,0,5,8">
                                             <StackPanel>
-                                                <DockPanel Margin="0,0,0,5">
+                                                <DockPanel Margin="0,0,0,6">
                                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <TextBlock x:Name="TxtReviewAppsCount" Text="0 queued" FontSize="11.5" FontWeight="SemiBold" Foreground="#4F90E6" VerticalAlignment="Center"/>
-                                                        <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9.5" Foreground="#7E92A9" Margin="7,1,0,0" VerticalAlignment="Center"/>
+                                                        <TextBlock x:Name="TxtReviewAppsCount" Text="0" FontSize="11.5" FontWeight="SemiBold" Foreground="#4F90E6" VerticalAlignment="Center"/>
+                                                        <TextBlock Tag="loc:LblEditShort" Text="Edit" FontSize="10" Foreground="#64748B" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9" Foreground="#7E92A9" Margin="4,1,0,0" VerticalAlignment="Center"/>
                                                     </StackPanel>
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <TextBlock Text="&#xE71D;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#4F90E6" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                                        <TextBlock Tag="loc:ReviewAppsHeader" Text="Applications to Install" FontWeight="SemiBold" FontSize="13.5" Foreground="#F8FAFC"/>
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Border Width="28" Height="28" CornerRadius="8" Background="#172B47" BorderBrush="#284B73" BorderThickness="1" Margin="0,0,9,0">
+                                                            <TextBlock Text="&#xE71D;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#4F90E6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        </Border>
+                                                        <TextBlock Tag="loc:ReviewAppsHeader" Text="Applications to Install" FontWeight="SemiBold" FontSize="13.5" Foreground="#F8FAFC" VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                 </DockPanel>
-                                                <TextBlock x:Name="TxtReviewAppsList" Text="None selected" Foreground="#7E92A9" FontSize="11.5" TextWrapping="Wrap"/>
+                                                <TextBlock x:Name="TxtReviewAppsList" Text="-" Foreground="#7E92A9" FontSize="11.5" TextWrapping="Wrap"/>
                                             </StackPanel>
                                         </Button>
 
                                         <Button x:Name="BtnReviewCardGpu" Style="{StaticResource ReviewCardBtn}" Margin="5,0,5,8">
                                             <StackPanel>
-                                                <DockPanel Margin="0,0,0,5">
+                                                <DockPanel Margin="0,0,0,6">
                                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <TextBlock x:Name="TxtReviewGpuCount" Text="0 queued" FontSize="11.5" FontWeight="SemiBold" Foreground="#A78BFA" VerticalAlignment="Center"/>
-                                                        <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9.5" Foreground="#7E92A9" Margin="7,1,0,0" VerticalAlignment="Center"/>
+                                                        <TextBlock x:Name="TxtReviewGpuCount" Text="0" FontSize="11.5" FontWeight="SemiBold" Foreground="#A78BFA" VerticalAlignment="Center"/>
+                                                        <TextBlock Tag="loc:LblEditShort" Text="Edit" FontSize="10" Foreground="#64748B" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9" Foreground="#7E92A9" Margin="4,1,0,0" VerticalAlignment="Center"/>
                                                     </StackPanel>
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#A78BFA" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                                        <TextBlock Tag="loc:ReviewGpuHeader" Text="GPU Tools &amp; Runtimes" FontWeight="SemiBold" FontSize="13.5" Foreground="#F8FAFC"/>
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Border Width="28" Height="28" CornerRadius="8" Background="#251D40" BorderBrush="#4C3B82" BorderThickness="1" Margin="0,0,9,0">
+                                                            <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#A78BFA" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        </Border>
+                                                        <TextBlock Tag="loc:ReviewGpuHeader" Text="GPU Tools &amp; Runtimes" FontWeight="SemiBold" FontSize="13.5" Foreground="#F8FAFC" VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                 </DockPanel>
-                                                <TextBlock x:Name="TxtReviewGpuList" Text="None selected" Foreground="#7E92A9" FontSize="11.5" TextWrapping="Wrap"/>
+                                                <TextBlock x:Name="TxtReviewGpuList" Text="-" Foreground="#7E92A9" FontSize="11.5" TextWrapping="Wrap"/>
                                             </StackPanel>
                                         </Button>
 
                                         <Button x:Name="BtnReviewCardCleanup" Style="{StaticResource ReviewCardBtn}" Margin="5,0,5,0">
                                             <StackPanel>
-                                                <DockPanel Margin="0,0,0,5">
+                                                <DockPanel Margin="0,0,0,6">
                                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <TextBlock x:Name="TxtReviewCleanupCount" Text="0 queued" FontSize="11.5" FontWeight="SemiBold" Foreground="#FBBF24" VerticalAlignment="Center"/>
-                                                        <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9.5" Foreground="#7E92A9" Margin="7,1,0,0" VerticalAlignment="Center"/>
+                                                        <TextBlock x:Name="TxtReviewCleanupCount" Text="0" FontSize="11.5" FontWeight="SemiBold" Foreground="#FBBF24" VerticalAlignment="Center"/>
+                                                        <TextBlock Tag="loc:LblEditShort" Text="Edit" FontSize="10" Foreground="#64748B" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9" Foreground="#7E92A9" Margin="4,1,0,0" VerticalAlignment="Center"/>
                                                     </StackPanel>
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FBBF24" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                                        <TextBlock Tag="loc:ReviewCleanupHeader" Text="Apps &amp; Services to Clean" FontWeight="SemiBold" FontSize="13.5" Foreground="#F8FAFC"/>
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Border Width="28" Height="28" CornerRadius="8" Background="#2A2013" BorderBrush="#784F16" BorderThickness="1" Margin="0,0,9,0">
+                                                            <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#FBBF24" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        </Border>
+                                                        <TextBlock Tag="loc:ReviewCleanupHeader" Text="Apps &amp; Services to Clean" FontWeight="SemiBold" FontSize="13.5" Foreground="#F8FAFC" VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                 </DockPanel>
-                                                <TextBlock x:Name="TxtReviewCleanupList" Text="None selected" Foreground="#7E92A9" FontSize="11.5" TextWrapping="Wrap"/>
+                                                <TextBlock x:Name="TxtReviewCleanupList" Text="-" Foreground="#7E92A9" FontSize="11.5" TextWrapping="Wrap"/>
                                             </StackPanel>
                                         </Button>
 
                                         <Button x:Name="BtnReviewCardTweaks" Style="{StaticResource ReviewCardBtn}" Margin="5,0,5,0">
                                             <StackPanel>
-                                                <DockPanel Margin="0,0,0,5">
+                                                <DockPanel Margin="0,0,0,6">
                                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <TextBlock x:Name="TxtReviewTweaksCount" Text="0 queued" FontSize="11.5" FontWeight="SemiBold" Foreground="#3DB58A" VerticalAlignment="Center"/>
-                                                        <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9.5" Foreground="#7E92A9" Margin="7,1,0,0" VerticalAlignment="Center"/>
+                                                        <TextBlock x:Name="TxtReviewTweaksCount" Text="0" FontSize="11.5" FontWeight="SemiBold" Foreground="#3DB58A" VerticalAlignment="Center"/>
+                                                        <TextBlock Tag="loc:LblEditShort" Text="Edit" FontSize="10" Foreground="#64748B" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9" Foreground="#7E92A9" Margin="4,1,0,0" VerticalAlignment="Center"/>
                                                     </StackPanel>
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#3DB58A" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                                        <TextBlock Tag="loc:ReviewTweaksHeader" Text="System Tweaks &amp; DNS" FontWeight="SemiBold" FontSize="13.5" Foreground="#F8FAFC"/>
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Border Width="28" Height="28" CornerRadius="8" Background="#132D24" BorderBrush="#225943" BorderThickness="1" Margin="0,0,9,0">
+                                                            <TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#3DB58A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        </Border>
+                                                        <TextBlock Tag="loc:ReviewTweaksHeader" Text="System Tweaks &amp; DNS" FontWeight="SemiBold" FontSize="13.5" Foreground="#F8FAFC" VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                 </DockPanel>
-                                                <TextBlock x:Name="TxtReviewTweaksList" Text="None selected" Foreground="#7E92A9" FontSize="11.5" TextWrapping="Wrap"/>
+                                                <TextBlock x:Name="TxtReviewTweaksList" Text="-" Foreground="#7E92A9" FontSize="11.5" TextWrapping="Wrap"/>
                                             </StackPanel>
                                         </Button>
                                     </UniformGrid>
@@ -27698,6 +27888,7 @@ $sync.XamlText = @'
                                                 <Button x:Name="BtnExportSetupReport" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" Margin="0,2,6,2" Tag="loc:BtnExportReport" Content="Save Report"/>
                                                 <Button x:Name="BtnExportHtmlReport" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" Margin="0,2,6,2" Tag="loc:BtnExportHtmlReport" Content="Save HTML Report"/>
                                                 <Button x:Name="BtnRetryFailed" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" Margin="0,2,6,2" Tag="loc:BtnRetryFailed" Content="Retry Failed" Visibility="Collapsed" BorderBrush="#784F16" Foreground="#FDE68A"/>
+                                                <Button x:Name="BtnReviewRollback" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" Margin="0,2,6,2" Tag="loc:BtnRollbackChanges" Content="Undo Changes" Visibility="Collapsed" BorderBrush="#784F16" Foreground="#FDE68A"/>
                                                 <Button x:Name="BtnReviewRestartExplorer" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" Margin="0,2,6,2" Tag="loc:BtnRestartExplorer" Content="Restart Explorer"/>
                                                 <Button x:Name="BtnRebootNow" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" Margin="0,2,0,2" Tag="loc:BtnRebootNow" Content="Restart Now" Visibility="Collapsed"/>
                                             </WrapPanel>

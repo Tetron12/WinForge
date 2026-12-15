@@ -1513,6 +1513,21 @@ $sync.SelectedHibernation = $prevHiber56
 $uiStageLocOk56 = ($xamlSrc52 -match 'HomeExpressBtnSub') -and ($xamlSrc52 -match 'HomeCustomBtnSub') -and ($xamlSrc52 -match 'StagePill4') -and ($xamlSrc52 -match 'BorderReviewHighlights')
 Assert-True ($rbBeforeRetOk56 -and $deadCleanedOk56 -and $regFirstOk56 -and $hiberQueueOk56 -and $uiStageLocOk56) "Wave 56: Auto-rollback reachable, dead code removed, Registry-first Winget probe, Hibernation/Hosts queue & Step 5 polish verified"
 
+# 57. Directional Slide, Express Card Highlights, GPU Vendor Badges, DNS Speed Pill, Queued Cache, 1-Click Rollback & Reset
+$uiSrc57 = Get-Content -LiteralPath (Join-Path $root "functions\UI.ps1") -Raw
+$dirAnimOk57 = ($wizSrc56 -match 'TranslateTransform\]::XProperty') -and ($appsSrc56 -match 'Enable-WinForgeFastWingetNetwork')
+$xaml57Ok = ($xamlSrc52 -match 'x:Name="BadgeDnsSpeed"') -and ($xamlSrc52 -match 'x:Name="TxtDnsSpeedBadge"') -and ($xamlSrc52 -match 'x:Name="BtnReviewResetSelections"') -and ($xamlSrc52 -match 'x:Name="BtnReviewRollback"') -and ($xamlSrc52 -match 'VendorAccentBg') -and ($xamlSrc52 -match 'ChkExpressOneDrive')
+$queueCleanOk57 = ($uiSrc57 -match 'MsgCacheQueued') -and ($uiSrc57 -match 'BtnReviewRollback') -and ($uiSrc57 -match 'BtnReviewResetSelections') -and ($wizSrc56 -match 'LastSetupSnapshotPath')
+$sync.LastGpuList = @([PSCustomObject]@{ Name = "NVIDIA RTX Test"; VendorName = "NVIDIA"; VendorId = "10DE"; DeviceId = "2484"; DriverVersion = "32.0.15.6094"; FriendlyVersion = "560.94"; DriverDate = "2025-01-01"; DriverAgeDays = 10; InfName = "nv_dispig.inf"; VRAMMB = 8192; WuKey = "GpuWuNone"; WuArgs = @(); RecKey = "GpuRecOk"; RecArgs = @(); StatusKey = "StatusGpuOk"; PortalUrl = "https://example.com"; PrimaryTool = "TechPowerUp.NVCleanstall" })
+$mockGpuLst57 = [System.Windows.Controls.ItemsControl]::new()
+$sync.Controls = @{ "LstGpus" = $mockGpuLst57 }
+New-WinForgeLocalizedGpuCards
+$gpuColorOk57 = ($sync.GpuCardsModel.Count -eq 1) -and ($sync.GpuCardsModel[0].VendorAccentFg -eq "#3DB58A")
+$sync.Controls = $null
+$sync.LastGpuList = $null
+$sync.GpuCardsModel = $null
+Assert-True ($dirAnimOk57 -and $xaml57Ok -and $queueCleanOk57 -and $gpuColorOk57) "Wave 57: Directional slide, Express highlights, GPU vendor badges, DNS speed pill, queued cache & 1-click rollback verified"
+
 Remove-Item -LiteralPath $distScript -Force -ErrorAction SilentlyContinue
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })

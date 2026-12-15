@@ -459,6 +459,7 @@ function Install-WinForgeApps {
         $noWgDetails = @($AppIds | ForEach-Object { [PSCustomObject]@{ Name = [string]$_; WingetId = [string]$_; ExitCode = -1; ReasonKey = $wingetDiag.ReasonKey; Reason = $wingetDiag.Reason } })
         return [PSCustomObject]@{ Installed = 0; Skipped = 0; Failed = $AppIds.Count; SuccessCount = 0; FailedCount = $AppIds.Count; RebootRequired = $false; InstalledNames = @(); SkippedNames = @(); FailedNames = @($AppIds); FailedIds = @($AppIds); FailureDetails = $noWgDetails }
     }
+    $null = Enable-WinForgeFastWingetNetwork
 
     $installedSet = $null
     if ($sync -and $sync["InstalledWingetSet"] -and $sync["InstalledWingetScanTime"]) {
