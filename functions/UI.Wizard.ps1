@@ -881,8 +881,12 @@ function Update-WinForgeLocalizedDynamicContent {
     }
 
     if ($sync.LastTelemetry) {
-        $sync.Controls["TxtAdminBadge"].Text = if ($sync.LastTelemetry.IsAdmin) { Get-WinForgeText -Key "BadgeAdmin" } else { Get-WinForgeText -Key "BadgeStandardUser" }
-        $sync.Controls["TelWinget"].Text = if ($sync.LastTelemetry.WingetReady) { Get-WinForgeText -Key "TelWingetReady" } else { Get-WinForgeText -Key "TelWingetMissing" }
+        if ($sync.Controls["TxtAdminBadge"]) {
+            $sync.Controls["TxtAdminBadge"].Text = if ($sync.LastTelemetry.IsAdmin) { Get-WinForgeText -Key "BadgeAdmin" } else { Get-WinForgeText -Key "BadgeStandardUser" }
+        }
+        if ($sync.Controls["TelWinget"]) {
+            $sync.Controls["TelWinget"].Text = if ($sync.LastTelemetry.WingetReady) { Get-WinForgeText -Key "TelWingetReady" } else { Get-WinForgeText -Key "TelWingetMissing" }
+        }
     }
     Sync-WinForgeTopCleanupBadges
     if (Get-Command Sync-WinForgeAppsScopeUi -ErrorAction SilentlyContinue) { Sync-WinForgeAppsScopeUi }

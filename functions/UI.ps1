@@ -107,9 +107,12 @@ function Show-WinForgeUI {
     $sync.ProgressBar = $sync.Controls["ProgressBar"]
 
     if ($sync.configs.assets) {
-        if ($sync.configs.assets.LogoPng -and $sync.Controls["ImgLogo"]) {
+        if ($sync.configs.assets.LogoPng) {
             $logoImg = ConvertFrom-WinForgeBase64Image $sync.configs.assets.LogoPng
-            if ($logoImg) { $sync.Controls["ImgLogo"].Source = $logoImg }
+            if ($logoImg) {
+                if ($sync.Controls["ImgLogo"]) { $sync.Controls["ImgLogo"].Source = $logoImg }
+                if ($sync.Controls["ImgHomeLogo"]) { $sync.Controls["ImgHomeLogo"].Source = $logoImg }
+            }
         }
         if ($sync.configs.assets.HeaderJpg -and $sync.Controls["ImgHeaderBg"]) {
             $hdrImg = ConvertFrom-WinForgeBase64Image $sync.configs.assets.HeaderJpg
@@ -192,14 +195,16 @@ function Show-WinForgeUI {
     if ($sync.Controls["TelPS"]) { $sync.Controls["TelPS"].Text = "PS $($PSVersionTable.PSVersion.Major).$($PSVersionTable.PSVersion.Minor)" }
     Set-WinForgeAdminHeaderUi -IsAdmin (Test-WinForgeAdmin)
 
-    $sync.Controls["HomeProfileItems"].AddHandler(
-        [System.Windows.Controls.Primitives.ButtonBase]::ClickEvent,
-        [System.Windows.RoutedEventHandler]{
-            param($sender, $e)
-            $btn = $e.OriginalSource -as [System.Windows.Controls.Button]
-            if ($btn -and $btn.Tag) { Select-WinForgeHomeProfile -ProfileKey ([string]$btn.Tag) }
-        }
-    )
+    if ($sync.Controls["HomeProfileItems"]) {
+        $sync.Controls["HomeProfileItems"].AddHandler(
+            [System.Windows.Controls.Primitives.ButtonBase]::ClickEvent,
+            [System.Windows.RoutedEventHandler]{
+                param($sender, $e)
+                $btn = $e.OriginalSource -as [System.Windows.Controls.Button]
+                if ($btn -and $btn.Tag) { Select-WinForgeHomeProfile -ProfileKey ([string]$btn.Tag) }
+            }
+        )
+    }
 
     $sync.Controls["BtnHomeStartWizard"].Add_Click({
         $sync.IsExpressMode = $false

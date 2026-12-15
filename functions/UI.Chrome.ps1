@@ -149,20 +149,22 @@ function Set-WinForgeAdminHeaderUi {
 }
 
 function Set-WinForgeTelemetryView {
-    <# Binds a telemetry snapshot to Home diagnostic cards without performing additional probes. #>
+    <# Binds a telemetry snapshot safely when telemetry labels exist in UI. #>
     param([Parameter(Mandatory = $true)]$Telemetry)
 
     $sync.LastTelemetry = $Telemetry
     $sep = [char]0x00B7
-    $sync.Controls["TelOS"].Text = $Telemetry.OSCaption
-    $sync.Controls["TelBuild"].Text = $Telemetry.OSBuild
-    $sync.Controls["TelCPU"].Text = $Telemetry.CPUName
-    $sync.Controls["TelHost"].Text = "$($Telemetry.ComputerName)  $sep  $($Telemetry.UptimeText)"
-    $sync.Controls["TelRAM"].Text = "$($Telemetry.RAMTotalGB) GB RAM"
-    $sync.Controls["TelDisk"].Text = "$($Telemetry.DiskDrive) $($Telemetry.DiskFreeGB) / $($Telemetry.DiskTotalGB) GB"
-    $sync.Controls["TelWinget"].Text = if ($Telemetry.WingetReady) { Get-WinForgeText -Key "TelWingetReady" } else { Get-WinForgeText -Key "TelWingetMissing" }
-    $sync.Controls["TelWinget"].Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($(if ($Telemetry.WingetReady) { "#4ADE80" } else { "#FBBF24" }))
-    $sync.Controls["TelPS"].Text = "PS $($Telemetry.PSVersion)"
+    if ($sync.Controls["TelOS"]) { $sync.Controls["TelOS"].Text = $Telemetry.OSCaption }
+    if ($sync.Controls["TelBuild"]) { $sync.Controls["TelBuild"].Text = $Telemetry.OSBuild }
+    if ($sync.Controls["TelCPU"]) { $sync.Controls["TelCPU"].Text = $Telemetry.CPUName }
+    if ($sync.Controls["TelHost"]) { $sync.Controls["TelHost"].Text = "$($Telemetry.ComputerName)  $sep  $($Telemetry.UptimeText)" }
+    if ($sync.Controls["TelRAM"]) { $sync.Controls["TelRAM"].Text = "$($Telemetry.RAMTotalGB) GB RAM" }
+    if ($sync.Controls["TelDisk"]) { $sync.Controls["TelDisk"].Text = "$($Telemetry.DiskDrive) $($Telemetry.DiskFreeGB) / $($Telemetry.DiskTotalGB) GB" }
+    if ($sync.Controls["TelWinget"]) {
+        $sync.Controls["TelWinget"].Text = if ($Telemetry.WingetReady) { Get-WinForgeText -Key "TelWingetReady" } else { Get-WinForgeText -Key "TelWingetMissing" }
+        $sync.Controls["TelWinget"].Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($(if ($Telemetry.WingetReady) { "#4ADE80" } else { "#FBBF24" }))
+    }
+    if ($sync.Controls["TelPS"]) { $sync.Controls["TelPS"].Text = "PS $($Telemetry.PSVersion)" }
     if ($sync.Controls["TelSecurity"]) {
         $tpmTxt = if ($Telemetry.TpmReady) { "TPM 2.0" } else { "TPM Off" }
         $sbTxt  = if ($Telemetry.SecureBootState) { "SB $($Telemetry.SecureBootState)" } else { "SB N/A" }

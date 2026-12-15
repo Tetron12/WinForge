@@ -138,8 +138,11 @@ try {
         $tabCountOk = ($sync.Controls["MainTabs"].Items.Count -eq 6)
         $cleanHeaderOk = (-not $sync.Controls.ContainsKey("BtnRestorePoint")) -and (-not $sync.Controls.ContainsKey("BtnExportCfg")) -and (-not $sync.Controls.ContainsKey("BtnImportCfg")) -and (-not $sync.Controls.ContainsKey("TxtCultureCode")) -and ($null -ne $sync.Controls["CmbLocale"]) -and (-not $sync.Controls.ContainsKey("BtnBundleEssential")) -and (-not $sync.Controls.ContainsKey("BtnBundleDev")) -and (-not $sync.Controls.ContainsKey("BtnOvRepairWinget")) -and (-not $sync.Controls.ContainsKey("BtnOvRestartExplorer")) -and (-not $sync.Controls.ContainsKey("BtnRestartExplorer")) -and (-not $sync.Controls.ContainsKey("ChkRestartExplorer"))
         New-WinForgeHomeProfiles
-        $hpItems = @($sync.Controls["HomeProfileItems"].ItemsSource)
-        $twoProfilesOk = ($hpItems.Count -eq 4) -and ($hpItems[0].PreviewIcons.Count -ge 5) -and ($hpItems[1].PreviewIcons.Count -ge 5) -and ($hpItems[2].PreviewIcons.Count -ge 5) -and ($hpItems[3].PreviewIcons.Count -ge 4) -and ($null -ne $sync.Controls["TxtHomeSelectedMeta"])
+        $telLocOk = $true
+        foreach ($tk in @("TelOsLabel", "TelCpuLabel", "TelRamLabel", "TelToolingLabel")) {
+            if ([string]::IsNullOrWhiteSpace((Get-WinForgeText -Key $tk))) { $telLocOk = $false }
+        }
+        $twoProfilesOk = (-not $sync.Controls.ContainsKey("HomeProfileItems")) -and (-not $sync.Controls.ContainsKey("TelOS")) -and (-not $sync.Controls.ContainsKey("TelCPU")) -and ($null -ne $sync.Controls["BtnHomeExpressStart"]) -and ($null -ne $sync.Controls["BtnHomeStartWizard"]) -and $telLocOk
         $tablessWizardOk = (-not $sync.Controls.ContainsKey("NavOverview")) -and ($null -ne $sync.Controls["WizardNavBar"]) -and ($sync.Controls["WizardNavBar"].Visibility -eq [System.Windows.Visibility]::Collapsed)
         Set-WinForgeWizardStep 1
         $step1BarVis = ($sync.Controls["WizardNavBar"].Visibility -eq [System.Windows.Visibility]::Visible)
@@ -169,7 +172,7 @@ try {
 }
 Assert-True $xamlOk "WPF MainWindow.xaml parses and instantiates cleanly"
 Assert-True $cleanHeaderOk "Header clutter and Quick Bundles bar removed cleanly while keeping Home language selector"
-Assert-True $twoProfilesOk "Home screen shows all 4 clear setup profiles (Standard, Developer, Gaming & Minimal Privacy)"
+Assert-True $twoProfilesOk "Home screen shows clean Win11Debloat mode selection without profile/hardware clutter"
 Assert-True $tabCountOk "Tabless wizard layout has Home screen + 5 step-by-step pages (6 views total)"
 Assert-True $wizardNavOk "Top tab bar is removed and WizardNavBar toggles cleanly across Home / Steps / Review"
 Assert-True $liveLocOk "Live UI localization switching works (tr-TR wizard text + ar-SA RTL + en-US LTR)"
@@ -552,7 +555,7 @@ $copyMsgOk = ($uiLiveSrc -match 'MsgSummaryCopied') -and (-not ($uiLiveSrc -matc
 $chkHandlerOk = ($uiLiveSrc -match 'Register-WinForgeCheckBoxChanged') -and ($uiLiveSrc -match 'Register-WinForgeListCheckHandler') -and ($appsUiLiveSrc -match 'Register-WinForgeCheckBoxChanged') -and ($appsUiLiveSrc -match 'CheckedEvent') -and ($appsUiLiveSrc -match 'UncheckedEvent') -and ($scannersSrc -match 'CheckedEvent') -and ($scannersSrc -match 'UncheckedEvent')
 $toStrItem = (New-WinForgeCategoryFilterList -RawCategories ([System.Collections.Generic.HashSet[string]]::new([string[]]@("Browsers"))))[1]
 $toStrOk = ($toStrItem.ToString() -eq $toStrItem.Display) -and ($xamlUxRaw -match 'TextSearch\.TextPath="Display"')
-$responsiveUiOk = ($xamlUxRaw -match 'Pinned Home Action Footer Bar') -and ($xamlUxRaw -match '<WrapPanel')
+$responsiveUiOk = ($xamlUxRaw -match 'Win11Debloat Clean Mode Home') -and ($xamlUxRaw -match '<WrapPanel')
 $stepBrowseOk = ($wizLiveSrc -match '\$StepIndex -lt 5') -and (Test-WinForgeStepReady -StepIndex 1) -and ($appsRetrySrc -match 'WingetId')
 $fastCloseOk = ($coreCrashSrc -match 'BeginStop') -and ($coreCrashSrc -match 'BeginClose')
 Assert-True ($copyMsgOk -and $chkHandlerOk -and $toStrOk -and $responsiveUiOk -and $stepBrowseOk -and $fastCloseOk) "Live audit guards: MsgSummaryCopied, Checked/Unchecked handlers, Combo Display ToString, responsive 900x600 layout, instant Step 1..4 browse, and fast RunspacePool close verified"
@@ -804,7 +807,7 @@ Remove-Item -LiteralPath $stDelReg -Recurse -Force -ErrorAction SilentlyContinue
 $orphanStartupOk = $orphanTrue -and (-not $orphanFalse) -and $delRes -and ($null -eq $delRemProp)
 $gpuAdvSrc = Get-Content -LiteralPath (Join-Path $root "functions\GpuAdvisor.ps1") -Raw
 $phase6FnsOk = ($null -ne (Get-Command Get-WinForgeInstalledWingetPackageObjects -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Test-WinForgeHostsGuardActive -ErrorAction SilentlyContinue)) -and ($gpuAdvSrc -match 'Get-WinForgeWingetPackageLatestVersion') -and ($null -ne ($sync.TweakItems | Select-Object -First 1).RiskLevel)
-$phase6XamlOk = ($xamlUxRaw -match 'x:Name="TelSecurity"') -and ($xamlUxRaw -match 'x:Name="BtnAppsImportPc"') -and ($xamlUxRaw -match 'x:Name="BtnAppsImportWinget"') -and ($xamlUxRaw -match 'x:Name="BtnAppsExportWinget"') -and ($xamlUxRaw -match 'x:Name="CmbDebloatRisk"') -and ($xamlUxRaw -match 'x:Name="CmbTweakRisk"') -and ($xamlUxRaw -match 'x:Name="BtnDeleteStartupItem"') -and ($xamlUxRaw -match 'x:Name="BtnTweaksSnapshotDiff"') -and ($xamlUxRaw -match 'x:Name="BorderSnapshotDiffOverlay"') -and ($xamlUxRaw -match 'x:Name="BtnToggleHostsGuard"') -and ($xamlUxRaw -match 'x:Name="CmbPostAction"')
+$phase6XamlOk = ($xamlUxRaw -notmatch 'x:Name="TelSecurity"') -and ($xamlUxRaw -match 'x:Name="BtnAppsImportPc"') -and ($xamlUxRaw -match 'x:Name="BtnAppsImportWinget"') -and ($xamlUxRaw -match 'x:Name="BtnAppsExportWinget"') -and ($xamlUxRaw -match 'x:Name="CmbDebloatRisk"') -and ($xamlUxRaw -match 'x:Name="CmbTweakRisk"') -and ($xamlUxRaw -match 'x:Name="BtnDeleteStartupItem"') -and ($xamlUxRaw -match 'x:Name="BtnTweaksSnapshotDiff"') -and ($xamlUxRaw -match 'x:Name="BorderSnapshotDiffOverlay"') -and ($xamlUxRaw -match 'x:Name="BtnToggleHostsGuard"') -and ($xamlUxRaw -match 'x:Name="CmbPostAction"')
 Assert-True ($diffOk -and $orphanStartupOk -and $phase6FnsOk -and $phase6XamlOk) "Snapshot history/diff, Startup orphan detection & removal, AMD/Intel Winget check, RiskLevel filter & Phase 6 controls verified"
 
 # 41. Services DescKey 24-Locale Coverage, Format Placeholder Parity, Full Catalog_i18n Parity & GPU Drivers Schema
