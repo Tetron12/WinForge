@@ -724,62 +724,32 @@
                                 <Grid x:Name="GridHomeMain" Visibility="Visible">
                                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                                         <Grid MinHeight="520">
-                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="620" Margin="0,16,0,16">
-                                            <!-- Large Centered WinForge Emblem -->
-                                            <Border Width="88" Height="88" CornerRadius="22" Background="#131C2C" BorderBrush="#284266" BorderThickness="1.5" HorizontalAlignment="Center" Margin="0,0,0,16">
-                                                <Image x:Name="ImgHomeLogo" Width="54" Height="54" RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="580" Margin="0,16,0,16">
+                                            <!-- Large Centered WinForge Emblem (Win11Debloat HomeHero aesthetic) -->
+                                            <Border Width="92" Height="92" CornerRadius="24" Background="#131C2C" BorderBrush="#284266" BorderThickness="1.5" HorizontalAlignment="Center" Margin="0,0,0,18">
+                                                <Image x:Name="ImgHomeLogo" Width="56" Height="56" RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                             </Border>
 
-                                            <TextBlock Text="WinForge" FlowDirection="LeftToRight" FontSize="34" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
-                                            <TextBlock Tag="loc:HomeWelcomeSubtitle" Text="Automatically optimize Windows in one flow, or customize every step." FontSize="14.5" Foreground="{StaticResource SparkleTextSecondary}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,24"/>
+                                            <TextBlock Text="WinForge" FlowDirection="LeftToRight" FontSize="36" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
+                                            <TextBlock Tag="loc:HomeWelcomeSubtitle" Text="Automatically optimize Windows in one flow, or customize every step." FontSize="14.5" Foreground="{StaticResource SparkleTextSecondary}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,28"/>
 
-                                            <!-- Single Clean Mode Selection Card -->
-                                            <Border Style="{StaticResource CardBorder}" CornerRadius="14" Padding="24,22" MinWidth="540">
-                                                <StackPanel>
-                                                    <TextBlock Tag="loc:HomeWelcomeTitle" Text="How would you like to configure Windows?" FontSize="16.5" FontWeight="SemiBold" Foreground="#F8FAFC" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
-                                                    <TextBlock x:Name="TxtHomeExpressAutoHint" Tag="loc:ExpressAutoSummaryShort" Text="Recommended mode runs Smart Maintenance, safe Bloatware cleanup, recommended Tweaks, Ultimate Performance, Hosts Guard, and Auto Fastest DNS — then asks only Optional Components &amp; Apps." FontSize="12" Foreground="#7E92A9" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,14"/>
-
-                                                    <Border Height="1" Background="#1F2A3D" Margin="0,0,0,16"/>
-
-                                                    <UniformGrid Columns="2" Rows="1">
-                                                        <Button x:Name="BtnHomeExpressStart" Style="{StaticResource PrimaryBtn}" Height="46" Padding="14,0" Margin="0,0,7,0">
-                                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                                                <TextBlock Text="&#xE735;" FontFamily="Segoe MDL2 Assets" FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                                                <TextBlock Tag="loc:BtnHomeExpressStart" Text="Recommended Setup" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                                            </StackPanel>
-                                                        </Button>
-                                                        <Button x:Name="BtnHomeStartWizard" Style="{StaticResource SecondaryBtn}" Height="46" Padding="14,0" Margin="7,0,0,0">
-                                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                                                <TextBlock Tag="loc:BtnHomeStepByStep" Text="Custom Mode" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                                                <TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="8,1,0,0" VerticalAlignment="Center" Foreground="#7E92A9"/>
-                                                            </StackPanel>
-                                                        </Button>
-                                                    </UniformGrid>
-
-                                                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0">
-                                                        <CheckBox x:Name="ChkQuickApps" Style="{StaticResource PillToggleSwitch}" IsChecked="True" Margin="0,2,16,2">
-                                                            <TextBlock Tag="loc:OptQuickApps" Text="Apps" FontSize="11.5" Foreground="#CBD5E1"/>
-                                                        </CheckBox>
-                                                        <CheckBox x:Name="ChkQuickCleanup" Style="{StaticResource PillToggleSwitch}" IsChecked="True" Margin="0,2,16,2">
-                                                            <TextBlock Tag="loc:OptQuickCleanup" Text="Debloat &amp; AI" FontSize="11.5" Foreground="#CBD5E1"/>
-                                                        </CheckBox>
-                                                        <CheckBox x:Name="ChkQuickTweaks" Style="{StaticResource PillToggleSwitch}" IsChecked="True" Margin="0,2,0,2">
-                                                            <TextBlock Tag="loc:OptQuickTweaks" Text="Tweaks &amp; DNS" FontSize="11.5" Foreground="#CBD5E1"/>
-                                                        </CheckBox>
-                                                    </WrapPanel>
-                                                </StackPanel>
+                                            <!-- Pure Win11Debloat 2-Button Mode Card -->
+                                            <Border Style="{StaticResource CardBorder}" CornerRadius="14" Padding="24,22" MinWidth="520">
+                                                <UniformGrid Columns="2" Rows="1">
+                                                    <Button x:Name="BtnHomeExpressStart" Tag="tip:ExpressAutoSummaryShort" Style="{StaticResource PrimaryBtn}" Height="48" Padding="14,0" Margin="0,0,8,0">
+                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                            <TextBlock Text="&#xE735;" FontFamily="Segoe MDL2 Assets" FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                            <TextBlock Tag="loc:BtnHomeExpressStart" Text="Recommended Setup" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <Button x:Name="BtnHomeStartWizard" Style="{StaticResource SecondaryBtn}" Height="48" Padding="14,0" Margin="8,0,0,0">
+                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                            <TextBlock Tag="loc:BtnHomeStepByStep" Text="Custom Mode" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Margin="8,1,0,0" VerticalAlignment="Center" Foreground="#7E92A9"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                </UniformGrid>
                                             </Border>
-
-                                            <!-- Subtle Minimal Action Links -->
-                                            <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0">
-                                                <Button x:Name="BtnHomeQuickApply" Style="{StaticResource SecondaryBtn}" Height="28" Padding="11,0" FontSize="11.5" Margin="0,2,6,2" BorderBrush="#284B73" Foreground="#7DD3FC">
-                                                    <TextBlock Tag="loc:BtnHomeQuickApply" Text="Quick Apply"/>
-                                                </Button>
-                                                <Button x:Name="BtnHomeCustomSetup" Style="{StaticResource SecondaryBtn}" Height="28" Padding="11,0" FontSize="11.5" Margin="0,2,6,2" Tag="loc:BtnHomeCustomSetup" Content="Blank Setup"/>
-                                                <Button x:Name="BtnHomeLoadCfg" Style="{StaticResource SecondaryBtn}" Height="28" Padding="11,0" FontSize="11.5" Margin="0,2,6,2" Tag="loc:BtnLoadConfig" Content="Load Config"/>
-                                                <Button x:Name="BtnHomeSaveCfg" Style="{StaticResource SecondaryBtn}" Height="28" Padding="11,0" FontSize="11.5" Margin="0,2,6,2" Tag="loc:BtnSaveConfig" Content="Save Config"/>
-                                                <Button x:Name="BtnHomeReloadLast" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="28" Padding="11,0" FontSize="11.5" Margin="0,2,0,2" Tag="loc:BtnHomeReloadLast" Content="Last Config" BorderBrush="#284B73" Foreground="#7DD3FC"/>
-                                            </WrapPanel>
                                         </StackPanel>
                                         </Grid>
                                     </ScrollViewer>

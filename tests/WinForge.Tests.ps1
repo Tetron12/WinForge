@@ -139,10 +139,10 @@ try {
         $cleanHeaderOk = (-not $sync.Controls.ContainsKey("BtnRestorePoint")) -and (-not $sync.Controls.ContainsKey("BtnExportCfg")) -and (-not $sync.Controls.ContainsKey("BtnImportCfg")) -and (-not $sync.Controls.ContainsKey("TxtCultureCode")) -and ($null -ne $sync.Controls["CmbLocale"]) -and (-not $sync.Controls.ContainsKey("BtnBundleEssential")) -and (-not $sync.Controls.ContainsKey("BtnBundleDev")) -and (-not $sync.Controls.ContainsKey("BtnOvRepairWinget")) -and (-not $sync.Controls.ContainsKey("BtnOvRestartExplorer")) -and (-not $sync.Controls.ContainsKey("BtnRestartExplorer")) -and (-not $sync.Controls.ContainsKey("ChkRestartExplorer"))
         New-WinForgeHomeProfiles
         $telLocOk = $true
-        foreach ($tk in @("TelOsLabel", "TelCpuLabel", "TelRamLabel", "TelToolingLabel")) {
+        foreach ($tk in @("TelOsLabel", "TelCpuLabel", "TelRamLabel", "TelToolingLabel", "HomeWelcomeTitle", "OptQuickApps", "OptQuickCleanup", "OptQuickTweaks", "BtnHomeQuickApply", "BtnHomeReloadLast")) {
             if ([string]::IsNullOrWhiteSpace((Get-WinForgeText -Key $tk))) { $telLocOk = $false }
         }
-        $twoProfilesOk = (-not $sync.Controls.ContainsKey("HomeProfileItems")) -and (-not $sync.Controls.ContainsKey("TelOS")) -and (-not $sync.Controls.ContainsKey("TelCPU")) -and ($null -ne $sync.Controls["BtnHomeExpressStart"]) -and ($null -ne $sync.Controls["BtnHomeStartWizard"]) -and $telLocOk
+        $twoProfilesOk = (-not $sync.Controls.ContainsKey("HomeProfileItems")) -and (-not $sync.Controls.ContainsKey("TelOS")) -and (-not $sync.Controls.ContainsKey("TelCPU")) -and (-not $sync.Controls.ContainsKey("ChkQuickApps")) -and (-not $sync.Controls.ContainsKey("BtnHomeQuickApply")) -and ($null -ne $sync.Controls["BtnHomeExpressStart"]) -and ($null -ne $sync.Controls["BtnHomeStartWizard"]) -and $telLocOk
         $tablessWizardOk = (-not $sync.Controls.ContainsKey("NavOverview")) -and ($null -ne $sync.Controls["WizardNavBar"]) -and ($sync.Controls["WizardNavBar"].Visibility -eq [System.Windows.Visibility]::Collapsed)
         Set-WinForgeWizardStep 1
         $step1BarVis = ($sync.Controls["WizardNavBar"].Visibility -eq [System.Windows.Visibility]::Visible)
@@ -608,7 +608,7 @@ $customValid = Add-WinForgeCustomAppItem -WingetId "VideoLAN.VLC.CustomTest" -Si
 $customAddedOk = ($null -eq $customInvalid) -and ($null -ne $customValid) -and $customValid.IsSelected -and (@($sync.AppItems | Where-Object { $_.Id -eq "VideoLAN.VLC.CustomTest" }).Count -eq 1)
 $sync.AppItems = @($sync.AppItems | Where-Object { $_.Id -ne "VideoLAN.VLC.CustomTest" })
 $upSelOk = (-not ($appsUiLiveSrc -match 'BtnAppsUpgradeSelected')) -and ($wizLiveSrc -match 'Set-WinForgeApplyButtonsEnabled') -and ($null -eq (Get-Command Update-WinForgeAppsById -ErrorAction SilentlyContinue))
-$extraControlsOk = ($xamlUxRaw -match 'x:Name="BtnHomeLoadCfg"') -and ($xamlUxRaw -match 'x:Name="BtnHomeSaveCfg"') -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsUpgradeSelected"')) -and (-not ($xamlUxRaw -match 'x:Name="ChkAppsUpgradableOnly"')) -and ($xamlUxRaw -match 'x:Name="TxtCustomWingetId"') -and ($xamlUxRaw -match 'x:Name="BtnAddCustomApp"') -and ($xamlUxRaw -match 'x:Name="BtnRestoreDefender"') -and ($xamlUxRaw -match 'x:Name="BtnStep3TabAppx"') -and ($xamlUxRaw -match 'x:Name="BtnStep3TabStartup"') -and ($xamlUxRaw -match 'x:Name="LstStartup"') -and ($xamlUxRaw -match 'x:Name="BtnCopySetupReport"') -and ($xamlUxRaw -match 'x:Name="BtnOpenSetupLog"')
+$extraControlsOk = ($xamlUxRaw -match 'x:Name="BtnReviewLoadCfg"') -and ($xamlUxRaw -match 'x:Name="BtnReviewSaveCfg"') -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsUpgradeSelected"')) -and (-not ($xamlUxRaw -match 'x:Name="ChkAppsUpgradableOnly"')) -and ($xamlUxRaw -match 'x:Name="TxtCustomWingetId"') -and ($xamlUxRaw -match 'x:Name="BtnAddCustomApp"') -and ($xamlUxRaw -match 'x:Name="BtnRestoreDefender"') -and ($xamlUxRaw -match 'x:Name="BtnStep3TabAppx"') -and ($xamlUxRaw -match 'x:Name="BtnStep3TabStartup"') -and ($xamlUxRaw -match 'x:Name="LstStartup"') -and ($xamlUxRaw -match 'x:Name="BtnCopySetupReport"') -and ($xamlUxRaw -match 'x:Name="BtnOpenSetupLog"')
 Assert-True ($customAddedOk -and $upSelOk -and $extraControlsOk) "Custom Winget ID add/validate, Upgrade Selected/Upgradable filter removal, apply busy-state & XAML controls verified"
 
 # 32. Startup Manager State Toggle, Restore Defender Command & Headless Failure Exit Code
@@ -667,7 +667,7 @@ $dryPrevOk = ($dryCmdPreview -match '\[DRY-RUN\]') -and ($dryCmdPreview -match '
 $scannersSrc34 = Get-Content -LiteralPath (Join-Path $root "functions\UI.Scanners.ps1") -Raw
 $appsUiSrc34   = Get-Content -LiteralPath (Join-Path $root "functions\UI.Apps.ps1") -Raw
 $phase3CodeOk = ($scannersSrc34 -match 'GpuWuOffline') -and ($scannersSrc34 -match 'ScopeScheduledTask') -and ($appsUiSrc34 -match 'MsgBatchPartialWarn') -and ($appsUiSrc34 -match 'UpdatingAppFilters')
-$phase3XamlOk = ($xamlUxRaw -match 'x:Name="BtnHomeReloadLast"') -and ($xamlUxRaw -match 'x:Name="BorderReviewDiskWarn"') -and ($xamlUxRaw -match 'x:Name="ChkDryRunGui"') -and ($xamlUxRaw -match 'x:Name="BtnPreviewPlan"') -and ($xamlUxRaw -match 'ToolTip="\{Binding CardTooltip\}"')
+$phase3XamlOk = (-not ($xamlUxRaw -match 'x:Name="BtnHomeReloadLast"')) -and ($xamlUxRaw -match 'x:Name="BorderReviewDiskWarn"') -and ($xamlUxRaw -match 'x:Name="ChkDryRunGui"') -and ($xamlUxRaw -match 'x:Name="BtnPreviewPlan"') -and ($xamlUxRaw -match 'ToolTip="\{Binding CardTooltip\}"')
 Assert-True ($rotDone -and $prevRotExists -and $tipOk -and $dryPrevOk -and $phase3CodeOk -and $phase3XamlOk) "Log rotation, CardTooltip WingetId/Cat, Dry-Run GUI preview, ScheduledTask/Offline GPU, mutual filter guard & batch warnings verified"
 
 # 35. 4 Presets (GamingLowLatency, MinimalPrivacy), CustomApps/Runtime/Scope Export-Import & Granular Headless DryRun
@@ -1123,7 +1123,7 @@ $htmlRaw = if (Test-Path -LiteralPath $htmlOutPath) { [System.IO.File]::ReadAllT
 Remove-Item -LiteralPath $htmlOutPath -Force -ErrorAction SilentlyContinue
 $htmlEscOk = $htmlExpOk -and ($htmlRaw -match '<!DOCTYPE html>') -and ($htmlRaw -match 'WinForge Setup Report') -and ($htmlRaw -match '&lt;script&gt;alert\(1\)&lt;/script&gt;') -and ($htmlRaw -notmatch '<script>alert\(1\)</script>') -and ($htmlRaw -notmatch '<img src=x')
 
-$wave48XamlOk = ($xamlUxRaw -match 'x:Name="BtnHomeCustomSetup"') -and ($xamlUxRaw -match 'x:Name="TxtComputerName"') -and ($xamlUxRaw -match 'x:Name="BtnApplyComputerName"') -and ($xamlUxRaw -match 'x:Name="ChkPostDisableNewStartup"') -and ($xamlUxRaw -match 'x:Name="ChkPostCleanShortcuts"') -and ($xamlUxRaw -match 'x:Name="BtnExportHtmlReport"')
+$wave48XamlOk = ($xamlUxRaw -match 'x:Name="BtnHomeExpressStart"') -and ($xamlUxRaw -match 'x:Name="TxtComputerName"') -and ($xamlUxRaw -match 'x:Name="BtnApplyComputerName"') -and ($xamlUxRaw -match 'x:Name="ChkPostDisableNewStartup"') -and ($xamlUxRaw -match 'x:Name="ChkPostCleanShortcuts"') -and ($xamlUxRaw -match 'x:Name="BtnExportHtmlReport"')
 $relYmlPath = Join-Path $root ".github\workflows\release.yml"
 $relYmlOk = (Test-Path -LiteralPath $relYmlPath)
 if ($relYmlOk) {
@@ -1389,7 +1389,7 @@ $lazyStartupOk52 = ($autoSrc52 -match 'Enable-WinForgeFastWingetNetwork')
 $sync.StepScanning = @{ 1 = $false; 2 = $true; 3 = $false; 4 = $false }
 $lazyStartupOk52 = $lazyStartupOk52 -and (Test-WinForgeStepReady -StepIndex 5)
 $sync.StepScanning = $null
-$uxSimpleOk52 = ($xamlSrc52 -match 'x:Name="ChkQuickApps"') -and ($xamlSrc52 -match 'x:Name="ChkQuickCleanup"') -and ($xamlSrc52 -match 'x:Name="ChkQuickTweaks"') -and ($xamlSrc52 -match 'x:Name="BtnStepNav1"') -and ($xamlSrc52 -match 'x:Name="BtnStepNav5"') -and ($xamlSrc52 -match 'x:Name="BtnAppsToggleTools"') -and ($xamlSrc52 -match 'x:Name="PanelAppsAdvancedTools"') -and ($xamlSrc52 -match 'x:Name="BtnAppsGoApply"')
+$uxSimpleOk52 = (-not ($xamlSrc52 -match 'x:Name="ChkQuickApps"')) -and ($xamlSrc52 -match 'x:Name="BtnHomeExpressStart"') -and ($xamlSrc52 -match 'x:Name="BtnHomeStartWizard"') -and ($xamlSrc52 -match 'x:Name="BtnStepNav1"') -and ($xamlSrc52 -match 'x:Name="BtnStepNav5"') -and ($xamlSrc52 -match 'x:Name="BtnAppsToggleTools"') -and ($xamlSrc52 -match 'x:Name="PanelAppsAdvancedTools"') -and ($xamlSrc52 -match 'x:Name="BtnAppsGoApply"')
 Assert-True ($cmdLauncherOk52 -and $wingetFastOk52 -and $lazyStartupOk52 -and $uxSimpleOk52) "Wave 52: WinForge.cmd launcher, WinINet Winget speed + post-install verification, lazy startup scans & Express Home / WinUtil step pills verified"
 
 # 53. Resilient DNS Adapter Discovery (Virtual/USB/Disconnected fallbacks) + netsh fallback

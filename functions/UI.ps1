@@ -255,32 +255,34 @@ function Show-WinForgeUI {
             Set-WinForgeWizardStep 1
         })
     }
-    $sync.Controls["BtnHomeQuickApply"].Add_Click({
-        $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
-        if ($prof -eq "Custom") {
-            Set-WinForgeWizardStep 5
-            Invoke-WinForgeQueuedSetup -SkipConfirm
-            return
-        }
-        if (-not (Test-WinForgeStepReady -StepIndex 5)) {
+    if ($sync.Controls["BtnHomeQuickApply"]) {
+        $sync.Controls["BtnHomeQuickApply"].Add_Click({
+            $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
+            if ($prof -eq "Custom") {
+                Set-WinForgeWizardStep 5
+                Invoke-WinForgeQueuedSetup -SkipConfirm
+                return
+            }
+            if (-not (Test-WinForgeStepReady -StepIndex 5)) {
+                if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
+                    if (-not $sync.UserOverrodeSelections) {
+                        Set-WinForgeExpressRecommendedDefaults -ProfileKey $prof
+                    }
+                    $sync.PendingStepJump = 5
+                    $sync.PendingQuickApply = $true
+                    if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
+                }
+                return
+            }
             if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
                 if (-not $sync.UserOverrodeSelections) {
                     Set-WinForgeExpressRecommendedDefaults -ProfileKey $prof
                 }
-                $sync.PendingStepJump = 5
-                $sync.PendingQuickApply = $true
-                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait" }
+                Set-WinForgeWizardStep 5
+                Invoke-WinForgeQueuedSetup -SkipConfirm
             }
-            return
-        }
-        if (Confirm-WinForgeHomeQuickApply -ProfileKey $prof) {
-            if (-not $sync.UserOverrodeSelections) {
-                Set-WinForgeExpressRecommendedDefaults -ProfileKey $prof
-            }
-            Set-WinForgeWizardStep 5
-            Invoke-WinForgeQueuedSetup -SkipConfirm
-        }
-    })
+        })
+    }
     foreach ($qChk in @("ChkQuickApps", "ChkQuickCleanup", "ChkQuickTweaks")) {
         Register-WinForgeCheckBoxChanged -ControlName $qChk -Handler {
             $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "EssentialFresh" }
