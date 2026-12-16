@@ -1528,6 +1528,12 @@ $sync.LastGpuList = $null
 $sync.GpuCardsModel = $null
 Assert-True ($dirAnimOk57 -and $xaml57Ok -and $queueCleanOk57 -and $gpuColorOk57) "Wave 57: Directional slide, Express highlights, GPU vendor badges, DNS speed pill, queued cache & 1-click rollback verified"
 
+# 58. Unified Express + Custom Mode Visual System Harmony
+$xaml58Ok = ($xamlSrc52 -match 'Color="#CC131C2C"') -and ($xamlSrc52 -match 'Tag="loc:StepAppsSubtitle"') -and ($xamlSrc52 -match 'Tag="loc:StepDnsGpuTitle"') -and ($xamlSrc52 -match 'Tag="loc:StepDnsGpuSubtitle"') -and ($xamlSrc52 -match 'Tag="loc:StepDnsGpuBadge"') -and ($xamlSrc52 -match 'Tag="loc:StepCleanupSubtitle"') -and ($xamlSrc52 -match 'Tag="loc:StepTweaksSubtitle"') -and ($xamlSrc52 -match 'x:Name="chkRuntime"') -and ($xamlSrc52 -match '<Border x:Name="WizardNavAdvancedPanel"')
+$scan58Src = Get-Content -LiteralPath (Join-Path $root "functions\UI.Scanners.ps1") -Raw
+$resp58Ok = ($scan58Src -match '\$topCols = if \(\$tw -le 0 -or \$tw -ge 620\) \{ 2 \} else \{ 1 \}')
+Assert-True ($xaml58Ok -and $resp58Ok) "Wave 58: Unified obsidian-glass cards, step headers, 2-col runtime/cleanup plates & nav pill verified"
+
 Remove-Item -LiteralPath $distScript -Force -ErrorAction SilentlyContinue
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })

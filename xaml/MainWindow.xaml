@@ -19,8 +19,8 @@
     <Window.Resources>
         <SolidColorBrush x:Key="SparkleBg" Color="#0C121F"/>
         <SolidColorBrush x:Key="SparkleSurface" Color="#101829"/>
-        <SolidColorBrush x:Key="SparkleCard" Color="#131C2C"/>
-        <SolidColorBrush x:Key="SparkleBorder" Color="#1F2A3D"/>
+        <SolidColorBrush x:Key="SparkleCard" Color="#CC131C2C"/>
+        <SolidColorBrush x:Key="SparkleBorder" Color="#24354F"/>
         <SolidColorBrush x:Key="SparkleAccent" Color="#4F90E6"/>
         <SolidColorBrush x:Key="SparkleTextSecondary" Color="#7E92A9"/>
 
@@ -400,8 +400,8 @@
         <Style x:Key="CardBorder" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource SparkleCard}"/>
             <Setter Property="BorderBrush" Value="{StaticResource SparkleBorder}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="BorderThickness" Value="1.2"/>
+            <Setter Property="CornerRadius" Value="13"/>
             <Setter Property="Padding" Value="14,12"/>
         </Style>
 
@@ -453,7 +453,7 @@
                                           Cursor="Hand" FocusVisualStyle="{x:Null}" HorizontalContentAlignment="Stretch">
                                 <ToggleButton.Template>
                                     <ControlTemplate TargetType="ToggleButton">
-                                        <Border x:Name="hdrBd" Background="#131C2C" BorderBrush="#1F2A3D" BorderThickness="1" CornerRadius="9" Padding="11,7">
+                                        <Border x:Name="hdrBd" Background="{StaticResource SparkleCard}" BorderBrush="{StaticResource SparkleBorder}" BorderThickness="1.2" CornerRadius="10" Padding="12,8">
                                             <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
                                         </Border>
                                         <ControlTemplate.Triggers>
@@ -832,9 +832,14 @@
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
 
-                                <DockPanel Grid.Row="0" Margin="0,0,0,9">
-                                    <TextBlock x:Name="TxtAppSelectionCount" DockPanel.Dock="Right" Text="0 selected" VerticalAlignment="Center" Foreground="{StaticResource SparkleAccent}" FontWeight="SemiBold" FontSize="12.5"/>
-                                    <TextBlock Tag="loc:StepAppsTitle" Text="Applications &amp; Bundles" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                <DockPanel Grid.Row="0" Margin="0,2,0,10">
+                                    <Border DockPanel.Dock="Right" Background="#172B47" BorderBrush="#284B73" BorderThickness="1" CornerRadius="10" Padding="11,4" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtAppSelectionCount" Text="0 selected" Foreground="{StaticResource SparkleAccent}" FontWeight="SemiBold" FontSize="11.5"/>
+                                    </Border>
+                                    <StackPanel Margin="0,0,12,0">
+                                        <TextBlock Tag="loc:StepAppsTitle" Text="Applications &amp; Bundles" FontSize="18.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                        <TextBlock Tag="loc:StepAppsSubtitle" Text="Choose applications and tools to install cleanly via Winget." FontSize="12" Foreground="{StaticResource SparkleTextSecondary}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
                                 </DockPanel>
 
                                 <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="11,8" Margin="0,0,0,9">
@@ -918,7 +923,7 @@
                                     </StackPanel>
                                 </Border>
 
-                                <Border Grid.Row="3" Background="#0C121F" BorderBrush="{StaticResource SparkleBorder}" BorderThickness="1" CornerRadius="12">
+                                <Border Grid.Row="3" Background="#880C121F" BorderBrush="{StaticResource SparkleBorder}" BorderThickness="1.2" CornerRadius="13">
                                     <ScrollViewer x:Name="ScrollApps" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="10,9,6,5" Focusable="False">
                                         <ItemsControl x:Name="LstApps" Focusable="False">
                                             <ItemsControl.ItemsPanel>
@@ -1046,66 +1051,97 @@
                         <TabItem Header="DNS, GPU &amp; Utilities">
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
                                 <StackPanel>
+                                    <DockPanel Margin="0,2,0,10">
+                                        <Border DockPanel.Dock="Right" Background="#172B47" BorderBrush="#284B73" BorderThickness="1" CornerRadius="10" Padding="11,4" VerticalAlignment="Center">
+                                            <TextBlock Tag="loc:StepDnsGpuBadge" Text="NETWORK · HARDWARE" FontSize="10.5" FontWeight="Bold" Foreground="#60A5FA"/>
+                                        </Border>
+                                        <StackPanel Margin="0,0,12,0">
+                                            <TextBlock Tag="loc:StepDnsGpuTitle" Text="Network, Power &amp; Drivers" FontSize="18.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                            <TextBlock Tag="loc:StepDnsGpuSubtitle" Text="Configure DNS, power plan, GPU diagnostics, and core runtimes." FontSize="12" Foreground="{StaticResource SparkleTextSecondary}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </DockPanel>
+
                                     <!-- Sparkle DNS Card -->
                                     <Border Style="{StaticResource CardBorder}" Margin="0,0,0,10">
-                                        <StackPanel>
-                                            <DockPanel Margin="0,0,0,10">
-                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <Border x:Name="BadgeDnsSpeed" Background="#12261C" BorderBrush="#235334" BorderThickness="1" CornerRadius="7" Padding="8,2.5" Margin="0,0,6,0" VerticalAlignment="Center" Visibility="Collapsed">
-                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                            <Ellipse x:Name="DotDnsSpeed" Width="6" Height="6" Fill="#3DB58A" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                                            <TextBlock x:Name="TxtDnsSpeedBadge" Text="0 ms" FontSize="10.5" FontWeight="SemiBold" Foreground="#3DB58A"/>
-                                                        </StackPanel>
-                                                    </Border>
-                                                    <Border x:Name="BadgeDnsDoh" Background="#12261C" BorderBrush="#235334" BorderThickness="1" CornerRadius="7" Padding="8,2.5" Margin="0,0,6,0" VerticalAlignment="Center" Visibility="Collapsed">
-                                                        <TextBlock x:Name="TxtDnsDohBadge" Text="DoH" FontSize="10.5" FontWeight="SemiBold" Foreground="#3DB58A"/>
-                                                    </Border>
-                                                    <Button x:Name="BtnDnsRecommended" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" Margin="0,0,6,0" BorderBrush="#284B73" Background="#162947" Visibility="Collapsed">
-                                                        <TextBlock x:Name="TxtDnsRecommendedLabel" Text="" FontSize="11" FontWeight="SemiBold" Foreground="#7DD3FC"/>
-                                                    </Button>
-                                                    <Button x:Name="BtnVerifyDns" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11" Tag="loc:BtnVerifyDns" Content="Verify DNS" Margin="0,0,5,0"/>
-                                                    <Button x:Name="BtnBenchmarkDnsNow" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11" Tag="loc:BtnRetestDns" Content="Benchmark" Margin="0,0,5,0"/>
-                                                    <Button x:Name="BtnResetDns" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11" Tag="loc:BtnResetDns" Content="Reset DHCP"/>
-                                                </StackPanel>
-                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <Border Width="30" Height="30" CornerRadius="8" Background="#172B47" Margin="0,0,10,0">
-                                                        <TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#4F90E6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                    </Border>
-                                                    <StackPanel VerticalAlignment="Center">
-                                                        <TextBlock Tag="loc:LblDnsTitle" Text="DNS &amp; Network" FontWeight="SemiBold" FontSize="14.5" Foreground="#FFFFFF"/>
-                                                        <ComboBox x:Name="CmbDnsProvider" Style="{StaticResource DarkComboBox}" Height="28" Width="280" Margin="0,4,0,0" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" ToolTip="{Binding SelectedItem.Display, RelativeSource={RelativeSource Self}}"/>
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Border x:Name="BadgeDnsSpeed" Background="#12261C" BorderBrush="#235334" BorderThickness="1" CornerRadius="8" Padding="8,2.5" Margin="0,0,6,0" VerticalAlignment="Center" Visibility="Collapsed">
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Ellipse x:Name="DotDnsSpeed" Width="6" Height="6" Fill="#3DB58A" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                        <TextBlock x:Name="TxtDnsSpeedBadge" Text="0 ms" FontSize="10.5" FontWeight="SemiBold" Foreground="#3DB58A"/>
                                                     </StackPanel>
+                                                </Border>
+                                                <Border x:Name="BadgeDnsDoh" Background="#12261C" BorderBrush="#235334" BorderThickness="1" CornerRadius="8" Padding="8,2.5" Margin="0,0,6,0" VerticalAlignment="Center" Visibility="Collapsed">
+                                                    <TextBlock x:Name="TxtDnsDohBadge" Text="DoH" FontSize="10.5" FontWeight="SemiBold" Foreground="#3DB58A"/>
+                                                </Border>
+                                                <Button x:Name="BtnDnsRecommended" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" Margin="0,0,6,0" BorderBrush="#284B73" Background="#162947" Visibility="Collapsed">
+                                                    <TextBlock x:Name="TxtDnsRecommendedLabel" Text="" FontSize="11" FontWeight="SemiBold" Foreground="#7DD3FC"/>
+                                                </Button>
+                                                <Button x:Name="BtnVerifyDns" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11" Tag="loc:BtnVerifyDns" Content="Verify DNS" Margin="0,0,5,0"/>
+                                                <Button x:Name="BtnBenchmarkDnsNow" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11" Tag="loc:BtnRetestDns" Content="Benchmark" Margin="0,0,5,0"/>
+                                                <Button x:Name="BtnResetDns" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11" Tag="loc:BtnResetDns" Content="Reset DHCP"/>
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Border Width="34" Height="34" CornerRadius="9" Background="#172B47" BorderBrush="#284B73" BorderThickness="1" Margin="0,0,12,0">
+                                                    <TextBlock Text="&#xE968;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#4F90E6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Tag="loc:LblDnsTitle" Text="DNS &amp; Network" FontWeight="SemiBold" FontSize="14" Foreground="#FFFFFF"/>
+                                                    <ComboBox x:Name="CmbDnsProvider" Style="{StaticResource DarkComboBox}" Height="28" Width="280" Margin="0,4,0,0" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" ToolTip="{Binding SelectedItem.Display, RelativeSource={RelativeSource Self}}"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <UniformGrid Columns="2" Margin="-5,0,-5,4">
+                                        <Border Style="{StaticResource CardBorder}" Padding="13,11" Margin="5,0,5,10">
+                                            <DockPanel>
+                                                <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="9" Background="#251D40" BorderBrush="#4C3B82" BorderThickness="1" Margin="0,0,11,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="&#xE895;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#A78BFA" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Tag="loc:LblUpdatePolicyTitle" Text="Windows Update" FontWeight="SemiBold" FontSize="12.5" Foreground="#F8FAFC" Margin="0,0,0,4"/>
+                                                    <ComboBox x:Name="CmbUpdatePolicy" Style="{StaticResource DarkComboBox}" Height="28" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
                                                 </StackPanel>
                                             </DockPanel>
+                                        </Border>
 
-                                            <Border Height="1" Background="#1F2A3D" Margin="0,2,0,10"/>
-
-                                            <UniformGrid Columns="2">
-                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,10,6">
-                                                    <TextBlock Text="&#xE895;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#A78BFA" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                                    <TextBlock Tag="loc:LblUpdatePolicyTitle" Text="Windows Update:" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                                    <ComboBox x:Name="CmbUpdatePolicy" Style="{StaticResource DarkComboBox}" Height="28" Width="210" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                                        <Border Style="{StaticResource CardBorder}" Padding="13,11" Margin="5,0,5,10">
+                                            <DockPanel>
+                                                <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="9" Background="#12261C" BorderBrush="#235334" BorderThickness="1" Margin="0,0,11,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="&#xE945;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#3DB58A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Tag="loc:LblPowerPlanTitle" Text="Power Plan" FontWeight="SemiBold" FontSize="12.5" Foreground="#F8FAFC" Margin="0,0,0,4"/>
+                                                    <ComboBox x:Name="CmbPowerPlan" Style="{StaticResource DarkComboBox}" Height="28" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
                                                 </StackPanel>
+                                            </DockPanel>
+                                        </Border>
 
-                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,6">
-                                                    <TextBlock Text="&#xE945;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#3DB58A" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                                    <TextBlock Tag="loc:LblPowerPlanTitle" Text="Power Plan:" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                                    <ComboBox x:Name="CmbPowerPlan" Style="{StaticResource DarkComboBox}" Height="28" Width="220" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
-                                                </StackPanel>
-
-                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,10,0">
-                                                    <CheckBox x:Name="ChkPowerHibernate" Style="{StaticResource PillToggleSwitch}" VerticalAlignment="Center" Margin="0,0,18,0">
-                                                        <TextBlock Tag="loc:ChkPowerHibernate" Text="Hibernation" Foreground="#CBD5E1" FontSize="12"/>
+                                        <Border Style="{StaticResource CardBorder}" Padding="13,11" Margin="5,0,5,10">
+                                            <DockPanel>
+                                                <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="9" Background="#132B38" BorderBrush="#24546B" BorderThickness="1" Margin="0,0,11,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#38BDF8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <CheckBox x:Name="ChkPowerHibernate" Style="{StaticResource PillToggleSwitch}" VerticalAlignment="Center" Margin="0,2,18,2">
+                                                        <TextBlock Tag="loc:ChkPowerHibernate" Text="Hibernation" Foreground="#E2E8F0" FontSize="12.5" FontWeight="Medium"/>
                                                     </CheckBox>
-                                                    <CheckBox x:Name="ChkHostsGuard" Style="{StaticResource PillToggleSwitch}" VerticalAlignment="Center">
-                                                        <TextBlock Tag="loc:OptHostsGuardQueue" Text="Telemetry Hosts Guard" Foreground="#CBD5E1" FontSize="12"/>
+                                                    <CheckBox x:Name="ChkHostsGuard" Style="{StaticResource PillToggleSwitch}" VerticalAlignment="Center" Margin="0,2,0,2">
+                                                        <TextBlock Tag="loc:OptHostsGuardQueue" Text="Telemetry Hosts Guard" Foreground="#E2E8F0" FontSize="12.5" FontWeight="Medium"/>
                                                     </CheckBox>
-                                                </StackPanel>
+                                                </WrapPanel>
+                                            </DockPanel>
+                                        </Border>
 
-                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,0,0">
-                                                    <TextBlock Text="&#xE977;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#4F90E6" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                                    <TextBlock Tag="loc:LblComputerNameTitle" Text="PC Name:" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                                    <Grid Width="190">
+                                        <Border Style="{StaticResource CardBorder}" Padding="13,11" Margin="5,0,5,10">
+                                            <DockPanel>
+                                                <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="9" Background="#172B47" BorderBrush="#284B73" BorderThickness="1" Margin="0,0,11,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="&#xE977;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#60A5FA" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Tag="loc:LblComputerNameTitle" Text="PC Name" FontWeight="SemiBold" FontSize="12.5" Foreground="#F8FAFC" Margin="0,0,0,4"/>
+                                                    <Grid>
                                                         <TextBox x:Name="TxtComputerName" FlowDirection="LeftToRight" MaxLength="15" Background="#0E1525" Foreground="#F8FAFC" BorderBrush="#212F44" BorderThickness="1" Height="28" Padding="8,2" CaretBrush="#4F90E6" VerticalContentAlignment="Center" FontSize="11.5">
                                                             <TextBox.Template>
                                                                 <ControlTemplate TargetType="TextBox">
@@ -1123,13 +1159,18 @@
                                                         <TextBlock x:Name="HintComputerName" Tag="loc:HintComputerName" Text="PC Name..." IsHitTestVisible="False" Foreground="#4B5970" VerticalAlignment="Center" Margin="9,0,6,0" FontSize="11" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
                                                     </Grid>
                                                 </StackPanel>
-                                            </UniformGrid>
-                                        </StackPanel>
-                                    </Border>
+                                            </DockPanel>
+                                        </Border>
+                                    </UniformGrid>
 
-                                    <DockPanel Margin="0,2,0,8">
-                                        <Button x:Name="BtnGpuScanOnline" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnDetectGpu" Content="Re-Scan GPU"/>
-                                        <TextBlock Tag="loc:StepGpuTitle" Text="GPU Driver Diagnostics &amp; Core Runtimes" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                    <DockPanel Margin="0,4,0,8">
+                                        <Button x:Name="BtnGpuScanOnline" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="28" Padding="11,0" Tag="loc:BtnDetectGpu" Content="Re-Scan GPU"/>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Width="28" Height="28" CornerRadius="8" Background="#251D40" BorderBrush="#4C3B82" BorderThickness="1" Margin="0,0,9,0">
+                                                <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#A78BFA" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <TextBlock Tag="loc:StepGpuTitle" Text="GPU Driver Diagnostics &amp; Core Runtimes" FontSize="15.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                        </StackPanel>
                                     </DockPanel>
                                     <Border Style="{StaticResource CardBorder}" Padding="13,10" Margin="0,0,0,9">
                                         <DockPanel>
@@ -1205,31 +1246,50 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
 
-                                    <TextBlock Tag="loc:LblCoreRuntimes" Text="Core Runtimes" FontSize="14.5" FontWeight="SemiBold" Foreground="#FFFFFF" Margin="2,4,0,7"/>
-                                    <Border Style="{StaticResource CardBorder}" Padding="0">
-                                        <ItemsControl x:Name="LstRuntimes">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border BorderBrush="#1F2A3D" BorderThickness="0,0,0,1" Padding="13,9">
-                                                        <DockPanel>
-                                                            <Border DockPanel.Dock="Right" Background="{Binding StatusBg}" CornerRadius="8" Padding="8,2.5" VerticalAlignment="Center" Margin="8,0,0,0">
-                                                                <StackPanel Orientation="Horizontal">
-                                                                    <Ellipse Width="6" Height="6" Fill="{Binding StatusDot}" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                                                    <TextBlock Text="{Binding StatusLabel}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding StatusFg}"/>
-                                                                </StackPanel>
-                                                            </Border>
-                                                            <CheckBox Style="{StaticResource PillToggleSwitch}" IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,0,12,0" VerticalAlignment="Center">
-                                                                <StackPanel Margin="4,0,0,0">
-                                                                    <TextBlock Text="{Binding Name}" FlowDirection="LeftToRight" FontWeight="SemiBold" Foreground="#F8FAFC" FontSize="12.5" TextWrapping="Wrap"/>
-                                                                    <TextBlock Text="{Binding RequiredFor}" FontSize="11" Foreground="#7E92A9" Margin="0,1,0,0" TextWrapping="Wrap"/>
-                                                                </StackPanel>
-                                                            </CheckBox>
-                                                        </DockPanel>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </Border>
+                                    <StackPanel Orientation="Horizontal" Margin="0,6,0,8" VerticalAlignment="Center">
+                                        <Border Width="28" Height="28" CornerRadius="8" Background="#172B47" BorderBrush="#284B73" BorderThickness="1" Margin="0,0,9,0">
+                                            <TextBlock Text="&#xE943;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#60A5FA" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock Tag="loc:LblCoreRuntimes" Text="Core Runtimes" FontSize="15.5" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <ItemsControl x:Name="LstRuntimes" Margin="-4,0,-4,0">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Columns="2"/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border x:Name="card" BorderThickness="1.2" CornerRadius="12" Padding="13,10" Margin="4,0,4,8">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="{StaticResource SparkleCard}"/>
+                                                            <Setter Property="BorderBrush" Value="{StaticResource SparkleBorder}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsChecked, ElementName=chkRuntime}" Value="True">
+                                                                    <Setter Property="Background" Value="#1B2840"/>
+                                                                    <Setter Property="BorderBrush" Value="#4F90E6"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <DockPanel>
+                                                        <CheckBox x:Name="chkRuntime" DockPanel.Dock="Right" Style="{StaticResource PillToggleSwitch}" IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                                        <Border DockPanel.Dock="Right" Background="{Binding StatusBg}" CornerRadius="8" Padding="7,2.5" VerticalAlignment="Center" Margin="6,0,0,0">
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <Ellipse Width="6" Height="6" Fill="{Binding StatusDot}" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                                <TextBlock Text="{Binding StatusLabel}" FontSize="10.5" FontWeight="SemiBold" Foreground="{Binding StatusFg}"/>
+                                                            </StackPanel>
+                                                        </Border>
+                                                        <StackPanel VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Name}" FlowDirection="LeftToRight" FontWeight="SemiBold" Foreground="#F8FAFC" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+                                                            <TextBlock Text="{Binding RequiredFor}" FontSize="11" Foreground="#7E92A9" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
                                 </StackPanel>
                             </ScrollViewer>
                         </TabItem>
@@ -1245,68 +1305,141 @@
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
 
-                                <DockPanel Grid.Row="0" Margin="0,0,0,9">
-                                    <TextBlock x:Name="TxtDebloatSelectionCount" DockPanel.Dock="Right" Text="0 selected" VerticalAlignment="Center" Foreground="#FBBF24" FontWeight="SemiBold" FontSize="12.5"/>
-                                    <TextBlock Tag="loc:StepCleanupTitle" Text="App Cleanup, Cleaner &amp; Startup" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                <DockPanel Grid.Row="0" Margin="0,2,0,10">
+                                    <Border DockPanel.Dock="Right" Background="#2A2013" BorderBrush="#784F16" BorderThickness="1" CornerRadius="10" Padding="11,4" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtDebloatSelectionCount" Text="0 selected" Foreground="#FBBF24" FontWeight="SemiBold" FontSize="11.5"/>
+                                    </Border>
+                                    <StackPanel Margin="0,0,12,0">
+                                        <TextBlock Tag="loc:StepCleanupTitle" Text="App Cleanup, Cleaner &amp; Startup" FontSize="18.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                        <TextBlock Tag="loc:StepCleanupSubtitle" Text="Trim built-in bloatware, startup items, services, and temporary caches." FontSize="12" Foreground="{StaticResource SparkleTextSecondary}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
                                 </DockPanel>
 
-                                <UniformGrid x:Name="GridTopCleanup" Grid.Row="1" Columns="4" Margin="-4,0,-4,6">
-                                    <Border Style="{StaticResource CardBorder}" Padding="10,7" Margin="4,0,4,4">
+                                <UniformGrid x:Name="GridTopCleanup" Grid.Row="1" Columns="2" Margin="-5,0,-5,4">
+                                    <Border CornerRadius="12" Padding="12,9" Margin="5,0,5,7" BorderThickness="1.2">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{StaticResource SparkleCard}"/>
+                                                <Setter Property="BorderBrush" Value="{StaticResource SparkleBorder}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsChecked, ElementName=ChkQueueOneDrive}" Value="True">
+                                                        <Setter Property="Background" Value="#1B2840"/>
+                                                        <Setter Property="BorderBrush" Value="#4F90E6"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
                                         <DockPanel LastChildFill="True">
-                                            <CheckBox x:Name="ChkQueueOneDrive" IsChecked="False" Style="{StaticResource PillToggleSwitch}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                            <Border DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="8" Background="#172B47" BorderBrush="#284B73" BorderThickness="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                <TextBlock Text="&#xE753;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#4F90E6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <CheckBox x:Name="ChkQueueOneDrive" IsChecked="False" Style="{StaticResource PillToggleSwitch}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"/>
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Tag="loc:ChkQueueOneDrive" Text="Remove OneDrive" TextTrimming="CharacterEllipsis" Foreground="#F8FAFC" FontSize="11.5" FontWeight="SemiBold"/>
-                                                <StackPanel Orientation="Horizontal" Margin="0,3,0,0" VerticalAlignment="Center">
-                                                    <Border x:Name="BadgeOneDriveState" Background="#1E293B" CornerRadius="6" Padding="6,1" Margin="0,0,5,0" VerticalAlignment="Center">
-                                                        <TextBlock x:Name="TxtOneDriveState" Text="-" FontSize="9.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
-                                                    </Border>
-                                                    <Button x:Name="BtnRestoreOneDrive" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="20" Padding="7,0" FontSize="10" Foreground="#3DB58A" BorderBrush="#235334" Tag="loc:BtnRestoreOneDrive" Content="Restore"/>
-                                                </StackPanel>
+                                                <DockPanel LastChildFill="True">
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                                                        <Border x:Name="BadgeOneDriveState" Background="#1E293B" CornerRadius="6" Padding="6,1.5" Margin="0,0,4,0" VerticalAlignment="Center">
+                                                            <TextBlock x:Name="TxtOneDriveState" Text="-" FontSize="9.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                                                        </Border>
+                                                        <Button x:Name="BtnRestoreOneDrive" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="20" Padding="7,0" FontSize="10" Foreground="#3DB58A" BorderBrush="#235334" Tag="loc:BtnRestoreOneDrive" Content="Restore"/>
+                                                    </StackPanel>
+                                                    <TextBlock Tag="loc:ChkQueueOneDrive" Text="Remove OneDrive" TextTrimming="CharacterEllipsis" Foreground="#F8FAFC" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                </DockPanel>
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
 
-                                    <Border Style="{StaticResource CardBorder}" Padding="10,7" Margin="4,0,4,4">
+                                    <Border CornerRadius="12" Padding="12,9" Margin="5,0,5,7" BorderThickness="1.2">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{StaticResource SparkleCard}"/>
+                                                <Setter Property="BorderBrush" Value="{StaticResource SparkleBorder}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsChecked, ElementName=ChkQueueRemoveEdge}" Value="True">
+                                                        <Setter Property="Background" Value="#16293B"/>
+                                                        <Setter Property="BorderBrush" Value="#38BDF8"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
                                         <DockPanel LastChildFill="True">
-                                            <CheckBox x:Name="ChkQueueRemoveEdge" IsChecked="False" Style="{StaticResource PillToggleSwitch}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                            <Border DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="8" Background="#132B38" BorderBrush="#24546B" BorderThickness="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#38BDF8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <CheckBox x:Name="ChkQueueRemoveEdge" IsChecked="False" Style="{StaticResource PillToggleSwitch}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"/>
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Tag="loc:ChkQueueRemoveEdge" Text="Remove Microsoft Edge" TextTrimming="CharacterEllipsis" Foreground="#F8FAFC" FontSize="11.5" FontWeight="SemiBold"/>
-                                                <StackPanel Orientation="Horizontal" Margin="0,3,0,0" VerticalAlignment="Center">
-                                                    <Border x:Name="BadgeEdgeState" Background="#1E293B" CornerRadius="6" Padding="6,1" Margin="0,0,5,0" VerticalAlignment="Center">
-                                                        <TextBlock x:Name="TxtEdgeState" Text="-" FontSize="9.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
-                                                    </Border>
-                                                    <Button x:Name="BtnRestoreEdge" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="20" Padding="7,0" FontSize="10" Foreground="#3DB58A" BorderBrush="#235334" Tag="loc:BtnRestoreEdge" Content="Restore"/>
-                                                </StackPanel>
+                                                <DockPanel LastChildFill="True">
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                                                        <Border x:Name="BadgeEdgeState" Background="#1E293B" CornerRadius="6" Padding="6,1.5" Margin="0,0,4,0" VerticalAlignment="Center">
+                                                            <TextBlock x:Name="TxtEdgeState" Text="-" FontSize="9.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                                                        </Border>
+                                                        <Button x:Name="BtnRestoreEdge" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="20" Padding="7,0" FontSize="10" Foreground="#3DB58A" BorderBrush="#235334" Tag="loc:BtnRestoreEdge" Content="Restore"/>
+                                                    </StackPanel>
+                                                    <TextBlock Tag="loc:ChkQueueRemoveEdge" Text="Remove Microsoft Edge" TextTrimming="CharacterEllipsis" Foreground="#F8FAFC" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                </DockPanel>
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
 
-                                    <Border x:Name="CardDefenderCleanup" Style="{StaticResource CardBorder}" Padding="10,7" Margin="4,0,4,4">
+                                    <Border x:Name="CardDefenderCleanup" CornerRadius="12" Padding="12,9" Margin="5,0,5,7" BorderThickness="1.2">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{StaticResource SparkleCard}"/>
+                                                <Setter Property="BorderBrush" Value="{StaticResource SparkleBorder}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsChecked, ElementName=ChkQueueDisableDefender}" Value="True">
+                                                        <Setter Property="Background" Value="#261E14"/>
+                                                        <Setter Property="BorderBrush" Value="#F59E0B"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
                                         <DockPanel LastChildFill="True">
-                                            <CheckBox x:Name="ChkQueueDisableDefender" IsChecked="False" Style="{StaticResource PillToggleSwitch}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                            <Border DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="8" Background="#132D24" BorderBrush="#225943" BorderThickness="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                <TextBlock Text="&#xEA18;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#3DB58A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <CheckBox x:Name="ChkQueueDisableDefender" IsChecked="False" Style="{StaticResource PillToggleSwitch}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"/>
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Tag="loc:ChkQueueDisableDefender" Text="Disable Windows Defender" TextTrimming="CharacterEllipsis" Foreground="#F8FAFC" FontSize="11.5" FontWeight="SemiBold"/>
-                                                <StackPanel Orientation="Horizontal" Margin="0,3,0,0" VerticalAlignment="Center">
-                                                    <Border x:Name="BadgeDefenderState" Background="#1E293B" CornerRadius="6" Padding="6,1" Margin="0,0,5,0" VerticalAlignment="Center">
-                                                        <TextBlock x:Name="TxtDefenderState" Text="-" FontSize="9.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
-                                                    </Border>
-                                                    <Button x:Name="BtnRestoreDefender" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="20" Padding="7,0" FontSize="10" Foreground="#3DB58A" BorderBrush="#235334" Tag="loc:BtnRestoreDefender" Content="Restore"/>
-                                                </StackPanel>
+                                                <DockPanel LastChildFill="True">
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                                                        <Border x:Name="BadgeDefenderState" Background="#1E293B" CornerRadius="6" Padding="6,1.5" Margin="0,0,4,0" VerticalAlignment="Center">
+                                                            <TextBlock x:Name="TxtDefenderState" Text="-" FontSize="9.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                                                        </Border>
+                                                        <Button x:Name="BtnRestoreDefender" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="20" Padding="7,0" FontSize="10" Foreground="#3DB58A" BorderBrush="#235334" Tag="loc:BtnRestoreDefender" Content="Restore"/>
+                                                    </StackPanel>
+                                                    <TextBlock Tag="loc:ChkQueueDisableDefender" Text="Disable Windows Defender" TextTrimming="CharacterEllipsis" Foreground="#F8FAFC" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                </DockPanel>
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
 
-                                    <Border Style="{StaticResource CardBorder}" Padding="10,7" Margin="4,0,4,4">
+                                    <Border CornerRadius="12" Padding="12,9" Margin="5,0,5,7" BorderThickness="1.2">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{StaticResource SparkleCard}"/>
+                                                <Setter Property="BorderBrush" Value="{StaticResource SparkleBorder}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsChecked, ElementName=ChkQueueRemoveXbox}" Value="True">
+                                                        <Setter Property="Background" Value="#211B38"/>
+                                                        <Setter Property="BorderBrush" Value="#A78BFA"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
                                         <DockPanel LastChildFill="True">
-                                            <CheckBox x:Name="ChkQueueRemoveXbox" IsChecked="False" Style="{StaticResource PillToggleSwitch}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                            <Border DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="8" Background="#251D40" BorderBrush="#4C3B82" BorderThickness="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                <TextBlock Text="&#xE7FC;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#A78BFA" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <CheckBox x:Name="ChkQueueRemoveXbox" IsChecked="False" Style="{StaticResource PillToggleSwitch}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"/>
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Tag="loc:ChkQueueRemoveXbox" Text="Remove Xbox &amp; GameBar" TextTrimming="CharacterEllipsis" Foreground="#F8FAFC" FontSize="11.5" FontWeight="SemiBold"/>
-                                                <StackPanel Orientation="Horizontal" Margin="0,3,0,0" VerticalAlignment="Center">
-                                                    <Border x:Name="BadgeXboxState" Background="#1E293B" CornerRadius="6" Padding="6,1" Margin="0,0,5,0" VerticalAlignment="Center">
-                                                        <TextBlock x:Name="TxtXboxState" Text="-" FontSize="9.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
-                                                    </Border>
-                                                    <Button x:Name="BtnRestoreXbox" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="20" Padding="7,0" FontSize="10" Foreground="#3DB58A" BorderBrush="#235334" Tag="loc:BtnRestoreXbox" Content="Restore"/>
-                                                </StackPanel>
+                                                <DockPanel LastChildFill="True">
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                                                        <Border x:Name="BadgeXboxState" Background="#1E293B" CornerRadius="6" Padding="6,1.5" Margin="0,0,4,0" VerticalAlignment="Center">
+                                                            <TextBlock x:Name="TxtXboxState" Text="-" FontSize="9.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                                                        </Border>
+                                                        <Button x:Name="BtnRestoreXbox" Visibility="Collapsed" Style="{StaticResource SecondaryBtn}" Height="20" Padding="7,0" FontSize="10" Foreground="#3DB58A" BorderBrush="#235334" Tag="loc:BtnRestoreXbox" Content="Restore"/>
+                                                    </StackPanel>
+                                                    <TextBlock Tag="loc:ChkQueueRemoveXbox" Text="Remove Xbox &amp; GameBar" TextTrimming="CharacterEllipsis" Foreground="#F8FAFC" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                </DockPanel>
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
@@ -1320,7 +1453,7 @@
                                 </Border>
 
                                 <!-- Segmented Sparkle Pill Tab Switcher -->
-                                <Border Grid.Row="3" Background="#0C121F" BorderBrush="{StaticResource SparkleBorder}" BorderThickness="1" CornerRadius="10" Padding="4" HorizontalAlignment="Left" Margin="0,0,0,9">
+                                <Border Grid.Row="3" Background="#CC0C121F" BorderBrush="{StaticResource SparkleBorder}" BorderThickness="1.2" CornerRadius="11" Padding="4" HorizontalAlignment="Left" Margin="0,0,0,9">
                                     <WrapPanel Orientation="Horizontal">
                                         <Button x:Name="BtnStep3TabAppx" Style="{StaticResource SecondaryBtn}" Height="28" Padding="13,0" Margin="0,0,4,0" Background="#17253B" BorderBrush="#4F90E6" Foreground="#FFFFFF" Content="Pre-Installed Apps (0)"/>
                                         <Button x:Name="BtnStep3TabStartup" Style="{StaticResource SecondaryBtn}" Height="28" Padding="13,0" Margin="0,0,4,0" Background="Transparent" BorderBrush="Transparent" Foreground="#7E92A9" Content="Startup (0)"/>
@@ -1583,9 +1716,14 @@
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
 
-                                <DockPanel Grid.Row="0" Margin="0,0,0,9">
-                                    <TextBlock x:Name="TxtTweakSelectionCount" DockPanel.Dock="Right" Text="0 selected" VerticalAlignment="Center" Foreground="#3DB58A" FontWeight="SemiBold" FontSize="12.5"/>
-                                    <TextBlock Tag="loc:StepTweaksTitle" Text="System Tweaks" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                <DockPanel Grid.Row="0" Margin="0,2,0,10">
+                                    <Border DockPanel.Dock="Right" Background="#11261F" BorderBrush="#225943" BorderThickness="1" CornerRadius="10" Padding="11,4" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtTweakSelectionCount" Text="0 selected" Foreground="#3DB58A" FontWeight="SemiBold" FontSize="11.5"/>
+                                    </Border>
+                                    <StackPanel Margin="0,0,12,0">
+                                        <TextBlock Tag="loc:StepTweaksTitle" Text="System Tweaks" FontSize="18.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                        <TextBlock Tag="loc:StepTweaksSubtitle" Text="Fine-tune privacy, performance, UI, and system policies safely." FontSize="12" Foreground="{StaticResource SparkleTextSecondary}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
                                 </DockPanel>
 
                                 <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="10,8" Margin="0,0,0,9">
@@ -1667,7 +1805,7 @@
                                     <DockPanel Margin="0,0,0,11">
                                         <Button x:Name="BtnReviewResetSelections" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11" Tag="loc:BtnResetSetup" Content="Reset Selections" VerticalAlignment="Center"/>
                                         <StackPanel>
-                                            <TextBlock Tag="loc:StepReviewTitle" Text="Review &amp; Apply" FontSize="17" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                            <TextBlock Tag="loc:StepReviewTitle" Text="Review &amp; Apply" FontSize="18.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
                                             <TextBlock Tag="loc:ReviewSubtitle" Text="Inspect queued changes before applying them safely to Windows." FontSize="12" Foreground="{StaticResource SparkleTextSecondary}" Margin="0,2,0,0" TextWrapping="Wrap"/>
                                         </StackPanel>
                                     </DockPanel>
@@ -1921,16 +2059,16 @@
                     </StackPanel>
 
                     <Grid Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <StackPanel x:Name="WizardNavAdvancedPanel" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Border x:Name="WizardNavAdvancedPanel" Background="#131C2C" BorderBrush="#24354F" BorderThickness="1" CornerRadius="10" Padding="12,5" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                 <Rectangle x:Name="StepDot1" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#243144" Cursor="Hand"/>
                                 <Rectangle x:Name="StepDot2" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#243144" Cursor="Hand"/>
                                 <Rectangle x:Name="StepDot3" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#243144" Cursor="Hand"/>
                                 <Rectangle x:Name="StepDot4" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#243144" Cursor="Hand"/>
                                 <Rectangle x:Name="StepDot5" Width="8" Height="4" RadiusX="2" RadiusY="2" Margin="3,0" Fill="#243144" Cursor="Hand"/>
-                                <TextBlock x:Name="TxtWizardStepLabel" Text="Step 1 of 5" FontSize="11" FontWeight="Medium" Foreground="#7E92A9" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtWizardStepLabel" Text="Step 1 of 5" FontSize="11.5" FontWeight="SemiBold" Foreground="#CBD5E1" Margin="8,0,0,0" VerticalAlignment="Center"/>
                             </StackPanel>
-                        </StackPanel>
+                        </Border>
                         <StackPanel x:Name="WizardNavExpressPanel" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
                             <Border Background="#172B47" BorderBrush="#284B73" BorderThickness="1" CornerRadius="8" Padding="10,4" Margin="0,0,8,0">
                                 <TextBlock x:Name="TxtExpressNavLabel" Tag="loc:ExpressStep2NavLabel" Text="Recommended Setup — Step 2 / 3: Select Applications" FontSize="11.5" FontWeight="SemiBold" Foreground="#7DD3FC"/>

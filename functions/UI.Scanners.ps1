@@ -262,7 +262,7 @@ function Sync-WinForgeResponsiveCardGrids {
     $topGrid = $sync.Controls["GridTopCleanup"]
     if ($topGrid) {
         $tw = [double]$topGrid.ActualWidth
-        $topCols = if ($tw -le 0 -or $tw -ge 980) { 4 } else { 2 }
+        $topCols = if ($tw -le 0 -or $tw -ge 620) { 2 } else { 1 }
         if ($topGrid.Columns -ne $topCols) { $topGrid.Columns = $topCols }
     }
     foreach ($listName in @("LstDebloat", "LstStartup", "LstServices", "LstCacheTargets", "LstTweaks")) {

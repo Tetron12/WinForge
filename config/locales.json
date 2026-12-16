@@ -406,7 +406,13 @@
     "MsgCacheQueued": "Cache cleanup queued for final apply.",
     "BtnResetSetup": "Reset Selections",
     "BtnRollbackChanges": "Undo Changes",
-    "LblEditShort": "Edit"
+    "LblEditShort": "Edit",
+    "StepAppsSubtitle": "Choose applications and tools to install cleanly via Winget.",
+    "StepDnsGpuTitle": "Network, Power & Drivers",
+    "StepDnsGpuSubtitle": "Configure DNS, power plan, GPU diagnostics, and core runtimes.",
+    "StepDnsGpuBadge": "NETWORK · HARDWARE",
+    "StepCleanupSubtitle": "Trim built-in bloatware, startup items, services, and temporary caches.",
+    "StepTweaksSubtitle": "Fine-tune privacy, performance, UI, and system policies safely."
   },
   "tr-TR": {
     "_meta": {
@@ -815,7 +821,13 @@
     "MsgCacheQueued": "Önbellek temizliği son uygulama kuyruğuna eklendi.",
     "BtnResetSetup": "Seçimleri Sıfırla",
     "BtnRollbackChanges": "Değişiklikleri Geri Al",
-    "LblEditShort": "Düzenle"
+    "LblEditShort": "Düzenle",
+    "StepAppsSubtitle": "Winget üzerinden temiz biçimde kurulacak uygulama ve araçları seçin.",
+    "StepDnsGpuTitle": "Ağ, Güç ve Sürücüler",
+    "StepDnsGpuSubtitle": "DNS, güç planı, ekran kartı teşhisi ve temel çalışma zamanlarını ayarlayın.",
+    "StepDnsGpuBadge": "AĞ · DONANIM",
+    "StepCleanupSubtitle": "Gereksiz Windows uygulamalarını, başlangıç öğelerini, servisleri ve önbellekleri temizleyin.",
+    "StepTweaksSubtitle": "Gizlilik, performans, arayüz ve sistem ilkelerini güvenle özelleştirin."
   },
   "de-DE": {
     "_meta": {
@@ -1224,7 +1236,13 @@
     "MsgCacheQueued": "Cache-Bereinigung für das Ende vorgemerkt.",
     "BtnResetSetup": "Auswahl zurücksetzen",
     "BtnRollbackChanges": "Änderungen rückgängig",
-    "LblEditShort": "Bearbeiten"
+    "LblEditShort": "Bearbeiten",
+    "StepAppsSubtitle": "Wählen Sie Anwendungen und Tools zur sauberen Installation über Winget.",
+    "StepDnsGpuTitle": "Netzwerk, Energie & Treiber",
+    "StepDnsGpuSubtitle": "DNS, Energiesparplan, GPU-Diagnose und Basis-Laufzeiten konfigurieren.",
+    "StepDnsGpuBadge": "NETZWERK · HARDWARE",
+    "StepCleanupSubtitle": "Vorinstallierte Bloatware, Autostart, Dienste und temporäre Caches bereinigen.",
+    "StepTweaksSubtitle": "Datenschutz, Leistung, Oberfläche und Systemrichtlinien sicher anpassen."
   },
   "fr-FR": {
     "_meta": {
@@ -1633,7 +1651,13 @@
     "MsgCacheQueued": "Nettoyage du cache ajouté à la file finale.",
     "BtnResetSetup": "Réinitialiser les choix",
     "BtnRollbackChanges": "Annuler les changements",
-    "LblEditShort": "Modifier"
+    "LblEditShort": "Modifier",
+    "StepAppsSubtitle": "Sélectionnez les applications et outils à installer proprement via Winget.",
+    "StepDnsGpuTitle": "Réseau, Énergie et Pilotes",
+    "StepDnsGpuSubtitle": "Configurez le DNS, le mode d'alimentation, le diagnostic GPU et les runtimes.",
+    "StepDnsGpuBadge": "RÉSEAU · MATÉRIEL",
+    "StepCleanupSubtitle": "Nettoyez les applications superflues, le démarrage, les services et les caches.",
+    "StepTweaksSubtitle": "Ajustez la confidentialité, les performances, l'interface et les stratégies système."
   },
   "es-ES": {
     "_meta": {
@@ -2042,7 +2066,13 @@
     "MsgCacheQueued": "Limpieza de caché en cola para el final.",
     "BtnResetSetup": "Restablecer selección",
     "BtnRollbackChanges": "Deshacer cambios",
-    "LblEditShort": "Editar"
+    "LblEditShort": "Editar",
+    "StepAppsSubtitle": "Elige aplicaciones y herramientas para instalar de forma limpia con Winget.",
+    "StepDnsGpuTitle": "Red, Energía y Controladores",
+    "StepDnsGpuSubtitle": "Configura DNS, plan de energía, diagnóstico de GPU y runtimes base.",
+    "StepDnsGpuBadge": "RED · HARDWARE",
+    "StepCleanupSubtitle": "Elimina aplicaciones innecesarias, elementos de inicio, servicios y cachés.",
+    "StepTweaksSubtitle": "Ajusta privacidad, rendimiento, interfaz y directivas del sistema de forma segura."
   },
   "pt-BR": {
     "_meta": {
@@ -2451,7 +2481,13 @@
     "MsgCacheQueued": "Limpeza de cache adicionada à fila final.",
     "BtnResetSetup": "Limpar seleções",
     "BtnRollbackChanges": "Desfazer alterações",
-    "LblEditShort": "Editar"
+    "LblEditShort": "Editar",
+    "StepAppsSubtitle": "Escolha aplicativos e ferramentas para instalar de forma limpa via Winget.",
+    "StepDnsGpuTitle": "Rede, Energia e Drivers",
+    "StepDnsGpuSubtitle": "Configure DNS, plano de energia, diagnóstico da GPU e runtimes essenciais.",
+    "StepDnsGpuBadge": "REDE · HARDWARE",
+    "StepCleanupSubtitle": "Remova bloatware nativo, itens de inicialização, serviços e caches.",
+    "StepTweaksSubtitle": "Ajuste privacidade, desempenho, interface e políticas do sistema com segurança."
   },
   "ru-RU": {
     "_meta": {
@@ -2860,7 +2896,13 @@
     "MsgCacheQueued": "Очистка кэша добавлена в очередь.",
     "BtnResetSetup": "Сбросить выбор",
     "BtnRollbackChanges": "Откатить изменения",
-    "LblEditShort": "Изменить"
+    "LblEditShort": "Изменить",
+    "StepAppsSubtitle": "Выберите приложения и утилиты для чистой установки через Winget.",
+    "StepDnsGpuTitle": "Сеть, питание и драйверы",
+    "StepDnsGpuSubtitle": "Настройте DNS, схему питания, диагностику GPU и базовые среды выполнения.",
+    "StepDnsGpuBadge": "СЕТЬ · ОБОРУДОВАНИЕ",
+    "StepCleanupSubtitle": "Очистите ненужные приложения, автозагрузку, службы и временные кэши.",
+    "StepTweaksSubtitle": "Безопасно настройте конфиденциальность, быстродействие, интерфейс и политики системы."
   },
   "zh-CN": {
     "_meta": {
@@ -3269,7 +3311,13 @@
     "MsgCacheQueued": "缓存清理已加入最终队列。",
     "BtnResetSetup": "重置选择",
     "BtnRollbackChanges": "撤销更改",
-    "LblEditShort": "编辑"
+    "LblEditShort": "编辑",
+    "StepAppsSubtitle": "选择要通过 Winget 干净安装的应用与工具。",
+    "StepDnsGpuTitle": "网络、电源与驱动",
+    "StepDnsGpuSubtitle": "配置 DNS、电源计划、显卡诊断和核心运行库。",
+    "StepDnsGpuBadge": "网络 · 硬件",
+    "StepCleanupSubtitle": "清理预装冗余应用、启动项、后台服务和临时缓存。",
+    "StepTweaksSubtitle": "安全微调隐私保护、系统性能、界面外观与系统策略。"
   },
   "zh-TW": {
     "_meta": {
@@ -3678,7 +3726,13 @@
     "MsgCacheQueued": "快取清理已加入最終佇列。",
     "BtnResetSetup": "重設選擇",
     "BtnRollbackChanges": "還原變更",
-    "LblEditShort": "編輯"
+    "LblEditShort": "編輯",
+    "StepAppsSubtitle": "選擇要透過 Winget 乾淨安裝的應用程式與工具。",
+    "StepDnsGpuTitle": "網路、電源與驅動程式",
+    "StepDnsGpuSubtitle": "設定 DNS、電源計畫、GPU 診斷與核心執行環境。",
+    "StepDnsGpuBadge": "網路 · 硬體",
+    "StepCleanupSubtitle": "清理預載多餘程式、開機啟動項、背景服務與暫存快取。",
+    "StepTweaksSubtitle": "安全微調隱私權、系統效能、介面外觀與系統原則。"
   },
   "ja-JP": {
     "_meta": {
@@ -4087,7 +4141,13 @@
     "MsgCacheQueued": "キャッシュ削除を最終キューに追加しました。",
     "BtnResetSetup": "選択をリセット",
     "BtnRollbackChanges": "変更を元に戻す",
-    "LblEditShort": "編集"
+    "LblEditShort": "編集",
+    "StepAppsSubtitle": "Winget でクリーンにインストールするアプリとツールを選択します。",
+    "StepDnsGpuTitle": "ネットワーク・電源・ドライバー",
+    "StepDnsGpuSubtitle": "DNS、電源プラン、GPU 診断、基本ランタイムを構成します。",
+    "StepDnsGpuBadge": "ネットワーク · ハードウェア",
+    "StepCleanupSubtitle": "不要な標準アプリ、スタートアップ項目、サービス、一時キャッシュを整理します。",
+    "StepTweaksSubtitle": "プライバシー、パフォーマンス、UI、システムポリシーを安全に調整します。"
   },
   "ko-KR": {
     "_meta": {
@@ -4496,7 +4556,13 @@
     "MsgCacheQueued": "캐시 정리가 최종 대기열에 추가되었습니다.",
     "BtnResetSetup": "선택 초기화",
     "BtnRollbackChanges": "변경 사항 되돌리기",
-    "LblEditShort": "편집"
+    "LblEditShort": "편집",
+    "StepAppsSubtitle": "Winget을 통해 깔끔하게 설치할 앱과 도구를 선택하세요.",
+    "StepDnsGpuTitle": "네트워크, 전원 및 드라이버",
+    "StepDnsGpuSubtitle": "DNS, 전원 관리 옵션, GPU 진단 및 핵심 런타임을 구성합니다.",
+    "StepDnsGpuBadge": "네트워크 · 하드웨어",
+    "StepCleanupSubtitle": "불필요한 기본 앱, 시작 프로그램, 서비스 및 임시 캐시를 정리합니다.",
+    "StepTweaksSubtitle": "개인 정보 보호, 성능, UI 및 시스템 정책을 안전하게 조정합니다."
   },
   "it-IT": {
     "_meta": {
@@ -4905,7 +4971,13 @@
     "MsgCacheQueued": "Pulizia cache in coda per l'applicazione finale.",
     "BtnResetSetup": "Azzera scelte",
     "BtnRollbackChanges": "Annulla modifiche",
-    "LblEditShort": "Modifica"
+    "LblEditShort": "Modifica",
+    "StepAppsSubtitle": "Scegli applicazioni e strumenti da installare in modo pulito tramite Winget.",
+    "StepDnsGpuTitle": "Rete, Energia e Driver",
+    "StepDnsGpuSubtitle": "Configura DNS, combinazione risparmio energia, diagnostica GPU e runtime.",
+    "StepDnsGpuBadge": "RETE · HARDWARE",
+    "StepCleanupSubtitle": "Rimuovi bloatware integrato, elementi di avvio, servizi e cache temporanee.",
+    "StepTweaksSubtitle": "Ottimizza privacy, prestazioni, interfaccia e criteri di sistema in sicurezza."
   },
   "ar-SA": {
     "_meta": {
@@ -5314,7 +5386,13 @@
     "MsgCacheQueued": "تمت إضافة تنظيف الذاكرة المؤقتة للقائمة.",
     "BtnResetSetup": "إعادة تعيين",
     "BtnRollbackChanges": "تراجع عن التغييرات",
-    "LblEditShort": "تعديل"
+    "LblEditShort": "تعديل",
+    "StepAppsSubtitle": "اختر التطبيقات والأدوات لتثبيتها بشكل نظيف عبر Winget.",
+    "StepDnsGpuTitle": "الشبكة والطاقة والتعريفات",
+    "StepDnsGpuSubtitle": "اضبط خوادم DNS وخطة الطاقة وتشخيص معالج الرسوميات وبيئات التشغيل.",
+    "StepDnsGpuBadge": "الشبكة · العتاد",
+    "StepCleanupSubtitle": "أزل التطبيقات غير الضرورية وعناصر بدء التشغيل والخدمات والملفات المؤقتة.",
+    "StepTweaksSubtitle": "خصّص الخصوصية والأداء والواجهة وسياسات النظام بأمان."
   },
   "nl-NL": {
     "_meta": {
@@ -5723,7 +5801,13 @@
     "MsgCacheQueued": "Cache-opruiming in wachtrij gezet.",
     "BtnResetSetup": "Selecties wissen",
     "BtnRollbackChanges": "Wijzigingen terugdraaien",
-    "LblEditShort": "Bewerken"
+    "LblEditShort": "Bewerken",
+    "StepAppsSubtitle": "Kies apps en tools om schoon via Winget te installeren.",
+    "StepDnsGpuTitle": "Netwerk, Energie & Stuurprogramma's",
+    "StepDnsGpuSubtitle": "Configureer DNS, energiebeheer, GPU-diagnose en basisruntimes.",
+    "StepDnsGpuBadge": "NETWERK · HARDWARE",
+    "StepCleanupSubtitle": "Verwijder vooraf geïnstalleerde bloatware, opstartitems, services en caches.",
+    "StepTweaksSubtitle": "Pas privacy, prestaties, interface en systeembeleid veilig aan."
   },
   "pl-PL": {
     "_meta": {
@@ -6132,7 +6216,13 @@
     "MsgCacheQueued": "Czyszczenie pamięci dodane do kolejki końcowej.",
     "BtnResetSetup": "Resetuj wybór",
     "BtnRollbackChanges": "Cofnij zmiany",
-    "LblEditShort": "Edytuj"
+    "LblEditShort": "Edytuj",
+    "StepAppsSubtitle": "Wybierz aplikacje i narzędzia do czystej instalacji przez Winget.",
+    "StepDnsGpuTitle": "Sieć, Zasilanie i Sterowniki",
+    "StepDnsGpuSubtitle": "Skonfiguruj DNS, plan zasilania, diagnostykę GPU i podstawowe środowiska.",
+    "StepDnsGpuBadge": "SIEĆ · SPRZĘT",
+    "StepCleanupSubtitle": "Usuń zbędne aplikacje, elementy autostartu, usługi i pamięć podręczną.",
+    "StepTweaksSubtitle": "Bezpiecznie dostosuj prywatność, wydajność, interfejs i zasady systemu."
   },
   "uk-UA": {
     "_meta": {
@@ -6541,7 +6631,13 @@
     "MsgCacheQueued": "Очищення кешу додано до черги.",
     "BtnResetSetup": "Скинути вибір",
     "BtnRollbackChanges": "Повернути зміни",
-    "LblEditShort": "Змінити"
+    "LblEditShort": "Змінити",
+    "StepAppsSubtitle": "Виберіть програми та інструменти для чистого встановлення через Winget.",
+    "StepDnsGpuTitle": "Мережа, живлення та драйвери",
+    "StepDnsGpuSubtitle": "Налаштуйте DNS, схему живлення, діагностику GPU та базові середовища.",
+    "StepDnsGpuBadge": "МЕРЕЖА · ОБЛАДНАННЯ",
+    "StepCleanupSubtitle": "Приберіть зайві стандартні додатки, автозапуск, служби та тимчасові кеші.",
+    "StepTweaksSubtitle": "Безпечно налаштуйте приватність, швидкодію, інтерфейс і політики системи."
   },
   "hi-IN": {
     "_meta": {
@@ -6950,7 +7046,13 @@
     "MsgCacheQueued": "कैश सफाई अंतिम कतार में जोड़ी गई।",
     "BtnResetSetup": "चयन रीसेट करें",
     "BtnRollbackChanges": "बदलाव वापस लें",
-    "LblEditShort": "संपादित"
+    "LblEditShort": "संपादित",
+    "StepAppsSubtitle": "Winget के माध्यम से स्वच्छ रूप से इंस्टॉल करने के लिए ऐप्स और टूल चुनें।",
+    "StepDnsGpuTitle": "नेटवर्क, पावर और ड्राइवर",
+    "StepDnsGpuSubtitle": "DNS, पावर प्लान, GPU डायग्नोस्टिक्स और मुख्य रनटाइम कॉन्फ़िगर करें।",
+    "StepDnsGpuBadge": "नेटवर्क · हार्डवेयर",
+    "StepCleanupSubtitle": "बिल्ट-इन ब्लोटवेयर, स्टार्टअप आइटम, सेवाएं और अस्थायी कैश साफ़ करें।",
+    "StepTweaksSubtitle": "गोपनीयता, प्रदर्शन, UI और सिस्टम नीतियों को सुरक्षित रूप से समायोजित करें।"
   },
   "id-ID": {
     "_meta": {
@@ -7359,7 +7461,13 @@
     "MsgCacheQueued": "Pembersihan cache masuk antrean akhir.",
     "BtnResetSetup": "Reset Pilihan",
     "BtnRollbackChanges": "Urungkan Perubahan",
-    "LblEditShort": "Ubah"
+    "LblEditShort": "Ubah",
+    "StepAppsSubtitle": "Pilih aplikasi dan alat untuk dipasang secara bersih melalui Winget.",
+    "StepDnsGpuTitle": "Jaringan, Daya & Driver",
+    "StepDnsGpuSubtitle": "Atur DNS, paket daya, diagnostik GPU, dan runtime inti.",
+    "StepDnsGpuBadge": "JARINGAN · PERANGKAT KERAS",
+    "StepCleanupSubtitle": "Bersihkan bloatware bawaan, item startup, layanan, dan cache sementara.",
+    "StepTweaksSubtitle": "Sesuaikan privasi, performa, antarmuka, dan kebijakan sistem dengan aman."
   },
   "vi-VN": {
     "_meta": {
@@ -7768,7 +7876,13 @@
     "MsgCacheQueued": "Đã đưa dọn bộ nhớ đệm vào hàng đợi cuối.",
     "BtnResetSetup": "Đặt lại lựa chọn",
     "BtnRollbackChanges": "Hoàn tác thay đổi",
-    "LblEditShort": "Sửa"
+    "LblEditShort": "Sửa",
+    "StepAppsSubtitle": "Chọn ứng dụng và công cụ để cài đặt sạch sẽ qua Winget.",
+    "StepDnsGpuTitle": "Mạng, Nguồn & Trình điều khiển",
+    "StepDnsGpuSubtitle": "Cấu hình DNS, chế độ nguồn, chẩn đoán GPU và các runtime cốt lõi.",
+    "StepDnsGpuBadge": "MẠNG · PHẦN CỨNG",
+    "StepCleanupSubtitle": "Dọn dẹp ứng dụng thừa có sẵn, mục khởi động, dịch vụ và bộ nhớ đệm.",
+    "StepTweaksSubtitle": "Tinh chỉnh quyền riêng tư, hiệu năng, giao diện và chính sách hệ thống an toàn."
   },
   "th-TH": {
     "_meta": {
@@ -8177,7 +8291,13 @@
     "MsgCacheQueued": "เพิ่มการล้างแคชลงคิวแล้ว",
     "BtnResetSetup": "รีเซ็ตการเลือก",
     "BtnRollbackChanges": "ย้อนคืนการเปลี่ยนแปลง",
-    "LblEditShort": "แก้ไข"
+    "LblEditShort": "แก้ไข",
+    "StepAppsSubtitle": "เลือกแอปและเครื่องมือเพื่อติดตั้งอย่างสะอาดผ่าน Winget",
+    "StepDnsGpuTitle": "เครือข่าย พลังงาน และไดรเวอร์",
+    "StepDnsGpuSubtitle": "ตั้งค่า DNS แผนพลังงาน การวินิจฉัย GPU และรันไทม์หลัก",
+    "StepDnsGpuBadge": "เครือข่าย · ฮาร์ดแวร์",
+    "StepCleanupSubtitle": "ลบแอปที่ไม่จำเป็น รายการเริ่มต้น บริการ และแคชชั่วคราว",
+    "StepTweaksSubtitle": "ปรับแต่งความเป็นส่วนตัว ประสิทธิภาพ อินเทอร์เฟซ และนโยบายระบบอย่างปลอดภัย"
   },
   "sv-SE": {
     "_meta": {
@@ -8586,7 +8706,13 @@
     "MsgCacheQueued": "Cacherensning köad till slutet.",
     "BtnResetSetup": "Återställ val",
     "BtnRollbackChanges": "Ångra ändringar",
-    "LblEditShort": "Ändra"
+    "LblEditShort": "Ändra",
+    "StepAppsSubtitle": "Välj appar och verktyg att installera rent via Winget.",
+    "StepDnsGpuTitle": "Nätverk, Ström & Drivrutiner",
+    "StepDnsGpuSubtitle": "Konfigurera DNS, energischema, GPU-diagnostik och kärnkörtider.",
+    "StepDnsGpuBadge": "NÄTVERK · HÅRDVARA",
+    "StepCleanupSubtitle": "Rensa förinstallerad bloatware, autostart, tjänster och tillfälliga cachefiler.",
+    "StepTweaksSubtitle": "Finjustera integritet, prestanda, gränssnitt och systemprinciper säkert."
   },
   "cs-CZ": {
     "_meta": {
@@ -8995,7 +9121,13 @@
     "MsgCacheQueued": "Čištění mezipaměti zařazeno do fronty.",
     "BtnResetSetup": "Obnovit výběr",
     "BtnRollbackChanges": "Vrátit změny",
-    "LblEditShort": "Upravit"
+    "LblEditShort": "Upravit",
+    "StepAppsSubtitle": "Vyberte aplikace a nástroje pro čistou instalaci přes Winget.",
+    "StepDnsGpuTitle": "Síť, Napájení a Ovladače",
+    "StepDnsGpuSubtitle": "Nastavte DNS, schéma napájení, diagnostiku GPU a základní běhová prostředí.",
+    "StepDnsGpuBadge": "SÍŤ · HARDWARE",
+    "StepCleanupSubtitle": "Odstraňte předinstalovaný balast, položky po spuštění, služby a mezipaměť.",
+    "StepTweaksSubtitle": "Bezpečně upravte soukromí, výkon, rozhraní a systémové zásady."
   },
   "ro-RO": {
     "_meta": {
@@ -9404,7 +9536,13 @@
     "MsgCacheQueued": "Curățarea cache adăugată în coada finală.",
     "BtnResetSetup": "Resetează selecția",
     "BtnRollbackChanges": "Anulează modificările",
-    "LblEditShort": "Editează"
+    "LblEditShort": "Editează",
+    "StepAppsSubtitle": "Alegeți aplicațiile și instrumentele de instalat curat prin Winget.",
+    "StepDnsGpuTitle": "Rețea, Energie și Drivere",
+    "StepDnsGpuSubtitle": "Configurați DNS, planul de alimentare, diagnosticarea GPU și runtime-urile.",
+    "StepDnsGpuBadge": "REȚEA · HARDWARE",
+    "StepCleanupSubtitle": "Curățați aplicațiile inutile preinstalate, elementele de pornire, serviciile și cache-ul.",
+    "StepTweaksSubtitle": "Ajustați în siguranță confidențialitatea, performanța, interfața și politicile."
   },
   "el-GR": {
     "_meta": {
@@ -9813,6 +9951,12 @@
     "MsgCacheQueued": "Ο καθαρισμός μπήκε στην ουρά.",
     "BtnResetSetup": "Επαναφορά επιλογών",
     "BtnRollbackChanges": "Αναίρεση αλλαγών",
-    "LblEditShort": "Επεξεργ."
+    "LblEditShort": "Επεξεργ.",
+    "StepAppsSubtitle": "Επιλέξτε εφαρμογές και εργαλεία για καθαρή εγκατάσταση μέσω Winget.",
+    "StepDnsGpuTitle": "Δίκτυο, Ενέργεια & Οδηγοί",
+    "StepDnsGpuSubtitle": "Ρυθμίστε DNS, σχέδιο ενέργειας, διαγνωστικά GPU και βασικά runtimes.",
+    "StepDnsGpuBadge": "ΔΙΚΤΥΟ · ΥΛΙΚΟ",
+    "StepCleanupSubtitle": "Καθαρίστε περιττές προεγκατεστημένες εφαρμογές, εκκίνηση, υπηρεσίες και cache.",
+    "StepTweaksSubtitle": "Ρυθμίστε με ασφάλεια το απόρρητο, την απόδοση, το περιβάλλον και τις πολιτικές."
   }
 }
