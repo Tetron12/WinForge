@@ -1534,6 +1534,13 @@ $scan58Src = Get-Content -LiteralPath (Join-Path $root "functions\UI.Scanners.ps
 $resp58Ok = ($scan58Src -match '\$topCols = if \(\$tw -le 0 -or \$tw -ge 620\) \{ 2 \} else \{ 1 \}')
 Assert-True ($xaml58Ok -and $resp58Ok) "Wave 58: Unified obsidian-glass cards, step headers, 2-col runtime/cleanup plates & nav pill verified"
 
+# 59. Generated Orbital Halo + Drifting Aurora Sweep Layered WPF Animations
+$compile59Src = Get-Content -LiteralPath (Join-Path $root "Compile.ps1") -Raw
+$ui59Src = Get-Content -LiteralPath (Join-Path $root "functions\UI.ps1") -Raw
+$assets59Ok = (Test-Path -LiteralPath (Join-Path $root "assets\winforge_halo.png")) -and (Test-Path -LiteralPath (Join-Path $root "assets\winforge_aurora_sweep.jpg")) -and ($compile59Src -match 'HaloPng') -and ($compile59Src -match 'AuroraSweepJpg')
+$xaml59Ok = ($xamlSrc52 -match 'x:Name="ImgHomeHalo"') -and ($xamlSrc52 -match 'x:Name="ImgRunHalo"') -and ($xamlSrc52 -match 'x:Name="ImgAuroraSweep"') -and ($xamlSrc52 -match 'AutoReverse="True"') -and ($ui59Src -match 'ImgHomeHalo') -and ($ui59Src -match 'ImgAuroraSweep')
+Assert-True ($assets59Ok -and $xaml59Ok) "Wave 59: Image-generated orbital halo, aurora silk sweep & continuous WPF Storyboard animations verified"
+
 Remove-Item -LiteralPath $distScript -Force -ErrorAction SilentlyContinue
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })

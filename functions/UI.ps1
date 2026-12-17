@@ -118,6 +118,17 @@ function Show-WinForgeUI {
             $hdrImg = ConvertFrom-WinForgeBase64Image $sync.configs.assets.HeaderJpg
             if ($hdrImg) { $sync.Controls["ImgHeaderBg"].Source = $hdrImg }
         }
+        if ($sync.configs.assets.AuroraSweepJpg -and $sync.Controls["ImgAuroraSweep"]) {
+            $sweepImg = ConvertFrom-WinForgeBase64Image $sync.configs.assets.AuroraSweepJpg
+            if ($sweepImg) { $sync.Controls["ImgAuroraSweep"].Source = $sweepImg }
+        }
+        if ($sync.configs.assets.HaloPng) {
+            $haloImg = ConvertFrom-WinForgeBase64Image $sync.configs.assets.HaloPng
+            if ($haloImg) {
+                if ($sync.Controls["ImgHomeHalo"]) { $sync.Controls["ImgHomeHalo"].Source = $haloImg }
+                if ($sync.Controls["ImgRunHalo"]) { $sync.Controls["ImgRunHalo"].Source = $haloImg }
+            }
+        }
         if ($sync.configs.assets.LogoIco) {
             $icoImg = ConvertFrom-WinForgeBase64Image $sync.configs.assets.LogoIco
             if ($icoImg) { $window.Icon = $icoImg }
