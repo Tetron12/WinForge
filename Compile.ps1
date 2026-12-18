@@ -45,7 +45,7 @@ function Expand-WinForgeGzipJson {
 '@)
 $cfgFiles = Get-ChildItem -Path (Join-Path $root "config") -Filter "*.json" | Sort-Object Name
 foreach ($c in $cfgFiles) {
-    $rawJson = [System.IO.File]::ReadAllText($c.FullName, [System.Text.Encoding]::UTF8)
+    $rawJson = [System.IO.File]::ReadAllText($c.FullName, [System.Text.Encoding]::UTF8) -replace "`r`n", "`n" -replace "`r", "`n"
     $jsonBytes = [System.Text.Encoding]::UTF8.GetBytes($rawJson)
     $msOut = New-Object System.IO.MemoryStream
     $gzOut = New-Object System.IO.Compression.GZipStream ($msOut, [System.IO.Compression.CompressionLevel]::Optimal, $true)
