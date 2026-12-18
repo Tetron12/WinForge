@@ -1236,5 +1236,83 @@ function Show-WinForgeUI {
         Write-WinForgeLog -Level "ERROR" -Component "UI" -Message "Handled UI exception: $msg"
     })
     $window.Add_Closed({ Close-WinForgeRunspacePool })
+    $window.Add_StateChanged({ Sync-WinForgeAmbientAnimations })
+    if ($sync.Controls["BorderReviewRunning"]) {
+        $sync.Controls["BorderReviewRunning"].Add_IsVisibleChanged({ Sync-WinForgeAmbientAnimations })
+    }
+    if ($sync.Controls["BorderReviewResult"]) {
+        $sync.Controls["BorderReviewResult"].Add_IsVisibleChanged({
+            if ($sync.Controls["BorderReviewResult"].Visibility -eq [System.Windows.Visibility]::Visible) {
+                Start-WinForgeBannerEntrance -Element $sync.Controls["BorderReviewResult"]
+            }
+        })
+    }
+    $window.Add_Loaded({ Sync-WinForgeAmbientAnimations })
     $null = $window.ShowDialog()
+}
+
+function Sync-WinForgeAmbientAnimations {
+    <# Starts, pauses, or stops ambient WPF Storyboards based on Reduced Motion, WindowState, active step, and running banner visibility. #>
+    if (-not ($sync -and $sync.Form -and $sync.Controls)) { return }
+    $allowAnim = $true
+    try { $allowAnim = [bool][System.Windows.SystemParameters]::ClientAreaAnimation } catch { $allowAnim = $true }
+    $isMin = ($sync.Form.WindowState -eq [System.Windows.WindowState]::Minimized)
+    $active = $allowAnim -and (-not $isMin)
+    $step = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
+    $runVis = ($sync.Controls["BorderReviewRunning"] -and $sync.Controls["BorderReviewRunning"].Visibility -eq [System.Windows.Visibility]::Visible)
+
+    if (-not $sync.AmbientAnimState) { $sync.AmbientAnimState = @{} }
+    $plan = @(
+        @{ Key = "AnimHeaderBg";    Target = "ImgHeaderBg";    Run = $active },
+        @{ Key = "AnimAuroraSweep"; Target = "ImgAuroraSweep"; Run = $active },
+        @{ Key = "AnimHomeHalo";    Target = "ImgHomeHalo";    Run = ($active -and $step -eq 0) },
+        @{ Key = "AnimHomeEmblem";  Target = "HomeEmblemCard"; Run = ($active -and $step -eq 0) },
+        @{ Key = "AnimRunHalo";     Target = "ImgRunHalo";     Run = ($active -and $runVis) },
+        @{ Key = "AnimRunInner";    Target = "RunHaloRing";    Run = ($active -and $runVis) }
+    )
+    foreach ($p in $plan) {
+        $el = $sync.Controls[$p.Target]
+        if (-not $el) { continue }
+        $sb = $sync.Form.Resources[$p.Key]
+        if (-not $sb) { continue }
+        $wasRun = [bool]$sync.AmbientAnimState[$p.Key]
+        try {
+            if ($p.Run -and (-not $wasRun)) {
+                $sb.Begin($el, $true)
+                $sync.AmbientAnimState[$p.Key] = $true
+            } elseif ((-not $p.Run) -and $wasRun) {
+                $sb.Stop($el)
+                $sync.AmbientAnimState[$p.Key] = $false
+            }
+        } catch { }
+    }
+}
+
+function Start-WinForgeBannerEntrance {
+    <# Plays a crisp Fade + Scale + Lift entrance animation on result banners when Reduced Motion is off. #>
+    param([Parameter(Mandatory = $true)]$Element)
+    $allowAnim = $true
+    try { $allowAnim = [bool][System.Windows.SystemParameters]::ClientAreaAnimation } catch { $allowAnim = $true }
+    if (-not $allowAnim) { return }
+    try {
+        $dur = New-Object System.Windows.Duration ([TimeSpan]::FromMilliseconds(280))
+        $ease = New-Object System.Windows.Media.Animation.CubicEase
+        $ease.EasingMode = [System.Windows.Media.Animation.EasingMode]::EaseOut
+
+        $op = New-Object System.Windows.Media.Animation.DoubleAnimation 0.0, 1.0, $dur
+        $op.EasingFunction = $ease
+        $Element.BeginAnimation([System.Windows.UIElement]::OpacityProperty, $op)
+
+        if ($Element.RenderTransform -is [System.Windows.Media.TransformGroup] -and $Element.RenderTransform.Children.Count -ge 2) {
+            $sc = $Element.RenderTransform.Children[0]
+            $tr = $Element.RenderTransform.Children[1]
+            $sAnim = New-Object System.Windows.Media.Animation.DoubleAnimation 0.96, 1.0, $dur
+            $sAnim.EasingFunction = $ease
+            $yAnim = New-Object System.Windows.Media.Animation.DoubleAnimation 10.0, 0.0, $dur
+            $yAnim.EasingFunction = $ease
+            $sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleXProperty, $sAnim)
+            $sc.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleYProperty, $sAnim)
+            $tr.BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, $yAnim)
+        }
+    } catch { }
 }

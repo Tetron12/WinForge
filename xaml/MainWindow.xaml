@@ -33,6 +33,33 @@
             <GradientStop Color="#4F90E6" Offset="1"/>
         </LinearGradientBrush>
 
+        <!-- Controllable Ambient Storyboards (paused when minimized, hidden, or Reduced Motion enabled) -->
+        <Storyboard x:Key="AnimHeaderBg" RepeatBehavior="Forever" AutoReverse="True">
+            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="1.02" To="1.08" Duration="0:0:22"/>
+            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="1.02" To="1.08" Duration="0:0:22"/>
+        </Storyboard>
+        <Storyboard x:Key="AnimAuroraSweep" RepeatBehavior="Forever" AutoReverse="True">
+            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(TranslateTransform.X)" From="-18" To="18" Duration="0:0:18"/>
+            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(TranslateTransform.Y)" From="12" To="-12" Duration="0:0:18"/>
+            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.14" To="0.30" Duration="0:0:12"/>
+        </Storyboard>
+        <Storyboard x:Key="AnimHomeHalo">
+            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(RotateTransform.Angle)" From="0" To="360" Duration="0:0:18" RepeatBehavior="Forever"/>
+            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(ScaleTransform.ScaleX)" From="0.98" To="1.05" Duration="0:0:3.4" AutoReverse="True" RepeatBehavior="Forever"/>
+            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(ScaleTransform.ScaleY)" From="0.98" To="1.05" Duration="0:0:3.4" AutoReverse="True" RepeatBehavior="Forever"/>
+            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.62" To="0.92" Duration="0:0:3.4" AutoReverse="True" RepeatBehavior="Forever"/>
+        </Storyboard>
+        <Storyboard x:Key="AnimHomeEmblem" RepeatBehavior="Forever" AutoReverse="True">
+            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="1.0" To="1.024" Duration="0:0:3.4"/>
+            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="1.0" To="1.024" Duration="0:0:3.4"/>
+        </Storyboard>
+        <Storyboard x:Key="AnimRunHalo" RepeatBehavior="Forever">
+            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" From="0" To="360" Duration="0:0:1.6"/>
+        </Storyboard>
+        <Storyboard x:Key="AnimRunInner" RepeatBehavior="Forever">
+            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" From="360" To="0" Duration="0:0:1.1"/>
+        </Storyboard>
+
         <Style TargetType="TextBlock">
             <Setter Property="Foreground" Value="#F8FAFC"/>
         </Style>
@@ -338,13 +365,32 @@
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="bd" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="8" Padding="{TemplateBinding Padding}">
+                                CornerRadius="8" Padding="{TemplateBinding Padding}" RenderTransformOrigin="0.5,0.5">
+                            <Border.RenderTransform>
+                                <ScaleTransform x:Name="secScale" ScaleX="1" ScaleY="1"/>
+                            </Border.RenderTransform>
                             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="bd" Property="Background" Value="#1D2A3F"/>
                                 <Setter TargetName="bd" Property="BorderBrush" Value="#3B5170"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="secScale" Storyboard.TargetProperty="ScaleX" To="1.015" Duration="0:0:0.13"/>
+                                            <DoubleAnimation Storyboard.TargetName="secScale" Storyboard.TargetProperty="ScaleY" To="1.015" Duration="0:0:0.13"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="secScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.13"/>
+                                            <DoubleAnimation Storyboard.TargetName="secScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.13"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="bd" Property="Opacity" Value="0.86"/>
@@ -397,13 +443,32 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="11" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="11" Padding="{TemplateBinding Padding}" RenderTransformOrigin="0.5,0.5">
+                            <Border.RenderTransform>
+                                <ScaleTransform x:Name="revScale" ScaleX="1" ScaleY="1"/>
+                            </Border.RenderTransform>
                             <ContentPresenter/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="bd" Property="Background" Value="#182438"/>
                                 <Setter TargetName="bd" Property="BorderBrush" Value="#4F90E6"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="revScale" Storyboard.TargetProperty="ScaleX" To="1.012" Duration="0:0:0.14"/>
+                                            <DoubleAnimation Storyboard.TargetName="revScale" Storyboard.TargetProperty="ScaleY" To="1.012" Duration="0:0:0.14"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="revScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.14"/>
+                                            <DoubleAnimation Storyboard.TargetName="revScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.14"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="bd" Property="BorderBrush" Value="#7DD3FC"/>
@@ -591,35 +656,14 @@
                     <Image.RenderTransform>
                         <ScaleTransform ScaleX="1.02" ScaleY="1.02"/>
                     </Image.RenderTransform>
-                    <Image.Triggers>
-                        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                            <BeginStoryboard>
-                                <Storyboard RepeatBehavior="Forever" AutoReverse="True">
-                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="1.02" To="1.08" Duration="0:0:22"/>
-                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="1.02" To="1.08" Duration="0:0:22"/>
-                                </Storyboard>
-                            </BeginStoryboard>
-                        </EventTrigger>
-                    </Image.Triggers>
                 </Image>
-                <Image x:Name="ImgAuroraSweep" Stretch="UniformToFill" Opacity="0.18" RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
+                <Image x:Name="ImgAuroraSweep" Stretch="UniformToFill" Opacity="0.20" RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
                     <Image.RenderTransform>
                         <TransformGroup>
                             <ScaleTransform ScaleX="1.08" ScaleY="1.08"/>
-                            <TranslateTransform X="-16" Y="10"/>
+                            <TranslateTransform X="-18" Y="12"/>
                         </TransformGroup>
                     </Image.RenderTransform>
-                    <Image.Triggers>
-                        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                            <BeginStoryboard>
-                                <Storyboard RepeatBehavior="Forever" AutoReverse="True">
-                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(TranslateTransform.X)" From="-16" To="16" Duration="0:0:18"/>
-                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(TranslateTransform.Y)" From="10" To="-10" Duration="0:0:18"/>
-                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.12" To="0.28" Duration="0:0:12"/>
-                                </Storyboard>
-                            </BeginStoryboard>
-                        </EventTrigger>
-                    </Image.Triggers>
                 </Image>
                 <Border IsHitTestVisible="False">
                     <Border.Background>
@@ -658,40 +702,14 @@
                                                             <ScaleTransform ScaleX="1" ScaleY="1"/>
                                                         </TransformGroup>
                                                     </Image.RenderTransform>
-                                                    <Image.Triggers>
-                                                        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                                                            <BeginStoryboard>
-                                                                <Storyboard RepeatBehavior="Forever">
-                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(RotateTransform.Angle)" From="0" To="360" Duration="0:0:18"/>
-                                                                </Storyboard>
-                                                            </BeginStoryboard>
-                                                            <BeginStoryboard>
-                                                                <Storyboard RepeatBehavior="Forever" AutoReverse="True">
-                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(ScaleTransform.ScaleX)" From="0.98" To="1.05" Duration="0:0:3.4"/>
-                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(ScaleTransform.ScaleY)" From="0.98" To="1.05" Duration="0:0:3.4"/>
-                                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.62" To="0.92" Duration="0:0:3.4"/>
-                                                                </Storyboard>
-                                                            </BeginStoryboard>
-                                                        </EventTrigger>
-                                                    </Image.Triggers>
                                                 </Image>
-                                                <Border Width="106" Height="106" CornerRadius="25" Background="#D9131C2C" BorderBrush="#35588A" BorderThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                                <Border x:Name="HomeEmblemCard" Width="106" Height="106" CornerRadius="25" Background="#D9131C2C" BorderBrush="#35588A" BorderThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
                                                     <Border.Effect>
                                                         <DropShadowEffect Color="#4F90E6" BlurRadius="32" ShadowDepth="0" Opacity="0.42"/>
                                                     </Border.Effect>
                                                     <Border.RenderTransform>
                                                         <ScaleTransform ScaleX="1" ScaleY="1"/>
                                                     </Border.RenderTransform>
-                                                    <Border.Triggers>
-                                                        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                                                            <BeginStoryboard>
-                                                                <Storyboard RepeatBehavior="Forever" AutoReverse="True">
-                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="1.0" To="1.024" Duration="0:0:3.4"/>
-                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="1.0" To="1.024" Duration="0:0:3.4"/>
-                                                                </Storyboard>
-                                                            </BeginStoryboard>
-                                                        </EventTrigger>
-                                                    </Border.Triggers>
                                                     <Image x:Name="ImgHomeLogo" Width="86" Height="86" RenderOptions.BitmapScalingMode="HighQuality" Stretch="UniformToFill" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                                 </Border>
                                             </Grid>
@@ -2041,29 +2059,11 @@
                                                             <Image.RenderTransform>
                                                                 <RotateTransform Angle="0"/>
                                                             </Image.RenderTransform>
-                                                            <Image.Triggers>
-                                                                <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                                                                    <BeginStoryboard>
-                                                                        <Storyboard RepeatBehavior="Forever">
-                                                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" From="0" To="360" Duration="0:0:1.6"/>
-                                                                        </Storyboard>
-                                                                    </BeginStoryboard>
-                                                                </EventTrigger>
-                                                            </Image.Triggers>
                                                         </Image>
-                                                        <Ellipse Width="12" Height="12" Stroke="#38BDF8" StrokeThickness="1.8" StrokeDashArray="8 5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" RenderTransformOrigin="0.5,0.5">
+                                                        <Ellipse x:Name="RunHaloRing" Width="12" Height="12" Stroke="#38BDF8" StrokeThickness="1.8" StrokeDashArray="8 5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" RenderTransformOrigin="0.5,0.5">
                                                             <Ellipse.RenderTransform>
                                                                 <RotateTransform Angle="0"/>
                                                             </Ellipse.RenderTransform>
-                                                            <Ellipse.Triggers>
-                                                                <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                                                                    <BeginStoryboard>
-                                                                        <Storyboard RepeatBehavior="Forever">
-                                                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" From="360" To="0" Duration="0:0:1.1"/>
-                                                                        </Storyboard>
-                                                                    </BeginStoryboard>
-                                                                </EventTrigger>
-                                                            </Ellipse.Triggers>
                                                         </Ellipse>
                                                     </Grid>
                                                     <TextBlock Tag="loc:ReviewRunningTitle" Text="Applying your setup..." FontWeight="SemiBold" FontSize="13.5" Foreground="#E0F2FE" VerticalAlignment="Center"/>
@@ -2090,7 +2090,13 @@
                                         </StackPanel>
                                     </Border>
 
-                                    <Border x:Name="BorderReviewResult" Background="#11261F" BorderBrush="#225943" BorderThickness="1" CornerRadius="10" Padding="13,11" Margin="0,0,0,9" Visibility="Collapsed">
+                                    <Border x:Name="BorderReviewResult" Background="#11261F" BorderBrush="#225943" BorderThickness="1" CornerRadius="10" Padding="13,11" Margin="0,0,0,9" Visibility="Collapsed" RenderTransformOrigin="0.5,0.5">
+                                        <Border.RenderTransform>
+                                            <TransformGroup>
+                                                <ScaleTransform ScaleX="1" ScaleY="1"/>
+                                                <TranslateTransform Y="0"/>
+                                            </TransformGroup>
+                                        </Border.RenderTransform>
                                         <StackPanel>
                                             <TextBlock x:Name="TxtReviewResultTitle" Text="Setup Completed" FontWeight="SemiBold" FontSize="13.5" Foreground="#3DB58A"/>
                                             <TextBlock x:Name="TxtReviewResultDetail" Text="" FontSize="12" Foreground="#E2E8F0" Margin="0,3,0,0" TextWrapping="Wrap"/>

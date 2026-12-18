@@ -309,8 +309,8 @@ Assert-True ($spacedDeb -eq 0) "Zero whitespace characters in appx_debloat.json 
 $aiTw = $sync.configs.tweaks | Where-Object { $_.Id -eq "WPFTweaksWindowsAI" } | Select-Object -First 1
 $aiUndoOk = $aiTw -and $aiTw.UndoScript -and (($aiTw.UndoScript -join " ") -match "WSAIFabricSvc")
 $noSubsetDups = $true # v1.0.0: Standard intentionally pre-selects all granular telemetry/ad tweaks; value conflicts are guarded in Section 50
-$cancelFnOk = ($null -ne (Get-Command Confirm-WinForgeHomeQuickApply -ErrorAction SilentlyContinue))
-Assert-True ($aiUndoOk -and $noSubsetDups -and $cancelFnOk) "WPFTweaksWindowsAI UndoScript, Standard subset tweak policy, and safe QuickApply/Cancel hooks verified"
+$cancelFnOk = ($null -eq (Get-Command Confirm-WinForgeHomeQuickApply -ErrorAction SilentlyContinue))
+Assert-True ($aiUndoOk -and $noSubsetDups -and $cancelFnOk) "WPFTweaksWindowsAI UndoScript, Standard subset tweak policy, and obsolete QuickApply cleanup verified"
 
 $operaApp = $sync.configs.applications | Where-Object { $_.Id -eq "opera" } | Select-Object -First 1
 $operaVis = Get-WinForgeAppVisual -AppId "opera" -Category "Browsers"
@@ -1540,6 +1540,13 @@ $ui59Src = Get-Content -LiteralPath (Join-Path $root "functions\UI.ps1") -Raw
 $assets59Ok = (Test-Path -LiteralPath (Join-Path $root "assets\winforge_halo.png")) -and (Test-Path -LiteralPath (Join-Path $root "assets\winforge_aurora_sweep.jpg")) -and ($compile59Src -match 'HaloPng') -and ($compile59Src -match 'AuroraSweepJpg')
 $xaml59Ok = ($xamlSrc52 -match 'x:Name="ImgHomeHalo"') -and ($xamlSrc52 -match 'x:Name="ImgRunHalo"') -and ($xamlSrc52 -match 'x:Name="ImgAuroraSweep"') -and ($xamlSrc52 -match 'AutoReverse="True"') -and ($ui59Src -match 'ImgHomeHalo') -and ($ui59Src -match 'ImgAuroraSweep')
 Assert-True ($assets59Ok -and $xaml59Ok) "Wave 59: Image-generated orbital halo, aurora silk sweep & continuous WPF Storyboard animations verified"
+
+# 60. Smart Controllable Animations, Hover Lifts, Gzip Bundle Compression & Live WU Policy Wiring
+$cmdSize60KB = [math]::Round((Get-Item -LiteralPath (Join-Path $root "dist\WinForge.cmd")).Length / 1KB, 1)
+$anim60Ok = ($xamlSrc52 -match 'x:Key="AnimHomeHalo"') -and ($xamlSrc52 -match 'x:Key="AnimAuroraSweep"') -and ($xamlSrc52 -match 'x:Name="secScale"') -and ($xamlSrc52 -match 'x:Name="revScale"') -and ($xamlSrc52 -match 'x:Name="HomeEmblemCard"') -and ($ui59Src -match 'ClientAreaAnimation') -and ($ui59Src -match 'Sync-WinForgeAmbientAnimations') -and ($ui59Src -match 'Start-WinForgeBannerEntrance')
+$comp60Ok = ($compile59Src -match 'Expand-WinForgeGzipJson') -and ($cmdSize60KB -lt 2600)
+$wuWire60Ok = ($wizSrc56 -match 'Get-WinForgeWindowsUpdatePolicy') -and ($null -eq (Get-Command Confirm-WinForgeHomeQuickApply -ErrorAction SilentlyContinue))
+Assert-True ($anim60Ok -and $comp60Ok -and $wuWire60Ok) "Wave 60: Smart Reduced-Motion animations, button/card hover lifts, gzip bundle ($cmdSize60KB KB) & live WU policy verified"
 
 Remove-Item -LiteralPath $distScript -Force -ErrorAction SilentlyContinue
 

@@ -28,14 +28,32 @@ foreach ($f in $funcFiles) {
     $null = $sb.AppendLine([System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8))
 }
 
-# 3. Embed all JSON configs
+# 3. Embed all JSON configs (gzip + Base64 compressed for compact single-file bundle & faster startup)
+$null = $sb.AppendLine(@'
+function Expand-WinForgeGzipJson {
+    param([Parameter(Mandatory = $true)][string]$Base64Gzip)
+    $bytes = [Convert]::FromBase64String($Base64Gzip)
+    $ms = New-Object System.IO.MemoryStream (,$bytes)
+    try {
+        $gz = New-Object System.IO.Compression.GZipStream ($ms, [System.IO.Compression.CompressionMode]::Decompress)
+        try {
+            $sr = New-Object System.IO.StreamReader ($gz, [System.Text.Encoding]::UTF8)
+            try { return ($sr.ReadToEnd() | ConvertFrom-Json) } finally { $sr.Dispose() }
+        } finally { $gz.Dispose() }
+    } finally { $ms.Dispose() }
+}
+'@)
 $cfgFiles = Get-ChildItem -Path (Join-Path $root "config") -Filter "*.json" | Sort-Object Name
 foreach ($c in $cfgFiles) {
     $rawJson = [System.IO.File]::ReadAllText($c.FullName, [System.Text.Encoding]::UTF8)
-    $safeJson = $rawJson -replace "(?m)^'@", "' @"
-    $null = $sb.AppendLine("`$sync.configs.$($c.BaseName) = @'")
-    $null = $sb.AppendLine($safeJson)
-    $null = $sb.AppendLine("'@ | ConvertFrom-Json")
+    $jsonBytes = [System.Text.Encoding]::UTF8.GetBytes($rawJson)
+    $msOut = New-Object System.IO.MemoryStream
+    $gzOut = New-Object System.IO.Compression.GZipStream ($msOut, [System.IO.Compression.CompressionLevel]::Optimal, $true)
+    $gzOut.Write($jsonBytes, 0, $jsonBytes.Length)
+    $gzOut.Dispose()
+    $b64Gz = [Convert]::ToBase64String($msOut.ToArray())
+    $msOut.Dispose()
+    $null = $sb.AppendLine("`$sync.configs.$($c.BaseName) = Expand-WinForgeGzipJson '$b64Gz'")
 }
 
 # 4. Embed Base64 visual assets

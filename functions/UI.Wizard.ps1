@@ -189,6 +189,9 @@ function Set-WinForgeWizardStep {
     if ($clamped -eq 0) {
         Set-WinForgeExpressHomeView -ShowModules ([bool]$sync.InExpressModulesView)
     }
+    if (Get-Command Sync-WinForgeAmbientAnimations -ErrorAction SilentlyContinue) {
+        Sync-WinForgeAmbientAnimations
+    }
 
     if ($clamped -ge 1) {
         $bc = [System.Windows.Media.BrushConverter]::new()
@@ -660,7 +663,12 @@ function Sync-WinForgeUpdateAndPowerUi {
             (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "ManualNotify"; Display = (Get-WinForgeText -Key "UpPolManual") })),
             (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "Default";      Display = (Get-WinForgeText -Key "UpPolDefault") }))
         )
-        $curPol = if ($sync.SelectedUpdatePolicy) { [string]$sync.SelectedUpdatePolicy } else { "Keep" }
+        $curPol = if ($sync.SelectedUpdatePolicy) {
+            [string]$sync.SelectedUpdatePolicy
+        } elseif (Get-Command Get-WinForgeWindowsUpdatePolicy -ErrorAction SilentlyContinue) {
+            $detectedPol = [string](Get-WinForgeWindowsUpdatePolicy)
+            if ($detectedPol -in @("SecurityOnly", "ManualNotify")) { $detectedPol } else { "Keep" }
+        } else { "Keep" }
         $sync.UpdatePolicyItems = $upList
         $sync.UpdatingUpdateCombo = $true
         try {
@@ -1233,58 +1241,6 @@ function Update-WinForgeDnsBenchmarkUi {
             $sync.Controls["BadgeDnsDoh"].ToolTip = $null
         }
     }
-}
-
-function Confirm-WinForgeHomeQuickApply {
-    <# Prompts with exact profile counts before overwriting current wizard selections. #>
-    param([Parameter(Mandatory = $true)][string]$ProfileKey)
-    $preset = Resolve-WinForgePreset -PresetKey $ProfileKey
-    if (-not $preset) { return $false }
-
-    $wantApps = if ($sync.Controls -and $sync.Controls["ChkQuickApps"]) { [bool]$sync.Controls["ChkQuickApps"].IsChecked } else { $true }
-    $wantClean = if ($sync.Controls -and $sync.Controls["ChkQuickCleanup"]) { [bool]$sync.Controls["ChkQuickCleanup"].IsChecked } else { $true }
-    $wantTweaks = if ($sync.Controls -and $sync.Controls["ChkQuickTweaks"]) { [bool]$sync.Controls["ChkQuickTweaks"].IsChecked } else { $true }
-
-    $newApps = 0
-    if ($wantApps) {
-        if ($sync.AppItems) {
-            $newApps = @($sync.AppItems | Where-Object { ($preset.Apps -contains $_.Id) -and (-not (Test-WinForgeAppInstalled $_)) }).Count
-        } else {
-            $newApps = $preset.Apps.Count
-        }
-    }
-    $selAppObjs = if ($wantApps -and $sync.AppItems) { @($sync.AppItems | Where-Object { ($preset.Apps -contains $_.Id) -and (-not (Test-WinForgeAppInstalled $_)) }) } else { @() }
-    $gpuRtCnt = @(Get-WinForgeQueuedRuntimeItems -SelectedApps $selAppObjs).Count
-    if ($sync.GpuCardsModel) {
-        foreach ($gc in $sync.GpuCardsModel) {
-            if ($gc.QueuePrimaryTool -and $gc.PrimaryToolId) { $gpuRtCnt++ }
-            if ($gc.QueueDdu) { $gpuRtCnt++ }
-        }
-    }
-    $cleanCnt = if ($wantClean -and $sync.DebloatItems) {
-        @($sync.DebloatItems | Where-Object {
-            $isPres = if ($sync.InstalledAppxSet) { $sync.InstalledAppxSet.Contains($_.PackageId) } else { $true }
-            ($preset.DebloatDefaultSafe -and $_.SelectedByDefault -and $isPres)
-        }).Count
-    } else { 0 }
-    if ($wantClean -and $preset.PSObject.Properties["ServiceModes"] -and $preset.ServiceModes) {
-        $svcPropCnt = if ($preset.ServiceModes -is [System.Collections.IDictionary]) { $preset.ServiceModes.Count } else { @($preset.ServiceModes.PSObject.Properties).Count }
-        $cleanCnt += $svcPropCnt
-    }
-    $twCnt = if ($wantTweaks) {
-        if ($sync.TweakItems) {
-            $isDesktop = ($sync.LastTelemetry -and (-not $sync.LastTelemetry.HasBattery))
-            @($sync.TweakItems | Where-Object {
-                $w = ($preset.Tweaks -contains $_.Id) -or (($ProfileKey -in @("DeveloperWorkstation", "GamingLowLatency")) -and $_.Id -eq "WinForge_UltimatePerformance" -and $isDesktop)
-                $w -and ($_.StateKey -ne "StatusApplied")
-            }).Count
-        } else { $preset.Tweaks.Count }
-    } else { 0 }
-
-    if (($newApps + $gpuRtCnt + $cleanCnt + $twCnt) -le 0) { return $false }
-    if (-not $sync.Form) { return $true }
-    $msg = Get-WinForgeText -Key "MsgConfirmApply" -FormatArgs @($newApps, $gpuRtCnt, $cleanCnt, $twCnt)
-    return ([System.Windows.MessageBox]::Show($sync.Form, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -eq [System.Windows.MessageBoxResult]::Yes)
 }
 
 function New-WinForgeDryRunCommandReport {
