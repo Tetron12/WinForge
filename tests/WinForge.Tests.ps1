@@ -1551,11 +1551,21 @@ Assert-True ($anim60Ok -and $comp60Ok -and $wuWire60Ok) "Wave 60: Smart Reduced-
 # 61. ProgressPreference Speed Fix, CIM Caching, Self-Cleanup Runtime, Semantic Search, Reboot Reasons & A11y
 $core61Src = Get-Content -LiteralPath (Join-Path $root "functions\Core.ps1") -Raw
 $start61Src = Get-Content -LiteralPath (Join-Path $root "scripts\start.ps1") -Raw
-$perf61Ok = ($core61Src -match '\$ProgressPreference = "SilentlyContinue"') -and ($core61Src -match 'StaticHardwareCache') -and ($compile59Src -match 'winforge_runtime_%RANDOM%_%RANDOM%\.ps1') -and ($start61Src -match 'PowerShell\.Exiting') -and ($start61Src -match 'WinForgeKeepSelfFile')
+$perf61Ok = ($core61Src -match '\$ProgressPreference = "SilentlyContinue"') -and ($core61Src -match 'StaticHardwareCache') -and ($compile59Src -match 'winforge_runtime_%RANDOM%_%RANDOM%\.ps1') -and ($start61Src -match 'Remove-WinForgeSelfRuntime') -and ($start61Src -match 'WinForgeKeepSelfFile')
 $semApp = [PSCustomObject]@{ Name = "Google Chrome"; WingetId = "Google.Chrome"; Description = "Web browser"; Category = "Browsers" }
 $semOk61 = (Test-WinForgeAppSearchMatch -App $semApp -Query "tarayici") -and (Test-WinForgeAppSearchMatch -App $semApp -Query "internet") -and (-not (Test-WinForgeAppSearchMatch -App $semApp -Query "muzik"))
-$a11y61Ok = (([regex]::Matches($xamlSrc52, 'AutomationProperties\.Name=')).Count -ge 12) -and ($wizSrc56 -match 'RebootReasons') -and ($ui59Src -match 'tweaks/cleanup')
+$a11y61Ok = (([regex]::Matches($xamlSrc52, 'AutomationProperties\.Name=')).Count -ge 12) -and ($wizSrc56 -match 'RebootReasons') -and ($ui59Src -match 'MsgProfileDroppedSummary')
 Assert-True ($perf61Ok -and $semOk61 -and $a11y61Ok) "Wave 61: Download ProgressPreference fix, CIM cache, runtime cleanup, TR/EN semantic search, reboot reasons & A11y verified"
+
+# 62. IPv6 Reset Fallback & Summary, WF1 Profile Share Code Roundtrip, 24-Locale Micro-Text & Step 5 Estimate
+$tw62Src = Get-Content -LiteralPath (Join-Path $root "functions\Tweaks.ps1") -Raw
+$ipv6Ok62 = ($tw62Src -match 'interface ipv6 set dnsservers') -and ($tw62Src -match 'AddressFamily IPv6') -and ($sync.configs.dns.PSObject.Properties | Where-Object { -not ($_.Value.Primary6 -and $_.Value.Secondary6) }).Count -eq 0
+$sync.SelectedHomeProfile = "EssentialFresh"
+$shareCode62 = Export-WinForgeProfileCode
+$shareOk62 = ($shareCode62 -cmatch '^WF1:[A-Za-z0-9+/=]+$') -and (Import-WinForgeProfileCode -Code $shareCode62) -and (-not (Import-WinForgeProfileCode -Code "INVALID"))
+$noEnDrop62 = (-not ($ui59Src -match 'tweaks/cleanup')) -and ($ui59Src -match 'MsgProfileDroppedSummary') -and ($ui59Src -match 'BtnReviewCopyCode') -and ($ui59Src -match 'BtnReviewPasteCode')
+$estOk62 = ($wizSrc56 -match 'LblReviewEstimate') -and ($xamlSrc52 -match 'x:Name="BtnReviewCopyCode"') -and ($xamlSrc52 -match 'x:Name="BtnReviewPasteCode"') -and ($xamlSrc52 -match 'Tag="tip:TipClearSearch"') -and ($xamlSrc52 -match 'Tag="tip:TipMinimize"')
+Assert-True ($ipv6Ok62 -and $shareOk62 -and $noEnDrop62 -and $estOk62) "Wave 62: IPv6 dual-stack DNS/reset, WF1 profile share code, 24-locale micro-text & Step 5 estimate verified"
 
 Remove-Item -LiteralPath $distScript -Force -ErrorAction SilentlyContinue
 

@@ -1047,6 +1047,8 @@ function Update-WinForgeReviewSummary {
             if ($cleanupLabels.Count -gt 0) { $hiParts += (Get-WinForgeText -Key "ReviewHighlightCleanup" -FormatArgs @($cleanupLabels.Count)) }
             if ($tweakLabels.Count -gt 0) { $hiParts += (Get-WinForgeText -Key "ReviewHighlightTweaks" -FormatArgs @($tweakLabels.Count)) }
             if (($newApps.Count + $gpuLabels.Count) -gt 0) { $hiParts += (Get-WinForgeText -Key "ReviewHighlightApps" -FormatArgs @(($newApps.Count + $gpuLabels.Count))) }
+            $estMin = [Math]::Max(1, [Math]::Ceiling(($newApps.Count + $gpuLabels.Count) * 0.4 + $cleanupLabels.Count * 0.04 + $tweakLabels.Count * 0.02 + $(if ($sync.SelectedSmartMaintenance) { 1.0 } else { 0.0 })))
+            $hiParts += (Get-WinForgeText -Key "LblReviewEstimate" -FormatArgs @($estMin))
             $sync.Controls["TxtReviewHighlights"].Text = ($hiParts -join "  $([char]0x00B7)  ")
             $sync.Controls["BorderReviewHighlights"].Visibility = [System.Windows.Visibility]::Visible
         } else {

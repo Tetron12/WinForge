@@ -791,6 +791,54 @@ function Export-WinForgeConfig {
     }
 }
 
+function Export-WinForgeProfileCode {
+    <# Serializes current WinForge selections into a single-line portable WF1: Base64-gzip profile share code. #>
+    $tmp = Join-Path (Get-WinForgeTempDir) ("share_" + [Guid]::NewGuid().ToString("N") + ".json")
+    try {
+        if (-not (Export-WinForgeConfig -FilePath $tmp)) { return "" }
+        $raw = [System.IO.File]::ReadAllText($tmp, [System.Text.Encoding]::UTF8)
+        $bytes = [System.Text.Encoding]::UTF8.GetBytes($raw)
+        $ms = New-Object System.IO.MemoryStream
+        $gz = New-Object System.IO.Compression.GZipStream ($ms, [System.IO.Compression.CompressionLevel]::Optimal, $true)
+        $gz.Write($bytes, 0, $bytes.Length)
+        $gz.Dispose()
+        $b64 = [Convert]::ToBase64String($ms.ToArray())
+        $ms.Dispose()
+        return "WF1:$b64"
+    } catch {
+        Write-WinForgeLog -Level "WARN" -Component "Config" -Message "Failed to export profile share code: $($_.Exception.Message)"
+        return ""
+    } finally {
+        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Import-WinForgeProfileCode {
+    <# Imports a single-line WF1: Base64-gzip profile share code using standard config validation and UI sync. #>
+    param([Parameter(Mandatory = $true)][string]$Code)
+    $trimmed = $Code.Trim()
+    if (-not $trimmed.StartsWith("WF1:")) { return $false }
+    $tmp = Join-Path (Get-WinForgeTempDir) ("import_" + [Guid]::NewGuid().ToString("N") + ".json")
+    try {
+        $bytes = [Convert]::FromBase64String($trimmed.Substring(4))
+        $ms = New-Object System.IO.MemoryStream (,$bytes)
+        try {
+            $gz = New-Object System.IO.Compression.GZipStream ($ms, [System.IO.Compression.CompressionMode]::Decompress)
+            try {
+                $sr = New-Object System.IO.StreamReader ($gz, [System.Text.Encoding]::UTF8)
+                try { $json = $sr.ReadToEnd() } finally { $sr.Dispose() }
+            } finally { $gz.Dispose() }
+        } finally { $ms.Dispose() }
+        [System.IO.File]::WriteAllText($tmp, $json, [System.Text.UTF8Encoding]::new($false))
+        return [bool](Import-WinForgeConfig -FilePath $tmp)
+    } catch {
+        Write-WinForgeLog -Level "WARN" -Component "Config" -Message "Invalid profile share code: $($_.Exception.Message)"
+        return $false
+    } finally {
+        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+    }
+}
+
 function Import-WinForgeConfig {
     param(
         [Parameter(Mandatory = $true)]

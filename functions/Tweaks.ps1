@@ -299,21 +299,30 @@ function Get-WinForgeTargetDnsAdapters {
 }
 
 function Get-WinForgeCurrentDnsSummary {
-    <# Reads active physical/target adapter IPv4 DNS servers for clear display in Step 4 DNS selector. #>
+    <# Reads active physical/target adapter IPv4 and IPv6 DNS servers for clear display in DNS selector. #>
     try {
         $adapters = @(Get-WinForgeTargetDnsAdapters)
         if ($adapters.Count -eq 0) { return "" }
-        $ips = New-Object System.Collections.Generic.List[string]
+        $ips4 = New-Object System.Collections.Generic.List[string]
+        $ips6 = New-Object System.Collections.Generic.List[string]
         foreach ($ad in $adapters) {
-            $cfg = Get-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue
-            if ($cfg -and $cfg.ServerAddresses) {
-                foreach ($addr in $cfg.ServerAddresses) {
-                    if ($addr -and (-not $ips.Contains($addr))) { $ips.Add([string]$addr) }
+            $cfg4 = Get-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue
+            if ($cfg4 -and $cfg4.ServerAddresses) {
+                foreach ($addr in $cfg4.ServerAddresses) {
+                    if ($addr -and (-not $ips4.Contains($addr))) { $ips4.Add([string]$addr) }
+                }
+            }
+            $cfg6 = Get-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -AddressFamily IPv6 -ErrorAction SilentlyContinue
+            if ($cfg6 -and $cfg6.ServerAddresses) {
+                foreach ($addr in $cfg6.ServerAddresses) {
+                    if ($addr -and ($addr -notmatch '^fec0:') -and (-not $ips6.Contains($addr))) { $ips6.Add([string]$addr) }
                 }
             }
         }
-        if ($ips.Count -eq 0) { return "DHCP" }
-        return [string]$ips[0]
+        if ($ips4.Count -eq 0 -and $ips6.Count -eq 0) { return "DHCP" }
+        if ($ips4.Count -gt 0 -and $ips6.Count -gt 0) { return "$($ips4[0]) + IPv6" }
+        if ($ips4.Count -gt 0) { return [string]$ips4[0] }
+        return [string]$ips6[0]
     } catch {
         return ""
     }
@@ -362,6 +371,8 @@ function Invoke-WinForgePhysicalAdaptersDns {
                     if (-not $resetOk) {
                         $null = & netsh.exe interface ipv4 set dnsservers "name=$($ad.Name)" source=dhcp 2>$null
                         if ($LASTEXITCODE -eq 0) { $resetOk = $true }
+                        $null = & netsh.exe interface ipv6 set dnsservers "name=$($ad.Name)" source=dhcp 2>$null
+                        if ($LASTEXITCODE -eq 0) { $resetOk = $true }
                     }
                 }
                 if ($resetOk) {
@@ -397,7 +408,9 @@ function Invoke-WinForgePhysicalAdaptersDns {
                                         $appliedAddrs = @($addrs4)
                                         $dnsApplied = $true
                                     }
-                                } catch { }
+                                } catch {
+                                    Write-WinForgeLog -Level "WARN" -Component "DNS" -Message "netsh IPv4 DNS fallback failed on '$($ad.Name)': $($_.Exception.Message)"
+                                }
                             }
                         }
                     }
@@ -412,7 +425,9 @@ function Invoke-WinForgePhysicalAdaptersDns {
                                     } else {
                                         Add-DnsClientDohServerAddress -ServerAddress $dAddr -DohTemplate $dnsCfg.DohTemplate -AllowFallbackToUdp $true -AutoUpgrade $true -ErrorAction SilentlyContinue | Out-Null
                                     }
-                                } catch { }
+                                } catch {
+                                    Write-WinForgeLog -Level "WARN" -Component "DNS" -Message "DoH registration skipped for '$dAddr': $($_.Exception.Message)"
+                                }
                             }
                         }
                         Write-WinForgeLog -Level "OK" -Component "DNS" -Message "Applied $ProviderName DNS ($($addrs4 -join ', ')) on '$($ad.Name)'."

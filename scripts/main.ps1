@@ -291,6 +291,7 @@ WinForge CLI Usage:
   .\WinForge.ps1 -Headless -ComputerName DEV-PC               Rename Windows computer (NetBIOS 1-15 chars)
   Flags: -Locale <code> | -WingetScope user|machine | -SkipRestorePoint | -NoElevation | -Help
 "@
+    if (Get-Command Remove-WinForgeSelfRuntime -ErrorAction SilentlyContinue) { Remove-WinForgeSelfRuntime }
     if ($env:WINFORGE_HEADLESS_CHILD -eq "1" -or $script:WinForgeIsFileProcess) { exit 0 }
     return
 }
@@ -403,6 +404,7 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $RestoreSnapsh
         return 1
     }
     Write-WinForgeLog -Level "OK" -Component "Headless" -Message "Headless run completed."
+    if (Get-Command Remove-WinForgeSelfRuntime -ErrorAction SilentlyContinue) { Remove-WinForgeSelfRuntime }
     if ($env:WINFORGE_HEADLESS_CHILD -eq "1" -or $script:WinForgeIsFileProcess) { exit 0 }
     return
 }
@@ -459,6 +461,7 @@ $sync.UIRunspace.Dispose()
 $sync.Remove("UIRunspace")
 
 Close-WinForgeRunspacePool
+if (Get-Command Remove-WinForgeSelfRuntime -ErrorAction SilentlyContinue) { Remove-WinForgeSelfRuntime }
 [System.GC]::Collect()
 
 if ($uiFailed) {

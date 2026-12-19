@@ -23,13 +23,17 @@ function Get-WinForgeInstalledAppxSet {
                         Import-Module Dism -UseWindowsPowerShell -WarningAction SilentlyContinue -ErrorAction SilentlyContinue
                     }
                     Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | ForEach-Object { $null = $set.Add($_.DisplayName) }
-                } catch { }
+                } catch {
+                    Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Provisioned Appx query skipped: $($_.Exception.Message)"
+                }
             }
         } elseif ($PSVersionTable.PSEdition -eq 'Core') {
             $names = & powershell.exe -NoProfile -NonInteractive -Command "Get-AppxPackage -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name" 2>$null
             foreach ($n in $names) { if (-not [string]::IsNullOrWhiteSpace($n)) { $null = $set.Add($n.Trim()) } }
         }
-    } catch { }
+    } catch {
+        Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Installed Appx scan failed: $($_.Exception.Message)"
+    }
     return $set
 }
 

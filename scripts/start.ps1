@@ -248,15 +248,14 @@ if (-not $Help -and -not $ListPresets -and -not $NoElevation -and -not $isAdmin)
     }
 }
 
-if ($PSCommandPath -and ([System.IO.Path]::GetFileName($PSCommandPath) -like "winforge_runtime*.ps1")) {
-    $selfCleanupPath = $PSCommandPath
-    $null = Register-EngineEvent -SourceIdentifier PowerShell.Exiting -MessageData $selfCleanupPath -Action {
-        try {
-            if (-not $script:WinForgeKeepSelfFile -and $Event.MessageData -and (Test-Path -LiteralPath $Event.MessageData)) {
-                Remove-Item -LiteralPath $Event.MessageData -Force -ErrorAction SilentlyContinue
-            }
-        } catch { }
-    }
+$script:WinForgeSelfRuntimeFile = if ($PSCommandPath -and ([System.IO.Path]::GetFileName($PSCommandPath) -like "winforge_runtime*.ps1")) { $PSCommandPath } else { "" }
+function Remove-WinForgeSelfRuntime {
+    <# Removes this launch's unpacked runtime script cleanly on exit unless handed off to UAC elevation. #>
+    try {
+        if ((-not $script:WinForgeKeepSelfFile) -and $script:WinForgeSelfRuntimeFile -and (Test-Path -LiteralPath $script:WinForgeSelfRuntimeFile)) {
+            Remove-Item -LiteralPath $script:WinForgeSelfRuntimeFile -Force -ErrorAction SilentlyContinue
+        }
+    } catch { }
 }
 
 $ErrorActionPreference = "Continue"

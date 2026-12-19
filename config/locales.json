@@ -169,7 +169,6 @@
     "BtnRetryFailed": "Retry Failed",
     "BtnOpenSecurity": "Open Windows Security",
     "OptPostCleanCache": "Clean system temp, Windows Update, Delivery Optimization, WER & shader caches after setup",
-    "MsgProfileDropped": "Loaded profile: {0}",
     "Cat_SelfhostedTools": "Selfhosted Tools",
     "Cat_Security": "Security",
     "BtnRetestDns": "Re-test DNS",
@@ -412,7 +411,17 @@
     "StepDnsGpuSubtitle": "Configure DNS, power plan, GPU diagnostics, and core runtimes.",
     "StepDnsGpuBadge": "NETWORK · HARDWARE",
     "StepCleanupSubtitle": "Trim built-in bloatware, startup items, services, and temporary caches.",
-    "StepTweaksSubtitle": "Fine-tune privacy, performance, UI, and system policies safely."
+    "StepTweaksSubtitle": "Fine-tune privacy, performance, UI, and system policies safely.",
+    "MsgProfileDroppedSummary": "{0} ({1} new apps, {2} tweaks/cleanup)",
+    "LblReviewEstimate": "~{0} min est.",
+    "BtnCopyProfileCode": "Copy Code",
+    "BtnPasteProfileCode": "Paste Code",
+    "MsgProfileCodeCopied": "Portable profile code copied to clipboard.",
+    "MsgProfileCodeInvalid": "Clipboard does not contain a valid WinForge profile code (WF1:...).",
+    "TipMinimize": "Minimize",
+    "TipMaximize": "Maximize",
+    "TipClose": "Close",
+    "TipClearSearch": "Clear search"
   },
   "tr-TR": {
     "_meta": {
@@ -584,7 +593,6 @@
     "BtnRetryFailed": "Başarısızları Tekrar Dene",
     "BtnOpenSecurity": "Windows Güvenliği'ni Aç",
     "OptPostCleanCache": "Kurulum sonrası geçici dosyalar, Windows Update, Teslim En İyileştirme, WER ve gölgelendirici önbelleklerini temizle",
-    "MsgProfileDropped": "Profil yüklendi: {0}",
     "Cat_SelfhostedTools": "Kendi Sunucun ve Ağ",
     "Cat_Security": "Güvenlik",
     "BtnRetestDns": "DNS Ölç",
@@ -827,7 +835,17 @@
     "StepDnsGpuSubtitle": "DNS, güç planı, ekran kartı teşhisi ve temel çalışma zamanlarını ayarlayın.",
     "StepDnsGpuBadge": "AĞ · DONANIM",
     "StepCleanupSubtitle": "Gereksiz Windows uygulamalarını, başlangıç öğelerini, servisleri ve önbellekleri temizleyin.",
-    "StepTweaksSubtitle": "Gizlilik, performans, arayüz ve sistem ilkelerini güvenle özelleştirin."
+    "StepTweaksSubtitle": "Gizlilik, performans, arayüz ve sistem ilkelerini güvenle özelleştirin.",
+    "MsgProfileDroppedSummary": "{0} ({1} yeni uygulama, {2} ayar/temizlik)",
+    "LblReviewEstimate": "tahmini ~{0} dk",
+    "BtnCopyProfileCode": "Kodu Kopyala",
+    "BtnPasteProfileCode": "Kodu Yapıştır",
+    "MsgProfileCodeCopied": "Taşınabilir profil kodu panoya kopyalandı.",
+    "MsgProfileCodeInvalid": "Panoda geçerli bir WinForge profil kodu (WF1:...) bulunamadı.",
+    "TipMinimize": "Küçült",
+    "TipMaximize": "Büyüt",
+    "TipClose": "Kapat",
+    "TipClearSearch": "Aramayı temizle"
   },
   "de-DE": {
     "_meta": {
@@ -999,7 +1017,6 @@
     "BtnRetryFailed": "Fehlgeschlagene wiederholen",
     "BtnOpenSecurity": "Windows-Sicherheit öffnen",
     "OptPostCleanCache": "Temp-, Windows-Update-, Übermittlungsoptimierungs-, WER- und Shader-Caches nach dem Setup bereinigen",
-    "MsgProfileDropped": "Profil geladen: {0}",
     "Cat_SelfhostedTools": "Selfhosted-Tools",
     "Cat_Security": "Sicherheit",
     "BtnRetestDns": "DNS testen",
@@ -1242,7 +1259,17 @@
     "StepDnsGpuSubtitle": "DNS, Energiesparplan, GPU-Diagnose und Basis-Laufzeiten konfigurieren.",
     "StepDnsGpuBadge": "NETZWERK · HARDWARE",
     "StepCleanupSubtitle": "Vorinstallierte Bloatware, Autostart, Dienste und temporäre Caches bereinigen.",
-    "StepTweaksSubtitle": "Datenschutz, Leistung, Oberfläche und Systemrichtlinien sicher anpassen."
+    "StepTweaksSubtitle": "Datenschutz, Leistung, Oberfläche und Systemrichtlinien sicher anpassen.",
+    "MsgProfileDroppedSummary": "{0} ({1} neue Apps, {2} Tweaks/Bereinigung)",
+    "LblReviewEstimate": "ca. {0} Min.",
+    "BtnCopyProfileCode": "Code kopieren",
+    "BtnPasteProfileCode": "Code einfügen",
+    "MsgProfileCodeCopied": "Portabler Profilcode in die Zwischenablage kopiert.",
+    "MsgProfileCodeInvalid": "Zwischenablage enthält keinen gültigen WinForge-Profilcode (WF1:...).",
+    "TipMinimize": "Minimieren",
+    "TipMaximize": "Maximieren",
+    "TipClose": "Schließen",
+    "TipClearSearch": "Suche leeren"
   },
   "fr-FR": {
     "_meta": {
@@ -1414,7 +1441,6 @@
     "BtnRetryFailed": "Réessayer les échecs",
     "BtnOpenSecurity": "Ouvrir Sécurité Windows",
     "OptPostCleanCache": "Nettoyer les caches Temp, Windows Update, Optimisation de livraison, WER et shaders après l’installation",
-    "MsgProfileDropped": "Profil chargé : {0}",
     "Cat_SelfhostedTools": "Outils Auto-hébergés",
     "Cat_Security": "Sécurité",
     "BtnRetestDns": "Tester DNS",
@@ -1657,7 +1683,17 @@
     "StepDnsGpuSubtitle": "Configurez le DNS, le mode d'alimentation, le diagnostic GPU et les runtimes.",
     "StepDnsGpuBadge": "RÉSEAU · MATÉRIEL",
     "StepCleanupSubtitle": "Nettoyez les applications superflues, le démarrage, les services et les caches.",
-    "StepTweaksSubtitle": "Ajustez la confidentialité, les performances, l'interface et les stratégies système."
+    "StepTweaksSubtitle": "Ajustez la confidentialité, les performances, l'interface et les stratégies système.",
+    "MsgProfileDroppedSummary": "{0} ({1} nouvelles applis, {2} réglages/nettoyage)",
+    "LblReviewEstimate": "~{0} min est.",
+    "BtnCopyProfileCode": "Copier le code",
+    "BtnPasteProfileCode": "Coller le code",
+    "MsgProfileCodeCopied": "Code de profil portable copié dans le presse-papiers.",
+    "MsgProfileCodeInvalid": "Le presse-papiers ne contient pas de code WinForge valide (WF1:...).",
+    "TipMinimize": "Réduire",
+    "TipMaximize": "Agrandir",
+    "TipClose": "Fermer",
+    "TipClearSearch": "Effacer la recherche"
   },
   "es-ES": {
     "_meta": {
@@ -1829,7 +1865,6 @@
     "BtnRetryFailed": "Reintentar fallidos",
     "BtnOpenSecurity": "Abrir Seguridad de Windows",
     "OptPostCleanCache": "Limpiar cachés temporales, Windows Update, Optimización de entrega, WER y shaders tras configurar",
-    "MsgProfileDropped": "Perfil cargado: {0}",
     "Cat_SelfhostedTools": "Herramientas Selfhosted",
     "Cat_Security": "Seguridad",
     "BtnRetestDns": "Probar DNS",
@@ -2072,7 +2107,17 @@
     "StepDnsGpuSubtitle": "Configura DNS, plan de energía, diagnóstico de GPU y runtimes base.",
     "StepDnsGpuBadge": "RED · HARDWARE",
     "StepCleanupSubtitle": "Elimina aplicaciones innecesarias, elementos de inicio, servicios y cachés.",
-    "StepTweaksSubtitle": "Ajusta privacidad, rendimiento, interfaz y directivas del sistema de forma segura."
+    "StepTweaksSubtitle": "Ajusta privacidad, rendimiento, interfaz y directivas del sistema de forma segura.",
+    "MsgProfileDroppedSummary": "{0} ({1} apps nuevas, {2} ajustes/limpieza)",
+    "LblReviewEstimate": "~{0} min est.",
+    "BtnCopyProfileCode": "Copiar código",
+    "BtnPasteProfileCode": "Pegar código",
+    "MsgProfileCodeCopied": "Código de perfil portátil copiado al portapapeles.",
+    "MsgProfileCodeInvalid": "El portapapeles no contiene un código WinForge válido (WF1:...).",
+    "TipMinimize": "Minimizar",
+    "TipMaximize": "Maximizar",
+    "TipClose": "Cerrar",
+    "TipClearSearch": "Limpiar búsqueda"
   },
   "pt-BR": {
     "_meta": {
@@ -2244,7 +2289,6 @@
     "BtnRetryFailed": "Tentar novamente",
     "BtnOpenSecurity": "Abrir Segurança do Windows",
     "OptPostCleanCache": "Limpar caches temporários, Windows Update, Otimização de Entrega, WER e shaders após configurar",
-    "MsgProfileDropped": "Perfil carregado: {0}",
     "Cat_SelfhostedTools": "Ferramentas Selfhosted",
     "Cat_Security": "Segurança",
     "BtnRetestDns": "Testar DNS",
@@ -2487,7 +2531,17 @@
     "StepDnsGpuSubtitle": "Configure DNS, plano de energia, diagnóstico da GPU e runtimes essenciais.",
     "StepDnsGpuBadge": "REDE · HARDWARE",
     "StepCleanupSubtitle": "Remova bloatware nativo, itens de inicialização, serviços e caches.",
-    "StepTweaksSubtitle": "Ajuste privacidade, desempenho, interface e políticas do sistema com segurança."
+    "StepTweaksSubtitle": "Ajuste privacidade, desempenho, interface e políticas do sistema com segurança.",
+    "MsgProfileDroppedSummary": "{0} ({1} novos apps, {2} ajustes/limpeza)",
+    "LblReviewEstimate": "~{0} min est.",
+    "BtnCopyProfileCode": "Copiar código",
+    "BtnPasteProfileCode": "Colar código",
+    "MsgProfileCodeCopied": "Código de perfil portátil copiado para a área de transferência.",
+    "MsgProfileCodeInvalid": "A área de transferência não contém um código WinForge válido (WF1:...).",
+    "TipMinimize": "Minimizar",
+    "TipMaximize": "Maximizar",
+    "TipClose": "Fechar",
+    "TipClearSearch": "Limpar busca"
   },
   "ru-RU": {
     "_meta": {
@@ -2659,7 +2713,6 @@
     "BtnRetryFailed": "Повторить неудачные",
     "BtnOpenSecurity": "Открыть Безопасность Windows",
     "OptPostCleanCache": "Очистить временные файлы, кэш Windows Update, доставки, WER и шейдеров после настройки",
-    "MsgProfileDropped": "Профиль загружен: {0}",
     "Cat_SelfhostedTools": "Selfhosted-инструменты",
     "Cat_Security": "Безопасность",
     "BtnRetestDns": "Тест DNS",
@@ -2902,7 +2955,17 @@
     "StepDnsGpuSubtitle": "Настройте DNS, схему питания, диагностику GPU и базовые среды выполнения.",
     "StepDnsGpuBadge": "СЕТЬ · ОБОРУДОВАНИЕ",
     "StepCleanupSubtitle": "Очистите ненужные приложения, автозагрузку, службы и временные кэши.",
-    "StepTweaksSubtitle": "Безопасно настройте конфиденциальность, быстродействие, интерфейс и политики системы."
+    "StepTweaksSubtitle": "Безопасно настройте конфиденциальность, быстродействие, интерфейс и политики системы.",
+    "MsgProfileDroppedSummary": "{0} ({1} новых прил., {2} твиков/очистки)",
+    "LblReviewEstimate": "~{0} мин.",
+    "BtnCopyProfileCode": "Копировать код",
+    "BtnPasteProfileCode": "Вставить код",
+    "MsgProfileCodeCopied": "Переносимый код профиля скопирован в буфер обмена.",
+    "MsgProfileCodeInvalid": "В буфере обмена нет корректного кода WinForge (WF1:...).",
+    "TipMinimize": "Свернуть",
+    "TipMaximize": "Развернуть",
+    "TipClose": "Закрыть",
+    "TipClearSearch": "Очистить поиск"
   },
   "zh-CN": {
     "_meta": {
@@ -3074,7 +3137,6 @@
     "BtnRetryFailed": "重试失败项",
     "BtnOpenSecurity": "打开 Windows 安全中心",
     "OptPostCleanCache": "配置后清理系统临时文件、Windows 更新、传递优化、WER 与着色器缓存",
-    "MsgProfileDropped": "已加载配置文件：{0}",
     "Cat_SelfhostedTools": "自托管工具",
     "Cat_Security": "安全防护",
     "BtnRetestDns": "重测 DNS",
@@ -3317,7 +3379,17 @@
     "StepDnsGpuSubtitle": "配置 DNS、电源计划、显卡诊断和核心运行库。",
     "StepDnsGpuBadge": "网络 · 硬件",
     "StepCleanupSubtitle": "清理预装冗余应用、启动项、后台服务和临时缓存。",
-    "StepTweaksSubtitle": "安全微调隐私保护、系统性能、界面外观与系统策略。"
+    "StepTweaksSubtitle": "安全微调隐私保护、系统性能、界面外观与系统策略。",
+    "MsgProfileDroppedSummary": "{0}（{1} 个新应用，{2} 项优化/清理）",
+    "LblReviewEstimate": "预计约 {0} 分钟",
+    "BtnCopyProfileCode": "复制代码",
+    "BtnPasteProfileCode": "粘贴代码",
+    "MsgProfileCodeCopied": "便携配置代码已复制到剪贴板。",
+    "MsgProfileCodeInvalid": "剪贴板不包含有效的 WinForge 配置代码 (WF1:...)。",
+    "TipMinimize": "最小化",
+    "TipMaximize": "最大化",
+    "TipClose": "关闭",
+    "TipClearSearch": "清除搜索"
   },
   "zh-TW": {
     "_meta": {
@@ -3489,7 +3561,6 @@
     "BtnRetryFailed": "重試失敗項目",
     "BtnOpenSecurity": "開啟 Windows 安全性",
     "OptPostCleanCache": "設定後清理系統暫存檔、Windows Update、傳遞最佳化、WER 與著色器快取",
-    "MsgProfileDropped": "已載入設定檔：{0}",
     "Cat_SelfhostedTools": "自架工具",
     "Cat_Security": "安全性",
     "BtnRetestDns": "重新測試 DNS",
@@ -3732,7 +3803,17 @@
     "StepDnsGpuSubtitle": "設定 DNS、電源計畫、GPU 診斷與核心執行環境。",
     "StepDnsGpuBadge": "網路 · 硬體",
     "StepCleanupSubtitle": "清理預載多餘程式、開機啟動項、背景服務與暫存快取。",
-    "StepTweaksSubtitle": "安全微調隱私權、系統效能、介面外觀與系統原則。"
+    "StepTweaksSubtitle": "安全微調隱私權、系統效能、介面外觀與系統原則。",
+    "MsgProfileDroppedSummary": "{0}（{1} 個新應用，{2} 項優化/清理）",
+    "LblReviewEstimate": "預計約 {0} 分鐘",
+    "BtnCopyProfileCode": "複製代碼",
+    "BtnPasteProfileCode": "貼上代碼",
+    "MsgProfileCodeCopied": "可攜設定代碼已複製到剪貼簿。",
+    "MsgProfileCodeInvalid": "剪貼簿未包含有效的 WinForge 設定代碼 (WF1:...)。",
+    "TipMinimize": "最小化",
+    "TipMaximize": "最大化",
+    "TipClose": "關閉",
+    "TipClearSearch": "清除搜尋"
   },
   "ja-JP": {
     "_meta": {
@@ -3904,7 +3985,6 @@
     "BtnRetryFailed": "失敗した項目を再試行",
     "BtnOpenSecurity": "Windows セキュリティを開く",
     "OptPostCleanCache": "セットアップ後に一時ファイル、Windows Update、配信の最適化、WER、シェーダーキャッシュを削除",
-    "MsgProfileDropped": "プロファイルを読み込みました: {0}",
     "Cat_SelfhostedTools": "セルフホストツール",
     "Cat_Security": "セキュリティ",
     "BtnRetestDns": "DNS再計測",
@@ -4147,7 +4227,17 @@
     "StepDnsGpuSubtitle": "DNS、電源プラン、GPU 診断、基本ランタイムを構成します。",
     "StepDnsGpuBadge": "ネットワーク · ハードウェア",
     "StepCleanupSubtitle": "不要な標準アプリ、スタートアップ項目、サービス、一時キャッシュを整理します。",
-    "StepTweaksSubtitle": "プライバシー、パフォーマンス、UI、システムポリシーを安全に調整します。"
+    "StepTweaksSubtitle": "プライバシー、パフォーマンス、UI、システムポリシーを安全に調整します。",
+    "MsgProfileDroppedSummary": "{0} ({1} 個の新規アプリ、{2} 件の設定/整理)",
+    "LblReviewEstimate": "約 {0} 分",
+    "BtnCopyProfileCode": "コードをコピー",
+    "BtnPasteProfileCode": "コードを貼り付け",
+    "MsgProfileCodeCopied": "ポータブルプロファイルコードをコピーしました。",
+    "MsgProfileCodeInvalid": "有効な WinForge プロファイルコード (WF1:...) がありません。",
+    "TipMinimize": "最小化",
+    "TipMaximize": "最大化",
+    "TipClose": "閉じる",
+    "TipClearSearch": "検索をクリア"
   },
   "ko-KR": {
     "_meta": {
@@ -4319,7 +4409,6 @@
     "BtnRetryFailed": "실패한 항목 재시도",
     "BtnOpenSecurity": "Windows 보안 열기",
     "OptPostCleanCache": "설정 후 임시 파일, Windows Update, 배달 최적화, WER 및 셰이더 캐시 정리",
-    "MsgProfileDropped": "프로필 로드됨: {0}",
     "Cat_SelfhostedTools": "셀프호스트 도구",
     "Cat_Security": "보안",
     "BtnRetestDns": "DNS 재측정",
@@ -4562,7 +4651,17 @@
     "StepDnsGpuSubtitle": "DNS, 전원 관리 옵션, GPU 진단 및 핵심 런타임을 구성합니다.",
     "StepDnsGpuBadge": "네트워크 · 하드웨어",
     "StepCleanupSubtitle": "불필요한 기본 앱, 시작 프로그램, 서비스 및 임시 캐시를 정리합니다.",
-    "StepTweaksSubtitle": "개인 정보 보호, 성능, UI 및 시스템 정책을 안전하게 조정합니다."
+    "StepTweaksSubtitle": "개인 정보 보호, 성능, UI 및 시스템 정책을 안전하게 조정합니다.",
+    "MsgProfileDroppedSummary": "{0} (새 앱 {1}개, 설정/정리 {2}개)",
+    "LblReviewEstimate": "약 {0}분 예상",
+    "BtnCopyProfileCode": "코드 복사",
+    "BtnPasteProfileCode": "코드 붙여넣기",
+    "MsgProfileCodeCopied": "휴대용 프로필 코드를 클립보드에 복사했습니다.",
+    "MsgProfileCodeInvalid": "클립보드에 유효한 WinForge 프로필 코드(WF1:...)가 없습니다.",
+    "TipMinimize": "최소화",
+    "TipMaximize": "최대화",
+    "TipClose": "닫기",
+    "TipClearSearch": "검색 지우기"
   },
   "it-IT": {
     "_meta": {
@@ -4734,7 +4833,6 @@
     "BtnRetryFailed": "Riprova non riuscite",
     "BtnOpenSecurity": "Apri Sicurezza di Windows",
     "OptPostCleanCache": "Pulisci cache temporanee, Windows Update, Ottimizzazione recapito, WER e shader dopo il setup",
-    "MsgProfileDropped": "Profilo caricato: {0}",
     "Cat_SelfhostedTools": "Strumenti Selfhosted",
     "Cat_Security": "Sicurezza",
     "BtnRetestDns": "Testa DNS",
@@ -4977,7 +5075,17 @@
     "StepDnsGpuSubtitle": "Configura DNS, combinazione risparmio energia, diagnostica GPU e runtime.",
     "StepDnsGpuBadge": "RETE · HARDWARE",
     "StepCleanupSubtitle": "Rimuovi bloatware integrato, elementi di avvio, servizi e cache temporanee.",
-    "StepTweaksSubtitle": "Ottimizza privacy, prestazioni, interfaccia e criteri di sistema in sicurezza."
+    "StepTweaksSubtitle": "Ottimizza privacy, prestazioni, interfaccia e criteri di sistema in sicurezza.",
+    "MsgProfileDroppedSummary": "{0} ({1} nuove app, {2} modifiche/pulizia)",
+    "LblReviewEstimate": "~{0} min stim.",
+    "BtnCopyProfileCode": "Copia codice",
+    "BtnPasteProfileCode": "Incolla codice",
+    "MsgProfileCodeCopied": "Codice profilo portatile copiato negli appunti.",
+    "MsgProfileCodeInvalid": "Gli appunti non contengono un codice WinForge valido (WF1:...).",
+    "TipMinimize": "Riduci a icona",
+    "TipMaximize": "Ingrandisci",
+    "TipClose": "Chiudi",
+    "TipClearSearch": "Cancella ricerca"
   },
   "ar-SA": {
     "_meta": {
@@ -5149,7 +5257,6 @@
     "BtnRetryFailed": "إعادة محاولة الفاشلة",
     "BtnOpenSecurity": "فتح أمان Windows",
     "OptPostCleanCache": "تنظيف الملفات المؤقتة وذاكرة Windows Update وتحسين التسليم وWER والمظللات بعد الإعداد",
-    "MsgProfileDropped": "تم تحميل الملف الشخصي: {0}",
     "Cat_SelfhostedTools": "أدوات الاستضافة الذاتية",
     "Cat_Security": "الأمان",
     "BtnRetestDns": "إعادة فحص DNS",
@@ -5392,7 +5499,17 @@
     "StepDnsGpuSubtitle": "اضبط خوادم DNS وخطة الطاقة وتشخيص معالج الرسوميات وبيئات التشغيل.",
     "StepDnsGpuBadge": "الشبكة · العتاد",
     "StepCleanupSubtitle": "أزل التطبيقات غير الضرورية وعناصر بدء التشغيل والخدمات والملفات المؤقتة.",
-    "StepTweaksSubtitle": "خصّص الخصوصية والأداء والواجهة وسياسات النظام بأمان."
+    "StepTweaksSubtitle": "خصّص الخصوصية والأداء والواجهة وسياسات النظام بأمان.",
+    "MsgProfileDroppedSummary": "{0} ({1} تطبيقات جديدة، {2} تعديلات/تنظيف)",
+    "LblReviewEstimate": "حوالي {0} د",
+    "BtnCopyProfileCode": "نسخ الرمز",
+    "BtnPasteProfileCode": "لصق الرمز",
+    "MsgProfileCodeCopied": "تم نسخ رمز الملف المحمول إلى الحافظة.",
+    "MsgProfileCodeInvalid": "لا تحتوي الحافظة على رمز WinForge صالح (WF1:...).",
+    "TipMinimize": "تصغير",
+    "TipMaximize": "تكبير",
+    "TipClose": "إغلاق",
+    "TipClearSearch": "مسح البحث"
   },
   "nl-NL": {
     "_meta": {
@@ -5564,7 +5681,6 @@
     "BtnRetryFailed": "Mislukte opnieuw proberen",
     "BtnOpenSecurity": "Windows-beveiliging openen",
     "OptPostCleanCache": "Systeemtemp-, Windows Update-, Bezorgingsoptimalisatie-, WER- en shadercaches na setup opschonen",
-    "MsgProfileDropped": "Profiel geladen: {0}",
     "Cat_SelfhostedTools": "Selfhosted-hulpprogramma’s",
     "Cat_Security": "Beveiliging",
     "BtnRetestDns": "Test DNS opnieuw",
@@ -5807,7 +5923,17 @@
     "StepDnsGpuSubtitle": "Configureer DNS, energiebeheer, GPU-diagnose en basisruntimes.",
     "StepDnsGpuBadge": "NETWERK · HARDWARE",
     "StepCleanupSubtitle": "Verwijder vooraf geïnstalleerde bloatware, opstartitems, services en caches.",
-    "StepTweaksSubtitle": "Pas privacy, prestaties, interface en systeembeleid veilig aan."
+    "StepTweaksSubtitle": "Pas privacy, prestaties, interface en systeembeleid veilig aan.",
+    "MsgProfileDroppedSummary": "{0} ({1} nieuwe apps, {2} tweaks/opschoning)",
+    "LblReviewEstimate": "~{0} min gesch.",
+    "BtnCopyProfileCode": "Code kopiëren",
+    "BtnPasteProfileCode": "Code plakken",
+    "MsgProfileCodeCopied": "Draagbare profielcode gekopieerd naar klembord.",
+    "MsgProfileCodeInvalid": "Klembord bevat geen geldige WinForge-profielcode (WF1:...).",
+    "TipMinimize": "Minimaliseren",
+    "TipMaximize": "Maximaliseren",
+    "TipClose": "Sluiten",
+    "TipClearSearch": "Zoekopdracht wissen"
   },
   "pl-PL": {
     "_meta": {
@@ -5979,7 +6105,6 @@
     "BtnRetryFailed": "Ponów nieudane",
     "BtnOpenSecurity": "Otwórz Zabezpieczenia Windows",
     "OptPostCleanCache": "Wyczyść pliki tymczasowe, Windows Update, Optymalizację dostarczania, WER i pamięć shaderów po konfiguracji",
-    "MsgProfileDropped": "Wczytano profil: {0}",
     "Cat_SelfhostedTools": "Narzędzia Selfhosted",
     "Cat_Security": "Bezpieczeństwo",
     "BtnRetestDns": "Testuj DNS",
@@ -6222,7 +6347,17 @@
     "StepDnsGpuSubtitle": "Skonfiguruj DNS, plan zasilania, diagnostykę GPU i podstawowe środowiska.",
     "StepDnsGpuBadge": "SIEĆ · SPRZĘT",
     "StepCleanupSubtitle": "Usuń zbędne aplikacje, elementy autostartu, usługi i pamięć podręczną.",
-    "StepTweaksSubtitle": "Bezpiecznie dostosuj prywatność, wydajność, interfejs i zasady systemu."
+    "StepTweaksSubtitle": "Bezpiecznie dostosuj prywatność, wydajność, interfejs i zasady systemu.",
+    "MsgProfileDroppedSummary": "{0} ({1} nowych aplik., {2} poprawek/czyszczenia)",
+    "LblReviewEstimate": "~{0} min szac.",
+    "BtnCopyProfileCode": "Kopiuj kod",
+    "BtnPasteProfileCode": "Wklej kod",
+    "MsgProfileCodeCopied": "Przenośny kod profilu skopiowany do schowka.",
+    "MsgProfileCodeInvalid": "Schowek nie zawiera poprawnego kodu WinForge (WF1:...).",
+    "TipMinimize": "Minimalizuj",
+    "TipMaximize": "Maksymalizuj",
+    "TipClose": "Zamknij",
+    "TipClearSearch": "Wyczyść wyszukiwanie"
   },
   "uk-UA": {
     "_meta": {
@@ -6394,7 +6529,6 @@
     "BtnRetryFailed": "Повторити невдалі",
     "BtnOpenSecurity": "Відкрити Безпеку Windows",
     "OptPostCleanCache": "Очистити тимчасові файли, кеш Windows Update, оптимізації доставлення, WER і шейдерів після налаштування",
-    "MsgProfileDropped": "Профіль завантажено: {0}",
     "Cat_SelfhostedTools": "Selfhosted-інструменти",
     "Cat_Security": "Безпека",
     "BtnRetestDns": "Тест DNS",
@@ -6637,7 +6771,17 @@
     "StepDnsGpuSubtitle": "Налаштуйте DNS, схему живлення, діагностику GPU та базові середовища.",
     "StepDnsGpuBadge": "МЕРЕЖА · ОБЛАДНАННЯ",
     "StepCleanupSubtitle": "Приберіть зайві стандартні додатки, автозапуск, служби та тимчасові кеші.",
-    "StepTweaksSubtitle": "Безпечно налаштуйте приватність, швидкодію, інтерфейс і політики системи."
+    "StepTweaksSubtitle": "Безпечно налаштуйте приватність, швидкодію, інтерфейс і політики системи.",
+    "MsgProfileDroppedSummary": "{0} ({1} нових прогр., {2} твіків/очищення)",
+    "LblReviewEstimate": "~{0} хв.",
+    "BtnCopyProfileCode": "Копіювати код",
+    "BtnPasteProfileCode": "Вставити код",
+    "MsgProfileCodeCopied": "Переносний код профілю скопійовано до буфера обміну.",
+    "MsgProfileCodeInvalid": "Буфер обміну не містить дійсного коду WinForge (WF1:...).",
+    "TipMinimize": "Згорнути",
+    "TipMaximize": "Розгорнути",
+    "TipClose": "Закрити",
+    "TipClearSearch": "Очистити пошук"
   },
   "hi-IN": {
     "_meta": {
@@ -6809,7 +6953,6 @@
     "BtnRetryFailed": "विफल फिर से आज़माएँ",
     "BtnOpenSecurity": "Windows सुरक्षा खोलें",
     "OptPostCleanCache": "सेटअप के बाद सिस्टम टेम्प, Windows Update, डिलीवरी ऑप्टिमाइज़ेशन, WER और शेडर कैश साफ़ करें",
-    "MsgProfileDropped": "प्रोफ़ाइल लोड हुई: {0}",
     "Cat_SelfhostedTools": "सेल्फहोस्टेड टूल्स",
     "Cat_Security": "सुरक्षा",
     "BtnRetestDns": "डीएनएस का दोबारा परीक्षण करें",
@@ -7052,7 +7195,17 @@
     "StepDnsGpuSubtitle": "DNS, पावर प्लान, GPU डायग्नोस्टिक्स और मुख्य रनटाइम कॉन्फ़िगर करें।",
     "StepDnsGpuBadge": "नेटवर्क · हार्डवेयर",
     "StepCleanupSubtitle": "बिल्ट-इन ब्लोटवेयर, स्टार्टअप आइटम, सेवाएं और अस्थायी कैश साफ़ करें।",
-    "StepTweaksSubtitle": "गोपनीयता, प्रदर्शन, UI और सिस्टम नीतियों को सुरक्षित रूप से समायोजित करें।"
+    "StepTweaksSubtitle": "गोपनीयता, प्रदर्शन, UI और सिस्टम नीतियों को सुरक्षित रूप से समायोजित करें।",
+    "MsgProfileDroppedSummary": "{0} ({1} नए ऐप, {2} बदलाव/सफ़ाई)",
+    "LblReviewEstimate": "~{0} मिनट अनुमानित",
+    "BtnCopyProfileCode": "कोड कॉपी करें",
+    "BtnPasteProfileCode": "कोड पेस्ट करें",
+    "MsgProfileCodeCopied": "पोर्टेबल प्रोफ़ाइल कोड क्लिपबोर्ड पर कॉपी हो गया।",
+    "MsgProfileCodeInvalid": "क्लिपबोर्ड में मान्य WinForge प्रोफ़ाइल कोड (WF1:...) नहीं है।",
+    "TipMinimize": "छोटा करें",
+    "TipMaximize": "बड़ा करें",
+    "TipClose": "बंद करें",
+    "TipClearSearch": "खोज साफ़ करें"
   },
   "id-ID": {
     "_meta": {
@@ -7224,7 +7377,6 @@
     "BtnRetryFailed": "Coba Lagi yang Gagal",
     "BtnOpenSecurity": "Buka Keamanan Windows",
     "OptPostCleanCache": "Bersihkan cache sementara, Windows Update, Pengoptimalan Pengiriman, WER & shader setelah pengaturan",
-    "MsgProfileDropped": "Profil dimuat: {0}",
     "Cat_SelfhostedTools": "Alat Selfhosted",
     "Cat_Security": "Keamanan",
     "BtnRetestDns": "Uji ulang DNS",
@@ -7467,7 +7619,17 @@
     "StepDnsGpuSubtitle": "Atur DNS, paket daya, diagnostik GPU, dan runtime inti.",
     "StepDnsGpuBadge": "JARINGAN · PERANGKAT KERAS",
     "StepCleanupSubtitle": "Bersihkan bloatware bawaan, item startup, layanan, dan cache sementara.",
-    "StepTweaksSubtitle": "Sesuaikan privasi, performa, antarmuka, dan kebijakan sistem dengan aman."
+    "StepTweaksSubtitle": "Sesuaikan privasi, performa, antarmuka, dan kebijakan sistem dengan aman.",
+    "MsgProfileDroppedSummary": "{0} ({1} aplikasi baru, {2} tweak/pembersihan)",
+    "LblReviewEstimate": "~{0} mnt perk.",
+    "BtnCopyProfileCode": "Salin Kode",
+    "BtnPasteProfileCode": "Tempel Kode",
+    "MsgProfileCodeCopied": "Kode profil portabel disalin ke papan klip.",
+    "MsgProfileCodeInvalid": "Papan klip tidak berisi kode WinForge yang valid (WF1:...).",
+    "TipMinimize": "Perkecil",
+    "TipMaximize": "Perbesar",
+    "TipClose": "Tutup",
+    "TipClearSearch": "Hapus pencarian"
   },
   "vi-VN": {
     "_meta": {
@@ -7639,7 +7801,6 @@
     "BtnRetryFailed": "Thử lại mục lỗi",
     "BtnOpenSecurity": "Mở Bảo mật Windows",
     "OptPostCleanCache": "Dọn bộ nhớ đệm tạm, Windows Update, Tối ưu phân phối, WER & shader sau khi thiết lập",
-    "MsgProfileDropped": "Đã tải hồ sơ: {0}",
     "Cat_SelfhostedTools": "Công cụ Tự lưu trữ",
     "Cat_Security": "Bảo mật",
     "BtnRetestDns": "Kiểm tra lại DNS",
@@ -7882,7 +8043,17 @@
     "StepDnsGpuSubtitle": "Cấu hình DNS, chế độ nguồn, chẩn đoán GPU và các runtime cốt lõi.",
     "StepDnsGpuBadge": "MẠNG · PHẦN CỨNG",
     "StepCleanupSubtitle": "Dọn dẹp ứng dụng thừa có sẵn, mục khởi động, dịch vụ và bộ nhớ đệm.",
-    "StepTweaksSubtitle": "Tinh chỉnh quyền riêng tư, hiệu năng, giao diện và chính sách hệ thống an toàn."
+    "StepTweaksSubtitle": "Tinh chỉnh quyền riêng tư, hiệu năng, giao diện và chính sách hệ thống an toàn.",
+    "MsgProfileDroppedSummary": "{0} ({1} ứng dụng mới, {2} tinh chỉnh/dọn dẹp)",
+    "LblReviewEstimate": "~{0} phút dự kiến",
+    "BtnCopyProfileCode": "Sao chép mã",
+    "BtnPasteProfileCode": "Dán mã",
+    "MsgProfileCodeCopied": "Đã sao chép mã hồ sơ di động vào bộ nhớ tạm.",
+    "MsgProfileCodeInvalid": "Bộ nhớ tạm không chứa mã WinForge hợp lệ (WF1:...).",
+    "TipMinimize": "Thu nhỏ",
+    "TipMaximize": "Phóng to",
+    "TipClose": "Đóng",
+    "TipClearSearch": "Xóa tìm kiếm"
   },
   "th-TH": {
     "_meta": {
@@ -8054,7 +8225,6 @@
     "BtnRetryFailed": "ลองรายการที่ล้มเหลวอีกครั้ง",
     "BtnOpenSecurity": "เปิดความปลอดภัยของ Windows",
     "OptPostCleanCache": "ล้างไฟล์ชั่วคราว แคช Windows Update, Delivery Optimization, WER และเชเดอร์หลังตั้งค่า",
-    "MsgProfileDropped": "โหลดโปรไฟล์แล้ว: {0}",
     "Cat_SelfhostedTools": "เครื่องมือโฮสต์เอง",
     "Cat_Security": "ความปลอดภัย",
     "BtnRetestDns": "ทดสอบ DNS อีกครั้ง",
@@ -8297,7 +8467,17 @@
     "StepDnsGpuSubtitle": "ตั้งค่า DNS แผนพลังงาน การวินิจฉัย GPU และรันไทม์หลัก",
     "StepDnsGpuBadge": "เครือข่าย · ฮาร์ดแวร์",
     "StepCleanupSubtitle": "ลบแอปที่ไม่จำเป็น รายการเริ่มต้น บริการ และแคชชั่วคราว",
-    "StepTweaksSubtitle": "ปรับแต่งความเป็นส่วนตัว ประสิทธิภาพ อินเทอร์เฟซ และนโยบายระบบอย่างปลอดภัย"
+    "StepTweaksSubtitle": "ปรับแต่งความเป็นส่วนตัว ประสิทธิภาพ อินเทอร์เฟซ และนโยบายระบบอย่างปลอดภัย",
+    "MsgProfileDroppedSummary": "{0} (แอปใหม่ {1}, ปรับแต่ง/ล้าง {2})",
+    "LblReviewEstimate": "ประมาณ ~{0} นาที",
+    "BtnCopyProfileCode": "คัดลอกโค้ด",
+    "BtnPasteProfileCode": "วางโค้ด",
+    "MsgProfileCodeCopied": "คัดลอกโค้ดโปรไฟล์พกพาไปยังคลิปบอร์ดแล้ว",
+    "MsgProfileCodeInvalid": "คลิปบอร์ดไม่มีโค้ด WinForge ที่ถูกต้อง (WF1:...)",
+    "TipMinimize": "ย่อหน้าต่าง",
+    "TipMaximize": "ขยายหน้าต่าง",
+    "TipClose": "ปิด",
+    "TipClearSearch": "ล้างการค้นหา"
   },
   "sv-SE": {
     "_meta": {
@@ -8469,7 +8649,6 @@
     "BtnRetryFailed": "Försök igen",
     "BtnOpenSecurity": "Öppna Windows-säkerhet",
     "OptPostCleanCache": "Rensa systemtemp, Windows Update-, leveransoptimerings-, WER- och shadercache efter konfiguration",
-    "MsgProfileDropped": "Profil inläst: {0}",
     "Cat_SelfhostedTools": "Självhostade verktyg",
     "Cat_Security": "Säkerhet",
     "BtnRetestDns": "Testa DNS igen",
@@ -8712,7 +8891,17 @@
     "StepDnsGpuSubtitle": "Konfigurera DNS, energischema, GPU-diagnostik och kärnkörtider.",
     "StepDnsGpuBadge": "NÄTVERK · HÅRDVARA",
     "StepCleanupSubtitle": "Rensa förinstallerad bloatware, autostart, tjänster och tillfälliga cachefiler.",
-    "StepTweaksSubtitle": "Finjustera integritet, prestanda, gränssnitt och systemprinciper säkert."
+    "StepTweaksSubtitle": "Finjustera integritet, prestanda, gränssnitt och systemprinciper säkert.",
+    "MsgProfileDroppedSummary": "{0} ({1} nya appar, {2} justeringar/rensning)",
+    "LblReviewEstimate": "~{0} min ber.",
+    "BtnCopyProfileCode": "Kopiera kod",
+    "BtnPasteProfileCode": "Klistra in kod",
+    "MsgProfileCodeCopied": "Portabel profilkod kopierad till urklipp.",
+    "MsgProfileCodeInvalid": "Urklipp innehåller ingen giltig WinForge-profilkod (WF1:...).",
+    "TipMinimize": "Minimera",
+    "TipMaximize": "Maximera",
+    "TipClose": "Stäng",
+    "TipClearSearch": "Rensa sökning"
   },
   "cs-CZ": {
     "_meta": {
@@ -8884,7 +9073,6 @@
     "BtnRetryFailed": "Opakovat neúspěšné",
     "BtnOpenSecurity": "Otevřít Zabezpečení Windows",
     "OptPostCleanCache": "Vyčistit dočasné soubory, mezipaměť Windows Update, doručování, WER a shaderů po nastavení",
-    "MsgProfileDropped": "Profil načten: {0}",
     "Cat_SelfhostedTools": "Selfhosted nástroje",
     "Cat_Security": "Zabezpečení",
     "BtnRetestDns": "Znovu otestujte DNS",
@@ -9127,7 +9315,17 @@
     "StepDnsGpuSubtitle": "Nastavte DNS, schéma napájení, diagnostiku GPU a základní běhová prostředí.",
     "StepDnsGpuBadge": "SÍŤ · HARDWARE",
     "StepCleanupSubtitle": "Odstraňte předinstalovaný balast, položky po spuštění, služby a mezipaměť.",
-    "StepTweaksSubtitle": "Bezpečně upravte soukromí, výkon, rozhraní a systémové zásady."
+    "StepTweaksSubtitle": "Bezpečně upravte soukromí, výkon, rozhraní a systémové zásady.",
+    "MsgProfileDroppedSummary": "{0} ({1} nových aplikací, {2} úprav/čištění)",
+    "LblReviewEstimate": "~{0} min odh.",
+    "BtnCopyProfileCode": "Kopírovat kód",
+    "BtnPasteProfileCode": "Vložit kód",
+    "MsgProfileCodeCopied": "Přenosný kód profilu zkopírován do schránky.",
+    "MsgProfileCodeInvalid": "Schránka neobsahuje platný kód WinForge (WF1:...).",
+    "TipMinimize": "Minimalizovat",
+    "TipMaximize": "Maximalizovat",
+    "TipClose": "Zavřít",
+    "TipClearSearch": "Vymazat hledání"
   },
   "ro-RO": {
     "_meta": {
@@ -9299,7 +9497,6 @@
     "BtnRetryFailed": "Reîncearcă eșuatele",
     "BtnOpenSecurity": "Deschide Securitate Windows",
     "OptPostCleanCache": "Curăță fișierele temporare, cache-ul Windows Update, Optimizare livrare, WER și shadere după configurare",
-    "MsgProfileDropped": "Profil încărcat: {0}",
     "Cat_SelfhostedTools": "Instrumente Selfhosted",
     "Cat_Security": "Securitate",
     "BtnRetestDns": "Retestați DNS",
@@ -9542,7 +9739,17 @@
     "StepDnsGpuSubtitle": "Configurați DNS, planul de alimentare, diagnosticarea GPU și runtime-urile.",
     "StepDnsGpuBadge": "REȚEA · HARDWARE",
     "StepCleanupSubtitle": "Curățați aplicațiile inutile preinstalate, elementele de pornire, serviciile și cache-ul.",
-    "StepTweaksSubtitle": "Ajustați în siguranță confidențialitatea, performanța, interfața și politicile."
+    "StepTweaksSubtitle": "Ajustați în siguranță confidențialitatea, performanța, interfața și politicile.",
+    "MsgProfileDroppedSummary": "{0} ({1} aplicații noi, {2} setări/curățare)",
+    "LblReviewEstimate": "~{0} min est.",
+    "BtnCopyProfileCode": "Copiază codul",
+    "BtnPasteProfileCode": "Lipește codul",
+    "MsgProfileCodeCopied": "Codul portabil de profil a fost copiat în clipboard.",
+    "MsgProfileCodeInvalid": "Clipboard-ul nu conține un cod WinForge valid (WF1:...).",
+    "TipMinimize": "Minimizează",
+    "TipMaximize": "Maximizează",
+    "TipClose": "Închide",
+    "TipClearSearch": "Șterge căutarea"
   },
   "el-GR": {
     "_meta": {
@@ -9714,7 +9921,6 @@
     "BtnRetryFailed": "Επανάληψη αποτυχημένων",
     "BtnOpenSecurity": "Άνοιγμα Ασφάλειας Windows",
     "OptPostCleanCache": "Καθαρισμός προσωρινών αρχείων, Windows Update, Βελτιστοποίησης παράδοσης, WER & cache shader μετά τη ρύθμιση",
-    "MsgProfileDropped": "Φορτώθηκε το προφίλ: {0}",
     "Cat_SelfhostedTools": "Εργαλεία Selfhosted",
     "Cat_Security": "Ασφάλεια",
     "BtnRetestDns": "Ελέγξτε ξανά το DNS",
@@ -9957,6 +10163,16 @@
     "StepDnsGpuSubtitle": "Ρυθμίστε DNS, σχέδιο ενέργειας, διαγνωστικά GPU και βασικά runtimes.",
     "StepDnsGpuBadge": "ΔΙΚΤΥΟ · ΥΛΙΚΟ",
     "StepCleanupSubtitle": "Καθαρίστε περιττές προεγκατεστημένες εφαρμογές, εκκίνηση, υπηρεσίες και cache.",
-    "StepTweaksSubtitle": "Ρυθμίστε με ασφάλεια το απόρρητο, την απόδοση, το περιβάλλον και τις πολιτικές."
+    "StepTweaksSubtitle": "Ρυθμίστε με ασφάλεια το απόρρητο, την απόδοση, το περιβάλλον και τις πολιτικές.",
+    "MsgProfileDroppedSummary": "{0} ({1} νέες εφαρμ., {2} ρυθμίσεις/καθαρισμός)",
+    "LblReviewEstimate": "~{0} λεπ. εκτ.",
+    "BtnCopyProfileCode": "Αντιγραφή κωδικού",
+    "BtnPasteProfileCode": "Επικόλληση κωδικού",
+    "MsgProfileCodeCopied": "Ο φορητός κωδικός προφίλ αντιγράφηκε στο πρόχειρο.",
+    "MsgProfileCodeInvalid": "Το πρόχειρο δεν περιέχει έγκυρο κωδικό WinForge (WF1:...).",
+    "TipMinimize": "Ελαχιστοποίηση",
+    "TipMaximize": "Μεγιστοποίηση",
+    "TipClose": "Κλείσιμο",
+    "TipClearSearch": "Καθαρισμός αναζήτησης"
   }
 }

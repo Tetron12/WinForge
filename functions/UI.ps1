@@ -449,6 +449,31 @@ function Show-WinForgeUI {
             if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgCustomSetupLoaded" }
         })
     }
+    if ($sync.Controls["BtnReviewCopyCode"]) {
+        $sync.Controls["BtnReviewCopyCode"].Add_Click({
+            $code = Export-WinForgeProfileCode
+            if ($code) {
+                try { [System.Windows.Clipboard]::SetText($code) } catch { }
+                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgProfileCodeCopied" }
+            }
+        })
+    }
+    if ($sync.Controls["BtnReviewPasteCode"]) {
+        $sync.Controls["BtnReviewPasteCode"].Add_Click({
+            $clip = try { [System.Windows.Clipboard]::GetText() } catch { "" }
+            if ($clip -and (Import-WinForgeProfileCode -Code $clip)) {
+                Update-WinForgeReviewSummary
+                if ($sync.StatusText) {
+                    $newAppCnt = if ($sync.AppItems) { @($sync.AppItems | Where-Object { $_.IsSelected -and (-not (Test-WinForgeAppInstalled $_)) }).Count } else { 0 }
+                    $twCnt = if ($sync.TweakItems) { @($sync.TweakItems | Where-Object { $_.IsSelected }).Count } else { 0 }
+                    $debCnt = if ($sync.DebloatItems) { @($sync.DebloatItems | Where-Object { $_.IsSelected }).Count } else { 0 }
+                    $sync.StatusText.Text = Get-WinForgeText -Key "MsgProfileDroppedSummary" -FormatArgs @("WF1", $newAppCnt, ($twCnt + $debCnt))
+                }
+            } else {
+                if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgProfileCodeInvalid" }
+            }
+        })
+    }
     if ($sync.Controls["BtnReviewRollback"]) {
         $sync.Controls["BtnReviewRollback"].Add_Click({
             $snap = [string]$sync["LastSetupSnapshotPath"]
@@ -1218,8 +1243,7 @@ function Show-WinForgeUI {
                     $newAppCnt = if ($sync.AppItems) { @($sync.AppItems | Where-Object { $_.IsSelected -and (-not (Test-WinForgeAppInstalled $_)) }).Count } else { 0 }
                     $twCnt = if ($sync.TweakItems) { @($sync.TweakItems | Where-Object { $_.IsSelected }).Count } else { 0 }
                     $debCnt = if ($sync.DebloatItems) { @($sync.DebloatItems | Where-Object { $_.IsSelected }).Count } else { 0 }
-                    $dropBase = Get-WinForgeText -Key "MsgProfileDropped" -FormatArgs @([System.IO.Path]::GetFileName($files[0]))
-                    $sync.StatusText.Text = "$dropBase ($newAppCnt apps, $($twCnt + $debCnt) tweaks/cleanup)"
+                    $sync.StatusText.Text = Get-WinForgeText -Key "MsgProfileDroppedSummary" -FormatArgs @([System.IO.Path]::GetFileName($files[0]), $newAppCnt, ($twCnt + $debCnt))
                 }
                 if (Test-WinForgeStepReady -StepIndex 5) { Set-WinForgeWizardStep 5 } else { $sync.PendingStepJump = 5 }
             }
