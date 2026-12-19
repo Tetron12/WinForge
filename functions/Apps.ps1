@@ -589,7 +589,9 @@ function Sync-WinForgeEnvironmentPath {
         $usr  = [Environment]::GetEnvironmentVariable("Path", "User")
         $parts = @($mach, $usr) -join ";" -split ";" | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique
         if ($parts.Count -gt 0) { $env:PATH = ($parts -join ";") }
-    } catch { }
+    } catch {
+        Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Failed to refresh PATH from registry: $($_.Exception.Message)"
+    }
 }
 
 function Invoke-WinForgePostAppConfig {
@@ -610,7 +612,9 @@ function Invoke-WinForgePostAppConfig {
                 try {
                     & $exe autorun install --quiet 2>$null | Out-Null
                     Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Configured Clink autorun integration for cmd.exe."
-                } catch { }
+                } catch {
+                    Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Clink autorun configuration failed: $($_.Exception.Message)"
+                }
                 break
             }
         }

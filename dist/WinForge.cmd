@@ -3,7 +3,7 @@ setlocal
 set "WF_CMD=%~f0"
 set "WF_DIR=%TEMP%\WinForge"
 if not exist "%WF_DIR%" mkdir "%WF_DIR%" >nul 2>&1
-set "WF_PS1=%WF_DIR%\winforge_runtime.ps1"
+set "WF_PS1=%WF_DIR%\winforge_runtime_%RANDOM%_%RANDOM%.ps1"
 set "WF_SHELL=powershell.exe"
 where powershell.exe >nul 2>&1 || set "WF_SHELL=pwsh.exe"
 %WF_SHELL% -NoProfile -ExecutionPolicy Bypass -Command "$m='# === WINFORGE_' + 'PAYLOAD_START ===';$raw=[IO.File]::ReadAllText($env:WF_CMD,[Text.Encoding]::UTF8);$idx=$raw.IndexOf($m);if($idx -lt 0){exit 1};$ps=$raw.Substring($idx+$m.Length).TrimStart([char]13,[char]10);[IO.File]::WriteAllText($env:WF_PS1,$ps,[Text.UTF8Encoding]::new($true))"
@@ -255,6 +255,7 @@ if (-not $Help -and -not $ListPresets -and -not $NoElevation -and -not $isAdmin)
             }
         }
 
+        $script:WinForgeKeepSelfFile = $true
         try {
             $enc = New-WinForgeElevationCommand -ScriptPath $entryForElev -Parameters $elevParams
             if (-not $PSCommandPath) { $env:WINFORGE_TMP_ENTRY = $entryForElev }
@@ -262,9 +263,21 @@ if (-not $Help -and -not $ListPresets -and -not $NoElevation -and -not $isAdmin)
             if ($script:WinForgeIsFileProcess) { exit 0 }
             return
         } catch {
+            $script:WinForgeKeepSelfFile = $false
             if (-not $PSCommandPath) { Remove-Item -LiteralPath $entryForElev -Force -ErrorAction SilentlyContinue; Remove-Item Env:WINFORGE_TMP_ENTRY -ErrorAction SilentlyContinue }
             # UAC declined; continue gracefully in Standard User mode
         }
+    }
+}
+
+if ($PSCommandPath -and ([System.IO.Path]::GetFileName($PSCommandPath) -like "winforge_runtime*.ps1")) {
+    $selfCleanupPath = $PSCommandPath
+    $null = Register-EngineEvent -SourceIdentifier PowerShell.Exiting -MessageData $selfCleanupPath -Action {
+        try {
+            if (-not $script:WinForgeKeepSelfFile -and $Event.MessageData -and (Test-Path -LiteralPath $Event.MessageData)) {
+                Remove-Item -LiteralPath $Event.MessageData -Force -ErrorAction SilentlyContinue
+            }
+        } catch { }
     }
 }
 
@@ -883,7 +896,9 @@ function Sync-WinForgeEnvironmentPath {
         $usr  = [Environment]::GetEnvironmentVariable("Path", "User")
         $parts = @($mach, $usr) -join ";" -split ";" | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique
         if ($parts.Count -gt 0) { $env:PATH = ($parts -join ";") }
-    } catch { }
+    } catch {
+        Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Failed to refresh PATH from registry: $($_.Exception.Message)"
+    }
 }
 
 function Invoke-WinForgePostAppConfig {
@@ -904,7 +919,9 @@ function Invoke-WinForgePostAppConfig {
                 try {
                     & $exe autorun install --quiet 2>$null | Out-Null
                     Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Configured Clink autorun integration for cmd.exe."
-                } catch { }
+                } catch {
+                    Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Clink autorun configuration failed: $($_.Exception.Message)"
+                }
                 break
             }
         }
@@ -2068,7 +2085,9 @@ function Repair-WinForgeWinget {
             $tmpDir = Get-WinForgeTempDir -SubFolder "winget"
             $msixPath = Join-Path $tmpDir "Microsoft.DesktopAppInstaller.msixbundle"
             Write-WinForgeLog -Component "Winget" -Message "Downloading latest Microsoft.DesktopAppInstaller release & dependencies from GitHub..."
+            $prevProgress = $ProgressPreference
             try {
+                $ProgressPreference = "SilentlyContinue"
                 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
                 $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/microsoft/winget-cli/releases/latest" -UseBasicParsing -TimeoutSec 20
                 $asset = $rel.assets | Where-Object { $_.name -like "*.msixbundle" } | Select-Object -First 1
@@ -2084,7 +2103,9 @@ function Repair-WinForgeWinget {
                         $depPaths = @(Get-ChildItem -LiteralPath $depDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object {
                             $_.Extension -in @(".appx", ".msix") -and ($_.FullName -match "\\$arch\\" -or $_.Name -match "_$arch")
                         } | ForEach-Object { $_.FullName })
-                    } catch { }
+                    } catch {
+                        Write-WinForgeLog -Level "WARN" -Component "Winget" -Message "Winget dependency download/extract skipped: $($_.Exception.Message)"
+                    }
                 }
                 if ($asset) {
                     Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $msixPath -UseBasicParsing -TimeoutSec 60
@@ -2095,6 +2116,7 @@ function Repair-WinForgeWinget {
                     }
                 }
             } finally {
+                $ProgressPreference = $prevProgress
                 if (Test-Path -LiteralPath $tmpDir) {
                     Remove-Item -LiteralPath $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
                 }
@@ -2115,48 +2137,63 @@ function Repair-WinForgeWinget {
 }
 
 function Get-WinForgeSystemTelemetry {
+    param([switch]$ForceRefresh)
     try {
+        $hw = if ((-not $ForceRefresh) -and $sync -and $sync.StaticHardwareCache) { $sync.StaticHardwareCache } else { $null }
         $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
-        $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue
-        $cpu = Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1
         $disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$env:SystemDrive'" -ErrorAction SilentlyContinue
+        if (-not $hw) {
+            $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue
+            $cpu = Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1
+            $ramGb = if ($cs -and $cs.TotalPhysicalMemory) { [math]::Round($cs.TotalPhysicalMemory / 1GB, 1) } else { 0 }
+            $totalGb = if ($disk -and $disk.Size) { [math]::Round($disk.Size / 1GB, 1) } else { 0 }
+            $hasBattery = [bool](Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)
+            $osCaption = if ($os -and $os.Caption) { ($os.Caption -replace 'Microsoft ', '').Trim() } else { "Windows" }
+            $osBuild = if ($os) { "$($os.Version) (Build $($os.BuildNumber))" } else { [string][Environment]::OSVersion.Version }
+            $cpuName = if ($cpu -and $cpu.Name) { ($cpu.Name -replace '\s+', ' ').Trim() } else { "CPU" }
+            $secBoot = "N/A"
+            try {
+                if (Get-Command Confirm-SecureBootUEFI -ErrorAction SilentlyContinue) {
+                    $sb = Confirm-SecureBootUEFI -ErrorAction Stop
+                    $secBoot = if ($sb) { "ON" } else { "OFF" }
+                }
+            } catch { }
+            $tpmReady = $false
+            try {
+                if (Get-Command Get-Tpm -ErrorAction SilentlyContinue) {
+                    $tpm = Get-Tpm -ErrorAction SilentlyContinue
+                    if ($tpm) { $tpmReady = [bool]($tpm.TpmPresent -and $tpm.TpmReady) }
+                }
+            } catch { }
+            $hw = [PSCustomObject]@{
+                OSCaption       = $osCaption
+                OSBuild         = $osBuild
+                CPUName         = $cpuName
+                RAMTotalGB      = $ramGb
+                DiskTotalGB     = $totalGb
+                HasBattery      = $hasBattery
+                SecureBootState = $secBoot
+                TpmReady        = $tpmReady
+            }
+            if ($sync) { $sync.StaticHardwareCache = $hw }
+        }
 
-        $ramGb = if ($cs -and $cs.TotalPhysicalMemory) { [math]::Round($cs.TotalPhysicalMemory / 1GB, 1) } else { 0 }
         $freeGb = if ($disk -and $disk.FreeSpace) { [math]::Round($disk.FreeSpace / 1GB, 1) } else { 0 }
-        $totalGb = if ($disk -and $disk.Size) { [math]::Round($disk.Size / 1GB, 1) } else { 0 }
         $uptime = if ($os -and $os.LastBootUpTime) { (Get-Date) - $os.LastBootUpTime } else { [TimeSpan]::Zero }
-        $hasBattery = [bool](Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)
-        $osCaption = if ($os -and $os.Caption) { ($os.Caption -replace 'Microsoft ', '').Trim() } else { "Windows" }
-        $osBuild = if ($os) { "$($os.Version) (Build $($os.BuildNumber))" } else { [string][Environment]::OSVersion.Version }
-        $cpuName = if ($cpu -and $cpu.Name) { ($cpu.Name -replace '\s+', ' ').Trim() } else { "CPU" }
-        $secBoot = "N/A"
-        try {
-            if (Get-Command Confirm-SecureBootUEFI -ErrorAction SilentlyContinue) {
-                $sb = Confirm-SecureBootUEFI -ErrorAction Stop
-                $secBoot = if ($sb) { "ON" } else { "OFF" }
-            }
-        } catch { }
-        $tpmReady = $false
-        try {
-            if (Get-Command Get-Tpm -ErrorAction SilentlyContinue) {
-                $tpm = Get-Tpm -ErrorAction SilentlyContinue
-                if ($tpm) { $tpmReady = [bool]($tpm.TpmPresent -and $tpm.TpmReady) }
-            }
-        } catch { }
 
         return [PSCustomObject]@{
             ComputerName    = $env:COMPUTERNAME
-            OSCaption       = $osCaption
-            OSBuild         = $osBuild
-            CPUName         = $cpuName
-            RAMTotalGB      = $ramGb
+            OSCaption       = $hw.OSCaption
+            OSBuild         = $hw.OSBuild
+            CPUName         = $hw.CPUName
+            RAMTotalGB      = $hw.RAMTotalGB
             DiskDrive       = $env:SystemDrive
             DiskFreeGB      = $freeGb
-            DiskTotalGB     = $totalGb
+            DiskTotalGB     = $hw.DiskTotalGB
             UptimeText      = "{0}d {1}h {2}m" -f [int]$uptime.TotalDays, $uptime.Hours, $uptime.Minutes
-            HasBattery      = $hasBattery
-            SecureBootState = $secBoot
-            TpmReady        = $tpmReady
+            HasBattery      = $hw.HasBattery
+            SecureBootState = $hw.SecureBootState
+            TpmReady        = $hw.TpmReady
             IsAdmin         = Test-WinForgeAdmin
             WingetReady     = Test-WinForgeWinget
             PSVersion       = "$($PSVersionTable.PSVersion)"
@@ -5877,6 +5914,49 @@ function Sync-WinForgeAppsToggleGroupsButton {
     $btn.Content = Get-WinForgeText -Key $(if ($allExpanded) { "BtnAppsCollapseAll" } else { "BtnAppsExpandAll" })
 }
 
+function ConvertTo-WinForgeSearchKey {
+    <# Folds Turkish/Unicode diacritics into lowercase ASCII so semantic app search works cleanly with or without accents. #>
+    param([string]$Text)
+    if ([string]::IsNullOrWhiteSpace($Text)) { return "" }
+    $s = $Text.ToLowerInvariant().Replace([char]0x0131, 'i')
+    $norm = $s.Normalize([System.Text.NormalizationForm]::FormD)
+    $sb = New-Object System.Text.StringBuilder
+    foreach ($ch in $norm.ToCharArray()) {
+        if ([System.Globalization.CharUnicodeInfo]::GetUnicodeCategory($ch) -ne [System.Globalization.UnicodeCategory]::NonSpacingMark) {
+            $null = $sb.Append($ch)
+        }
+    }
+    return $sb.ToString()
+}
+
+function Test-WinForgeAppSearchMatch {
+    <# Matches app query against Name, WingetId, Description, Category, and bilingual TR/EN semantic keywords. #>
+    param($App, [string]$Query)
+    if ([string]::IsNullOrWhiteSpace($Query)) { return $true }
+    $qNorm = ConvertTo-WinForgeSearchKey $Query
+    $wid = if ($App.PSObject.Properties["WingetId"]) { [string]$App.WingetId } else { "" }
+    $dsc = if ($App.PSObject.Properties["Description"]) { [string]$App.Description } else { "" }
+    $cat = if ($App.PSObject.Properties["Category"]) { [string]$App.Category } else { "" }
+    $hay = ConvertTo-WinForgeSearchKey "$($App.Name) $wid $dsc $cat"
+    if ($hay -like "*$qNorm*") { return $true }
+
+    $catKeywords = @{
+        "Browsers"         = "tarayici browser web internet chrome firefox edge brave"
+        "Communications"   = "sohbet iletisim chat mesaj mail eposta discord telegram zoom"
+        "Development"      = "gelistirici kod code dev ide git terminal python node"
+        "Document"         = "ofis office pdf belge not markdown word excel yazilim"
+        "Games"            = "oyun game launcher steam epic gog"
+        "Multimedia Tools" = "muzik ses audio video medya player ekran kayit edit ffmpeg"
+        "Security"         = "sifre parola password guvenlik antivirus firewall vpn yedek"
+        "Utilities"        = "arsiv zip sikistirma arac disk temizlik pano kisayol driver"
+        "Microsoft Tools"  = "microsoft powertoys terminal winget sysinternals"
+        "Pro Tools"        = "tasarim 3d model grafik cad studio"
+        "Selfhosted Tools" = "sunucu server docker selfhost ag network"
+    }
+    if ($catKeywords.ContainsKey($cat) -and ($catKeywords[$cat] -like "*$qNorm*")) { return $true }
+    return $false
+}
+
 function Update-WinForgeAppsView {
     if (-not $sync["AppItems"]) { return }
     $ctrls = $sync["Controls"]
@@ -5901,13 +5981,11 @@ function Update-WinForgeAppsView {
 
     $filtered = @($sync["AppItems"] | Where-Object {
         $isInst = Test-WinForgeAppInstalled $_
-        $wid = if ($_.PSObject.Properties["WingetId"]) { [string]$_.WingetId } else { "" }
-        $dsc = if ($_.PSObject.Properties["Description"]) { [string]$_.Description } else { "" }
         (-not $hideInst -or (-not $isInst)) -and
         (-not $instOnly -or $isInst) -and
         (-not $selOnly -or $_.IsSelected) -and
         ($ck -eq "__ALL__" -or $_.Category -eq $ck) -and
-        ([string]::IsNullOrWhiteSpace($q) -or $_.Name -like "*$q*" -or $wid -like "*$q*" -or $dsc -like "*$q*")
+        (Test-WinForgeAppSearchMatch -App $_ -Query $q)
     })
     $sync["VisibleAppItems"] = $filtered
 
@@ -7900,7 +7978,11 @@ function Show-WinForgeUI {
         if ($files.Count -gt 0 -and ($files[0] -match '\.json$') -and (Test-Path -LiteralPath $files[0])) {
             if (Import-WinForgeConfig -FilePath $files[0]) {
                 if ($sync.StatusText) {
-                    $sync.StatusText.Text = Get-WinForgeText -Key "MsgProfileDropped" -FormatArgs @([System.IO.Path]::GetFileName($files[0]))
+                    $newAppCnt = if ($sync.AppItems) { @($sync.AppItems | Where-Object { $_.IsSelected -and (-not (Test-WinForgeAppInstalled $_)) }).Count } else { 0 }
+                    $twCnt = if ($sync.TweakItems) { @($sync.TweakItems | Where-Object { $_.IsSelected }).Count } else { 0 }
+                    $debCnt = if ($sync.DebloatItems) { @($sync.DebloatItems | Where-Object { $_.IsSelected }).Count } else { 0 }
+                    $dropBase = Get-WinForgeText -Key "MsgProfileDropped" -FormatArgs @([System.IO.Path]::GetFileName($files[0]))
+                    $sync.StatusText.Text = "$dropBase ($newAppCnt apps, $($twCnt + $debCnt) tweaks/cleanup)"
                 }
                 if (Test-WinForgeStepReady -StepIndex 5) { Set-WinForgeWizardStep 5 } else { $sync.PendingStepJump = 5 }
             }
@@ -10338,6 +10420,13 @@ function Invoke-WinForgeQueuedSetup {
         $setupSw.Stop()
         $elapsedSec = [math]::Round($setupSw.Elapsed.TotalSeconds, 1)
         $needRebootVal = ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $wingetReboot -or $defChanged -or $compReboot)
+        $rebootReasons = @()
+        if ($compReboot) { $rebootReasons += (Get-WinForgeText -Key "LblComputerNameTitle").TrimEnd(':') }
+        if ($defChanged) { $rebootReasons += "Windows Defender" }
+        if ($twOk -gt 0) { $rebootReasons += (Get-WinForgeText -Key "StepTweaksTitle") }
+        if ($debCount -gt 0) { $rebootReasons += (Get-WinForgeText -Key "StepCleanupTitle") }
+        if ($dnsChanged) { $rebootReasons += (Get-WinForgeText -Key "LblReviewPrefixDns") }
+        if ($wingetReboot) { $rebootReasons += "Winget" }
         $repLines = @(
             (Get-WinForgeText -Key "ReportSetupTitle" -FormatArgs @([DateTime]::Now.ToString('yyyy-MM-dd HH:mm:ss'))),
             (Get-WinForgeText -Key "ReportLineDuration" -FormatArgs @($elapsedSec, $wasCancelled, $needRebootVal)),
@@ -10389,6 +10478,7 @@ function Invoke-WinForgeQueuedSetup {
             ElapsedSeconds    = $elapsedSec
             DetailedReport    = $repText
             NeedReboot        = $needRebootVal
+            RebootReasons     = @($rebootReasons)
         }
         } catch {
             Write-WinForgeLog -Level "ERR" -Component "Setup" -Message "Setup encountered an unexpected error: $($_.Exception.Message)"
@@ -10427,7 +10517,12 @@ function Invoke-WinForgeQueuedSetup {
             if ($res.RestorePointFailed) { $body += "  |  " + (Get-WinForgeText -Key "ReviewRestorePointSkippedNote") }
             if ($res.Cancelled) { $body += "  |  " + (Get-WinForgeText -Key "ReviewCancelledNote") }
             if ($res.OfflineSkipped) { $body += "  |  " + (Get-WinForgeText -Key "ReviewOfflineNote") }
-            if ($res.NeedReboot) { $body += "  |  " + (Get-WinForgeText -Key "ReviewRebootNote") }
+            if ($res.NeedReboot) {
+                $body += "  |  " + (Get-WinForgeText -Key "ReviewRebootNote")
+                if ($res.RebootReasons -and $res.RebootReasons.Count -gt 0) {
+                    $body += " ($($res.RebootReasons -join ', '))"
+                }
+            }
             $sync.Controls["TxtReviewResultDetail"].Text = $body
             $sync.LastSetupReportText = if ($res.DetailedReport) { [string]$res.DetailedReport } else { $body }
             if ($sync.Controls["TxtReviewDetailedReport"]) {
@@ -11112,13 +11207,13 @@ $sync.XamlText = @'
                         </Border>
 
                         <!-- Custom Caption Controls (Min / Max / Close) -->
-                        <Button x:Name="BtnWindowMin" Style="{StaticResource CaptionIconBtn}" ToolTip="Minimize">
+                        <Button x:Name="BtnWindowMin" Style="{StaticResource CaptionIconBtn}" ToolTip="Minimize" AutomationProperties.Name="Minimize">
                             <TextBlock Text="&#xE921;" FontFamily="Segoe MDL2 Assets" FontSize="10" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                         </Button>
-                        <Button x:Name="BtnWindowMax" Style="{StaticResource CaptionIconBtn}" ToolTip="Maximize">
+                        <Button x:Name="BtnWindowMax" Style="{StaticResource CaptionIconBtn}" ToolTip="Maximize" AutomationProperties.Name="Maximize">
                             <TextBlock x:Name="TxtWindowMaxGlyph" Text="&#xE922;" FontFamily="Segoe MDL2 Assets" FontSize="10" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                         </Button>
-                        <Button x:Name="BtnWindowClose" Width="44" Height="45" Background="Transparent" Foreground="#7E92A9" BorderThickness="0" Cursor="Hand" FocusVisualStyle="{x:Null}" ToolTip="Close">
+                        <Button x:Name="BtnWindowClose" Width="44" Height="45" Background="Transparent" Foreground="#7E92A9" BorderThickness="0" Cursor="Hand" FocusVisualStyle="{x:Null}" ToolTip="Close" AutomationProperties.Name="Close">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
                                     <Border x:Name="bd" Background="{TemplateBinding Background}">
@@ -11187,10 +11282,10 @@ $sync.XamlText = @'
                                 <Grid x:Name="GridHomeMain" Visibility="Visible">
                                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                                         <Grid MinHeight="520">
-                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="580" Margin="0,16,0,16">
+                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="660" Margin="0,16,0,16">
                                             <!-- Large Centered WinForge Emblem with Living Orbital Halo & Sapphire Pulse -->
-                                            <Grid Width="154" Height="154" HorizontalAlignment="Center" Margin="0,0,0,6">
-                                                <Image x:Name="ImgHomeHalo" Width="154" Height="154" Opacity="0.78" RenderTransformOrigin="0.5,0.5" RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False">
+                                            <Grid Width="176" Height="176" HorizontalAlignment="Center" Margin="0,0,0,4">
+                                                <Image x:Name="ImgHomeHalo" Width="176" Height="176" Opacity="0.86" RenderTransformOrigin="0.5,0.5" RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False">
                                                     <Image.RenderTransform>
                                                         <TransformGroup>
                                                             <RotateTransform Angle="0"/>
@@ -11213,7 +11308,7 @@ $sync.XamlText = @'
                                             <TextBlock Tag="loc:HomeWelcomeSubtitle" Text="Automatically optimize Windows in one flow, or customize every step." FontSize="14.5" Foreground="#9FB2C9" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,28"/>
 
                                             <!-- Frosted Glass Win11Debloat 2-Button Mode Card -->
-                                            <Border Background="#CC131C2C" BorderBrush="#2A3E5C" BorderThickness="1.2" CornerRadius="16" Padding="24,22" MinWidth="540">
+                                            <Border Background="#CC131C2C" BorderBrush="#2A3E5C" BorderThickness="1.2" CornerRadius="16" Padding="24,22" MinWidth="620">
                                                 <Border.Effect>
                                                     <DropShadowEffect Color="#000000" BlurRadius="26" ShadowDepth="8" Opacity="0.45"/>
                                                 </Border.Effect>
@@ -11451,7 +11546,7 @@ $sync.XamlText = @'
                                         <DockPanel LastChildFill="True">
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
                                                 <Button x:Name="BtnAppsToggleTools" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11.5" Tag="loc:BtnAppsTools" Content="Tools" Margin="0,0,5,0"/>
-                                                <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Height="28" Width="30" Padding="0" Tag="tip:TipRescan">
+                                                <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Height="28" Width="30" Padding="0" Tag="tip:TipRescan" AutomationProperties.Name="Rescan Applications">
                                                     <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                                 </Button>
                                             </StackPanel>
@@ -11459,7 +11554,7 @@ $sync.XamlText = @'
                                                 <Grid Width="210" Margin="0,1,7,1">
                                                     <TextBox x:Name="TxtAppSearch" Style="{StaticResource DarkTextBox}" Width="210" Height="28"/>
                                                     <TextBlock x:Name="HintAppSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#4B5970" VerticalAlignment="Center" Margin="28,0,26,0" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
-                                                    <Button x:Name="BtnAppSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand"/>
+                                                    <Button x:Name="BtnAppSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand" ToolTip="Clear search" AutomationProperties.Name="Clear application search"/>
                                                 </Grid>
                                                 <ComboBox x:Name="CmbAppCategory" Style="{StaticResource DarkComboBox}" Height="28" Width="156" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,1,8,1"/>
                                                 <CheckBox x:Name="ChkAppsHideInstalled" Style="{StaticResource PillToggleSwitch}" VerticalAlignment="Center" Margin="2,2,0,2">
@@ -11502,7 +11597,7 @@ $sync.XamlText = @'
                                 <Border x:Name="BorderWingetSearchResults" Grid.Row="2" Visibility="Collapsed" Background="#142236" BorderBrush="#284B73" BorderThickness="1" CornerRadius="9" Padding="10,8" Margin="0,0,0,8">
                                     <StackPanel>
                                         <DockPanel Margin="0,0,0,5">
-                                            <Button x:Name="BtnCloseWingetSearch" DockPanel.Dock="Right" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="10" Width="22" Height="22" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand"/>
+                                            <Button x:Name="BtnCloseWingetSearch" DockPanel.Dock="Right" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="10" Width="22" Height="22" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand" ToolTip="Close" AutomationProperties.Name="Close Winget search results"/>
                                             <TextBlock Tag="loc:LblWingetSearchResults" Text="Winget Search Results:" FontWeight="SemiBold" FontSize="12" Foreground="#7DD3FC" VerticalAlignment="Center"/>
                                         </DockPanel>
                                         <ItemsControl x:Name="LstWingetSearchResults">
@@ -12076,9 +12171,9 @@ $sync.XamlText = @'
                                             <Grid Width="190" Margin="0,2,6,2">
                                                 <TextBox x:Name="TxtDebloatSearch" Style="{StaticResource DarkTextBox}" Width="190" Height="28"/>
                                                 <TextBlock x:Name="HintDebloatSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#4B5970" VerticalAlignment="Center" Margin="28,0,26,0" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
-                                                <Button x:Name="BtnDebloatSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand"/>
+                                                <Button x:Name="BtnDebloatSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand" ToolTip="Clear search" AutomationProperties.Name="Clear cleanup search"/>
                                             </Grid>
-                                            <Button x:Name="BtnDebloatScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Height="28" Width="30" Padding="0" Margin="0,2,6,2">
+                                            <Button x:Name="BtnDebloatScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Height="28" Width="30" Padding="0" Margin="0,2,6,2" AutomationProperties.Name="Rescan Pre-installed Apps">
                                                 <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                             </Button>
                                             <ComboBox x:Name="CmbDebloatRisk" Style="{StaticResource DarkComboBox}" Width="124" Height="28" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,2,10,2"/>
@@ -12155,7 +12250,7 @@ $sync.XamlText = @'
                                             <Grid Grid.Column="0" Width="200" Margin="0,0,10,0" VerticalAlignment="Center">
                                                 <TextBox x:Name="TxtStartupSearch" Style="{StaticResource DarkTextBox}" Width="200" Height="28"/>
                                                 <TextBlock x:Name="HintStartupSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#4B5970" VerticalAlignment="Center" Margin="28,0,26,0" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
-                                                <Button x:Name="BtnStartupSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand"/>
+                                                <Button x:Name="BtnStartupSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand" ToolTip="Clear search" AutomationProperties.Name="Clear startup search"/>
                                             </Grid>
                                             <TextBlock Grid.Column="1" Tag="loc:LblStartupHint" Text="Safely disable or re-enable Windows logon startup programs." Foreground="#7E92A9" FontSize="11.5" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0"/>
                                             <Button x:Name="BtnStartupRefresh" Grid.Column="2" Style="{StaticResource SecondaryBtn}" Height="28" Tag="loc:BtnStartupRefresh" Content="Refresh" VerticalAlignment="Center"/>
@@ -12216,7 +12311,7 @@ $sync.XamlText = @'
                                             <Grid Width="195" Margin="0,2,8,2">
                                                 <TextBox x:Name="TxtServicesSearch" Style="{StaticResource DarkTextBox}" Width="195" Height="28"/>
                                                 <TextBlock x:Name="HintServicesSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#4B5970" VerticalAlignment="Center" Margin="28,0,26,0" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
-                                                <Button x:Name="BtnServicesSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand"/>
+                                                <Button x:Name="BtnServicesSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand" ToolTip="Clear search" AutomationProperties.Name="Clear services search"/>
                                             </Grid>
                                             <TextBlock Tag="loc:LblServicesHint" Text="Manage optional background Windows services." Foreground="#7E92A9" FontSize="11.5" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,2,10,2"/>
                                             <Button x:Name="BtnServicesApplySafe" Style="{StaticResource SecondaryBtn}" Height="28" Padding="9,0" FontSize="11" Tag="loc:BtnServicesApplySafe" Content="Apply Safe Defaults" Margin="0,2,5,2"/>
@@ -12335,7 +12430,7 @@ $sync.XamlText = @'
                                         <Grid Width="136" Margin="0,2,6,2">
                                             <TextBox x:Name="TxtTweakSearch" Style="{StaticResource DarkTextBox}" Width="136" Height="28"/>
                                             <TextBlock x:Name="HintTweakSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#4B5970" VerticalAlignment="Center" Margin="26,0,26,0" FontSize="11" TextTrimming="CharacterEllipsis"/>
-                                            <Button x:Name="BtnTweakSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand"/>
+                                            <Button x:Name="BtnTweakSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand" ToolTip="Clear search" AutomationProperties.Name="Clear tweak search"/>
                                         </Grid>
                                         <ComboBox x:Name="CmbTweakCategory" Style="{StaticResource DarkComboBox}" Height="28" Width="124" FontSize="11" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,2,5,2"/>
                                         <ComboBox x:Name="CmbTweakRisk" Style="{StaticResource DarkComboBox}" Height="28" Width="98" FontSize="11" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,2,8,2"/>
@@ -12349,7 +12444,7 @@ $sync.XamlText = @'
                                         <Button x:Name="BtnTweaksSelectVisible" Style="{StaticResource SecondaryBtn}" Height="28" Padding="9,0" FontSize="11" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,2,4,2"/>
                                         <Button x:Name="BtnTweaksRec" Style="{StaticResource PrimaryBtn}" Height="28" Padding="10,0" FontSize="11" Tag="loc:BtnSelectRecommended" Content="Recommended" Margin="0,2,4,2"/>
                                         <Button x:Name="BtnTweaksClear" Style="{StaticResource SecondaryBtn}" Height="28" Padding="9,0" FontSize="11" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,2,4,2"/>
-                                        <Button x:Name="BtnTweaksScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Height="28" Width="28" Padding="0" Margin="0,2,4,2">
+                                        <Button x:Name="BtnTweaksScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Height="28" Width="28" Padding="0" Margin="0,2,4,2" AutomationProperties.Name="Rescan System Tweaks">
                                             <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                         </Button>
                                         <Button x:Name="BtnTweaksRevert" Style="{StaticResource SecondaryBtn}" Height="28" Padding="9,0" FontSize="11" Tag="loc:BtnRevertSelected" Content="Revert Selected" Margin="0,2,0,2"/>
@@ -12624,7 +12719,7 @@ $sync.XamlText = @'
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
                                 <DockPanel Grid.Row="0" Margin="0,0,0,10">
-                                    <Button x:Name="BtnCloseSnapshotDiff" DockPanel.Dock="Right" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="11" Width="28" Height="28" Style="{StaticResource SecondaryBtn}" Padding="0"/>
+                                    <Button x:Name="BtnCloseSnapshotDiff" DockPanel.Dock="Right" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="11" Width="28" Height="28" Style="{StaticResource SecondaryBtn}" Padding="0" ToolTip="Close" AutomationProperties.Name="Close snapshot diff"/>
                                     <TextBlock Tag="loc:TitleSnapshotDiffModal" Text="Registry Snapshot History &amp; Diff Viewer" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                                 </DockPanel>
                                 <DockPanel Grid.Row="1" Margin="0,0,0,10">

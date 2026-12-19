@@ -535,7 +535,9 @@ function Repair-WinForgeWinget {
             $tmpDir = Get-WinForgeTempDir -SubFolder "winget"
             $msixPath = Join-Path $tmpDir "Microsoft.DesktopAppInstaller.msixbundle"
             Write-WinForgeLog -Component "Winget" -Message "Downloading latest Microsoft.DesktopAppInstaller release & dependencies from GitHub..."
+            $prevProgress = $ProgressPreference
             try {
+                $ProgressPreference = "SilentlyContinue"
                 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
                 $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/microsoft/winget-cli/releases/latest" -UseBasicParsing -TimeoutSec 20
                 $asset = $rel.assets | Where-Object { $_.name -like "*.msixbundle" } | Select-Object -First 1
@@ -551,7 +553,9 @@ function Repair-WinForgeWinget {
                         $depPaths = @(Get-ChildItem -LiteralPath $depDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object {
                             $_.Extension -in @(".appx", ".msix") -and ($_.FullName -match "\\$arch\\" -or $_.Name -match "_$arch")
                         } | ForEach-Object { $_.FullName })
-                    } catch { }
+                    } catch {
+                        Write-WinForgeLog -Level "WARN" -Component "Winget" -Message "Winget dependency download/extract skipped: $($_.Exception.Message)"
+                    }
                 }
                 if ($asset) {
                     Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $msixPath -UseBasicParsing -TimeoutSec 60
@@ -562,6 +566,7 @@ function Repair-WinForgeWinget {
                     }
                 }
             } finally {
+                $ProgressPreference = $prevProgress
                 if (Test-Path -LiteralPath $tmpDir) {
                     Remove-Item -LiteralPath $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
                 }
@@ -582,48 +587,63 @@ function Repair-WinForgeWinget {
 }
 
 function Get-WinForgeSystemTelemetry {
+    param([switch]$ForceRefresh)
     try {
+        $hw = if ((-not $ForceRefresh) -and $sync -and $sync.StaticHardwareCache) { $sync.StaticHardwareCache } else { $null }
         $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
-        $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue
-        $cpu = Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1
         $disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$env:SystemDrive'" -ErrorAction SilentlyContinue
+        if (-not $hw) {
+            $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue
+            $cpu = Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1
+            $ramGb = if ($cs -and $cs.TotalPhysicalMemory) { [math]::Round($cs.TotalPhysicalMemory / 1GB, 1) } else { 0 }
+            $totalGb = if ($disk -and $disk.Size) { [math]::Round($disk.Size / 1GB, 1) } else { 0 }
+            $hasBattery = [bool](Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)
+            $osCaption = if ($os -and $os.Caption) { ($os.Caption -replace 'Microsoft ', '').Trim() } else { "Windows" }
+            $osBuild = if ($os) { "$($os.Version) (Build $($os.BuildNumber))" } else { [string][Environment]::OSVersion.Version }
+            $cpuName = if ($cpu -and $cpu.Name) { ($cpu.Name -replace '\s+', ' ').Trim() } else { "CPU" }
+            $secBoot = "N/A"
+            try {
+                if (Get-Command Confirm-SecureBootUEFI -ErrorAction SilentlyContinue) {
+                    $sb = Confirm-SecureBootUEFI -ErrorAction Stop
+                    $secBoot = if ($sb) { "ON" } else { "OFF" }
+                }
+            } catch { }
+            $tpmReady = $false
+            try {
+                if (Get-Command Get-Tpm -ErrorAction SilentlyContinue) {
+                    $tpm = Get-Tpm -ErrorAction SilentlyContinue
+                    if ($tpm) { $tpmReady = [bool]($tpm.TpmPresent -and $tpm.TpmReady) }
+                }
+            } catch { }
+            $hw = [PSCustomObject]@{
+                OSCaption       = $osCaption
+                OSBuild         = $osBuild
+                CPUName         = $cpuName
+                RAMTotalGB      = $ramGb
+                DiskTotalGB     = $totalGb
+                HasBattery      = $hasBattery
+                SecureBootState = $secBoot
+                TpmReady        = $tpmReady
+            }
+            if ($sync) { $sync.StaticHardwareCache = $hw }
+        }
 
-        $ramGb = if ($cs -and $cs.TotalPhysicalMemory) { [math]::Round($cs.TotalPhysicalMemory / 1GB, 1) } else { 0 }
         $freeGb = if ($disk -and $disk.FreeSpace) { [math]::Round($disk.FreeSpace / 1GB, 1) } else { 0 }
-        $totalGb = if ($disk -and $disk.Size) { [math]::Round($disk.Size / 1GB, 1) } else { 0 }
         $uptime = if ($os -and $os.LastBootUpTime) { (Get-Date) - $os.LastBootUpTime } else { [TimeSpan]::Zero }
-        $hasBattery = [bool](Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)
-        $osCaption = if ($os -and $os.Caption) { ($os.Caption -replace 'Microsoft ', '').Trim() } else { "Windows" }
-        $osBuild = if ($os) { "$($os.Version) (Build $($os.BuildNumber))" } else { [string][Environment]::OSVersion.Version }
-        $cpuName = if ($cpu -and $cpu.Name) { ($cpu.Name -replace '\s+', ' ').Trim() } else { "CPU" }
-        $secBoot = "N/A"
-        try {
-            if (Get-Command Confirm-SecureBootUEFI -ErrorAction SilentlyContinue) {
-                $sb = Confirm-SecureBootUEFI -ErrorAction Stop
-                $secBoot = if ($sb) { "ON" } else { "OFF" }
-            }
-        } catch { }
-        $tpmReady = $false
-        try {
-            if (Get-Command Get-Tpm -ErrorAction SilentlyContinue) {
-                $tpm = Get-Tpm -ErrorAction SilentlyContinue
-                if ($tpm) { $tpmReady = [bool]($tpm.TpmPresent -and $tpm.TpmReady) }
-            }
-        } catch { }
 
         return [PSCustomObject]@{
             ComputerName    = $env:COMPUTERNAME
-            OSCaption       = $osCaption
-            OSBuild         = $osBuild
-            CPUName         = $cpuName
-            RAMTotalGB      = $ramGb
+            OSCaption       = $hw.OSCaption
+            OSBuild         = $hw.OSBuild
+            CPUName         = $hw.CPUName
+            RAMTotalGB      = $hw.RAMTotalGB
             DiskDrive       = $env:SystemDrive
             DiskFreeGB      = $freeGb
-            DiskTotalGB     = $totalGb
+            DiskTotalGB     = $hw.DiskTotalGB
             UptimeText      = "{0}d {1}h {2}m" -f [int]$uptime.TotalDays, $uptime.Hours, $uptime.Minutes
-            HasBattery      = $hasBattery
-            SecureBootState = $secBoot
-            TpmReady        = $tpmReady
+            HasBattery      = $hw.HasBattery
+            SecureBootState = $hw.SecureBootState
+            TpmReady        = $hw.TpmReady
             IsAdmin         = Test-WinForgeAdmin
             WingetReady     = Test-WinForgeWinget
             PSVersion       = "$($PSVersionTable.PSVersion)"

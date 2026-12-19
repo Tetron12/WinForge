@@ -233,6 +233,7 @@ if (-not $Help -and -not $ListPresets -and -not $NoElevation -and -not $isAdmin)
             }
         }
 
+        $script:WinForgeKeepSelfFile = $true
         try {
             $enc = New-WinForgeElevationCommand -ScriptPath $entryForElev -Parameters $elevParams
             if (-not $PSCommandPath) { $env:WINFORGE_TMP_ENTRY = $entryForElev }
@@ -240,9 +241,21 @@ if (-not $Help -and -not $ListPresets -and -not $NoElevation -and -not $isAdmin)
             if ($script:WinForgeIsFileProcess) { exit 0 }
             return
         } catch {
+            $script:WinForgeKeepSelfFile = $false
             if (-not $PSCommandPath) { Remove-Item -LiteralPath $entryForElev -Force -ErrorAction SilentlyContinue; Remove-Item Env:WINFORGE_TMP_ENTRY -ErrorAction SilentlyContinue }
             # UAC declined; continue gracefully in Standard User mode
         }
+    }
+}
+
+if ($PSCommandPath -and ([System.IO.Path]::GetFileName($PSCommandPath) -like "winforge_runtime*.ps1")) {
+    $selfCleanupPath = $PSCommandPath
+    $null = Register-EngineEvent -SourceIdentifier PowerShell.Exiting -MessageData $selfCleanupPath -Action {
+        try {
+            if (-not $script:WinForgeKeepSelfFile -and $Event.MessageData -and (Test-Path -LiteralPath $Event.MessageData)) {
+                Remove-Item -LiteralPath $Event.MessageData -Force -ErrorAction SilentlyContinue
+            }
+        } catch { }
     }
 }
 

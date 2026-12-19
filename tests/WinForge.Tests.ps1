@@ -1548,6 +1548,15 @@ $comp60Ok = ($compile59Src -match 'Expand-WinForgeGzipJson') -and ($cmdSize60KB 
 $wuWire60Ok = ($wizSrc56 -match 'Get-WinForgeWindowsUpdatePolicy') -and ($null -eq (Get-Command Confirm-WinForgeHomeQuickApply -ErrorAction SilentlyContinue))
 Assert-True ($anim60Ok -and $comp60Ok -and $wuWire60Ok) "Wave 60: Smart Reduced-Motion animations, button/card hover lifts, gzip bundle ($cmdSize60KB KB) & live WU policy verified"
 
+# 61. ProgressPreference Speed Fix, CIM Caching, Self-Cleanup Runtime, Semantic Search, Reboot Reasons & A11y
+$core61Src = Get-Content -LiteralPath (Join-Path $root "functions\Core.ps1") -Raw
+$start61Src = Get-Content -LiteralPath (Join-Path $root "scripts\start.ps1") -Raw
+$perf61Ok = ($core61Src -match '\$ProgressPreference = "SilentlyContinue"') -and ($core61Src -match 'StaticHardwareCache') -and ($compile59Src -match 'winforge_runtime_%RANDOM%_%RANDOM%\.ps1') -and ($start61Src -match 'PowerShell\.Exiting') -and ($start61Src -match 'WinForgeKeepSelfFile')
+$semApp = [PSCustomObject]@{ Name = "Google Chrome"; WingetId = "Google.Chrome"; Description = "Web browser"; Category = "Browsers" }
+$semOk61 = (Test-WinForgeAppSearchMatch -App $semApp -Query "tarayici") -and (Test-WinForgeAppSearchMatch -App $semApp -Query "internet") -and (-not (Test-WinForgeAppSearchMatch -App $semApp -Query "muzik"))
+$a11y61Ok = (([regex]::Matches($xamlSrc52, 'AutomationProperties\.Name=')).Count -ge 12) -and ($wizSrc56 -match 'RebootReasons') -and ($ui59Src -match 'tweaks/cleanup')
+Assert-True ($perf61Ok -and $semOk61 -and $a11y61Ok) "Wave 61: Download ProgressPreference fix, CIM cache, runtime cleanup, TR/EN semantic search, reboot reasons & A11y verified"
+
 Remove-Item -LiteralPath $distScript -Force -ErrorAction SilentlyContinue
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })

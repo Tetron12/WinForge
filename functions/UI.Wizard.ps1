@@ -1726,6 +1726,13 @@ function Invoke-WinForgeQueuedSetup {
         $setupSw.Stop()
         $elapsedSec = [math]::Round($setupSw.Elapsed.TotalSeconds, 1)
         $needRebootVal = ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $wingetReboot -or $defChanged -or $compReboot)
+        $rebootReasons = @()
+        if ($compReboot) { $rebootReasons += (Get-WinForgeText -Key "LblComputerNameTitle").TrimEnd(':') }
+        if ($defChanged) { $rebootReasons += "Windows Defender" }
+        if ($twOk -gt 0) { $rebootReasons += (Get-WinForgeText -Key "StepTweaksTitle") }
+        if ($debCount -gt 0) { $rebootReasons += (Get-WinForgeText -Key "StepCleanupTitle") }
+        if ($dnsChanged) { $rebootReasons += (Get-WinForgeText -Key "LblReviewPrefixDns") }
+        if ($wingetReboot) { $rebootReasons += "Winget" }
         $repLines = @(
             (Get-WinForgeText -Key "ReportSetupTitle" -FormatArgs @([DateTime]::Now.ToString('yyyy-MM-dd HH:mm:ss'))),
             (Get-WinForgeText -Key "ReportLineDuration" -FormatArgs @($elapsedSec, $wasCancelled, $needRebootVal)),
@@ -1777,6 +1784,7 @@ function Invoke-WinForgeQueuedSetup {
             ElapsedSeconds    = $elapsedSec
             DetailedReport    = $repText
             NeedReboot        = $needRebootVal
+            RebootReasons     = @($rebootReasons)
         }
         } catch {
             Write-WinForgeLog -Level "ERR" -Component "Setup" -Message "Setup encountered an unexpected error: $($_.Exception.Message)"
@@ -1815,7 +1823,12 @@ function Invoke-WinForgeQueuedSetup {
             if ($res.RestorePointFailed) { $body += "  |  " + (Get-WinForgeText -Key "ReviewRestorePointSkippedNote") }
             if ($res.Cancelled) { $body += "  |  " + (Get-WinForgeText -Key "ReviewCancelledNote") }
             if ($res.OfflineSkipped) { $body += "  |  " + (Get-WinForgeText -Key "ReviewOfflineNote") }
-            if ($res.NeedReboot) { $body += "  |  " + (Get-WinForgeText -Key "ReviewRebootNote") }
+            if ($res.NeedReboot) {
+                $body += "  |  " + (Get-WinForgeText -Key "ReviewRebootNote")
+                if ($res.RebootReasons -and $res.RebootReasons.Count -gt 0) {
+                    $body += " ($($res.RebootReasons -join ', '))"
+                }
+            }
             $sync.Controls["TxtReviewResultDetail"].Text = $body
             $sync.LastSetupReportText = if ($res.DetailedReport) { [string]$res.DetailedReport } else { $body }
             if ($sync.Controls["TxtReviewDetailedReport"]) {

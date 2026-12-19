@@ -1215,7 +1215,11 @@ function Show-WinForgeUI {
         if ($files.Count -gt 0 -and ($files[0] -match '\.json$') -and (Test-Path -LiteralPath $files[0])) {
             if (Import-WinForgeConfig -FilePath $files[0]) {
                 if ($sync.StatusText) {
-                    $sync.StatusText.Text = Get-WinForgeText -Key "MsgProfileDropped" -FormatArgs @([System.IO.Path]::GetFileName($files[0]))
+                    $newAppCnt = if ($sync.AppItems) { @($sync.AppItems | Where-Object { $_.IsSelected -and (-not (Test-WinForgeAppInstalled $_)) }).Count } else { 0 }
+                    $twCnt = if ($sync.TweakItems) { @($sync.TweakItems | Where-Object { $_.IsSelected }).Count } else { 0 }
+                    $debCnt = if ($sync.DebloatItems) { @($sync.DebloatItems | Where-Object { $_.IsSelected }).Count } else { 0 }
+                    $dropBase = Get-WinForgeText -Key "MsgProfileDropped" -FormatArgs @([System.IO.Path]::GetFileName($files[0]))
+                    $sync.StatusText.Text = "$dropBase ($newAppCnt apps, $($twCnt + $debCnt) tweaks/cleanup)"
                 }
                 if (Test-WinForgeStepReady -StepIndex 5) { Set-WinForgeWizardStep 5 } else { $sync.PendingStepJump = 5 }
             }

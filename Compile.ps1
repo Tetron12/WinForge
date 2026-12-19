@@ -93,7 +93,7 @@ $cmdHeaderLines = @(
     'set "WF_CMD=%~f0"',
     'set "WF_DIR=%TEMP%\WinForge"',
     'if not exist "%WF_DIR%" mkdir "%WF_DIR%" >nul 2>&1',
-    'set "WF_PS1=%WF_DIR%\winforge_runtime.ps1"',
+    'set "WF_PS1=%WF_DIR%\winforge_runtime_%RANDOM%_%RANDOM%.ps1"',
     'set "WF_SHELL=powershell.exe"',
     'where powershell.exe >nul 2>&1 || set "WF_SHELL=pwsh.exe"',
     '%WF_SHELL% -NoProfile -ExecutionPolicy Bypass -Command "$m=''# === WINFORGE_'' + ''PAYLOAD_START ==='';$raw=[IO.File]::ReadAllText($env:WF_CMD,[Text.Encoding]::UTF8);$idx=$raw.IndexOf($m);if($idx -lt 0){exit 1};$ps=$raw.Substring($idx+$m.Length).TrimStart([char]13,[char]10);[IO.File]::WriteAllText($env:WF_PS1,$ps,[Text.UTF8Encoding]::new($true))"',

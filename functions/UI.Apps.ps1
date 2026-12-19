@@ -331,6 +331,49 @@ function Sync-WinForgeAppsToggleGroupsButton {
     $btn.Content = Get-WinForgeText -Key $(if ($allExpanded) { "BtnAppsCollapseAll" } else { "BtnAppsExpandAll" })
 }
 
+function ConvertTo-WinForgeSearchKey {
+    <# Folds Turkish/Unicode diacritics into lowercase ASCII so semantic app search works cleanly with or without accents. #>
+    param([string]$Text)
+    if ([string]::IsNullOrWhiteSpace($Text)) { return "" }
+    $s = $Text.ToLowerInvariant().Replace([char]0x0131, 'i')
+    $norm = $s.Normalize([System.Text.NormalizationForm]::FormD)
+    $sb = New-Object System.Text.StringBuilder
+    foreach ($ch in $norm.ToCharArray()) {
+        if ([System.Globalization.CharUnicodeInfo]::GetUnicodeCategory($ch) -ne [System.Globalization.UnicodeCategory]::NonSpacingMark) {
+            $null = $sb.Append($ch)
+        }
+    }
+    return $sb.ToString()
+}
+
+function Test-WinForgeAppSearchMatch {
+    <# Matches app query against Name, WingetId, Description, Category, and bilingual TR/EN semantic keywords. #>
+    param($App, [string]$Query)
+    if ([string]::IsNullOrWhiteSpace($Query)) { return $true }
+    $qNorm = ConvertTo-WinForgeSearchKey $Query
+    $wid = if ($App.PSObject.Properties["WingetId"]) { [string]$App.WingetId } else { "" }
+    $dsc = if ($App.PSObject.Properties["Description"]) { [string]$App.Description } else { "" }
+    $cat = if ($App.PSObject.Properties["Category"]) { [string]$App.Category } else { "" }
+    $hay = ConvertTo-WinForgeSearchKey "$($App.Name) $wid $dsc $cat"
+    if ($hay -like "*$qNorm*") { return $true }
+
+    $catKeywords = @{
+        "Browsers"         = "tarayici browser web internet chrome firefox edge brave"
+        "Communications"   = "sohbet iletisim chat mesaj mail eposta discord telegram zoom"
+        "Development"      = "gelistirici kod code dev ide git terminal python node"
+        "Document"         = "ofis office pdf belge not markdown word excel yazilim"
+        "Games"            = "oyun game launcher steam epic gog"
+        "Multimedia Tools" = "muzik ses audio video medya player ekran kayit edit ffmpeg"
+        "Security"         = "sifre parola password guvenlik antivirus firewall vpn yedek"
+        "Utilities"        = "arsiv zip sikistirma arac disk temizlik pano kisayol driver"
+        "Microsoft Tools"  = "microsoft powertoys terminal winget sysinternals"
+        "Pro Tools"        = "tasarim 3d model grafik cad studio"
+        "Selfhosted Tools" = "sunucu server docker selfhost ag network"
+    }
+    if ($catKeywords.ContainsKey($cat) -and ($catKeywords[$cat] -like "*$qNorm*")) { return $true }
+    return $false
+}
+
 function Update-WinForgeAppsView {
     if (-not $sync["AppItems"]) { return }
     $ctrls = $sync["Controls"]
@@ -355,13 +398,11 @@ function Update-WinForgeAppsView {
 
     $filtered = @($sync["AppItems"] | Where-Object {
         $isInst = Test-WinForgeAppInstalled $_
-        $wid = if ($_.PSObject.Properties["WingetId"]) { [string]$_.WingetId } else { "" }
-        $dsc = if ($_.PSObject.Properties["Description"]) { [string]$_.Description } else { "" }
         (-not $hideInst -or (-not $isInst)) -and
         (-not $instOnly -or $isInst) -and
         (-not $selOnly -or $_.IsSelected) -and
         ($ck -eq "__ALL__" -or $_.Category -eq $ck) -and
-        ([string]::IsNullOrWhiteSpace($q) -or $_.Name -like "*$q*" -or $wid -like "*$q*" -or $dsc -like "*$q*")
+        (Test-WinForgeAppSearchMatch -App $_ -Query $q)
     })
     $sync["VisibleAppItems"] = $filtered
 

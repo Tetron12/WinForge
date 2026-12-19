@@ -617,13 +617,13 @@
                         </Border>
 
                         <!-- Custom Caption Controls (Min / Max / Close) -->
-                        <Button x:Name="BtnWindowMin" Style="{StaticResource CaptionIconBtn}" ToolTip="Minimize">
+                        <Button x:Name="BtnWindowMin" Style="{StaticResource CaptionIconBtn}" ToolTip="Minimize" AutomationProperties.Name="Minimize">
                             <TextBlock Text="&#xE921;" FontFamily="Segoe MDL2 Assets" FontSize="10" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                         </Button>
-                        <Button x:Name="BtnWindowMax" Style="{StaticResource CaptionIconBtn}" ToolTip="Maximize">
+                        <Button x:Name="BtnWindowMax" Style="{StaticResource CaptionIconBtn}" ToolTip="Maximize" AutomationProperties.Name="Maximize">
                             <TextBlock x:Name="TxtWindowMaxGlyph" Text="&#xE922;" FontFamily="Segoe MDL2 Assets" FontSize="10" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                         </Button>
-                        <Button x:Name="BtnWindowClose" Width="44" Height="45" Background="Transparent" Foreground="#7E92A9" BorderThickness="0" Cursor="Hand" FocusVisualStyle="{x:Null}" ToolTip="Close">
+                        <Button x:Name="BtnWindowClose" Width="44" Height="45" Background="Transparent" Foreground="#7E92A9" BorderThickness="0" Cursor="Hand" FocusVisualStyle="{x:Null}" ToolTip="Close" AutomationProperties.Name="Close">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
                                     <Border x:Name="bd" Background="{TemplateBinding Background}">
@@ -692,10 +692,10 @@
                                 <Grid x:Name="GridHomeMain" Visibility="Visible">
                                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                                         <Grid MinHeight="520">
-                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="580" Margin="0,16,0,16">
+                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="660" Margin="0,16,0,16">
                                             <!-- Large Centered WinForge Emblem with Living Orbital Halo & Sapphire Pulse -->
-                                            <Grid Width="154" Height="154" HorizontalAlignment="Center" Margin="0,0,0,6">
-                                                <Image x:Name="ImgHomeHalo" Width="154" Height="154" Opacity="0.78" RenderTransformOrigin="0.5,0.5" RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False">
+                                            <Grid Width="176" Height="176" HorizontalAlignment="Center" Margin="0,0,0,4">
+                                                <Image x:Name="ImgHomeHalo" Width="176" Height="176" Opacity="0.86" RenderTransformOrigin="0.5,0.5" RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False">
                                                     <Image.RenderTransform>
                                                         <TransformGroup>
                                                             <RotateTransform Angle="0"/>
@@ -718,7 +718,7 @@
                                             <TextBlock Tag="loc:HomeWelcomeSubtitle" Text="Automatically optimize Windows in one flow, or customize every step." FontSize="14.5" Foreground="#9FB2C9" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,28"/>
 
                                             <!-- Frosted Glass Win11Debloat 2-Button Mode Card -->
-                                            <Border Background="#CC131C2C" BorderBrush="#2A3E5C" BorderThickness="1.2" CornerRadius="16" Padding="24,22" MinWidth="540">
+                                            <Border Background="#CC131C2C" BorderBrush="#2A3E5C" BorderThickness="1.2" CornerRadius="16" Padding="24,22" MinWidth="620">
                                                 <Border.Effect>
                                                     <DropShadowEffect Color="#000000" BlurRadius="26" ShadowDepth="8" Opacity="0.45"/>
                                                 </Border.Effect>
@@ -956,7 +956,7 @@
                                         <DockPanel LastChildFill="True">
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
                                                 <Button x:Name="BtnAppsToggleTools" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11.5" Tag="loc:BtnAppsTools" Content="Tools" Margin="0,0,5,0"/>
-                                                <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Height="28" Width="30" Padding="0" Tag="tip:TipRescan">
+                                                <Button x:Name="BtnAppsScanInstalled" Style="{StaticResource SecondaryBtn}" Height="28" Width="30" Padding="0" Tag="tip:TipRescan" AutomationProperties.Name="Rescan Applications">
                                                     <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                                 </Button>
                                             </StackPanel>
@@ -964,7 +964,7 @@
                                                 <Grid Width="210" Margin="0,1,7,1">
                                                     <TextBox x:Name="TxtAppSearch" Style="{StaticResource DarkTextBox}" Width="210" Height="28"/>
                                                     <TextBlock x:Name="HintAppSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#4B5970" VerticalAlignment="Center" Margin="28,0,26,0" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
-                                                    <Button x:Name="BtnAppSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand"/>
+                                                    <Button x:Name="BtnAppSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand" ToolTip="Clear search" AutomationProperties.Name="Clear application search"/>
                                                 </Grid>
                                                 <ComboBox x:Name="CmbAppCategory" Style="{StaticResource DarkComboBox}" Height="28" Width="156" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,1,8,1"/>
                                                 <CheckBox x:Name="ChkAppsHideInstalled" Style="{StaticResource PillToggleSwitch}" VerticalAlignment="Center" Margin="2,2,0,2">
@@ -1007,7 +1007,7 @@
                                 <Border x:Name="BorderWingetSearchResults" Grid.Row="2" Visibility="Collapsed" Background="#142236" BorderBrush="#284B73" BorderThickness="1" CornerRadius="9" Padding="10,8" Margin="0,0,0,8">
                                     <StackPanel>
                                         <DockPanel Margin="0,0,0,5">
-                                            <Button x:Name="BtnCloseWingetSearch" DockPanel.Dock="Right" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="10" Width="22" Height="22" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand"/>
+                                            <Button x:Name="BtnCloseWingetSearch" DockPanel.Dock="Right" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="10" Width="22" Height="22" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand" ToolTip="Close" AutomationProperties.Name="Close Winget search results"/>
                                             <TextBlock Tag="loc:LblWingetSearchResults" Text="Winget Search Results:" FontWeight="SemiBold" FontSize="12" Foreground="#7DD3FC" VerticalAlignment="Center"/>
                                         </DockPanel>
                                         <ItemsControl x:Name="LstWingetSearchResults">
@@ -1581,9 +1581,9 @@
                                             <Grid Width="190" Margin="0,2,6,2">
                                                 <TextBox x:Name="TxtDebloatSearch" Style="{StaticResource DarkTextBox}" Width="190" Height="28"/>
                                                 <TextBlock x:Name="HintDebloatSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#4B5970" VerticalAlignment="Center" Margin="28,0,26,0" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
-                                                <Button x:Name="BtnDebloatSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand"/>
+                                                <Button x:Name="BtnDebloatSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand" ToolTip="Clear search" AutomationProperties.Name="Clear cleanup search"/>
                                             </Grid>
-                                            <Button x:Name="BtnDebloatScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Height="28" Width="30" Padding="0" Margin="0,2,6,2">
+                                            <Button x:Name="BtnDebloatScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Height="28" Width="30" Padding="0" Margin="0,2,6,2" AutomationProperties.Name="Rescan Pre-installed Apps">
                                                 <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                             </Button>
                                             <ComboBox x:Name="CmbDebloatRisk" Style="{StaticResource DarkComboBox}" Width="124" Height="28" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,2,10,2"/>
@@ -1660,7 +1660,7 @@
                                             <Grid Grid.Column="0" Width="200" Margin="0,0,10,0" VerticalAlignment="Center">
                                                 <TextBox x:Name="TxtStartupSearch" Style="{StaticResource DarkTextBox}" Width="200" Height="28"/>
                                                 <TextBlock x:Name="HintStartupSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#4B5970" VerticalAlignment="Center" Margin="28,0,26,0" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
-                                                <Button x:Name="BtnStartupSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand"/>
+                                                <Button x:Name="BtnStartupSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand" ToolTip="Clear search" AutomationProperties.Name="Clear startup search"/>
                                             </Grid>
                                             <TextBlock Grid.Column="1" Tag="loc:LblStartupHint" Text="Safely disable or re-enable Windows logon startup programs." Foreground="#7E92A9" FontSize="11.5" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0"/>
                                             <Button x:Name="BtnStartupRefresh" Grid.Column="2" Style="{StaticResource SecondaryBtn}" Height="28" Tag="loc:BtnStartupRefresh" Content="Refresh" VerticalAlignment="Center"/>
@@ -1721,7 +1721,7 @@
                                             <Grid Width="195" Margin="0,2,8,2">
                                                 <TextBox x:Name="TxtServicesSearch" Style="{StaticResource DarkTextBox}" Width="195" Height="28"/>
                                                 <TextBlock x:Name="HintServicesSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#4B5970" VerticalAlignment="Center" Margin="28,0,26,0" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
-                                                <Button x:Name="BtnServicesSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand"/>
+                                                <Button x:Name="BtnServicesSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand" ToolTip="Clear search" AutomationProperties.Name="Clear services search"/>
                                             </Grid>
                                             <TextBlock Tag="loc:LblServicesHint" Text="Manage optional background Windows services." Foreground="#7E92A9" FontSize="11.5" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,2,10,2"/>
                                             <Button x:Name="BtnServicesApplySafe" Style="{StaticResource SecondaryBtn}" Height="28" Padding="9,0" FontSize="11" Tag="loc:BtnServicesApplySafe" Content="Apply Safe Defaults" Margin="0,2,5,2"/>
@@ -1840,7 +1840,7 @@
                                         <Grid Width="136" Margin="0,2,6,2">
                                             <TextBox x:Name="TxtTweakSearch" Style="{StaticResource DarkTextBox}" Width="136" Height="28"/>
                                             <TextBlock x:Name="HintTweakSearch" Tag="loc:LblSearchPlaceholder" Text="Search..." IsHitTestVisible="False" Foreground="#4B5970" VerticalAlignment="Center" Margin="26,0,26,0" FontSize="11" TextTrimming="CharacterEllipsis"/>
-                                            <Button x:Name="BtnTweakSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand"/>
+                                            <Button x:Name="BtnTweakSearchClear" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="9" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" Background="Transparent" BorderThickness="0" Foreground="#7E92A9" Cursor="Hand" ToolTip="Clear search" AutomationProperties.Name="Clear tweak search"/>
                                         </Grid>
                                         <ComboBox x:Name="CmbTweakCategory" Style="{StaticResource DarkComboBox}" Height="28" Width="124" FontSize="11" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,2,5,2"/>
                                         <ComboBox x:Name="CmbTweakRisk" Style="{StaticResource DarkComboBox}" Height="28" Width="98" FontSize="11" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}" Margin="0,2,8,2"/>
@@ -1854,7 +1854,7 @@
                                         <Button x:Name="BtnTweaksSelectVisible" Style="{StaticResource SecondaryBtn}" Height="28" Padding="9,0" FontSize="11" Tag="loc:BtnSelectVisible" Content="Select Visible" Margin="0,2,4,2"/>
                                         <Button x:Name="BtnTweaksRec" Style="{StaticResource PrimaryBtn}" Height="28" Padding="10,0" FontSize="11" Tag="loc:BtnSelectRecommended" Content="Recommended" Margin="0,2,4,2"/>
                                         <Button x:Name="BtnTweaksClear" Style="{StaticResource SecondaryBtn}" Height="28" Padding="9,0" FontSize="11" Tag="loc:BtnClearSelection" Content="Clear" Margin="0,2,4,2"/>
-                                        <Button x:Name="BtnTweaksScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Height="28" Width="28" Padding="0" Margin="0,2,4,2">
+                                        <Button x:Name="BtnTweaksScan" Style="{StaticResource SecondaryBtn}" Tag="tip:TipRescan" Height="28" Width="28" Padding="0" Margin="0,2,4,2" AutomationProperties.Name="Rescan System Tweaks">
                                             <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                                         </Button>
                                         <Button x:Name="BtnTweaksRevert" Style="{StaticResource SecondaryBtn}" Height="28" Padding="9,0" FontSize="11" Tag="loc:BtnRevertSelected" Content="Revert Selected" Margin="0,2,0,2"/>
@@ -2129,7 +2129,7 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
                                 <DockPanel Grid.Row="0" Margin="0,0,0,10">
-                                    <Button x:Name="BtnCloseSnapshotDiff" DockPanel.Dock="Right" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="11" Width="28" Height="28" Style="{StaticResource SecondaryBtn}" Padding="0"/>
+                                    <Button x:Name="BtnCloseSnapshotDiff" DockPanel.Dock="Right" Content="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="11" Width="28" Height="28" Style="{StaticResource SecondaryBtn}" Padding="0" ToolTip="Close" AutomationProperties.Name="Close snapshot diff"/>
                                     <TextBlock Tag="loc:TitleSnapshotDiffModal" Text="Registry Snapshot History &amp; Diff Viewer" FontSize="16" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
                                 </DockPanel>
                                 <DockPanel Grid.Row="1" Margin="0,0,0,10">
