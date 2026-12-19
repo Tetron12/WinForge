@@ -1430,7 +1430,7 @@ function Invoke-WinForgeQueuedSetup {
             $validComp = if (Get-Command Test-WinForgeComputerName -ErrorAction SilentlyContinue) {
                 Test-WinForgeComputerName -Name $compName
             } else {
-                ($compName -match '^(?![0-9]+$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,13}[A-Za-z0-9])?$')
+                ($compName -cmatch '^(?![0-9]+$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,13}[A-Za-z0-9])?$')
             }
             if (-not $validComp) {
                 if ($sync.Form) {

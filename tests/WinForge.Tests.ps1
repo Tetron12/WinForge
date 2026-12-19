@@ -259,7 +259,7 @@ $sync.UserOverrodeSelections = $false
 Set-WinForgePresetSelections -ProfileKey "EssentialFresh" -InitialSync
 Assert-True ($hasProgFn -and (-not $sync.UserOverrodeSelections)) "Set-WinForgePresetSelections -InitialSync preserves startup scanner state and Set-WinForgeProgress is loaded"
 $plusSample = "Notepad++  Notepad++.Notepad++  8.7  winget"
-$plusMatched = ($plusSample -match '\s([A-Za-z0-9_+-]+\.[A-Za-z0-9_.+-]+)\s') -and ($Matches[1] -eq "Notepad++.Notepad++")
+$plusMatched = ($plusSample -cmatch '\s([A-Za-z0-9_+-]+\.[A-Za-z0-9_.+-]+)\s') -and ($Matches[1] -eq "Notepad++.Notepad++")
 Assert-True $plusMatched "Winget parser token regex matches package IDs containing '+' (Notepad++.Notepad++)"
 
 # 13. Compiled Single-File End-to-End Smoke Tests (-DryRun + -Config in fresh child process)
@@ -399,7 +399,7 @@ foreach ($fnPath in (Get-ChildItem -Path (Join-Path $root "functions"), (Join-Pa
     $rawSrc = Get-Content -LiteralPath $fnPath.FullName -Raw
     foreach ($m in ([regex]::Matches($rawSrc, '(?m)^function\s+([A-Za-z0-9_-]+)'))) {
         $fnName = $m.Groups[1].Value
-        if ($fnName -match '^([A-Za-z0-9]+)-' -and (-not $approvedVerbs.Contains($Matches[1]))) {
+        if ($fnName -cmatch '^([A-Za-z0-9]+)-' -and (-not $approvedVerbs.Contains($Matches[1]))) {
             $unapprovedFns += $fnName
         }
     }
@@ -1566,6 +1566,12 @@ $shareOk62 = ($shareCode62 -cmatch '^WF1:[A-Za-z0-9+/=]+$') -and (Import-WinForg
 $noEnDrop62 = (-not ($ui59Src -match 'tweaks/cleanup')) -and ($ui59Src -match 'MsgProfileDroppedSummary') -and ($ui59Src -match 'BtnReviewCopyCode') -and ($ui59Src -match 'BtnReviewPasteCode')
 $estOk62 = ($wizSrc56 -match 'LblReviewEstimate') -and ($xamlSrc52 -match 'x:Name="BtnReviewCopyCode"') -and ($xamlSrc52 -match 'x:Name="BtnReviewPasteCode"') -and ($xamlSrc52 -match 'Tag="tip:TipClearSearch"') -and ($xamlSrc52 -match 'Tag="tip:TipMinimize"')
 Assert-True ($ipv6Ok62 -and $shareOk62 -and $noEnDrop62 -and $estOk62) "Wave 62: IPv6 dual-stack DNS/reset, WF1 profile share code, 24-locale micro-text & Step 5 estimate verified"
+
+# 63. Turkish-Locale (tr-TR) Computer Name Validation & Help Text WinForge.cmd Consistency
+$helpOut63 = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Help 2>&1 | Out-String)
+$help63Ok = ($helpOut63 -match 'WinForge\.cmd') -and (-not ($helpOut63 -match 'WinForge\.ps1'))
+$trName63Ok = (Test-WinForgeComputerName -Name "WIN-PC") -and (Test-WinForgeComputerName -Name "ALI-PC") -and (Test-WinForgeComputerName -Name "WIN11-MAIN") -and ($wizSrc56 -match '-cmatch ''\^\(\?!\[0-9\]\+\$\)\[A-Za-z0-9\]')
+Assert-True ($help63Ok -and $trName63Ok) "Wave 63: tr-TR case-safe -cmatch computer name validation & WinForge.cmd -Help text verified"
 
 Remove-Item -LiteralPath $distScript -Force -ErrorAction SilentlyContinue
 

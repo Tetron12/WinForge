@@ -10214,7 +10214,7 @@ function Invoke-WinForgeQueuedSetup {
             $validComp = if (Get-Command Test-WinForgeComputerName -ErrorAction SilentlyContinue) {
                 Test-WinForgeComputerName -Name $compName
             } else {
-                ($compName -match '^(?![0-9]+$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,13}[A-Za-z0-9])?$')
+                ($compName -cmatch '^(?![0-9]+$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,13}[A-Za-z0-9])?$')
             }
             if (-not $validComp) {
                 if ($sync.Form) {
@@ -13195,16 +13195,16 @@ function Invoke-WinForgeHeadlessPlan {
 if ($Help) {
     Write-Host @"
 WinForge CLI Usage:
-  .\WinForge.ps1                                              Launch WPF Wizard GUI
-  .\WinForge.ps1 -ListPresets                                 List built-in setup presets
-  .\WinForge.ps1 -Headless -Preset DeveloperWorkstation         Apply Developer preset headlessly
-  .\WinForge.ps1 -Headless -Preset GamingLowLatency -DryRun   Preview Gaming preset safely
-  .\WinForge.ps1 -Headless -Preset EssentialFresh -Revert     Revert tweaks in a preset
-  .\WinForge.ps1 -Headless -Config .\profile.json             Apply custom JSON profile
-  .\WinForge.ps1 -Headless -RestoreSnapshot                   Restore pre-WinForge registry snapshot
-  .\WinForge.ps1 -Headless -PowerPlan ULTIMATE                Switch active Windows power plan
-  .\WinForge.ps1 -Headless -Maintenance SystemHealth          Run SystemHealth, WingetReset, or NetworkFlush
-  .\WinForge.ps1 -Headless -ComputerName DEV-PC               Rename Windows computer (NetBIOS 1-15 chars)
+  .\WinForge.cmd                                              Launch WPF Wizard GUI
+  .\WinForge.cmd -ListPresets                                 List built-in setup presets
+  .\WinForge.cmd -Headless -Preset DeveloperWorkstation         Apply Developer preset headlessly
+  .\WinForge.cmd -Headless -Preset GamingLowLatency -DryRun   Preview Gaming preset safely
+  .\WinForge.cmd -Headless -Preset EssentialFresh -Revert     Revert tweaks in a preset
+  .\WinForge.cmd -Headless -Config .\profile.json             Apply custom JSON profile
+  .\WinForge.cmd -Headless -RestoreSnapshot                   Restore pre-WinForge registry snapshot
+  .\WinForge.cmd -Headless -PowerPlan ULTIMATE                Switch active Windows power plan
+  .\WinForge.cmd -Headless -Maintenance SystemHealth          Run SystemHealth, WingetReset, or NetworkFlush
+  .\WinForge.cmd -Headless -ComputerName DEV-PC               Rename Windows computer (NetBIOS 1-15 chars)
   Flags: -Locale <code> | -WingetScope user|machine | -SkipRestorePoint | -NoElevation | -Help
 "@
     if (Get-Command Remove-WinForgeSelfRuntime -ErrorAction SilentlyContinue) { Remove-WinForgeSelfRuntime }
