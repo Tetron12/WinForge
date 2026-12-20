@@ -300,8 +300,8 @@ function Set-WinForgeProgressUiDirect {
         $activeStage = if ($null -ne $sync["ActiveSetupStage"]) { [int]$sync["ActiveSetupStage"] } else { 0 }
         $bc = [System.Windows.Media.BrushConverter]::new()
         $bDoneBg = $bc.ConvertFromString("#12261F"); $bDoneBd = $bc.ConvertFromString("#3DB58A"); $bDoneFg = $bc.ConvertFromString("#86EFAC")
-        $bActBg  = $bc.ConvertFromString("#172B47"); $bActBd  = $bc.ConvertFromString("#4F90E6"); $bActFg  = $bc.ConvertFromString("#E0F2FE")
-        $bIdleBg = $bc.ConvertFromString("#0E1525"); $bIdleBd = $bc.ConvertFromString("#212F44"); $bIdleFg = $bc.ConvertFromString("#64748B")
+        $bActBg  = $bc.ConvertFromString("#202632"); $bActBd  = $bc.ConvertFromString("#3B82F6"); $bActFg  = $bc.ConvertFromString("#E6EDF3")
+        $bIdleBg = $bc.ConvertFromString("#181B21"); $bIdleBd = $bc.ConvertFromString("#262B35"); $bIdleFg = $bc.ConvertFromString("#8B949E")
         for ($st = 1; $st -le 4; $st++) {
             $pill = $sync.Controls["StagePill$st"]
             $stTxt = $sync.Controls["StageText$st"]

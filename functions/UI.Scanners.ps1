@@ -250,9 +250,9 @@ function Sync-WinForgeStep3TabsUi {
         $b = $sync.Controls[$ts.Ctrl]
         if (-not $b) { continue }
         $b.Content = $ts.Text
-        $b.Background = $bc.ConvertFromString($(if ($ts.Active) { "#17253B" } else { "Transparent" }))
-        $b.BorderBrush = $bc.ConvertFromString($(if ($ts.Active) { "#4F90E6" } else { "Transparent" }))
-        $b.Foreground = $bc.ConvertFromString($(if ($ts.Active) { "#FFFFFF" } else { "#7E92A9" }))
+        $b.Background = $bc.ConvertFromString($(if ($ts.Active) { "#22262E" } else { "Transparent" }))
+        $b.BorderBrush = $bc.ConvertFromString($(if ($ts.Active) { "#3B82F6" } else { "Transparent" }))
+        $b.Foreground = $bc.ConvertFromString($(if ($ts.Active) { "#F0F3F6" } else { "#8B949E" }))
     }
 }
 
@@ -332,15 +332,15 @@ function Update-WinForgeServicesView {
             LblAuto       = $lblAuto
             LblManual     = $lblMan
             LblDisabled   = $lblDis
-            AutoBg        = if ($isAuto) { "#16253A" } elseif ($qAuto) { "#152436" } else { "#1B222D" }
-            AutoBorder    = if ($isAuto -or $qAuto) { "#38BDF8" } else { "#2D3849" }
-            AutoFg        = if ($isAuto -or $qAuto) { "#F8FAFC" } else { "#E2E8F0" }
-            ManualBg      = if ($isMan)  { "#12261C" } elseif ($qMan)  { "#152436" } else { "#1B222D" }
-            ManualBorder  = if ($isMan)  { "#4ADE80" } elseif ($qMan)  { "#38BDF8" } else { "#2D3849" }
-            ManualFg      = if ($isMan)  { "#86EFAC" } elseif ($qMan)  { "#7DD3FC" } else { "#E2E8F0" }
-            DisableBg     = if ($isDis)  { "#2A1F12" } elseif ($qDis)  { "#152436" } else { "#1B222D" }
-            DisableBorder = if ($isDis)  { "#FBBF24" } elseif ($qDis)  { "#38BDF8" } else { "#784F16" }
-            DisableFg     = if ($qDis)   { "#7DD3FC" } else { "#FDE68A" }
+            AutoBg        = if ($isAuto) { "#202632" } elseif ($qAuto) { "#22262E" } else { "#181B21" }
+            AutoBorder    = if ($isAuto -or $qAuto) { "#3B82F6" } else { "#262B35" }
+            AutoFg        = if ($isAuto -or $qAuto) { "#F0F3F6" } else { "#C9D1D9" }
+            ManualBg      = if ($isMan)  { "#12211A" } elseif ($qMan)  { "#22262E" } else { "#181B21" }
+            ManualBorder  = if ($isMan)  { "#3DB58A" } elseif ($qMan)  { "#3B82F6" } else { "#262B35" }
+            ManualFg      = if ($isMan)  { "#86EFAC" } else { "#C9D1D9" }
+            DisableBg     = if ($isDis)  { "#241D12" } elseif ($qDis)  { "#22262E" } else { "#181B21" }
+            DisableBorder = if ($isDis)  { "#D97706" } elseif ($qDis)  { "#3B82F6" } else { "#5A4018" }
+            DisableFg     = if ($qDis)   { "#C9D1D9" } else { "#FDE68A" }
             Raw           = $it
         }
     }

@@ -25,14 +25,11 @@ if (-not $sync["IsCompiled"]) {
 
     $assetsObj = [ordered]@{
         LogoPng   = ""
-        HeaderJpg = ""
         LogoIco   = ""
     }
     $logoPngPath = Join-Path $rootDir "assets\winforge_logo.png"
-    $hdrJpgPath  = Join-Path $rootDir "assets\winforge_header_opt.jpg"
     $icoPath     = Join-Path $rootDir "assets\winforge.ico"
     if (Test-Path $logoPngPath) { $assetsObj.LogoPng = [Convert]::ToBase64String([IO.File]::ReadAllBytes($logoPngPath)) }
-    if (Test-Path $hdrJpgPath)  { $assetsObj.HeaderJpg = [Convert]::ToBase64String([IO.File]::ReadAllBytes($hdrJpgPath)) }
     if (Test-Path $icoPath)     { $assetsObj.LogoIco = [Convert]::ToBase64String([IO.File]::ReadAllBytes($icoPath)) }
     $sync.configs.assets = [pscustomobject]$assetsObj
 

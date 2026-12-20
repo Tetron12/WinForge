@@ -114,10 +114,6 @@ function Show-WinForgeUI {
                 if ($sync.Controls["ImgHomeLogo"]) { $sync.Controls["ImgHomeLogo"].Source = $logoImg }
             }
         }
-        if ($sync.configs.assets.HeaderJpg -and $sync.Controls["ImgHeaderBg"]) {
-            $hdrImg = ConvertFrom-WinForgeBase64Image $sync.configs.assets.HeaderJpg
-            if ($hdrImg) { $sync.Controls["ImgHeaderBg"].Source = $hdrImg }
-        }
         if ($sync.configs.assets.LogoIco) {
             $icoImg = ConvertFrom-WinForgeBase64Image $sync.configs.assets.LogoIco
             if ($icoImg) { $window.Icon = $icoImg }

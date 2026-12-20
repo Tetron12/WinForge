@@ -166,9 +166,9 @@ function Set-WinForgeWizardStep {
 
     if ($clamped -ge 1) {
         $bc = [System.Windows.Media.BrushConverter]::new()
-        $bActive = $bc.ConvertFromString("#4F90E6")
+        $bActive = $bc.ConvertFromString("#3B82F6")
         $bDone = $bc.ConvertFromString("#2563EB")
-        $bIdle = $bc.ConvertFromString("#243144")
+        $bIdle = $bc.ConvertFromString("#2B313C")
         $stepKeyMap = @{
             1 = "StepAppsTitle"
             2 = "StepGpuTitle"
@@ -424,9 +424,9 @@ function New-WinForgeHomeProfiles {
             AccentColor     = $m.Accent
             BadgeBg         = $m.Bg
             BadgeBorder     = $m.Border
-            CardBg          = if ($isSel) { $m.CardSelBg } else { "#131C2C" }
-            CardBorder      = if ($isSel) { $m.Accent } else { "#1F2A3D" }
-            TopStripeBrush  = if ($isSel) { $m.Accent } else { "#1F2A3D" }
+            CardBg          = if ($isSel) { $m.CardSelBg } else { "#181B21" }
+            CardBorder      = if ($isSel) { $m.Accent } else { "#262B35" }
+            TopStripeBrush  = if ($isSel) { $m.Accent } else { "#262B35" }
             HoverBorder     = $m.Accent
             RingBrush       = if ($isSel) { $m.Accent } else { "#475569" }
             DotVisibility   = if ($isSel) { "Visible" } else { "Collapsed" }
@@ -517,7 +517,7 @@ function New-WinForgeLocalizedGpuCards {
         $vStyle = switch -Regex ([string]$g.VendorName) {
             'NVIDIA' { @{ Bg = "#12261C"; Border = "#225943"; Fg = "#3DB58A" } }
             'AMD|ATI|Radeon' { @{ Bg = "#2C1619"; Border = "#7F1D1D"; Fg = "#F87171" } }
-            default  { @{ Bg = "#172B47"; Border = "#284B73"; Fg = "#4F90E6" } }
+            default  { @{ Bg = "#22262E"; Border = "#2E3440"; Fg = "#A6B0BD" } }
         }
         $cards += [PSCustomObject]@{
             Name               = $g.Name
@@ -1031,8 +1031,8 @@ function Update-WinForgeReviewSummary {
         $applyKey = if ($isTestOnly) { "BtnApplyTestOnly" } else { "BtnApplyAllSetup" }
         $sync.Controls["BtnApplyAllSetup"].Content = Get-WinForgeText -Key $applyKey -FormatArgs @($totalActions)
         $bcApply = [System.Windows.Media.BrushConverter]::new()
-        $sync.Controls["BtnApplyAllSetup"].Background = $bcApply.ConvertFromString($(if ($isTestOnly) { "#0E7490" } else { "#4F90E6" }))
-        $sync.Controls["BtnApplyAllSetup"].BorderBrush = $bcApply.ConvertFromString($(if ($isTestOnly) { "#22D3EE" } else { "#4F90E6" }))
+        $sync.Controls["BtnApplyAllSetup"].Background = $bcApply.ConvertFromString($(if ($isTestOnly) { "#0F766E" } else { "#2563EB" }))
+        $sync.Controls["BtnApplyAllSetup"].BorderBrush = $bcApply.ConvertFromString($(if ($isTestOnly) { "#14B8A6" } else { "#3B82F6" }))
         if (-not $sync.IsApplyingSetup) {
             $sync.Controls["BtnApplyAllSetup"].IsEnabled = ($totalActions -gt 0)
         }
@@ -1171,9 +1171,9 @@ function Update-WinForgeDnsBenchmarkUi {
                 } else {
                     $sync.Controls["TxtDnsRecommendedLabel"].Text = "$star $bestText"
                 }
-                $sync.Controls["TxtDnsRecommendedLabel"].Foreground = $bc.ConvertFromString("#7DD3FC")
-                $sync.Controls["BtnDnsRecommended"].Background = $bc.ConvertFromString("#152436")
-                $sync.Controls["BtnDnsRecommended"].BorderBrush = $bc.ConvertFromString("#264D73")
+                $sync.Controls["TxtDnsRecommendedLabel"].Foreground = $bc.ConvertFromString("#C9D1D9")
+                $sync.Controls["BtnDnsRecommended"].Background = $bc.ConvertFromString("#22262E")
+                $sync.Controls["BtnDnsRecommended"].BorderBrush = $bc.ConvertFromString("#3B82F6")
             }
             $sync.Controls["BtnDnsRecommended"].Visibility = [System.Windows.Visibility]::Visible
             if ($avgByKey -and $avgByKey.Count -gt 0) {
@@ -1332,7 +1332,7 @@ function Show-WinForgeDryRunPreview {
         $sync.Controls["TxtReviewResultDetail"].Text = Get-WinForgeText -Key "MsgDryRunDone"
         if ($sync.Controls["TxtReviewDetailedReport"]) {
             $sync.Controls["TxtReviewDetailedReport"].Text = $rep
-            $sync.Controls["TxtReviewDetailedReport"].BorderBrush = $bc.ConvertFromString("#264D73")
+            $sync.Controls["TxtReviewDetailedReport"].BorderBrush = $bc.ConvertFromString("#2E3440")
             $sync.Controls["TxtReviewDetailedReport"].Visibility = [System.Windows.Visibility]::Visible
         }
         if ($sync.Controls["BtnRetryFailed"]) { $sync.Controls["BtnRetryFailed"].Visibility = [System.Windows.Visibility]::Collapsed }
