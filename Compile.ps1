@@ -60,8 +60,9 @@ function Expand-WinForgeGzipJson {
 '@
 $cfgFiles = Get-ChildItem -Path (Join-Path $root "config") -Filter "*.json" | Sort-Object Name
 $null = $sb.Append("if (-not `$Help) {`r`n")
-$heavyDeferred = @("catalog_i18n", "app_icons")
+$null = $sb.Append("    `$sync.LazyGzipConfigs = @{}`r`n")
 $deferredLines = New-Object System.Collections.Generic.List[string]
+$skipForCliLines = New-Object System.Collections.Generic.List[string]
 foreach ($c in $cfgFiles) {
     $rawJson = [System.IO.File]::ReadAllText($c.FullName, $utf8Read)
     if ($rawJson.IndexOf("`r") -ge 0) {
@@ -74,18 +75,19 @@ foreach ($c in $cfgFiles) {
     $gzOut.Dispose()
     $b64Gz = [Convert]::ToBase64String($msOut.ToArray())
     $msOut.Dispose()
-    $line = "    `$sync.configs.$($c.BaseName) = Expand-WinForgeGzipJson '$b64Gz'"
-    if ($heavyDeferred -contains $c.BaseName) {
-        $deferredLines.Add("    " + $line)
+    if ($c.BaseName -eq "catalog_i18n") {
+        # Deferred until ContentRendered in GUI; skipped entirely for -Help/-ListPresets/-Headless
+        $deferredLines.Add("        `$sync.LazyGzipConfigs['catalog_i18n'] = '$b64Gz'")
+    } elseif ($c.BaseName -eq "app_icons") {
+        $skipForCliLines.Add("        `$sync.configs.app_icons = Expand-WinForgeGzipJson '$b64Gz'")
     } else {
-        $null = $sb.Append($line).Append("`r`n")
+        $null = $sb.Append("    `$sync.configs.$($c.BaseName) = Expand-WinForgeGzipJson '$b64Gz'`r`n")
     }
 }
-if ($deferredLines.Count -gt 0) {
-    $null = $sb.Append("    if (-not `$ListPresets) {`r`n")
-    foreach ($dl in $deferredLines) {
-        $null = $sb.Append($dl).Append("`r`n")
-    }
+if ($skipForCliLines.Count -gt 0 -or $deferredLines.Count -gt 0) {
+    $null = $sb.Append("    if (-not `$ListPresets -and -not `$Headless) {`r`n")
+    foreach ($sl in $skipForCliLines) { $null = $sb.Append($sl).Append("`r`n") }
+    foreach ($dl in $deferredLines) { $null = $sb.Append($dl).Append("`r`n") }
     $null = $sb.Append("    }`r`n")
 }
 $null = $sb.Append("}`r`n")
@@ -96,7 +98,7 @@ $assetsObj = [ordered]@{
     LogoIco = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root "assets\winforge.ico")))
 }
 $assetsJson = $assetsObj | ConvertTo-Json -Compress
-$null = $sb.Append("if (-not `$Help -and -not `$ListPresets) {`r`n`$sync.configs.assets = @'`r`n")
+$null = $sb.Append("if (-not `$Help -and -not `$ListPresets -and -not `$Headless) {`r`n`$sync.configs.assets = @'`r`n")
 $null = $sb.Append($assetsJson)
 $null = $sb.Append("`r`n'@ | ConvertFrom-Json`r`n}`r`n")
 
@@ -124,19 +126,11 @@ $cmdHeaderLines = @(
     'set "WF_PS1=%WF_DIR%\winforge_runtime_%RANDOM%_%RANDOM%.ps1"',
     'set "WF_SHELL=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"',
     'if not exist "%WF_SHELL%" set "WF_SHELL=pwsh.exe"',
-    'if not "%~1"=="" goto wf_with_args',
-    '"%WF_SHELL%" -NoProfile -ExecutionPolicy Bypass -Command "$m=''# === WINFORGE_''+''PAYLOAD_START ==='';$r=[IO.File]::ReadAllText($env:WF_CMD,[Text.Encoding]::UTF8);$i=$r.IndexOf($m);if($i -lt 0){exit 1};$p=$r.Substring($i+$m.Length).TrimStart([char]13,[char]10);[IO.File]::WriteAllText($env:WF_PS1,$p,[Text.UTF8Encoding]::new($true));$rc=& $env:WF_PS1;if($LASTEXITCODE){exit $LASTEXITCODE}elseif($rc -is [int] -and $rc -ne 0){exit $rc}"',
+    'set "WF_ARGS=%*"',
+    '"%WF_SHELL%" -NoProfile -ExecutionPolicy Bypass -Command "$m=''# === WINFORGE_''+''PAYLOAD_START ==='';$r=[IO.File]::ReadAllText($env:WF_CMD,[Text.Encoding]::UTF8);$i=$r.IndexOf($m);if($i -lt 0){exit 1};$p=$r.Substring($i+$m.Length).TrimStart([char]13,[char]10);[IO.File]::WriteAllText($env:WF_PS1,$p,[Text.UTF8Encoding]::new($true));$sp=@{};$sw=$null;if($env:WF_ARGS){foreach($x in [regex]::Matches($env:WF_ARGS,''\x22([^\x22]*)\x22|(\S+)'')){$t=if($x.Groups[1].Success){$x.Groups[1].Value}else{$x.Groups[2].Value};if($t -like ''-*''){$n=$t.Substring(1);$sp[$n]=$true;$sw=$n}elseif($sw){$sp[$sw]=$t;$sw=$null}}};$rc=& $env:WF_PS1 @sp;if($LASTEXITCODE){exit $LASTEXITCODE}elseif($rc -is [int] -and $rc -ne 0){exit $rc}"',
     'set "WF_ERR=%ERRORLEVEL%"',
-    'if %WF_ERR% neq 0 pause',
+    'if %WF_ERR% neq 0 if "%~1"=="" pause',
     'exit /b %WF_ERR%',
-    ':wf_with_args',
-    '"%WF_SHELL%" -NoProfile -ExecutionPolicy Bypass -Command "$m=''# === WINFORGE_''+''PAYLOAD_START ==='';$r=[IO.File]::ReadAllText($env:WF_CMD,[Text.Encoding]::UTF8);$i=$r.IndexOf($m);if($i -lt 0){exit 1};$p=$r.Substring($i+$m.Length).TrimStart([char]13,[char]10);[IO.File]::WriteAllText($env:WF_PS1,$p,[Text.UTF8Encoding]::new($true))"',
-    'if errorlevel 1 (',
-    '    echo WinForge failed to unpack runtime payload.',
-    '    exit /b 1',
-    ')',
-    '"%WF_SHELL%" -NoProfile -ExecutionPolicy Bypass -File "%WF_PS1%" %*',
-    'exit /b %ERRORLEVEL%',
     '# === WINFORGE_PAYLOAD_START ==='
 )
 $cmdHeader = ($cmdHeaderLines -join "`r`n") + "`r`n"

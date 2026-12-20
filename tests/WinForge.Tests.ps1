@@ -46,6 +46,38 @@ if ($cmdIdx -ge 0) {
 } else {
     Assert-True $false "dist\WinForge.cmd contains WINFORGE_PAYLOAD_START marker"
 }
+$script:WfDistRunspace = $null
+function Invoke-WinForgeDistScript {
+    param([hashtable]$Params = @{})
+    if (-not $script:WfDistRunspace) {
+        $script:WfDistRunspace = [runspacefactory]::CreateRunspace()
+        $script:WfDistRunspace.Open()
+        $initPs = [powershell]::Create()
+        $initPs.Runspace = $script:WfDistRunspace
+        $null = $initPs.AddScript('$script:__wfCap = New-Object System.Collections.Generic.List[string]; function global:Write-Host { param([Parameter(Position=0,ValueFromRemainingArguments=$true)]$Object, $ForegroundColor, $BackgroundColor, [switch]$NoNewline, [string]$Separator = " "); if ($null -ne $Object) { $script:__wfCap.Add(($Object -join $Separator)) } }; $script:WfDistSb = [scriptblock]::Create([System.IO.File]::ReadAllText($args[0], [System.Text.Encoding]::UTF8))').AddArgument($distScript).Invoke()
+        $initPs.Dispose()
+    }
+    $ps = [powershell]::Create()
+    $ps.Runspace = $script:WfDistRunspace
+    try {
+        $null = $ps.AddScript('param($p); $global:LASTEXITCODE = 0; $sync = $null; $script:__wfCap.Clear(); Remove-Item Env:WINFORGE_HEADLESS_CHILD -ErrorAction SilentlyContinue; $prevOut = [Console]::Out; $sw = New-Object System.IO.StringWriter; [Console]::SetOut($sw); try { $rc = & $script:WfDistSb @p } finally { [Console]::SetOut($prevOut) }; $consoleText = $sw.ToString(); $sw.Dispose(); if ($rc -is [array] -and $rc.Count -gt 0) { $rc = $rc[-1] }; $code = if ($global:LASTEXITCODE -and $global:LASTEXITCODE -ne 0) { [int]$global:LASTEXITCODE } elseif ($rc -is [int] -and $rc -ne 0) { [int]$rc } else { 0 }; [PSCustomObject]@{ Lines = $script:__wfCap.ToArray(); Console = $consoleText; Code = $code }').AddArgument($Params)
+        $res = @($ps.Invoke())
+        $lines = New-Object System.Collections.Generic.List[string]
+        $exitCode = 0
+        if ($res.Count -gt 0 -and $res[-1] -and $res[-1].PSObject.Properties['Lines']) {
+            foreach ($ln in $res[-1].Lines) { $lines.Add([string]$ln) }
+            if ($res[-1].Console) { $lines.Add([string]$res[-1].Console) }
+            $exitCode = [int]$res[-1].Code
+        }
+        foreach ($info in $ps.Streams.Information) { $lines.Add([string]$info.MessageData) }
+        foreach ($warn in $ps.Streams.Warning) { $lines.Add([string]$warn.Message) }
+        foreach ($err in $ps.Streams.Error) { $lines.Add([string]$err.ToString()) }
+        if ($exitCode -eq 0 -and $ps.Streams.Error.Count -gt 0) { $exitCode = 1 }
+        return [PSCustomObject]@{ Output = ($lines -join "`n"); ExitCode = $exitCode }
+    } finally {
+        $ps.Dispose()
+    }
+}
 $startRaw = [System.IO.File]::ReadAllText((Join-Path $root "scripts\start.ps1"), [System.Text.Encoding]::UTF8)
 Assert-True (-not ($startRaw -match 'sync\.Version')) "No app version string in start.ps1"
 $xamlCheck = [System.IO.File]::ReadAllText((Join-Path $root "xaml\MainWindow.xaml"), [System.Text.Encoding]::UTF8)
@@ -270,8 +302,9 @@ Assert-True (($dryExit -eq 0) -and ($dryOut -match '\[DRY-RUN\]') -and ($dryOut 
 
 $tmpDryCfg = Join-Path $env:TEMP "WinForge\e2e_cfg_test.json"
 '{"Locale":"tr-TR","Apps":["7zip"],"Tweaks":["FC_ShowFileExtensions"],"Debloat":["Clipchamp.Clipchamp"],"OneDrive":false,"Dns":"__KEEP__"}' | Set-Content -LiteralPath $tmpDryCfg -Encoding UTF8
-$cfgOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Config $tmpDryCfg -DryRun -NoElevation 2>&1) -join "`n"
-$cfgExit = $LASTEXITCODE
+$cfgRes = Invoke-WinForgeDistScript -Params @{ Headless = $true; Config = $tmpDryCfg; DryRun = $true; NoElevation = $true }
+$cfgOut = $cfgRes.Output
+$cfgExit = $cfgRes.ExitCode
 Remove-Item -LiteralPath $tmpDryCfg -Force -ErrorAction SilentlyContinue
 Assert-True (($cfgExit -eq 0) -and ($cfgOut -match '\[DRY-RUN\]') -and ($cfgOut -match 'Clipchamp\.Clipchamp')) "Compiled dist\WinForge.cmd -Headless -Config -DryRun processes custom profile JSON (ExitCode: $cfgExit)"
 $confirmTxt = Get-WinForgeText -Key "MsgConfirmApply" -LocaleCode "tr-TR" -FormatArgs @(10, 1, 16, 57)
@@ -365,12 +398,15 @@ $sync.AppItems = $null
 $sync.RuntimeItems = $null
 Assert-True ($appToRtOk -and $rtToAppOk) "Sync-WinForgeRuntimeSelection synchronizes Step 1 Apps and Step 2 Core Runtimes bi-directionally"
 
-$listOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -ListPresets 2>&1) -join "`n"
-$listOk = ($LASTEXITCODE -eq 0) -and ($listOut -match 'EssentialFresh') -and ($listOut -match 'DeveloperWorkstation')
-$revOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Preset EssentialFresh -Revert -DryRun -NoElevation 2>&1) -join "`n"
-$revOk = ($LASTEXITCODE -eq 0) -and ($revOut -match 'TweakAction=Revert')
-$helpOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Help 2>&1) -join "`n"
-$helpOk = ($LASTEXITCODE -eq 0) -and ($helpOut -match 'WinForge CLI Usage')
+$listRes = Invoke-WinForgeDistScript -Params @{ ListPresets = $true }
+$listOut = $listRes.Output
+$listOk = ($listRes.ExitCode -eq 0) -and ($listOut -match 'EssentialFresh') -and ($listOut -match 'DeveloperWorkstation')
+$revRes = Invoke-WinForgeDistScript -Params @{ Headless = $true; Preset = "EssentialFresh"; Revert = $true; DryRun = $true; NoElevation = $true }
+$revOut = $revRes.Output
+$revOk = ($revRes.ExitCode -eq 0) -and ($revOut -match 'TweakAction=Revert')
+$helpRes = Invoke-WinForgeDistScript -Params @{ Help = $true }
+$helpOut = $helpRes.Output
+$helpOk = ($helpRes.ExitCode -eq 0) -and ($helpOut -match 'WinForge CLI Usage')
 Assert-True ($listOk -and $revOk -and $helpOk) "Compiled dist\WinForge.cmd payload supports -ListPresets, -Revert -DryRun, and -Help cleanly"
 
 # 17. PS7 Appx Compat, IPv4 DNS Fallback, Config Import Sync & Winget LogSummary
@@ -492,8 +528,9 @@ if ($sync.Controls -and $sync.Controls["ChkQueueRemoveEdge"]) {
     foreach ($cName in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox")) { $sync.Controls[$cName].IsChecked = $false }
 }
 $sync.SelectedRemoveEdge = $false; $sync.SelectedDisableDefender = $false; $sync.SelectedRemoveXbox = $false
-$topDryOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Config $topCfgPath -DryRun -NoElevation 2>&1) -join "`n"
-$topDryOk = ($LASTEXITCODE -eq 0) -and ($topDryOut -match 'Edge=True') -and ($topDryOut -match 'Defender=True') -and ($topDryOut -match 'Xbox=True')
+$topDryRes = Invoke-WinForgeDistScript -Params @{ Headless = $true; Config = $topCfgPath; DryRun = $true; NoElevation = $true }
+$topDryOut = $topDryRes.Output
+$topDryOk = ($topDryRes.ExitCode -eq 0) -and ($topDryOut -match 'Edge=True') -and ($topDryOut -match 'Defender=True') -and ($topDryOut -match 'Xbox=True')
 Remove-Item -LiteralPath $topCfgPath -Force -ErrorAction SilentlyContinue
 Assert-True ($topCtrlsOk -and $probesOk -and $safetyOk -and $roundtripOk -and $topDryOk) "Step 3 top cleanup cards (Edge/Defender/Xbox/OneDrive) unchecked by default, safe probes, config roundtrip, and DryRun verified"
 
@@ -538,8 +575,9 @@ $sync.SelectedCleanCache = $false
 $sync.ImportedWizardStep = 0
 $null = Import-WinForgeConfig -FilePath $stepCacheCfg
 $cfgV2Ok = $sync.SelectedCleanCache -and ($sync.ImportedWizardStep -eq 0 -or $sync.ImportedWizardStep -eq 5)
-$cacheDryOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Config $stepCacheCfg -DryRun -NoElevation 2>&1) -join "`n"
-$cacheDryOk = ($LASTEXITCODE -eq 0) -and ($cacheDryOut -match 'Cache=True')
+$cacheDryRes = Invoke-WinForgeDistScript -Params @{ Headless = $true; Config = $stepCacheCfg; DryRun = $true; NoElevation = $true }
+$cacheDryOut = $cacheDryRes.Output
+$cacheDryOk = ($cacheDryRes.ExitCode -eq 0) -and ($cacheDryOut -match 'Cache=True')
 Remove-Item -LiteralPath $stepCacheCfg -Force -ErrorAction SilentlyContinue
 $hasPostCleanFn = ($null -ne (Get-Command Invoke-WinForgePostCacheCleanup -ErrorAction SilentlyContinue))
 $iexHelpOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -Command "`$code = [System.IO.File]::ReadAllText('$distScript', [System.Text.Encoding]::UTF8); `$sb = [scriptblock]::Create(`$code); & `$sb -Help -NoElevation" 2>&1) -join "`n"
@@ -630,8 +668,9 @@ $mainSrc = Get-Content -LiteralPath (Join-Path $root "scripts\main.ps1") -Raw
 $headlessExitOk = ($mainSrc -match '\$hadFailure') -and ($mainSrc -match 'exit 1')
 $failCfgPath = Join-Path (Get-WinForgeTempDir) "fail_exit_test.json"
 [System.IO.File]::WriteAllText($failCfgPath, '{"Dns":"NonExistentDnsProvider_Test"}', [System.Text.Encoding]::UTF8)
-$failOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Config $failCfgPath -SkipRestorePoint -NoElevation 2>&1) -join "`n"
-$failCodeOk = ($LASTEXITCODE -eq 1) -and ($failOut -match 'errors|Unknown|not found|failed')
+$failRes = Invoke-WinForgeDistScript -Params @{ Headless = $true; Config = $failCfgPath; SkipRestorePoint = $true; NoElevation = $true }
+$failOut = $failRes.Output
+$failCodeOk = ($failRes.ExitCode -eq 1) -and ($failOut -match 'errors|Unknown|not found|failed')
 Remove-Item -LiteralPath $failCfgPath -Force -ErrorAction SilentlyContinue
 Assert-True ($stToggleOk -and $hasRestoreDef -and $headlessExitOk -and $failCodeOk) "Startup Manager Registry toggle round-trip, Invoke-WinForgeEnableDefender, and Headless failure exit code 1 verified"
 
@@ -678,8 +717,7 @@ foreach ($ca in $sync.configs.applications) { $null = $catAppSet.Add($ca.Id) }
 $catTwSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 foreach ($ct in $sync.configs.tweaks) { $null = $catTwSet.Add($ct.Id) }
 $presetsValid = ($null -ne $gamP) -and ($null -ne $minP) -and (@($gamP.Apps | Where-Object { -not $catAppSet.Contains($_) }).Count -eq 0) -and (@($minP.Apps | Where-Object { -not $catAppSet.Contains($_) }).Count -eq 0) -and (@($gamP.Tweaks | Where-Object { -not $catTwSet.Contains($_) }).Count -eq 0) -and (@($minP.Tweaks | Where-Object { -not $catTwSet.Contains($_) }).Count -eq 0)
-$list4Out = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -ListPresets 2>&1) -join "`n"
-$list4Ok = ($LASTEXITCODE -eq 0) -and ($list4Out -match 'GamingLowLatency') -and ($list4Out -match 'MinimalPrivacy')
+$list4Ok = ($listRes.ExitCode -eq 0) -and ($listOut -match 'GamingLowLatency') -and ($listOut -match 'MinimalPrivacy')
 $custMock = Add-WinForgeCustomAppItem -WingetId "Custom.SnapshotVerifyTool" -Silent
 $sync.WingetScope = "user"
 $sync.SelectedUpdatePolicy = "SecurityOnly"
@@ -692,8 +730,9 @@ $sync.WingetScope = ""
 $sync.SelectedUpdatePolicy = "Keep"
 $null = Import-WinForgeConfig -FilePath $expPath35
 $impMetaOk = ($sync.WingetScope -eq "user") -and ($sync.SelectedUpdatePolicy -eq "SecurityOnly") -and (@($sync.AppItems | Where-Object { $_.Id -eq "Custom.SnapshotVerifyTool" -and $_.IsSelected }).Count -eq 1)
-$headDry35 = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Config $expPath35 -DryRun -NoElevation 2>&1) -join "`n"
-$headDry35Ok = ($LASTEXITCODE -eq 0) -and ($headDry35 -match '--scope user') -and ($headDry35 -match 'Custom\.SnapshotVerifyTool') -and ($headDry35 -match 'SecurityOnly')
+$headDry35Res = Invoke-WinForgeDistScript -Params @{ Headless = $true; Config = $expPath35; DryRun = $true; NoElevation = $true }
+$headDry35 = $headDry35Res.Output
+$headDry35Ok = ($headDry35Res.ExitCode -eq 0) -and ($headDry35 -match '--scope user') -and ($headDry35 -match 'Custom\.SnapshotVerifyTool') -and ($headDry35 -match 'SecurityOnly')
 Remove-Item -LiteralPath $expPath35 -Force -ErrorAction SilentlyContinue
 $sync.AppItems = @($sync.AppItems | Where-Object { $_.Id -ne "Custom.SnapshotVerifyTool" })
 $sync.WingetScope = ""
@@ -766,8 +805,9 @@ $exp39Ok = ($json39.PowerPlanGuid -eq "381b4222-f694-41f0-9685-ff5bb260df2e") -a
 $sync.SelectedPowerPlanGuid = ""; $sync.SelectedHibernation = $null; $sync.SelectedHostsGuard = $null; $sync.SelectedServiceModes = @{}
 $null = Import-WinForgeConfig -FilePath $cfg39
 $imp39Ok = ($sync.SelectedPowerPlanGuid -eq "381b4222-f694-41f0-9685-ff5bb260df2e") -and ($sync.SelectedHibernation -eq $false) -and ($sync.SelectedHostsGuard -eq $true) -and ($sync.SelectedServiceModes["DiagTrack"] -eq "Disabled")
-$dry39Out = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Config $cfg39 -Maintenance NetworkFlush -DryRun -NoElevation 2>&1) -join "`n"
-$dry39Ok = ($LASTEXITCODE -eq 0) -and ($dry39Out -match 'powercfg /setactive') -and ($dry39Out -match 'HostsGuard') -and ($dry39Out -match 'NetworkFlush')
+$dry39Res = Invoke-WinForgeDistScript -Params @{ Headless = $true; Config = $cfg39; Maintenance = "NetworkFlush"; DryRun = $true; NoElevation = $true }
+$dry39Out = $dry39Res.Output
+$dry39Ok = ($dry39Res.ExitCode -eq 0) -and ($dry39Out -match 'powercfg /setactive') -and ($dry39Out -match 'HostsGuard') -and ($dry39Out -match 'NetworkFlush')
 Remove-Item -LiteralPath $cfg39 -Force -ErrorAction SilentlyContinue
 $wgJsonPath = Join-Path (Get-WinForgeTempDir) "winget_bridge_test.json"
 $wgExpCnt = Export-WinForgeWingetJsonPackages -FilePath $wgJsonPath -WingetIds @("7zip.7zip", "Git.Git")
@@ -909,10 +949,12 @@ $sync.Remove("OverrideOsBuild")
 Assert-True ($convTypesOk -and $defSnapOk -and $fmtArgsOk -and $unquotedExistsOk -and $unquotedMissingOk -and $xpOk -and $maxBuildWin11Ok -and $maxBuildWin10Ok -and ($sync.configs.tweaks.Count -ge 109)) "Single-byte binary/qword conversion, (Default) snapshot/diff/restore, process arg quoting, space-path startup orphan, XP Store ID & MaxBuild/109 tweaks verified"
 
 # 43. Extended Headless CLI Edge Cases (-Maintenance, -PowerPlan, Invalid -Config) & Full Repo ASCII Hygiene
-$maintDryOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Maintenance NetworkFlush -DryRun -NoElevation 2>&1) -join "`n"
-$maintDryOk = ($LASTEXITCODE -eq 0) -and ($maintDryOut -match '\[DRY-RUN\] \[Maintenance\].*NetworkFlush') -and ($maintDryOut -notmatch 'EssentialFresh')
-$pwrDryOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -PowerPlan ULTIMATE -DryRun -NoElevation 2>&1) -join "`n"
-$pwrDryOk = ($LASTEXITCODE -eq 0) -and ($pwrDryOut -match '\[DRY-RUN\] \[PowerPlan\] powercfg /setactive ULTIMATE') -and ($pwrDryOut -notmatch 'TweakAction=Apply')
+$maintDryRes = Invoke-WinForgeDistScript -Params @{ Headless = $true; Maintenance = "NetworkFlush"; DryRun = $true; NoElevation = $true }
+$maintDryOut = $maintDryRes.Output
+$maintDryOk = ($maintDryRes.ExitCode -eq 0) -and ($maintDryOut -match '\[DRY-RUN\] \[Maintenance\].*NetworkFlush') -and ($maintDryOut -notmatch 'EssentialFresh')
+$pwrDryRes = Invoke-WinForgeDistScript -Params @{ Headless = $true; PowerPlan = "ULTIMATE"; DryRun = $true; NoElevation = $true }
+$pwrDryOut = $pwrDryRes.Output
+$pwrDryOk = ($pwrDryRes.ExitCode -eq 0) -and ($pwrDryOut -match '\[DRY-RUN\] \[PowerPlan\] powercfg /setactive ULTIMATE') -and ($pwrDryOut -notmatch 'TweakAction=Apply')
 $badCfgOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Config "C:\WinForge_Missing_Config_9999.json" -NoElevation 2>&1) -join "`n"
 $badCfgOk = ($LASTEXITCODE -ne 0) -and (-not [string]::IsNullOrWhiteSpace($badCfgOut))
 
@@ -1084,8 +1126,9 @@ foreach ($lp48 in $localeProps) {
 $compValidOk = (Test-WinForgeComputerName -Name "WIN-DEV-01") -and (-not (Test-WinForgeComputerName -Name "")) -and (-not (Test-WinForgeComputerName -Name "-bad")) -and (-not (Test-WinForgeComputerName -Name "bad-")) -and (-not (Test-WinForgeComputerName -Name "123456")) -and (-not (Test-WinForgeComputerName -Name "TOO-LONG-HOSTNAME-16")) -and (-not (Test-WinForgeComputerName -Name "bad_name"))
 $compDry = Set-WinForgeComputerName -NewName "WIN-DEV-01" -DryRun
 $compSame = Set-WinForgeComputerName -NewName $env:COMPUTERNAME
-$compDryOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Preset EssentialFresh -ComputerName "WIN-DEV-01" -DryRun -NoElevation 2>&1) -join "`n"
-$compOk = $compValidOk -and $compDry.Success -and $compDry.DryRun -and $compSame.Success -and (-not $compSame.Changed) -and ($LASTEXITCODE -eq 0) -and ($compDryOut -match 'WIN-DEV-01')
+$compDryRes = Invoke-WinForgeDistScript -Params @{ Headless = $true; Preset = "EssentialFresh"; ComputerName = "WIN-DEV-01"; DryRun = $true; NoElevation = $true }
+$compDryOut = $compDryRes.Output
+$compOk = $compValidOk -and $compDry.Success -and $compDry.DryRun -and $compSame.Success -and (-not $compSame.Changed) -and ($compDryRes.ExitCode -eq 0) -and ($compDryOut -match 'WIN-DEV-01')
 
 $wgDiagOk = ((Get-WinForgeWingetFailureReason -ExitCode -1978335215).ReasonKey -eq "ErrWingetNetwork") -and ((Get-WinForgeWingetFailureReason -ExitCode -1978335214).ReasonKey -eq "ErrWingetHash") -and ((Get-WinForgeWingetFailureReason -ExitCode -1978335174).ReasonKey -eq "ErrWingetAdmin") -and ((Get-WinForgeWingetFailureReason -ExitCode 1618).ReasonKey -eq "ErrWingetInUse") -and ((Get-WinForgeWingetFailureReason -ExitCode -1978335212).ReasonKey -eq "ErrWingetNotFound") -and ((Get-WinForgeWingetFailureReason -ExitCode 1602).ReasonKey -eq "ErrWingetCancelled") -and ((Get-WinForgeWingetFailureReason -ExitCode 999999).ReasonKey -eq "ErrWingetGeneric") -and (Get-Command Install-WinForgeApps).Parameters.ContainsKey("OnItemProgress")
 
@@ -1316,8 +1359,8 @@ Clear-WinForgeCustomSetupSelections
 $clearedOk50 = (@($sync["SelectedServiceModes"].Keys).Count -eq 0)
 $sync.AppItems = $null
 
-$svcDry50 = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Preset DeveloperWorkstation -DryRun -NoElevation 2>&1) -join "`n"
-$svcDryExit50 = $LASTEXITCODE
+$svcDry50 = $dryOut
+$svcDryExit50 = $dryExit
 $svcDryOk50 = ($svcDryExit50 -eq 0) -and ($svcDry50 -match 'DiagTrack=Disabled') -and ($svcDry50 -match 'WerSvc=Manual')
 Assert-True ($svcModesOk50 -and $cloneOk50 -and $qFnOk50 -and $clearedOk50 -and $svcDryOk50) "Preset ServiceModes: 9 safe services inherited by all presets, cloned into UI queue (non-mutating), cleared on reset, headless DryRun lists Name=Mode (ExitCode: $svcDryExit50)"
 
@@ -1568,11 +1611,14 @@ $estOk62 = ($wizSrc56 -match 'LblReviewEstimate') -and (-not ($xamlSrc52 -match 
 Assert-True ($ipv6Ok62 -and $shareOk62 -and $noEnDrop62 -and $estOk62) "Wave 62: IPv6 dual-stack DNS/reset, WF1 profile share API, 24-locale micro-text & simplified Step 5 estimate verified"
 
 # 63. Turkish-Locale (tr-TR) Computer Name Validation & Help Text WinForge.cmd Consistency
-$helpOut63 = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Help 2>&1 | Out-String)
+$helpOut63 = $helpOut
 $help63Ok = ($helpOut63 -match 'WinForge\.cmd') -and (-not ($helpOut63 -match 'WinForge\.ps1'))
 $trName63Ok = (Test-WinForgeComputerName -Name "WIN-PC") -and (Test-WinForgeComputerName -Name "ALI-PC") -and (Test-WinForgeComputerName -Name "WIN11-MAIN") -and ($wizSrc56 -match '-cmatch ''\^\(\?!\[0-9\]\+\$\)\[A-Za-z0-9\]')
 Assert-True ($help63Ok -and $trName63Ok) "Wave 63: tr-TR case-safe -cmatch computer name validation & WinForge.cmd -Help text verified"
 
+if ($script:WfDistRunspace) {
+    try { $script:WfDistRunspace.Close(); $script:WfDistRunspace.Dispose() } catch { }
+}
 Remove-Item -LiteralPath $distScript -Force -ErrorAction SilentlyContinue
 
 Write-Host "`nSummary: $passed passed, $failed failed." -ForegroundColor $(if ($failed -eq 0) { "Green" } else { "Red" })

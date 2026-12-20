@@ -1064,6 +1064,11 @@ function Show-WinForgeUI {
         if ($sync.ContentRenderedDone) { return }
         $sync.ContentRenderedDone = $true
 
+        if ($sync.LazyGzipConfigs -and $sync.LazyGzipConfigs.ContainsKey("catalog_i18n") -and (-not $sync.configs.catalog_i18n) -and (Get-Command Expand-WinForgeGzipJson -ErrorAction SilentlyContinue)) {
+            $sync.configs.catalog_i18n = Expand-WinForgeGzipJson $sync.LazyGzipConfigs["catalog_i18n"]
+            $sync.LazyGzipConfigs.Remove("catalog_i18n")
+        }
+
         Initialize-WinForgeCatalogModels
         Register-WinForgeAppsEvents
         if ($sync.Controls["CmbTweakCategory"] -and $sync.TweakCatItems) {
