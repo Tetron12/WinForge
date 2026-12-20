@@ -33,33 +33,6 @@
             <GradientStop Color="#4F90E6" Offset="1"/>
         </LinearGradientBrush>
 
-        <!-- Controllable Ambient Storyboards (paused when minimized, hidden, or Reduced Motion enabled) -->
-        <Storyboard x:Key="AnimHeaderBg" RepeatBehavior="Forever" AutoReverse="True">
-            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="1.02" To="1.08" Duration="0:0:22"/>
-            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="1.02" To="1.08" Duration="0:0:22"/>
-        </Storyboard>
-        <Storyboard x:Key="AnimAuroraSweep" RepeatBehavior="Forever" AutoReverse="True">
-            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(TranslateTransform.X)" From="-18" To="18" Duration="0:0:18"/>
-            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(TranslateTransform.Y)" From="12" To="-12" Duration="0:0:18"/>
-            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.14" To="0.30" Duration="0:0:12"/>
-        </Storyboard>
-        <Storyboard x:Key="AnimHomeHalo">
-            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(RotateTransform.Angle)" From="0" To="360" Duration="0:0:18" RepeatBehavior="Forever"/>
-            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(ScaleTransform.ScaleX)" From="0.98" To="1.05" Duration="0:0:3.4" AutoReverse="True" RepeatBehavior="Forever"/>
-            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[1].(ScaleTransform.ScaleY)" From="0.98" To="1.05" Duration="0:0:3.4" AutoReverse="True" RepeatBehavior="Forever"/>
-            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.62" To="0.92" Duration="0:0:3.4" AutoReverse="True" RepeatBehavior="Forever"/>
-        </Storyboard>
-        <Storyboard x:Key="AnimHomeEmblem" RepeatBehavior="Forever" AutoReverse="True">
-            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="1.0" To="1.024" Duration="0:0:3.4"/>
-            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="1.0" To="1.024" Duration="0:0:3.4"/>
-        </Storyboard>
-        <Storyboard x:Key="AnimRunHalo" RepeatBehavior="Forever">
-            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" From="0" To="360" Duration="0:0:1.6"/>
-        </Storyboard>
-        <Storyboard x:Key="AnimRunInner" RepeatBehavior="Forever">
-            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" From="360" To="0" Duration="0:0:1.1"/>
-        </Storyboard>
-
         <Style TargetType="TextBlock">
             <Setter Property="Foreground" Value="#F8FAFC"/>
         </Style>
@@ -308,31 +281,12 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}" RenderTransformOrigin="0.5,0.5">
-                            <Border.RenderTransform>
-                                <ScaleTransform x:Name="btnScale" ScaleX="1" ScaleY="1"/>
-                            </Border.RenderTransform>
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="bd" Property="Background" Value="{StaticResource PrimaryBtnHoverBrush}"/>
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="btnScale" Storyboard.TargetProperty="ScaleX" To="1.018" Duration="0:0:0.15"/>
-                                            <DoubleAnimation Storyboard.TargetName="btnScale" Storyboard.TargetProperty="ScaleY" To="1.018" Duration="0:0:0.15"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="btnScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.15"/>
-                                            <DoubleAnimation Storyboard.TargetName="btnScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.15"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="bd" Property="Opacity" Value="0.88"/>
@@ -365,32 +319,13 @@
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="bd" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="8" Padding="{TemplateBinding Padding}" RenderTransformOrigin="0.5,0.5">
-                            <Border.RenderTransform>
-                                <ScaleTransform x:Name="secScale" ScaleX="1" ScaleY="1"/>
-                            </Border.RenderTransform>
+                                CornerRadius="8" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="bd" Property="Background" Value="#1D2A3F"/>
                                 <Setter TargetName="bd" Property="BorderBrush" Value="#3B5170"/>
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="secScale" Storyboard.TargetProperty="ScaleX" To="1.015" Duration="0:0:0.13"/>
-                                            <DoubleAnimation Storyboard.TargetName="secScale" Storyboard.TargetProperty="ScaleY" To="1.015" Duration="0:0:0.13"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="secScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.13"/>
-                                            <DoubleAnimation Storyboard.TargetName="secScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.13"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="bd" Property="Opacity" Value="0.86"/>
@@ -443,32 +378,13 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="11" Padding="{TemplateBinding Padding}" RenderTransformOrigin="0.5,0.5">
-                            <Border.RenderTransform>
-                                <ScaleTransform x:Name="revScale" ScaleX="1" ScaleY="1"/>
-                            </Border.RenderTransform>
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="11" Padding="{TemplateBinding Padding}">
                             <ContentPresenter/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="bd" Property="Background" Value="#182438"/>
                                 <Setter TargetName="bd" Property="BorderBrush" Value="#4F90E6"/>
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="revScale" Storyboard.TargetProperty="ScaleX" To="1.012" Duration="0:0:0.14"/>
-                                            <DoubleAnimation Storyboard.TargetName="revScale" Storyboard.TargetProperty="ScaleY" To="1.012" Duration="0:0:0.14"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="revScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.14"/>
-                                            <DoubleAnimation Storyboard.TargetName="revScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.14"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="bd" Property="BorderBrush" Value="#7DD3FC"/>
@@ -650,21 +566,9 @@
                 </DockPanel>
             </Border>
 
-            <!-- MAIN BODY: AMBIENT SILK BACKDROP + SMOOTH TRANSITION STAGE -->
+            <!-- MAIN BODY: CLEAN STATIC OBSIDIAN BACKDROP -->
             <Grid Grid.Row="1" Background="{StaticResource SparkleSurface}" ClipToBounds="True">
-                <Image x:Name="ImgHeaderBg" Stretch="UniformToFill" Opacity="0.34" RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
-                    <Image.RenderTransform>
-                        <ScaleTransform ScaleX="1.02" ScaleY="1.02"/>
-                    </Image.RenderTransform>
-                </Image>
-                <Image x:Name="ImgAuroraSweep" Stretch="UniformToFill" Opacity="0.20" RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
-                    <Image.RenderTransform>
-                        <TransformGroup>
-                            <ScaleTransform ScaleX="1.08" ScaleY="1.08"/>
-                            <TranslateTransform X="-18" Y="12"/>
-                        </TransformGroup>
-                    </Image.RenderTransform>
-                </Image>
+                <Image x:Name="ImgHeaderBg" Stretch="UniformToFill" Opacity="0.16" IsHitTestVisible="False"/>
                 <Border IsHitTestVisible="False">
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -676,9 +580,6 @@
                 </Border>
                 <Grid Margin="22,14,22,12">
                     <TabControl x:Name="MainTabs" Background="Transparent" BorderThickness="0" Padding="0">
-                        <TabControl.RenderTransform>
-                            <TranslateTransform x:Name="MainTabsSlide" Y="0"/>
-                        </TabControl.RenderTransform>
                         <TabControl.ItemContainerStyle>
                             <Style TargetType="TabItem">
                                 <Setter Property="Visibility" Value="Collapsed"/>
@@ -693,26 +594,10 @@
                                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                                         <Grid MinHeight="520">
                                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="660" Margin="0,16,0,16">
-                                            <!-- Large Centered WinForge Emblem with Living Orbital Halo & Sapphire Pulse -->
-                                            <Grid Width="176" Height="176" HorizontalAlignment="Center" Margin="0,0,0,4">
-                                                <Image x:Name="ImgHomeHalo" Width="176" Height="176" Opacity="0.86" RenderTransformOrigin="0.5,0.5" RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False">
-                                                    <Image.RenderTransform>
-                                                        <TransformGroup>
-                                                            <RotateTransform Angle="0"/>
-                                                            <ScaleTransform ScaleX="1" ScaleY="1"/>
-                                                        </TransformGroup>
-                                                    </Image.RenderTransform>
-                                                </Image>
-                                                <Border x:Name="HomeEmblemCard" Width="106" Height="106" CornerRadius="25" Background="#D9131C2C" BorderBrush="#35588A" BorderThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
-                                                    <Border.Effect>
-                                                        <DropShadowEffect Color="#4F90E6" BlurRadius="32" ShadowDepth="0" Opacity="0.42"/>
-                                                    </Border.Effect>
-                                                    <Border.RenderTransform>
-                                                        <ScaleTransform ScaleX="1" ScaleY="1"/>
-                                                    </Border.RenderTransform>
-                                                    <Image x:Name="ImgHomeLogo" Width="86" Height="86" RenderOptions.BitmapScalingMode="HighQuality" Stretch="UniformToFill" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                                                </Border>
-                                            </Grid>
+                                            <!-- Clean Static WinForge Emblem -->
+                                            <Border x:Name="HomeEmblemCard" Width="92" Height="92" CornerRadius="22" Background="#131C2C" BorderBrush="#2A3E5C" BorderThickness="1.2" HorizontalAlignment="Center" Margin="0,0,0,18">
+                                                <Image x:Name="ImgHomeLogo" Width="72" Height="72" RenderOptions.BitmapScalingMode="HighQuality" Stretch="UniformToFill" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                            </Border>
 
                                             <TextBlock Text="WinForge" FlowDirection="LeftToRight" FontSize="38" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center"/>
                                             <TextBlock Tag="loc:HomeWelcomeSubtitle" Text="Automatically optimize Windows in one flow, or customize every step." FontSize="14.5" Foreground="#9FB2C9" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,6,0,28"/>
@@ -911,7 +796,6 @@
                                     <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="13,10" Margin="0,8,0,0">
                                         <DockPanel>
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Button x:Name="BtnExpressSwitchAdvanced" Style="{StaticResource SecondaryBtn}" Height="33" Padding="12,0" Margin="0,0,8,0" Tag="loc:BtnExpressAdvanced" Content="Advanced (All 5 Steps)"/>
                                                 <Button x:Name="BtnExpressToApps" Style="{StaticResource PrimaryBtn}" Height="33" Padding="16,0">
                                                     <StackPanel Orientation="Horizontal">
                                                         <TextBlock Tag="loc:BtnExpressToApps" Text="Next: Select Apps" VerticalAlignment="Center"/>
@@ -1911,104 +1795,104 @@
                         <TabItem Header="Review &amp; Apply">
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
                                 <StackPanel MaxWidth="1100" HorizontalAlignment="Stretch">
-                                    <DockPanel Margin="0,0,0,11">
-                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Button x:Name="BtnReviewCopyCode" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11" Margin="0,0,6,0" Tag="loc:BtnCopyProfileCode" Content="Copy Code"/>
-                                            <Button x:Name="BtnReviewPasteCode" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11" Margin="0,0,6,0" Tag="loc:BtnPasteProfileCode" Content="Paste Code"/>
-                                            <Button x:Name="BtnReviewResetSelections" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" FontSize="11" Tag="loc:BtnResetSetup" Content="Reset Selections"/>
-                                        </StackPanel>
-                                        <StackPanel>
-                                            <TextBlock Tag="loc:StepReviewTitle" Text="Review &amp; Apply" FontSize="18.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                    <DockPanel Margin="0,2,0,12">
+                                        <Button x:Name="BtnReviewResetSelections" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="28" Padding="11,0" FontSize="11.5" Tag="loc:BtnResetSetup" Content="Reset Selections" VerticalAlignment="Center"/>
+                                        <StackPanel Margin="0,0,12,0">
+                                            <TextBlock Tag="loc:StepReviewTitle" Text="Review &amp; Apply" FontSize="19" FontWeight="SemiBold" Foreground="#FFFFFF"/>
                                             <TextBlock Tag="loc:ReviewSubtitle" Text="Inspect queued changes before applying them safely to Windows." FontSize="12" Foreground="{StaticResource SparkleTextSecondary}" Margin="0,2,0,0" TextWrapping="Wrap"/>
                                         </StackPanel>
                                     </DockPanel>
 
-                                    <Border x:Name="BorderReviewHighlights" Background="#101B2D" BorderBrush="#243856" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,0,9" Visibility="Collapsed">
+                                    <Border x:Name="BorderReviewHighlights" Background="#101B2D" BorderBrush="#243856" BorderThickness="1" CornerRadius="10" Padding="12,9" Margin="0,0,0,12" Visibility="Collapsed">
                                         <DockPanel>
-                                            <TextBlock DockPanel.Dock="Left" Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#60A5FA" Margin="0,1,8,0" VerticalAlignment="Top"/>
-                                            <TextBlock x:Name="TxtReviewHighlights" Text="" FontSize="11.5" Foreground="#DBEAFE" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                            <TextBlock DockPanel.Dock="Left" Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#60A5FA" Margin="0,1,9,0" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtReviewHighlights" Text="" FontSize="12" Foreground="#DBEAFE" TextWrapping="Wrap" VerticalAlignment="Center"/>
                                         </DockPanel>
                                     </Border>
 
-                                    <UniformGrid Columns="2" Margin="-5,0,-5,8">
-                                        <Button x:Name="BtnReviewCardApps" Style="{StaticResource ReviewCardBtn}" Margin="5,0,5,8">
+                                    <UniformGrid Columns="2" Margin="-6,0,-6,6">
+                                        <Button x:Name="BtnReviewCardApps" Style="{StaticResource ReviewCardBtn}" Margin="6,0,6,12" Padding="15,13">
                                             <StackPanel>
-                                                <DockPanel Margin="0,0,0,6">
+                                                <DockPanel Margin="0,0,0,7">
                                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <TextBlock x:Name="TxtReviewAppsCount" Text="0" FontSize="11.5" FontWeight="SemiBold" Foreground="#4F90E6" VerticalAlignment="Center"/>
-                                                        <TextBlock Tag="loc:LblEditShort" Text="Edit" FontSize="10" Foreground="#64748B" Margin="7,0,0,0" VerticalAlignment="Center"/>
-                                                        <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9" Foreground="#7E92A9" Margin="4,1,0,0" VerticalAlignment="Center"/>
+                                                        <Border Background="#172B47" BorderBrush="#284B73" BorderThickness="1" CornerRadius="7" Padding="7,1.5">
+                                                            <TextBlock x:Name="TxtReviewAppsCount" Text="0" FontSize="11" FontWeight="SemiBold" Foreground="#60A5FA"/>
+                                                        </Border>
+                                                        <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9.5" Foreground="#64748B" Margin="7,1,0,0" VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <Border Width="28" Height="28" CornerRadius="8" Background="#172B47" BorderBrush="#284B73" BorderThickness="1" Margin="0,0,9,0">
-                                                            <TextBlock Text="&#xE71D;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#4F90E6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        <Border Width="30" Height="30" CornerRadius="8" Background="#172B47" BorderBrush="#284B73" BorderThickness="1" Margin="0,0,10,0">
+                                                            <TextBlock Text="&#xE71D;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#4F90E6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                         </Border>
                                                         <TextBlock Tag="loc:ReviewAppsHeader" Text="Applications to Install" FontWeight="SemiBold" FontSize="13.5" Foreground="#F8FAFC" VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                 </DockPanel>
-                                                <TextBlock x:Name="TxtReviewAppsList" Text="-" Foreground="#7E92A9" FontSize="11.5" TextWrapping="Wrap"/>
+                                                <TextBlock x:Name="TxtReviewAppsList" Text="-" Foreground="#8FA3BD" FontSize="11.5" TextWrapping="Wrap"/>
                                             </StackPanel>
                                         </Button>
 
-                                        <Button x:Name="BtnReviewCardGpu" Style="{StaticResource ReviewCardBtn}" Margin="5,0,5,8">
+                                        <Button x:Name="BtnReviewCardGpu" Style="{StaticResource ReviewCardBtn}" Margin="6,0,6,12" Padding="15,13">
                                             <StackPanel>
-                                                <DockPanel Margin="0,0,0,6">
+                                                <DockPanel Margin="0,0,0,7">
                                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <TextBlock x:Name="TxtReviewGpuCount" Text="0" FontSize="11.5" FontWeight="SemiBold" Foreground="#A78BFA" VerticalAlignment="Center"/>
-                                                        <TextBlock Tag="loc:LblEditShort" Text="Edit" FontSize="10" Foreground="#64748B" Margin="7,0,0,0" VerticalAlignment="Center"/>
-                                                        <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9" Foreground="#7E92A9" Margin="4,1,0,0" VerticalAlignment="Center"/>
+                                                        <Border Background="#251D40" BorderBrush="#4C3B82" BorderThickness="1" CornerRadius="7" Padding="7,1.5">
+                                                            <TextBlock x:Name="TxtReviewGpuCount" Text="0" FontSize="11" FontWeight="SemiBold" Foreground="#A78BFA"/>
+                                                        </Border>
+                                                        <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9.5" Foreground="#64748B" Margin="7,1,0,0" VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <Border Width="28" Height="28" CornerRadius="8" Background="#251D40" BorderBrush="#4C3B82" BorderThickness="1" Margin="0,0,9,0">
-                                                            <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#A78BFA" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        <Border Width="30" Height="30" CornerRadius="8" Background="#251D40" BorderBrush="#4C3B82" BorderThickness="1" Margin="0,0,10,0">
+                                                            <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#A78BFA" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                         </Border>
                                                         <TextBlock Tag="loc:ReviewGpuHeader" Text="GPU Tools &amp; Runtimes" FontWeight="SemiBold" FontSize="13.5" Foreground="#F8FAFC" VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                 </DockPanel>
-                                                <TextBlock x:Name="TxtReviewGpuList" Text="-" Foreground="#7E92A9" FontSize="11.5" TextWrapping="Wrap"/>
+                                                <TextBlock x:Name="TxtReviewGpuList" Text="-" Foreground="#8FA3BD" FontSize="11.5" TextWrapping="Wrap"/>
                                             </StackPanel>
                                         </Button>
 
-                                        <Button x:Name="BtnReviewCardCleanup" Style="{StaticResource ReviewCardBtn}" Margin="5,0,5,0">
+                                        <Button x:Name="BtnReviewCardCleanup" Style="{StaticResource ReviewCardBtn}" Margin="6,0,6,6" Padding="15,13">
                                             <StackPanel>
-                                                <DockPanel Margin="0,0,0,6">
+                                                <DockPanel Margin="0,0,0,7">
                                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <TextBlock x:Name="TxtReviewCleanupCount" Text="0" FontSize="11.5" FontWeight="SemiBold" Foreground="#FBBF24" VerticalAlignment="Center"/>
-                                                        <TextBlock Tag="loc:LblEditShort" Text="Edit" FontSize="10" Foreground="#64748B" Margin="7,0,0,0" VerticalAlignment="Center"/>
-                                                        <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9" Foreground="#7E92A9" Margin="4,1,0,0" VerticalAlignment="Center"/>
+                                                        <Border Background="#2A2013" BorderBrush="#784F16" BorderThickness="1" CornerRadius="7" Padding="7,1.5">
+                                                            <TextBlock x:Name="TxtReviewCleanupCount" Text="0" FontSize="11" FontWeight="SemiBold" Foreground="#FBBF24"/>
+                                                        </Border>
+                                                        <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9.5" Foreground="#64748B" Margin="7,1,0,0" VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <Border Width="28" Height="28" CornerRadius="8" Background="#2A2013" BorderBrush="#784F16" BorderThickness="1" Margin="0,0,9,0">
-                                                            <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#FBBF24" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        <Border Width="30" Height="30" CornerRadius="8" Background="#2A2013" BorderBrush="#784F16" BorderThickness="1" Margin="0,0,10,0">
+                                                            <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#FBBF24" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                         </Border>
                                                         <TextBlock Tag="loc:ReviewCleanupHeader" Text="Apps &amp; Services to Clean" FontWeight="SemiBold" FontSize="13.5" Foreground="#F8FAFC" VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                 </DockPanel>
-                                                <TextBlock x:Name="TxtReviewCleanupList" Text="-" Foreground="#7E92A9" FontSize="11.5" TextWrapping="Wrap"/>
+                                                <TextBlock x:Name="TxtReviewCleanupList" Text="-" Foreground="#8FA3BD" FontSize="11.5" TextWrapping="Wrap"/>
                                             </StackPanel>
                                         </Button>
 
-                                        <Button x:Name="BtnReviewCardTweaks" Style="{StaticResource ReviewCardBtn}" Margin="5,0,5,0">
+                                        <Button x:Name="BtnReviewCardTweaks" Style="{StaticResource ReviewCardBtn}" Margin="6,0,6,6" Padding="15,13">
                                             <StackPanel>
-                                                <DockPanel Margin="0,0,0,6">
+                                                <DockPanel Margin="0,0,0,7">
                                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <TextBlock x:Name="TxtReviewTweaksCount" Text="0" FontSize="11.5" FontWeight="SemiBold" Foreground="#3DB58A" VerticalAlignment="Center"/>
-                                                        <TextBlock Tag="loc:LblEditShort" Text="Edit" FontSize="10" Foreground="#64748B" Margin="7,0,0,0" VerticalAlignment="Center"/>
-                                                        <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9" Foreground="#7E92A9" Margin="4,1,0,0" VerticalAlignment="Center"/>
+                                                        <Border Background="#132D24" BorderBrush="#225943" BorderThickness="1" CornerRadius="7" Padding="7,1.5">
+                                                            <TextBlock x:Name="TxtReviewTweaksCount" Text="0" FontSize="11" FontWeight="SemiBold" Foreground="#3DB58A"/>
+                                                        </Border>
+                                                        <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9.5" Foreground="#64748B" Margin="7,1,0,0" VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <Border Width="28" Height="28" CornerRadius="8" Background="#132D24" BorderBrush="#225943" BorderThickness="1" Margin="0,0,9,0">
-                                                            <TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#3DB58A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        <Border Width="30" Height="30" CornerRadius="8" Background="#132D24" BorderBrush="#225943" BorderThickness="1" Margin="0,0,10,0">
+                                                            <TextBlock Text="&#xE90F;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#3DB58A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                         </Border>
                                                         <TextBlock Tag="loc:ReviewTweaksHeader" Text="System Tweaks &amp; DNS" FontWeight="SemiBold" FontSize="13.5" Foreground="#F8FAFC" VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                 </DockPanel>
-                                                <TextBlock x:Name="TxtReviewTweaksList" Text="-" Foreground="#7E92A9" FontSize="11.5" TextWrapping="Wrap"/>
+                                                <TextBlock x:Name="TxtReviewTweaksList" Text="-" Foreground="#8FA3BD" FontSize="11.5" TextWrapping="Wrap"/>
                                             </StackPanel>
                                         </Button>
                                     </UniformGrid>
 
-                                    <Border x:Name="BorderReviewAdminWarn" Background="#2A2013" BorderBrush="#784F16" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,0,8" Visibility="Collapsed">
+                                    <Border x:Name="BorderReviewAdminWarn" Background="#2A2013" BorderBrush="#784F16" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,4,0,8" Visibility="Collapsed">
                                         <DockPanel>
                                             <Button x:Name="BtnReviewElevate" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="26" Padding="10,0" Margin="10,0,0,0" Visibility="Collapsed" Tag="loc:BtnRestartAsAdmin" Content="Restart as Admin"/>
                                             <TextBlock Tag="loc:ReviewAdminWarnText" Text="Running without Administrator privileges. System policies, OneDrive removal, DNS updates, and Restore Points require elevation." Foreground="#FDE68A" FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
@@ -2019,37 +1903,36 @@
                                         <TextBlock x:Name="TxtReviewDiskWarn" Tag="loc:ReviewDiskWarnText" Text="Low free space on system drive." Foreground="#FDE68A" FontSize="11.5" TextWrapping="Wrap"/>
                                     </Border>
 
-                                    <Border Style="{StaticResource CardBorder}" Margin="0,0,0,9">
-                                        <DockPanel>
-                                            <Button x:Name="BtnApplyAllSetup" DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Height="40" Padding="22,0" Margin="14,0,0,0" VerticalAlignment="Center" Content="Apply Setup">
-                                                <Button.Effect>
-                                                    <DropShadowEffect Color="#4F90E6" BlurRadius="16" ShadowDepth="0" Opacity="0.32"/>
-                                                </Button.Effect>
-                                            </Button>
-                                            <StackPanel VerticalAlignment="Center">
-                                                <CheckBox x:Name="ChkRestorePoint" Style="{StaticResource PillToggleSwitch}" IsChecked="True" Margin="0,0,0,7">
-                                                    <TextBlock Tag="loc:OptCreateRestorePoint" Text="Create a System Restore Point before making changes (Recommended)" Foreground="#E2E8F0" FontSize="12" TextWrapping="Wrap"/>
-                                                </CheckBox>
-                                                <CheckBox x:Name="ChkPostCleanup" IsChecked="False" Style="{StaticResource PillToggleSwitch}" Margin="0,0,0,7">
-                                                    <TextBlock Tag="loc:OptPostCleanCache" Text="Clean system temp, Windows Update, Delivery Optimization, WER &amp; shader caches after setup" Foreground="#CBD5E1" FontSize="11.5" TextWrapping="Wrap"/>
-                                                </CheckBox>
-                                                <WrapPanel Orientation="Horizontal" Margin="0,0,0,7">
-                                                    <CheckBox x:Name="ChkPostDisableNewStartup" Style="{StaticResource PillToggleSwitch}" IsChecked="False" Margin="0,0,16,3">
-                                                        <TextBlock Tag="loc:OptPostDisableNewStartup" Text="Disable new startup entries added by installed apps" Foreground="#CBD5E1" FontSize="11.5" TextWrapping="Wrap"/>
+                                    <Border Style="{StaticResource CardBorder}" Padding="16,14" Margin="0,4,0,10">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <Button x:Name="BtnApplyAllSetup" DockPanel.Dock="Right" Style="{StaticResource PrimaryBtn}" Height="40" Padding="24,0" Margin="16,0,0,0" VerticalAlignment="Center" Content="Apply Setup"/>
+                                                <UniformGrid Columns="2" VerticalAlignment="Center">
+                                                    <CheckBox x:Name="ChkRestorePoint" Style="{StaticResource PillToggleSwitch}" IsChecked="True" Margin="0,3,16,6">
+                                                        <TextBlock Tag="loc:OptCreateRestorePoint" Text="Create a System Restore Point before making changes (Recommended)" Foreground="#E2E8F0" FontSize="12" TextWrapping="Wrap"/>
                                                     </CheckBox>
-                                                    <CheckBox x:Name="ChkPostCleanShortcuts" Style="{StaticResource PillToggleSwitch}" IsChecked="False" Margin="0,0,0,3">
-                                                        <TextBlock Tag="loc:OptPostCleanShortcuts" Text="Remove new Desktop shortcuts created during setup" Foreground="#CBD5E1" FontSize="11.5" TextWrapping="Wrap"/>
+                                                    <CheckBox x:Name="ChkDryRunGui" Style="{StaticResource PillToggleSwitch}" IsChecked="False" Margin="0,3,0,6">
+                                                        <TextBlock Tag="loc:OptDryRunGui" Text="Test mode only (do not modify Windows)" Foreground="#7DD3FC" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                                     </CheckBox>
-                                                </WrapPanel>
-                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
-                                                    <TextBlock Tag="loc:LblPostActionTitle" Text="After setup:" Foreground="#7E92A9" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                                    <ComboBox x:Name="CmbPostAction" Style="{StaticResource DarkComboBox}" Height="27" Width="170" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
-                                                </StackPanel>
-                                                <CheckBox x:Name="ChkDryRunGui" Style="{StaticResource PillToggleSwitch}" IsChecked="False">
-                                                    <TextBlock Tag="loc:OptDryRunGui" Text="Test mode only (do not modify Windows)" Foreground="#7DD3FC" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                    <CheckBox x:Name="ChkPostCleanup" IsChecked="False" Style="{StaticResource PillToggleSwitch}" Margin="0,2,16,2">
+                                                        <TextBlock Tag="loc:OptPostCleanCache" Text="Clean system caches after setup" Foreground="#CBD5E1" FontSize="11.5" TextWrapping="Wrap"/>
+                                                    </CheckBox>
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,2">
+                                                        <TextBlock Tag="loc:LblPostActionTitle" Text="After setup:" Foreground="#7E92A9" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                        <ComboBox x:Name="CmbPostAction" Style="{StaticResource DarkComboBox}" Height="27" Width="170" FontSize="11.5" TextSearch.TextPath="Display" ItemTemplate="{StaticResource DisplayItemTemplate}"/>
+                                                    </StackPanel>
+                                                </UniformGrid>
+                                            </DockPanel>
+                                            <Border Height="1" Background="#1F2A3D" Margin="0,11,0,9"/>
+                                            <WrapPanel Orientation="Horizontal">
+                                                <CheckBox x:Name="ChkPostDisableNewStartup" Style="{StaticResource PillToggleSwitch}" IsChecked="False" Margin="0,2,20,2">
+                                                    <TextBlock Tag="loc:OptPostDisableNewStartup" Text="Disable new startup entries added by installed apps" Foreground="#94A3B8" FontSize="11.5" TextWrapping="Wrap"/>
                                                 </CheckBox>
-                                            </StackPanel>
-                                        </DockPanel>
+                                                <CheckBox x:Name="ChkPostCleanShortcuts" Style="{StaticResource PillToggleSwitch}" IsChecked="False" Margin="0,2,0,2">
+                                                    <TextBlock Tag="loc:OptPostCleanShortcuts" Text="Remove new Desktop shortcuts created during setup" Foreground="#94A3B8" FontSize="11.5" TextWrapping="Wrap"/>
+                                                </CheckBox>
+                                            </WrapPanel>
+                                        </StackPanel>
                                     </Border>
 
                                     <Border x:Name="BorderReviewRunning" Background="#142336" BorderBrush="#284B73" BorderThickness="1" CornerRadius="10" Padding="13,11" Margin="0,0,0,9" Visibility="Collapsed">
@@ -2058,16 +1941,21 @@
                                                 <Button x:Name="BtnReviewCancel" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="27" Padding="10,0" Margin="10,0,0,0" Tag="loc:BtnCancelSetup" Content="Cancel" Foreground="#FCA5A5" BorderBrush="#7F1D1D"/>
                                                 <TextBlock x:Name="TxtReviewLivePct" DockPanel.Dock="Right" Text="" FontWeight="SemiBold" FontSize="12.5" Foreground="#7DD3FC" VerticalAlignment="Center"/>
                                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <Grid Width="28" Height="28" Margin="0,0,10,0" VerticalAlignment="Center">
-                                                        <Image x:Name="ImgRunHalo" Width="28" Height="28" RenderTransformOrigin="0.5,0.5" RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False">
-                                                            <Image.RenderTransform>
-                                                                <RotateTransform Angle="0"/>
-                                                            </Image.RenderTransform>
-                                                        </Image>
-                                                        <Ellipse x:Name="RunHaloRing" Width="12" Height="12" Stroke="#38BDF8" StrokeThickness="1.8" StrokeDashArray="8 5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" RenderTransformOrigin="0.5,0.5">
+                                                    <Grid Width="18" Height="18" Margin="0,0,9,0" VerticalAlignment="Center">
+                                                        <Ellipse Stroke="#1E3A5F" StrokeThickness="2"/>
+                                                        <Ellipse x:Name="RunHaloRing" Stroke="#4F90E6" StrokeThickness="2" StrokeDashArray="10 6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" RenderTransformOrigin="0.5,0.5">
                                                             <Ellipse.RenderTransform>
                                                                 <RotateTransform Angle="0"/>
                                                             </Ellipse.RenderTransform>
+                                                            <Ellipse.Triggers>
+                                                                <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                                                    <BeginStoryboard>
+                                                                        <Storyboard RepeatBehavior="Forever">
+                                                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" From="0" To="360" Duration="0:0:1.1"/>
+                                                                        </Storyboard>
+                                                                    </BeginStoryboard>
+                                                                </EventTrigger>
+                                                            </Ellipse.Triggers>
                                                         </Ellipse>
                                                     </Grid>
                                                     <TextBlock Tag="loc:ReviewRunningTitle" Text="Applying your setup..." FontWeight="SemiBold" FontSize="13.5" Foreground="#E0F2FE" VerticalAlignment="Center"/>
@@ -2094,13 +1982,7 @@
                                         </StackPanel>
                                     </Border>
 
-                                    <Border x:Name="BorderReviewResult" Background="#11261F" BorderBrush="#225943" BorderThickness="1" CornerRadius="10" Padding="13,11" Margin="0,0,0,9" Visibility="Collapsed" RenderTransformOrigin="0.5,0.5">
-                                        <Border.RenderTransform>
-                                            <TransformGroup>
-                                                <ScaleTransform ScaleX="1" ScaleY="1"/>
-                                                <TranslateTransform Y="0"/>
-                                            </TransformGroup>
-                                        </Border.RenderTransform>
+                                    <Border x:Name="BorderReviewResult" Background="#11261F" BorderBrush="#225943" BorderThickness="1" CornerRadius="10" Padding="13,11" Margin="0,0,0,9" Visibility="Collapsed">
                                         <StackPanel>
                                             <TextBlock x:Name="TxtReviewResultTitle" Text="Setup Completed" FontWeight="SemiBold" FontSize="13.5" Foreground="#3DB58A"/>
                                             <TextBlock x:Name="TxtReviewResultDetail" Text="" FontSize="12" Foreground="#E2E8F0" Margin="0,3,0,0" TextWrapping="Wrap"/>
@@ -2184,10 +2066,9 @@
                             </StackPanel>
                         </Border>
                         <StackPanel x:Name="WizardNavExpressPanel" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
-                            <Border Background="#172B47" BorderBrush="#284B73" BorderThickness="1" CornerRadius="8" Padding="10,4" Margin="0,0,8,0">
+                            <Border Background="#172B47" BorderBrush="#284B73" BorderThickness="1" CornerRadius="8" Padding="11,4">
                                 <TextBlock x:Name="TxtExpressNavLabel" Tag="loc:ExpressStep2NavLabel" Text="Recommended Setup — Step 2 / 3: Select Applications" FontSize="11.5" FontWeight="SemiBold" Foreground="#7DD3FC"/>
                             </Border>
-                            <Button x:Name="BtnExpressNavAdvanced" Style="{StaticResource SecondaryBtn}" Height="26" Padding="10,0" FontSize="11" Tag="loc:BtnExpressAdvanced" Content="Advanced (All 5 Steps)"/>
                         </StackPanel>
                     </Grid>
 

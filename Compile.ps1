@@ -58,11 +58,9 @@ foreach ($c in $cfgFiles) {
 
 # 4. Embed Base64 visual assets
 $assetsObj = [ordered]@{
-    LogoPng        = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root "assets\winforge_logo.png")))
-    HeaderJpg      = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root "assets\winforge_header_opt.jpg")))
-    AuroraSweepJpg = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root "assets\winforge_aurora_sweep.jpg")))
-    HaloPng        = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root "assets\winforge_halo.png")))
-    LogoIco        = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root "assets\winforge.ico")))
+    LogoPng   = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root "assets\winforge_logo.png")))
+    HeaderJpg = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root "assets\winforge_header_opt.jpg")))
+    LogoIco   = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root "assets\winforge.ico")))
 }
 $assetsJson = $assetsObj | ConvertTo-Json -Compress
 $null = $sb.AppendLine("`$sync.configs.assets = @'")

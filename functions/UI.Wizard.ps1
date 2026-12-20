@@ -133,32 +133,6 @@ function Set-WinForgeWizardStep {
 
     if ($sync.Controls["MainTabs"]) {
         $sync.Controls["MainTabs"].SelectedIndex = $clamped
-        if ($prevStep -ne $clamped) {
-            try {
-                $tabs = $sync.Controls["MainTabs"]
-                $order = Get-WinForgeWizardStepOrder
-                $prevPos = [Array]::IndexOf($order, $prevStep)
-                $nextPos = [Array]::IndexOf($order, $clamped)
-                $dirOffset = if ($prevStep -lt 0) { 0.0 } elseif ($prevPos -ge 0 -and $nextPos -gt $prevPos) { 16.0 } elseif ($prevPos -ge 0 -and $nextPos -lt $prevPos) { -16.0 } else { 0.0 }
-                $ease = New-Object System.Windows.Media.Animation.QuadraticEase
-                $ease.EasingMode = [System.Windows.Media.Animation.EasingMode]::EaseOut
-                $dur = [System.Windows.Duration]::new([TimeSpan]::FromMilliseconds(180))
-                $opAnim = New-Object System.Windows.Media.Animation.DoubleAnimation 0.50, 1.0, $dur
-                $opAnim.EasingFunction = $ease
-                $tabs.BeginAnimation([System.Windows.UIElement]::OpacityProperty, $opAnim)
-                if ($sync.Controls["MainTabsSlide"]) {
-                    if ($dirOffset -ne 0.0) {
-                        $slX = New-Object System.Windows.Media.Animation.DoubleAnimation $dirOffset, 0.0, $dur
-                        $slX.EasingFunction = $ease
-                        $sync.Controls["MainTabsSlide"].BeginAnimation([System.Windows.Media.TranslateTransform]::XProperty, $slX)
-                    } else {
-                        $slY = New-Object System.Windows.Media.Animation.DoubleAnimation 8.0, 0.0, $dur
-                        $slY.EasingFunction = $ease
-                        $sync.Controls["MainTabsSlide"].BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, $slY)
-                    }
-                }
-            } catch { }
-        }
     }
     if ($sync.Controls["WizardNavBar"]) {
         $sync.Controls["WizardNavBar"].Visibility = if ($clamped -eq 0) {
@@ -188,9 +162,6 @@ function Set-WinForgeWizardStep {
     }
     if ($clamped -eq 0) {
         Set-WinForgeExpressHomeView -ShowModules ([bool]$sync.InExpressModulesView)
-    }
-    if (Get-Command Sync-WinForgeAmbientAnimations -ErrorAction SilentlyContinue) {
-        Sync-WinForgeAmbientAnimations
     }
 
     if ($clamped -ge 1) {

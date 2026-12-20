@@ -1406,7 +1406,7 @@ $sync.DnsBenchmark = [Hashtable]::Synchronized(@{ Running = $false; Completed = 
 $autoDnsPicked54 = Select-WinForgeFastestDnsProvider
 $autoDnsOk54 = ($autoDnsPicked54 -eq "Cloudflare")
 $sync.DnsBenchmark = $null
-$expressXamlOk54 = ($xamlSrc52 -match 'x:Name="GridHomeMain"') -and ($xamlSrc52 -match 'x:Name="GridHomeExpressModules"') -and ($xamlSrc52 -match 'x:Name="BtnHomeExpressStart"') -and ($xamlSrc52 -match 'x:Name="ChkExpressOneDrive"') -and ($xamlSrc52 -match 'x:Name="ChkExpressEdge"') -and ($xamlSrc52 -match 'x:Name="ChkExpressDefender"') -and ($xamlSrc52 -match 'x:Name="ChkExpressXbox"') -and ($xamlSrc52 -match 'x:Name="BtnExpressToApps"') -and ($xamlSrc52 -match 'x:Name="WizardNavExpressPanel"') -and ($xamlSrc52 -match 'x:Name="BtnExpressNavAdvanced"')
+$expressXamlOk54 = ($xamlSrc52 -match 'x:Name="GridHomeMain"') -and ($xamlSrc52 -match 'x:Name="GridHomeExpressModules"') -and ($xamlSrc52 -match 'x:Name="BtnHomeExpressStart"') -and ($xamlSrc52 -match 'x:Name="ChkExpressOneDrive"') -and ($xamlSrc52 -match 'x:Name="ChkExpressEdge"') -and ($xamlSrc52 -match 'x:Name="ChkExpressDefender"') -and ($xamlSrc52 -match 'x:Name="ChkExpressXbox"') -and ($xamlSrc52 -match 'x:Name="BtnExpressToApps"') -and ($xamlSrc52 -match 'x:Name="WizardNavExpressPanel"') -and (-not ($xamlSrc52 -match 'x:Name="BtnExpressNavAdvanced"')) -and (-not ($xamlSrc52 -match 'x:Name="BtnExpressSwitchAdvanced"'))
 $expressUiOk54 = $false
 if ($expressXamlOk54) {
     try {
@@ -1515,7 +1515,7 @@ Assert-True ($rbBeforeRetOk56 -and $deadCleanedOk56 -and $regFirstOk56 -and $hib
 
 # 57. Directional Slide, Express Card Highlights, GPU Vendor Badges, DNS Speed Pill, Queued Cache, 1-Click Rollback & Reset
 $uiSrc57 = Get-Content -LiteralPath (Join-Path $root "functions\UI.ps1") -Raw
-$dirAnimOk57 = ($wizSrc56 -match 'TranslateTransform\]::XProperty') -and ($appsSrc56 -match 'Enable-WinForgeFastWingetNetwork')
+$dirAnimOk57 = ($appsSrc56 -match 'Enable-WinForgeFastWingetNetwork')
 $xaml57Ok = ($xamlSrc52 -match 'x:Name="BadgeDnsSpeed"') -and ($xamlSrc52 -match 'x:Name="TxtDnsSpeedBadge"') -and ($xamlSrc52 -match 'x:Name="BtnReviewResetSelections"') -and ($xamlSrc52 -match 'x:Name="BtnReviewRollback"') -and ($xamlSrc52 -match 'VendorAccentBg') -and ($xamlSrc52 -match 'ChkExpressOneDrive')
 $queueCleanOk57 = ($uiSrc57 -match 'MsgCacheQueued') -and ($uiSrc57 -match 'BtnReviewRollback') -and ($uiSrc57 -match 'BtnReviewResetSelections') -and ($wizSrc56 -match 'LastSetupSnapshotPath')
 $sync.LastGpuList = @([PSCustomObject]@{ Name = "NVIDIA RTX Test"; VendorName = "NVIDIA"; VendorId = "10DE"; DeviceId = "2484"; DriverVersion = "32.0.15.6094"; FriendlyVersion = "560.94"; DriverDate = "2025-01-01"; DriverAgeDays = 10; InfName = "nv_dispig.inf"; VRAMMB = 8192; WuKey = "GpuWuNone"; WuArgs = @(); RecKey = "GpuRecOk"; RecArgs = @(); StatusKey = "StatusGpuOk"; PortalUrl = "https://example.com"; PrimaryTool = "TechPowerUp.NVCleanstall" })
@@ -1534,19 +1534,19 @@ $scan58Src = Get-Content -LiteralPath (Join-Path $root "functions\UI.Scanners.ps
 $resp58Ok = ($scan58Src -match '\$topCols = if \(\$tw -le 0 -or \$tw -ge 620\) \{ 2 \} else \{ 1 \}')
 Assert-True ($xaml58Ok -and $resp58Ok) "Wave 58: Unified obsidian-glass cards, step headers, 2-col runtime/cleanup plates & nav pill verified"
 
-# 59. Generated Orbital Halo + Drifting Aurora Sweep Layered WPF Animations
+# 59. Static Clean Assets (No Orbital Halo / Aurora Sweep Animation Slop)
 $compile59Src = Get-Content -LiteralPath (Join-Path $root "Compile.ps1") -Raw
 $ui59Src = Get-Content -LiteralPath (Join-Path $root "functions\UI.ps1") -Raw
-$assets59Ok = (Test-Path -LiteralPath (Join-Path $root "assets\winforge_halo.png")) -and (Test-Path -LiteralPath (Join-Path $root "assets\winforge_aurora_sweep.jpg")) -and ($compile59Src -match 'HaloPng') -and ($compile59Src -match 'AuroraSweepJpg')
-$xaml59Ok = ($xamlSrc52 -match 'x:Name="ImgHomeHalo"') -and ($xamlSrc52 -match 'x:Name="ImgRunHalo"') -and ($xamlSrc52 -match 'x:Name="ImgAuroraSweep"') -and ($xamlSrc52 -match 'AutoReverse="True"') -and ($ui59Src -match 'ImgHomeHalo') -and ($ui59Src -match 'ImgAuroraSweep')
-Assert-True ($assets59Ok -and $xaml59Ok) "Wave 59: Image-generated orbital halo, aurora silk sweep & continuous WPF Storyboard animations verified"
+$assets59Ok = (-not (Test-Path -LiteralPath (Join-Path $root "assets\winforge_halo.png"))) -and (-not (Test-Path -LiteralPath (Join-Path $root "assets\winforge_aurora_sweep.jpg"))) -and (-not ($compile59Src -match 'HaloPng')) -and (-not ($compile59Src -match 'AuroraSweepJpg'))
+$xaml59Ok = (-not ($xamlSrc52 -match 'x:Name="ImgHomeHalo"')) -and (-not ($xamlSrc52 -match 'x:Name="ImgRunHalo"')) -and (-not ($xamlSrc52 -match 'x:Name="ImgAuroraSweep"')) -and (-not ($ui59Src -match 'ImgHomeHalo')) -and (-not ($ui59Src -match 'ImgAuroraSweep'))
+Assert-True ($assets59Ok -and $xaml59Ok) "Wave 59: Distracting halo/aurora overlay assets and ambient animations cleanly removed"
 
-# 60. Smart Controllable Animations, Hover Lifts, Gzip Bundle Compression & Live WU Policy Wiring
+# 60. Clean Static Hover States, Gzip Bundle Compression & Live WU Policy Wiring
 $cmdSize60KB = [math]::Round((Get-Item -LiteralPath (Join-Path $root "dist\WinForge.cmd")).Length / 1KB, 1)
-$anim60Ok = ($xamlSrc52 -match 'x:Key="AnimHomeHalo"') -and ($xamlSrc52 -match 'x:Key="AnimAuroraSweep"') -and ($xamlSrc52 -match 'x:Name="secScale"') -and ($xamlSrc52 -match 'x:Name="revScale"') -and ($xamlSrc52 -match 'x:Name="HomeEmblemCard"') -and ($ui59Src -match 'ClientAreaAnimation') -and ($ui59Src -match 'Sync-WinForgeAmbientAnimations') -and ($ui59Src -match 'Start-WinForgeBannerEntrance')
+$anim60Ok = (-not ($xamlSrc52 -match 'x:Key="AnimHomeHalo"')) -and (-not ($xamlSrc52 -match 'x:Key="AnimAuroraSweep"')) -and (-not ($xamlSrc52 -match 'x:Name="secScale"')) -and (-not ($xamlSrc52 -match 'x:Name="revScale"')) -and ($xamlSrc52 -match 'x:Name="HomeEmblemCard"') -and (-not ($ui59Src -match 'Sync-WinForgeAmbientAnimations')) -and (-not ($ui59Src -match 'Start-WinForgeBannerEntrance'))
 $comp60Ok = ($compile59Src -match 'Expand-WinForgeGzipJson') -and ($cmdSize60KB -lt 2600)
 $wuWire60Ok = ($wizSrc56 -match 'Get-WinForgeWindowsUpdatePolicy') -and ($null -eq (Get-Command Confirm-WinForgeHomeQuickApply -ErrorAction SilentlyContinue))
-Assert-True ($anim60Ok -and $comp60Ok -and $wuWire60Ok) "Wave 60: Smart Reduced-Motion animations, button/card hover lifts, gzip bundle ($cmdSize60KB KB) & live WU policy verified"
+Assert-True ($anim60Ok -and $comp60Ok -and $wuWire60Ok) "Wave 60: Calm static UI, gzip bundle ($cmdSize60KB KB) & live WU policy verified"
 
 # 61. ProgressPreference Speed Fix, CIM Caching, Self-Cleanup Runtime, Semantic Search, Reboot Reasons & A11y
 $core61Src = Get-Content -LiteralPath (Join-Path $root "functions\Core.ps1") -Raw
@@ -1563,9 +1563,9 @@ $ipv6Ok62 = ($tw62Src -match 'interface ipv6 set dnsservers') -and ($tw62Src -ma
 $sync.SelectedHomeProfile = "EssentialFresh"
 $shareCode62 = Export-WinForgeProfileCode
 $shareOk62 = ($shareCode62 -cmatch '^WF1:[A-Za-z0-9+/=]+$') -and (Import-WinForgeProfileCode -Code $shareCode62) -and (-not (Import-WinForgeProfileCode -Code "INVALID"))
-$noEnDrop62 = (-not ($ui59Src -match 'tweaks/cleanup')) -and ($ui59Src -match 'MsgProfileDroppedSummary') -and ($ui59Src -match 'BtnReviewCopyCode') -and ($ui59Src -match 'BtnReviewPasteCode')
-$estOk62 = ($wizSrc56 -match 'LblReviewEstimate') -and ($xamlSrc52 -match 'x:Name="BtnReviewCopyCode"') -and ($xamlSrc52 -match 'x:Name="BtnReviewPasteCode"') -and ($xamlSrc52 -match 'Tag="tip:TipClearSearch"') -and ($xamlSrc52 -match 'Tag="tip:TipMinimize"')
-Assert-True ($ipv6Ok62 -and $shareOk62 -and $noEnDrop62 -and $estOk62) "Wave 62: IPv6 dual-stack DNS/reset, WF1 profile share code, 24-locale micro-text & Step 5 estimate verified"
+$noEnDrop62 = (-not ($ui59Src -match 'tweaks/cleanup')) -and ($ui59Src -match 'MsgProfileDroppedSummary')
+$estOk62 = ($wizSrc56 -match 'LblReviewEstimate') -and (-not ($xamlSrc52 -match 'x:Name="BtnReviewCopyCode"')) -and (-not ($xamlSrc52 -match 'x:Name="BtnReviewPasteCode"')) -and ($xamlSrc52 -match 'Tag="tip:TipClearSearch"') -and ($xamlSrc52 -match 'Tag="tip:TipMinimize"')
+Assert-True ($ipv6Ok62 -and $shareOk62 -and $noEnDrop62 -and $estOk62) "Wave 62: IPv6 dual-stack DNS/reset, WF1 profile share API, 24-locale micro-text & simplified Step 5 estimate verified"
 
 # 63. Turkish-Locale (tr-TR) Computer Name Validation & Help Text WinForge.cmd Consistency
 $helpOut63 = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Help 2>&1 | Out-String)
