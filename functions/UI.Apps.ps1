@@ -30,11 +30,11 @@ function Get-WinForgeAppVisual {
     }
 
     $palettes = @{
-        "blue"   = @{ Bg = "#172536"; Border = "#284B73"; Fg = "#60A5FA" }
-        "cyan"   = @{ Bg = "#142933"; Border = "#24546B"; Fg = "#4CC2FF" }
-        "violet" = @{ Bg = "#221C35"; Border = "#483978"; Fg = "#A78BFA" }
-        "amber"  = @{ Bg = "#2B2114"; Border = "#6E4B18"; Fg = "#FBBF24" }
-        "slate"  = @{ Bg = "#23232A"; Border = "#3D3D4A"; Fg = "#D4D4D8" }
+        "blue"   = @{ Bg = "#22262E"; Border = "#2E3440"; Fg = "#A6B0BD" }
+        "cyan"   = @{ Bg = "#22262E"; Border = "#2E3440"; Fg = "#A6B0BD" }
+        "violet" = @{ Bg = "#22262E"; Border = "#2E3440"; Fg = "#A6B0BD" }
+        "amber"  = @{ Bg = "#22262E"; Border = "#2E3440"; Fg = "#A6B0BD" }
+        "slate"  = @{ Bg = "#22262E"; Border = "#2E3440"; Fg = "#A6B0BD" }
     }
 
     $catDefaults = @{
@@ -256,7 +256,7 @@ function Update-WinForgeAppSelectionCount {
 }
 
 function Get-WinForgeAppsGridColumnCount {
-    <# Computes responsive compact tile columns: 6-7 at 1200px+ and 4 at 900px. #>
+    <# Computes responsive readable tile columns: 4 at 1000px+, 3 at 760px+, 2 on narrow windows. #>
     $w = 0.0
     if ($sync -and $sync["Controls"]) {
         $ctrls = $sync["Controls"]
@@ -266,11 +266,10 @@ function Get-WinForgeAppsGridColumnCount {
             $w = [double]$ctrls["LstApps"].ActualWidth
         }
     }
-    if ($w -le 0) { return 6 }
-    if ($w -ge 1260) { return 7 }
-    if ($w -ge 1000) { return 6 }
-    if ($w -ge 870) { return 5 }
-    return 4
+    if ($w -le 0) { return 4 }
+    if ($w -ge 1000) { return 4 }
+    if ($w -ge 720) { return 3 }
+    return 2
 }
 
 function Sync-WinForgeAppTileChecks {

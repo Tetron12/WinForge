@@ -171,7 +171,7 @@ function Set-WinForgeWizardStep {
         $bIdle = $bc.ConvertFromString("#2B313C")
         $stepKeyMap = @{
             1 = "StepAppsTitle"
-            2 = "StepGpuTitle"
+            2 = "StepDnsGpuTitle"
             3 = "StepCleanupTitle"
             4 = "StepTweaksTitle"
             5 = "StepReviewTitle"
@@ -360,10 +360,10 @@ function Clear-WinForgeCustomSetupSelections {
 
 function New-WinForgeHomeProfiles {
     $metaMap = [ordered]@{
-        "EssentialFresh"       = @{ Keys = @("PresetEssentialTitle", "PresetEssentialDesc", "PresetStandardBadge"); Icon = [char]0xE71D; Accent = "#4CC2FF"; CardSelBg = "#17202C"; Bg = "#15263B"; Border = "#255080" }
-        "DeveloperWorkstation" = @{ Keys = @("PresetDevTitle",       "PresetDevDesc",       "PresetDevBadge");      Icon = [char]0xE943; Accent = "#A78BFA"; CardSelBg = "#1F1A2E"; Bg = "#231B3A"; Border = "#4C3B82" }
-        "GamingLowLatency"     = @{ Keys = @("PresetGamingTitle",    "PresetGamingDesc",    "PresetGamingBadge");   Icon = [char]0xE7FC; Accent = "#34D399"; CardSelBg = "#142620"; Bg = "#152E24"; Border = "#245C46" }
-        "MinimalPrivacy"       = @{ Keys = @("PresetMinimalTitle",   "PresetMinimalDesc",   "PresetMinimalBadge");  Icon = [char]0xE72E; Accent = "#FBBF24"; CardSelBg = "#272013"; Bg = "#2E2212"; Border = "#6E4D19" }
+        "EssentialFresh"       = @{ Keys = @("PresetEssentialTitle", "PresetEssentialDesc", "PresetStandardBadge"); Icon = [char]0xE71D; Accent = "#3B82F6"; CardSelBg = "#202632"; Bg = "#22262E"; Border = "#2E3440" }
+        "DeveloperWorkstation" = @{ Keys = @("PresetDevTitle",       "PresetDevDesc",       "PresetDevBadge");      Icon = [char]0xE943; Accent = "#3B82F6"; CardSelBg = "#202632"; Bg = "#22262E"; Border = "#2E3440" }
+        "GamingLowLatency"     = @{ Keys = @("PresetGamingTitle",    "PresetGamingDesc",    "PresetGamingBadge");   Icon = [char]0xE7FC; Accent = "#3B82F6"; CardSelBg = "#202632"; Bg = "#22262E"; Border = "#2E3440" }
+        "MinimalPrivacy"       = @{ Keys = @("PresetMinimalTitle",   "PresetMinimalDesc",   "PresetMinimalBadge");  Icon = [char]0xE72E; Accent = "#3B82F6"; CardSelBg = "#202632"; Bg = "#22262E"; Border = "#2E3440" }
     }
     if ($sync.SelectedHomeProfile -ne "Custom" -and (-not $sync.SelectedHomeProfile -or -not $metaMap.Contains($sync.SelectedHomeProfile))) {
         $sync.SelectedHomeProfile = "EssentialFresh"
