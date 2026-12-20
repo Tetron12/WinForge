@@ -8,28 +8,43 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$compileSw = [System.Diagnostics.Stopwatch]::StartNew()
 $root = $PSScriptRoot
 $distDir = Join-Path $root "dist"
 if (-not (Test-Path -LiteralPath $distDir)) {
     New-Item -ItemType Directory -Force -Path $distDir | Out-Null
 }
 
-$sb = New-Object System.Text.StringBuilder
+$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+$utf8Read  = [System.Text.Encoding]::UTF8
+$sb = New-Object System.Text.StringBuilder (4 * 1024 * 1024)
+
+function Add-WinForgeChunk {
+    param([string]$Text)
+    if ([string]::IsNullOrEmpty($Text)) {
+        $null = $sb.Append("`r`n")
+        return
+    }
+    if ($Text.IndexOf("`r") -ge 0) {
+        $Text = $Text.Replace("`r`n", "`n").Replace("`r", "`n")
+    }
+    $null = $sb.Append($Text.Replace("`n", "`r`n"))
+    $null = $sb.Append("`r`n")
+}
 
 # 1. Bootstrap header & parameters
-$startScript = [System.IO.File]::ReadAllText((Join-Path $root "scripts\start.ps1"), [System.Text.Encoding]::UTF8)
-$null = $sb.AppendLine($startScript)
-$null = $sb.AppendLine('$sync.IsCompiled = $true')
+Add-WinForgeChunk ([System.IO.File]::ReadAllText((Join-Path $root "scripts\start.ps1"), $utf8Read))
+$null = $sb.Append('$sync.IsCompiled = $true' + "`r`n")
 
 # 2. Inline all function modules
 $funcFiles = Get-ChildItem -Path (Join-Path $root "functions") -Filter "*.ps1" | Sort-Object Name
 foreach ($f in $funcFiles) {
-    $null = $sb.AppendLine("# === Module: $($f.Name) ===")
-    $null = $sb.AppendLine([System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8))
+    $null = $sb.Append("# === Module: $($f.Name) ===`r`n")
+    Add-WinForgeChunk ([System.IO.File]::ReadAllText($f.FullName, $utf8Read))
 }
 
-# 3. Embed all JSON configs (gzip + Base64 compressed for compact single-file bundle & faster startup)
-$null = $sb.AppendLine(@'
+# 3. Embed all JSON configs (Fastest gzip + Base64 for rapid builds & compact bundle; skip heavy payloads on -Help/-ListPresets)
+Add-WinForgeChunk @'
 function Expand-WinForgeGzipJson {
     param([Parameter(Mandatory = $true)][string]$Base64Gzip)
     $bytes = [Convert]::FromBase64String($Base64Gzip)
@@ -42,19 +57,38 @@ function Expand-WinForgeGzipJson {
         } finally { $gz.Dispose() }
     } finally { $ms.Dispose() }
 }
-'@)
+'@
 $cfgFiles = Get-ChildItem -Path (Join-Path $root "config") -Filter "*.json" | Sort-Object Name
+$null = $sb.Append("if (-not `$Help) {`r`n")
+$heavyDeferred = @("catalog_i18n", "app_icons")
+$deferredLines = New-Object System.Collections.Generic.List[string]
 foreach ($c in $cfgFiles) {
-    $rawJson = [System.IO.File]::ReadAllText($c.FullName, [System.Text.Encoding]::UTF8) -replace "`r`n", "`n" -replace "`r", "`n"
-    $jsonBytes = [System.Text.Encoding]::UTF8.GetBytes($rawJson)
+    $rawJson = [System.IO.File]::ReadAllText($c.FullName, $utf8Read)
+    if ($rawJson.IndexOf("`r") -ge 0) {
+        $rawJson = $rawJson.Replace("`r`n", "`n").Replace("`r", "`n")
+    }
+    $jsonBytes = $utf8Read.GetBytes($rawJson)
     $msOut = New-Object System.IO.MemoryStream
-    $gzOut = New-Object System.IO.Compression.GZipStream ($msOut, [System.IO.Compression.CompressionLevel]::Optimal, $true)
+    $gzOut = New-Object System.IO.Compression.GZipStream ($msOut, [System.IO.Compression.CompressionLevel]::Fastest, $true)
     $gzOut.Write($jsonBytes, 0, $jsonBytes.Length)
     $gzOut.Dispose()
     $b64Gz = [Convert]::ToBase64String($msOut.ToArray())
     $msOut.Dispose()
-    $null = $sb.AppendLine("`$sync.configs.$($c.BaseName) = Expand-WinForgeGzipJson '$b64Gz'")
+    $line = "    `$sync.configs.$($c.BaseName) = Expand-WinForgeGzipJson '$b64Gz'"
+    if ($heavyDeferred -contains $c.BaseName) {
+        $deferredLines.Add("    " + $line)
+    } else {
+        $null = $sb.Append($line).Append("`r`n")
+    }
 }
+if ($deferredLines.Count -gt 0) {
+    $null = $sb.Append("    if (-not `$ListPresets) {`r`n")
+    foreach ($dl in $deferredLines) {
+        $null = $sb.Append($dl).Append("`r`n")
+    }
+    $null = $sb.Append("    }`r`n")
+}
+$null = $sb.Append("}`r`n")
 
 # 4. Embed Base64 visual assets
 $assetsObj = [ordered]@{
@@ -62,25 +96,22 @@ $assetsObj = [ordered]@{
     LogoIco = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root "assets\winforge.ico")))
 }
 $assetsJson = $assetsObj | ConvertTo-Json -Compress
-$null = $sb.AppendLine("`$sync.configs.assets = @'")
-$null = $sb.AppendLine($assetsJson)
-$null = $sb.AppendLine("'@ | ConvertFrom-Json")
+$null = $sb.Append("if (-not `$Help -and -not `$ListPresets) {`r`n`$sync.configs.assets = @'`r`n")
+$null = $sb.Append($assetsJson)
+$null = $sb.Append("`r`n'@ | ConvertFrom-Json`r`n}`r`n")
 
 # 5. Embed WPF XAML
-$xamlRaw = [System.IO.File]::ReadAllText((Join-Path $root "xaml\MainWindow.xaml"), [System.Text.Encoding]::UTF8)
-$null = $sb.AppendLine("`$sync.XamlText = @'")
-$null = $sb.AppendLine($xamlRaw)
-$null = $sb.AppendLine("'@")
+$null = $sb.Append("`$sync.XamlText = @'`r`n")
+Add-WinForgeChunk ([System.IO.File]::ReadAllText((Join-Path $root "xaml\MainWindow.xaml"), $utf8Read))
+$null = $sb.Append("'@`r`n")
 
 # 6. Append main entrypoint
-$mainRaw = [System.IO.File]::ReadAllText((Join-Path $root "scripts\main.ps1"), [System.Text.Encoding]::UTF8)
-$null = $sb.AppendLine($mainRaw)
+Add-WinForgeChunk ([System.IO.File]::ReadAllText((Join-Path $root "scripts\main.ps1"), $utf8Read))
 
 $legacyPs1 = Join-Path $distDir "WinForge.ps1"
 if (Test-Path -LiteralPath $legacyPs1) {
     Remove-Item -LiteralPath $legacyPs1 -Force -ErrorAction SilentlyContinue
 }
-$normalizedOutput = $sb.ToString() -replace "`r`n", "`n"
 
 # Emit self-contained single-file WinForge.cmd (standalone local/USB script, bypasses Windows 11 ExecutionPolicy & MOTW)
 $cmdFile = Join-Path $distDir "WinForge.cmd"
@@ -91,27 +122,30 @@ $cmdHeaderLines = @(
     'set "WF_DIR=%TEMP%\WinForge"',
     'if not exist "%WF_DIR%" mkdir "%WF_DIR%" >nul 2>&1',
     'set "WF_PS1=%WF_DIR%\winforge_runtime_%RANDOM%_%RANDOM%.ps1"',
-    'set "WF_SHELL=powershell.exe"',
-    'where powershell.exe >nul 2>&1 || set "WF_SHELL=pwsh.exe"',
-    '%WF_SHELL% -NoProfile -ExecutionPolicy Bypass -Command "$m=''# === WINFORGE_'' + ''PAYLOAD_START ==='';$raw=[IO.File]::ReadAllText($env:WF_CMD,[Text.Encoding]::UTF8);$idx=$raw.IndexOf($m);if($idx -lt 0){exit 1};$ps=$raw.Substring($idx+$m.Length).TrimStart([char]13,[char]10);[IO.File]::WriteAllText($env:WF_PS1,$ps,[Text.UTF8Encoding]::new($true))"',
+    'set "WF_SHELL=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"',
+    'if not exist "%WF_SHELL%" set "WF_SHELL=pwsh.exe"',
+    'if not "%~1"=="" goto wf_with_args',
+    '"%WF_SHELL%" -NoProfile -ExecutionPolicy Bypass -Command "$m=''# === WINFORGE_''+''PAYLOAD_START ==='';$r=[IO.File]::ReadAllText($env:WF_CMD,[Text.Encoding]::UTF8);$i=$r.IndexOf($m);if($i -lt 0){exit 1};$p=$r.Substring($i+$m.Length).TrimStart([char]13,[char]10);[IO.File]::WriteAllText($env:WF_PS1,$p,[Text.UTF8Encoding]::new($true));$rc=& $env:WF_PS1;if($LASTEXITCODE){exit $LASTEXITCODE}elseif($rc -is [int] -and $rc -ne 0){exit $rc}"',
+    'set "WF_ERR=%ERRORLEVEL%"',
+    'if %WF_ERR% neq 0 pause',
+    'exit /b %WF_ERR%',
+    ':wf_with_args',
+    '"%WF_SHELL%" -NoProfile -ExecutionPolicy Bypass -Command "$m=''# === WINFORGE_''+''PAYLOAD_START ==='';$r=[IO.File]::ReadAllText($env:WF_CMD,[Text.Encoding]::UTF8);$i=$r.IndexOf($m);if($i -lt 0){exit 1};$p=$r.Substring($i+$m.Length).TrimStart([char]13,[char]10);[IO.File]::WriteAllText($env:WF_PS1,$p,[Text.UTF8Encoding]::new($true))"',
     'if errorlevel 1 (',
     '    echo WinForge failed to unpack runtime payload.',
-    '    if "%~1"=="" pause',
     '    exit /b 1',
     ')',
-    '%WF_SHELL% -NoProfile -ExecutionPolicy Bypass -File "%WF_PS1%" %*',
-    'set "WF_ERR=%ERRORLEVEL%"',
-    'if %WF_ERR% neq 0 (',
-    '    if "%~1"=="" pause',
-    '    exit /b %WF_ERR%',
-    ')',
-    'exit /b 0',
+    '"%WF_SHELL%" -NoProfile -ExecutionPolicy Bypass -File "%WF_PS1%" %*',
+    'exit /b %ERRORLEVEL%',
     '# === WINFORGE_PAYLOAD_START ==='
 )
-$cmdContent = (($cmdHeaderLines -join "`r`n") + "`r`n" + ($normalizedOutput -replace "`n", "`r`n"))
-[System.IO.File]::WriteAllText($cmdFile, $cmdContent, [System.Text.UTF8Encoding]::new($false))
-$cmdSizeKB = [math]::Round((Get-Item $cmdFile).Length / 1KB, 1)
-Write-Host "Compiled standalone WinForge.cmd ($cmdSizeKB KB) -> $cmdFile"
+$cmdHeader = ($cmdHeaderLines -join "`r`n") + "`r`n"
+$null = $sb.Insert(0, $cmdHeader)
+[System.IO.File]::WriteAllText($cmdFile, $sb.ToString(), $utf8NoBom)
+$compileSw.Stop()
+$cmdSizeKB = [math]::Round((Get-Item -LiteralPath $cmdFile).Length / 1KB, 1)
+$elapsedSec = [math]::Round($compileSw.Elapsed.TotalSeconds, 2)
+Write-Host "Compiled standalone WinForge.cmd ($cmdSizeKB KB) in ${elapsedSec}s -> $cmdFile"
 
 if ($Run) {
     & cmd.exe /c "`"$cmdFile`""
