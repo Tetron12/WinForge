@@ -349,7 +349,15 @@ function Update-WinForgeServicesView {
         $sync.Controls["BtnServicesSearchClear"].Visibility = if ([string]::IsNullOrEmpty($q)) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
     }
     if ($sync.Controls["EmptyServicesPanel"]) {
-        $sync.Controls["EmptyServicesPanel"].Visibility = if ($models.Count -eq 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        $isEmpty = ($models.Count -eq 0)
+        $isScanning = [bool]$sync.ServicesScanning
+        $sync.Controls["EmptyServicesPanel"].Visibility = if ($isEmpty) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        if ($isEmpty -and $sync.Controls["TxtEmptyServices"]) {
+            $sync.Controls["TxtEmptyServices"].Text = Get-WinForgeText -Key $(if ($isScanning) { "StatusWorking" } else { "LblNoSearchResults" })
+        }
+        if ($sync.Controls["BtnServicesResetFilters"]) {
+            $sync.Controls["BtnServicesResetFilters"].Visibility = if ($isScanning) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+        }
     }
     Sync-WinForgeStep3TabsUi
 }
@@ -357,10 +365,13 @@ function Update-WinForgeServicesView {
 function Start-WinForgeAutoServicesScan {
     <# Scans optional Windows services asynchronously for the Step 3 Services Manager tab. #>
     if (-not (Get-Command Get-WinForgeServiceItems -ErrorAction SilentlyContinue)) { return }
+    $sync.ServicesScanning = $true
+    Update-WinForgeServicesView
     $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
         return @(Get-WinForgeServiceItems)
     } -OnComplete {
         param($items)
+        $sync.ServicesScanning = $false
         $sync.ServiceItems = @($items)
         Update-WinForgeServicesView
     }
@@ -485,7 +496,15 @@ function Update-WinForgeStartupView {
         $sync.Controls["BtnStartupSearchClear"].Visibility = if ([string]::IsNullOrEmpty($q)) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
     }
     if ($sync.Controls["EmptyStartupPanel"]) {
-        $sync.Controls["EmptyStartupPanel"].Visibility = if ($models.Count -eq 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        $isEmpty = ($models.Count -eq 0)
+        $isScanning = [bool]$sync.StartupScanning
+        $sync.Controls["EmptyStartupPanel"].Visibility = if ($isEmpty) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        if ($isEmpty -and $sync.Controls["TxtEmptyStartup"]) {
+            $sync.Controls["TxtEmptyStartup"].Text = Get-WinForgeText -Key $(if ($isScanning) { "StatusWorking" } else { "LblNoSearchResults" })
+        }
+        if ($sync.Controls["BtnStartupResetFilters"]) {
+            $sync.Controls["BtnStartupResetFilters"].Visibility = if ($isScanning) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+        }
     }
     Sync-WinForgeStep3TabsUi
 }
@@ -493,10 +512,13 @@ function Update-WinForgeStartupView {
 function Start-WinForgeAutoStartupScan {
     <# Scans Windows Run startup entries asynchronously for the Step 3 Startup Manager tab. #>
     if (-not (Get-Command Get-WinForgeStartupItems -ErrorAction SilentlyContinue)) { return }
+    $sync.StartupScanning = $true
+    Update-WinForgeStartupView
     $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -ScriptBlock {
         return @(Get-WinForgeStartupItems)
     } -OnComplete {
         param($items)
+        $sync.StartupScanning = $false
         $sync.StartupItems = @($items)
         Update-WinForgeStartupView
     }

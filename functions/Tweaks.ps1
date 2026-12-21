@@ -425,17 +425,27 @@ function Invoke-WinForgePhysicalAdaptersDns {
                     if ($dnsApplied) {
                         $anySuccess = $true
                         if ($dnsCfg.DohTemplate -and (Get-Command Add-DnsClientDohServerAddress -ErrorAction SilentlyContinue)) {
+                            $dohOk = 0
                             foreach ($dAddr in $appliedAddrs) {
                                 try {
                                     $existingDoh = Get-DnsClientDohServerAddress -ServerAddress $dAddr -ErrorAction SilentlyContinue
                                     if ($existingDoh) {
-                                        Set-DnsClientDohServerAddress -ServerAddress $dAddr -DohTemplate $dnsCfg.DohTemplate -AllowFallbackToUdp $true -AutoUpgrade $true -ErrorAction SilentlyContinue | Out-Null
+                                        Set-DnsClientDohServerAddress -ServerAddress $dAddr -DohTemplate $dnsCfg.DohTemplate -AllowFallbackToUdp $true -AutoUpgrade $true -ErrorAction Stop | Out-Null
                                     } else {
-                                        Add-DnsClientDohServerAddress -ServerAddress $dAddr -DohTemplate $dnsCfg.DohTemplate -AllowFallbackToUdp $true -AutoUpgrade $true -ErrorAction SilentlyContinue | Out-Null
+                                        Add-DnsClientDohServerAddress -ServerAddress $dAddr -DohTemplate $dnsCfg.DohTemplate -AllowFallbackToUdp $true -AutoUpgrade $true -ErrorAction Stop | Out-Null
+                                    }
+                                    $verDoh = Get-DnsClientDohServerAddress -ServerAddress $dAddr -ErrorAction SilentlyContinue
+                                    if ($verDoh -and [bool]$verDoh.AutoUpgrade) {
+                                        $dohOk++
+                                    } else {
+                                        Write-WinForgeLog -Level "WARN" -Component "DNS" -Message "DoH registration could not be verified as AutoUpgrade for '$dAddr'."
                                     }
                                 } catch {
                                     Write-WinForgeLog -Level "WARN" -Component "DNS" -Message "DoH registration skipped for '$dAddr': $($_.Exception.Message)"
                                 }
+                            }
+                            if ($dohOk -gt 0) {
+                                Write-WinForgeLog -Level "OK" -Component "DNS" -Message "Verified DoH AutoUpgrade for $dohOk/$($appliedAddrs.Count) server(s) on '$($ad.Name)'."
                             }
                         }
                         Write-WinForgeLog -Level "OK" -Component "DNS" -Message "Applied $ProviderName DNS ($($addrs4 -join ', ')) on '$($ad.Name)'."

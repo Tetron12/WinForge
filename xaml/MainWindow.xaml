@@ -632,7 +632,7 @@
                                             <Border Background="#12211A" BorderBrush="#245B3F" BorderThickness="1" CornerRadius="8" Padding="13,9" Margin="0,0,0,12">
                                                 <DockPanel>
                                                     <TextBlock DockPanel.Dock="Left" Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#3DB58A" Margin="0,1,9,0" VerticalAlignment="Top"/>
-                                                    <TextBlock Tag="loc:ExpressAutoSummaryFull" Text="Auto-queued in Recommended Setup: Smart Health Check · Safe Bloatware · Recommended Tweaks · Telemetry Services · Ultimate Performance · Hosts Guard · Auto Fastest DNS + DoH · Cache Cleanup" FontSize="11.5" Foreground="#A7F3D0" TextWrapping="Wrap"/>
+                                                    <TextBlock x:Name="TxtExpressAutoSummaryFull" Tag="loc:ExpressAutoSummaryFull" Text="Auto-queued in Recommended Setup: Smart Health Check · Safe Bloatware · Recommended Tweaks · Telemetry Services · Ultimate Performance · Hosts Guard · Auto Fastest DNS + DoH · Cache Cleanup" FontSize="11.5" Foreground="#A7F3D0" TextWrapping="Wrap"/>
                                                 </DockPanel>
                                             </Border>
 
@@ -1581,7 +1581,7 @@
                                         <Border Style="{StaticResource CardBorder}" Padding="24,18">
                                             <StackPanel HorizontalAlignment="Center">
                                                 <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="#8B949E" HorizontalAlignment="Center" Margin="0,0,0,8"/>
-                                                <TextBlock Tag="loc:LblNoSearchResults" Text="No matching items found." FontSize="13.5" FontWeight="SemiBold" Foreground="#CBD5E1" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                                                <TextBlock x:Name="TxtEmptyStartup" Tag="loc:LblNoSearchResults" Text="No matching items found." FontSize="13.5" FontWeight="SemiBold" Foreground="#CBD5E1" HorizontalAlignment="Center" Margin="0,0,0,10"/>
                                                 <Button x:Name="BtnStartupResetFilters" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetFilters" Content="Reset Filters" HorizontalAlignment="Center"/>
                                             </StackPanel>
                                         </Border>
@@ -1647,7 +1647,7 @@
                                         <Border Style="{StaticResource CardBorder}" Padding="24,18">
                                             <StackPanel HorizontalAlignment="Center">
                                                 <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="#8B949E" HorizontalAlignment="Center" Margin="0,0,0,8"/>
-                                                <TextBlock Tag="loc:LblNoSearchResults" Text="No matching items found." FontSize="13.5" FontWeight="SemiBold" Foreground="#CBD5E1" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                                                <TextBlock x:Name="TxtEmptyServices" Tag="loc:LblNoSearchResults" Text="No matching items found." FontSize="13.5" FontWeight="SemiBold" Foreground="#CBD5E1" HorizontalAlignment="Center" Margin="0,0,0,10"/>
                                                 <Button x:Name="BtnServicesResetFilters" Style="{StaticResource SecondaryBtn}" Tag="loc:BtnResetFilters" Content="Reset Filters" HorizontalAlignment="Center"/>
                                             </StackPanel>
                                         </Border>

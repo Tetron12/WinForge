@@ -418,7 +418,9 @@
     "TipClearSearch": "Clear search",
     "LblGuideDnsGpu": "DNS, power plan, and driver options — auto-fastest DNS and Ultimate Performance are recommended if unsure.",
     "LblGuideCleanup": "Optional components stay untouched unless switched on. Core Windows apps (Store, Photos, Calculator) are protected.",
-    "LblGuideTweaks": "Green dot = already applied · Gray dot = Windows default · Click Recommended to pick the safe bundle."
+    "LblGuideTweaks": "Green dot = already applied · Gray dot = Windows default · Click Recommended to pick the safe bundle.",
+    "ExpressPowerNoteLaptop": "Laptop detected — keeping Balanced/current power plan and Power Throttling enabled to protect battery life and thermals.",
+    "ExpressPowerNoteDesktop": "Desktop detected — Ultimate Performance will be enabled with AC USB, Disk, PCIe, Wi-Fi and CPU latency tuning."
   },
   "tr-TR": {
     "_meta": {
@@ -839,7 +841,9 @@
     "TipClearSearch": "Aramayı temizle",
     "LblGuideDnsGpu": "DNS, güç planı ve sürücü seçenekleri — emin değilsen otomatik en hızlı DNS ve Nihai Performans önerilir.",
     "LblGuideCleanup": "İsteğe bağlı bileşenler sen açmadıkça dokunulmaz. Temel Windows araçları (Mağaza, Fotoğraflar, Hesap Makinesi) korunur.",
-    "LblGuideTweaks": "Yeşil nokta = zaten uygulanmış · Gri nokta = Windows varsayılanı · 'Önerilenler' güvenli paketi tek tıkla seçer."
+    "LblGuideTweaks": "Yeşil nokta = zaten uygulanmış · Gri nokta = Windows varsayılanı · 'Önerilenler' güvenli paketi tek tıkla seçer.",
+    "ExpressPowerNoteLaptop": "Laptop algılandı — pil ömrünü ve ısınmayı korumak için mevcut/Dengeli güç planı ve Güç Kısıtlama ayarı korunur.",
+    "ExpressPowerNoteDesktop": "Masaüstü algılandı — AC USB, Disk, PCIe, Wi-Fi ve işlemci gecikme ayarlı Ultimate Performance uygulanacak."
   },
   "de-DE": {
     "_meta": {
@@ -1196,11 +1200,11 @@
     "OptQuickTweaks": "Datenschutz & Tempo-Optimierung",
     "BtnAppsTools": "Werkzeuge",
     "BtnHomeExpressStart": "Empfohlenes Setup",
-    "ExpressAutoSummaryShort": "Das empfohlene Setup bereitet Smart Maintenance, Bloatware-Bereinigung, über 80 Optimierungen, Höchstleistung, Hosts-Schutz und schnellstes DNS automatisch vor — Sie wählen nur Edge/OneDrive/Defender & Apps.",
+    "ExpressAutoSummaryShort": "Reiht Smart-Wartung, Bloatware-Bereinigung, 77 sichere Tweaks, Desktop Ultimativ / Laptop Ausbalanciert, Hosts-Schutz & schnellstes DNS ein — danach wählst du optionale Komponenten & Apps.",
     "ExpressStep1Badge": "EXPRESS · SCHRITT 1 / 3",
     "ExpressStep1Title": "Optionale Windows-Komponenten — Ihre Wahl",
     "ExpressStep1Subtitle": "Alle empfohlenen Optimierungen sind bereit. Wählen Sie, welche Kernkomponenten entfernt werden sollen, und wählen Sie danach Ihre Apps.",
-    "ExpressAutoSummaryFull": "Automatisch eingereiht: Smart Check (DISM/Winget bei Bedarf) · 108 sichere Bloatware-Apps · Optimierungen · 9 Telemetrie-Dienste · Ultimative Leistung · Hosts-Schutz · Schnellstes DNS + DoH · Cache-Bereinigung",
+    "ExpressAutoSummaryFull": "Automatisch eingereiht: Smart Check (DISM/Winget bei Bedarf) · 108 Bloatware-Apps · 77 sichere Tweaks (inkl. LongPaths & BSOD-Details; Standort, Game Bar, Store-Hintergrund & Speicheroptimierung optional) · 9 Telemetriedienste · Smart-Energiesparplan (Desktop: Ultimativ / Laptop: Ausbalanciert) · Hosts-Schutz · Auto schnellstes DNS + DoH · Cache-Bereinigung",
     "ExpressOneDriveDesc": "Deinstalliert OneDrive und deaktiviert Sync-Richtlinien. Jederzeit wiederherstellbar.",
     "ExpressEdgeDesc": "Entfernt Microsoft Edge sauber und behält WebView2 Runtime für Apps bei.",
     "ExpressDefenderDesc": "Deaktiviert Echtzeitschutz und SmartScreen per Gruppenrichtlinie.",
@@ -1260,7 +1264,9 @@
     "TipClearSearch": "Suche leeren",
     "LblGuideDnsGpu": "DNS, Energiesparplan und Treiberoptionen — im Zweifel sind schnellstes Auto-DNS und Ultimative Leistung empfohlen.",
     "LblGuideCleanup": "Optionale Komponenten bleiben unverändert, sofern nicht aktiviert. Wichtige Windows-Apps (Store, Fotos, Rechner) sind geschützt.",
-    "LblGuideTweaks": "Grüner Punkt = bereits aktiv · Grauer Punkt = Standard · „Empfohlen“ wählt das sichere Paket mit einem Klick."
+    "LblGuideTweaks": "Grüner Punkt = bereits aktiv · Grauer Punkt = Standard · „Empfohlen“ wählt das sichere Paket mit einem Klick.",
+    "ExpressPowerNoteLaptop": "Laptop erkannt — Ausbalanciert/aktueller Energiesparplan bleibt zum Schutz von Akku und Temperatur aktiv.",
+    "ExpressPowerNoteDesktop": "Desktop erkannt — Ultimative Leistung mit AC-Latenzoptimierung (USB, Disk, PCIe, Wi-Fi, CPU) wird aktiviert."
   },
   "fr-FR": {
     "_meta": {
@@ -1617,11 +1623,11 @@
     "OptQuickTweaks": "Confidentialité et performances",
     "BtnAppsTools": "Outils",
     "BtnHomeExpressStart": "Configuration recommandée",
-    "ExpressAutoSummaryShort": "La configuration recommandée prépare maintenance intelligente, nettoyage Bloatware, 80+ réglages, Performances optimales, protection Hosts et DNS le plus rapide — vous choisissez Edge/OneDrive/Defender & Apps.",
+    "ExpressAutoSummaryShort": "Prépare maintenance, nettoyage sûr, 77 réglages sûrs, alimentation Bureau Ultime / Portable Équilibré, protection Hosts et DNS le plus rapide — puis vous choisissez les composants et apps.",
     "ExpressStep1Badge": "EXPRESS · ÉTAPE 1 / 3",
     "ExpressStep1Title": "Composants Windows optionnels — Votre choix",
     "ExpressStep1Subtitle": "Toutes les optimisations recommandées sont prêtes. Choisissez les composants à supprimer puis sélectionnez vos applications.",
-    "ExpressAutoSummaryFull": "Pré-sélectionné : Maintenance intelligente (DISM/Winget si requis) · 108 Bloatware · Réglages recommandés · 9 services · Performances optimales · Garde Hosts · DNS le plus rapide + DoH · Nettoyage du cache",
+    "ExpressAutoSummaryFull": "Pré-sélectionné : Maintenance intelligente (DISM/Winget si requis) · 108 bloatwares · 77 réglages sûrs (LongPaths & BSOD inclus ; Position, Game Bar, apps Store & Storage Sense optionnels) · 9 services télémétrie · Alimentation intelligente (Bureau : Ultime / Portable : Équilibré) · Protection Hosts · DNS auto + DoH · Nettoyage cache",
     "ExpressOneDriveDesc": "Désinstalle OneDrive et désactive la synchronisation cloud. Restaurable à tout moment.",
     "ExpressEdgeDesc": "Supprime Microsoft Edge proprement tout en conservant WebView2 Runtime.",
     "ExpressDefenderDesc": "Désactive Windows Defender et SmartScreen par stratégie de groupe.",
@@ -1681,7 +1687,9 @@
     "TipClearSearch": "Effacer la recherche",
     "LblGuideDnsGpu": "DNS, mode d'alimentation et pilotes — en cas de doute, DNS auto le plus rapide et Performances optimales sont recommandés.",
     "LblGuideCleanup": "Les composants optionnels restent intacts sauf si vous les activez. Les apps essentielles (Store, Photos, Calculatrice) sont protégées.",
-    "LblGuideTweaks": "Point vert = déjà appliqué · Point gris = défaut Windows · « Recommandés » sélectionne le pack sûr en un clic."
+    "LblGuideTweaks": "Point vert = déjà appliqué · Point gris = défaut Windows · « Recommandés » sélectionne le pack sûr en un clic.",
+    "ExpressPowerNoteLaptop": "PC portable détecté — le mode Équilibré/actuel est conservé pour préserver la batterie et la chauffe.",
+    "ExpressPowerNoteDesktop": "PC de bureau détecté — Performances optimales avec réglages secteur (USB, disque, PCIe, Wi-Fi, CPU) activé."
   },
   "es-ES": {
     "_meta": {
@@ -2038,11 +2046,11 @@
     "OptQuickTweaks": "Privacidad y rendimiento",
     "BtnAppsTools": "Herramientas",
     "BtnHomeExpressStart": "Configuración recomendada",
-    "ExpressAutoSummaryShort": "Prepara automáticamente mantenimiento inteligente, limpieza de bloatware, 80+ ajustes, Máximo rendimiento, protección Hosts y DNS más rápido; tú solo eliges Edge/OneDrive/Defender y Apps.",
+    "ExpressAutoSummaryShort": "Prepara mantenimiento, limpieza segura, 77 ajustes seguros, energía Sobremesa Máximo / Portátil Equilibrado, protección Hosts y DNS más rápido — luego eliges componentes y apps.",
     "ExpressStep1Badge": "EXPRÉS · PASO 1 / 3",
     "ExpressStep1Title": "Componentes opcionales de Windows — Tu elección",
     "ExpressStep1Subtitle": "Las optimizaciones recomendadas están listas. Elige qué componentes quitar y luego selecciona tus aplicaciones.",
-    "ExpressAutoSummaryFull": "En cola automática: Mantenimiento inteligente (DISM/Winget si hace falta) · 108 Bloatware · Ajustes · 9 servicios · Máximo rendimiento · Hosts Guard · DNS más rápido + DoH · Limpieza de caché",
+    "ExpressAutoSummaryFull": "En cola automática: Mantenimiento inteligente (DISM/Winget si hace falta) · 108 apps bloat · 77 ajustes seguros (incluye LongPaths y detalles BSOD; Ubicación, Game Bar, Store en 2.º plano y Sensor de almacenamiento opcionales) · 9 servicios telemetría · Energía inteligente (Sobremesa: Máximo / Portátil: Equilibrado) · Hosts · DNS + DoH · Caché",
     "ExpressOneDriveDesc": "Desinstala OneDrive y desactiva políticas de sincronización en la nube.",
     "ExpressEdgeDesc": "Elimina Microsoft Edge manteniendo WebView2 Runtime intacto.",
     "ExpressDefenderDesc": "Desactiva Windows Defender y SmartScreen por directiva de grupo.",
@@ -2102,7 +2110,9 @@
     "TipClearSearch": "Limpiar búsqueda",
     "LblGuideDnsGpu": "Opciones de DNS, energía y controladores — si dudas, se recomienda DNS automático más rápido y Máximo rendimiento.",
     "LblGuideCleanup": "Los componentes opcionales no se modifican salvo que los actives. Las apps básicas (Store, Fotos, Calculadora) están protegidas.",
-    "LblGuideTweaks": "Punto verde = ya aplicado · Punto gris = predeterminado · «Recomendados» selecciona el paquete seguro en un clic."
+    "LblGuideTweaks": "Punto verde = ya aplicado · Punto gris = predeterminado · «Recomendados» selecciona el paquete seguro en un clic.",
+    "ExpressPowerNoteLaptop": "Portátil detectado — se mantiene el plan Equilibrado/actual para cuidar la batería y la temperatura.",
+    "ExpressPowerNoteDesktop": "Equipo de sobremesa detectado — se activará Máximo rendimiento con ajustes de latencia AC (USB, disco, PCIe, Wi-Fi, CPU)."
   },
   "pt-BR": {
     "_meta": {
@@ -2459,11 +2469,11 @@
     "OptQuickTweaks": "Privacidade e desempenho",
     "BtnAppsTools": "Ferramentas",
     "BtnHomeExpressStart": "Configuração Recomendada",
-    "ExpressAutoSummaryShort": "Prepara automaticamente manutenção inteligente, limpeza de bloatware, 80+ ajustes, Desempenho Máximo, proteção Hosts e DNS mais rápido — você escolhe apenas Edge/OneDrive/Defender e Apps.",
+    "ExpressAutoSummaryShort": "Prepara manutenção, limpeza segura, 77 ajustes seguros, energia Desktop Máximo / Notebook Equilibrado, proteção Hosts e DNS mais rápido — depois você escolhe componentes e apps.",
     "ExpressStep1Badge": "EXPRESSO · PASSO 1 / 3",
     "ExpressStep1Title": "Componentes Opcionais do Windows — Sua Escolha",
     "ExpressStep1Subtitle": "Todas as otimizações recomendadas estão prontas. Decida o que remover e escolha seus aplicativos em seguida.",
-    "ExpressAutoSummaryFull": "Na fila: Manutenção inteligente (DISM/Winget se preciso) · 108 Bloatware · Ajustes · 9 serviços · Desempenho Máximo · Hosts Guard · DNS mais rápido + DoH · Limpeza de cache",
+    "ExpressAutoSummaryFull": "Na fila automática: Manutenção inteligente (DISM/Winget se preciso) · 108 apps bloat · 77 ajustes seguros (inclui LongPaths e BSOD; Localização, Game Bar, Store em 2º plano e Sensor de armazenamento opcionais) · 9 serviços telemetria · Energia inteligente (Desktop: Máximo / Notebook: Equilibrado) · Hosts · DNS + DoH · Cache",
     "ExpressOneDriveDesc": "Desinstala o OneDrive e desativa políticas de sincronização automática.",
     "ExpressEdgeDesc": "Remove o Microsoft Edge mantendo o WebView2 Runtime intacto.",
     "ExpressDefenderDesc": "Desativa o Windows Defender e o SmartScreen via Diretiva de Grupo.",
@@ -2523,7 +2533,9 @@
     "TipClearSearch": "Limpar busca",
     "LblGuideDnsGpu": "Opções de DNS, energia e drivers — na dúvida, DNS automático mais rápido e Desempenho Máximo são recomendados.",
     "LblGuideCleanup": "Componentes opcionais não são alterados a menos que você os ative. Apps essenciais (Store, Fotos, Calculadora) são protegidos.",
-    "LblGuideTweaks": "Ponto verde = já aplicado · Ponto cinza = padrão do Windows · 'Recomendados' seleciona o pacote seguro em um clique."
+    "LblGuideTweaks": "Ponto verde = já aplicado · Ponto cinza = padrão do Windows · 'Recomendados' seleciona o pacote seguro em um clique.",
+    "ExpressPowerNoteLaptop": "Notebook detectado — o plano Equilibrado/atual é mantido para preservar bateria e temperatura.",
+    "ExpressPowerNoteDesktop": "Desktop detectado — Desempenho Máximo será ativado com ajustes AC (USB, disco, PCIe, Wi-Fi, CPU)."
   },
   "ru-RU": {
     "_meta": {
@@ -2880,11 +2892,11 @@
     "OptQuickTweaks": "Приватность и оптимизация",
     "BtnAppsTools": "Инструменты",
     "BtnHomeExpressStart": "Рекомендуемая настройка",
-    "ExpressAutoSummaryShort": "Автоматически готовит умное обслуживание, очистку bloatware, 80+ твиков, Максимальную производительность, защиту Hosts и самый быстрый DNS — вам остаётся выбрать Edge/OneDrive/Defender и программы.",
+    "ExpressAutoSummaryShort": "Готовит обслуживание, безопасную очистку, 77 твиков, умный план питания (ПК/ноутбук), защиту Hosts и быстрый DNS — затем вы выбираете компоненты и программы.",
     "ExpressStep1Badge": "ЭКСПРЕСС · ШАГ 1 / 3",
     "ExpressStep1Title": "Дополнительные компоненты Windows — ваш выбор",
     "ExpressStep1Subtitle": "Все рекомендуемые оптимизации готовы. Выберите, какие компоненты удалить или оставить, затем выберите программы.",
-    "ExpressAutoSummaryFull": "Автовыбор: Умная диагностика (DISM/Winget при необходимости) · 108 Bloatware · Твики · 9 служб · Максимальная производительность · Hosts Guard · Самый быстрый DNS + DoH · Очистка кэша",
+    "ExpressAutoSummaryFull": "В очереди: Умное обслуживание (DISM/Winget при необходимости) · 108 лишних приложений · 77 безопасных твиков (LongPaths и BSOD включены; Геолокация, Game Bar, фон Store и Контроль памяти по выбору) · 9 служб телеметрии · Умный план питания (ПК: Максимальный / Ноутбук: Сбалансированный) · Защита Hosts · Авто DNS + DoH · Очистка кэша",
     "ExpressOneDriveDesc": "Удаляет OneDrive и отключает политики облачной синхронизации.",
     "ExpressEdgeDesc": "Удаляет Microsoft Edge, сохраняя WebView2 Runtime для приложений.",
     "ExpressDefenderDesc": "Отключает Windows Defender и SmartScreen через групповую политику.",
@@ -2944,7 +2956,9 @@
     "TipClearSearch": "Очистить поиск",
     "LblGuideDnsGpu": "Параметры DNS, питания и драйверов — если не уверены, рекомендуются авто-быстрый DNS и Максимальная производительность.",
     "LblGuideCleanup": "Дополнительные компоненты не изменяются без вашего выбора. Базовые приложения (Store, Фото, Калькулятор) защищены.",
-    "LblGuideTweaks": "Зелёная точка = уже применено · Серая точка = по умолчанию · «Рекомендуемые» выбирают безопасный набор одним кликом."
+    "LblGuideTweaks": "Зелёная точка = уже применено · Серая точка = по умолчанию · «Рекомендуемые» выбирают безопасный набор одним кликом.",
+    "ExpressPowerNoteLaptop": "Обнаружен ноутбук — сохранён текущий/Сбалансированный план питания для бережной работы от батареи.",
+    "ExpressPowerNoteDesktop": "Обнаружен ПК — будет включена Максимальная производительность с настройкой AC (USB, диск, PCIe, Wi-Fi, CPU)."
   },
   "zh-CN": {
     "_meta": {
@@ -3301,11 +3315,11 @@
     "OptQuickTweaks": "隐私与性能优化",
     "BtnAppsTools": "高级工具",
     "BtnHomeExpressStart": "推荐设置",
-    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressAutoSummaryShort": "自动准备智能维护、安全精简、77 项安全优化、台式卓越/笔记本平衡电源计划、Hosts 防护和最快 DNS — 随后由您选择可选组件和应用。",
     "ExpressStep1Badge": "快速 · 步骤 1 / 3",
     "ExpressStep1Title": "可选 Windows 组件 — 由您决定",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
-    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressAutoSummaryFull": "已自动就绪：智能维护（按需 DISM/Winget）· 108 项安全精简 · 77 项安全优化（含 LongPaths 与蓝屏详情；定位、Game Bar、商店后台与存储感知保持可选）· 9 项遥测服务 · 智能电源计划（台式机：卓越性能 / 笔记本：保持平衡）· Hosts 防护 · 自动最快 DNS + DoH · 缓存清理",
     "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
     "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
     "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
@@ -3365,7 +3379,9 @@
     "TipClearSearch": "清除搜索",
     "LblGuideDnsGpu": "DNS、电源计划和驱动选项 — 若不确定，推荐使用自动最快 DNS 与卓越性能模式。",
     "LblGuideCleanup": "除非您主动开启，否则可选组件不会被修改。Store、照片、计算器等核心应用始终受保护。",
-    "LblGuideTweaks": "绿点 = 已应用 · 灰点 = Windows 默认 · 点击“推荐”可一键勾选安全优化。"
+    "LblGuideTweaks": "绿点 = 已应用 · 灰点 = Windows 默认 · 点击“推荐”可一键勾选安全优化。",
+    "ExpressPowerNoteLaptop": "检测到笔记本 — 保留当前/平衡电源计划以保护续航与温度。",
+    "ExpressPowerNoteDesktop": "检测到台式机 — 将启用卓越性能并优化交流电 USB、磁盘、PCIe、Wi-Fi 与 CPU 延迟参数。"
   },
   "zh-TW": {
     "_meta": {
@@ -3722,11 +3738,11 @@
     "OptQuickTweaks": "隱私與效能最佳化",
     "BtnAppsTools": "進階工具",
     "BtnHomeExpressStart": "推薦設定",
-    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressAutoSummaryShort": "自動準備智慧維護、安全精簡、77 項安全最佳化、桌機極致/筆電平衡電源計劃、Hosts 防護與最快 DNS — 接著由您選擇可選元件與應用。",
     "ExpressStep1Badge": "快速 · 步驟 1 / 3",
     "ExpressStep1Title": "選用 Windows 元件 — 由您決定",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
-    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressAutoSummaryFull": "已自動就緒：智慧維護（視需要 DISM/Winget）· 108 項安全精簡 · 77 項安全最佳化（含 LongPaths 與藍屏詳情；定位、Game Bar、商店背景與儲存空間感知保持可選）· 9 項遙測服務 · 智慧電源計劃（桌機：極致效能 / 筆電：保持平衡）· Hosts 防護 · 自動最快 DNS + DoH · 快取清理",
     "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
     "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
     "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
@@ -3786,7 +3802,9 @@
     "TipClearSearch": "清除搜尋",
     "LblGuideDnsGpu": "DNS、電源計劃與驅動選項 — 若不確定，建議使用自動最快 DNS 與極致效能模式。",
     "LblGuideCleanup": "除非您主動開啟，否則選用元件不會被變更。Store、相片、小算盤等核心應用皆受保護。",
-    "LblGuideTweaks": "綠點 = 已套用 · 灰點 = Windows 預設 · 點擊「建議」可一鍵選取安全最佳化。"
+    "LblGuideTweaks": "綠點 = 已套用 · 灰點 = Windows 預設 · 點擊「建議」可一鍵選取安全最佳化。",
+    "ExpressPowerNoteLaptop": "偵測到筆電 — 保留目前/平衡電源計劃以兼顧續航與溫度。",
+    "ExpressPowerNoteDesktop": "偵測到桌機 — 將啟用極致效能並調整 AC USB、磁碟、PCIe、Wi-Fi 與 CPU 延遲設定。"
   },
   "ja-JP": {
     "_meta": {
@@ -4143,11 +4161,11 @@
     "OptQuickTweaks": "プライバシーと高速化設定",
     "BtnAppsTools": "ツール",
     "BtnHomeExpressStart": "推奨セットアップ",
-    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressAutoSummaryShort": "スマート保守、安全な削除、77 個の安全設定、スマート電源プラン、Hosts 保護、最速 DNS を自動準備し、オプションとアプリのみ選択します。",
     "ExpressStep1Badge": "エクスプレス · ステップ 1 / 3",
     "ExpressStep1Title": "オプションの Windows コンポーネント — 選択",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
-    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressAutoSummaryFull": "自動準備済み：スマート保守（必要時 DISM/Winget）· 108 個の不要アプリ · 77 個の安全設定（LongPaths・BSOD詳細含む、位置情報・Game Bar・Storeバックグラウンド・ストレージセンサーは任意）· 9 テレメトリサービス · スマート電源（デスクトップ：究極 / ノート：バランス維持）· Hosts保護 · 最速DNS + DoH · キャッシュ削除",
     "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
     "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
     "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
@@ -4207,7 +4225,9 @@
     "TipClearSearch": "検索をクリア",
     "LblGuideDnsGpu": "DNS・電源プラン・ドライバー設定 — 迷った場合は自動最速 DNS と究極のパフォーマンスがおすすめです。",
     "LblGuideCleanup": "オプション構成要素はオンにしない限り変更されません。Store・フォト・電卓などの基本アプリは保護されます。",
-    "LblGuideTweaks": "緑の点 = 適用済み · 灰色の点 = Windows 標準 · 「推奨」で安全な設定を一括選択できます。"
+    "LblGuideTweaks": "緑の点 = 適用済み · 灰色の点 = Windows 標準 · 「推奨」で安全な設定を一括選択できます。",
+    "ExpressPowerNoteLaptop": "ノートPCを検出 — バッテリーと発熱を抑えるため、現在/バランス電源プランを維持します。",
+    "ExpressPowerNoteDesktop": "デスクトップPCを検出 — AC 接続時の USB・ディスク・PCIe・Wi-Fi・CPU を最適化した究極のパフォーマンスを適用します。"
   },
   "ko-KR": {
     "_meta": {
@@ -4564,11 +4584,11 @@
     "OptQuickTweaks": "개인정보 및 성능 최적화",
     "BtnAppsTools": "도구",
     "BtnHomeExpressStart": "권장 설정",
-    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressAutoSummaryShort": "스마트 유지보수, 안전한 정리, 77개 안전 트윅, 스마트 전원 옵션, Hosts 보호 및 가장 빠른 DNS를 자동 준비합니다.",
     "ExpressStep1Badge": "간편 · 단계 1 / 3",
     "ExpressStep1Title": "선택적 Windows 구성 요소 — 사용자 선택",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
-    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressAutoSummaryFull": "자동 준비됨: 스마트 유지보수(필요시 DISM/Winget) · 108개 불필요 앱 · 77개 안전 트윅(LongPaths·BSOD 포함, 위치·Game Bar·Store 백그라운드·저장소 센서는 선택) · 9개 원격 측정 서비스 · 스마트 전원(데스크톱: 최고 / 노트북: 균형 유지) · Hosts 보호 · 자동 최속 DNS + DoH · 캐시 정리",
     "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
     "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
     "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
@@ -4628,7 +4648,9 @@
     "TipClearSearch": "검색 지우기",
     "LblGuideDnsGpu": "DNS, 전원 옵션 및 드라이버 설정 — 잘 모르겠다면 자동 최속 DNS와 최고 성능을 권장합니다.",
     "LblGuideCleanup": "선택 구성 요소는 직접 켜지 않는 한 유지됩니다. Store, 사진, 계산기 등 기본 앱은 보호됩니다.",
-    "LblGuideTweaks": "초록 점 = 적용됨 · 회색 점 = Windows 기본값 · '권장'으로 안전 구성을 한 번에 선택할 수 있습니다."
+    "LblGuideTweaks": "초록 점 = 적용됨 · 회색 점 = Windows 기본값 · '권장'으로 안전 구성을 한 번에 선택할 수 있습니다.",
+    "ExpressPowerNoteLaptop": "노트북 감지됨 — 배터리와 발열 보호를 위해 현재/균형 전원 옵션을 유지합니다.",
+    "ExpressPowerNoteDesktop": "데스크톱 감지됨 — AC USB·디스크·PCIe·Wi-Fi·CPU 지연 최적화가 포함된 최고 성능을 적용합니다."
   },
   "it-IT": {
     "_meta": {
@@ -4985,11 +5007,11 @@
     "OptQuickTweaks": "Privacy e prestazioni",
     "BtnAppsTools": "Strumenti",
     "BtnHomeExpressStart": "Configurazione consigliata",
-    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressAutoSummaryShort": "Prepara manutenzione, pulizia sicura, 77 tweak sicuri, energia Desktop/Laptop intelligente, Hosts e DNS più veloce — poi scegli componenti e app.",
     "ExpressStep1Badge": "EXPRESS · PASSO 1 / 3",
     "ExpressStep1Title": "Componenti opzionali di Windows — La tua scelta",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
-    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressAutoSummaryFull": "In coda automatica: Manutenzione intelligente (DISM/Winget se serve) · 108 bloatware · 77 tweak sicuri (inclusi LongPaths e BSOD; Posizione, Game Bar, Store in background e Sensore memoria opzionali) · 9 servizi telemetria · Energia intelligente (Desktop: Eccellenti / Laptop: Bilanciato) · Hosts · DNS + DoH · Cache",
     "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
     "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
     "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
@@ -5049,7 +5071,9 @@
     "TipClearSearch": "Cancella ricerca",
     "LblGuideDnsGpu": "Opzioni DNS, risparmio energia e driver — in caso di dubbio, si consigliano DNS auto più veloce e Prestazioni eccellenti.",
     "LblGuideCleanup": "I componenti opzionali restano invariati se non li attivi. Le app essenziali (Store, Foto, Calcolatrice) sono protette.",
-    "LblGuideTweaks": "Punto verde = già applicato · Punto grigio = predefinito · «Consigliati» seleziona il pacchetto sicuro con un clic."
+    "LblGuideTweaks": "Punto verde = già applicato · Punto grigio = predefinito · «Consigliati» seleziona il pacchetto sicuro con un clic.",
+    "ExpressPowerNoteLaptop": "Laptop rilevato — mantenuto il piano Bilanciato/attuale per proteggere batteria e temperature.",
+    "ExpressPowerNoteDesktop": "Desktop rilevato — sarà attivato Prestazioni eccellenti con ottimizzazioni AC (USB, disco, PCIe, Wi-Fi, CPU)."
   },
   "ar-SA": {
     "_meta": {
@@ -5406,11 +5430,11 @@
     "OptQuickTweaks": "تحسينات الخصوصية والسرعة",
     "BtnAppsTools": "الأدوات",
     "BtnHomeExpressStart": "الإعداد الموصى به",
-    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressAutoSummaryShort": "يجهز الصيانة الذكية والتنظيف الآمن و77 تعديلاً آمناً وخطة الطاقة الذكية وحماية Hosts وأسرع DNS — ثم تختار المكونات والتطبيقات.",
     "ExpressStep1Badge": "سريع · الخطوة 1 / 3",
     "ExpressStep1Title": "مكونات Windows الاختيارية — اختيارك",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
-    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressAutoSummaryFull": "مُجهّز تلقائياً: الصيانة الذكية (DISM/Winget عند الحاجة) · 108 تطبيق غير ضروري · 77 تعديل آمن (تشمل LongPaths وBSOD؛ الموقع وGame Bar وخلفية Store والتخزين اختيارية) · 9 خدمات تتبع · طاقة ذكية (مكتبي: فائق / محمول: متوازن) · حماية Hosts · أسرع DNS + DoH · تنظيف المؤقت",
     "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
     "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
     "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
@@ -5470,7 +5494,9 @@
     "TipClearSearch": "مسح البحث",
     "LblGuideDnsGpu": "خيارات DNS وخطة الطاقة والتعريفات — عند الشك يُنصح بـ DNS الأسرع تلقائياً والأداء الفائق.",
     "LblGuideCleanup": "المكونات الاختيارية تبقى كما هي ما لم تقم بتفعيلها. التطبيقات الأساسية (Store، الصور، الحاسبة) محمية دائماً.",
-    "LblGuideTweaks": "نقطة خضراء = مطبق بالفعل · نقطة رمادية = افتراضي Windows · زر 'موصى به' يحدد الحزمة الآمنة بنقرة واحدة."
+    "LblGuideTweaks": "نقطة خضراء = مطبق بالفعل · نقطة رمادية = افتراضي Windows · زر 'موصى به' يحدد الحزمة الآمنة بنقرة واحدة.",
+    "ExpressPowerNoteLaptop": "تم اكتشاف حاسوب محمول — سيتم الاحتفاظ بخطة الطاقة المتوازنة/الحالية لحماية البطارية والحرارة.",
+    "ExpressPowerNoteDesktop": "تم اكتشاف حاسوب مكتبي — سيتم تفعيل الأداء الفائق مع ضبط طاقة AC (USB والقرص وPCIe وWi-Fi والمعالج)."
   },
   "nl-NL": {
     "_meta": {
@@ -5827,11 +5853,11 @@
     "OptQuickTweaks": "Privacy en snelheid",
     "BtnAppsTools": "Hulpmiddelen",
     "BtnHomeExpressStart": "Aanbevolen installatie",
-    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressAutoSummaryShort": "Zet slim onderhoud, veilige opschoning, 77 veilige tweaks, slim energieplan, Hosts-bescherming en snelste DNS klaar — daarna kies je opties & apps.",
     "ExpressStep1Badge": "EXPRESS · STAP 1 / 3",
     "ExpressStep1Title": "Optionele Windows-onderdelen — Jouw keuze",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
-    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressAutoSummaryFull": "Automatisch klaargezet: Slim onderhoud (DISM/Winget indien nodig) · 108 bloatware · 77 veilige tweaks (incl. LongPaths & BSOD; Locatie, Game Bar, Store-achtergrond & Opslaginzicht optioneel) · 9 telemetrieservices · Slim energieplan (Desktop: Ultiem / Laptop: Gebalanceerd) · Hosts · Auto DNS + DoH · Cache",
     "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
     "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
     "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
@@ -5891,7 +5917,9 @@
     "TipClearSearch": "Zoekopdracht wissen",
     "LblGuideDnsGpu": "DNS-, energieplan- en stuurprogrammaopties — bij twijfel worden snelste auto-DNS en Ultieme prestaties aanbevolen.",
     "LblGuideCleanup": "Optionele onderdelen blijven ongewijzigd tenzij je ze inschakelt. Basis-apps (Store, Foto's, Rekenmachine) zijn beschermd.",
-    "LblGuideTweaks": "Groene stip = al toegepast · Grijze stip = Windows-standaard · 'Aanbevolen' kiest het veilige pakket in één klik."
+    "LblGuideTweaks": "Groene stip = al toegepast · Grijze stip = Windows-standaard · 'Aanbevolen' kiest het veilige pakket in één klik.",
+    "ExpressPowerNoteLaptop": "Laptop gedetecteerd — Gebalanceerd/huidig energieplan blijft actief voor betere accuduur en lagere hitte.",
+    "ExpressPowerNoteDesktop": "Desktop gedetecteerd — Ultieme prestaties wordt geactiveerd met AC-afstemming (USB, schijf, PCIe, Wi-Fi, CPU)."
   },
   "pl-PL": {
     "_meta": {
@@ -6248,11 +6276,11 @@
     "OptQuickTweaks": "Prywatność i wydajność",
     "BtnAppsTools": "Narzędzia",
     "BtnHomeExpressStart": "Zalecana konfiguracja",
-    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressAutoSummaryShort": "Przygotowuje konserwację, bezpieczne czyszczenie, 77 zmian, inteligentny plan zasilania, ochronę Hosts i najszybszy DNS.",
     "ExpressStep1Badge": "EXPRESS · KROK 1 / 3",
     "ExpressStep1Title": "Opcjonalne składniki Windows — Twój wybór",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
-    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressAutoSummaryFull": "W kolejce: Inteligentna konserwacja (DISM/Winget w razie potrzeby) · 108 zbędnych aplikacji · 77 bezpiecznych zmian (w tym LongPaths i BSOD; Lokalizacja, Game Bar, tło Store i Czujnik pamięci opcjonalne) · 9 usług telemetrii · Plan zasilania (PC: Najwyższa / Laptop: Zrównoważony) · Hosts · Auto DNS + DoH · Pamięć podręczna",
     "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
     "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
     "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
@@ -6312,7 +6340,9 @@
     "TipClearSearch": "Wyczyść wyszukiwanie",
     "LblGuideDnsGpu": "Opcje DNS, zasilania i sterowników — w razie wątpliwości zalecane są najszybszy auto-DNS i Najwyższa wydajność.",
     "LblGuideCleanup": "Opcjonalne składniki pozostają bez zmian, jeśli ich nie włączysz. Podstawowe aplikacje (Store, Zdjęcia, Kalkulator) są chronione.",
-    "LblGuideTweaks": "Zielona kropka = zastosowano · Szara kropka = domyślne · „Zalecane” zaznacza bezpieczny pakiet jednym kliknięciem."
+    "LblGuideTweaks": "Zielona kropka = zastosowano · Szara kropka = domyślne · „Zalecane” zaznacza bezpieczny pakiet jednym kliknięciem.",
+    "ExpressPowerNoteLaptop": "Wykryto laptop — zachowano plan Zrównoważony/bieżący, aby chronić baterię i temperatury.",
+    "ExpressPowerNoteDesktop": "Wykryto komputer stacjonarny — zostanie włączona Najwyższa wydajność z optymalizacją AC (USB, dysk, PCIe, Wi-Fi, CPU)."
   },
   "uk-UA": {
     "_meta": {
@@ -6669,11 +6699,11 @@
     "OptQuickTweaks": "Приватність і швидкодія",
     "BtnAppsTools": "Інструменти",
     "BtnHomeExpressStart": "Рекомендоване налаштування",
-    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressAutoSummaryShort": "Готує обслуговування, безпечне очищення, 77 твіків, розумний план живлення, захист Hosts і найшвидший DNS.",
     "ExpressStep1Badge": "ЕКСПРЕС · КРОК 1 / 3",
     "ExpressStep1Title": "Додаткові компоненти Windows — ваш вибір",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
-    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressAutoSummaryFull": "У черзі: Розумне обслуговування (DISM/Winget за потреби) · 108 зайвих програм · 77 безпечних твіків (LongPaths і BSOD включено; Геолокація, Game Bar, фон Store і Контроль пам'яті за вибором) · 9 служб телеметрії · Живлення (ПК: Максимальна / Ноутбук: Збалансована) · Hosts · Авто DNS + DoH · Кеш",
     "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
     "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
     "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
@@ -6733,7 +6763,9 @@
     "TipClearSearch": "Очистити пошук",
     "LblGuideDnsGpu": "Параметри DNS, живлення та драйверів — якщо не впевнені, рекомендуються авто-швидкий DNS і Максимальна продуктивність.",
     "LblGuideCleanup": "Додаткові компоненти не змінюються без вашого вибору. Базові додатки (Store, Фото, Калькулятор) захищені.",
-    "LblGuideTweaks": "Зелена крапка = вже застосовано · Сіра крапка = за замовчуванням · «Рекомендовані» вибирають безпечний набір одним кліком."
+    "LblGuideTweaks": "Зелена крапка = вже застосовано · Сіра крапка = за замовчуванням · «Рекомендовані» вибирають безпечний набір одним кліком.",
+    "ExpressPowerNoteLaptop": "Виявлено ноутбук — збережено поточний/Збалансований план живлення для збереження заряду батареї.",
+    "ExpressPowerNoteDesktop": "Виявлено ПК — буде активовано Максимальну продуктивність із налаштуванням AC (USB, диск, PCIe, Wi-Fi, CPU)."
   },
   "hi-IN": {
     "_meta": {
@@ -7090,11 +7122,11 @@
     "OptQuickTweaks": "गोपनीयता और गति सुधार",
     "BtnAppsTools": "टूल्स",
     "BtnHomeExpressStart": "अनुशंसित सेटअप",
-    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressAutoSummaryShort": "स्मार्ट मेंटेनेंस, सुरक्षित सफाई, 77 सुरक्षित ट्वीक, स्मार्ट पावर प्लान, Hosts सुरक्षा और तेज़ DNS तैयार करता है।",
     "ExpressStep1Badge": "एक्सप्रेस · चरण 1 / 3",
     "ExpressStep1Title": "वैकल्पिक Windows घटक — आपकी पसंद",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
-    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressAutoSummaryFull": "ऑटो-क्यू: स्मार्ट मेंटेनेंस (आवश्यकता पर DISM/Winget) · 108 ब्लोट ऐप · 77 सुरक्षित ट्वीक (LongPaths व BSOD सहित; लोकेशन, Game Bar, Store बैकग्राउंड व स्टोरेज सेंस वैकल्पिक) · 9 टेलीमेट्री सेवाएं · स्मार्ट पावर (डेस्कटॉप: अल्टीमेट / लैपटॉप: बैलेंस्ड) · Hosts · ऑटो DNS + DoH · कैश सफाई",
     "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
     "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
     "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
@@ -7154,7 +7186,9 @@
     "TipClearSearch": "खोज साफ़ करें",
     "LblGuideDnsGpu": "DNS, पावर प्लान और ड्राइवर विकल्प — अनिश्चित होने पर ऑटो सबसे तेज़ DNS और अल्टीमेट परफ़ॉर्मेंस अनुशंसित हैं।",
     "LblGuideCleanup": "जब तक आप चालू न करें, वैकल्पिक घटक नहीं बदले जाते। मुख्य Windows ऐप (Store, फ़ोटो, कैलकुलेटर) सुरक्षित रहते हैं।",
-    "LblGuideTweaks": "हरा बिंदु = पहले से लागू · स्लेटी बिंदु = Windows डिफ़ॉल्ट · 'अनुशंसित' एक क्लिक में सुरक्षित सेट चुनता है।"
+    "LblGuideTweaks": "हरा बिंदु = पहले से लागू · स्लेटी बिंदु = Windows डिफ़ॉल्ट · 'अनुशंसित' एक क्लिक में सुरक्षित सेट चुनता है।",
+    "ExpressPowerNoteLaptop": "लैपटॉप मिला — बैटरी व तापमान बचाने के लिए वर्तमान/बैलेंस्ड पावर प्लान रखा जाएगा।",
+    "ExpressPowerNoteDesktop": "डेस्कटॉप मिला — AC USB, डिस्क, PCIe, Wi-Fi और CPU ट्यूनिंग के साथ अल्टीमेट परफ़ॉर्मेंस चालू होगा।"
   },
   "id-ID": {
     "_meta": {
@@ -7511,11 +7545,11 @@
     "OptQuickTweaks": "Privasi & Performa",
     "BtnAppsTools": "Alat",
     "BtnHomeExpressStart": "Pengaturan Direkomendasikan",
-    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressAutoSummaryShort": "Menyiapkan perawatan pintar, pembersihan aman, 77 tweak aman, rencana daya pintar, proteksi Hosts & DNS tercepat.",
     "ExpressStep1Badge": "EKSPRES · LANGKAH 1 / 3",
     "ExpressStep1Title": "Komponen Windows Opsional — Pilihan Anda",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
-    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressAutoSummaryFull": "Otomatis disiapkan: Perawatan pintar (DISM/Winget bila perlu) · 108 bloatware · 77 tweak aman (termasuk LongPaths & BSOD; Lokasi, Game Bar, Store latar belakang & Storage Sense opsional) · 9 layanan telemetri · Daya pintar (Desktop: Maksimal / Laptop: Seimbang) · Hosts · Auto DNS + DoH · Cache",
     "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
     "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
     "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
@@ -7575,7 +7609,9 @@
     "TipClearSearch": "Hapus pencarian",
     "LblGuideDnsGpu": "Opsi DNS, paket daya, dan driver — jika ragu, DNS otomatis tercepat dan Performa Maksimal disarankan.",
     "LblGuideCleanup": "Komponen opsional tidak diubah kecuali Anda mengaktifkannya. Aplikasi inti (Store, Foto, Kalkulator) selalu dilindungi.",
-    "LblGuideTweaks": "Titik hijau = sudah diterapkan · Titik abu-abu = bawaan Windows · 'Disarankan' memilih paket aman dengan sekali klik."
+    "LblGuideTweaks": "Titik hijau = sudah diterapkan · Titik abu-abu = bawaan Windows · 'Disarankan' memilih paket aman dengan sekali klik.",
+    "ExpressPowerNoteLaptop": "Laptop terdeteksi — rencana daya Seimbang/saat ini dipertahankan untuk menjaga baterai dan suhu.",
+    "ExpressPowerNoteDesktop": "Desktop terdeteksi — Performa Maksimal akan diaktifkan dengan setelan AC (USB, disk, PCIe, Wi-Fi, CPU)."
   },
   "vi-VN": {
     "_meta": {
@@ -7932,11 +7968,11 @@
     "OptQuickTweaks": "Quyền riêng tư & Hiệu năng",
     "BtnAppsTools": "Công cụ",
     "BtnHomeExpressStart": "Thiết lập đề xuất",
-    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressAutoSummaryShort": "Chuẩn bị bảo trì, dọn rác an toàn, 77 tinh chỉnh an toàn, nguồn điện thông minh, bảo vệ Hosts & DNS nhanh nhất.",
     "ExpressStep1Badge": "NHANH · BƯỚC 1 / 3",
     "ExpressStep1Title": "Thành phần Windows tùy chọn — Lựa chọn của bạn",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
-    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressAutoSummaryFull": "Đã tự chọn: Bảo trì thông minh (DISM/Winget nếu cần) · 108 ứng dụng thừa · 77 tinh chỉnh an toàn (gồm LongPaths & BSOD; Vị trí, Game Bar, nền Store & Storage Sense tùy chọn) · 9 dịch vụ telemetry · Nguồn thông minh (Desktop: Tối đa / Laptop: Cân bằng) · Hosts · Tự chọn DNS + DoH · Bộ nhớ đệm",
     "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
     "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
     "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
@@ -7996,7 +8032,9 @@
     "TipClearSearch": "Xóa tìm kiếm",
     "LblGuideDnsGpu": "Tùy chọn DNS, nguồn điện và trình điều khiển — nếu phân vân, nên dùng DNS tự động nhanh nhất và Hiệu suất tối đa.",
     "LblGuideCleanup": "Thành phần tùy chọn sẽ được giữ nguyên nếu bạn không bật. Các ứng dụng cốt lõi (Store, Ảnh, Máy tính) luôn được bảo vệ.",
-    "LblGuideTweaks": "Chấm xanh = đã áp dụng · Chấm xám = mặc định Windows · 'Khuyên dùng' chọn gói an toàn chỉ với một cú nhấp."
+    "LblGuideTweaks": "Chấm xanh = đã áp dụng · Chấm xám = mặc định Windows · 'Khuyên dùng' chọn gói an toàn chỉ với một cú nhấp.",
+    "ExpressPowerNoteLaptop": "Đã phát hiện laptop — giữ nguyên chế độ nguồn Cân bằng/hiện tại để bảo vệ pin và nhiệt độ.",
+    "ExpressPowerNoteDesktop": "Đã phát hiện desktop — sẽ bật Hiệu suất tối đa cùng tinh chỉnh AC (USB, ổ đĩa, PCIe, Wi-Fi, CPU)."
   },
   "th-TH": {
     "_meta": {
@@ -8353,11 +8391,11 @@
     "OptQuickTweaks": "ปรับแต่งความเป็นส่วนตัวและความเร็ว",
     "BtnAppsTools": "เครื่องมือ",
     "BtnHomeExpressStart": "การตั้งค่าที่แนะนำ",
-    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressAutoSummaryShort": "เตรียมการดูแลระบบ ลบส่วนเกินอย่างปลอดภัย 77 ทวีคปลอดภัย แผนพลังงานอัจฉริยะ ป้องกัน Hosts และ DNS เร็วที่สุด",
     "ExpressStep1Badge": "ด่วน · ขั้นตอน 1 / 3",
     "ExpressStep1Title": "ส่วนประกอบเสริมของ Windows — ตัวเลือกของคุณ",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
-    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressAutoSummaryFull": "เตรียมอัตโนมัติ: ดูแลอัจฉริยะ (DISM/Winget เมื่อจำเป็น) · แอปส่วนเกิน 108 รายการ · ทวีคปลอดภัย 77 รายการ (รวม LongPaths และ BSOD; ตำแหน่ง, Game Bar, พื้นหลัง Store และ Storage Sense เลือกเองได้) · บริการ telemetry 9 ตัว · พลังงานอัจฉริยะ (เดสก์ท็อป: สูงสุด / โน้ตบุ๊ก: สมดุล) · Hosts · DNS + DoH · แคช",
     "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
     "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
     "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
@@ -8417,7 +8455,9 @@
     "TipClearSearch": "ล้างการค้นหา",
     "LblGuideDnsGpu": "ตัวเลือก DNS แผนพลังงาน และไดรเวอร์ — หากไม่แน่ใจ แนะนำให้ใช้ DNS อัตโนมัติที่เร็วที่สุดและประสิทธิภาพสูงสุด",
     "LblGuideCleanup": "ส่วนประกอบเสริมจะไม่ถูกเปลี่ยนจนกว่าคุณจะเปิดใช้ แอปหลัก (Store, รูปภาพ, เครื่องคิดเลข) ได้รับการปกป้อง",
-    "LblGuideTweaks": "จุดสีเขียว = ใช้งานแล้ว · จุดสีเทา = ค่าเริ่มต้น Windows · 'แนะนำ' จะเลือกชุดที่ปลอดภัยได้ในคลิกเดียว"
+    "LblGuideTweaks": "จุดสีเขียว = ใช้งานแล้ว · จุดสีเทา = ค่าเริ่มต้น Windows · 'แนะนำ' จะเลือกชุดที่ปลอดภัยได้ในคลิกเดียว",
+    "ExpressPowerNoteLaptop": "ตรวจพบโน้ตบุ๊ก — คงแผนพลังงานสมดุล/ปัจจุบันไว้เพื่อถนอมแบตเตอรี่และความร้อน",
+    "ExpressPowerNoteDesktop": "ตรวจพบเดสก์ท็อป — จะเปิดใช้ประสิทธิภาพสูงสุดพร้อมปรับจูน AC (USB, ดิสก์, PCIe, Wi-Fi, CPU)"
   },
   "sv-SE": {
     "_meta": {
@@ -8774,11 +8814,11 @@
     "OptQuickTweaks": "Integritet och prestanda",
     "BtnAppsTools": "Verktyg",
     "BtnHomeExpressStart": "Rekommenderad installation",
-    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressAutoSummaryShort": "Förbereder smart underhåll, säker rensning, 77 säkra tweaks, smart energiplan, Hosts-skydd och snabbaste DNS.",
     "ExpressStep1Badge": "EXPRESS · STEG 1 / 3",
     "ExpressStep1Title": "Valfria Windows-komponenter — Ditt val",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
-    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressAutoSummaryFull": "Auto-köat: Smart underhåll (DISM/Winget vid behov) · 108 bloatware · 77 säkra tweaks (inkl. LongPaths & BSOD; Plats, Game Bar, Store i bakgrunden & Lagringsassistans valfria) · 9 telemetritjänster · Smart energiplan (Desktop: Ultimat / Laptop: Balanserad) · Hosts · Auto DNS + DoH · Cache",
     "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
     "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
     "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
@@ -8838,7 +8878,9 @@
     "TipClearSearch": "Rensa sökning",
     "LblGuideDnsGpu": "DNS-, energischema- och drivrutinsval — vid osäkerhet rekommenderas snabbaste auto-DNS och Ultimat prestanda.",
     "LblGuideCleanup": "Valfria komponenter lämnas orörda om du inte slår på dem. Grundappar (Store, Foton, Kalkylatorn) skyddas.",
-    "LblGuideTweaks": "Grön prick = redan aktiv · Grå prick = Windows standard · 'Rekommenderade' väljer det säkra paketet med ett klick."
+    "LblGuideTweaks": "Grön prick = redan aktiv · Grå prick = Windows standard · 'Rekommenderade' väljer det säkra paketet med ett klick.",
+    "ExpressPowerNoteLaptop": "Laptop upptäckt — Balanserad/aktuell energiplan behålls för att skydda batteri och värme.",
+    "ExpressPowerNoteDesktop": "Stationär dator upptäckt — Ultimat prestanda aktiveras med AC-optimering (USB, disk, PCIe, Wi-Fi, CPU)."
   },
   "cs-CZ": {
     "_meta": {
@@ -9195,11 +9237,11 @@
     "OptQuickTweaks": "Soukromí a výkon",
     "BtnAppsTools": "Nástroje",
     "BtnHomeExpressStart": "Doporučené nastavení",
-    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressAutoSummaryShort": "Připraví chytrou údržbu, bezpečné čištění, 77 bezpečných úprav, chytrý plán napájení, ochranu Hosts a nejrychlejší DNS.",
     "ExpressStep1Badge": "EXPRESS · KROK 1 / 3",
     "ExpressStep1Title": "Volitelné součásti Windows — Vaše volba",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
-    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressAutoSummaryFull": "Automaticky připraveno: Chytrá údržba (DISM/Winget podle potřeby) · 108 bloatware · 77 bezpečných úprav (vč. LongPaths a BSOD; Poloha, Game Bar, pozadí Store a Inteligentní úložiště volitelné) · 9 telemetrických služeb · Chytré napájení (Desktop: Maximální / Laptop: Vyvážené) · Hosts · Auto DNS + DoH · Mezipaměť",
     "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
     "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
     "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
@@ -9259,7 +9301,9 @@
     "TipClearSearch": "Vymazat hledání",
     "LblGuideDnsGpu": "Možnosti DNS, napájení a ovladačů — při nejistotě se doporučuje nejrychlejší auto-DNS a Maximální výkon.",
     "LblGuideCleanup": "Volitelné součásti zůstanou beze změny, pokud je nezapnete. Základní aplikace (Store, Fotky, Kalkulačka) jsou chráněny.",
-    "LblGuideTweaks": "Zelená tečka = již použito · Šedá tečka = výchozí Windows · 'Doporučené' vybere bezpečný balíček jedním kliknutím."
+    "LblGuideTweaks": "Zelená tečka = již použito · Šedá tečka = výchozí Windows · 'Doporučené' vybere bezpečný balíček jedním kliknutím.",
+    "ExpressPowerNoteLaptop": "Detekován notebook — ponechán Vyvážený/aktuální plán napájení kvůli baterii a teplotám.",
+    "ExpressPowerNoteDesktop": "Detekován stolní PC — zapne se Maximální výkon s AC laděním (USB, disk, PCIe, Wi-Fi, CPU)."
   },
   "ro-RO": {
     "_meta": {
@@ -9616,11 +9660,11 @@
     "OptQuickTweaks": "Confidențialitate și viteză",
     "BtnAppsTools": "Instrumente",
     "BtnHomeExpressStart": "Configurare recomandată",
-    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressAutoSummaryShort": "Pregătește mentenanța, curățarea sigură, 77 setări sigure, plan de energie inteligent, protecție Hosts și cel mai rapid DNS.",
     "ExpressStep1Badge": "EXPRESS · PASUL 1 / 3",
     "ExpressStep1Title": "Componente opționale Windows — Alegerea ta",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
-    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressAutoSummaryFull": "Pregătit automat: Mentenanță inteligentă (DISM/Winget la nevoie) · 108 aplicații inutile · 77 setări sigure (incl. LongPaths & BSOD; Locație, Game Bar, fundal Store și Stocare opționale) · 9 servicii telemetrie · Energie inteligentă (Desktop: Maxim / Laptop: Echilibrat) · Hosts · Auto DNS + DoH · Cache",
     "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
     "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
     "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
@@ -9680,7 +9724,9 @@
     "TipClearSearch": "Șterge căutarea",
     "LblGuideDnsGpu": "Opțiuni DNS, energie și drivere — dacă nu ești sigur, se recomandă DNS automat cel mai rapid și Performanță maximă.",
     "LblGuideCleanup": "Componentele opționale nu se modifică dacă nu le activezi. Aplicațiile de bază (Store, Fotografii, Calculator) sunt protejate.",
-    "LblGuideTweaks": "Punct verde = deja aplicat · Punct gri = implicit Windows · 'Recomandate' selectează pachetul sigur dintr-un clic."
+    "LblGuideTweaks": "Punct verde = deja aplicat · Punct gri = implicit Windows · 'Recomandate' selectează pachetul sigur dintr-un clic.",
+    "ExpressPowerNoteLaptop": "Laptop detectat — se păstrează planul Echilibrat/actual pentru baterie și temperatură.",
+    "ExpressPowerNoteDesktop": "Desktop detectat — se va activa Performanță maximă cu ajustări AC (USB, disc, PCIe, Wi-Fi, CPU)."
   },
   "el-GR": {
     "_meta": {
@@ -10037,11 +10083,11 @@
     "OptQuickTweaks": "Απόρρητο & Βελτιστοποίηση",
     "BtnAppsTools": "Εργαλεία",
     "BtnHomeExpressStart": "Προτεινόμενη ρύθμιση",
-    "ExpressAutoSummaryShort": "Recommended Setup auto-queues Smart Maintenance (DISM/Winget if needed), Safe Bloatware, 80+ Tweaks, Ultimate Performance, Hosts Guard & Fastest DNS — then lets you decide on Edge/OneDrive/Defender & Apps.",
+    "ExpressAutoSummaryShort": "Προετοιμάζει συντήρηση, ασφαλή καθαρισμό, 77 ασφαλείς ρυθμίσεις, έξυπνο πλάνο ενέργειας, προστασία Hosts και ταχύτερο DNS.",
     "ExpressStep1Badge": "EXPRESS · ΒΗΜΑ 1 / 3",
     "ExpressStep1Title": "Προαιρετικά στοιχεία Windows — Επιλογή σας",
     "ExpressStep1Subtitle": "All recommended optimizations are ready. Choose whether to remove or keep these core components, then pick your apps next.",
-    "ExpressAutoSummaryFull": "Auto-queued: Smart Health Check (DISM/Winget only if needed) · 108 Safe Bloatware · Recommended Tweaks · 9 Telemetry Services · Ultimate Performance · Hosts Telemetry Guard · Auto Fastest DNS + DoH · Post-Setup Cache Cleanup",
+    "ExpressAutoSummaryFull": "Αυτόματη προετοιμασία: Έξυπνη συντήρηση (DISM/Winget αν χρειαστεί) · 108 περιττές εφαρμογές · 77 ασφαλείς ρυθμίσεις (LongPaths & BSOD· Τοποθεσία, Game Bar, υπόβαθρο Store & Αποθήκευση προαιρετικά) · 9 υπηρεσίες τηλεμετρίας · Έξυπνη ενέργεια (Desktop: Μέγιστη / Laptop: Ισορροπημένη) · Hosts · Auto DNS + DoH · Cache",
     "ExpressOneDriveDesc": "Uninstalls OneDrive and disables automatic cloud sync policies. You can restore it later anytime.",
     "ExpressEdgeDesc": "Removes Microsoft Edge cleanly while keeping WebView2 Runtime intact for apps and widgets.",
     "ExpressDefenderDesc": "Disables real-time Defender protection and SmartScreen via Group Policy. Only check if using another AV.",
@@ -10101,6 +10147,8 @@
     "TipClearSearch": "Καθαρισμός αναζήτησης",
     "LblGuideDnsGpu": "Επιλογές DNS, ενέργειας και οδηγών — αν δεν είστε σίγουροι, προτείνονται αυτόματο ταχύτερο DNS και Μέγιστη απόδοση.",
     "LblGuideCleanup": "Τα προαιρετικά στοιχεία δεν αλλάζουν αν δεν τα ενεργοποιήσετε. Οι βασικές εφαρμογές (Store, Φωτογραφίες, Αριθμομηχανή) προστατεύονται.",
-    "LblGuideTweaks": "Πράσινη τελεία = ήδη εφαρμοσμένο · Γκρι τελεία = προεπιλογή · «Προτεινόμενα» επιλέγει το ασφαλές πακέτο με ένα κλικ."
+    "LblGuideTweaks": "Πράσινη τελεία = ήδη εφαρμοσμένο · Γκρι τελεία = προεπιλογή · «Προτεινόμενα» επιλέγει το ασφαλές πακέτο με ένα κλικ.",
+    "ExpressPowerNoteLaptop": "Εντοπίστηκε laptop — διατηρείται το Ισορροπημένο/τρέχον πλάνο ενέργειας για μπαταρία και θερμοκρασία.",
+    "ExpressPowerNoteDesktop": "Εντοπίστηκε desktop — θα ενεργοποιηθεί η Μέγιστη απόδοση με AC ρυθμίσεις (USB, δίσκος, PCIe, Wi-Fi, CPU)."
   }
 }

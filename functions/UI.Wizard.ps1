@@ -107,6 +107,11 @@ function Set-WinForgeExpressRecommendedDefaults {
                 }
             }
         }
+        if ($sync.Controls["TxtExpressAutoSummaryFull"]) {
+            $baseSummary = Get-WinForgeText -Key "ExpressAutoSummaryFull"
+            $pwrNote = Get-WinForgeText -Key $(if ($hasBattery) { "ExpressPowerNoteLaptop" } else { "ExpressPowerNoteDesktop" })
+            $sync.Controls["TxtExpressAutoSummaryFull"].Text = "$baseSummary`n$pwrNote"
+        }
         Sync-WinForgeUpdateAndPowerUi
     }
     $pwrLabel = if ($hasBattery) { "BalancedKept(Laptop)" } else { "UltimatePerf(Desktop)" }
