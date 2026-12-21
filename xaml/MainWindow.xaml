@@ -1028,6 +1028,13 @@
                                         </StackPanel>
                                     </DockPanel>
 
+                                    <Border Background="#12211A" BorderBrush="#245B3F" BorderThickness="1" CornerRadius="7" Padding="11,6" Margin="0,0,0,9">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Left" Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="#4ADE80" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                            <TextBlock Tag="loc:LblGuideDnsGpu" Text="DNS, power plan, and driver options — auto-fastest DNS and Ultimate Performance are recommended if unsure." FontSize="11.5" Foreground="#86EFAC" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </Border>
+
                                     <!-- Sparkle DNS Card -->
                                     <Border Style="{StaticResource CardBorder}" Margin="0,0,0,7" Padding="13,10">
                                         <DockPanel>
@@ -1272,15 +1279,23 @@
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
 
-                                <DockPanel Grid.Row="0" Margin="0,2,0,10">
-                                    <Border DockPanel.Dock="Right" Background="#22262E" BorderBrush="#2E3440" BorderThickness="1" CornerRadius="8" Padding="11,4" VerticalAlignment="Center">
-                                        <TextBlock x:Name="TxtDebloatSelectionCount" Text="0 selected" Foreground="#A6B0BD" FontWeight="SemiBold" FontSize="11.5"/>
+                                <StackPanel Grid.Row="0" Margin="0,2,0,8">
+                                    <DockPanel Margin="0,0,0,7">
+                                        <Border DockPanel.Dock="Right" Background="#22262E" BorderBrush="#2E3440" BorderThickness="1" CornerRadius="8" Padding="11,4" VerticalAlignment="Center">
+                                            <TextBlock x:Name="TxtDebloatSelectionCount" Text="0 selected" Foreground="#A6B0BD" FontWeight="SemiBold" FontSize="11.5"/>
+                                        </Border>
+                                        <StackPanel Margin="0,0,12,0">
+                                            <TextBlock Tag="loc:StepCleanupTitle" Text="App Cleanup, Cleaner &amp; Startup" FontSize="18.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                            <TextBlock Tag="loc:StepCleanupSubtitle" Text="Trim built-in bloatware, startup items, services, and temporary caches." FontSize="12" Foreground="{StaticResource SparkleTextSecondary}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <Border Background="#12211A" BorderBrush="#245B3F" BorderThickness="1" CornerRadius="7" Padding="11,6">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Left" Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="#4ADE80" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                            <TextBlock Tag="loc:LblGuideCleanup" Text="Optional core components stay untouched unless you switch them on. Core Windows apps (Store, Photos, Calculator) are always protected." FontSize="11.5" Foreground="#86EFAC" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                        </DockPanel>
                                     </Border>
-                                    <StackPanel Margin="0,0,12,0">
-                                        <TextBlock Tag="loc:StepCleanupTitle" Text="App Cleanup, Cleaner &amp; Startup" FontSize="18.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                        <TextBlock Tag="loc:StepCleanupSubtitle" Text="Trim built-in bloatware, startup items, services, and temporary caches." FontSize="12" Foreground="{StaticResource SparkleTextSecondary}" Margin="0,2,0,0" TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                </DockPanel>
+                                </StackPanel>
 
                                 <UniformGrid x:Name="GridTopCleanup" Grid.Row="1" Columns="2" Margin="-5,0,-5,4">
                                     <Border CornerRadius="8" Padding="12,9" Margin="5,0,5,7" BorderThickness="1">
@@ -1311,6 +1326,7 @@
                                                     </StackPanel>
                                                     <TextBlock Tag="loc:ChkQueueOneDrive" Text="Remove OneDrive" TextTrimming="CharacterEllipsis" Foreground="#F8FAFC" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                 </DockPanel>
+                                                <TextBlock Tag="loc:ExpressOneDriveDesc" Text="Uninstalls OneDrive client and disables automatic cloud sync policies." FontSize="10.5" Foreground="#8B949E" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
@@ -1343,6 +1359,7 @@
                                                     </StackPanel>
                                                     <TextBlock Tag="loc:ChkQueueRemoveEdge" Text="Remove Microsoft Edge" TextTrimming="CharacterEllipsis" Foreground="#F8FAFC" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                 </DockPanel>
+                                                <TextBlock Tag="loc:ExpressEdgeDesc" Text="Cleanly removes Edge browser while preserving WebView2 Runtime." FontSize="10.5" Foreground="#8B949E" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
@@ -1375,6 +1392,7 @@
                                                     </StackPanel>
                                                     <TextBlock Tag="loc:ChkQueueDisableDefender" Text="Disable Windows Defender" TextTrimming="CharacterEllipsis" Foreground="#F8FAFC" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                 </DockPanel>
+                                                <TextBlock Tag="loc:ExpressDefenderDesc" Text="Turns off real-time antivirus scanning and SmartScreen via Group Policy." FontSize="10.5" Foreground="#8B949E" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
@@ -1407,6 +1425,7 @@
                                                     </StackPanel>
                                                     <TextBlock Tag="loc:ChkQueueRemoveXbox" Text="Remove Xbox &amp; GameBar" TextTrimming="CharacterEllipsis" Foreground="#F8FAFC" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                 </DockPanel>
+                                                <TextBlock Tag="loc:ExpressXboxDesc" Text="Removes Xbox Appx apps and Game Bar overlay." FontSize="10.5" Foreground="#8B949E" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
@@ -1683,15 +1702,23 @@
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
 
-                                <DockPanel Grid.Row="0" Margin="0,2,0,10">
-                                    <Border DockPanel.Dock="Right" Background="#22262E" BorderBrush="#2E3440" BorderThickness="1" CornerRadius="8" Padding="11,4" VerticalAlignment="Center">
-                                        <TextBlock x:Name="TxtTweakSelectionCount" Text="0 selected" Foreground="#3DB58A" FontWeight="SemiBold" FontSize="11.5"/>
+                                <StackPanel Grid.Row="0" Margin="0,2,0,8">
+                                    <DockPanel Margin="0,0,0,7">
+                                        <Border DockPanel.Dock="Right" Background="#22262E" BorderBrush="#2E3440" BorderThickness="1" CornerRadius="8" Padding="11,4" VerticalAlignment="Center">
+                                            <TextBlock x:Name="TxtTweakSelectionCount" Text="0 selected" Foreground="#3DB58A" FontWeight="SemiBold" FontSize="11.5"/>
+                                        </Border>
+                                        <StackPanel Margin="0,0,12,0">
+                                            <TextBlock Tag="loc:StepTweaksTitle" Text="System Tweaks" FontSize="18.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                            <TextBlock Tag="loc:StepTweaksSubtitle" Text="Fine-tune privacy, performance, UI, and system policies safely." FontSize="12" Foreground="{StaticResource SparkleTextSecondary}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <Border Background="#12211A" BorderBrush="#245B3F" BorderThickness="1" CornerRadius="7" Padding="11,6">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Left" Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="#4ADE80" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                            <TextBlock Tag="loc:LblGuideTweaks" Text="Green dot = already applied on this PC · Gray dot = Windows default · Click Recommended to select safe tweaks in one click." FontSize="11.5" Foreground="#86EFAC" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                        </DockPanel>
                                     </Border>
-                                    <StackPanel Margin="0,0,12,0">
-                                        <TextBlock Tag="loc:StepTweaksTitle" Text="System Tweaks" FontSize="18.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                        <TextBlock Tag="loc:StepTweaksSubtitle" Text="Fine-tune privacy, performance, UI, and system policies safely." FontSize="12" Foreground="{StaticResource SparkleTextSecondary}" Margin="0,2,0,0" TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                </DockPanel>
+                                </StackPanel>
 
                                 <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="10,8" Margin="0,0,0,9">
                                     <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">

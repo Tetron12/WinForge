@@ -415,7 +415,10 @@
     "TipMinimize": "Minimize",
     "TipMaximize": "Maximize",
     "TipClose": "Close",
-    "TipClearSearch": "Clear search"
+    "TipClearSearch": "Clear search",
+    "LblGuideDnsGpu": "DNS, power plan, and driver options — auto-fastest DNS and Ultimate Performance are recommended if unsure.",
+    "LblGuideCleanup": "Optional components stay untouched unless switched on. Core Windows apps (Store, Photos, Calculator) are protected.",
+    "LblGuideTweaks": "Green dot = already applied · Gray dot = Windows default · Click Recommended to pick the safe bundle."
   },
   "tr-TR": {
     "_meta": {
@@ -833,7 +836,10 @@
     "TipMinimize": "Küçült",
     "TipMaximize": "Büyüt",
     "TipClose": "Kapat",
-    "TipClearSearch": "Aramayı temizle"
+    "TipClearSearch": "Aramayı temizle",
+    "LblGuideDnsGpu": "DNS, güç planı ve sürücü seçenekleri — emin değilsen otomatik en hızlı DNS ve Nihai Performans önerilir.",
+    "LblGuideCleanup": "İsteğe bağlı bileşenler sen açmadıkça dokunulmaz. Temel Windows araçları (Mağaza, Fotoğraflar, Hesap Makinesi) korunur.",
+    "LblGuideTweaks": "Yeşil nokta = zaten uygulanmış · Gri nokta = Windows varsayılanı · 'Önerilenler' güvenli paketi tek tıkla seçer."
   },
   "de-DE": {
     "_meta": {
@@ -1251,7 +1257,10 @@
     "TipMinimize": "Minimieren",
     "TipMaximize": "Maximieren",
     "TipClose": "Schließen",
-    "TipClearSearch": "Suche leeren"
+    "TipClearSearch": "Suche leeren",
+    "LblGuideDnsGpu": "DNS, Energiesparplan und Treiberoptionen — im Zweifel sind schnellstes Auto-DNS und Ultimative Leistung empfohlen.",
+    "LblGuideCleanup": "Optionale Komponenten bleiben unverändert, sofern nicht aktiviert. Wichtige Windows-Apps (Store, Fotos, Rechner) sind geschützt.",
+    "LblGuideTweaks": "Grüner Punkt = bereits aktiv · Grauer Punkt = Standard · „Empfohlen“ wählt das sichere Paket mit einem Klick."
   },
   "fr-FR": {
     "_meta": {
@@ -1669,7 +1678,10 @@
     "TipMinimize": "Réduire",
     "TipMaximize": "Agrandir",
     "TipClose": "Fermer",
-    "TipClearSearch": "Effacer la recherche"
+    "TipClearSearch": "Effacer la recherche",
+    "LblGuideDnsGpu": "DNS, mode d'alimentation et pilotes — en cas de doute, DNS auto le plus rapide et Performances optimales sont recommandés.",
+    "LblGuideCleanup": "Les composants optionnels restent intacts sauf si vous les activez. Les apps essentielles (Store, Photos, Calculatrice) sont protégées.",
+    "LblGuideTweaks": "Point vert = déjà appliqué · Point gris = défaut Windows · « Recommandés » sélectionne le pack sûr en un clic."
   },
   "es-ES": {
     "_meta": {
@@ -2087,7 +2099,10 @@
     "TipMinimize": "Minimizar",
     "TipMaximize": "Maximizar",
     "TipClose": "Cerrar",
-    "TipClearSearch": "Limpiar búsqueda"
+    "TipClearSearch": "Limpiar búsqueda",
+    "LblGuideDnsGpu": "Opciones de DNS, energía y controladores — si dudas, se recomienda DNS automático más rápido y Máximo rendimiento.",
+    "LblGuideCleanup": "Los componentes opcionales no se modifican salvo que los actives. Las apps básicas (Store, Fotos, Calculadora) están protegidas.",
+    "LblGuideTweaks": "Punto verde = ya aplicado · Punto gris = predeterminado · «Recomendados» selecciona el paquete seguro en un clic."
   },
   "pt-BR": {
     "_meta": {
@@ -2505,7 +2520,10 @@
     "TipMinimize": "Minimizar",
     "TipMaximize": "Maximizar",
     "TipClose": "Fechar",
-    "TipClearSearch": "Limpar busca"
+    "TipClearSearch": "Limpar busca",
+    "LblGuideDnsGpu": "Opções de DNS, energia e drivers — na dúvida, DNS automático mais rápido e Desempenho Máximo são recomendados.",
+    "LblGuideCleanup": "Componentes opcionais não são alterados a menos que você os ative. Apps essenciais (Store, Fotos, Calculadora) são protegidos.",
+    "LblGuideTweaks": "Ponto verde = já aplicado · Ponto cinza = padrão do Windows · 'Recomendados' seleciona o pacote seguro em um clique."
   },
   "ru-RU": {
     "_meta": {
@@ -2923,7 +2941,10 @@
     "TipMinimize": "Свернуть",
     "TipMaximize": "Развернуть",
     "TipClose": "Закрыть",
-    "TipClearSearch": "Очистить поиск"
+    "TipClearSearch": "Очистить поиск",
+    "LblGuideDnsGpu": "Параметры DNS, питания и драйверов — если не уверены, рекомендуются авто-быстрый DNS и Максимальная производительность.",
+    "LblGuideCleanup": "Дополнительные компоненты не изменяются без вашего выбора. Базовые приложения (Store, Фото, Калькулятор) защищены.",
+    "LblGuideTweaks": "Зелёная точка = уже применено · Серая точка = по умолчанию · «Рекомендуемые» выбирают безопасный набор одним кликом."
   },
   "zh-CN": {
     "_meta": {
@@ -3341,7 +3362,10 @@
     "TipMinimize": "最小化",
     "TipMaximize": "最大化",
     "TipClose": "关闭",
-    "TipClearSearch": "清除搜索"
+    "TipClearSearch": "清除搜索",
+    "LblGuideDnsGpu": "DNS、电源计划和驱动选项 — 若不确定，推荐使用自动最快 DNS 与卓越性能模式。",
+    "LblGuideCleanup": "除非您主动开启，否则可选组件不会被修改。Store、照片、计算器等核心应用始终受保护。",
+    "LblGuideTweaks": "绿点 = 已应用 · 灰点 = Windows 默认 · 点击“推荐”可一键勾选安全优化。"
   },
   "zh-TW": {
     "_meta": {
@@ -3759,7 +3783,10 @@
     "TipMinimize": "最小化",
     "TipMaximize": "最大化",
     "TipClose": "關閉",
-    "TipClearSearch": "清除搜尋"
+    "TipClearSearch": "清除搜尋",
+    "LblGuideDnsGpu": "DNS、電源計劃與驅動選項 — 若不確定，建議使用自動最快 DNS 與極致效能模式。",
+    "LblGuideCleanup": "除非您主動開啟，否則選用元件不會被變更。Store、相片、小算盤等核心應用皆受保護。",
+    "LblGuideTweaks": "綠點 = 已套用 · 灰點 = Windows 預設 · 點擊「建議」可一鍵選取安全最佳化。"
   },
   "ja-JP": {
     "_meta": {
@@ -4177,7 +4204,10 @@
     "TipMinimize": "最小化",
     "TipMaximize": "最大化",
     "TipClose": "閉じる",
-    "TipClearSearch": "検索をクリア"
+    "TipClearSearch": "検索をクリア",
+    "LblGuideDnsGpu": "DNS・電源プラン・ドライバー設定 — 迷った場合は自動最速 DNS と究極のパフォーマンスがおすすめです。",
+    "LblGuideCleanup": "オプション構成要素はオンにしない限り変更されません。Store・フォト・電卓などの基本アプリは保護されます。",
+    "LblGuideTweaks": "緑の点 = 適用済み · 灰色の点 = Windows 標準 · 「推奨」で安全な設定を一括選択できます。"
   },
   "ko-KR": {
     "_meta": {
@@ -4595,7 +4625,10 @@
     "TipMinimize": "최소화",
     "TipMaximize": "최대화",
     "TipClose": "닫기",
-    "TipClearSearch": "검색 지우기"
+    "TipClearSearch": "검색 지우기",
+    "LblGuideDnsGpu": "DNS, 전원 옵션 및 드라이버 설정 — 잘 모르겠다면 자동 최속 DNS와 최고 성능을 권장합니다.",
+    "LblGuideCleanup": "선택 구성 요소는 직접 켜지 않는 한 유지됩니다. Store, 사진, 계산기 등 기본 앱은 보호됩니다.",
+    "LblGuideTweaks": "초록 점 = 적용됨 · 회색 점 = Windows 기본값 · '권장'으로 안전 구성을 한 번에 선택할 수 있습니다."
   },
   "it-IT": {
     "_meta": {
@@ -5013,7 +5046,10 @@
     "TipMinimize": "Riduci a icona",
     "TipMaximize": "Ingrandisci",
     "TipClose": "Chiudi",
-    "TipClearSearch": "Cancella ricerca"
+    "TipClearSearch": "Cancella ricerca",
+    "LblGuideDnsGpu": "Opzioni DNS, risparmio energia e driver — in caso di dubbio, si consigliano DNS auto più veloce e Prestazioni eccellenti.",
+    "LblGuideCleanup": "I componenti opzionali restano invariati se non li attivi. Le app essenziali (Store, Foto, Calcolatrice) sono protette.",
+    "LblGuideTweaks": "Punto verde = già applicato · Punto grigio = predefinito · «Consigliati» seleziona il pacchetto sicuro con un clic."
   },
   "ar-SA": {
     "_meta": {
@@ -5431,7 +5467,10 @@
     "TipMinimize": "تصغير",
     "TipMaximize": "تكبير",
     "TipClose": "إغلاق",
-    "TipClearSearch": "مسح البحث"
+    "TipClearSearch": "مسح البحث",
+    "LblGuideDnsGpu": "خيارات DNS وخطة الطاقة والتعريفات — عند الشك يُنصح بـ DNS الأسرع تلقائياً والأداء الفائق.",
+    "LblGuideCleanup": "المكونات الاختيارية تبقى كما هي ما لم تقم بتفعيلها. التطبيقات الأساسية (Store، الصور، الحاسبة) محمية دائماً.",
+    "LblGuideTweaks": "نقطة خضراء = مطبق بالفعل · نقطة رمادية = افتراضي Windows · زر 'موصى به' يحدد الحزمة الآمنة بنقرة واحدة."
   },
   "nl-NL": {
     "_meta": {
@@ -5849,7 +5888,10 @@
     "TipMinimize": "Minimaliseren",
     "TipMaximize": "Maximaliseren",
     "TipClose": "Sluiten",
-    "TipClearSearch": "Zoekopdracht wissen"
+    "TipClearSearch": "Zoekopdracht wissen",
+    "LblGuideDnsGpu": "DNS-, energieplan- en stuurprogrammaopties — bij twijfel worden snelste auto-DNS en Ultieme prestaties aanbevolen.",
+    "LblGuideCleanup": "Optionele onderdelen blijven ongewijzigd tenzij je ze inschakelt. Basis-apps (Store, Foto's, Rekenmachine) zijn beschermd.",
+    "LblGuideTweaks": "Groene stip = al toegepast · Grijze stip = Windows-standaard · 'Aanbevolen' kiest het veilige pakket in één klik."
   },
   "pl-PL": {
     "_meta": {
@@ -6267,7 +6309,10 @@
     "TipMinimize": "Minimalizuj",
     "TipMaximize": "Maksymalizuj",
     "TipClose": "Zamknij",
-    "TipClearSearch": "Wyczyść wyszukiwanie"
+    "TipClearSearch": "Wyczyść wyszukiwanie",
+    "LblGuideDnsGpu": "Opcje DNS, zasilania i sterowników — w razie wątpliwości zalecane są najszybszy auto-DNS i Najwyższa wydajność.",
+    "LblGuideCleanup": "Opcjonalne składniki pozostają bez zmian, jeśli ich nie włączysz. Podstawowe aplikacje (Store, Zdjęcia, Kalkulator) są chronione.",
+    "LblGuideTweaks": "Zielona kropka = zastosowano · Szara kropka = domyślne · „Zalecane” zaznacza bezpieczny pakiet jednym kliknięciem."
   },
   "uk-UA": {
     "_meta": {
@@ -6685,7 +6730,10 @@
     "TipMinimize": "Згорнути",
     "TipMaximize": "Розгорнути",
     "TipClose": "Закрити",
-    "TipClearSearch": "Очистити пошук"
+    "TipClearSearch": "Очистити пошук",
+    "LblGuideDnsGpu": "Параметри DNS, живлення та драйверів — якщо не впевнені, рекомендуються авто-швидкий DNS і Максимальна продуктивність.",
+    "LblGuideCleanup": "Додаткові компоненти не змінюються без вашого вибору. Базові додатки (Store, Фото, Калькулятор) захищені.",
+    "LblGuideTweaks": "Зелена крапка = вже застосовано · Сіра крапка = за замовчуванням · «Рекомендовані» вибирають безпечний набір одним кліком."
   },
   "hi-IN": {
     "_meta": {
@@ -7103,7 +7151,10 @@
     "TipMinimize": "छोटा करें",
     "TipMaximize": "बड़ा करें",
     "TipClose": "बंद करें",
-    "TipClearSearch": "खोज साफ़ करें"
+    "TipClearSearch": "खोज साफ़ करें",
+    "LblGuideDnsGpu": "DNS, पावर प्लान और ड्राइवर विकल्प — अनिश्चित होने पर ऑटो सबसे तेज़ DNS और अल्टीमेट परफ़ॉर्मेंस अनुशंसित हैं।",
+    "LblGuideCleanup": "जब तक आप चालू न करें, वैकल्पिक घटक नहीं बदले जाते। मुख्य Windows ऐप (Store, फ़ोटो, कैलकुलेटर) सुरक्षित रहते हैं।",
+    "LblGuideTweaks": "हरा बिंदु = पहले से लागू · स्लेटी बिंदु = Windows डिफ़ॉल्ट · 'अनुशंसित' एक क्लिक में सुरक्षित सेट चुनता है।"
   },
   "id-ID": {
     "_meta": {
@@ -7521,7 +7572,10 @@
     "TipMinimize": "Perkecil",
     "TipMaximize": "Perbesar",
     "TipClose": "Tutup",
-    "TipClearSearch": "Hapus pencarian"
+    "TipClearSearch": "Hapus pencarian",
+    "LblGuideDnsGpu": "Opsi DNS, paket daya, dan driver — jika ragu, DNS otomatis tercepat dan Performa Maksimal disarankan.",
+    "LblGuideCleanup": "Komponen opsional tidak diubah kecuali Anda mengaktifkannya. Aplikasi inti (Store, Foto, Kalkulator) selalu dilindungi.",
+    "LblGuideTweaks": "Titik hijau = sudah diterapkan · Titik abu-abu = bawaan Windows · 'Disarankan' memilih paket aman dengan sekali klik."
   },
   "vi-VN": {
     "_meta": {
@@ -7939,7 +7993,10 @@
     "TipMinimize": "Thu nhỏ",
     "TipMaximize": "Phóng to",
     "TipClose": "Đóng",
-    "TipClearSearch": "Xóa tìm kiếm"
+    "TipClearSearch": "Xóa tìm kiếm",
+    "LblGuideDnsGpu": "Tùy chọn DNS, nguồn điện và trình điều khiển — nếu phân vân, nên dùng DNS tự động nhanh nhất và Hiệu suất tối đa.",
+    "LblGuideCleanup": "Thành phần tùy chọn sẽ được giữ nguyên nếu bạn không bật. Các ứng dụng cốt lõi (Store, Ảnh, Máy tính) luôn được bảo vệ.",
+    "LblGuideTweaks": "Chấm xanh = đã áp dụng · Chấm xám = mặc định Windows · 'Khuyên dùng' chọn gói an toàn chỉ với một cú nhấp."
   },
   "th-TH": {
     "_meta": {
@@ -8357,7 +8414,10 @@
     "TipMinimize": "ย่อหน้าต่าง",
     "TipMaximize": "ขยายหน้าต่าง",
     "TipClose": "ปิด",
-    "TipClearSearch": "ล้างการค้นหา"
+    "TipClearSearch": "ล้างการค้นหา",
+    "LblGuideDnsGpu": "ตัวเลือก DNS แผนพลังงาน และไดรเวอร์ — หากไม่แน่ใจ แนะนำให้ใช้ DNS อัตโนมัติที่เร็วที่สุดและประสิทธิภาพสูงสุด",
+    "LblGuideCleanup": "ส่วนประกอบเสริมจะไม่ถูกเปลี่ยนจนกว่าคุณจะเปิดใช้ แอปหลัก (Store, รูปภาพ, เครื่องคิดเลข) ได้รับการปกป้อง",
+    "LblGuideTweaks": "จุดสีเขียว = ใช้งานแล้ว · จุดสีเทา = ค่าเริ่มต้น Windows · 'แนะนำ' จะเลือกชุดที่ปลอดภัยได้ในคลิกเดียว"
   },
   "sv-SE": {
     "_meta": {
@@ -8775,7 +8835,10 @@
     "TipMinimize": "Minimera",
     "TipMaximize": "Maximera",
     "TipClose": "Stäng",
-    "TipClearSearch": "Rensa sökning"
+    "TipClearSearch": "Rensa sökning",
+    "LblGuideDnsGpu": "DNS-, energischema- och drivrutinsval — vid osäkerhet rekommenderas snabbaste auto-DNS och Ultimat prestanda.",
+    "LblGuideCleanup": "Valfria komponenter lämnas orörda om du inte slår på dem. Grundappar (Store, Foton, Kalkylatorn) skyddas.",
+    "LblGuideTweaks": "Grön prick = redan aktiv · Grå prick = Windows standard · 'Rekommenderade' väljer det säkra paketet med ett klick."
   },
   "cs-CZ": {
     "_meta": {
@@ -9193,7 +9256,10 @@
     "TipMinimize": "Minimalizovat",
     "TipMaximize": "Maximalizovat",
     "TipClose": "Zavřít",
-    "TipClearSearch": "Vymazat hledání"
+    "TipClearSearch": "Vymazat hledání",
+    "LblGuideDnsGpu": "Možnosti DNS, napájení a ovladačů — při nejistotě se doporučuje nejrychlejší auto-DNS a Maximální výkon.",
+    "LblGuideCleanup": "Volitelné součásti zůstanou beze změny, pokud je nezapnete. Základní aplikace (Store, Fotky, Kalkulačka) jsou chráněny.",
+    "LblGuideTweaks": "Zelená tečka = již použito · Šedá tečka = výchozí Windows · 'Doporučené' vybere bezpečný balíček jedním kliknutím."
   },
   "ro-RO": {
     "_meta": {
@@ -9611,7 +9677,10 @@
     "TipMinimize": "Minimizează",
     "TipMaximize": "Maximizează",
     "TipClose": "Închide",
-    "TipClearSearch": "Șterge căutarea"
+    "TipClearSearch": "Șterge căutarea",
+    "LblGuideDnsGpu": "Opțiuni DNS, energie și drivere — dacă nu ești sigur, se recomandă DNS automat cel mai rapid și Performanță maximă.",
+    "LblGuideCleanup": "Componentele opționale nu se modifică dacă nu le activezi. Aplicațiile de bază (Store, Fotografii, Calculator) sunt protejate.",
+    "LblGuideTweaks": "Punct verde = deja aplicat · Punct gri = implicit Windows · 'Recomandate' selectează pachetul sigur dintr-un clic."
   },
   "el-GR": {
     "_meta": {
@@ -10029,6 +10098,9 @@
     "TipMinimize": "Ελαχιστοποίηση",
     "TipMaximize": "Μεγιστοποίηση",
     "TipClose": "Κλείσιμο",
-    "TipClearSearch": "Καθαρισμός αναζήτησης"
+    "TipClearSearch": "Καθαρισμός αναζήτησης",
+    "LblGuideDnsGpu": "Επιλογές DNS, ενέργειας και οδηγών — αν δεν είστε σίγουροι, προτείνονται αυτόματο ταχύτερο DNS και Μέγιστη απόδοση.",
+    "LblGuideCleanup": "Τα προαιρετικά στοιχεία δεν αλλάζουν αν δεν τα ενεργοποιήσετε. Οι βασικές εφαρμογές (Store, Φωτογραφίες, Αριθμομηχανή) προστατεύονται.",
+    "LblGuideTweaks": "Πράσινη τελεία = ήδη εφαρμοσμένο · Γκρι τελεία = προεπιλογή · «Προτεινόμενα» επιλέγει το ασφαλές πακέτο με ένα κλικ."
   }
 }
