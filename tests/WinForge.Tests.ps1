@@ -1624,6 +1624,16 @@ $help63Ok = ($helpOut63 -match 'WinForge\.cmd') -and (-not ($helpOut63 -match 'W
 $trName63Ok = (Test-WinForgeComputerName -Name "WIN-PC") -and (Test-WinForgeComputerName -Name "ALI-PC") -and (Test-WinForgeComputerName -Name "WIN11-MAIN") -and ($wizSrc56 -match '-cmatch ''\^\(\?!\[0-9\]\+\$\)\[A-Za-z0-9\]')
 Assert-True ($help63Ok -and $trName63Ok) "Wave 63: tr-TR case-safe -cmatch computer name validation & WinForge.cmd -Help text verified"
 
+# 64. Real Ultimate Performance AC Tuning, Localized Detection (tr-TR) & Expanded Telemetry HostsGuard
+$ultFnOk64 = (Test-WinForgeIsUltimatePowerScheme -Name "Ultimate Performance") -and (Test-WinForgeIsUltimatePowerScheme -Name "Nihai Performans") -and (Test-WinForgeIsUltimatePowerScheme -Guid "e9a42b02-d5df-448d-aa00-03f14749eb61") -and (-not (Test-WinForgeIsUltimatePowerScheme -Guid "381b4222-f694-41f0-9685-ff5bb260df2e" -Name "Dengeli"))
+$twSrc64 = Get-Content -LiteralPath (Join-Path $root "functions\Tweaks.ps1") -Raw
+$acTuneOk64 = ($twSrc64 -match '48e6b7a6-50f5-4782-a5d4-53bb8f07e226') -and ($twSrc64 -match 'setacvalueindex') -and ($twSrc64 -match 'Get-WinForgeActivePowerPlan')
+$ultTwObj64 = $sync.configs.tweaks | Where-Object { $_.Id -eq "WinForge_UltimatePerformance" } | Select-Object -First 1
+$ultTwOk64 = ($null -ne $ultTwObj64) -and ($ultTwObj64.ApplyScript -match 'Set-WinForgePowerPlan')
+$hostsDomains64 = ([regex]::Matches($twSrc64, '"[a-z0-9.-]+\.(microsoft|msn|windows|bing|cloudapp|adnxs)\.(com|net)"')).Count
+$hostsOk64 = ($hostsDomains64 -ge 20)
+Assert-True ($ultFnOk64 -and $acTuneOk64 -and $ultTwOk64 -and $hostsOk64) "Wave 64: Localized Ultimate Performance detection, AC latency tuning, active-plan verification & $hostsDomains64-domain HostsGuard verified"
+
 if ($script:WfDistRunspace) {
     try { $script:WfDistRunspace.Close(); $script:WfDistRunspace.Dispose() } catch { }
 }

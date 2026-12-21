@@ -74,6 +74,14 @@ function Get-WinForgePsRegType {
 function Test-WinForgeTweakState {
     param([Parameter(Mandatory = $true)]$Tweak)
 
+    if ([string]$Tweak.Id -eq "WinForge_UltimatePerformance" -and (Get-Command Get-WinForgeActivePowerPlan -ErrorAction SilentlyContinue)) {
+        $actPlan = Get-WinForgeActivePowerPlan
+        if ($actPlan -and (Test-WinForgeIsUltimatePowerScheme -Guid $actPlan.Guid -Name $actPlan.Name)) {
+            return "Applied"
+        }
+        return "Default"
+    }
+
     if (-not $Tweak.PSObject.Properties["Registry"] -or -not $Tweak.Registry -or $Tweak.Registry.Count -eq 0) {
         return "Custom"
     }
@@ -677,38 +685,90 @@ function Get-WinForgePowerPlans {
     return $plans
 }
 
+function Test-WinForgeIsUltimatePowerScheme {
+    <# Detects Windows Ultimate Performance across all OS display languages via GUID, FriendlyName resource (-19), or localized label. #>
+    param(
+        [string]$Guid = "",
+        [string]$Name = ""
+    )
+    $ultGuid = "e9a42b02-d5df-448d-aa00-03f14749eb61"
+    if ($Guid -and ($Guid -ieq $ultGuid)) { return $true }
+    if ($Name -and ($Name -match 'Ultimate|Nihai|Ultimative|Optimales|M.ximo')) { return $true }
+    if ($Guid) {
+        try {
+            $schemeKey = "HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes\$Guid"
+            if (Test-Path -LiteralPath $schemeKey) {
+                $fnProps = Get-ItemProperty -LiteralPath $schemeKey -Name "FriendlyName" -ErrorAction SilentlyContinue
+                if ($fnProps -and $fnProps.PSObject.Properties["FriendlyName"] -and ([string]$fnProps.FriendlyName -match 'powrprof\.dll,-19\b')) {
+                    return $true
+                }
+            }
+        } catch { }
+    }
+    return $false
+}
+
+function Get-WinForgeActivePowerPlan {
+    <# Returns the currently active Windows power scheme GUID and localized name via powercfg /getactivescheme. #>
+    try {
+        $out = (& powercfg.exe /getactivescheme 2>$null) -join " "
+        if ($out -match '([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\s+\((.+?)\)') {
+            return [PSCustomObject]@{
+                Guid = $Matches[1].ToLowerInvariant()
+                Name = $Matches[2].Trim()
+            }
+        }
+    } catch { }
+    return $null
+}
+
 function Set-WinForgePowerPlan {
-    <# Switches the active Windows power plan (creating Ultimate Performance on demand when selected). #>
+    <# Switches the active Windows power plan (reusing localized Ultimate Performance when present, tuning AC latency knobs, and verifying activation). #>
     param(
         [Parameter(Mandatory = $true)][string]$PlanGuidOrAlias
     )
     try {
+        $tuneUltimateAc = $false
         if ($PlanGuidOrAlias -eq "ULTIMATE") {
+            $tuneUltimateAc = $true
             $ultGuid = "e9a42b02-d5df-448d-aa00-03f14749eb61"
             $plans = @(Get-WinForgePowerPlans)
-            $existing = $plans | Where-Object { $_.Guid -eq $ultGuid -or $_.Name -match 'Ultimate' } | Select-Object -First 1
-            if (-not $existing) {
-                foreach ($pl in $plans) {
-                    $schemeKey = "HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes\$($pl.Guid)"
-                    if (Test-Path -LiteralPath $schemeKey) {
-                        $fnProps = Get-ItemProperty -LiteralPath $schemeKey -Name "FriendlyName" -ErrorAction SilentlyContinue
-                        if ($fnProps -and $fnProps.PSObject.Properties["FriendlyName"] -and ($fnProps.FriendlyName -match 'powrprof\.dll,-19\b')) { $existing = $pl; break }
-                    }
-                }
-            }
+            $existing = $plans | Where-Object { Test-WinForgeIsUltimatePowerScheme -Guid $_.Guid -Name $_.Name } | Select-Object -First 1
             if ($existing) {
                 $PlanGuidOrAlias = $existing.Guid
             } else {
                 $dupOut = (& powercfg.exe -duplicatescheme $ultGuid 2>&1) -join " "
                 if ($dupOut -match '([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})') {
-                    $PlanGuidOrAlias = $Matches[1]
+                    $PlanGuidOrAlias = $Matches[1].ToLowerInvariant()
                 }
             }
         }
         $null = & powercfg.exe /setactive $PlanGuidOrAlias 2>&1
         if ($LASTEXITCODE -eq 0) {
-            Write-WinForgeLog -Level "OK" -Component "Power" -Message "Switched active power plan to $PlanGuidOrAlias."
-            return $true
+            if ($tuneUltimateAc) {
+                # Tune real AC-only knobs left throttled by stock Ultimate Performance (DC battery values stay intact)
+                $acKnobs = @(
+                    @("2a737441-1930-4402-8d77-b2bebba308a3", "48e6b7a6-50f5-4782-a5d4-53bb8f07e226", "0"),   # USB selective suspend = Disabled
+                    @("0012ee47-9041-4b5d-9b77-535fba8b1442", "6738e2c4-e8a5-4a42-b16a-e040e769756e", "0"),   # Hard disk turn off = Never
+                    @("501a4d13-42af-4429-9fd1-a8218c268e20", "ee12f906-d277-404b-b6da-e5fa1a576df5", "0"),   # PCIe ASPM = Off
+                    @("19cbb8fa-5279-450e-9fac-8a3d5fedd0c1", "12bbebe6-58d6-4636-95bb-3217ef867c1a", "0"),   # Wi-Fi power saving = Max Perf
+                    @("54533251-82be-4824-96c1-47b60b740d00", "893dee8e-2bef-41e0-89c6-b55d0929964c", "100"), # Processor min state = 100%
+                    @("54533251-82be-4824-96c1-47b60b740d00", "bc5038f7-23e0-4960-96da-33abaf5935ec", "100"), # Processor max state = 100%
+                    @("54533251-82be-4824-96c1-47b60b740d00", "0cc5b647-c1df-4637-891a-dec35c318583", "100")  # Core parking min cores = 100%
+                )
+                foreach ($k in $acKnobs) {
+                    $null = & powercfg.exe /setacvalueindex $PlanGuidOrAlias $k[0] $k[1] $k[2] 2>$null
+                }
+                $null = & powercfg.exe /setactive $PlanGuidOrAlias 2>&1
+            }
+            $activeNow = Get-WinForgeActivePowerPlan
+            if ($activeNow -and ($activeNow.Guid -ieq $PlanGuidOrAlias)) {
+                $note = if ($tuneUltimateAc) { " (AC USB/Disk/PCIe/Wi-Fi/CPU tuned)" } else { "" }
+                Write-WinForgeLog -Level "OK" -Component "Power" -Message "Switched & verified active power plan: $($activeNow.Name) ($($activeNow.Guid))$note."
+                return $true
+            }
+            Write-WinForgeLog -Level "WARN" -Component "Power" -Message "Requested power plan $PlanGuidOrAlias, but Windows kept active scheme '$($activeNow.Guid)'."
+            return $false
         }
     } catch { }
     Write-WinForgeLog -Level "WARN" -Component "Power" -Message "Failed to switch power plan ($PlanGuidOrAlias)."
@@ -901,9 +961,24 @@ function Invoke-WinForgeHostsTelemetryGuard {
                 "oca.telemetry.microsoft.com",
                 "sqm.telemetry.microsoft.com",
                 "watson.telemetry.microsoft.com",
+                "watson.microsoft.com",
+                "survey.watson.microsoft.com",
                 "settings-win.data.microsoft.com",
+                "self.events.data.microsoft.com",
+                "mobile.events.data.microsoft.com",
+                "umwatsonc.events.data.microsoft.com",
+                "telemetry.microsoft.com",
+                "telemetry.appex.bing.net",
+                "diagnostics.support.microsoft.com",
+                "feedback.windows.com",
+                "feedback.microsoft-hohm.com",
+                "activity.windows.com",
+                "browser.events.data.msn.com",
+                "compatexchange.cloudapp.net",
+                "statsfe2.ws.microsoft.com",
                 "ads.msn.com",
-                "adnxs.com"
+                "adnxs.com",
+                "ceuswatcab01.blob.core.windows.net"
             )
             $blockLines = @("# BEGIN WINFORGE TELEMETRY GUARD") + ($domains | ForEach-Object { "0.0.0.0 $_" }) + @("# END WINFORGE TELEMETRY GUARD")
             $outText = ($cleaned.TrimEnd() + "`r`n`r`n" + ($blockLines -join "`r`n") + "`r`n")

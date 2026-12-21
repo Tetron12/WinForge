@@ -674,7 +674,7 @@ function Sync-WinForgeUpdateAndPowerUi {
         $idx = 0
         $hasUlt = $false
         foreach ($p in $plans) {
-            if ($p.Name -match 'Ultimate') { $hasUlt = $true }
+            if (Test-WinForgeIsUltimatePowerScheme -Guid $p.Guid -Name $p.Name) { $hasUlt = $true }
             $lbl = if ($p.IsActive) { "$($p.Name) *" } else { $p.Name }
             $ppList += Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = $p.Guid; Display = $lbl })
             if ($p.IsActive) { $activeIdx = $idx }
@@ -690,7 +690,7 @@ function Sync-WinForgeUpdateAndPowerUi {
             if ($sync.SelectedPowerPlanGuid) {
                 for ($pi = 0; $pi -lt $ppList.Count; $pi++) {
                     $rk = [string]$ppList[$pi].RawKey
-                    if (($rk -ieq $sync.SelectedPowerPlanGuid) -or ($sync.SelectedPowerPlanGuid -eq "ULTIMATE" -and ($rk -eq "ULTIMATE" -or $ppList[$pi].Display -match 'Ultimate'))) {
+                    if (($rk -ieq $sync.SelectedPowerPlanGuid) -or ($sync.SelectedPowerPlanGuid -eq "ULTIMATE" -and ($rk -eq "ULTIMATE" -or (Test-WinForgeIsUltimatePowerScheme -Guid $rk -Name $ppList[$pi].Display)))) {
                         $pickedIdx = $pi
                         break
                     }

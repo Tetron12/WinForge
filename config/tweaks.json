@@ -2698,7 +2698,7 @@
     "Title": "Enable Ultimate Performance Power Plan",
     "Category": "Performance",
     "Restart": "",
-    "Description": "Activates the Ultimate Performance power scheme for lower latency and zero CPU core parking (recommended on desktop PCs; reverts to Balanced).",
+    "Description": "Activates Ultimate Performance (reusing localized schemes without duplicates), tunes AC knobs (disables USB selective suspend, disk sleep, PCIe ASPM, Wi-Fi power saving; sets CPU min/max & core parking to 100%), and verifies active scheme. DC battery settings remain untouched.",
     "DefaultSelected": false,
     "Registry": [
       {
@@ -2709,7 +2709,7 @@
         "DefaultValue": "381b4222-f694-41f0-9685-ff5bb260df2e"
       }
     ],
-    "ApplyScript": "powercfg -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61 e9a42b02-d5df-448d-aa00-03f14749eb61 2>$null | Out-Null; powercfg -setactive e9a42b02-d5df-448d-aa00-03f14749eb61",
+    "ApplyScript": "if (-not (Set-WinForgePowerPlan -PlanGuidOrAlias 'ULTIMATE')) { throw 'Failed to activate Ultimate Performance power plan.' }",
     "UndoScript": "powercfg -setactive 381b4222-f694-41f0-9685-ff5bb260df2e"
   },
   {
