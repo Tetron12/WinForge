@@ -63,17 +63,34 @@ function Set-WinForgeExpressRecommendedDefaults {
     if ([string]::IsNullOrWhiteSpace($ProfileKey) -or $ProfileKey -eq "Custom") { $ProfileKey = "EssentialFresh" }
 
     Set-WinForgePresetSelections -ProfileKey $ProfileKey
+    $hasBattery = $false
+    if ($sync.LastTelemetry -and $null -ne $sync.LastTelemetry.HasBattery) {
+        $hasBattery = [bool]$sync.LastTelemetry.HasBattery
+    } elseif (Get-Command Get-WinForgeSystemTelemetry -ErrorAction SilentlyContinue) {
+        try {
+            $hwTel = Get-WinForgeSystemTelemetry
+            if ($hwTel -and $null -ne $hwTel.HasBattery) { $hasBattery = [bool]$hwTel.HasBattery }
+        } catch { }
+    }
     $sync.SelectedSmartMaintenance = $true
-    $sync.SelectedPowerPlanGuid = "ULTIMATE"
+    $sync.SelectedPowerPlanGuid = if ($hasBattery) { "" } else { "ULTIMATE" }
     $sync.SelectedHostsGuard = $true
     $sync.SelectedDns = "__AUTO__"
 
     if ($sync.TweakItems) {
+        $twChanged = $false
         $ultTw = $sync.TweakItems | Where-Object { $_.Id -eq "WinForge_UltimatePerformance" } | Select-Object -First 1
-        if ($ultTw -and $ultTw.StateKey -ne "StatusApplied") {
-            $ultTw.IsSelected = $true
-            Update-WinForgeTweaksView
+        $ptTw  = $sync.TweakItems | Where-Object { $_.Id -eq "FC_DisablePowerThrottling" } | Select-Object -First 1
+        if ($hasBattery) {
+            if ($ultTw -and $ultTw.IsSelected) { $ultTw.IsSelected = $false; $twChanged = $true }
+            if ($ptTw -and $ptTw.IsSelected)   { $ptTw.IsSelected = $false; $twChanged = $true }
+        } else {
+            if ($ultTw -and $ultTw.StateKey -ne "StatusApplied" -and (-not $ultTw.IsSelected)) {
+                $ultTw.IsSelected = $true
+                $twChanged = $true
+            }
         }
+        if ($twChanged) { Update-WinForgeTweaksView }
     }
     if ($sync.Controls) {
         if ($sync.Controls["ChkRestorePoint"]) { $sync.Controls["ChkRestorePoint"].IsChecked = $true }
@@ -92,7 +109,8 @@ function Set-WinForgeExpressRecommendedDefaults {
         }
         Sync-WinForgeUpdateAndPowerUi
     }
-    Write-WinForgeLog -Level "OK" -Component "Profile" -Message "Prepared Recommended Express defaults for '$ProfileKey' (SmartMaint, UltimatePerf, HostsGuard, AutoDNS)."
+    $pwrLabel = if ($hasBattery) { "BalancedKept(Laptop)" } else { "UltimatePerf(Desktop)" }
+    Write-WinForgeLog -Level "OK" -Component "Profile" -Message "Prepared Recommended Express defaults for '$ProfileKey' (SmartMaint, $pwrLabel, HostsGuard, AutoDNS)."
 }
 
 function Get-WinForgeWizardStepOrder {

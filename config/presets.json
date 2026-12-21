@@ -56,7 +56,6 @@
       "FC_EnableEndTaskonTaskbar",
       "FC_ShowFileExtensions",
       "FC_OpenFileExplorerinThisPC",
-      "FC_DisableGameDVR",
       "FC_DisableStickyKeysShortcut",
       "FC_ReduceMenuShowDelay",
       "FC_DisableNetworkThrottling",
@@ -79,20 +78,19 @@
       "FC_DisableEdgeShoppingAssistant",
       "FC_DisableEdgeFirstRunExperience",
       "FC_DisableEdgeUserFeedback",
-      "FC_DisableGameBar",
       "FC_DisableActivityHistory",
       "FC_DisableAppLaunchTracking",
-      "FC_DisableFindMyDevice",
-      "FC_DisableLocationTracking",
-      "FC_DisableStorageSense",
-      "WPFTweaksStorage",
-      "WPFTweaksDisableBGapps",
       "FC_DisableWindowsErrorReporting",
       "WinForge_DisableDeliveryOptimizationP2P",
       "WinForge_DisableConsumerFeatures",
       "WinForge_DisableRemoteAssistance",
       "WinForge_DisableCompatibilityTelemetry",
-      "WinForge_DisableAutoPlay"
+      "WinForge_DisableAutoPlay",
+      "FC_EnableLongPaths",
+      "FC_ShowBSODDetails",
+      "FC_DoNotRestartDevicesAutomatically",
+      "FC_DoNotDownloadDeviceconsandnfo",
+      "FC_HideDuplicateRemovableDrives"
     ],
     "DebloatDefaultSafe": true,
     "ServiceModes": {
@@ -126,17 +124,14 @@
       "gsudo"
     ],
     "Tweaks": [
-      "FC_EnableLongPaths",
       "FC_ShowHiddenFilesandFolders",
       "FC_EnableClassicContextMenus",
       "FC_EnableDarkMode",
-      "FC_ShowBSODDetails",
       "FC_ShowVerboseStatusMessages",
       "FC_AlwaysShowAllTraycons",
       "FC_HideGalleryfromNavigationPane",
       "FC_DisableEnhancePointerPrecision",
-      "FC_DownloadUpdatesButAskBeforenstalling",
-      "FC_DoNotRestartDevicesAutomatically"
+      "FC_DownloadUpdatesButAskBeforenstalling"
     ],
     "DebloatDefaultSafe": true
   },

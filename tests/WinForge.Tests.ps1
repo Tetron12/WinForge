@@ -1312,8 +1312,10 @@ foreach ($pk50 in @($stdP, $devP, $gamP, $minP)) {
 }
 $essApps50 = @("7zip","everything","fxsound","eartrumpet","twinkletray","localsend","notepadplus","vc2015_64","dotnet8")
 $essAppsOk50 = ($stdP.Apps.Count -eq $essApps50.Count) -and (@($essApps50 | Where-Object { $stdP.Apps -notcontains $_ }).Count -eq 0)
-$bgOk50 = ($stdP.Tweaks -contains "WPFTweaksDisableBGapps") -and ($stdP.Tweaks -contains "WPFTweaksTelemetry") -and ($stdP.Tweaks -contains "WPFTweaksWindowsAI") -and ($stdP.Tweaks -contains "WPFTweaksEdgeDebloat") -and ($minP.Tweaks -contains "WPFTweaksTelemetry")
-Assert-True (($tw50.Count -eq 121) -and $newTwOk50 -and $subjOk50 -and $presetIdsOk50 -and $essAppsOk50 -and $bgOk50) "v1.0.0 tweaks: 121 tweaks, 5 new tweaks in all 4 presets, subjective UI tweaks stay optional, EssentialFresh apps curated (Essential: $($stdP.Apps.Count) apps/$($stdP.Tweaks.Count) tweaks, Minimal: $($minP.Tweaks.Count) tweaks)"
+$safeAdded50 = @("FC_EnableLongPaths","FC_ShowBSODDetails","FC_DoNotRestartDevicesAutomatically","FC_DoNotDownloadDeviceconsandnfo","FC_HideDuplicateRemovableDrives")
+$optDropped50 = @("FC_DisableLocationTracking","FC_DisableFindMyDevice","FC_DisableGameBar","FC_DisableGameDVR","WPFTweaksDisableBGapps","FC_DisableStorageSense","WPFTweaksStorage")
+$bgOk50 = (@($safeAdded50 | Where-Object { $stdP.Tweaks -notcontains $_ }).Count -eq 0) -and (@($optDropped50 | Where-Object { $stdP.Tweaks -contains $_ }).Count -eq 0) -and ($stdP.Tweaks -contains "WPFTweaksTelemetry") -and ($stdP.Tweaks -contains "WPFTweaksWindowsAI") -and ($stdP.Tweaks -contains "WPFTweaksEdgeDebloat") -and ($minP.Tweaks -contains "WPFTweaksTelemetry")
+Assert-True (($tw50.Count -eq 121) -and $newTwOk50 -and $subjOk50 -and $presetIdsOk50 -and $essAppsOk50 -and $bgOk50) "v1.0.0 tweaks: 121 tweaks, 5 safe tweaks added, 7 side-effect tweaks kept optional, EssentialFresh apps curated (Essential: $($stdP.Apps.Count) apps/$($stdP.Tweaks.Count) tweaks, Minimal: $($minP.Tweaks.Count) tweaks)"
 
 # 50c. No contradictory registry values across any selected preset (SettingsPageVisibility is token-merged by design)
 $conflicts50 = New-Object System.Collections.Generic.List[string]
@@ -1467,8 +1469,14 @@ if ($expressXamlOk54) {
             (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "__AUTO__"; Display = "Auto" }))
         )
         $sync.Controls["CmbDnsProvider"].ItemsSource = $sync.DnsItems
+        $prevTel54 = $sync.LastTelemetry
+        $sync.LastTelemetry = [PSCustomObject]@{ HasBattery = $true }
         Set-WinForgeExpressRecommendedDefaults -ProfileKey "EssentialFresh"
-        $defOk54 = ($sync.SelectedSmartMaintenance -eq $true) -and ($sync.SelectedPowerPlanGuid -eq "ULTIMATE") -and ($sync.SelectedHostsGuard -eq $true) -and ($sync.SelectedDns -eq "__AUTO__") -and ($sync.Controls["ChkPostCleanup"].IsChecked -eq $true)
+        $lapOk54 = ($sync.SelectedPowerPlanGuid -eq "")
+        $sync.LastTelemetry = [PSCustomObject]@{ HasBattery = $false }
+        Set-WinForgeExpressRecommendedDefaults -ProfileKey "EssentialFresh"
+        $defOk54 = $lapOk54 -and ($sync.SelectedSmartMaintenance -eq $true) -and ($sync.SelectedPowerPlanGuid -eq "ULTIMATE") -and ($sync.SelectedHostsGuard -eq $true) -and ($sync.SelectedDns -eq "__AUTO__") -and ($sync.Controls["ChkPostCleanup"].IsChecked -eq $true)
+        $sync.LastTelemetry = $prevTel54
         Set-WinForgeExpressHomeView -ShowModules $true
         $sync.Controls["ChkExpressOneDrive"].IsChecked = $true
         $sync.Controls["ChkExpressEdge"].IsChecked = $true
