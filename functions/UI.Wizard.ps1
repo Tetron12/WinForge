@@ -541,10 +541,29 @@ function Update-WinForgeReviewSummary {
     if ($sync.Controls["BtnApplyAllSetup"]) {
         $isTestOnly = [bool]($sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked)
         $applyKey = if ($isTestOnly) { "BtnApplyTestOnly" } else { "BtnApplyAllSetup" }
-        $sync.Controls["BtnApplyAllSetup"].Content = Get-WinForgeText -Key $applyKey -FormatArgs @($totalActions)
+        $labelText = Get-WinForgeText -Key $applyKey -FormatArgs @($totalActions)
+        if ($sync.Controls["TxtApplyAllSetup"]) {
+            $sync.Controls["TxtApplyAllSetup"].Text = $labelText
+        } else {
+            $sync.Controls["BtnApplyAllSetup"].Content = $labelText
+        }
+        if ($sync.Controls["IconApplyAllSetup"]) {
+            $sync.Controls["IconApplyAllSetup"].Text = if ($isTestOnly) { [string][char]0xE9D9 } else { [string][char]0xE768 }
+        }
         $bcApply = [System.Windows.Media.BrushConverter]::new()
-        $sync.Controls["BtnApplyAllSetup"].Background = $bcApply.ConvertFromString($(if ($isTestOnly) { "#0F766E" } else { "#2563EB" }))
-        $sync.Controls["BtnApplyAllSetup"].BorderBrush = $bcApply.ConvertFromString($(if ($isTestOnly) { "#14B8A6" } else { "#3B82F6" }))
+        $grad = New-Object System.Windows.Media.LinearGradientBrush
+        $grad.StartPoint = New-Object System.Windows.Point(0, 0)
+        $grad.EndPoint   = New-Object System.Windows.Point(0, 1)
+        if ($isTestOnly) {
+            $grad.GradientStops.Add((New-Object System.Windows.Media.GradientStop([System.Windows.Media.ColorConverter]::ConvertFromString("#14B8A6"), 0.0)))
+            $grad.GradientStops.Add((New-Object System.Windows.Media.GradientStop([System.Windows.Media.ColorConverter]::ConvertFromString("#0F766E"), 1.0)))
+            $sync.Controls["BtnApplyAllSetup"].BorderBrush = $bcApply.ConvertFromString("#2DD4BF")
+        } else {
+            $grad.GradientStops.Add((New-Object System.Windows.Media.GradientStop([System.Windows.Media.ColorConverter]::ConvertFromString("#3B82F6"), 0.0)))
+            $grad.GradientStops.Add((New-Object System.Windows.Media.GradientStop([System.Windows.Media.ColorConverter]::ConvertFromString("#1D4ED8"), 1.0)))
+            $sync.Controls["BtnApplyAllSetup"].BorderBrush = $bcApply.ConvertFromString("#60A5FA")
+        }
+        $sync.Controls["BtnApplyAllSetup"].Background = $grad
         if (-not $sync.IsApplyingSetup) {
             $sync.Controls["BtnApplyAllSetup"].IsEnabled = ($totalActions -gt 0)
         }
@@ -746,11 +765,10 @@ function New-WinForgeAiReviewPrompt {
     $devType = if ($tel -and $tel.HasBattery) { "Laptop (HasBattery=True)" } elseif ($tel) { "Desktop (HasBattery=False)" } else { "Unknown" }
 
     $lines = [System.Collections.Generic.List[string]]::new()
-    $lines.Add((Get-WinForgeText -Key "ReportAiPromptIntro"))
-    $lines.Add("")
     $lines.Add("## System Info")
     if ($tel) {
-        $lines.Add("- OS: $($tel.OSCaption) (Build $($tel.OSBuild))")
+        $osBuildFmt = if ([string]$tel.OSBuild -match 'Build') { [string]$tel.OSBuild } else { "Build $($tel.OSBuild)" }
+        $lines.Add("- OS: $($tel.OSCaption) ($osBuildFmt)")
         $lines.Add("- CPU: $($tel.CPUName)")
         $lines.Add("- RAM: $($tel.RAMTotalGB) GB")
         $lines.Add("- Device: $devType")

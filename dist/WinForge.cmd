@@ -7723,10 +7723,29 @@ function Update-WinForgeReviewSummary {
     if ($sync.Controls["BtnApplyAllSetup"]) {
         $isTestOnly = [bool]($sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked)
         $applyKey = if ($isTestOnly) { "BtnApplyTestOnly" } else { "BtnApplyAllSetup" }
-        $sync.Controls["BtnApplyAllSetup"].Content = Get-WinForgeText -Key $applyKey -FormatArgs @($totalActions)
+        $labelText = Get-WinForgeText -Key $applyKey -FormatArgs @($totalActions)
+        if ($sync.Controls["TxtApplyAllSetup"]) {
+            $sync.Controls["TxtApplyAllSetup"].Text = $labelText
+        } else {
+            $sync.Controls["BtnApplyAllSetup"].Content = $labelText
+        }
+        if ($sync.Controls["IconApplyAllSetup"]) {
+            $sync.Controls["IconApplyAllSetup"].Text = if ($isTestOnly) { [string][char]0xE9D9 } else { [string][char]0xE768 }
+        }
         $bcApply = [System.Windows.Media.BrushConverter]::new()
-        $sync.Controls["BtnApplyAllSetup"].Background = $bcApply.ConvertFromString($(if ($isTestOnly) { "#0F766E" } else { "#2563EB" }))
-        $sync.Controls["BtnApplyAllSetup"].BorderBrush = $bcApply.ConvertFromString($(if ($isTestOnly) { "#14B8A6" } else { "#3B82F6" }))
+        $grad = New-Object System.Windows.Media.LinearGradientBrush
+        $grad.StartPoint = New-Object System.Windows.Point(0, 0)
+        $grad.EndPoint   = New-Object System.Windows.Point(0, 1)
+        if ($isTestOnly) {
+            $grad.GradientStops.Add((New-Object System.Windows.Media.GradientStop([System.Windows.Media.ColorConverter]::ConvertFromString("#14B8A6"), 0.0)))
+            $grad.GradientStops.Add((New-Object System.Windows.Media.GradientStop([System.Windows.Media.ColorConverter]::ConvertFromString("#0F766E"), 1.0)))
+            $sync.Controls["BtnApplyAllSetup"].BorderBrush = $bcApply.ConvertFromString("#2DD4BF")
+        } else {
+            $grad.GradientStops.Add((New-Object System.Windows.Media.GradientStop([System.Windows.Media.ColorConverter]::ConvertFromString("#3B82F6"), 0.0)))
+            $grad.GradientStops.Add((New-Object System.Windows.Media.GradientStop([System.Windows.Media.ColorConverter]::ConvertFromString("#1D4ED8"), 1.0)))
+            $sync.Controls["BtnApplyAllSetup"].BorderBrush = $bcApply.ConvertFromString("#60A5FA")
+        }
+        $sync.Controls["BtnApplyAllSetup"].Background = $grad
         if (-not $sync.IsApplyingSetup) {
             $sync.Controls["BtnApplyAllSetup"].IsEnabled = ($totalActions -gt 0)
         }
@@ -7928,11 +7947,10 @@ function New-WinForgeAiReviewPrompt {
     $devType = if ($tel -and $tel.HasBattery) { "Laptop (HasBattery=True)" } elseif ($tel) { "Desktop (HasBattery=False)" } else { "Unknown" }
 
     $lines = [System.Collections.Generic.List[string]]::new()
-    $lines.Add((Get-WinForgeText -Key "ReportAiPromptIntro"))
-    $lines.Add("")
     $lines.Add("## System Info")
     if ($tel) {
-        $lines.Add("- OS: $($tel.OSCaption) (Build $($tel.OSBuild))")
+        $osBuildFmt = if ([string]$tel.OSBuild -match 'Build') { [string]$tel.OSBuild } else { "Build $($tel.OSBuild)" }
+        $lines.Add("- OS: $($tel.OSCaption) ($osBuildFmt)")
         $lines.Add("- CPU: $($tel.CPUName)")
         $lines.Add("- RAM: $($tel.RAMTotalGB) GB")
         $lines.Add("- Device: $devType")
@@ -8667,11 +8685,7 @@ $sync.XamlText = @'
                             <Border x:Name="Track" Grid.Column="0" Width="38" Height="20" CornerRadius="10"
                                     Background="#2B313C" BorderBrush="#363D4B" BorderThickness="1" VerticalAlignment="Center">
                                 <Ellipse x:Name="Knob" Width="14" Height="14" Fill="#CBD5E1"
-                                         HorizontalAlignment="Left" VerticalAlignment="Center" Margin="2,0,0,0">
-                                    <Ellipse.RenderTransform>
-                                        <TranslateTransform x:Name="KnobTrans" X="0"/>
-                                    </Ellipse.RenderTransform>
-                                </Ellipse>
+                                         HorizontalAlignment="Left" VerticalAlignment="Center" Margin="2,0,0,0"/>
                             </Border>
                             <ContentPresenter Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center"/>
                         </Grid>
@@ -8680,20 +8694,8 @@ $sync.XamlText = @'
                                 <Setter TargetName="Track" Property="Background" Value="#3B82F6"/>
                                 <Setter TargetName="Track" Property="BorderBrush" Value="#3B82F6"/>
                                 <Setter TargetName="Knob" Property="Fill" Value="#FFFFFF"/>
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="KnobTrans" Storyboard.TargetProperty="X" To="18" Duration="0:0:0.15"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="KnobTrans" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.15"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
+                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+                                <Setter TargetName="Knob" Property="Margin" Value="0,0,2,0"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Track" Property="BorderBrush" Value="#3B82F6"/>
@@ -8704,10 +8706,10 @@ $sync.XamlText = @'
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Cursor" Value="Arrow"/>
-                                <Setter Property="Opacity" Value="0.65"/>
-                                <Setter TargetName="Track" Property="Background" Value="#373D47"/>
-                                <Setter TargetName="Track" Property="BorderBrush" Value="#474E5B"/>
-                                <Setter TargetName="Knob" Property="Fill" Value="#9CA3AF"/>
+                                <Setter Property="Opacity" Value="0.72"/>
+                                <Setter TargetName="Track" Property="Background" Value="#343A46"/>
+                                <Setter TargetName="Track" Property="BorderBrush" Value="#4B5563"/>
+                                <Setter TargetName="Knob" Property="Fill" Value="#CBD5E1"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -8844,6 +8846,64 @@ $sync.XamlText = @'
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="bd" Property="BorderBrush" Value="#C9D1D9"/>
                                 <Setter TargetName="bd" Property="BorderThickness" Value="1.8"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Hero Action Button (Review Confirmation CTA) -->
+        <Style x:Key="HeroActionBtn" TargetType="Button">
+            <Setter Property="Background">
+                <Setter.Value>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#3B82F6" Offset="0"/>
+                        <GradientStop Color="#2563EB" Offset="1"/>
+                    </LinearGradientBrush>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="30,0"/>
+            <Setter Property="Height" Value="44"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="#60A5FA"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10" ClipToBounds="True">
+                            <Border.Effect>
+                                <DropShadowEffect Color="#000000" BlurRadius="14" ShadowDepth="2" Opacity="0.3"/>
+                            </Border.Effect>
+                            <Grid>
+                                <Border CornerRadius="9,9,0,0" BorderThickness="0,1,0,0" BorderBrush="#48FFFFFF" VerticalAlignment="Top" Height="10" IsHitTestVisible="False"/>
+                                <Border x:Name="hoverTint" CornerRadius="9" Background="#FFFFFF" Opacity="0" IsHitTestVisible="False"/>
+                                <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="hoverTint" Property="Opacity" Value="0.1"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="hoverTint" Property="Opacity" Value="0"/>
+                                <Setter TargetName="bd" Property="Opacity" Value="0.9"/>
+                                <Setter TargetName="bd" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <TranslateTransform Y="1"/>
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="bd" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="bd" Property="BorderBrush" Value="#FFFFFF"/>
+                                <Setter TargetName="bd" Property="BorderThickness" Value="1.5"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -9075,8 +9135,8 @@ $sync.XamlText = @'
                             <Grid MaxWidth="920" HorizontalAlignment="Stretch">
                                 <!-- Win11Debloat Clean Mode Home -->
                                 <Grid x:Name="GridHomeMain" Visibility="Visible">
-                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                        <Grid MinHeight="380">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <Grid VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
                                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440" Margin="0,8,0,8">
                                             <Border x:Name="HomeEmblemCard" Width="72" Height="72" Background="Transparent" HorizontalAlignment="Center" Margin="0,0,0,12">
                                                 <Image x:Name="ImgHomeLogo" Width="68" Height="68" RenderOptions.BitmapScalingMode="HighQuality" Stretch="Uniform" VerticalAlignment="Center" HorizontalAlignment="Center"/>
@@ -9471,21 +9531,26 @@ $sync.XamlText = @'
 
                         <!-- PAGE 5: APPLY, REVIEW & RESTORE POINTS -->
                         <TabItem Header="Review &amp; Apply">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <Grid MinHeight="380">
-                                <StackPanel MaxWidth="680" VerticalAlignment="Center" HorizontalAlignment="Stretch" Margin="0,10,0,12">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <Grid VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+                                <StackPanel MaxWidth="640" VerticalAlignment="Center" HorizontalAlignment="Stretch" Margin="20,8">
 
                                     <!-- Ultra-Minimal Confirmation Hero -->
-                                    <TextBlock Tag="loc:LblReviewConfirmTitle" Text="Are you sure?" FontSize="26" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center" Margin="0,0,0,20"/>
+                                    <TextBlock Tag="loc:LblReviewConfirmTitle" Text="Are you sure?" FontSize="26" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center" Margin="0,0,0,22"/>
 
                                     <!-- Primary Action + Secondary Controls (Test Mode & Copy Changes) -->
-                                    <Button x:Name="BtnApplyAllSetup" Style="{StaticResource PrimaryBtn}" Height="40" Padding="30,0" FontSize="13.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,0,0,18" Content="Apply Setup"/>
+                                    <Button x:Name="BtnApplyAllSetup" Style="{StaticResource HeroActionBtn}" FontSize="14" HorizontalAlignment="Center" Margin="0,0,0,18">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock x:Name="IconApplyAllSetup" Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#FFFFFF" Margin="0,1,9,0" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtApplyAllSetup" Text="Apply Setup" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
 
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,16">
-                                        <CheckBox x:Name="ChkDryRunGui" Style="{StaticResource PillToggleSwitch}" IsChecked="False" VerticalAlignment="Center" Margin="0,0,20,0">
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,18">
+                                        <CheckBox x:Name="ChkDryRunGui" Style="{StaticResource PillToggleSwitch}" IsChecked="False" VerticalAlignment="Center" Margin="0,0,18,0">
                                             <TextBlock Tag="loc:OptDryRunShort" Text="Test mode" Foreground="#94A3B8" FontSize="12"/>
                                         </CheckBox>
-                                        <Button x:Name="BtnReviewCopyAi" Style="{StaticResource SecondaryBtn}" Height="34" Padding="14,0" FontSize="12" Tag="tip:TipCopyForAi" ToolTip="Copies every queued change and exact command as an AI-ready prompt.">
+                                        <Button x:Name="BtnReviewCopyAi" Style="{StaticResource SecondaryBtn}" Height="32" Padding="13,0" FontSize="12" Tag="tip:TipCopyForAi" ToolTip="Copies every queued change and exact command as an AI-ready prompt.">
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                 <TextBlock x:Name="IconReviewCopyAi" Text="&#xE8C8;" FontFamily="Segoe MDL2 Assets" FontSize="11.5" Foreground="#94A3B8" Margin="0,0,7,0" VerticalAlignment="Center"/>
                                                 <TextBlock x:Name="TxtReviewCopyAi" Tag="loc:BtnCopyForAi" Text="Copy changes" VerticalAlignment="Center"/>
