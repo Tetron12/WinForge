@@ -17,9 +17,9 @@
     </shell:WindowChrome.WindowChrome>
 
     <Window.Resources>
-        <SolidColorBrush x:Key="SparkleBg" Color="#111317"/>
-        <SolidColorBrush x:Key="SparkleCard" Color="#181B21"/>
-        <SolidColorBrush x:Key="SparkleBorder" Color="#262B35"/>
+        <SolidColorBrush x:Key="WfBg" Color="#111317"/>
+        <SolidColorBrush x:Key="WfCard" Color="#181B21"/>
+        <SolidColorBrush x:Key="WfBorder" Color="#262B35"/>
         <SolidColorBrush x:Key="SparkleTextSecondary" Color="#8B949E"/>
 
         <SolidColorBrush x:Key="PrimaryBtnBrush" Color="#2563EB"/>
@@ -408,8 +408,8 @@
 
         <!-- Sparkle Card Container Style -->
         <Style x:Key="CardBorder" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource SparkleCard}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource SparkleBorder}"/>
+            <Setter Property="Background" Value="{StaticResource WfCard}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource WfBorder}"/>
             <Setter Property="BorderThickness" Value="1.2"/>
             <Setter Property="CornerRadius" Value="13"/>
             <Setter Property="Padding" Value="14,12"/>
@@ -493,7 +493,7 @@
         </Style>
     </Window.Resources>
 
-    <Border x:Name="RootWindowBorder" Background="{StaticResource SparkleBg}" BorderBrush="{StaticResource SparkleBorder}" BorderThickness="1">
+    <Border x:Name="RootWindowBorder" Background="{StaticResource WfBg}" BorderBrush="{StaticResource WfBorder}" BorderThickness="1">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="46"/>
@@ -503,7 +503,7 @@
             </Grid.RowDefinitions>
 
             <!-- CUSTOM SLIM FRAMELESS TITLEBAR (Left Language Pill + Right Window Controls) -->
-            <Border Grid.Row="0" Background="{StaticResource SparkleBg}" BorderBrush="#22262E" BorderThickness="0,0,0,1" Padding="10,0,0,0">
+            <Border Grid.Row="0" Background="{StaticResource WfBg}" BorderBrush="#22262E" BorderThickness="0,0,0,1" Padding="10,0,0,0">
                 <DockPanel LastChildFill="True">
                     <!-- Right Caption Buttons -->
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
@@ -555,7 +555,7 @@
             </Border>
 
             <!-- MAIN BODY: CLEAN SOLID GRAPHITE CANVAS -->
-            <Grid x:Name="GridMainBody" Grid.Row="1" Background="{StaticResource SparkleBg}" ClipToBounds="True">
+            <Grid x:Name="GridMainBody" Grid.Row="1" Background="{StaticResource WfBg}" ClipToBounds="True">
                 <Grid Margin="22,14,22,12">
                     <TabControl x:Name="MainTabs" Background="Transparent" BorderThickness="0" Padding="0">
                         <TabControl.ItemContainerStyle>
@@ -564,7 +564,7 @@
                             </Style>
                         </TabControl.ItemContainerStyle>
 
-                        <!-- PAGE 0: WIN11DEBLOAT-STYLE CLEAN WELCOME HOME & EXPRESS MODULES -->
+                        <!-- VIEW 0: WELCOME HOME & OPTIONAL WINDOWS COMPONENTS -->
                         <TabItem Header="Home">
                             <Grid MaxWidth="920" HorizontalAlignment="Stretch">
                                 <!-- Win11Debloat Clean Mode Home -->
@@ -598,7 +598,7 @@
                                             <TextBlock Tag="loc:ExpressStep1Title" Text="Optional Windows Components" FontSize="19" FontWeight="SemiBold" Foreground="#FFFFFF" TextWrapping="Wrap" Margin="0,2,0,14"/>
 
                                             <UniformGrid Columns="2" Margin="-5,0,-5,4">
-                                                <Border CornerRadius="10" Margin="5,0,5,10" Padding="15,13" BorderThickness="1">
+                                                <Border x:Name="CardExpressOneDrive" Cursor="Hand" CornerRadius="10" Margin="5,0,5,10" Padding="15,13" BorderThickness="1">
                                                     <Border.Style>
                                                         <Style TargetType="Border">
                                                             <Setter Property="Background" Value="#161A22"/>
@@ -632,7 +632,7 @@
                                                     </DockPanel>
                                                 </Border>
 
-                                                <Border CornerRadius="10" Margin="5,0,5,10" Padding="15,13" BorderThickness="1">
+                                                <Border x:Name="CardExpressEdge" Cursor="Hand" CornerRadius="10" Margin="5,0,5,10" Padding="15,13" BorderThickness="1">
                                                     <Border.Style>
                                                         <Style TargetType="Border">
                                                             <Setter Property="Background" Value="#161A22"/>
@@ -666,7 +666,7 @@
                                                     </DockPanel>
                                                 </Border>
 
-                                                <Border CornerRadius="10" Margin="5,0,5,10" Padding="15,13" BorderThickness="1">
+                                                <Border x:Name="CardExpressDefender" Cursor="Hand" CornerRadius="10" Margin="5,0,5,10" Padding="15,13" BorderThickness="1">
                                                     <Border.Style>
                                                         <Style TargetType="Border">
                                                             <Setter Property="Background" Value="#161A22"/>
@@ -700,7 +700,7 @@
                                                     </DockPanel>
                                                 </Border>
 
-                                                <Border CornerRadius="10" Margin="5,0,5,10" Padding="15,13" BorderThickness="1">
+                                                <Border x:Name="CardExpressXbox" Cursor="Hand" CornerRadius="10" Margin="5,0,5,10" Padding="15,13" BorderThickness="1">
                                                     <Border.Style>
                                                         <Style TargetType="Border">
                                                             <Setter Property="Background" Value="#161A22"/>
@@ -766,7 +766,7 @@
                             </Grid>
                         </TabItem>
 
-                        <!-- PAGE 1: MODULAR APPLICATIONS INSTALLER (Clean Search + Brand-Icon Grid) -->
+                        <!-- VIEW 1: MODULAR APPLICATIONS INSTALLER (Clean Search + Brand-Icon Grid) -->
                         <TabItem Header="Apps">
                             <Grid>
                                 <Grid.RowDefinitions>
@@ -963,7 +963,7 @@
                             </Grid>
                         </TabItem>
 
-                        <!-- PAGE 5: APPLY, REVIEW & RESTORE POINTS -->
+                        <!-- VIEW 2: CONFIRM, APPLY & ROLLBACK -->
                         <TabItem Header="Review &amp; Apply">
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <Grid VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
@@ -1116,7 +1116,7 @@
                                                 <Button x:Name="BtnExportSetupReport" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" Margin="0,2,6,2" Tag="loc:BtnExportReport" Content="Save Report"/>
                                                 <Button x:Name="BtnExportHtmlReport" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" Margin="0,2,6,2" Tag="loc:BtnExportHtmlReport" Content="Save HTML Report"/>
                                                 <Button x:Name="BtnRetryFailed" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" Margin="0,2,6,2" Tag="loc:BtnRetryFailed" Content="Retry Failed" Visibility="Collapsed" BorderBrush="#2E3440" Foreground="#FDE68A"/>
-                                                <Button x:Name="BtnReviewRollback" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" Margin="0,2,6,2" Tag="loc:BtnRollbackChanges" Content="Undo Changes" Visibility="Collapsed" BorderBrush="#2E3440" Foreground="#FDE68A"/>
+                                                <Button x:Name="BtnReviewRollback" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" Margin="0,2,6,2" Tag="loc:BtnRollbackChanges" Content="Undo Registry Tweaks" ToolTip="Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)." Visibility="Collapsed" BorderBrush="#2E3440" Foreground="#FDE68A"/>
                                                 <Button x:Name="BtnReviewRestartExplorer" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" Margin="0,2,6,2" Tag="loc:BtnRestartExplorer" Content="Restart Explorer"/>
                                                 <Button x:Name="BtnRebootNow" Style="{StaticResource SecondaryBtn}" Height="28" Padding="10,0" Margin="0,2,0,2" Tag="loc:BtnRebootNow" Content="Restart Now" Visibility="Collapsed"/>
                                             </WrapPanel>
@@ -1132,7 +1132,7 @@
             </Grid>
 
             <!-- BOTTOM WIZARD NAVIGATION BAR -->
-            <Border x:Name="WizardNavBar" Grid.Row="2" Background="{StaticResource SparkleBg}" BorderBrush="#22262E" BorderThickness="0,1,0,0" Padding="18,8" Visibility="Collapsed">
+            <Border x:Name="WizardNavBar" Grid.Row="2" Background="{StaticResource WfBg}" BorderBrush="#22262E" BorderThickness="0,1,0,0" Padding="18,8" Visibility="Collapsed">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>

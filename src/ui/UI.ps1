@@ -246,6 +246,33 @@ function Show-WinForgeUI {
             Sync-WinForgeDefenderTamperBanner
         }
     }
+
+    # Whole-card click toggles the associated Optional Windows Component switch (skips clicks originating on the switch itself)
+    $expressCardMap = @{
+        "CardExpressOneDrive" = "ChkExpressOneDrive"
+        "CardExpressEdge"     = "ChkExpressEdge"
+        "CardExpressDefender" = "ChkExpressDefender"
+        "CardExpressXbox"     = "ChkExpressXbox"
+    }
+    foreach ($cardKey in $expressCardMap.Keys) {
+        $cardEl = $sync.Controls[$cardKey]
+        $chkKey = $expressCardMap[$cardKey]
+        if ($cardEl -and $sync.Controls[$chkKey]) {
+            $cardEl.Add_MouseLeftButtonUp({
+                param($sender, $e)
+                $cur = $e.OriginalSource -as [System.Windows.DependencyObject]
+                while ($cur -and $cur -ne $sender) {
+                    if ($cur -is [System.Windows.Controls.Primitives.ToggleButton]) { return }
+                    $cur = [System.Windows.Media.VisualTreeHelper]::GetParent($cur)
+                }
+                $cb = $sync.Controls[$chkKey]
+                if ($cb -and $cb.IsEnabled) {
+                    $cb.IsChecked = -not [bool]$cb.IsChecked
+                    $e.Handled = $true
+                }
+            }.GetNewClosure())
+        }
+    }
     if ($sync.Controls["BtnExpressOpenSecurity"]) {
         $sync.Controls["BtnExpressOpenSecurity"].Add_Click({
             try { Start-Process "windowsdefender://threatsettings" } catch {
@@ -497,9 +524,8 @@ function Show-WinForgeUI {
         if ($sync.ContentRenderedDone) { return }
         $sync.ContentRenderedDone = $true
 
-        if ($sync.LazyGzipConfigs -and $sync.LazyGzipConfigs.ContainsKey("catalog_i18n") -and (-not $sync.configs.catalog_i18n) -and (Get-Command Expand-WinForgeGzipJson -ErrorAction SilentlyContinue)) {
-            $sync.configs.catalog_i18n = Expand-WinForgeGzipJson $sync.LazyGzipConfigs["catalog_i18n"]
-            $sync.LazyGzipConfigs.Remove("catalog_i18n")
+        if ($sync.CurrentLocale -and $sync.CurrentLocale -ne "en-US" -and (Get-Command Import-WinForgeCatalogI18n -ErrorAction SilentlyContinue)) {
+            $null = Import-WinForgeCatalogI18n -LocaleCode $sync.CurrentLocale
         }
 
         Initialize-WinForgeCatalogModels

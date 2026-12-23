@@ -44,10 +44,9 @@ namespace WinForge {
 }
 
 function Register-WinForgeChromeControls {
-    <# Wires Sparkle/Win11Debloat custom frameless titlebar buttons, maximize margin adjustment, and collapsible rail toggle. #>
+    <# Wires custom frameless titlebar buttons and maximize margin adjustment. #>
     param([Parameter(Mandatory = $true)][System.Windows.Window]$Window)
 
-    $sync.SidebarCollapsed = $false
     $updateMaxState = {
         $isMax = ($Window.WindowState -eq [System.Windows.WindowState]::Maximized)
         if ($sync.Controls["TxtWindowMaxGlyph"]) {
@@ -163,7 +162,6 @@ function Invoke-WinForgeElevate {
         Write-WinForgeLog -Level "WARN" -Component "Elevation" -Message "Unable to locate or stage WinForge script for UAC elevation."
         return $false
     }
-    $isTmpEntry = ($entry -like "*winforge_uac_entry.ps1")
     $statePath = Join-Path $workDir "elevate_state.json"
     try {
         $sync["PendingAutoApplyAfterElevate"] = [bool]$AutoApply
@@ -190,7 +188,6 @@ function Invoke-WinForgeElevate {
     } catch {
         $sync["PendingAutoApplyAfterElevate"] = $false
         Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue
-        if ($isTmpEntry) { Remove-Item -LiteralPath $entry -Force -ErrorAction SilentlyContinue }
         Write-WinForgeLog -Level "WARN" -Component "Elevation" -Message "Elevation cancelled or failed: $($_.Exception.Message)"
         return $false
     }

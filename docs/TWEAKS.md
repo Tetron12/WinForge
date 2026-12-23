@@ -1,8 +1,8 @@
 # WinForge Tweaks Reference
 
-Auto-generated from `config/tweaks.json` (121 tweaks). Every registry change is backed up to `%TEMP%\WinForge\backups\` before applying and can be rolled back with `-RestoreSnapshot` or `-Revert`.
+Auto-generated from `config/tweaks.json` (121 tweaks) via `python tools/generate_tweaks_doc.py`. Every registry change is backed up to `%TEMP%\WinForge\backups\` before applying and can be rolled back with `-RestoreSnapshot` or `-Revert`.
 
-| ID | Category | Title | Default (Standard) | Reversible | Description |
+| ID | Category | Title | Default | Reversible | Description |
 | --- | --- | --- | :---: | :---: | --- |
 | `FC_DisableFileExplorerAds` | Ads | Disable File Explorer Ads | Yes | Yes | Disables sync provider notifications (OneDrive ads) in the File Explorer status bar. |
 | `FC_DisableFinishSetupAds` | Ads | Disable Finish Setup Ads | Yes | Yes | Stops Windows from showing setup prompts and ads after user profile creation. |

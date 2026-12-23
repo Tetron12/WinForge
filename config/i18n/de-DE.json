@@ -1,0 +1,1029 @@
+{
+  "Apps": {
+    "brave": {
+      "Description": "Brave ist ein datenschutzorientierter Webbrowser, der Werbung und Tracker blockiert und so ein schnelleres und sichereres Surferlebnis bietet."
+    },
+    "chrome": {
+      "Description": "Google Chrome ist ein weit verbreiteter Webbrowser, der für seine Geschwindigkeit, Einfachheit und nahtlose Integration mit Google-Diensten bekannt ist."
+    },
+    "edge": {
+      "Description": "Microsoft Edge ist ein moderner, auf Chromium basierender Webbrowser, der Leistung, Sicherheit und Integration mit Microsoft-Diensten bietet."
+    },
+    "firefox": {
+      "Description": "Mozilla Firefox ist ein Open-Source-Webbrowser, der für seine Anpassungsoptionen, Datenschutzfunktionen und Erweiterungen bekannt ist."
+    },
+    "librewolf": {
+      "Description": "LibreWolf ist ein datenschutzorientierter Webbrowser auf Basis von Firefox mit zusätzlichen Datenschutz- und Sicherheitsverbesserungen."
+    },
+    "opera": {
+      "Description": "Opera ist ein Chromium-basierter Webbrowser mit integriertem Werbeblocker, kostenlosem VPN und anpassbaren Arbeitsbereichen."
+    },
+    "tor": {
+      "Description": "Der Tor-Browser ist für anonymes Surfen im Internet konzipiert und nutzt das Tor-Netzwerk, um die Privatsphäre und Sicherheit der Benutzer zu schützen."
+    },
+    "vivaldi": {
+      "Description": "Vivaldi ist ein hochgradig anpassbarer Webbrowser mit Schwerpunkt auf Benutzerpersonalisierung und Produktivitätsfunktionen."
+    },
+    "ZenBrowser": {
+      "Description": "Der moderne, datenschutzorientierte und leistungsorientierte Browser, der auf Firefox basiert."
+    },
+    "discord": {
+      "Description": "Discord ist eine beliebte Kommunikationsplattform mit Sprach-, Video- und Text-Chat, die für Gamer entwickelt wurde, aber von einer Vielzahl von Communities genutzt wird."
+    },
+    "matrix": {
+      "Description": "Element ist ein Client für Matrix; ein offenes Netzwerk für sichere, dezentrale Kommunikation."
+    },
+    "protonmail": {
+      "Description": "Proton Mail ist ein Ende-zu-Ende-verschlüsselter E-Mail-Dienst von Proton, der Ihre Privatsphäre durch Verschlüsselung ohne Zugriff schützt."
+    },
+    "signal": {
+      "Description": "Signal ist eine datenschutzorientierte Messaging-App, die eine End-to-End-Verschlüsselung für sichere und private Kommunikation bietet."
+    },
+    "slack": {
+      "Description": "Slack ist ein Kollaborations-Hub, der Teams verbindet und die Kommunikation über Kanäle, Messaging und Dateifreigabe erleichtert."
+    },
+    "teams": {
+      "Description": "Microsoft Teams ist eine Kollaborationsplattform, die sich in Office 365 integrieren lässt und Chat, Videokonferenzen, Dateifreigabe und mehr bietet."
+    },
+    "teamspeak6": {
+      "Description": "TEAMSPEAK. DEIN TEAM. DEINE REGELN. Nutzen Sie kristallklaren Sound, um plattformübergreifend mit Ihren Teamkollegen zu kommunizieren – mit Sicherheit auf Militärniveau, verzögerungsfreier Leistung und beispielloser Zuverlässigkeit und Betriebszeit."
+    },
+    "telegram": {
+      "Description": "Telegram ist eine cloudbasierte Instant-Messaging-App, die für ihre Sicherheitsfunktionen, Geschwindigkeit und Einfachheit bekannt ist."
+    },
+    "thunderbird": {
+      "Description": "Mozilla Thunderbird ist ein kostenloser Open-Source-E-Mail-Client, News-Client und Chat-Client mit erweiterten Funktionen."
+    },
+    "whatsapp": {
+      "Description": "WhatsApp Desktop ist die offizielle Windows-Desktop-Messaging-App von Meta, die über den Microsoft Store vertrieben wird."
+    },
+    "zoom": {
+      "Description": "Zoom ist ein beliebter Videokonferenz- und Webkonferenzdienst für Online-Meetings, Webinare und Gemeinschaftsprojekte."
+    },
+    "1password": {
+      "Description": "1Password ist ein Passwort-Manager, mit dem Sie Ihre Passwörter sicher speichern und verwalten können."
+    },
+    "7zip": {
+      "Description": "7-Zip ist ein kostenloses Open-Source-Dienstprogramm zur Dateiarchivierung. Es unterstützt mehrere Komprimierungsformate und bietet eine hohe Komprimierungsrate, was es zu einer beliebten Wahl für die Dateikomprimierung macht."
+    },
+    "anydesk": {
+      "Description": "AnyDesk ist eine Remote-Desktop-Software, die es Benutzern ermöglicht, aus der Ferne auf Computer zuzugreifen und diese zu steuern. Es ist für seine schnelle Verbindung und geringe Latenz bekannt."
+    },
+    "autohotkey": {
+      "Description": "AutoHotkey ist eine Skriptsprache für Windows, mit der Benutzer benutzerdefinierte Automatisierungsskripte und Makros erstellen können. Es wird häufig zum Automatisieren wiederkehrender Aufgaben und zum Anpassen von Tastaturkürzeln verwendet."
+    },
+    "CloudflareWARP": {
+      "Description": "WARP ist ein Freemium-VPN-Dienst von Cloudflare. Beinhaltet die Nutzung des DNS von Cloudflare"
+    },
+    "crystaldiskinfo": {
+      "Description": "Crystal Disk Info ist ein Tool zur Überwachung des Festplattenzustands, das Informationen über den Status und die Leistung von Festplatten bereitstellt. Es hilft Benutzern, potenzielle Probleme vorherzusehen und den Zustand des Laufwerks zu überwachen."
+    },
+    "crystaldiskmark": {
+      "Description": "Crystal Disk Mark ist ein Festplatten-Benchmarking-Tool, das die Lese- und Schreibgeschwindigkeiten von Speichergeräten misst. Es hilft Benutzern, die Leistung ihrer Festplatten und SSDs einzuschätzen."
+    },
+    "dropbox": {
+      "Description": "Dropbox ist ein Cloud-Speicher-Client zum Synchronisieren von Dateien, zum Teilen von Inhalten und zum Bereithalten von Dokumenten auf allen Geräten."
+    },
+    "enteauth": {
+      "Description": "Ente Auth ist eine kostenlose, plattformübergreifende, Ende-zu-Ende-verschlüsselte Authentifizierungs-App."
+    },
+    "everything": {
+      "Description": "Everything ist eine Suchmaschine, die Dateien und Ordner für Windows sofort anhand des Dateinamens findet. Im Gegensatz zur Windows-Suche zeigt Everything zunächst alle Dateien und Ordner auf Ihrem Computer an (daher der Name Everything). Sie geben einen Suchfilter ein, um die angezeigten Dateien und Ordner einzuschränken."
+    },
+    "googledrive": {
+      "Description": "Dateisynchronisierung auf allen Geräten, die alle mit Ihrem Google-Konto verknüpft sind."
+    },
+    "xeheditor": {
+      "Description": "HxD ist ein kostenloser Hex-Editor, mit dem Sie Binärdateien bearbeiten, anzeigen, durchsuchen und analysieren können."
+    },
+    "keepassxc": {
+      "Description": "KeePassXC ist ein moderner, sicherer und quelloffener Passwort-Manager, der Ihre vertraulichsten Informationen speichert und verwaltet. Sie können KeePassXC auf Windows-, macOS- und Linux-Systemen ausführen. KeePassXC ist für Personen mit extrem hohen Ansprüchen an die sichere Verwaltung persönlicher Daten gedacht. Es speichert viele verschiedene Arten von Informationen, wie Benutzernamen, Passwörter, URLs, Anhänge und Notizen, in einer offline verschlüsselten Datei, die an jedem Ort gespeichert werden kann, einschließlich privater und öffentlicher Cloud-Lösungen. Zur einfachen Identifizierung und Verwaltung können für Einträge benutzerdefinierte Titel und Symbole festgelegt werden. Darüber hinaus werden die Einträge in anpassbare Gruppen sortiert. Eine integrierte Suchfunktion ermöglicht es Ihnen, mithilfe erweiterter Muster jeden Eintrag in Ihrer Datenbank einfach zu finden. Mit einem anpassbaren, schnellen und benutzerfreundlichen Passwortgenerator-Dienstprogramm können Sie Passwörter mit beliebigen Zeichenkombinationen oder leicht zu merkenden Passphrasen erstellen."
+    },
+    "nanazip": {
+      "Description": "NanaZip ist ein schnelles und effizientes Tool zur Dateikomprimierung und -dekomprimierung."
+    },
+    "openrgb": {
+      "Description": "OpenRGB ist eine Open-Source-RGB-Beleuchtungssteuerungssoftware zur Verwaltung und Steuerung der RGB-Beleuchtung für verschiedene Komponenten und Peripheriegeräte."
+    },
+    "OVirtualBox": {
+      "Description": "Oracle VirtualBox ist ein leistungsstarkes und kostenloses Open-Source-Virtualisierungstool für x86- und AMD64/Intel64-Architekturen."
+    },
+    "parsec": {
+      "Description": "Parsec ist eine hochwertige Remote-Desktop-Sharing-Anwendung mit geringer Latenz für die geräteübergreifende Zusammenarbeit und Spiele."
+    },
+    "qbittorrent": {
+      "Description": "qBittorrent ist ein kostenloser Open-Source-BitTorrent-Client, der eine funktionsreiche und leichte Alternative zu anderen Torrent-Clients bieten soll."
+    },
+    "teracopy": {
+      "Description": "TeraCopy beschleunigt das Kopieren und Verschieben von Dateien durch Prüfsummenüberprüfung und Fehlerbehebung."
+    },
+    "winrar": {
+      "Description": "WinRAR ist ein leistungsstarker Archivmanager, mit dem Sie komprimierte Dateien erstellen, verwalten und extrahieren können."
+    },
+    "wiztree": {
+      "Description": "WizTree ist ein schneller Speicherplatzanalysator, der Ihnen hilft, schnell die Dateien und Ordner zu finden, die den meisten Speicherplatz auf Ihrer Festplatte beanspruchen."
+    },
+    "arduinoide": {
+      "Description": "Arduino IDE 2 ist ein moderner Editor und eine Toolchain zur Programmierung von Arduino-Mikrocontroller-Boards."
+    },
+    "bruno": {
+      "Description": "Bruno ist ein Local-First-API-Client, der Sammlungen als reine Textdateien zur Versionskontrolle und Zusammenarbeit speichert."
+    },
+    "chatgpt": {
+      "Description": "Die offizielle ChatGPT-Desktop-App für Windows, vertrieben über den Microsoft Store."
+    },
+    "claude-code": {
+      "Description": "Anthropics Agenten-Codierungstool für Terminal- und IDE-Entwicklungsworkflows."
+    },
+    "claude": {
+      "Description": "Die Claude-Desktopanwendung von Anthropic für konzentriertes KI-gestütztes Arbeiten und Chatten."
+    },
+    "clink": {
+      "Description": "Clink kombiniert die native Windows-cmd.exe-Geschwindigkeit mit GNU Readline-Bearbeitung, leistungsstarker Verlaufssuche, Syntaxhervorhebung und Lua-Skripting."
+    },
+    "cmake": {
+      "Description": "CMake ist eine plattformübergreifende Open-Source-Toolfamilie zum Erstellen, Testen und Verpacken von Software."
+    },
+    "cursor": {
+      "Description": "KI-gestützter Code-Editor (VS-Code-basiert) mit Agenten-Codierungsfunktionen und integrierter KI-Unterstützung für Entwicklungsworkflows."
+    },
+    "dockerdesktop": {
+      "Description": "Docker Desktop bietet eine lokale Umgebung zum Erstellen, Ausführen und Testen von Containeranwendungen unter Windows."
+    },
+    "temurin21": {
+      "Description": "Eclipse Temurin 21 (LTS) ist eine produktionsbereite Open-Source-OpenJDK-Distribution."
+    },
+    "git": {
+      "Description": "Git ist ein verteiltes Versionskontrollsystem, das häufig zur Verfolgung von Änderungen im Quellcode während der Softwareentwicklung verwendet wird."
+    },
+    "githubcli": {
+      "Description": "GitHub CLI bringt Pull Requests, Issues, Releases und andere GitHub-Workflows auf das Terminal."
+    },
+    "githubdesktop": {
+      "Description": "GitHub Desktop ist ein visueller Git-Client, der die Zusammenarbeit an GitHub-Repositorys mit einer benutzerfreundlichen Oberfläche vereinfacht."
+    },
+    "golang": {
+      "Description": "Go (oder Golang) ist eine statisch typisierte, kompilierte Programmiersprache, die auf Einfachheit, Zuverlässigkeit und Effizienz ausgelegt ist."
+    },
+    "lazygit": {
+      "Description": "Einfache Terminal-Benutzeroberfläche für Git-Befehle."
+    },
+    "neovim": {
+      "Description": "Neovim ist ein hoch erweiterbarer Texteditor und eine Verbesserung gegenüber dem ursprünglichen Vim-Editor."
+    },
+    "nodejslts": {
+      "Description": "NodeJS LTS bietet Long-Term-Support-Releases für eine stabile und zuverlässige serverseitige JavaScript-Entwicklung."
+    },
+    "notepadplus": {
+      "Description": "Notepad++ ist ein kostenloser Open-Source-Code-Editor und Notepad-Ersatz mit Unterstützung für mehrere Sprachen."
+    },
+    "posh": {
+      "Description": "Oh My Posh ist eine plattformübergreifende Prompt-Theme-Engine für jede Shell."
+    },
+    "pnpm": {
+      "Description": "pnpm ist ein schneller und speicherplatzsparender Paketmanager für JavaScript- und Node.js-Anwendungen."
+    },
+    "postman": {
+      "Description": "Postman ist eine API-Plattform und ein Desktop-Client zum Entwerfen, Testen, Dokumentieren und Zusammenarbeiten an APIs."
+    },
+    "python3": {
+      "Description": "Python ist eine vielseitige Programmiersprache, die für Webentwicklung, Datenanalyse, künstliche Intelligenz und mehr verwendet wird."
+    },
+    "rustlang": {
+      "Description": "Rust ist eine Programmiersprache, die auf Sicherheit und Leistung ausgelegt ist und sich insbesondere auf die Systemprogrammierung konzentriert."
+    },
+    "starship": {
+      "Description": "Starship ist eine schnelle, anpassbare, plattformübergreifende Eingabeaufforderung für PowerShell und andere Shells."
+    },
+    "uv": {
+      "Description": "uv ist ein schnelles Python-Paket und ein in Rust geschriebener Projektmanager."
+    },
+    "visualstudio2022": {
+      "Description": "Visual Studio 2022 ist eine integrierte Entwicklungsumgebung (IDE) zum Erstellen, Debuggen und Bereitstellen von Anwendungen."
+    },
+    "vscode": {
+      "Description": "Visual Studio Code ist ein kostenloser Open-Source-Code-Editor mit Unterstützung für mehrere Programmiersprachen."
+    },
+    "winmerge": {
+      "Description": "WinMerge ist ein visuelles Open-Source-Dienstprogramm zum Vergleichen und Zusammenführen von Dateien und Ordnern für Windows."
+    },
+    "drawio": {
+      "Description": "draw.io Desktop ist eine kostenlose Offline-Diagrammanwendung für Flussdiagramme, Architektur und ER-Diagramme."
+    },
+    "joplin": {
+      "Description": "Joplin ist eine Open-Source-Notiz- und Aufgabenanwendung mit Synchronisierungsfunktionen."
+    },
+    "libreoffice": {
+      "Description": "LibreOffice ist eine leistungsstarke und kostenlose Office-Suite, die mit anderen großen Office-Suiten kompatibel ist."
+    },
+    "obsidian": {
+      "Description": "Obsidian ist eine leistungsstarke Anwendung zum Notieren und Wissensmanagement."
+    },
+    "onlyoffice": {
+      "Description": "ONLYOFFICE Desktop ist eine umfassende Office-Suite für die Bearbeitung und Zusammenarbeit von Dokumenten."
+    },
+    "zotero": {
+      "Description": "Zotero ist ein kostenloses, benutzerfreundliches Tool, mit dem Sie Ihre Forschungsmaterialien sammeln, organisieren, zitieren und teilen können."
+    },
+    "aimp": {
+      "Description": "AIMP ist ein funktionsreicher Musikplayer mit Unterstützung für verschiedene Audioformate, Wiedergabelisten und einer anpassbaren Benutzeroberfläche."
+    },
+    "audacity": {
+      "Description": "Audacity ist eine kostenlose Open-Source-Audiobearbeitungssoftware, die für ihre leistungsstarken Aufnahme- und Bearbeitungsfunktionen bekannt ist."
+    },
+    "blender": {
+      "Description": "Blender ist eine leistungsstarke Open-Source-3D-Erstellungssuite, die Modellierungs-, Bildhauer-, Animations- und Rendering-Tools bietet."
+    },
+    "eartrumpet": {
+      "Description": "EarTrumpet ist eine Audiosteuerungs-App für Windows, die eine einfache und intuitive Schnittstelle zum Verwalten von Soundeinstellungen bietet."
+    },
+    "foobar": {
+      "Description": "foobar2000 ist ein hochgradig anpassbarer und erweiterbarer Musikplayer für Windows, der für sein modulares Design und seine erweiterten Funktionen bekannt ist."
+    },
+    "gimp": {
+      "Description": "GIMP ist ein vielseitiger Open-Source-Rastergrafikeditor, der für Aufgaben wie Fotoretusche, Bildbearbeitung und Bildkomposition verwendet wird."
+    },
+    "handbrake": {
+      "Description": "HandBrake ist ein Open-Source-Videotranscoder, mit dem Sie Videos aus nahezu jedem Format in eine Auswahl weithin unterstützter Codecs konvertieren können."
+    },
+    "klite": {
+      "Description": "K-Lite Codec Pack Standard ist eine Sammlung von Audio- und Video-Codecs und zugehörigen Tools, die wesentliche Komponenten für die Medienwiedergabe bereitstellen."
+    },
+    "obs": {
+      "Description": "OBS Studio ist eine kostenlose Open-Source-Software für Videoaufzeichnung und Live-Streaming. Es unterstützt die Video-/Audioaufnahme und -mischung in Echtzeit und ist daher bei Content-Erstellern beliebt."
+    },
+    "Paintdotnet": {
+      "Description": "Paint.NET ist eine kostenlose Bild- und Fotobearbeitungssoftware für Windows. Es verfügt über eine intuitive Benutzeroberfläche und unterstützt eine Vielzahl leistungsstarker Bearbeitungswerkzeuge."
+    },
+    "shotcut": {
+      "Description": "Shotcut ist ein kostenloser, plattformübergreifender, nichtlinearer Open-Source-Videoeditor, der 4K-Zeitleisten unterstützt."
+    },
+    "spotify": {
+      "Description": "Spotify ist ein digitaler Musik-Streaming-Dienst, der sofortigen Zugriff auf Millionen von Songs und Podcasts bietet."
+    },
+    "battlenet": {
+      "Description": "Battle.net ist ein Launcher für Spiele, die von Activision Blizzard erstellt und entwickelt wurden"
+    },
+    "eaapp": {
+      "Description": "Die EA-App ist eine Plattform für den Zugriff auf und das Spielen von Electronic Arts-Spielen."
+    },
+    "epicgames": {
+      "Description": "Epic Games Launcher ist der Client für den Zugriff auf und das Spielen von Spielen aus dem Epic Games Store."
+    },
+    "gog": {
+      "Description": "GOG Galaxy ist ein Gaming-Client, der DRM-freie Spiele, zusätzliche Inhalte und mehr bietet."
+    },
+    "heroiclauncher": {
+      "Description": "Heroic Games Launcher ist ein alternativer Open-Source-Game-Launcher für den Epic Games Store."
+    },
+    "playnite": {
+      "Description": "Playnite ist ein Open-Source-Videospielbibliotheksmanager mit einem einfachen Ziel: Eine einheitliche Schnittstelle für alle Ihre Spiele bereitzustellen."
+    },
+    "prismlauncher": {
+      "Description": "Prism Launcher ist ein Open-Source-Minecraft-Launcher mit der Möglichkeit, mehrere Instanzen, Konten und Mods zu verwalten."
+    },
+    "roblox": {
+      "Description": "Roblox ist eine Plattform und ein Spieleerstellungssystem, das es Benutzern ermöglicht, von der Community entwickelte Spiele zu erstellen und zu spielen."
+    },
+    "steam": {
+      "Description": "Steam ist eine digitale Vertriebsplattform zum Kaufen und Spielen von Videospielen und bietet Multiplayer-Spiele, Video-Streaming und mehr."
+    },
+    "ubisoft": {
+      "Description": "Ubisoft Connect ist der digitale Vertriebs- und Online-Gaming-Dienst von Ubisoft und bietet Zugriff auf die Spiele und Dienste von Ubisoft."
+    },
+    "cpuz": {
+      "Description": "CPU-Z ist ein Systemüberwachungs- und Diagnosetool für Windows. Es bietet detaillierte Informationen zu den Hardwarekomponenten des Computers, einschließlich CPU, Speicher und Motherboard."
+    },
+    "ddu": {
+      "Description": "Display Driver Uninstaller (DDU) ist ein Tool zur vollständigen Deinstallation von Grafiktreibern von NVIDIA, AMD und Intel. Es ist nützlich für die Fehlerbehebung bei Problemen mit Grafiktreibern."
+    },
+    "gpuz": {
+      "Description": "GPU-Z liefert detaillierte Informationen zu Ihrer Grafikkarte und GPU."
+    },
+    "gsudo": {
+      "Description": "gsudo ist ein Sudo-Äquivalent für Windows. Es ermöglicht Ihnen, Befehle mit erhöhten Administratorrechten direkt im aktuellen Konsolenfenster auszuführen."
+    },
+    "hwinfo": {
+      "Description": "HWiNFO bietet umfassende Hardwareinformationen und Diagnosen für Windows."
+    },
+    "msiafterburner": {
+      "Description": "MSI Afterburner ist ein Dienstprogramm zum Übertakten von Grafikkarten mit erweiterten Funktionen."
+    },
+    "nmap": {
+      "Description": "Nmap (Network Mapper) ist ein Open-Source-Tool zur Netzwerkerkundung und Sicherheitsüberprüfung. Es erkennt Geräte in einem Netzwerk und stellt Informationen über deren Ports und Dienste bereit."
+    },
+    "protonvpn": {
+      "Description": "Proton VPN ist ein VPN-Dienst ohne Protokolle, der Ihre Privatsphäre online mit Funktionen wie Secure Core und Tor over VPN schützt."
+    },
+    "putty": {
+      "Description": "PuTTY ist ein kostenloser Open-Source-Terminalemulator, eine serielle Konsole und eine Netzwerkdateiübertragungsanwendung. Es unterstützt verschiedene Netzwerkprotokolle wie SSH, Telnet und SCP."
+    },
+    "rufus": {
+      "Description": "Rufus ist ein Dienstprogramm, das beim Formatieren und Erstellen bootfähiger USB-Laufwerke wie USB-Sticks oder USB-Sticks hilft."
+    },
+    "simplewall": {
+      "Description": "Simplewall ist eine kostenlose Open-Source-Firewall-Anwendung für Windows. Damit können Benutzer den ein- und ausgehenden Netzwerkverkehr von Anwendungen steuern und verwalten."
+    },
+    "systeminformer": {
+      "Description": "Ein kostenloses, leistungsstarkes und vielseitiges Tool, mit dem Sie Systemressourcen überwachen, Software debuggen und Malware erkennen können."
+    },
+    "tailscale": {
+      "Description": "Mit dem Tailscale-Client können Sie alle Ihre Geräte problemlos mit WireGuard® verbinden. Tailscale macht es so einfach wie die Installation einer App und die Anmeldung."
+    },
+    "ventoy": {
+      "Description": "Ventoy ist ein Open-Source-Tool zum Erstellen bootfähiger USB-Laufwerke. Es unterstützt mehrere ISO-Dateien auf einem einzigen USB-Laufwerk und ist damit eine vielseitige Lösung für die Installation von Betriebssystemen."
+    },
+    "winscp": {
+      "Description": "WinSCP ist ein beliebter Open-Source-SFTP-, FTP- und SCP-Client für Windows. Es ermöglicht sichere Dateiübertragungen zwischen einem lokalen und einem Remote-Computer."
+    },
+    "wireguard": {
+      "Description": "WireGuard ist ein schnelles und modernes VPN-Protokoll (Virtual Private Network). Ziel ist es, einfacher und effizienter als andere VPN-Protokolle zu sein und sichere und zuverlässige Verbindungen bereitzustellen."
+    },
+    "wireshark": {
+      "Description": "Wireshark ist ein weit verbreiteter Open-Source-Netzwerkprotokollanalysator. Es ermöglicht Benutzern die Erfassung und Analyse des Netzwerkverkehrs in Echtzeit und bietet detaillierte Einblicke in die Netzwerkaktivitäten."
+    },
+    "dotnet8": {
+      "Description": ".NET Desktop Runtime 8 ist eine Laufzeitumgebung, die zum Ausführen von mit .NET 8 entwickelten Anwendungen erforderlich ist."
+    },
+    "dotnet9": {
+      "Description": ".NET Desktop Runtime 9 ist eine Laufzeitumgebung, die zum Ausführen von mit .NET 9 entwickelten Anwendungen erforderlich ist."
+    },
+    "powershell": {
+      "Description": "PowerShell ist ein Framework zur Aufgabenautomatisierung und eine Skriptsprache, die für Systemadministratoren entwickelt wurde und leistungsstarke Befehlszeilenfunktionen bietet."
+    },
+    "powertoys": {
+      "Description": "PowerToys ist eine Reihe von Dienstprogrammen für Power-User zur Steigerung der Produktivität, darunter Tools wie FancyZones, PowerRename und mehr."
+    },
+    "processexplorer": {
+      "Description": "Process Explorer ist ein Task-Manager und Systemmonitor."
+    },
+    "processmonitor": {
+      "Description": "SysInternals Process Monitor ist ein erweitertes Überwachungstool, das Dateisystem-, Registrierungs- und Prozess-/Thread-Aktivitäten in Echtzeit anzeigt."
+    },
+    "tcpview": {
+      "Description": "SysInternals TCPView ist ein Netzwerküberwachungstool, das eine detaillierte Liste aller TCP- und UDP-Endpunkte auf Ihrem System anzeigt."
+    },
+    "vc2015_32": {
+      "Description": "Das weiterverteilbare 32-Bit-Paket Visual C++ 2015–2022 installiert Laufzeitkomponenten von Visual C++-Bibliotheken, die zum Ausführen von 32-Bit-Anwendungen erforderlich sind."
+    },
+    "vc2015_64": {
+      "Description": "Das weiterverteilbare 64-Bit-Paket Visual C++ 2015–2022 installiert Laufzeitkomponenten von Visual C++-Bibliotheken, die zum Ausführen von 64-Bit-Anwendungen erforderlich sind."
+    },
+    "terminal": {
+      "Description": "Windows Terminal ist eine moderne, schnelle und effiziente Terminalanwendung für Befehlszeilenbenutzer, die mehrere Registerkarten, Bereiche und mehr unterstützt."
+    },
+    "jellyfinmediaplayer": {
+      "Description": "Jellyfin Media Player ist eine Client-Anwendung für den Jellyfin-Medienserver, die Zugriff auf Ihre Medienbibliothek bietet."
+    },
+    "localsend": {
+      "Description": "Eine plattformübergreifende Open-Source-Alternative zu AirDrop."
+    },
+    "moonlight": {
+      "Description": "Mit dem Moonlight/GameStream-Client können Sie PC-Spiele über Ihr lokales Netzwerk auf andere Geräte streamen."
+    },
+    "sunshine": {
+      "Description": "Sunshine ist ein GameStream-Server, der Ihnen das Remote-Spielen von PC-Spielen auf Android-Geräten ermöglicht und Streaming mit geringer Latenz bietet."
+    },
+    "syncthing": {
+      "Description": "Syncthing ist ein dezentrales Peer-to-Peer-Dateisynchronisierungstool, das Dateien ohne Cloud-Server sicher direkt zwischen Geräten synchronisiert und über eine lokale Webschnittstelle verwaltet wird."
+    },
+    "fxsound": {
+      "Title": "",
+      "Description": "Systemweiter Audio-Enhancer und Equalizer für mehr Lautstärke, Klarheit und Bass auf Lautsprechern und Kopfhörern."
+    },
+    "twinkletray": {
+      "Title": "",
+      "Description": "Steuert die Helligkeit mehrerer externer Monitore über DDC/CI direkt aus der Taskleiste."
+    },
+    "flowlauncher": {
+      "Title": "",
+      "Description": "Schneller tastaturgesteuerter App-Launcher, Dateisuche, Rechner und Plugin-Befehlspalette für Windows."
+    },
+    "copyq": {
+      "Title": "",
+      "Description": "Erweiterte Zwischenablage-Verwaltung mit durchsuchbarem Verlauf, Tabs, Tags, Bearbeitung und Skripten."
+    },
+    "windhawk": {
+      "Title": "",
+      "Description": "Modulare Windows-Anpassungsplattform für sichere Taskleisten-, Startmenü- und Explorer-Tweaks."
+    },
+    "bitwarden": {
+      "Title": "",
+      "Description": "Open-Source-Passwort- und Passkey-Manager mit Ende-zu-Ende-Verschlüsselung und Cloud-Synchronisation."
+    },
+    "ytdlp": {
+      "Title": "",
+      "Description": "Funktionsreicher Open-Source-Kommandozeilen-Downloader für Videos und Audio von tausenden Websites."
+    },
+    "ffmpeg": {
+      "Title": "",
+      "Description": "Umfassendes plattformübergreifendes Multimedia-CLI-Toolkit zum Konvertieren, Aufnehmen, Schneiden und Streamen."
+    },
+    "losslesscut": {
+      "Title": "",
+      "Description": "Ultraschneller verlustfreier Video- und Audio-Trimmer auf FFmpeg-Basis ohne Neukodierung."
+    },
+    "zoomit": {
+      "Title": "",
+      "Description": "Sysinternals-Werkzeug für Bildschirm-Zoom, Live-Anmerkungen und Countdown-Timer bei Präsentationen."
+    },
+    "notion": {
+      "Title": "",
+      "Description": "Vernetzte Workspace-Desktop-App für Notizen, Dokumente, Wikis, Datenbanken und Projektaufgaben."
+    },
+    "figma": {
+      "Title": "",
+      "Description": "Kollaborative Desktop-App für UI/UX-Design, Vektor-Prototyping und Designsysteme."
+    }
+  },
+  "Tweaks": {
+    "FC_DisableFileExplorerAds": {
+      "Title": "Deaktivieren Sie die Werbung im Datei-Explorer",
+      "Description": "Deaktiviert Benachrichtigungen des Synchronisierungsanbieters (OneDrive-Anzeigen) in der Statusleiste des Datei-Explorers."
+    },
+    "FC_DisableFinishSetupAds": {
+      "Title": "Deaktivieren Sie „Finish Setup Ads“.",
+      "Description": "Verhindert, dass Windows nach der Benutzerprofilerstellung Einrichtungsaufforderungen und Anzeigen anzeigt."
+    },
+    "FC_DisableLockScreenAds": {
+      "Title": "Sperrbildschirmanzeigen deaktivieren",
+      "Description": "Entfernt Windows Spotlight-Anzeigen und Overlay vom Sperrbildschirm."
+    },
+    "FC_DisablePersonalizedAds": {
+      "Title": "Deaktivieren Sie personalisierte Werbung",
+      "Description": "Deaktiviert die Werbe-ID, die für personalisierte Anzeigen in allen Apps verwendet wird."
+    },
+    "FC_DisableSettingsAppAds": {
+      "Title": "Deaktivieren Sie App-Anzeigen in den Einstellungen",
+      "Description": "Entfernt Microsoft-Konto-, Office- und App-Vorschläge aus der Einstellungen-App."
+    },
+    "FC_DisableStartMenuAds": {
+      "Title": "Deaktivieren Sie Startmenü-Anzeigen",
+      "Description": "Entfernt App-Empfehlungen und Anzeigen aus dem Startmenü (Windows 11)."
+    },
+    "FC_DisableTailoredExperiences": {
+      "Title": "Deaktivieren Sie maßgeschneiderte Erlebnisse",
+      "Description": "Verhindert, dass Microsoft Diagnosedaten verwendet, um personalisierte Tipps, Anzeigen und Empfehlungen anzuzeigen."
+    },
+    "FC_DisableTipsandSuggestions": {
+      "Title": "Deaktivieren Sie Tipps und Vorschläge",
+      "Description": "Deaktiviert Windows-Tipps und -Vorschläge, die auf dem Sperrbildschirm und in Benachrichtigungen angezeigt werden."
+    },
+    "FC_DisableWelcomeExperienceAds": {
+      "Title": "Deaktivieren Sie Willkommenserlebnisanzeigen",
+      "Description": "Verbirgt die Meldung „Was ist neu“ und die Begrüßung nach Windows-Updates."
+    },
+    "FC_DisableAIServiceAutostart": {
+      "Title": "Deaktivieren Sie den Autostart des AI-Dienstes",
+      "Description": "Legt fest, dass der Windows AI Fabric-Dienst bei Bedarf und nicht mit Windows gestartet wird. Funktionen, die es benötigen, starten es immer noch, sie halten nur keinen Speicher mehr vom Booten an."
+    },
+    "FC_DisableChromeAIFeatures": {
+      "Title": "Deaktivieren Sie die Chrome AI-Funktionen",
+      "Description": "Schaltet die Gemini-Teile von Google Chrome über die Richtlinien von Google aus, einschließlich der lokalen Version, der Verlaufssuche und der AI-Einträge in der Adressleiste."
+    },
+    "FC_DisableClickToDo": {
+      "Title": "Deaktivieren Sie Click-to-Do",
+      "Description": "Schaltet die Click-To-Do-Überlagerung aus, die KI-Aktionen für alles auf dem Bildschirm bietet, wenn Sie die Windows-Taste gedrückt halten und klicken. Das Auswählen und Kopieren funktioniert wie bisher."
+    },
+    "FC_DisableCopilotonTaskbar": {
+      "Title": "Deaktivieren Sie Copilot in der Taskleiste",
+      "Description": "Entfernt die Copilot-Schaltfläche per Richtlinie aus der Taskleiste."
+    },
+    "FC_DisableEdgeAIFeatures": {
+      "Title": "Deaktivieren Sie Edge AI-Funktionen",
+      "Description": "Schaltet die Copilot-Teile von Microsoft Edge aus, einschließlich des Seiteninhalts, den der Browser an den Assistenten weitergibt, des Copilot-Chatsymbols, der KI-Verlaufssuche und des lokalen Sprachmodells."
+    },
+    "FC_DisableNotepadAIFeatures": {
+      "Title": "Deaktivieren Sie die Notepad AI-Funktionen",
+      "Description": "Entfernt die Copilot-Einträge aus Notepad, sodass durch „Umschreiben“ und „Zusammenfassen“ kein Text mehr verschickt wird."
+    },
+    "FC_DisablePaintAIFeatures": {
+      "Title": "Deaktivieren Sie die Paint AI-Funktionen",
+      "Description": "Entfernt Cocreator, Image Creator, Generative Fill, Generative Erase und Remove Background from Paint. Alles andere in Paint bleibt wie es ist."
+    },
+    "FC_DisableRecall": {
+      "Title": "Rückruf deaktivieren",
+      "Description": "Hält den Rückruf auf einem Copilot+-PC ausgeschaltet. Recall macht alle paar Sekunden ein Bild vom Bildschirm und macht es durchsuchbar. Dies blockiert sowohl das Einschalten als auch die Analyse dahinter."
+    },
+    "FC_DisableSearchBoxSuggestions": {
+      "Title": "Suchfeldvorschläge deaktivieren",
+      "Description": "Aus Datenschutzgründen werden webbasierte Vorschläge im Suchfeld des Startmenüs deaktiviert."
+    },
+    "FC_DisableEdgeBrowserSignin": {
+      "Title": "Deaktivieren Sie die Edge-Browser-Anmeldung",
+      "Description": "Verhindert, dass Microsoft Edge Benutzer dazu auffordert, sich mit einem Microsoft-Konto anzumelden."
+    },
+    "FC_DisableEdgeDefaultTopSites": {
+      "Title": "Deaktivieren Sie die Edge-Standard-Top-Sites",
+      "Description": "Versteckt standardmäßige Top-Site-Verknüpfungen (z. B. MSN, Office) auf der neuen Edge-Tab-Seite."
+    },
+    "FC_DisableEdgeDefaultBrowserPrompt": {
+      "Title": "Deaktivieren Sie die Edge-Standardbrowser-Eingabeaufforderung",
+      "Description": "Verhindert, dass Edge Benutzer dazu auffordert, ihn als Standardbrowser festzulegen."
+    },
+    "FC_DisableEdgeCollections": {
+      "Title": "Deaktivieren Sie Edge-Sammlungen",
+      "Description": "Deaktiviert die Sammlungsfunktion in Microsoft Edge."
+    },
+    "FC_DisableEdgeShoppingAssistant": {
+      "Title": "Deaktivieren Sie den Edge Shopping Assistant",
+      "Description": "Schaltet die Preisvergleichs- und Einkaufsassistent-Seitenleiste in Edge aus."
+    },
+    "FC_DisableEdgeFirstRunExperience": {
+      "Title": "Deaktivieren Sie Edge First Run Experience",
+      "Description": "Überspringt die Begrüßungs-/Erstausführungsseite, die nach einer Neuinstallation oder Aktualisierung von Edge angezeigt wird."
+    },
+    "FC_DisableEdgeGamerMode": {
+      "Title": "Deaktivieren Sie den Edge-Gamer-Modus",
+      "Description": "Deaktiviert die Gamer-Modus-Funktion in Microsoft Edge."
+    },
+    "FC_DisableEdgeHubsSidebar": {
+      "Title": "Deaktivieren Sie die Edge Hubs-Seitenleiste",
+      "Description": "Entfernt die Hubs-Seitenleiste (Entdecken, Tools usw.) aus Microsoft Edge."
+    },
+    "FC_DisableEdgeImportonLaunch": {
+      "Title": "Deaktivieren Sie den Edge-Import beim Start",
+      "Description": "Verhindert, dass Edge bei jedem Start den Dialog zum Importieren von Daten anzeigt."
+    },
+    "FC_DisableEdgeStartupBoost": {
+      "Title": "Deaktivieren Sie Edge Startup Boost",
+      "Description": "Schaltet Edge Startup Boost aus, wodurch Edge nach dem Schließen im Hintergrund weiterläuft."
+    },
+    "FC_DisableEdgeNewTabQuickLinks": {
+      "Title": "Deaktivieren Sie die Schnelllinks für neue Tabs in Edge",
+      "Description": "Versteckt Schnellverknüpfungen auf der Seite „Neuer Tab“ von Edge."
+    },
+    "FC_DisableEdgeUserFeedback": {
+      "Title": "Deaktivieren Sie das Edge-Benutzer-Feedback",
+      "Description": "Verhindert, dass Benutzer von Edge aus Feedback an Microsoft senden."
+    },
+    "FC_HideDriveLetters": {
+      "Title": "Laufwerksbuchstaben ausblenden",
+      "Description": "Zeigt Laufwerksnamen ohne den Buchstaben davor an, sodass auf diesem PC Windows anstelle von Windows (C:) angezeigt wird. Die Buchstaben funktionieren überall dort, wo Sie einen Pfad eingeben."
+    },
+    "FC_HideDuplicateRemovableDrives": {
+      "Title": "Doppelte Wechseldatenträger ausblenden",
+      "Description": "Entfernt den zweiten Eintrag, den ein USB-Stick im Navigationsbereich erhält, wo er bereits unter „Dieser PC“ steht."
+    },
+    "FC_HideGalleryfromNavigationPane": {
+      "Title": "Galerie im Navigationsbereich ausblenden",
+      "Description": "Entfernt den Galerieeintrag aus dem Navigationsbereich. Ihre Fotos bleiben dort, wo sie sind."
+    },
+    "FC_HideHomefromNavigationPane": {
+      "Title": "Startseite im Navigationsbereich ausblenden",
+      "Description": "Entfernt den Home-Eintrag aus dem Navigationsbereich, der die zuletzt verwendeten und empfohlenen Dateien auflistet."
+    },
+    "FC_HideOneDrivefromNavigationPane": {
+      "Title": "OneDrive im Navigationsbereich ausblenden",
+      "Description": "Entfernt den OneDrive-Eintrag aus dem Navigationsbereich. Nichts wird entkoppelt und nichts gelöscht, der Ordner ist nur nicht mehr dort angeheftet."
+    },
+    "FC_OpenFileExplorerinThisPC": {
+      "Title": "Öffnen Sie den Datei-Explorer auf diesem PC",
+      "Description": "Öffnet den Datei-Explorer auf diesem PC statt auf „Home“, sodass die Laufwerke das Erste sind, was Sie sehen."
+    },
+    "FC_RemoveGiveAccessTofromContextMenu": {
+      "Title": "Entfernen Sie „Zugriff gewähren auf“ aus dem Kontextmenü",
+      "Description": "Entfernt das Untermenü „Freigabe“ aus dem Rechtsklick-Menü von Dateien, Ordnern und Laufwerken. Die Freigabe selbst funktioniert weiterhin über den Eigenschaftendialog."
+    },
+    "FC_RemoveIncludeinLibraryfromContextMenu": {
+      "Title": "Entfernen Sie „In Bibliothek einschließen“ aus dem Kontextmenü",
+      "Description": "Entfernt den Bibliothekseintrag aus dem Rechtsklick-Menü der Ordner. Die Bibliotheken selbst bleiben bestehen."
+    },
+    "FC_ShowFileExtensions": {
+      "Title": "Dateierweiterungen anzeigen",
+      "Description": "Zeigt am Ende jedes Namens den Dateityp an. Daran erkennen Sie, dass es sich bei einer „invoice.pdf.exe“ um ein Programm handelt."
+    },
+    "FC_ShowHiddenFilesandFolders": {
+      "Title": "Versteckte Dateien und Ordner anzeigen",
+      "Description": "Zeigt Dateien und Ordner an, die Windows außer Sichtweite hält. Systemdateien bleiben verborgen, diese haben einen eigenen Schalter."
+    },
+    "FC_DisableGameBar": {
+      "Title": "Spielleiste deaktivieren",
+      "Description": "Verhindert, dass sich das Game Bar-Overlay unter Win+G öffnet und Sie begrüßt, wenn ein Spiel beginnt. Der Spielemodus selbst bleibt unberührt."
+    },
+    "FC_DisableGameDVR": {
+      "Title": "Spiel-DVR deaktivieren",
+      "Description": "Deaktiviert die Hintergrundaufzeichnung des Xbox Game DVR, was die Spieleleistung und die CPU-Auslastung beeinträchtigen kann."
+    },
+    "FC_DisablePowerThrottling": {
+      "Title": "Deaktivieren Sie die Leistungsdrosselung",
+      "Description": "Deaktiviert die Leistungsdrosselung, sodass die CPU für alle Prozesse mit voller Geschwindigkeit läuft und so die Leistung verbessert."
+    },
+    "FC_OptimizeVisualEffectsforPerformance": {
+      "Title": "Optimieren Sie visuelle Effekte für Leistung",
+      "Description": "Schaltet die Fenster-, Taskleisten- und Vorschauanimationen sowie den Fensterinhalt beim Ziehen aus. Im Dialogfeld „Leistungsoptionen“ wird dann „Benutzerdefiniert“ angezeigt, da dies der Fall ist."
+    },
+    "FC_DisableActivityHistory": {
+      "Title": "Aktivitätsverlauf deaktivieren",
+      "Description": "Verhindert, dass Windows Aktivitäten (geöffnete Apps, verwendete Dateien) für die Timeline-Funktion aufzeichnet."
+    },
+    "FC_DisableAppLaunchTracking": {
+      "Title": "Deaktivieren Sie die App-Startverfolgung",
+      "Description": "Verhindert, dass Windows nachverfolgt, welche Apps Sie starten, um personalisierte Vorschläge für das Startmenü zu erhalten."
+    },
+    "FC_ReduceDiagnosticData": {
+      "Title": "Diagnosedaten reduzieren",
+      "Description": "Beschränkt die an Microsoft gesendeten Windows-Diagnose- und Telemetriedaten auf das minimal zulässige Maß."
+    },
+    "FC_DisableFindMyDevice": {
+      "Title": "Deaktivieren Sie „Mein Gerät suchen“.",
+      "Description": "Verhindert, dass Windows den Standort dieses Geräts meldet, sodass es über ein Microsoft-Konto gefunden werden kann. Auf diese Weise können Sie einen gestohlenen Laptop nicht mehr finden."
+    },
+    "FC_DisableLocationTracking": {
+      "Title": "Deaktivieren Sie die Standortverfolgung",
+      "Description": "Deaktiviert den Windows-Standortdienst für alle Apps auf dem Gerät."
+    },
+    "FC_DisableLockScreenSlideshow": {
+      "Title": "Sperrbildschirm-Diashow deaktivieren",
+      "Description": "Deaktiviert die Sperrbildschirm-Diashow, die persönliche Fotos verwenden kann."
+    },
+    "FC_DisableNarratorOnlineServices": {
+      "Title": "Deaktivieren Sie die Narrator-Onlinedienste",
+      "Description": "Verhindert, dass Windows Narrator Daten an Microsoft-Onlinedienste sendet."
+    },
+    "FC_DisableNotificationBanners": {
+      "Title": "Deaktivieren Sie Benachrichtigungsbanner",
+      "Description": "Schaltet die Popup-Banner von Apps und von Windows selbst stumm. Das Benachrichtigungscenter sammelt sie weiterhin, so dass nichts verloren geht, es wird einfach nicht mehr unterbrochen."
+    },
+    "FC_DisableOnlineSpeechRecognition": {
+      "Title": "Deaktivieren Sie die Online-Spracherkennung",
+      "Description": "Deaktiviert die cloudbasierte Spracherkennung und Eingabepersonalisierung."
+    },
+    "FC_DisableSilentAppInstallation": {
+      "Title": "Deaktivieren Sie die stille App-Installation",
+      "Description": "Verhindert, dass Windows vorgeschlagene Apps stillschweigend im Hintergrund installiert."
+    },
+    "FC_DisableWindowsSpotlightLockScreen": {
+      "Title": "Deaktivieren Sie den Windows Spotlight-Sperrbildschirm",
+      "Description": "Schaltet Windows Spotlight aus, das von Microsoft kuratierte Bilder und Tipps auf dem Sperrbildschirm anzeigt."
+    },
+    "FC_ShowBSODDetails": {
+      "Title": "BSOD-Details anzeigen",
+      "Description": "Zeigt technische Details (Stoppcode, Parameter) auf dem Blue Screen of Death anstelle des Smileys an."
+    },
+    "FC_EnableLongPaths": {
+      "Title": "Aktivieren Sie lange Wege",
+      "Description": "Hebt die Pfadbeschränkung von 260 Zeichen für Programme auf, deren Manifest die Unterstützung langer Pfade deklariert. Programme lesen den Wert einmal beim Start, sodass er erst nach einem Neustart überall angewendet wird."
+    },
+    "FC_DisableHibernation": {
+      "Title": "Deaktivieren Sie den Ruhezustand",
+      "Description": "Deaktiviert den Ruhezustand, wodurch hiberfil.sys gelöscht wird und so viel Festplattenspeicher freigegeben wird, wie Sie über RAM verfügen. Fast Startup verwendet dieselbe Datei und wird zusammen mit ihr ausgeschaltet, sodass der nächste Start ein vollständiger ist."
+    },
+    "FC_ReduceMenuShowDelay": {
+      "Title": "Reduzieren Sie die Verzögerung bei der Menüanzeige",
+      "Description": "Setzt die Hover-Verzögerung des Untermenüs auf 10 ms. Der Windows-Standardwert ist 400 ms. Wenn Ihr aktueller Wert bereits unter 10 ms liegt, wird er durch Anwenden dieser Option erhöht."
+    },
+    "FC_DisableNetworkThrottling": {
+      "Title": "Deaktivieren Sie die Netzwerkdrosselung",
+      "Description": "Entfernt die Windows-Multimedia-Netzwerkdrosselung, die den Netzwerkdurchsatz für Hintergrundaufgaben einschränken kann."
+    },
+    "FC_SpeedUpShutdown": {
+      "Title": "Beschleunigen Sie das Herunterfahren",
+      "Description": "Reduziert die Zeit, die Windows darauf wartet, dass Dienste beim Herunterfahren beendet werden, von 5000 ms auf 1000 ms."
+    },
+    "FC_OptimizeMultimediaCPUPriority": {
+      "Title": "Optimieren Sie die Multimedia-CPU-Priorität",
+      "Description": "Reserviert 10 % der CPU-Zeit für Hintergrundaufgaben anstelle des Windows-Standardwerts von 20 % und bietet so mehr Spielraum für Spiele und Multimedia. Wenn Ihr aktueller Wert bereits unter 10 liegt, wird durch die Anwendung die Priorität verringert."
+    },
+    "FC_ShowVerboseStatusMessages": {
+      "Title": "Ausführliche Statusmeldungen anzeigen",
+      "Description": "Zeigt detaillierte Statusmeldungen zum Starten und Herunterfahren anstelle des allgemeinen Bildschirms „Bitte warten…“ an."
+    },
+    "FC_DisableAutomaticDeviceEncryption": {
+      "Title": "Deaktivieren Sie die automatische Geräteverschlüsselung",
+      "Description": "Verhindert, dass Windows während der Einrichtung oder der ersten Anmeldung mit einem Microsoft-Konto automatisch die Geräteverschlüsselung einschaltet. Ein bereits verschlüsseltes Laufwerk bleibt auch so, also entschlüsseln Sie es selbst, wenn Sie das möchten."
+    },
+    "FC_DisableEnhancePointerPrecision": {
+      "Title": "Deaktivieren Sie „Zeigerpräzision verbessern“.",
+      "Description": "Schaltet die Mausbeschleunigung aus, sodass dieselbe Handbewegung immer dieselbe Distanz auf dem Bildschirm zurücklegt. Die drei Werte gehören zusammen und Windows liest sie beim Anmelden."
+    },
+    "FC_DisableStickyKeysShortcut": {
+      "Title": "Deaktivieren Sie die Tastenkombination „Sticky Keys“.",
+      "Description": "Verhindert, dass beim fünfmaligen Drücken der Umschalttaste Sticky Keys angezeigt werden, die Eingabeaufforderung, die Spiele und Eingaben unterbricht. Sticky Keys selbst bleibt in den Barrierefreiheitseinstellungen verfügbar."
+    },
+    "FC_DisableStorageSense": {
+      "Title": "Deaktivieren Sie den Speichersinn",
+      "Description": "Verhindert, dass Storage Sense den Papierkorb und den Ordner „Downloads“ nach eigenem Zeitplan leert. Da dies als Richtlinie geschrieben ist, ist der Schalter in den Einstellungen anschließend ausgegraut."
+    },
+    "FC_AlignTaskbarLeft": {
+      "Title": "Richten Sie die Taskleiste links aus",
+      "Description": "Verschiebt die Taskleistensymbole zurück an den linken Rand, wo sie bis Windows 10 standen. Das Standardprofil hat dafür keinen Wert, daher wird es durch das Zurücksetzen entfernt und die Entscheidung wird Windows überlassen."
+    },
+    "FC_AlwaysShowAllTrayIcons": {
+      "Title": "Immer alle Taskleistensymbole anzeigen",
+      "Description": "Zeigt alle Benachrichtigungsbereichssymbole an, anstatt sie hinter dem ^-Pfeil zu verstecken. (Nur Windows 10)"
+    },
+    "FC_DisableNewsandInterests": {
+      "Title": "Deaktivieren Sie Nachrichten und Interessen",
+      "Description": "Entfernt das Wetter-/Nachrichten-Widget aus der Windows 10-Taskleiste. (Nur Windows 10)"
+    },
+    "FC_RemoveMeetNowButton": {
+      "Title": "Entfernen Sie die Schaltfläche „Jetzt treffen“.",
+      "Description": "Blendet die Schaltfläche „Jetzt treffen“ (Videoanruf) in der Taskleiste aus. (Nur Windows 10)"
+    },
+    "FC_HideSearchfromTaskbar": {
+      "Title": "Suche in der Taskleiste ausblenden",
+      "Description": "Entfernt die Suche vollständig aus der Taskleiste, sowohl im Feld als auch im Symbol. Die Suche wird weiterhin über das Startmenü oder mit Win+S geöffnet."
+    },
+    "FC_ShowSearchIconOnly": {
+      "Title": "Nur Suchsymbol anzeigen",
+      "Description": "Verkleinert das Suchfeld auf ein einzelnes Symbol, wodurch die Taskleiste wieder die Breite erhält, ohne dass die Suche vollständig ausgeblendet wird."
+    },
+    "FC_HideTaskViewButton": {
+      "Title": "Schaltfläche „Aufgabenansicht“ ausblenden",
+      "Description": "Entfernt die Schaltfläche „Aufgabenansicht“ aus der Taskleiste."
+    },
+    "FC_EnableEndTaskonTaskbar": {
+      "Title": "Aktivieren Sie „Task beenden“ in der Taskleiste",
+      "Description": "Fügt dem Rechtsklickmenü der Taskleiste die Option „Aufgabe beenden“ hinzu, um den Prozess schnell zu beenden. (Nur Windows 11)"
+    },
+    "FC_UseSmallTaskbarIcons": {
+      "Title": "Verwenden Sie kleine Taskleistensymbole",
+      "Description": "Reduziert die Größe des Taskleistensymbols für eine kompaktere Taskleiste. (Nur Windows 10)"
+    },
+    "FC_ReturntoLastActiveWindowonClick": {
+      "Title": "Durch Klicken kehren Sie zum letzten aktiven Fenster zurück",
+      "Description": "Wenn Sie auf eine gruppierte Taskleistenschaltfläche klicken, wird das zuletzt verwendete Fenster wiederhergestellt, anstatt die Miniaturansichtszeile zu öffnen. Beim Schweben werden weiterhin alle Fenster der Gruppe angezeigt."
+    },
+    "FC_DisableBingSearchinStartMenu": {
+      "Title": "Deaktivieren Sie die Bing-Suche im Startmenü",
+      "Description": "Verhindert, dass das Startmenü eingegebene Suchanfragen an Bing/das Web sendet."
+    },
+    "FC_EnableDarkMode": {
+      "Title": "Aktivieren Sie den Dunkelmodus",
+      "Description": "Schaltet Windows und seine Apps auf das dunkle Farbschema um. Das ausgelieferte Standard-Theme setzt beides auf hell, was durch das Zurücksetzen wieder zurückgesetzt wird."
+    },
+    "FC_EnableClassicContextMenus": {
+      "Title": "Aktivieren Sie klassische Kontextmenüs",
+      "Description": "Stellt das vollständige Rechtsklick-Kontextmenü im Windows 10-Stil in Windows 11 wieder her. (Nur Windows 11)"
+    },
+    "FC_DisableLockScreen": {
+      "Title": "Deaktivieren Sie den Sperrbildschirm",
+      "Description": "Überspringt den Sperrbildschirm und wechselt beim Aufwachen direkt zum Anmeldebildschirm."
+    },
+    "FC_ShowMostUsedAppsinStartMenu": {
+      "Title": "Am häufigsten verwendete Apps im Startmenü anzeigen",
+      "Description": "Erzwingt, dass die Liste „Am häufigsten verwendet“ im Startmenü sichtbar bleibt. Die Richtlinie akzeptiert 1 für „Anzeigen“ und 2 für „Verstecken“. ohne sie entscheidet der Schalter in den Einstellungen."
+    },
+    "FC_DisableSnapLayoutsWhenDragging": {
+      "Title": "Deaktivieren Sie Snap-Layouts beim Ziehen",
+      "Description": "Verhindert, dass die Layoutleiste herunterfällt, wenn Sie ein Fenster an den oberen Bildschirmrand ziehen. Das Ziehen in eine Ecke funktioniert immer noch."
+    },
+    "FC_DisableSnapSuggestions": {
+      "Title": "Snap-Vorschläge deaktivieren",
+      "Description": "Nach dem Einrasten eines Fensters bietet Windows die verbleibenden Fenster für die freie Bildschirmhälfte an. Dadurch wird dieses Angebot deaktiviert. Die Layouts auf der Schaltfläche „Maximieren“ sind eine separate Einstellung."
+    },
+    "FC_DisableSnapAssistFlyout": {
+      "Title": "Deaktivieren Sie das Snap-Assist-Flyout",
+      "Description": "Deaktiviert das Snap-Layout-Flyout, das angezeigt wird, wenn Sie mit der Maus über die Schaltfläche „Maximieren“ fahren."
+    },
+    "FC_HideEdgeTabsinAltTab": {
+      "Title": "Edge-Tabs im Alt-Tab ausblenden",
+      "Description": "Behält die Alt-Tab-Taste beim Öffnen von Fenstern bei und lässt die Browser-Registerkarten außen vor, sodass der Umschalter nicht mehr mit Seiten gefüllt wird."
+    },
+    "FC_DisableTransparencyEffects": {
+      "Title": "Transparenzeffekte deaktivieren",
+      "Description": "Schaltet die durchsichtige Taskleiste, das Startmenü und die Fensterhintergründe aus. Die Oberflächen werden fester, was den Komponisten bei schwacher Grafik weniger Arbeit kostet."
+    },
+    "FC_HideSettingsHomePage": {
+      "Title": "Startseite der Einstellungen ausblenden",
+      "Description": "Entfernt die Startseite aus der Einstellungen-App, sodass sie im System geöffnet wird und keine Empfehlungskarten anzeigt. Dieser Wert ist eine Liste von Seiten und seine Anwendung ersetzt alles, was zuvor in der Liste enthalten war."
+    },
+    "FC_SetStartMenutoMorePinsLayout": {
+      "Title": "Stellen Sie im Startmenü das Layout „Mehr Pins“ ein",
+      "Description": "Stellt das Startmenü von Windows 11 so ein, dass mehr angeheftete Apps und weniger Empfehlungen angezeigt werden."
+    },
+    "FC_DisableStartMenuPhoneCompanion": {
+      "Title": "Deaktivieren Sie den Phone Companion für das Startmenü",
+      "Description": "Versteckt das Telefon-Begleitfenster, das Windows 11 auf der rechten Seite des Startmenüs öffnet. Gleiches Ergebnis wie beim Umschalten unter Einstellungen > Personalisierung > Start > Begleiter."
+    },
+    "FC_KeepUpdatePauseAvailable": {
+      "Title": "Aktualisierungspause verfügbar halten",
+      "Description": "Erhöht das Pausenlimit, sodass in den Einstellungen lange Zeiträume für „Aktualisierungen anhalten“ statt nur einer Woche angeboten werden."
+    },
+    "FC_NeverRestartWhileSignedIn": {
+      "Title": "Niemals neu starten, während Sie angemeldet sind",
+      "Description": "Verhindert, dass Windows selbstständig neu startet, um ein Update abzuschließen, während noch jemand angemeldet ist."
+    },
+    "FC_DownloadUpdatesButAskBeforeInstalling": {
+      "Title": "Laden Sie Updates herunter, fragen Sie jedoch vor der Installation",
+      "Description": "Lädt weiterhin Updates herunter, wartet jedoch auf Ihren Klick, um sie zu installieren, anstatt die Installation nach einem eigenen Zeitplan durchzuführen."
+    },
+    "FC_DoNotIncludeDriversinUpdates": {
+      "Title": "Schließen Sie keine Treiber in Updates ein",
+      "Description": "Belässt Treiberaktualisierungen bei Windows Update, sodass ein funktionierender Treiber nicht hinter Ihrem Rücken ersetzt wird."
+    },
+    "FC_DoNotRestartDevicesAutomatically": {
+      "Title": "Starten Sie Geräte nicht automatisch neu",
+      "Description": "Blockiert den automatischen Neustart, den Windows nach einem Update außerhalb der aktiven Zeiten plant."
+    },
+    "FC_DoNotInstallUpdatesEarly": {
+      "Title": "Installieren Sie Updates nicht zu früh",
+      "Description": "Deaktiviert „Die neuesten Updates erhalten, sobald sie verfügbar sind“, sodass dieser PC auf die reguläre Einführung wartet, anstatt die erste Welle zu nutzen."
+    },
+    "FC_DownloadUpdatesOnlyFromMicrosoft": {
+      "Title": "Laden Sie Updates nur von Microsoft herunter",
+      "Description": "Schaltet die Übermittlungsoptimierung nur auf Microsoft-Server um, sodass dieser PC weder Update-Teile von anderen Computern abruft noch diese an andere Computer weiterleitet."
+    },
+    "FC_DoNotDownloadDeviceIconsandInfo": {
+      "Title": "Laden Sie keine Gerätesymbole und -informationen herunter",
+      "Description": "Verhindert, dass Windows Symbole, Namen und App-Vorschläge für neu angeschlossene Hardware abruft. Die Geräte funktionieren weiterhin, sie zeigen lediglich ein allgemeines Symbol an."
+    },
+    "WPFTweaksHiber": {
+      "Title": "Ruhezustand – Deaktivieren",
+      "Description": "Der Ruhezustand ist eigentlich für Laptops gedacht, da er den Speicherinhalt speichert, bevor der PC ausgeschaltet wird. Es sollte wirklich niemals verwendet werden."
+    },
+    "WPFTweaksEdgeDebloat": {
+      "Title": "Microsoft Edge – Debloat",
+      "Description": "Deaktiviert verschiedene Telemetrieoptionen, Popups und andere Belästigungen in Edge."
+    },
+    "WPFTweaksTelemetry": {
+      "Title": "Telemetrie – Deaktivieren",
+      "Description": "Deaktiviert Microsoft Telemetry."
+    },
+    "WPFTweaksUTC": {
+      "Title": "Datum und Uhrzeit – Stellen Sie die Uhrzeit auf UTC ein",
+      "Description": "Unverzichtbar für Computer mit Dual-Boot-Funktion. Behebt die Zeitsynchronisierung mit Linux-Systemen."
+    },
+    "WPFTweaksStorage": {
+      "Title": "Speichersinn – Deaktivieren",
+      "Description": "Storage Sense löscht temporäre Dateien automatisch."
+    },
+    "WPFTweaksWindowsAI": {
+      "Title": "Windows AI – Deaktivieren und Entfernen",
+      "Description": "Entfernt und deaktiviert alle AI-Funktionen/-Pakete"
+    },
+    "WPFTweaksWPBT": {
+      "Title": "Windows-Plattform-Binärtabelle (WPBT) – Deaktivieren",
+      "Description": "Wenn WPBT aktiviert ist, ermöglicht es Ihrem Computeranbieter, beim Booten Programme auszuführen, z. B. Anti-Diebstahl-Software und Softwaretreiber, sowie die Installation von Software ohne Zustimmung des Benutzers zu erzwingen. Stellt ein potenzielles Sicherheitsrisiko dar."
+    },
+    "WPFTweaksDisableIPv6": {
+      "Title": "IPv6 – Deaktivieren",
+      "Description": "Deaktiviert IPv6."
+    },
+    "WPFTweaksDisableBGapps": {
+      "Title": "Hintergrund-Apps – Deaktivieren",
+      "Description": "Deaktiviert die Ausführung aller Microsoft Store-Apps im Hintergrund, was seit Windows 11 einzeln erfolgen muss."
+    },
+    "WinForge_UltimatePerformance": {
+      "Title": "Aktivieren Sie den Ultimate Performance Power Plan",
+      "Description": "Aktiviert das Ultimate Performance-Energieschema für geringere Latenz und kein Parken von CPU-Kernen (empfohlen auf Desktop-PCs; kehrt zu „Ausgewogen“ zurück)."
+    },
+    "FC_DisableWidgets": {
+      "Title": "Windows 11-Widgets deaktivieren",
+      "Description": "Deaktiviert das Windows 11-Widgets-Board und den Taskleisteneintrag per Systemrichtlinie. (Nur Windows 11)"
+    },
+    "FC_DisableStartAccountNotifications": {
+      "Title": "Startmenü-Kontobenachrichtigungen deaktivieren",
+      "Description": "Blendet Microsoft-Konto-Anmeldehinweise und Sicherungsbenachrichtigungen im Startmenü-Profilsymbol aus. (Nur Windows 11)"
+    },
+    "FC_DisableSearchHighlights": {
+      "Title": "Such-Highlights deaktivieren",
+      "Description": "Entfernt tägliche Grafiken, Trendbanner und Werbe-Highlights aus dem Windows-Suchfeld."
+    },
+    "FC_DisableWindowsErrorReporting": {
+      "Title": "Windows-Fehlerberichterstattung deaktivieren",
+      "Description": "Verhindert, dass Windows Absturzberichte und Fehlerdaten sammelt und an Microsoft sendet."
+    },
+    "FC_DisableEdgeBackgroundMode": {
+      "Title": "Edge-Hintergrundmodus deaktivieren",
+      "Description": "Verhindert, dass Microsoft Edge vorab gestartet wird oder nach dem Schließen aller Fenster im Hintergrund aktiv bleibt."
+    },
+    "WinForge_DisableFastStartup": {
+      "Title": "Schnellstart deaktivieren",
+      "Description": "Deaktiviert den Windows-Schnellstart, sodass beim Herunterfahren ein sauberer Kernel-Neustart ohne alte Treiberzustände erfolgt."
+    },
+    "WinForge_EnableNumLockOnBoot": {
+      "Title": "NumLock beim Start aktivieren",
+      "Description": "Aktiviert die Num-Taste automatisch beim Windows-Anmeldebildschirm und Systemstart."
+    },
+    "WinForge_ShowSecondsInClock": {
+      "Title": "Sekunden in der Taskleistenuhr anzeigen",
+      "Description": "Zeigt die Sekunden in der Systemuhr der Windows-Taskleiste an (HH:MM:SS)."
+    },
+    "WinForge_DisableDeliveryOptimizationP2P": {
+      "Title": "Übermittlungsoptimierung (P2P) deaktivieren",
+      "Description": "Verhindert, dass Windows Update zwischengespeicherte Updates über das Internet oder lokale Netzwerk an andere PCs sendet."
+    },
+    "WinForge_DisableConsumerFeatures": {
+      "Title": "Windows-Consumer-Features deaktivieren",
+      "Description": "Blockiert automatische Store-App-Installationen, Startmenü-Werbung und Soft-Landing-Tipps."
+    },
+    "WinForge_DisableRemoteAssistance": {
+      "Title": "Remoteunterstützung deaktivieren",
+      "Description": "Deaktiviert Windows-Remoteunterstützungseinladungen zur Verringerung der Angriffsfläche."
+    },
+    "WinForge_DisableCompatibilityTelemetry": {
+      "Title": "Kompatibilitäts- & CEIP-Telemetrie deaktivieren",
+      "Description": "Deaktiviert die Anwendungskompatibilitätstelemetrie (AIT/Inventory) und das Programm zur Verbesserung der Benutzerfreundlichkeit."
+    },
+    "WinForge_DisableAutoPlay": {
+      "Title": "Automatische Wiedergabe (AutoPlay) deaktivieren",
+      "Description": "Verhindert das automatische Ausführen oder Öffnen von Wechseldatenträgern und Medien beim Anschließen."
+    }
+  },
+  "Debloat": {
+    "Microsoft.GamingApp": {
+      "Description": "Dient als primärer Spielebibliotheksmanager, soziale Community-Schnittstelle und PC Game Pass-Dashboard."
+    },
+    "Microsoft.BingWeather": {
+      "Description": "Zeigt lokale Echtzeit-Wetterverfolgung, Radarkarten und historische meteorologische Vorhersagen an."
+    },
+    "Microsoft.XboxGamingOverlay": {
+      "Description": "Bietet anpassbare In-Game-Status-Widgets, Audio-Balancing-Schieberegler, Systemüberwachungstools und Gameplay-Aufzeichnung."
+    },
+    "Microsoft.XboxSpeechToTextOverlay": {
+      "Description": "Bietet Live-Untertitel zur Barrierefreiheit auf Systemebene und Sprach-zu-Text-Übersetzung für Gaming-Chat-Netzwerke."
+    },
+    "Microsoft.XboxIdentityProvider": {
+      "Description": "Verwaltet die Benutzerauthentifizierung im Xbox-Netzwerk und die Hintergrundkontovalidierung für verbundene Titel. Warnung: Wenn Sie dies entfernen, kann die Anmeldung bei Microsoft-Konten für Nicht-Xbox-Spiele und Apps, die auf dieser Authentifizierungspipeline basieren, unterbrochen werden."
+    },
+    "Microsoft.WindowsCalculator": {
+      "Description": "Führt Standardarithmetik, wissenschaftliche Operationen, Programmierberechnungen und Einheitenumrechnungen durch."
+    },
+    "Microsoft.Copilot": {
+      "Description": "Startet den Microsoft AI-Begleiter für kontextbezogene Antworten, Unterstützung beim kreativen Schreiben und intelligente Websuche."
+    },
+    "Microsoft.WindowsCamera": {
+      "Description": "Erfasst Fotos und zeichnet Videodateien über angeschlossene Webcams oder Bildverarbeitungshardware auf."
+    },
+    "Microsoft.BingNews": {
+      "Description": "Fasst aktuelle Schlagzeilen, personalisierte Artikel-Feeds und aktuelle Ereignisse weltweit zusammen."
+    },
+    "Microsoft.Windows.Photos": {
+      "Description": "Organisiert, betrachtet und beschneidet lokale Bilder mit grundlegenden Farbanpassungs- und Albumerstellungstools."
+    },
+    "Microsoft.StartExperiencesApp": {
+      "Description": "Betreibt das Windows-Widgets-Board und liefert einen personalisierten Feed mit Nachrichten-, Wetter-, Sport- und Finanzinhalten."
+    },
+    "Microsoft.Xbox.TCUI": {
+      "Description": "Bietet zentrale UI-Module zur Kontoverbindung für Single-Sign-On-Abläufe innerhalb von Spieltiteln. Warnung: Wenn Sie dies entfernen, wird möglicherweise die Microsoft-Kontoauthentifizierung in Spielen und Apps unterbrochen, für die die Xbox-App ansonsten nicht erforderlich ist."
+    },
+    "Microsoft.MicrosoftSolitaireCollection": {
+      "Description": "Bündelt integrierte Kartenspielmodi, darunter Klondike, Spider, FreeCell, Pyramid und TriPeaks, sowie tägliche Herausforderungen."
+    },
+    "Microsoft.ZuneVideo": {
+      "Description": "Der Standard-Videoplayer und die Storefront zum Kaufen oder Mieten von Medien."
+    },
+    "Microsoft.ZuneMusic": {
+      "Description": "Spielt lokale Audio- und Videodateien mit modernen Wiedergabelistenverwaltungs- und Casting-Funktionen ab."
+    },
+    "Microsoft.MicrosoftOfficeHub": {
+      "Description": "Dient als zentraler Launcher und Dashboard für den Zugriff auf cloudbasierte Microsoft 365-Apps und aktuelle Dokumente."
+    },
+    "Microsoft.BingSearch": {
+      "Description": "Integriert Suchfunktionen und Webdienste von Microsoft Bing direkt in das Betriebssystem."
+    },
+    "Microsoft.Windows.DevHome": {
+      "Description": "Bietet ein spezielles Dashboard für die Einrichtung von Softwareentwicklerumgebungen, die Repository-Synchronisierung und Hardware-Widgets."
+    },
+    "MicrosoftCorporationII.QuickAssist": {
+      "Description": "Ermöglicht sicheren technischen Fernsupport und Bildschirmfreigabe über eine Internetverbindung."
+    },
+    "Microsoft.GetHelp": {
+      "Description": "Bietet Zugriff auf automatisierte Anleitungen zur Fehlerbehebung, Supportdokumentation und direkte Microsoft-Kundenunterstützung."
+    },
+    "Microsoft.WindowsFeedbackHub": {
+      "Description": "Ermöglicht Benutzern die direkte Übermittlung von Fehlerberichten, Funktionsvorschlägen und Diagnosedaten an Microsoft."
+    },
+    "Microsoft.OutlookForWindows": {
+      "Description": "Bietet moderne E-Mail-Verwaltung, Kalenderplanung und Funktionen zur Kontaktorganisation."
+    },
+    "Clipchamp.Clipchamp": {
+      "Description": "Bietet einen benutzerfreundlichen Videoeditor mit integrierten Vorlagen, Effekten und Timeline-Bearbeitungstools."
+    },
+    "MSTeams": {
+      "Description": "Erleichtert Instant Messaging, Videokonferenzen, Dateifreigabe und Zusammenarbeit am Arbeitsplatz."
+    },
+    "Microsoft.WindowsAlarms": {
+      "Description": "Verfügt über Weltzeituhren, Alarme, Countdown-Timer, Stoppuhren und spezielle Fokus-Sitzungsverfolgung."
+    },
+    "Microsoft.WindowsSoundRecorder": {
+      "Description": "Nimmt Live-Audioeingänge mit einfachen Mikrofon-Anpassungssteuerungen auf und schneidet sie zu."
+    },
+    "Microsoft.Paint": {
+      "Description": "Bietet integrierte Werkzeuge für digitales Skizzieren, grundlegende Bildbearbeitung und grafische Bearbeitung auf Pixelebene."
+    },
+    "Microsoft.ScreenSketch": {
+      "Description": "Erfasst Screenshots oder Bildschirmaufzeichnungen mit integriertem Markup, Bildzuschnitt und optischer Zeichenerkennung (OCR)."
+    },
+    "Microsoft.WindowsNotepad": {
+      "Description": "Bietet einen kompakten Texteditor mit Multi-Tab-Unterstützung für reine Textdateien und Codefragmente."
+    },
+    "Microsoft.Todos": {
+      "Description": "Erstellt, verfolgt und synchronisiert persönliche Aufgaben, intelligente Listen und tägliche Erinnerungen."
+    },
+    "MicrosoftWindows.CrossDevice": {
+      "Description": "Verwaltet Hintergrundkonnektivität auf Systemebene mit gekoppelten Mobilgeräten. Durch das Entfernen werden möglicherweise geräteübergreifende Funktionen wie Telefonbildschirmspiegelung, Dateiübertragung und mobile Hotspot-Übergabe deaktiviert, die in die Windows-Einstellungen integriert sind."
+    },
+    "Microsoft.PowerAutomateDesktop": {
+      "Description": "Automatisiert sich wiederholende Arbeitsabläufe und Desktop-Aufgaben mithilfe von visuellem Low-Code-Scripting."
+    },
+    "Microsoft.MicrosoftStickyNotes": {
+      "Description": "Erstellt schnelle, schwebende Textnotizen auf dem Desktop, die automatisch geräteübergreifend synchronisiert werden."
+    },
+    "Microsoft.YourPhone": {
+      "Description": "Synchronisiert Textnachrichten, Telefonbenachrichtigungen, Fotos und Anrufe von einem mobilen Gerät mit dem Desktop."
+    }
+  }
+}

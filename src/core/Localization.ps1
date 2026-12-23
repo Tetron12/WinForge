@@ -161,6 +161,40 @@ function Get-WinForgeCategoryText {
     return $RawCategory
 }
 
+function Import-WinForgeCatalogI18n {
+    <# Lazily loads only the requested non-English catalog overlay from disk or LazyGzipConfigs. #>
+    param([string]$LocaleCode)
+    if ([string]::IsNullOrWhiteSpace($LocaleCode) -or $LocaleCode -eq "en-US" -or -not ($sync -and $sync.configs)) { return $false }
+    if (-not $sync.configs.catalog_i18n) { $sync.configs.catalog_i18n = [PSCustomObject]@{} }
+    $existing = $sync.configs.catalog_i18n.PSObject.Properties[$LocaleCode]
+    if ($existing -and $existing.Value) { return $true }
+
+    $loaded = $null
+    $gzKey = "catalog_i18n_$LocaleCode"
+    if ($sync.LazyGzipConfigs -and $sync.LazyGzipConfigs.ContainsKey($gzKey) -and (Get-Command Expand-WinForgeGzipJson -ErrorAction SilentlyContinue)) {
+        try {
+            $loaded = Expand-WinForgeGzipJson $sync.LazyGzipConfigs[$gzKey]
+            $sync.LazyGzipConfigs.Remove($gzKey)
+        } catch { }
+    } elseif ($sync.LazyI18nPaths -and $sync.LazyI18nPaths.ContainsKey($LocaleCode)) {
+        $p = [string]$sync.LazyI18nPaths[$LocaleCode]
+        if ($p -and (Test-Path -LiteralPath $p)) {
+            try {
+                $loaded = [System.IO.File]::ReadAllText($p, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+            } catch { }
+        }
+    }
+    if ($loaded) {
+        if ($sync.configs.catalog_i18n.PSObject.Properties[$LocaleCode]) {
+            $sync.configs.catalog_i18n.$LocaleCode = $loaded
+        } else {
+            $sync.configs.catalog_i18n | Add-Member -NotePropertyName $LocaleCode -NotePropertyValue $loaded -Force
+        }
+        return $true
+    }
+    return $false
+}
+
 function Get-WinForgeCatalogLocalizedField {
     <# Resolves localized catalog Title/Description from catalog_i18n across all 24 languages (English default fallback). #>
     param(
@@ -172,6 +206,7 @@ function Get-WinForgeCatalogLocalizedField {
     $loc = if ($sync -and $sync.CurrentLocale) { $sync.CurrentLocale } else { "en-US" }
     if ($loc -eq "en-US" -or -not ($sync -and $sync.configs)) { return $DefaultText }
 
+    $null = Import-WinForgeCatalogI18n -LocaleCode $loc
     $langOverlay = $null
     if ($sync.configs.catalog_i18n) {
         $lp = $sync.configs.catalog_i18n.PSObject.Properties[$loc]
@@ -202,6 +237,7 @@ function Set-WinForgeLocale {
 
     $resolved = Resolve-WinForgeLocale -RequestedLocale $LocaleCode
     $sync.CurrentLocale = $resolved
+    if ($resolved -ne "en-US") { $null = Import-WinForgeCatalogI18n -LocaleCode $resolved }
 
     if (-not $sync.Form) { return $resolved }
 

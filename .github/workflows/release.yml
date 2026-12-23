@@ -26,7 +26,7 @@ jobs:
       - name: Compile standalone WinForge.cmd
         shell: powershell
         run: |
-          & .\Compile.ps1
+          & .\tools\Compile.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run test suite on Windows PowerShell 5.1

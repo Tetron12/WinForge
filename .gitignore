@@ -1,3 +1,6 @@
+# Build output (published on GitHub Releases)
+dist/
+
 # Logs and exported user profiles
 *.log
 winforge-profile*.json

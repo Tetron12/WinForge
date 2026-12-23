@@ -1,0 +1,1029 @@
+{
+  "Apps": {
+    "brave": {
+      "Description": "Brave je webový prohlížeč zaměřený na soukromí, který blokuje reklamy a sledovače a nabízí rychlejší a bezpečnější prohlížení."
+    },
+    "chrome": {
+      "Description": "Google Chrome je široce používaný webový prohlížeč známý svou rychlostí, jednoduchostí a bezproblémovou integrací se službami Google."
+    },
+    "edge": {
+      "Description": "Microsoft Edge je moderní webový prohlížeč postavený na Chromiu, který nabízí výkon, zabezpečení a integraci se službami Microsoftu."
+    },
+    "firefox": {
+      "Description": "Mozilla Firefox je webový prohlížeč s otevřeným zdrojovým kódem známý svými možnostmi přizpůsobení, funkcemi ochrany osobních údajů a rozšířeními."
+    },
+    "librewolf": {
+      "Description": "LibreWolf je webový prohlížeč zaměřený na soukromí založený na Firefoxu s dalšími vylepšeními ochrany soukromí a zabezpečení."
+    },
+    "opera": {
+      "Description": "Opera je webový prohlížeč založený na Chromiu, který obsahuje vestavěný blokovač reklam, bezplatnou VPN a přizpůsobitelné pracovní prostory."
+    },
+    "tor": {
+      "Description": "Tor Browser je navržen pro anonymní procházení webu a využívá síť Tor k ochraně soukromí a bezpečnosti uživatelů."
+    },
+    "vivaldi": {
+      "Description": "Vivaldi je vysoce přizpůsobitelný webový prohlížeč se zaměřením na přizpůsobení uživatele a funkce produktivity."
+    },
+    "ZenBrowser": {
+      "Description": "Moderní prohlížeč zaměřený na ochranu soukromí a založený na výkonu založený na Firefoxu."
+    },
+    "discord": {
+      "Description": "Discord je populární komunikační platforma s hlasovým, videem a textovým chatem navržená pro hráče, ale využívaná širokou škálou komunit."
+    },
+    "matrix": {
+      "Description": "Element je klient pro Matrix; otevřená síť pro bezpečnou, decentralizovanou komunikaci."
+    },
+    "protonmail": {
+      "Description": "Proton Mail je end-to-end šifrovaná e-mailová služba od Protonu, která chrání vaše soukromí pomocí šifrování s nulovým přístupem."
+    },
+    "signal": {
+      "Description": "Signal je aplikace pro zasílání zpráv zaměřená na soukromí, která nabízí end-to-end šifrování pro bezpečnou a soukromou komunikaci."
+    },
+    "slack": {
+      "Description": "Slack je centrum spolupráce, které spojuje týmy a usnadňuje komunikaci prostřednictvím kanálů, zasílání zpráv a sdílení souborů."
+    },
+    "teams": {
+      "Description": "Microsoft Teams je platforma pro spolupráci, která se integruje s Office 365 a nabízí chat, videokonference, sdílení souborů a další."
+    },
+    "teamspeak6": {
+      "Description": "TEAMSPEAK. VÁŠ TÝM. VAŠE PRAVIDLA. Používejte křišťálově čistý zvuk ke komunikaci se svými spoluhráči napříč platformami s vojenským zabezpečením, výkonem bez zpoždění a bezkonkurenční spolehlivostí a provozuschopností."
+    },
+    "telegram": {
+      "Description": "Telegram je cloudová aplikace pro rychlé zasílání zpráv známá pro své bezpečnostní funkce, rychlost a jednoduchost."
+    },
+    "thunderbird": {
+      "Description": "Mozilla Thunderbird je bezplatný a otevřený e-mailový klient, klient pro zprávy a chatovací klient s pokročilými funkcemi."
+    },
+    "whatsapp": {
+      "Description": "WhatsApp Desktop je oficiální aplikace pro zasílání zpráv na ploše systému Windows od společnosti Meta, distribuovaná prostřednictvím obchodu Microsoft Store."
+    },
+    "zoom": {
+      "Description": "Zoom je oblíbená služba pro videokonference a webové konference pro online schůzky, webináře a projekty spolupráce."
+    },
+    "1password": {
+      "Description": "1Password je správce hesel, který vám umožňuje bezpečně ukládat a spravovat vaše hesla."
+    },
+    "7zip": {
+      "Description": "7-Zip je bezplatný nástroj pro archivaci souborů s otevřeným zdrojovým kódem. Podporuje několik kompresních formátů a poskytuje vysoký kompresní poměr, díky čemuž je oblíbenou volbou pro kompresi souborů."
+    },
+    "anydesk": {
+      "Description": "AnyDesk je software pro vzdálenou plochu, který uživatelům umožňuje vzdálený přístup k počítačům a jejich ovládání. Je známý pro své rychlé připojení a nízkou latenci."
+    },
+    "autohotkey": {
+      "Description": "AutoHotkey je skriptovací jazyk pro Windows, který umožňuje uživatelům vytvářet vlastní automatizační skripty a makra. Často se používá pro automatizaci opakujících se úloh a přizpůsobení klávesových zkratek."
+    },
+    "CloudflareWARP": {
+      "Description": "WARP je freemium VPN služba poskytovaná Cloudflare. Zahrnuje použití DNS Cloudflare"
+    },
+    "crystaldiskinfo": {
+      "Description": "Crystal Disk Info je nástroj pro sledování stavu disku, který poskytuje informace o stavu a výkonu pevných disků. Pomáhá uživatelům předvídat potenciální problémy a sledovat stav disku."
+    },
+    "crystaldiskmark": {
+      "Description": "Crystal Disk Mark je nástroj pro testování disků, který měří rychlost čtení a zápisu úložných zařízení. Pomáhá uživatelům posoudit výkon jejich pevných disků a SSD."
+    },
+    "dropbox": {
+      "Description": "Dropbox je klient cloudového úložiště pro synchronizaci souborů, sdílení obsahu a udržování dostupnosti dokumentů napříč zařízeními."
+    },
+    "enteauth": {
+      "Description": "Ente Auth je bezplatná aplikace pro ověřování mezi platformami a šifrováním end-to-end."
+    },
+    "everything": {
+      "Description": "Všechno je vyhledávač, který pro Windows okamžitě vyhledá soubory a složky podle názvu souboru. Na rozdíl od vyhledávání ve Windows Vše zpočátku zobrazí každý soubor a složku v počítači (odtud název Všechno). Zadáním vyhledávacího filtru omezíte, jaké soubory a složky se zobrazí."
+    },
+    "googledrive": {
+      "Description": "Synchronizace souborů napříč zařízeními spojená s vaším účtem Google."
+    },
+    "xeheditor": {
+      "Description": "HxD je bezplatný hex editor, který vám umožňuje upravovat, prohlížet, vyhledávat a analyzovat binární soubory."
+    },
+    "keepassxc": {
+      "Description": "KeePassXC je moderní, bezpečný a open source správce hesel, který ukládá a spravuje vaše nejcitlivější informace. KeePassXC můžete spustit na systémech Windows, macOS a Linux. KeePassXC je pro lidi s extrémně vysokými nároky na bezpečnou správu osobních údajů. Ukládá mnoho různých typů informací, jako jsou uživatelská jména, hesla, adresy URL, přílohy a poznámky do offline zašifrovaného souboru, který lze uložit na libovolné místo, včetně soukromých a veřejných cloudových řešení. Pro snadnou identifikaci a správu lze pro záznamy zadat uživatelsky definované názvy a ikony. Záznamy jsou navíc řazeny do přizpůsobitelných skupin. Integrovaná funkce vyhledávání vám umožňuje používat pokročilé vzory ke snadnému nalezení jakékoli položky ve vaší databázi. Přizpůsobitelný, rychlý a snadno použitelný nástroj pro generátor hesel umožňuje vytvářet hesla s libovolnou kombinací znaků nebo snadno zapamatovatelných přístupových frází."
+    },
+    "nanazip": {
+      "Description": "NanaZip je rychlý a efektivní nástroj pro kompresi a dekompresi souborů."
+    },
+    "openrgb": {
+      "Description": "OpenRGB je open-source software pro ovládání RGB osvětlení navržený pro správu a ovládání RGB osvětlení pro různé komponenty a periferie."
+    },
+    "OVirtualBox": {
+      "Description": "Oracle VirtualBox je výkonný a bezplatný open-source virtualizační nástroj pro architektury x86 a AMD64/Intel64."
+    },
+    "parsec": {
+      "Description": "Parsec je vysoce kvalitní aplikace pro sdílení vzdálené plochy s nízkou latencí pro spolupráci a hraní her napříč zařízeními."
+    },
+    "qbittorrent": {
+      "Description": "qBittorrent je bezplatný a open-source BitTorrent klient, jehož cílem je poskytnout funkčně bohatou a lehkou alternativu k jiným torrentovým klientům."
+    },
+    "teracopy": {
+      "Description": "TeraCopy urychluje operace kopírování a přesouvání souborů pomocí ověřování kontrolního součtu a obnovy chyb."
+    },
+    "winrar": {
+      "Description": "WinRAR je výkonný správce archivů, který umožňuje vytvářet, spravovat a extrahovat komprimované soubory."
+    },
+    "wiztree": {
+      "Description": "WizTree je rychlý analyzátor místa na disku, který vám pomůže rychle najít soubory a složky, které zabírají nejvíce místa na vašem pevném disku."
+    },
+    "arduinoide": {
+      "Description": "Arduino IDE 2 je moderní editor a toolchain pro programování desek mikrokontrolérů Arduino."
+    },
+    "bruno": {
+      "Description": "Bruno je první lokální API klient, který ukládá kolekce jako prosté textové soubory pro správu verzí a spolupráci."
+    },
+    "chatgpt": {
+      "Description": "Oficiální desktopová aplikace ChatGPT pro Windows, distribuovaná prostřednictvím obchodu Microsoft Store."
+    },
+    "claude-code": {
+      "Description": "Nástroj pro agentní kódování společnosti Anthropic pro pracovní postupy vývoje terminálů a IDE."
+    },
+    "claude": {
+      "Description": "Desktopová aplikace Claude od Anthropic pro soustředěnou práci a chat s pomocí umělé inteligence."
+    },
+    "clink": {
+      "Description": "Clink kombinuje nativní rychlost Windows cmd.exe s editací GNU Readline, výkonným vyhledáváním historie, zvýrazněním syntaxe a skriptováním Lua."
+    },
+    "cmake": {
+      "Description": "CMake je open-source, multiplatformní rodina nástrojů určených k vytváření, testování a balení softwaru."
+    },
+    "cursor": {
+      "Description": "Editor kódu poháněný umělou inteligencí (založený na kódu VS) s funkcemi agentního kódování a integrovanou pomocí umělé inteligence pro vývojové pracovní postupy."
+    },
+    "dockerdesktop": {
+      "Description": "Docker Desktop poskytuje místní prostředí pro vytváření, spouštění a testování kontejnerizovaných aplikací ve Windows."
+    },
+    "temurin21": {
+      "Description": "Eclipse Temurin 21 (LTS) je open-source OpenJDK distribuce připravená k produkci."
+    },
+    "git": {
+      "Description": "Git je distribuovaný systém správy verzí široce používaný pro sledování změn ve zdrojovém kódu během vývoje softwaru."
+    },
+    "githubcli": {
+      "Description": "GitHub CLI přináší požadavky na stažení, problémy, vydání a další pracovní postupy GitHubu do terminálu."
+    },
+    "githubdesktop": {
+      "Description": "GitHub Desktop je vizuální klient Git, který zjednodušuje spolupráci na úložištích GitHub pomocí snadno použitelného rozhraní."
+    },
+    "golang": {
+      "Description": "Go (nebo Golang) je staticky typovaný, kompilovaný programovací jazyk navržený pro jednoduchost, spolehlivost a efektivitu."
+    },
+    "lazygit": {
+      "Description": "Jednoduché uživatelské rozhraní terminálu pro příkazy git."
+    },
+    "neovim": {
+      "Description": "Neovim je vysoce rozšiřitelný textový editor a vylepšení oproti původnímu editoru Vim."
+    },
+    "nodejslts": {
+      "Description": "NodeJS LTS poskytuje vydání Long-Term Support pro stabilní a spolehlivý vývoj JavaScriptu na straně serveru."
+    },
+    "notepadplus": {
+      "Description": "Notepad++ je bezplatný editor kódu s otevřeným zdrojovým kódem a náhrada Poznámkového bloku s podporou více jazyků."
+    },
+    "posh": {
+      "Description": "Oh My Posh je multiplatformní rychlý motivový modul pro jakýkoli shell."
+    },
+    "pnpm": {
+      "Description": "pnpm je rychlý a na disku efektivní správce balíčků pro aplikace JavaScript a Node.js."
+    },
+    "postman": {
+      "Description": "Postman je platforma API a klient pro stolní počítače pro navrhování, testování, dokumentaci a spolupráci na rozhraních API."
+    },
+    "python3": {
+      "Description": "Python je všestranný programovací jazyk používaný pro vývoj webových aplikací, analýzu dat, umělou inteligenci a další."
+    },
+    "rustlang": {
+      "Description": "Rust je programovací jazyk navržený pro bezpečnost a výkon, zejména zaměřený na systémové programování."
+    },
+    "starship": {
+      "Description": "Starship je rychlá, přizpůsobitelná, multiplatformní výzva pro PowerShell a další shelly."
+    },
+    "uv": {
+      "Description": "uv je rychlý balík Python a projektový manažer napsaný v Rustu."
+    },
+    "visualstudio2022": {
+      "Description": "Visual Studio 2022 je integrované vývojové prostředí (IDE) pro vytváření, ladění a nasazování aplikací."
+    },
+    "vscode": {
+      "Description": "Visual Studio Code je bezplatný editor kódu s otevřeným zdrojovým kódem s podporou více programovacích jazyků."
+    },
+    "winmerge": {
+      "Description": "WinMerge je open source vizuální nástroj pro porovnání a sloučení souborů a složek pro Windows."
+    },
+    "drawio": {
+      "Description": "draw.io Desktop je bezplatná offline aplikace pro vytváření diagramů pro vývojové diagramy, architekturu a ER diagramy."
+    },
+    "joplin": {
+      "Description": "Joplin je open source aplikace pro psaní poznámek a úkolů s možností synchronizace."
+    },
+    "libreoffice": {
+      "Description": "LibreOffice je výkonný a bezplatný kancelářský balík, kompatibilní s dalšími hlavními kancelářskými balíky."
+    },
+    "obsidian": {
+      "Description": "Obsidian je výkonná aplikace pro psaní poznámek a správu znalostí."
+    },
+    "onlyoffice": {
+      "Description": "ONLYOFFICE Desktop je komplexní kancelářský balík pro úpravu dokumentů a spolupráci."
+    },
+    "zotero": {
+      "Description": "Zotero je bezplatný, snadno použitelný nástroj, který vám pomůže shromažďovat, organizovat, citovat a sdílet vaše výzkumné materiály."
+    },
+    "aimp": {
+      "Description": "AIMP je hudební přehrávač bohatý na funkce s podporou různých zvukových formátů, seznamů skladeb a přizpůsobitelným uživatelským rozhraním."
+    },
+    "audacity": {
+      "Description": "Audacity je bezplatný software pro úpravu zvuku s otevřeným zdrojovým kódem známý pro své výkonné možnosti nahrávání a úpravy."
+    },
+    "blender": {
+      "Description": "Blender je výkonná open-source sada pro 3D tvorbu, která nabízí nástroje pro modelování, sochařství, animaci a renderování."
+    },
+    "eartrumpet": {
+      "Description": "EarTrumpet je aplikace pro ovládání zvuku pro Windows, která poskytuje jednoduché a intuitivní rozhraní pro správu nastavení zvuku."
+    },
+    "foobar": {
+      "Description": "foobar2000 je vysoce přizpůsobitelný a rozšiřitelný hudební přehrávač pro Windows, známý svým modulárním designem a pokročilými funkcemi."
+    },
+    "gimp": {
+      "Description": "GIMP je všestranný editor rastrové grafiky s otevřeným zdrojovým kódem používaný pro úkoly, jako je retušování fotografií, úprava obrázků a kompozice obrázků."
+    },
+    "handbrake": {
+      "Description": "HandBrake je open-source video transkodér, který vám umožňuje převádět video z téměř jakéhokoli formátu do výběru široce podporovaných kodeků."
+    },
+    "klite": {
+      "Description": "K-Lite Codec Pack Standard je sbírka audio a video kodeků a souvisejících nástrojů, které poskytují základní komponenty pro přehrávání médií."
+    },
+    "obs": {
+      "Description": "OBS Studio je bezplatný a open-source software pro nahrávání videa a živé vysílání. Podporuje zachycování a míchání videa/audia v reálném čase, díky čemuž je mezi tvůrci obsahu populární."
+    },
+    "Paintdotnet": {
+      "Description": "Paint.NET je bezplatný software pro úpravu obrázků a fotografií pro Windows. Vyznačuje se intuitivním uživatelským rozhraním a podporuje širokou škálu výkonných editačních nástrojů."
+    },
+    "shotcut": {
+      "Description": "Shotcut je bezplatný, open-source, multiplatformní nelineární video editor podporující 4K časové osy."
+    },
+    "spotify": {
+      "Description": "Spotify je služba pro streamování digitální hudby, která poskytuje okamžitý přístup k milionům skladeb a podcastů."
+    },
+    "battlenet": {
+      "Description": "Battle.net je spouštěč her vytvořený a vyvinutý společností Activision Blizzard"
+    },
+    "eaapp": {
+      "Description": "EA App je platforma pro přístup a hraní her Electronic Arts."
+    },
+    "epicgames": {
+      "Description": "Epic Games Launcher je klient pro přístup a hraní her z Epic Games Store."
+    },
+    "gog": {
+      "Description": "GOG Galaxy je herní klient, který nabízí hry bez DRM, další obsah a další."
+    },
+    "heroiclauncher": {
+      "Description": "Heroic Games Launcher je open-source alternativní spouštěč her pro Epic Games Store."
+    },
+    "playnite": {
+      "Description": "Playnite je open-source správce knihovny videoher s jediným jednoduchým cílem: Poskytnout jednotné rozhraní pro všechny vaše hry."
+    },
+    "prismlauncher": {
+      "Description": "Prism Launcher je open-source Minecraft launcher se schopností spravovat více instancí, účtů a modů."
+    },
+    "roblox": {
+      "Description": "Roblox je platforma a systém tvorby her, který uživatelům umožňuje vytvářet a hrát hry vyvinuté komunitou."
+    },
+    "steam": {
+      "Description": "Steam je digitální distribuční platforma pro nákup a hraní videoher, která nabízí hraní pro více hráčů, streamování videa a další."
+    },
+    "ubisoft": {
+      "Description": "Ubisoft Connect je digitální distribuční a online herní služba společnosti Ubisoft, která poskytuje přístup k hrám a službám společnosti Ubisoft."
+    },
+    "cpuz": {
+      "Description": "CPU-Z je nástroj pro monitorování a diagnostiku systému pro Windows. Poskytuje podrobné informace o hardwarových součástech počítače, včetně CPU, paměti a základní desky."
+    },
+    "ddu": {
+      "Description": "Display Driver Uninstaller (DDU) je nástroj pro úplné odinstalování grafických ovladačů od NVIDIA, AMD a Intel. Je to užitečné pro řešení problémů souvisejících s grafickým ovladačem."
+    },
+    "gpuz": {
+      "Description": "GPU-Z poskytuje podrobné informace o vaší grafické kartě a GPU."
+    },
+    "gsudo": {
+      "Description": "gsudo je sudo ekvivalent pro Windows. Umožňuje spouštět příkazy se zvýšenými administrátorskými právy přímo v aktuálním okně konzoly."
+    },
+    "hwinfo": {
+      "Description": "HWiNFO poskytuje komplexní informace o hardwaru a diagnostiku pro Windows."
+    },
+    "msiafterburner": {
+      "Description": "MSI Afterburner je nástroj pro přetaktování grafické karty s pokročilými funkcemi."
+    },
+    "nmap": {
+      "Description": "Nmap (Network Mapper) je open-source nástroj pro průzkum sítě a bezpečnostní audit. Zjišťuje zařízení v síti a poskytuje informace o jejich portech a službách."
+    },
+    "protonvpn": {
+      "Description": "Proton VPN je služba VPN bez protokolování, která chrání vaše soukromí online pomocí funkcí, jako je Secure Core a Tor over VPN."
+    },
+    "putty": {
+      "Description": "PuTTY je bezplatný emulátor terminálu s otevřeným zdrojovým kódem, sériová konzole a aplikace pro síťový přenos souborů. Podporuje různé síťové protokoly, jako je SSH, Telnet a SCP."
+    },
+    "rufus": {
+      "Description": "Rufus je nástroj, který pomáhá formátovat a vytvářet zaváděcí USB disky, jako jsou USB klíče nebo pera."
+    },
+    "simplewall": {
+      "Description": "Simplewall je bezplatná aplikace brány firewall s otevřeným zdrojovým kódem pro Windows. Umožňuje uživatelům řídit a spravovat příchozí a odchozí síťový provoz aplikací."
+    },
+    "systeminformer": {
+      "Description": "Bezplatný, výkonný, víceúčelový nástroj, který vám pomůže sledovat systémové prostředky, ladit software a detekovat malware."
+    },
+    "tailscale": {
+      "Description": "Klient Tailscale vám umožňuje bez problémů připojit všechna vaše zařízení pomocí WireGuard®. Tailscale usnadňuje instalaci aplikace a přihlášení."
+    },
+    "ventoy": {
+      "Description": "Ventoy je open-source nástroj pro vytváření bootovatelných USB disků. Podporuje více souborů ISO na jednom USB disku, což z něj činí univerzální řešení pro instalaci operačních systémů."
+    },
+    "winscp": {
+      "Description": "WinSCP je populární open-source SFTP, FTP a SCP klient pro Windows. Umožňuje bezpečný přenos souborů mezi místním a vzdáleným počítačem."
+    },
+    "wireguard": {
+      "Description": "WireGuard je rychlý a moderní protokol VPN (Virtual Private Network). Jeho cílem je být jednodušší a efektivnější než jiné protokoly VPN a poskytovat bezpečná a spolehlivá připojení."
+    },
+    "wireshark": {
+      "Description": "Wireshark je široce používaný analyzátor síťových protokolů s otevřeným zdrojovým kódem. Umožňuje uživatelům zachytit a analyzovat síťový provoz v reálném čase a poskytuje podrobné informace o síťových aktivitách."
+    },
+    "dotnet8": {
+      "Description": ".NET Desktop Runtime 8 je běhové prostředí potřebné pro spouštění aplikací vyvinutých s .NET 8."
+    },
+    "dotnet9": {
+      "Description": ".NET Desktop Runtime 9 je běhové prostředí potřebné pro spouštění aplikací vyvinutých pomocí .NET 9."
+    },
+    "powershell": {
+      "Description": "PowerShell je rámec pro automatizaci úloh a skriptovací jazyk určený pro systémové administrátory, který nabízí výkonné funkce příkazového řádku."
+    },
+    "powertoys": {
+      "Description": "PowerToys je sada nástrojů pro pokročilé uživatele ke zvýšení produktivity, která obsahuje nástroje jako FancyZones, PowerRename a další."
+    },
+    "processexplorer": {
+      "Description": "Process Explorer je správce úloh a systémový monitor."
+    },
+    "processmonitor": {
+      "Description": "SysInternals Process Monitor je pokročilý monitorovací nástroj, který zobrazuje systém souborů, registr a aktivitu procesů/vlákna v reálném čase."
+    },
+    "tcpview": {
+      "Description": "SysInternals TCPView je nástroj pro monitorování sítě, který zobrazuje podrobný seznam všech koncových bodů TCP a UDP ve vašem systému."
+    },
+    "vc2015_32": {
+      "Description": "32bitový redistribuovatelný balíček Visual C++ 2015-2022 instaluje runtime komponenty knihoven Visual C++ potřebné ke spuštění 32bitových aplikací."
+    },
+    "vc2015_64": {
+      "Description": "64bitový redistribuovatelný balíček Visual C++ 2015-2022 instaluje runtime komponenty knihoven Visual C++ potřebné ke spuštění 64bitových aplikací."
+    },
+    "terminal": {
+      "Description": "Windows Terminal je moderní, rychlá a efektivní terminálová aplikace pro uživatele příkazového řádku, která podporuje více karet, panelů a další."
+    },
+    "jellyfinmediaplayer": {
+      "Description": "Jellyfin Media Player je klientská aplikace pro mediální server Jellyfin, která poskytuje přístup k vaší knihovně médií."
+    },
+    "localsend": {
+      "Description": "Open-source multiplatformní alternativa k AirDrop."
+    },
+    "moonlight": {
+      "Description": "Klient Moonlight/GameStream umožňuje streamovat počítačové hry do jiných zařízení přes vaši místní síť."
+    },
+    "sunshine": {
+      "Description": "Sunshine je server GameStream, který vám umožňuje vzdáleně hrát počítačové hry na zařízeních Android a nabízí streamování s nízkou latencí."
+    },
+    "syncthing": {
+      "Description": "Syncthing je decentralizovaný nástroj pro synchronizaci souborů typu peer-to-peer, který bezpečně synchronizuje soubory přímo mezi zařízeními bez cloudových serverů, spravovaný prostřednictvím místního webového rozhraní."
+    },
+    "fxsound": {
+      "Title": "",
+      "Description": "Systémový vylepšovač zvuku a ekvalizér zvyšující hlasitost, čistotu a basy."
+    },
+    "twinkletray": {
+      "Title": "",
+      "Description": "Nástroj v oznamovací oblasti pro ovládání jasu více externích monitorů přes DDC/CI."
+    },
+    "flowlauncher": {
+      "Title": "",
+      "Description": "Rychlý klávesový spouštěč aplikací, vyhledávač souborů, kalkulačka a paleta příkazů pro Windows."
+    },
+    "copyq": {
+      "Title": "",
+      "Description": "Pokročilý správce schránky s vyhledáváním v historii, kartami, štítky, úpravami a skriptováním."
+    },
+    "windhawk": {
+      "Title": "",
+      "Description": "Modulární nástroj pro úpravu Windows s bezpečnými mody hlavního panelu, Startu a Průzkumníka."
+    },
+    "bitwarden": {
+      "Title": "",
+      "Description": "Open-source správce hesel a přístupových klíčů s koncovým šifrováním a cloudovou synchronizací."
+    },
+    "ytdlp": {
+      "Title": "",
+      "Description": "Výkonný open-source nástroj příkazového řádku pro stahování videa a audia z tisíců webů."
+    },
+    "ffmpeg": {
+      "Title": "",
+      "Description": "Kompletní multimediální CLI sada pro převod, záznam, střih a streamování zvuku i videa."
+    },
+    "losslesscut": {
+      "Title": "",
+      "Description": "Ultrarychlý bezztrátový editor pro střih videa a audia poháněný FFmpeg bez překódování."
+    },
+    "zoomit": {
+      "Title": "",
+      "Description": "Nástroj Sysinternals pro přiblížení obrazovky, živé kreslení a odpočítávání při prezentacích."
+    },
+    "notion": {
+      "Title": "",
+      "Description": "Pracovní prostor spojující poznámky, dokumenty, wiki, databáze a projektové úkoly."
+    },
+    "figma": {
+      "Title": "",
+      "Description": "Kolaborativní desktopová aplikace pro návrh UI/UX rozhraní, vektorové prototypování a design systémy."
+    }
+  },
+  "Tweaks": {
+    "FC_DisableFileExplorerAds": {
+      "Title": "Zakázat reklamy Průzkumníka souborů",
+      "Description": "Zakáže oznámení poskytovatele synchronizace (reklamy OneDrive) ve stavovém řádku Průzkumníka souborů."
+    },
+    "FC_DisableFinishSetupAds": {
+      "Title": "Deaktivujte Dokončit nastavení reklam",
+      "Description": "Zabrání systému Windows zobrazovat výzvy k nastavení a reklamy po vytvoření uživatelského profilu."
+    },
+    "FC_DisableLockScreenAds": {
+      "Title": "Zakázat reklamy na uzamčené obrazovce",
+      "Description": "Odstraní reklamy Windows Spotlight a překryvné vrstvy ze zamykací obrazovky."
+    },
+    "FC_DisablePersonalizedAds": {
+      "Title": "Zakázat personalizované reklamy",
+      "Description": "Vypne inzertní ID používané pro personalizované reklamy napříč aplikacemi."
+    },
+    "FC_DisableSettingsAppAds": {
+      "Title": "Deaktivovat Nastavení reklam na aplikace",
+      "Description": "Odebere účet Microsoft, Office a návrhy aplikací z aplikace Nastavení."
+    },
+    "FC_DisableStartMenuAds": {
+      "Title": "Zakázat reklamy v nabídce Start",
+      "Description": "Odebere doporučení aplikací a reklamy z nabídky Start (Windows 11)."
+    },
+    "FC_DisableTailoredExperiences": {
+      "Title": "Zakázat přizpůsobené zážitky",
+      "Description": "Zabraňuje společnosti Microsoft používat diagnostická data k zobrazování personalizovaných tipů, reklam a doporučení."
+    },
+    "FC_DisableTipsandSuggestions": {
+      "Title": "Zakázat tipy a návrhy",
+      "Description": "Vypne tipy a návrhy systému Windows, které se zobrazují na obrazovce uzamčení a v oznámeních."
+    },
+    "FC_DisableWelcomeExperienceAds": {
+      "Title": "Deaktivujte uvítací reklamy",
+      "Description": "Skryje \"Co je nového\" a uvítací prostředí po aktualizacích Windows."
+    },
+    "FC_DisableAIServiceAutostart": {
+      "Title": "Zakázat automatické spuštění služby AI",
+      "Description": "Nastaví službu Windows AI fabric tak, aby se spouštěla ​​na vyžádání namísto se systémem Windows. Funkce, které to potřebují, to stále spouštějí, jen už nedrží paměť od bootování."
+    },
+    "FC_DisableChromeAIFeatures": {
+      "Title": "Zakázat funkce AI Chrome",
+      "Description": "Vypne části Gemini prohlížeče Google Chrome prostřednictvím zásad Google dokumentů, včetně místního modelu, vyhledávání v historii a položek AI v adresním řádku."
+    },
+    "FC_DisableClickToDo": {
+      "Title": "Zakázat Click To Do",
+      "Description": "Vypne překryvnou vrstvu Click To Do, která nabízí akce AI na čemkoli, co je na obrazovce, když podržíte klávesu Windows a kliknete. Výběr a kopírování funguje jako dříve."
+    },
+    "FC_DisableCopilotonTaskbar": {
+      "Title": "Zakázat Copilota na hlavním panelu",
+      "Description": "Odebere tlačítko Copilot z hlavního panelu prostřednictvím zásad."
+    },
+    "FC_DisableEdgeAIFeatures": {
+      "Title": "Vypněte funkce Edge AI",
+      "Description": "Vypne části aplikace Copilot v Microsoft Edge, včetně obsahu stránky, který by prohlížeč předal asistentovi, ikony chatu Copilot, vyhledávání historie AI a modelu místního jazyka."
+    },
+    "FC_DisableNotepadAIFeatures": {
+      "Title": "Zakázat funkce AI programu Poznámkový blok",
+      "Description": "Odebere položky Copilota z Poznámkového bloku, takže Přepsat a Shrnout již nebudou odesílat text pryč."
+    },
+    "FC_DisablePaintAIFeatures": {
+      "Title": "Zakázat funkce Paint AI",
+      "Description": "Odstraní Cocreator, Image Creator, Generative Fill, Generative Erase a Remove Background from Paint. Vše ostatní v Malování zůstane tak, jak je."
+    },
+    "FC_DisableRecall": {
+      "Title": "Zakázat vyvolání",
+      "Description": "Na počítači Copilot+ ponechá funkci Recall vypnutou. Funkce Recall pořídí snímek obrazovky každých několik sekund a umožní ji vyhledávat. To blokuje jak jeho zapnutí, tak analýzu za ním."
+    },
+    "FC_DisableSearchBoxSuggestions": {
+      "Title": "Zakázat návrhy vyhledávacích polí",
+      "Description": "Vypne webové návrhy ve vyhledávacím poli nabídky Start pro zachování soukromí."
+    },
+    "FC_DisableEdgeBrowserSignin": {
+      "Title": "Zakažte přihlášení do prohlížeče Edge",
+      "Description": "Zabraňuje Microsoft Edge vyzývat uživatele k přihlášení pomocí účtu Microsoft."
+    },
+    "FC_DisableEdgeDefaultTopSites": {
+      "Title": "Zakázat výchozí nejlepší stránky Edge",
+      "Description": "Skryje výchozí zástupce hlavního webu (např. MSN, Office) na stránce nové karty Edge."
+    },
+    "FC_DisableEdgeDefaultBrowserPrompt": {
+      "Title": "Zakázat výzvu výchozího prohlížeče Edge",
+      "Description": "Zabrání Edge vyzývat uživatele, aby jej nastavili jako výchozí prohlížeč."
+    },
+    "FC_DisableEdgeCollections": {
+      "Title": "Zakázat Edge Collections",
+      "Description": "Zakáže funkci Kolekce v Microsoft Edge."
+    },
+    "FC_DisableEdgeShoppingAssistant": {
+      "Title": "Deaktivujte Edge Shopping Assistant",
+      "Description": "Vypne postranní panel srovnání cen a nákupního asistenta v Edge."
+    },
+    "FC_DisableEdgeFirstRunExperience": {
+      "Title": "Zakažte Edge First Run Experience",
+      "Description": "Přeskočí uvítací stránku/stránku prvního spuštění, která se objeví po nové instalaci nebo aktualizaci Edge."
+    },
+    "FC_DisableEdgeGamerMode": {
+      "Title": "Zakázat režim Edge Gamer",
+      "Description": "Deaktivuje funkci Herní režim v Microsoft Edge."
+    },
+    "FC_DisableEdgeHubsSidebar": {
+      "Title": "Zakázat boční panel Edge Hubs",
+      "Description": "Odebere postranní panel Hubs (Discover, Nástroje atd.) z Microsoft Edge."
+    },
+    "FC_DisableEdgeImportonLaunch": {
+      "Title": "Při spuštění deaktivujte import Edge",
+      "Description": "Zabrání Edge v zobrazení dialogu pro import dat při každém spuštění."
+    },
+    "FC_DisableEdgeStartupBoost": {
+      "Title": "Vypněte Edge Startup Boost",
+      "Description": "Vypne Edge Startup Boost, který po zavření ponechá Edge spuštěný na pozadí."
+    },
+    "FC_DisableEdgeNewTabQuickLinks": {
+      "Title": "Zakázat rychlé odkazy na nové kartě v Edge",
+      "Description": "Skryje zkratky rychlých odkazů na stránce nové karty Edge."
+    },
+    "FC_DisableEdgeUserFeedback": {
+      "Title": "Zakázat zpětnou vazbu uživatele Edge",
+      "Description": "Zabraňuje uživatelům odesílat zpětnou vazbu společnosti Microsoft z Edge."
+    },
+    "FC_HideDriveLetters": {
+      "Title": "Skrýt písmena disku",
+      "Description": "Zobrazuje názvy jednotek bez písmene na začátku, takže Tento počítač čte Windows místo Windows (C:). Písmena fungují všude, kde napíšete cestu."
+    },
+    "FC_HideDuplicateRemovableDrives": {
+      "Title": "Skrýt duplicitní vyměnitelné disky",
+      "Description": "Odstraní druhou položku, kterou USB klíč dostane z navigačního panelu, kde již stojí pod Tento počítač."
+    },
+    "FC_HideGalleryfromNavigationPane": {
+      "Title": "Skrýt galerii z navigačního panelu",
+      "Description": "Odebere položku Galerie z navigačního panelu. Vaše fotografie zůstanou tam, kde jsou."
+    },
+    "FC_HideHomefromNavigationPane": {
+      "Title": "Skrýt domov v navigačním podokně",
+      "Description": "Vytáhne z navigačního panelu položku Domů, která obsahuje poslední a doporučené soubory."
+    },
+    "FC_HideOneDrivefromNavigationPane": {
+      "Title": "Skryjte OneDrive z navigačního podokna",
+      "Description": "Odebere položku OneDrive z navigačního podokna. Nic se neodpojuje a nic se nesmaže, pouze tam už složka není připnutá."
+    },
+    "FC_OpenFileExplorerinThisPC": {
+      "Title": "Otevřete Průzkumník souborů v tomto počítači",
+      "Description": "Otevře Průzkumník souborů na tomto počítači místo Doma, takže jednotky jsou první věcí, kterou uvidíte."
+    },
+    "FC_RemoveGiveAccessTofromContextMenu": {
+      "Title": "Odebrat Udělit přístup z kontextové nabídky",
+      "Description": "Odebere podnabídku sdílení z nabídky souborů, složek a jednotek po kliknutí pravým tlačítkem. Samotné sdílení nadále funguje prostřednictvím dialogu Vlastnosti."
+    },
+    "FC_RemoveIncludeinLibraryfromContextMenu": {
+      "Title": "Odebrat Zahrnout do knihovny z kontextové nabídky",
+      "Description": "Odebere položku knihovny z nabídky složek po kliknutí pravým tlačítkem. Knihovny samotné zůstávají."
+    },
+    "FC_ShowFileExtensions": {
+      "Title": "Zobrazit přípony souborů",
+      "Description": "Zobrazuje typ souboru na konci každého názvu, což je způsob, jak vidíte, že faktura.pdf.exe je program."
+    },
+    "FC_ShowHiddenFilesandFolders": {
+      "Title": "Zobrazit skryté soubory a složky",
+      "Description": "Zobrazuje soubory a složky, které systém Windows udržuje mimo dohled. Systémové soubory zůstávají skryté, ty mají vlastní přepínač."
+    },
+    "FC_DisableGameBar": {
+      "Title": "Zakázat herní lištu",
+      "Description": "Zabrání otevření překryvné vrstvy herní lišty na Win+G a uvítání při spuštění hry. Samotný herní režim je nedotčen."
+    },
+    "FC_DisableGameDVR": {
+      "Title": "Zakázat herní DVR",
+      "Description": "Zakáže nahrávání na pozadí Xbox Game DVR, což může snížit herní výkon a využití procesoru."
+    },
+    "FC_DisablePowerThrottling": {
+      "Title": "Zakázat Power Throttling",
+      "Description": "Deaktivuje Power Throttling, takže CPU běží plnou rychlostí pro všechny procesy, čímž se zvyšuje výkon."
+    },
+    "FC_OptimizeVisualEffectsforPerformance": {
+      "Title": "Optimalizujte vizuální efekty pro výkon",
+      "Description": "Vypne animace okna, hlavního panelu a náhledu a obsah okna při přetahování. V dialogovém okně Možnosti výkonu se pak zobrazí možnost Vlastní, protože to je."
+    },
+    "FC_DisableActivityHistory": {
+      "Title": "Zakázat historii aktivit",
+      "Description": "Zastaví systému Windows zaznamenávat aktivity (otevřené aplikace, použité soubory) pro funkci Časová osa."
+    },
+    "FC_DisableAppLaunchTracking": {
+      "Title": "Zakázat sledování spouštění aplikací",
+      "Description": "Zabraňuje systému Windows sledovat, které aplikace spouštíte, a nabízet personalizované návrhy nabídky Start."
+    },
+    "FC_ReduceDiagnosticData": {
+      "Title": "Snižte množství diagnostických dat",
+      "Description": "Omezuje diagnostická a telemetrická data odesílaná společnosti Microsoft na minimální povolenou úroveň."
+    },
+    "FC_DisableFindMyDevice": {
+      "Title": "Zakázat funkci Najít moje zařízení",
+      "Description": "Zabrání systému Windows hlásit polohu tohoto zařízení, aby jej bylo možné najít z účtu Microsoft. Ztratíte tento způsob hledání ukradeného notebooku."
+    },
+    "FC_DisableLocationTracking": {
+      "Title": "Zakázat sledování polohy",
+      "Description": "Zakáže službu určování polohy systému Windows pro všechny aplikace v zařízení."
+    },
+    "FC_DisableLockScreenSlideshow": {
+      "Title": "Zakázat prezentaci na obrazovce uzamčení",
+      "Description": "Deaktivuje prezentaci na obrazovce uzamčení, která může používat osobní fotografie."
+    },
+    "FC_DisableNarratorOnlineServices": {
+      "Title": "Zakázat online služby Předčítání",
+      "Description": "Zabrání Windows Narrator v odesílání dat do online služeb společnosti Microsoft."
+    },
+    "FC_DisableNotificationBanners": {
+      "Title": "Zakázat oznamovací bannery",
+      "Description": "Ztiší vyskakovací bannery z aplikací a ze samotného systému Windows. Notifikační centrum je stále sbírá, takže se nic neztratí, jen přestane rušit."
+    },
+    "FC_DisableOnlineSpeechRecognition": {
+      "Title": "Zakázat online rozpoznávání řeči",
+      "Description": "Vypne cloudové rozpoznávání řeči a personalizaci vstupu."
+    },
+    "FC_DisableSilentAppInstallation": {
+      "Title": "Zakázat instalaci tiché aplikace",
+      "Description": "Zabrání systému Windows v tiché instalaci navrhovaných aplikací na pozadí."
+    },
+    "FC_DisableWindowsSpotlightLockScreen": {
+      "Title": "Zakázat obrazovku zámku Windows Spotlight",
+      "Description": "Vypne Windows Spotlight, který na zamykací obrazovce zobrazuje obrázky a tipy spravované společností Microsoft."
+    },
+    "FC_ShowBSODDetails": {
+      "Title": "Zobrazit podrobnosti BSOD",
+      "Description": "Zobrazuje technické detaily (stop kód, parametry) na modré obrazovce smrti místo smajlíka."
+    },
+    "FC_EnableLongPaths": {
+      "Title": "Povolit dlouhé cesty",
+      "Description": "Zruší limit cesty 260 znaků pro programy, jejichž manifest deklaruje podporu dlouhých cest. Programy přečtou hodnotu jednou při startu, takže pouze restart ji uplatní všude."
+    },
+    "FC_DisableHibernation": {
+      "Title": "Zakázat hibernaci",
+      "Description": "Zakáže hibernaci, která zruší hiberfil.sys a uvolní tolik místa na disku, kolik máte RAM. Rychlé spuštění používá stejný soubor a zároveň se vypne, takže další spuštění je úplné."
+    },
+    "FC_ReduceMenuShowDelay": {
+      "Title": "Snížit zpoždění zobrazení nabídky",
+      "Description": "Nastaví prodlevu přechodu podnabídky na 10 ms. Výchozí hodnota Windows je 400 ms. Pokud je vaše aktuální hodnota již nižší než 10 ms, použití této hodnoty ji zvýší."
+    },
+    "FC_DisableNetworkThrottling": {
+      "Title": "Zakázat omezení sítě",
+      "Description": "Odstraňuje omezení multimediální sítě Windows, které může omezit propustnost sítě pro úlohy na pozadí."
+    },
+    "FC_SpeedUpShutdown": {
+      "Title": "Urychlit vypnutí",
+      "Description": "Zkracuje dobu čekání systému Windows na zastavení služeb při vypnutí z 5 000 ms na 1 000 ms."
+    },
+    "FC_OptimizeMultimediaCPUPriority": {
+      "Title": "Optimalizujte prioritu multimediálního procesoru",
+      "Description": "Vyhrazuje 10 % času procesoru pro úlohy na pozadí namísto výchozích 20 % ve Windows, čímž poskytuje více prostoru pro hry a multimédia. Pokud je vaše aktuální hodnota již nižší než 10, použití této možnosti sníží prioritu."
+    },
+    "FC_ShowVerboseStatusMessages": {
+      "Title": "Zobrazit podrobné stavové zprávy",
+      "Description": "Zobrazuje podrobné zprávy o stavu spouštění a vypínání namísto obecné obrazovky „Počkejte prosím...“."
+    },
+    "FC_DisableAutomaticDeviceEncryption": {
+      "Title": "Zakázat automatické šifrování zařízení",
+      "Description": "Zabrání systému Windows samovolně zapínat šifrování zařízení během instalace nebo prvního přihlášení pomocí účtu Microsoft. Jednotka, která je již zašifrována, tak zůstane, takže ji dešifrujte sami, pokud to chcete."
+    },
+    "FC_DisableEnhancePointerPrecision": {
+      "Title": "Zakázat Vylepšení přesnosti ukazatele",
+      "Description": "Vypne zrychlení myši, takže stejný pohyb ruky vždy pokryje stejnou vzdálenost na obrazovce. Tyto tři hodnoty patří k sobě a systém Windows je přečte, když se přihlásíte."
+    },
+    "FC_DisableStickyKeysShortcut": {
+      "Title": "Zakázat rychlé klávesové zkratky",
+      "Description": "Zabrání pěti stisknutím Shift nabízet Sticky Keys, výzvu, která přeruší hry a psaní. Samotné Sticky Keys zůstávají dostupné v nastavení usnadnění."
+    },
+    "FC_DisableStorageSense": {
+      "Title": "Zakázat Storage Sense",
+      "Description": "Zabrání Storage Sense ve vyprazdňování koše a složky Stažené soubory podle vlastního plánu. Toto je napsáno jako zásada, takže přepínač v Nastavení je poté zašedlý."
+    },
+    "FC_AlignTaskbarLeft": {
+      "Title": "Zarovnat hlavní panel doleva",
+      "Description": "Přesune ikony na hlavním panelu zpět k levému okraji, kde obstály ve Windows 10. Výchozí profil pro to nemá žádnou hodnotu, takže resetování jej odstraní a ponechá rozhodnutí na Windows."
+    },
+    "FC_AlwaysShowAllTrayIcons": {
+      "Title": "Vždy zobrazit všechny ikony na panelu",
+      "Description": "Zobrazuje všechny ikony oznamovací oblasti namísto jejich skrývání za šipkou ^. (pouze Windows 10)"
+    },
+    "FC_DisableNewsandInterests": {
+      "Title": "Zakázat zprávy a zájmy",
+      "Description": "Odebere widget počasí/zprávy z hlavního panelu Windows 10. (pouze Windows 10)"
+    },
+    "FC_RemoveMeetNowButton": {
+      "Title": "Odebrat tlačítko Meet Now",
+      "Description": "Skryje tlačítko Meet Now (videohovor) na systémové liště. (pouze Windows 10)"
+    },
+    "FC_HideSearchfromTaskbar": {
+      "Title": "Skrýt vyhledávání na hlavním panelu",
+      "Description": "Zcela odstraní hledání z hlavního panelu, pole i ikonu. Hledání se stále otevírá z nabídky Start nebo pomocí Win+S."
+    },
+    "FC_ShowSearchIconOnly": {
+      "Title": "Zobrazit pouze ikonu vyhledávání",
+      "Description": "Zmenší pole hledání na jedinou ikonu, která vrátí hlavnímu panelu šířku, aniž by bylo hledání zcela skryto."
+    },
+    "FC_HideTaskViewButton": {
+      "Title": "Skrýt tlačítko Zobrazit úkol",
+      "Description": "Odebere tlačítko Zobrazení úkolů z hlavního panelu."
+    },
+    "FC_EnableEndTaskonTaskbar": {
+      "Title": "Povolit Ukončit úlohu na hlavním panelu",
+      "Description": "Přidá možnost „Ukončit úlohu“ do nabídky po kliknutí pravým tlačítkem na hlavním panelu pro rychlé ukončení procesu. (pouze Windows 11)"
+    },
+    "FC_UseSmallTaskbarIcons": {
+      "Title": "Použijte malé ikony na hlavním panelu",
+      "Description": "Zmenšuje velikost ikon na hlavním panelu pro kompaktnější hlavní panel. (pouze Windows 10)"
+    },
+    "FC_ReturntoLastActiveWindowonClick": {
+      "Title": "Kliknutím se vrátíte do posledního aktivního okna",
+      "Description": "Kliknutím na seskupené tlačítko na hlavním panelu se místo otevření řádku miniatur vrátí okno, které jste použili jako poslední. Při najetí myší se stále zobrazují všechna okna skupiny."
+    },
+    "FC_DisableBingSearchinStartMenu": {
+      "Title": "Zakažte vyhledávání Bing v nabídce Start",
+      "Description": "Zastaví nabídku Start v odesílání zadaných vyhledávacích dotazů do Bingu/webu."
+    },
+    "FC_EnableDarkMode": {
+      "Title": "Povolit tmavý režim",
+      "Description": "Přepne Windows a jeho aplikace na tmavé barevné schéma. Dodávaný výchozí motiv nastaví oba na světlo, což je to, co resetování vrátí zpět."
+    },
+    "FC_EnableClassicContextMenus": {
+      "Title": "Povolit klasické kontextové nabídky",
+      "Description": "Obnoví úplnou kontextovou nabídku ve stylu Windows 10 po kliknutí pravým tlačítkem ve Windows 11. (pouze Windows 11)"
+    },
+    "FC_DisableLockScreen": {
+      "Title": "Zakázat obrazovku uzamčení",
+      "Description": "Po probuzení přeskočí zamykací obrazovku a přejde přímo na přihlašovací obrazovku."
+    },
+    "FC_ShowMostUsedAppsinStartMenu": {
+      "Title": "Zobrazit nejpoužívanější aplikace v nabídce Start",
+      "Description": "Vynutí, aby seznam Nejpoužívanějších v nabídce Start zůstal viditelný. Zásada trvá 1 pro zobrazení a 2 pro skrytí; bez něj rozhoduje přepínač v Nastavení."
+    },
+    "FC_DisableSnapLayoutsWhenDragging": {
+      "Title": "Při přetahování zakázat přichycení rozvržení",
+      "Description": "Zastaví rozevírání pruhu rozvržení při přetažení okna k hornímu okraji obrazovky. Přetažení do rohu stále zaskočí."
+    },
+    "FC_DisableSnapSuggestions": {
+      "Title": "Zakázat návrhy přichycení",
+      "Description": "Po uchopení okna nabízí Windows zbývající okna pro volnou polovinu obrazovky. Tím se tato nabídka vypne. Rozvržení na tlačítku maximalizace jsou samostatným nastavením."
+    },
+    "FC_DisableSnapAssistFlyout": {
+      "Title": "Deaktivujte rozbalovací nabídku Snap Assist",
+      "Description": "Deaktivuje plovoucí nabídku rozvržení uchopení, která se zobrazí při najetí myší na tlačítko maximalizace."
+    },
+    "FC_HideEdgeTabsinAltTab": {
+      "Title": "Skrýt okrajové karty na kartě Alt",
+      "Description": "Ponechává Alt Tab při otevírání oken a vynechává karty prohlížeče mimo ně, takže přepínač se již nezaplňuje stránkami."
+    },
+    "FC_DisableTransparencyEffects": {
+      "Title": "Zakázat efekty průhlednosti",
+      "Description": "Vypne průsvitný hlavní panel, nabídku Start a pozadí oken. Povrchy se zpevní, což stojí skladatele méně práce na slabé grafice."
+    },
+    "FC_HideSettingsHomePage": {
+      "Title": "Skrýt domovskou stránku Nastavení",
+      "Description": "Odebere domovskou stránku z aplikace Nastavení, takže se otevře v systému a nezobrazí žádné karty doporučení. Tato hodnota je seznam stránek a její použití nahradí vše, co seznam obsahoval dříve."
+    },
+    "FC_SetStartMenutoMorePinsLayout": {
+      "Title": "Nastavte nabídku Start na Rozložení více pinů",
+      "Description": "Nastaví nabídku Start systému Windows 11 tak, aby zobrazovala více připnutých aplikací a méně doporučení."
+    },
+    "FC_DisableStartMenuPhoneCompanion": {
+      "Title": "Zakázat nabídku Start Phone Companion",
+      "Description": "Skryje doprovodný panel telefonu, který Windows 11 otevře na pravé straně nabídky Start. Stejný výsledek jako přepínač v části Nastavení > Přizpůsobení > Start > Společníci."
+    },
+    "FC_KeepUpdatePauseAvailable": {
+      "Title": "Nechte k dispozici pauzu aktualizace",
+      "Description": "Zvyšuje limit pozastavení, takže Nastavení nabízí dlouhé intervaly „aktualizací pozastavení“ namísto pouhého jednoho týdne."
+    },
+    "FC_NeverRestartWhileSignedIn": {
+      "Title": "Nikdy nerestartujte, když jste přihlášeni",
+      "Description": "Zabrání tomu, aby se systém Windows sám restartoval a dokončil aktualizaci, zatímco je někdo stále přihlášen."
+    },
+    "FC_DownloadUpdatesButAskBeforeInstalling": {
+      "Title": "Stáhněte si aktualizace, ale před instalací se zeptejte",
+      "Description": "Pokračuje ve stahování aktualizací, ale místo instalace podle vlastního plánu čeká, až je nainstalujete kliknutím."
+    },
+    "FC_DoNotIncludeDriversinUpdates": {
+      "Title": "Nezahrnujte ovladače do aktualizací",
+      "Description": "Ponechává aktualizace ovladačů mimo službu Windows Update, takže funkční ovladač není nahrazen za vašimi zády."
+    },
+    "FC_DoNotRestartDevicesAutomatically": {
+      "Title": "Nerestartujte zařízení automaticky",
+      "Description": "Blokuje automatické restartování, které systém Windows naplánuje po aktualizaci mimo aktivní hodiny."
+    },
+    "FC_DoNotInstallUpdatesEarly": {
+      "Title": "Neinstalujte aktualizace předčasně",
+      "Description": "Vypne „získejte nejnovější aktualizace, jakmile budou k dispozici“, takže tento počítač místo první vlny čeká na pravidelné zavádění."
+    },
+    "FC_DownloadUpdatesOnlyFromMicrosoft": {
+      "Title": "Stahujte aktualizace pouze od společnosti Microsoft",
+      "Description": "Přepne optimalizaci doručení pouze na servery společnosti Microsoft, takže tento počítač nestahuje části aktualizací z jiných počítačů a ani je neslouží jiným počítačům."
+    },
+    "FC_DoNotDownloadDeviceIconsandInfo": {
+      "Title": "Nestahujte ikony a informace zařízení",
+      "Description": "Zabrání systému Windows načítat ikony, názvy a návrhy aplikací pro nově připojený hardware. Zařízení stále fungují, jen zobrazují obecnou ikonu."
+    },
+    "WPFTweaksHiber": {
+      "Title": "Hibernace – Zakázat",
+      "Description": "Hibernace je skutečně určena pro notebooky, protože před vypnutím počítače šetří to, co je v paměti. Opravdu by se to nemělo nikdy používat."
+    },
+    "WPFTweaksEdgeDebloat": {
+      "Title": "Microsoft Edge – Debloat",
+      "Description": "Deaktivuje různé možnosti telemetrie, vyskakovací okna a další nepříjemnosti v Edge."
+    },
+    "WPFTweaksTelemetry": {
+      "Title": "Telemetrie – zakázat",
+      "Description": "Zakáže telemetrii Microsoft."
+    },
+    "WPFTweaksUTC": {
+      "Title": "Datum a čas – Nastavte čas na UTC",
+      "Description": "Nezbytné pro počítače s duálním bootováním. Opravuje synchronizaci času se systémy Linux."
+    },
+    "WPFTweaksStorage": {
+      "Title": "Storage Sense – Zakázat",
+      "Description": "Storage Sense automaticky odstraní dočasné soubory."
+    },
+    "WPFTweaksWindowsAI": {
+      "Title": "Windows AI – Zakázat a odebrat",
+      "Description": "Odebere a deaktivuje všechny funkce/balíčky AI"
+    },
+    "WPFTweaksWPBT": {
+      "Title": "Binární tabulka platformy Windows (WPBT) – Zakázat",
+      "Description": "Pokud je povoleno, WPBT umožňuje dodavateli vašeho počítače spouštět programy při spouštění, jako je software proti krádeži, softwarové ovladače a také vynutit instalaci softwaru bez souhlasu uživatele. Představuje potenciální bezpečnostní riziko."
+    },
+    "WPFTweaksDisableIPv6": {
+      "Title": "IPv6 – Zakázat",
+      "Description": "Zakáže IPv6."
+    },
+    "WPFTweaksDisableBGapps": {
+      "Title": "Aplikace na pozadí – Zakázat",
+      "Description": "Zakáže spouštění všech aplikací Microsoft Store na pozadí, což je od Windows 11 nutné provádět jednotlivě."
+    },
+    "WinForge_UltimatePerformance": {
+      "Title": "Povolit plán napájení pro maximální výkon",
+      "Description": "Aktivuje schéma napájení Ultimate Performance pro nižší latenci a nulové parkování jádra CPU (doporučeno u stolních počítačů; vrátí se na vyvážené)."
+    },
+    "FC_DisableWidgets": {
+      "Title": "Zakázat widgety Windows 11",
+      "Description": "Zakáže panel widgetů Windows 11 a tlačítko na hlavním panelu pomocí systémové zásady. (Pouze Windows 11)"
+    },
+    "FC_DisableStartAccountNotifications": {
+      "Title": "Zakázat oznámení účtu v nabídce Start",
+      "Description": "Skryje odznaky přihlášení k účtu Microsoft a oznámení o zálohování na ikoně profilu v nabídce Start. (Pouze Windows 11)"
+    },
+    "FC_DisableSearchHighlights": {
+      "Title": "Zakázat zajímavosti vyhledávání",
+      "Description": "Odebere denní ilustrace, trendy bannery a propagační zvýraznění z panelu hledání Windows."
+    },
+    "FC_DisableWindowsErrorReporting": {
+      "Title": "Zakázat hlášení chyb systému Windows",
+      "Description": "Brání systému Windows shromažďovat a odesílat výpisy pádů aplikací a hlášení chyb společnosti Microsoft."
+    },
+    "FC_DisableEdgeBackgroundMode": {
+      "Title": "Zakázat režim na pozadí v Edge",
+      "Description": "Zabrání aplikaci Microsoft Edge v přednačítání nebo běhu na pozadí po zavření všech oken."
+    },
+    "WinForge_DisableFastStartup": {
+      "Title": "Zakázat rychlé spuštění",
+      "Description": "Vypne rychlé spuštění Windows, aby vypnutí provedlo čistý restart jádra bez starého stavu ovladačů."
+    },
+    "WinForge_EnableNumLockOnBoot": {
+      "Title": "Zapnout NumLock při spuštění",
+      "Description": "Automaticky zapne klávesu NumLock na přihlašovací obrazovce a při startu Windows."
+    },
+    "WinForge_ShowSecondsInClock": {
+      "Title": "Zobrazit sekundy v hodinách na hlavním panelu",
+      "Description": "Zobrazí sekundy v hodinách oznamovací oblasti hlavního panelu Windows (HH:MM:SS)."
+    },
+    "WinForge_DisableDeliveryOptimizationP2P": {
+      "Title": "Zakázat P2P doručování aktualizací",
+      "Description": "Brání službě Windows Update odesílat stažené aktualizace ostatním počítačům v síti nebo na internetu."
+    },
+    "WinForge_DisableConsumerFeatures": {
+      "Title": "Zakázat spotřebitelské funkce Windows",
+      "Description": "Blokuje automatickou instalaci sponzorovaných aplikací ze Storu, propagace ve Startu a tipy."
+    },
+    "WinForge_DisableRemoteAssistance": {
+      "Title": "Zakázat Vzdálenou pomoc",
+      "Description": "Zakáže pozvánky Vzdálené pomoci Windows pro snížení plochy vzdáleného přístupu."
+    },
+    "WinForge_DisableCompatibilityTelemetry": {
+      "Title": "Zakázat telemetrii kompatibility a CEIP",
+      "Description": "Zakáže telemetrii kompatibility aplikací (AIT/Inventář) a program CEIP."
+    },
+    "WinForge_DisableAutoPlay": {
+      "Title": "Zakázat automatické přehrávání pro všechna média",
+      "Description": "Brání Windows v automatickém spouštění nebo otevírání vyměnitelných disků po připojení."
+    }
+  },
+  "Debloat": {
+    "Microsoft.GamingApp": {
+      "Description": "Slouží jako primární správce herní knihovny, rozhraní sociální komunity a řídicí panel PC Game Pass."
+    },
+    "Microsoft.BingWeather": {
+      "Description": "Zobrazuje místní sledování počasí v reálném čase, radarové mapy a historické meteorologické předpovědi."
+    },
+    "Microsoft.XboxGamingOverlay": {
+      "Description": "Poskytuje přizpůsobitelné widgety stavu ve hře, posuvníky pro vyvážení zvuku, nástroje pro monitorování systému a nahrávání hry."
+    },
+    "Microsoft.XboxSpeechToTextOverlay": {
+      "Description": "Poskytuje živé titulky přístupnosti na systémové úrovni a překlad hlasu do textu pro herní chatovací sítě."
+    },
+    "Microsoft.XboxIdentityProvider": {
+      "Description": "Spravuje ověřování uživatelů sítě Xbox a ověřování účtů na pozadí pro připojené tituly. Upozornění: Odstraněním tohoto může dojít k přerušení přihlášení k účtu Microsoft u her a aplikací jiných než Xbox, které jsou závislé na tomto ověřovacím kanálu."
+    },
+    "Microsoft.WindowsCalculator": {
+      "Description": "Provádí standardní aritmetiku, vědecké operace, programovací výpočty a převody jednotek."
+    },
+    "Microsoft.Copilot": {
+      "Description": "Spouští společníka Microsoft AI pro kontextové odpovědi, pomoc při kreativním psaní a inteligentní vyhledávání na webu."
+    },
+    "Microsoft.WindowsCamera": {
+      "Description": "Pořizuje fotografie a nahrává videosoubory prostřednictvím připojených webových kamer nebo zobrazovacího hardwaru."
+    },
+    "Microsoft.BingNews": {
+      "Description": "Agreguje titulky nejnovějších zpráv, personalizované zdroje článků a aktuální světové události."
+    },
+    "Microsoft.Windows.Photos": {
+      "Description": "Organizuje, zobrazuje a ořezává místní obrázky pomocí základních nástrojů pro úpravu barev a vytváření alb."
+    },
+    "Microsoft.StartExperiencesApp": {
+      "Description": "Pohání desku Windows Widgets a poskytuje personalizovaný zdroj zpráv, počasí, sportu a finančního obsahu."
+    },
+    "Microsoft.Xbox.TCUI": {
+      "Description": "Poskytuje základní moduly uživatelského rozhraní pro připojení k účtu pro toky jednotného přihlášení v rámci herních titulů. Upozornění: Odstraněním tohoto může dojít k porušení ověřování účtu Microsoft ve hrách a aplikacích, které jinak nevyžadují aplikaci Xbox."
+    },
+    "Microsoft.MicrosoftSolitaireCollection": {
+      "Description": "Obsahuje vestavěné režimy karetních her včetně Klondike, Spider, FreeCell, Pyramid a TriPeaks vedle každodenních výzev."
+    },
+    "Microsoft.ZuneVideo": {
+      "Description": "Výchozí přehrávač videa a výloha pro nákup nebo zapůjčení médií."
+    },
+    "Microsoft.ZuneMusic": {
+      "Description": "Přehrává místní audio a video soubory s moderní správou playlistů a možností odesílání."
+    },
+    "Microsoft.MicrosoftOfficeHub": {
+      "Description": "Slouží jako centralizovaný spouštěč a řídicí panel pro přístup k cloudovým aplikacím Microsoft 365 a nejnovějším dokumentům."
+    },
+    "Microsoft.BingSearch": {
+      "Description": "Integruje možnosti vyhledávání a webové služby Microsoft Bing přímo do operačního systému."
+    },
+    "Microsoft.Windows.DevHome": {
+      "Description": "Poskytuje specializovaný řídicí panel pro nastavení prostředí vývojáře softwaru, synchronizaci úložiště a hardwarové widgety."
+    },
+    "MicrosoftCorporationII.QuickAssist": {
+      "Description": "Umožňuje bezpečnou vzdálenou technickou podporu a sdílení obrazovky přes internetové připojení."
+    },
+    "Microsoft.GetHelp": {
+      "Description": "Poskytuje přístup k automatizovaným příručkám pro odstraňování problémů, dokumentaci podpory a přímé zákaznické podpoře společnosti Microsoft."
+    },
+    "Microsoft.WindowsFeedbackHub": {
+      "Description": "Umožňuje uživatelům odesílat hlášení o chybách, návrhy funkcí a diagnostická data přímo společnosti Microsoft."
+    },
+    "Microsoft.OutlookForWindows": {
+      "Description": "Poskytuje moderní správu e-mailů, plánování kalendáře a funkce organizace kontaktů."
+    },
+    "Clipchamp.Clipchamp": {
+      "Description": "Poskytuje uživatelsky přívětivý editor videa s vestavěnými šablonami, efekty a nástroji pro úpravu časové osy."
+    },
+    "MSTeams": {
+      "Description": "Usnadňuje zasílání rychlých zpráv, videokonference, sdílení souborů a spolupráci v pracovním prostoru."
+    },
+    "Microsoft.WindowsAlarms": {
+      "Description": "Obsahuje světové hodiny, budíky, odpočítávací měřiče, stopky a vyhrazené sledování relace."
+    },
+    "Microsoft.WindowsSoundRecorder": {
+      "Description": "Nahrává a ořezává živé audio vstupy pomocí jednoduchých ovládacích prvků pro nastavení mikrofonu."
+    },
+    "Microsoft.Paint": {
+      "Description": "Poskytuje vestavěné digitální skicování, základní úpravy obrázků a grafické manipulační nástroje na úrovni pixelů."
+    },
+    "Microsoft.ScreenSketch": {
+      "Description": "Zachycuje snímky obrazovky nebo záznamy obrazovky s vestavěným značkováním, ořezáváním obrázků a optickým rozpoznáváním znaků (OCR)."
+    },
+    "Microsoft.WindowsNotepad": {
+      "Description": "Poskytuje odlehčený textový editor s podporou více karet pro soubory prostého textu a úryvky kódu."
+    },
+    "Microsoft.Todos": {
+      "Description": "Vytváří, sleduje a synchronizuje osobní úkoly, chytré seznamy a denní připomenutí."
+    },
+    "MicrosoftWindows.CrossDevice": {
+      "Description": "Spravuje připojení na pozadí na úrovni systému se spárovanými mobilními zařízeními. Odstraněním tohoto nastavení můžete deaktivovat funkce mezi zařízeními, jako je zrcadlení obrazovky telefonu, přenos souborů a předání mobilního hotspotu integrované do Nastavení systému Windows."
+    },
+    "Microsoft.PowerAutomateDesktop": {
+      "Description": "Automatizuje opakující se pracovní postupy a úlohy na ploše pomocí vizuálního skriptování s nízkým obsahem kódu."
+    },
+    "Microsoft.MicrosoftStickyNotes": {
+      "Description": "Vytváří rychlé, plovoucí textové poznámky na ploše, které se automaticky synchronizují mezi zařízeními."
+    },
+    "Microsoft.YourPhone": {
+      "Description": "Synchronizuje textové zprávy, telefonní oznámení, fotografie a hovory z mobilního zařízení na plochu."
+    }
+  }
+}

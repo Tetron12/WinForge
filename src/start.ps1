@@ -146,12 +146,30 @@ function New-WinForgeElevationCommand {
 
     $expectedHash = ""
     $cmdSourcePath = if ($env:WF_CMD -and (Test-Path -LiteralPath $env:WF_CMD)) { $env:WF_CMD } else { "" }
-    if ($ScriptPath -and (Test-Path -LiteralPath $ScriptPath)) {
+    $hashBytes = $null
+    if ($cmdSourcePath) {
+        try {
+            $marker = '# === WINFORGE_' + 'PAYLOAD_START ==='
+            $cmdText = [System.IO.File]::ReadAllText($cmdSourcePath, [System.Text.Encoding]::UTF8)
+            $idx = $cmdText.IndexOf($marker)
+            if ($idx -ge 0) {
+                $extracted = $cmdText.Substring($idx + $marker.Length).TrimStart([char]13, [char]10)
+                $bom = [byte[]](0xEF, 0xBB, 0xBF)
+                $body = [System.Text.Encoding]::UTF8.GetBytes($extracted)
+                $hashBytes = New-Object byte[] ($bom.Length + $body.Length)
+                [Array]::Copy($bom, 0, $hashBytes, 0, $bom.Length)
+                [Array]::Copy($body, 0, $hashBytes, $bom.Length, $body.Length)
+            }
+        } catch { }
+    }
+    if (-not $hashBytes -and $ScriptPath -and (Test-Path -LiteralPath $ScriptPath)) {
+        try { $hashBytes = [System.IO.File]::ReadAllBytes($ScriptPath) } catch { }
+    }
+    if ($hashBytes) {
         try {
             $sha = [System.Security.Cryptography.SHA256]::Create()
             try {
-                $rawBytes = [System.IO.File]::ReadAllBytes($ScriptPath)
-                $expectedHash = [BitConverter]::ToString($sha.ComputeHash($rawBytes)).Replace("-", "").ToLowerInvariant()
+                $expectedHash = [BitConverter]::ToString($sha.ComputeHash($hashBytes)).Replace("-", "").ToLowerInvariant()
             } finally {
                 $sha.Dispose()
             }
@@ -253,6 +271,7 @@ if ($env:WINFORGE_TMP_ENTRY -and (Test-Path -LiteralPath $env:WINFORGE_TMP_ENTRY
 function Resolve-WinForgeElevationScript {
     param([string]$CurrentPath, [string]$WorkDir)
     if ($CurrentPath -and (Test-Path -LiteralPath $CurrentPath)) { return $CurrentPath }
+    if ($env:WF_CMD -and (Test-Path -LiteralPath $env:WF_CMD)) { return $env:WF_CMD }
     Write-Host "WinForge elevation requires a local WinForge.cmd file (unverified remote download disabled). Download WinForge.cmd from Releases and verify its SHA-256 hash." -ForegroundColor Yellow
     return ""
 }
@@ -318,7 +337,7 @@ if (-not $sync.PendingLogQueue) {
     $sync.PendingLogQueue = [System.Collections.Concurrent.ConcurrentQueue[hashtable]]::new()
 }
 $sync.RequestedLocale = $Locale
-$sync.EntryScriptPath = $PSCommandPath
+$sync.EntryScriptPath = if ($PSCommandPath) { $PSCommandPath } elseif ($env:WF_CMD -and (Test-Path -LiteralPath $env:WF_CMD)) { $env:WF_CMD } else { "" }
 $sync.LogFile = Join-Path $logDir "winforge.log"
 if ($DryRunGui) { $sync.StartInDryRun = $true }
 

@@ -1,0 +1,1029 @@
+{
+  "Apps": {
+    "brave": {
+      "Description": "Brave is een op privacy gerichte webbrowser die advertenties en trackers blokkeert en een snellere en veiligere browse-ervaring biedt."
+    },
+    "chrome": {
+      "Description": "Google Chrome is een veelgebruikte webbrowser die bekend staat om zijn snelheid, eenvoud en naadloze integratie met Google-services."
+    },
+    "edge": {
+      "Description": "Microsoft Edge is een moderne webbrowser gebouwd op Chromium en biedt prestaties, beveiliging en integratie met Microsoft-services."
+    },
+    "firefox": {
+      "Description": "Mozilla Firefox is een open-source webbrowser die bekend staat om zijn aanpassingsmogelijkheden, privacyfuncties en extensies."
+    },
+    "librewolf": {
+      "Description": "LibreWolf is een op privacy gerichte webbrowser gebaseerd op Firefox, met aanvullende privacy- en beveiligingsverbeteringen."
+    },
+    "opera": {
+      "Description": "Opera is een op Chromium gebaseerde webbrowser met een ingebouwde advertentieblokkering, gratis VPN en aanpasbare werkruimten."
+    },
+    "tor": {
+      "Description": "Tor Browser is ontworpen voor anoniem surfen op het web, waarbij gebruik wordt gemaakt van het Tor-netwerk om de privacy en veiligheid van gebruikers te beschermen."
+    },
+    "vivaldi": {
+      "Description": "Vivaldi is een zeer aanpasbare webbrowser met de nadruk op gebruikerspersonalisatie en productiviteitsfuncties."
+    },
+    "ZenBrowser": {
+      "Description": "De moderne, privacygerichte, prestatiegerichte browser gebouwd op Firefox."
+    },
+    "discord": {
+      "Description": "Discord is een populair communicatieplatform met spraak-, video- en tekstchat, ontworpen voor gamers maar gebruikt door een breed scala aan communities."
+    },
+    "matrix": {
+      "Description": "Element is een klant voor Matrix; een open netwerk voor veilige, gedecentraliseerde communicatie."
+    },
+    "protonmail": {
+      "Description": "Proton Mail is een end-to-end gecodeerde e-mailservice van Proton, die uw privacy beschermt met encryptie zonder toegang."
+    },
+    "signal": {
+      "Description": "Signal is een op privacy gerichte berichten-app die end-to-end-codering biedt voor veilige en privécommunicatie."
+    },
+    "slack": {
+      "Description": "Slack is een samenwerkingshub die teams met elkaar verbindt en de communicatie via kanalen, berichtenuitwisseling en het delen van bestanden vergemakkelijkt."
+    },
+    "teams": {
+      "Description": "Microsoft Teams is een samenwerkingsplatform dat kan worden geïntegreerd met Office 365 en chat, videoconferenties, het delen van bestanden en meer biedt."
+    },
+    "teamspeak6": {
+      "Description": "TEAMSPREEK. UW TEAM. UW REGELS. Gebruik kristalhelder geluid om platformonafhankelijk met uw teamgenoten te communiceren met beveiliging op militair niveau, vertragingsvrije prestaties en ongeëvenaarde betrouwbaarheid en uptime."
+    },
+    "telegram": {
+      "Description": "Telegram is een cloudgebaseerde instant messaging-app die bekend staat om zijn beveiligingsfuncties, snelheid en eenvoud."
+    },
+    "thunderbird": {
+      "Description": "Mozilla Thunderbird is een gratis en open-source e-mailclient, nieuwsclient en chatclient met geavanceerde functies."
+    },
+    "whatsapp": {
+      "Description": "WhatsApp Desktop is de officiële Windows-desktopberichtenapp van Meta, gedistribueerd via de Microsoft Store."
+    },
+    "zoom": {
+      "Description": "Zoom is een populaire dienst voor videoconferenties en webconferenties voor online vergaderingen, webinars en samenwerkingsprojecten."
+    },
+    "1password": {
+      "Description": "1Password is een wachtwoordbeheerder waarmee u uw wachtwoorden veilig kunt opslaan en beheren."
+    },
+    "7zip": {
+      "Description": "7-Zip is een gratis en open source hulpprogramma voor het archiveren van bestanden. Het ondersteunt verschillende compressieformaten en biedt een hoge compressieverhouding, waardoor het een populaire keuze is voor bestandscompressie."
+    },
+    "anydesk": {
+      "Description": "AnyDesk is externe desktopsoftware waarmee gebruikers op afstand toegang kunnen krijgen tot computers en deze kunnen bedienen. Het staat bekend om zijn snelle verbinding en lage latentie."
+    },
+    "autohotkey": {
+      "Description": "AutoHotkey is een scripttaal voor Windows waarmee gebruikers aangepaste automatiseringsscripts en macro's kunnen maken. Het wordt vaak gebruikt voor het automatiseren van repetitieve taken en het aanpassen van sneltoetsen."
+    },
+    "CloudflareWARP": {
+      "Description": "WARP is een freemium VPN-service aangeboden door Cloudflare. Inclusief gebruik van Cloudflare's DNS"
+    },
+    "crystaldiskinfo": {
+      "Description": "Crystal Disk Info is een hulpprogramma voor het monitoren van de schijfstatus dat informatie biedt over de status en prestaties van harde schijven. Het helpt gebruikers te anticiperen op mogelijke problemen en de gezondheid van de schijf te monitoren."
+    },
+    "crystaldiskmark": {
+      "Description": "Crystal Disk Mark is een schijfbenchmarktool die de lees- en schrijfsnelheden van opslagapparaten meet. Het helpt gebruikers de prestaties van hun harde schijven en SSD's te beoordelen."
+    },
+    "dropbox": {
+      "Description": "Dropbox is een cloudopslagclient voor het synchroniseren van bestanden, het delen van inhoud en het beschikbaar houden van documenten op verschillende apparaten."
+    },
+    "enteauth": {
+      "Description": "Ente Auth is een gratis, platformonafhankelijke, end-to-end gecodeerde authenticator-app."
+    },
+    "everything": {
+      "Description": "Everything is een zoekmachine die bestanden en mappen direct op bestandsnaam lokaliseert voor Windows. In tegenstelling tot Windows Search toont Alles in eerste instantie elk bestand en elke map op uw computer (vandaar de naam Alles). U typt een zoekfilter in om te beperken welke bestanden en mappen worden weergegeven."
+    },
+    "googledrive": {
+      "Description": "Bestandssynchronisatie tussen apparaten die allemaal aan uw Google-account zijn gekoppeld."
+    },
+    "xeheditor": {
+      "Description": "HxD is een gratis hex-editor waarmee u binaire bestanden kunt bewerken, bekijken, doorzoeken en analyseren."
+    },
+    "keepassxc": {
+      "Description": "KeePassXC is een moderne, veilige en open-source wachtwoordbeheerder die uw meest gevoelige informatie opslaat en beheert. U kunt KeePassXC uitvoeren op Windows-, macOS- en Linux-systemen. KeePassXC is voor mensen met extreem hoge eisen op het gebied van veilig beheer van persoonlijke gegevens. Het slaat veel verschillende soorten informatie op, zoals gebruikersnamen, wachtwoorden, URL's, bijlagen en notities in een offline, gecodeerd bestand dat op elke locatie kan worden opgeslagen, inclusief private en publieke cloudoplossingen. Voor eenvoudige identificatie en beheer kunnen door de gebruiker gedefinieerde titels en pictogrammen voor vermeldingen worden opgegeven. Bovendien worden de vermeldingen gesorteerd in aanpasbare groepen. Dankzij een geïntegreerde zoekfunctie kunt u geavanceerde patronen gebruiken om eenvoudig elk item in uw database te vinden. Met een aanpasbaar, snel en gebruiksvriendelijk hulpprogramma voor het genereren van wachtwoorden kunt u wachtwoorden maken met elke combinatie van tekens of gemakkelijk te onthouden wachtwoordzinnen."
+    },
+    "nanazip": {
+      "Description": "NanaZip is een snelle en efficiënte tool voor het comprimeren en decomprimeren van bestanden."
+    },
+    "openrgb": {
+      "Description": "OpenRGB is open-source RGB-lichtbesturingssoftware die is ontworpen voor het beheren en regelen van RGB-verlichting voor verschillende componenten en randapparatuur."
+    },
+    "OVirtualBox": {
+      "Description": "Oracle VirtualBox is een krachtige en gratis open-source virtualisatietool voor x86- en AMD64/Intel64-architecturen."
+    },
+    "parsec": {
+      "Description": "Parsec is een hoogwaardige, hoogwaardige applicatie voor het delen van desktops met lage latentie voor samenwerken en gamen op verschillende apparaten."
+    },
+    "qbittorrent": {
+      "Description": "qBittorrent is een gratis en open-source BitTorrent-client die tot doel heeft een feature-rijk en lichtgewicht alternatief te bieden voor andere torrent-clients."
+    },
+    "teracopy": {
+      "Description": "TeraCopy versnelt het kopiëren en verplaatsen van bestanden met controlesomverificatie en foutherstel."
+    },
+    "winrar": {
+      "Description": "WinRAR is een krachtige archiefbeheerder waarmee u gecomprimeerde bestanden kunt maken, beheren en extraheren."
+    },
+    "wiztree": {
+      "Description": "WizTree is een snelle schijfruimte-analyser waarmee u snel de bestanden en mappen kunt vinden die de meeste ruimte op uw harde schijf in beslag nemen."
+    },
+    "arduinoide": {
+      "Description": "Arduino IDE 2 is een moderne editor en toolchain voor het programmeren van Arduino-microcontrollerkaarten."
+    },
+    "bruno": {
+      "Description": "Bruno is een local-first API-client die collecties opslaat als platte tekstbestanden voor versiebeheer en samenwerking."
+    },
+    "chatgpt": {
+      "Description": "De officiële ChatGPT-desktopapp voor Windows, gedistribueerd via de Microsoft Store."
+    },
+    "claude-code": {
+      "Description": "Anthropic's agentische coderingstool voor terminal- en IDE-ontwikkelingsworkflows."
+    },
+    "claude": {
+      "Description": "Anthropic's Claude-desktopapplicatie voor gericht AI-ondersteund werken en chatten."
+    },
+    "clink": {
+      "Description": "Clink combineert de native Windows cmd.exe-snelheid met GNU Readline-bewerking, krachtig zoeken in de geschiedenis, syntaxisaccentuering en Lua-scripting."
+    },
+    "cmake": {
+      "Description": "CMake is een open-source, platformonafhankelijke familie van tools die zijn ontworpen om software te bouwen, testen en verpakken."
+    },
+    "cursor": {
+      "Description": "Door AI aangedreven code-editor (VS Code-gebaseerd) met agentische coderingsfuncties en geïntegreerde AI-ondersteuning voor ontwikkelingsworkflows."
+    },
+    "dockerdesktop": {
+      "Description": "Docker Desktop biedt een lokale omgeving voor het bouwen, uitvoeren en testen van containerapplicaties op Windows."
+    },
+    "temurin21": {
+      "Description": "Eclipse Temurin 21 (LTS) is een productieklare open-source OpenJDK-distributie."
+    },
+    "git": {
+      "Description": "Git is een gedistribueerd versiebeheersysteem dat veel wordt gebruikt voor het volgen van wijzigingen in de broncode tijdens de ontwikkeling van software."
+    },
+    "githubcli": {
+      "Description": "GitHub CLI brengt pull-aanvragen, problemen, releases en andere GitHub-workflows naar de terminal."
+    },
+    "githubdesktop": {
+      "Description": "GitHub Desktop is een visuele Git-client die de samenwerking op GitHub-repository's vereenvoudigt met een eenvoudig te gebruiken interface."
+    },
+    "golang": {
+      "Description": "Go (of Golang) is een statisch getypeerde, gecompileerde programmeertaal die is ontworpen voor eenvoud, betrouwbaarheid en efficiëntie."
+    },
+    "lazygit": {
+      "Description": "Eenvoudige terminal-UI voor git-opdrachten."
+    },
+    "neovim": {
+      "Description": "Neovim is een zeer uitbreidbare teksteditor en een verbetering ten opzichte van de originele Vim-editor."
+    },
+    "nodejslts": {
+      "Description": "NodeJS LTS biedt releases voor langdurige ondersteuning voor stabiele en betrouwbare JavaScript-ontwikkeling op de server."
+    },
+    "notepadplus": {
+      "Description": "Notepad++ is een gratis, open-source code-editor en Kladblok-vervanging met ondersteuning voor meerdere talen."
+    },
+    "posh": {
+      "Description": "Oh My Posh is een platformonafhankelijke promptthema-engine voor elke shell."
+    },
+    "pnpm": {
+      "Description": "pnpm is een snelle en schijfruimte-efficiënte pakketbeheerder voor JavaScript- en Node.js-applicaties."
+    },
+    "postman": {
+      "Description": "Postman is een API-platform en desktopclient voor het ontwerpen, testen, documenteren en samenwerken aan API's."
+    },
+    "python3": {
+      "Description": "Python is een veelzijdige programmeertaal die wordt gebruikt voor webontwikkeling, data-analyse, kunstmatige intelligentie en meer."
+    },
+    "rustlang": {
+      "Description": "Rust is een programmeertaal die is ontworpen voor veiligheid en prestaties, met name gericht op systeemprogrammering."
+    },
+    "starship": {
+      "Description": "Starship is een snelle, aanpasbare, platformonafhankelijke prompt voor PowerShell en andere shells."
+    },
+    "uv": {
+      "Description": "uv is een snel Python-pakket en projectmanager geschreven in Rust."
+    },
+    "visualstudio2022": {
+      "Description": "Visual Studio 2022 is een geïntegreerde ontwikkelomgeving (IDE) voor het bouwen, debuggen en implementeren van applicaties."
+    },
+    "vscode": {
+      "Description": "Visual Studio Code is een gratis, open-source code-editor met ondersteuning voor meerdere programmeertalen."
+    },
+    "winmerge": {
+      "Description": "WinMerge is een open-source visueel hulpprogramma voor het differentiëren en samenvoegen van bestanden en mappen voor Windows."
+    },
+    "drawio": {
+      "Description": "draw.io Desktop is een gratis offline diagramtoepassing voor stroomdiagrammen, architectuur en ER-diagrammen."
+    },
+    "joplin": {
+      "Description": "Joplin is een open-source applicatie voor het maken van notities en taken met synchronisatiemogelijkheden."
+    },
+    "libreoffice": {
+      "Description": "LibreOffice is een krachtig en gratis kantoorpakket, compatibel met andere grote kantoorsuites."
+    },
+    "obsidian": {
+      "Description": "Obsidian is een krachtige toepassing voor het maken van notities en kennisbeheer."
+    },
+    "onlyoffice": {
+      "Description": "ALLEENOFFICE Desktop is een uitgebreid kantoorpakket voor documentbewerking en samenwerking."
+    },
+    "zotero": {
+      "Description": "Zotero is een gratis, gebruiksvriendelijke tool waarmee u uw onderzoeksmateriaal kunt verzamelen, ordenen, citeren en delen."
+    },
+    "aimp": {
+      "Description": "AIMP is een veelzijdige muziekspeler met ondersteuning voor verschillende audioformaten, afspeellijsten en aanpasbare gebruikersinterface."
+    },
+    "audacity": {
+      "Description": "Audacity is een gratis en open-source audiobewerkingssoftware die bekend staat om zijn krachtige opname- en bewerkingsmogelijkheden."
+    },
+    "blender": {
+      "Description": "Blender is een krachtige open-source suite voor het maken van 3D's, die tools voor modellering, beeldhouwen, animatie en rendering biedt."
+    },
+    "eartrumpet": {
+      "Description": "EarTrumpet is een audiobedieningsapp voor Windows, die een eenvoudige en intuïtieve interface biedt voor het beheren van geluidsinstellingen."
+    },
+    "foobar": {
+      "Description": "foobar2000 is een zeer aanpasbare en uitbreidbare muziekspeler voor Windows, bekend om zijn modulaire ontwerp en geavanceerde functies."
+    },
+    "gimp": {
+      "Description": "GIMP is een veelzijdige open-source rastergrafische editor die wordt gebruikt voor taken zoals het retoucheren van foto's, beeldbewerking en beeldcompositie."
+    },
+    "handbrake": {
+      "Description": "HandBrake is een open-source videotranscoder waarmee u video van vrijwel elk formaat kunt converteren naar een selectie van breed ondersteunde codecs."
+    },
+    "klite": {
+      "Description": "K-Lite Codec Pack Standard is een verzameling audio- en videocodecs en gerelateerde tools, die essentiële componenten bieden voor het afspelen van media."
+    },
+    "obs": {
+      "Description": "OBS Studio is gratis en open-source software voor video-opname en livestreaming. Het ondersteunt real-time video-/audio-opname en -mixing, waardoor het populair is onder makers van inhoud."
+    },
+    "Paintdotnet": {
+      "Description": "Paint.NET is een gratis beeld- en fotobewerkingssoftware voor Windows. Het beschikt over een intuïtieve gebruikersinterface en ondersteunt een breed scala aan krachtige bewerkingstools."
+    },
+    "shotcut": {
+      "Description": "Shotcut is een gratis, open-source, platformonafhankelijke niet-lineaire video-editor die 4K-tijdlijnen ondersteunt."
+    },
+    "spotify": {
+      "Description": "Spotify is een digitale muziekstreamingservice die direct toegang geeft tot miljoenen nummers en podcasts."
+    },
+    "battlenet": {
+      "Description": "Battle.net is een launcher voor games gemaakt en ontwikkeld door Activision Blizzard"
+    },
+    "eaapp": {
+      "Description": "EA App is een platform voor toegang tot en spelen van Electronic Arts-games."
+    },
+    "epicgames": {
+      "Description": "Epic Games Launcher is de client voor het openen en spelen van games uit de Epic Games Store."
+    },
+    "gog": {
+      "Description": "GOG Galaxy is een gamingclient die DRM-vrije games, extra inhoud en meer biedt."
+    },
+    "heroiclauncher": {
+      "Description": "Heroic Games Launcher is een open-source alternatieve game-launcher voor Epic Games Store."
+    },
+    "playnite": {
+      "Description": "Playnite is een open-source bibliotheekbeheerder voor videogames met één eenvoudig doel: een uniforme interface bieden voor al uw games."
+    },
+    "prismlauncher": {
+      "Description": "Prism Launcher is een open-source Minecraft-opstartprogramma met de mogelijkheid om meerdere instanties, accounts en mods te beheren."
+    },
+    "roblox": {
+      "Description": "Roblox is een platform- en gamecreatiesysteem waarmee gebruikers games kunnen maken en spelen die door de community zijn ontwikkeld."
+    },
+    "steam": {
+      "Description": "Steam is een digitaal distributieplatform voor het kopen en spelen van videogames, dat multiplayer-gaming, videostreaming en meer biedt."
+    },
+    "ubisoft": {
+      "Description": "Ubisoft Connect is de digitale distributie- en online gamingservice van Ubisoft en biedt toegang tot de games en services van Ubisoft."
+    },
+    "cpuz": {
+      "Description": "CPU-Z is een systeemmonitoring- en diagnosetool voor Windows. Het biedt gedetailleerde informatie over de hardwarecomponenten van de computer, waaronder de CPU, het geheugen en het moederbord."
+    },
+    "ddu": {
+      "Description": "Display Driver Uninstaller (DDU) is een hulpmiddel voor het volledig verwijderen van grafische stuurprogramma's van NVIDIA, AMD en Intel. Het is handig voor het oplossen van problemen met grafische stuurprogramma's."
+    },
+    "gpuz": {
+      "Description": "GPU-Z biedt gedetailleerde informatie over uw grafische kaart en GPU."
+    },
+    "gsudo": {
+      "Description": "gsudo is een sudo-equivalent voor Windows. Hiermee kunt u opdrachten met verhoogde beheerdersrechten rechtstreeks binnen het huidige consolevenster uitvoeren."
+    },
+    "hwinfo": {
+      "Description": "HWiNFO biedt uitgebreide hardware-informatie en diagnostiek voor Windows."
+    },
+    "msiafterburner": {
+      "Description": "MSI Afterburner is een hulpprogramma voor het overklokken van grafische kaarten met geavanceerde functies."
+    },
+    "nmap": {
+      "Description": "Nmap (Network Mapper) is een open-sourcetool voor netwerkverkenning en beveiligingsaudit. Het ontdekt apparaten in een netwerk en biedt informatie over hun poorten en services."
+    },
+    "protonvpn": {
+      "Description": "Proton VPN is een VPN-service zonder logboeken die uw privacy online beschermt met functies zoals Secure Core en Tor via VPN."
+    },
+    "putty": {
+      "Description": "PuTTY is een gratis en open-source terminalemulator, seriële console en applicatie voor netwerkbestandsoverdracht. Het ondersteunt verschillende netwerkprotocollen zoals SSH, Telnet en SCP."
+    },
+    "rufus": {
+      "Description": "Rufus is een hulpprogramma dat helpt bij het formatteren en maken van opstartbare USB-drives, zoals USB-sleutels of pen-drives."
+    },
+    "simplewall": {
+      "Description": "Simplewall is een gratis en open source firewall-applicatie voor Windows. Hiermee kunnen gebruikers het inkomende en uitgaande netwerkverkeer van applicaties controleren en beheren."
+    },
+    "systeminformer": {
+      "Description": "Een gratis, krachtig, multifunctioneel hulpmiddel waarmee u systeembronnen kunt controleren, software kunt debuggen en malware kunt detecteren."
+    },
+    "tailscale": {
+      "Description": "Met de Tailscale-client kunt u al uw apparaten zonder gedoe verbinden met WireGuard®. Tailscale maakt het net zo eenvoudig als het installeren van een app en inloggen."
+    },
+    "ventoy": {
+      "Description": "Ventoy is een open-sourcetool voor het maken van opstartbare USB-drives. Het ondersteunt meerdere ISO-bestanden op één USB-station, waardoor het een veelzijdige oplossing is voor het installeren van besturingssystemen."
+    },
+    "winscp": {
+      "Description": "WinSCP is een populaire open-source SFTP-, FTP- en SCP-client voor Windows. Het maakt veilige bestandsoverdracht mogelijk tussen een lokale en een externe computer."
+    },
+    "wireguard": {
+      "Description": "WireGuard is een snel en modern VPN-protocol (Virtual Private Network). Het is bedoeld om eenvoudiger en efficiënter te zijn dan andere VPN-protocollen en veilige en betrouwbare verbindingen te bieden."
+    },
+    "wireshark": {
+      "Description": "Wireshark is een veelgebruikte open-source netwerkprotocolanalysator. Hiermee kunnen gebruikers netwerkverkeer in realtime vastleggen en analyseren, waardoor gedetailleerde inzichten in netwerkactiviteiten worden verkregen."
+    },
+    "dotnet8": {
+      "Description": ".NET Desktop Runtime 8 is een runtime-omgeving die vereist is voor het uitvoeren van applicaties die zijn ontwikkeld met .NET 8."
+    },
+    "dotnet9": {
+      "Description": ".NET Desktop Runtime 9 is een runtime-omgeving die vereist is voor het uitvoeren van applicaties die zijn ontwikkeld met .NET 9."
+    },
+    "powershell": {
+      "Description": "PowerShell is een raamwerk en scripttaal voor taakautomatisering, ontworpen voor systeembeheerders, en biedt krachtige opdrachtregelmogelijkheden."
+    },
+    "powertoys": {
+      "Description": "PowerToys is een reeks hulpprogramma's waarmee ervaren gebruikers de productiviteit kunnen verbeteren, met tools als FancyZones, PowerRename en meer."
+    },
+    "processexplorer": {
+      "Description": "Process Explorer is een taakbeheerder en systeemmonitor."
+    },
+    "processmonitor": {
+      "Description": "SysInternals Process Monitor is een geavanceerde monitoringtool die real-time bestandssysteem-, register- en proces-/thread-activiteit toont."
+    },
+    "tcpview": {
+      "Description": "SysInternals TCPView is een netwerkmonitoringtool die een gedetailleerde lijst weergeeft van alle TCP- en UDP-eindpunten op uw systeem."
+    },
+    "vc2015_32": {
+      "Description": "Het 32-bits herdistribueerbare pakket van Visual C++ 2015-2022 installeert runtime-componenten van Visual C++-bibliotheken die nodig zijn om 32-bits applicaties uit te voeren."
+    },
+    "vc2015_64": {
+      "Description": "Visual C++ 2015-2022 64-bit herdistribueerbaar pakket installeert runtime-componenten van Visual C++-bibliotheken die nodig zijn om 64-bit applicaties uit te voeren."
+    },
+    "terminal": {
+      "Description": "Windows Terminal is een moderne, snelle en efficiënte terminaltoepassing voor opdrachtregelgebruikers, die meerdere tabbladen, deelvensters en meer ondersteunt."
+    },
+    "jellyfinmediaplayer": {
+      "Description": "Jellyfin Media Player is een clienttoepassing voor de Jellyfin-mediaserver en biedt toegang tot uw mediabibliotheek."
+    },
+    "localsend": {
+      "Description": "Een open-source platformonafhankelijk alternatief voor AirDrop."
+    },
+    "moonlight": {
+      "Description": "Met Moonlight/GameStream Client kunt u pc-games via uw lokale netwerk naar andere apparaten streamen."
+    },
+    "sunshine": {
+      "Description": "Sunshine is een GameStream-server waarmee je op afstand pc-games kunt spelen op Android-apparaten, met streaming met lage latentie."
+    },
+    "syncthing": {
+      "Description": "Syncthing is een gedecentraliseerde, peer-to-peer tool voor bestandssynchronisatie die bestanden veilig rechtstreeks synchroniseert tussen apparaten zonder cloudservers, beheerd via een lokale webinterface."
+    },
+    "fxsound": {
+      "Title": "",
+      "Description": "Systeembrede audioverbeteraar en equalizer voor meer volume, helderheid en bas op speakers en koptelefoons."
+    },
+    "twinkletray": {
+      "Title": "",
+      "Description": "Systeemvak-hulpprogramma om de helderheid van meerdere externe monitoren via DDC/CI te regelen."
+    },
+    "flowlauncher": {
+      "Title": "",
+      "Description": "Snelle toetsenbord-appstarter, bestandszoeker, rekenmachine en plug-in-opdrachtpalet voor Windows."
+    },
+    "copyq": {
+      "Title": "",
+      "Description": "Geavanceerde klembordbeheerder met doorzoekbare geschiedenis, tabbladen, tags, bewerking en scripts."
+    },
+    "windhawk": {
+      "Title": "",
+      "Description": "Modulair Windows-aanpassingsplatform voor veilige taakbalk-, Startmenu- en Verkenner-tweaks."
+    },
+    "bitwarden": {
+      "Title": "",
+      "Description": "Open-source wachtwoord- en passkeybeheerder met end-to-end-versleuteling en cloudsynchronisatie."
+    },
+    "ytdlp": {
+      "Title": "",
+      "Description": "Functierijke open-source opdrachtregel-downloader voor video en audio van duizenden websites."
+    },
+    "ffmpeg": {
+      "Title": "",
+      "Description": "Complete multimediale CLI-toolkit om audio en video te converteren, op te nemen, bij te snijden en te streamen."
+    },
+    "losslesscut": {
+      "Title": "",
+      "Description": "Supersnelle verliesvrije video- en audiosnijder op basis van FFmpeg zonder hercodering."
+    },
+    "zoomit": {
+      "Title": "",
+      "Description": "Sysinternals-hulpprogramma voor schermzoom, live-aantekeningen en afteltimer bij presentaties."
+    },
+    "notion": {
+      "Title": "",
+      "Description": "Geïntegreerde werkruimte-app voor notities, documenten, wiki’s, databases en projecttaken."
+    },
+    "figma": {
+      "Title": "",
+      "Description": "Collaboratieve desktop-app voor UI/UX-interfaceontwerp, vector-prototyping en designsystemen."
+    }
+  },
+  "Tweaks": {
+    "FC_DisableFileExplorerAds": {
+      "Title": "Schakel File Explorer-advertenties uit",
+      "Description": "Schakelt meldingen van synchronisatieproviders (OneDrive-advertenties) uit in de statusbalk van Verkenner."
+    },
+    "FC_DisableFinishSetupAds": {
+      "Title": "Schakel Advertenties voor installatie voltooien uit",
+      "Description": "Voorkomt dat Windows installatieprompts en advertenties weergeeft nadat een gebruikersprofiel is gemaakt."
+    },
+    "FC_DisableLockScreenAds": {
+      "Title": "Schakel vergrendelschermadvertenties uit",
+      "Description": "Verwijdert Windows Spotlight-advertenties en overlay van het vergrendelscherm."
+    },
+    "FC_DisablePersonalizedAds": {
+      "Title": "Schakel gepersonaliseerde advertenties uit",
+      "Description": "Schakelt de advertentie-ID uit die wordt gebruikt voor gepersonaliseerde advertenties in apps."
+    },
+    "FC_DisableSettingsAppAds": {
+      "Title": "Schakel Instellingen App-advertenties uit",
+      "Description": "Verwijdert Microsoft-account-, Office- en app-suggesties uit de app Instellingen."
+    },
+    "FC_DisableStartMenuAds": {
+      "Title": "Schakel Startmenu-advertenties uit",
+      "Description": "Verwijdert app-aanbevelingen en advertenties uit het Start-menu (Windows 11)."
+    },
+    "FC_DisableTailoredExperiences": {
+      "Title": "Schakel op maat gemaakte ervaringen uit",
+      "Description": "Voorkomt dat Microsoft diagnostische gegevens gebruikt om gepersonaliseerde tips, advertenties en aanbevelingen weer te geven."
+    },
+    "FC_DisableTipsandSuggestions": {
+      "Title": "Schakel Tips en suggesties uit",
+      "Description": "Schakelt Windows-tips en -suggesties uit die op het vergrendelscherm en in meldingen verschijnen."
+    },
+    "FC_DisableWelcomeExperienceAds": {
+      "Title": "Schakel welkomstervaringsadvertenties uit",
+      "Description": "Verbergt de 'Wat is er nieuw'- en welkomstervaring na Windows-updates."
+    },
+    "FC_DisableAIServiceAutostart": {
+      "Title": "Schakel AI-service automatisch starten uit",
+      "Description": "Stelt de Windows AI fabric-service in om op aanvraag te starten in plaats van met Windows. Functies die het nodig hebben, starten het nog steeds, ze houden alleen niet langer geheugen vast vanaf het opstarten."
+    },
+    "FC_DisableChromeAIFeatures": {
+      "Title": "Schakel Chrome AI-functies uit",
+      "Description": "Schakelt de Gemini-onderdelen van Google Chrome uit via het beleid van Google-documenten, inclusief het lokale model, het zoeken naar geschiedenis en de AI-vermeldingen in de adresbalk."
+    },
+    "FC_DisableClickToDo": {
+      "Title": "Schakel Klik om te doen uit",
+      "Description": "Schakelt de Click To Do-overlay uit, die AI-acties biedt op wat er op het scherm staat wanneer u de Windows-toets ingedrukt houdt en klikt. Selecteren en kopiëren werkt als voorheen."
+    },
+    "FC_DisableCopilotonTaskbar": {
+      "Title": "Schakel Copilot uit op de taakbalk",
+      "Description": "Verwijdert via beleid de Copilot-knop van de taakbalk."
+    },
+    "FC_DisableEdgeAIFeatures": {
+      "Title": "Schakel Edge AI-functies uit",
+      "Description": "Schakelt de Copilot-onderdelen van Microsoft Edge uit, inclusief de pagina-inhoud die de browser aan de assistent zou overhandigen, het Copilot-chatpictogram, het zoeken naar AI-geschiedenis en het lokale taalmodel."
+    },
+    "FC_DisableNotepadAIFeatures": {
+      "Title": "Schakel Kladblok AI-functies uit",
+      "Description": "Verwijdert de Copilot-items uit Kladblok, zodat Herschrijven en Samenvatten niet langer tekst wegsturen."
+    },
+    "FC_DisablePaintAIFeatures": {
+      "Title": "Schakel Paint AI-functies uit",
+      "Description": "Verwijdert Cocreator, Image Creator, Generatieve vulling, Generatief wissen en Achtergrond verwijderen uit verf. Al het andere in Paint blijft zoals het is."
+    },
+    "FC_DisableRecall": {
+      "Title": "Schakel Terugroepen uit",
+      "Description": "Houdt Recall uitgeschakeld op een Copilot+ PC. Recall maakt elke paar seconden een foto van het scherm en maakt deze doorzoekbaar. Dit blokkeert zowel het inschakelen als de analyse erachter."
+    },
+    "FC_DisableSearchBoxSuggestions": {
+      "Title": "Schakel zoekvaksuggesties uit",
+      "Description": "Schakelt om privacyredenen webgebaseerde suggesties uit in het zoekvak van het menu Start."
+    },
+    "FC_DisableEdgeBrowserSignin": {
+      "Title": "Schakel Edge Browser-aanmelding uit",
+      "Description": "Voorkomt dat Microsoft Edge gebruikers vraagt ​​zich aan te melden met een Microsoft-account."
+    },
+    "FC_DisableEdgeDefaultTopSites": {
+      "Title": "Schakel Edge standaard topsites uit",
+      "Description": "Verbergt standaard snelkoppelingen naar de bovenste site (bijvoorbeeld MSN, Office) op de nieuwe Edge-tabbladpagina."
+    },
+    "FC_DisableEdgeDefaultBrowserPrompt": {
+      "Title": "Schakel de Edge-standaardbrowserprompt uit",
+      "Description": "Voorkomt dat Edge gebruikers vraagt ​​om deze als standaardbrowser in te stellen."
+    },
+    "FC_DisableEdgeCollections": {
+      "Title": "Schakel Edge-collecties uit",
+      "Description": "Schakelt de functie Verzamelingen in Microsoft Edge uit."
+    },
+    "FC_DisableEdgeShoppingAssistant": {
+      "Title": "Schakel Edge Shopping-assistent uit",
+      "Description": "Schakelt de prijsvergelijking en de zijbalk van de winkelassistent in Edge uit."
+    },
+    "FC_DisableEdgeFirstRunExperience": {
+      "Title": "Schakel Edge First Run-ervaring uit",
+      "Description": "Slaat de welkomst-/eerste uitvoeringspagina over die verschijnt na een nieuwe Edge-installatie of update."
+    },
+    "FC_DisableEdgeGamerMode": {
+      "Title": "Schakel de Edge Gamer-modus uit",
+      "Description": "Schakelt de gamermodusfunctie in Microsoft Edge uit."
+    },
+    "FC_DisableEdgeHubsSidebar": {
+      "Title": "Schakel Edge Hubs zijbalk uit",
+      "Description": "Verwijdert de Hubs-zijbalk (Discover, Tools, enz.) uit Microsoft Edge."
+    },
+    "FC_DisableEdgeImportonLaunch": {
+      "Title": "Schakel Edge-import uit bij starten",
+      "Description": "Voorkomt dat Edge bij elke start het dialoogvenster voor het importeren van gegevens weergeeft."
+    },
+    "FC_DisableEdgeStartupBoost": {
+      "Title": "Schakel Edge-opstartboost uit",
+      "Description": "Schakelt Edge Startup Boost uit, waardoor Edge na het sluiten op de achtergrond blijft draaien."
+    },
+    "FC_DisableEdgeNewTabQuickLinks": {
+      "Title": "Schakel Edge New Tab-snelkoppelingen uit",
+      "Description": "Verbergt snelkoppelingen op de Edge-nieuwtabbladpagina."
+    },
+    "FC_DisableEdgeUserFeedback": {
+      "Title": "Schakel Edge-gebruikersfeedback uit",
+      "Description": "Voorkomt dat gebruikers vanuit Edge feedback naar Microsoft kunnen sturen."
+    },
+    "FC_HideDriveLetters": {
+      "Title": "Stationsletters verbergen",
+      "Description": "Toont schijfnamen zonder de letter ervoor, dus deze pc leest Windows in plaats van Windows (C:). De letters blijven overal werken waar u een pad typt."
+    },
+    "FC_HideDuplicateRemovableDrives": {
+      "Title": "Verberg dubbele verwisselbare schijven",
+      "Description": "Verwijdert de tweede vermelding die een USB-stick krijgt in het navigatievenster, waar deze al onder Deze pc staat."
+    },
+    "FC_HideGalleryfromNavigationPane": {
+      "Title": "Galerij verbergen in het navigatiedeelvenster",
+      "Description": "Haalt het item Galerij uit het navigatievenster. Je foto's blijven waar ze zijn."
+    },
+    "FC_HideHomefromNavigationPane": {
+      "Title": "Home verbergen in het navigatiedeelvenster",
+      "Description": "Haalt het Home-item uit het navigatievenster, het item dat recente en aanbevolen bestanden weergeeft."
+    },
+    "FC_HideOneDrivefromNavigationPane": {
+      "Title": "Verberg OneDrive in het navigatiedeelvenster",
+      "Description": "Haalt het OneDrive-item uit het navigatiedeelvenster. Er wordt niets ontkoppeld en niets verwijderd, de map is alleen niet meer daar vastgezet."
+    },
+    "FC_OpenFileExplorerinThisPC": {
+      "Title": "Open Verkenner op deze pc",
+      "Description": "Opent de bestandsverkenner op deze pc in plaats van op Home, zodat de schijven het eerste zijn dat u ziet."
+    },
+    "FC_RemoveGiveAccessTofromContextMenu": {
+      "Title": "Verwijder Toegang geven aan uit het contextmenu",
+      "Description": "Verwijdert het submenu voor delen uit het rechtermuisknopmenu met bestanden, mappen en stations. Het delen zelf blijft werken via het dialoogvenster Eigenschappen."
+    },
+    "FC_RemoveIncludeinLibraryfromContextMenu": {
+      "Title": "Verwijder Opnemen in bibliotheek uit het contextmenu",
+      "Description": "Verwijdert het bibliotheekitem uit het rechtermuisknopmenu met mappen. De bibliotheken zelf blijven."
+    },
+    "FC_ShowFileExtensions": {
+      "Title": "Toon bestandsextensies",
+      "Description": "Toont het bestandstype aan het einde van elke naam, zo zie je dat een factuur.pdf.exe een programma is."
+    },
+    "FC_ShowHiddenFilesandFolders": {
+      "Title": "Toon verborgen bestanden en mappen",
+      "Description": "Toont bestanden en mappen die Windows uit het zicht houdt. Systeembestanden blijven verborgen, deze hebben een eigen schakelaar."
+    },
+    "FC_DisableGameBar": {
+      "Title": "Schakel de gamebalk uit",
+      "Description": "Zorgt ervoor dat de overlay van de gamebalk niet meer wordt geopend op Win+G en u niet wordt begroet wanneer een spel begint. De spelmodus zelf is onaangeroerd."
+    },
+    "FC_DisableGameDVR": {
+      "Title": "Schakel Game-DVR uit",
+      "Description": "Schakelt Xbox Game DVR-achtergrondopname uit, wat de spelprestaties en het CPU-gebruik kan verminderen."
+    },
+    "FC_DisablePowerThrottling": {
+      "Title": "Schakel stroombeperking uit",
+      "Description": "Schakelt Power Throttling uit, zodat de CPU voor alle processen op volle snelheid draait, waardoor de prestaties verbeteren."
+    },
+    "FC_OptimizeVisualEffectsforPerformance": {
+      "Title": "Optimaliseer visuele effecten voor prestaties",
+      "Description": "Schakelt tijdens het slepen het venster, de taakbalk en de peek-animaties en de vensterinhoud uit. Het dialoogvenster Prestatie-opties toont dan Aangepast, want dat is het."
+    },
+    "FC_DisableActivityHistory": {
+      "Title": "Schakel Activiteitsgeschiedenis uit",
+      "Description": "Voorkomt dat Windows activiteiten registreert (geopende apps, gebruikte bestanden) voor de tijdlijnfunctie."
+    },
+    "FC_DisableAppLaunchTracking": {
+      "Title": "Schakel het volgen van app-lanceringen uit",
+      "Description": "Voorkomt dat Windows bijhoudt welke apps u start voor gepersonaliseerde suggesties voor het Startmenu."
+    },
+    "FC_ReduceDiagnosticData": {
+      "Title": "Verminder diagnostische gegevens",
+      "Description": "Beperkt diagnostische en telemetriegegevens van Windows die naar Microsoft worden verzonden tot het minimaal toegestane niveau."
+    },
+    "FC_DisableFindMyDevice": {
+      "Title": "Schakel Zoek mijn apparaat uit",
+      "Description": "Voorkomt dat Windows de locatie van dit apparaat rapporteert, zodat het kan worden gevonden via een Microsoft-account. Je verliest die manier om een ​​gestolen laptop te lokaliseren."
+    },
+    "FC_DisableLocationTracking": {
+      "Title": "Schakel locatietracking uit",
+      "Description": "Schakelt de Windows-locatieservice uit voor alle apps op het apparaat."
+    },
+    "FC_DisableLockScreenSlideshow": {
+      "Title": "Schakel de diavoorstelling op het vergrendelscherm uit",
+      "Description": "Schakelt de diavoorstelling op het vergrendelscherm uit waarin persoonlijke foto's kunnen worden gebruikt."
+    },
+    "FC_DisableNarratorOnlineServices": {
+      "Title": "Schakel Verteller-onlineservices uit",
+      "Description": "Voorkomt dat Windows Verteller gegevens verzendt naar onlineservices van Microsoft."
+    },
+    "FC_DisableNotificationBanners": {
+      "Title": "Meldingsbanners uitschakelen",
+      "Description": "Dempt de pop-upbanners van apps en van Windows zelf. Het meldingscentrum verzamelt ze nog steeds, dus er gaat niets verloren, het stopt gewoon met onderbreken."
+    },
+    "FC_DisableOnlineSpeechRecognition": {
+      "Title": "Schakel online spraakherkenning uit",
+      "Description": "Schakelt cloudgebaseerde spraakherkenning en invoerpersonalisatie uit."
+    },
+    "FC_DisableSilentAppInstallation": {
+      "Title": "Schakel Stille app-installatie uit",
+      "Description": "Voorkomt dat Windows stilletjes voorgestelde apps op de achtergrond installeert."
+    },
+    "FC_DisableWindowsSpotlightLockScreen": {
+      "Title": "Schakel het Windows Spotlight-vergrendelscherm uit",
+      "Description": "Schakelt Windows Spotlight uit, dat door Microsoft samengestelde afbeeldingen en tips op het vergrendelscherm toont."
+    },
+    "FC_ShowBSODDetails": {
+      "Title": "Toon BSOD-details",
+      "Description": "Toont technische details (stopcode, parameters) op Blue Screen of Death in plaats van het smileygezicht."
+    },
+    "FC_EnableLongPaths": {
+      "Title": "Schakel lange paden in",
+      "Description": "Heft de padlimiet van 260 tekens op voor programma's waarvan het manifest ondersteuning voor lange paden declareert. Programma's lezen de waarde één keer bij het opstarten, dus alleen een herstart zorgt ervoor dat deze overal van toepassing is."
+    },
+    "FC_DisableHibernation": {
+      "Title": "Schakel de slaapstand uit",
+      "Description": "Schakelt de slaapstand uit, waardoor hiberfil.sys wordt verwijderd en evenveel schijfruimte vrijkomt als u RAM hebt. Fast Startup gebruikt hetzelfde bestand en wordt daarmee uitgeschakeld, zodat de volgende keer opstarten volledig is."
+    },
+    "FC_ReduceMenuShowDelay": {
+      "Title": "Vertraging menu weergeven verminderen",
+      "Description": "Stelt de zweefvertraging van het submenu in op 10 ms. De standaardwaarde van Windows is 400 ms. Als uw huidige waarde al lager is dan 10 ms, zal het toepassen hiervan deze verhogen."
+    },
+    "FC_DisableNetworkThrottling": {
+      "Title": "Schakel netwerkbeperking uit",
+      "Description": "Verwijdert de Windows-multimedianetwerk-throttle die de netwerkdoorvoer voor achtergrondtaken kan beperken."
+    },
+    "FC_SpeedUpShutdown": {
+      "Title": "Versnel het afsluiten",
+      "Description": "Vermindert de tijd die Windows wacht tot de services stoppen bij het afsluiten van 5000 ms naar 1000 ms."
+    },
+    "FC_OptimizeMultimediaCPUPriority": {
+      "Title": "Optimaliseer de CPU-prioriteit van multimedia",
+      "Description": "Reserveert 10% van de CPU-tijd voor achtergrondtaken in plaats van de Windows-standaard van 20%, waardoor meer speelruimte ontstaat voor games en multimedia. Als uw huidige waarde al lager is dan 10, zal het toepassen hiervan de prioriteit verminderen."
+    },
+    "FC_ShowVerboseStatusMessages": {
+      "Title": "Toon uitgebreide statusberichten",
+      "Description": "Toont gedetailleerde berichten over de opstart- en afsluitstatus in plaats van het algemene scherm 'Een ogenblik geduld...'."
+    },
+    "FC_DisableAutomaticDeviceEncryption": {
+      "Title": "Schakel automatische apparaatcodering uit",
+      "Description": "Voorkomt dat Windows automatisch apparaatversleuteling inschakelt tijdens de installatie of de eerste keer inloggen met een Microsoft-account. Een schijf die al is gecodeerd, blijft zo, dus decodeer deze zelf als u dat wilt."
+    },
+    "FC_DisableEnhancePointerPrecision": {
+      "Title": "Schakel Verbeter de precisie van de aanwijzer uit",
+      "Description": "Schakelt de muisversnelling uit, zodat dezelfde handbeweging altijd dezelfde afstand op het scherm aflegt. De drie waarden horen bij elkaar en Windows leest ze wanneer u zich aanmeldt."
+    },
+    "FC_DisableStickyKeysShortcut": {
+      "Title": "Schakel de sneltoets voor plaktoetsen uit",
+      "Description": "Voorkomt dat vijf keer drukken op Shift de Sticky Keys aanbiedt, de prompt die games en typen onderbreekt. Sticky Keys zelf blijft beschikbaar in de toegankelijkheidsinstellingen."
+    },
+    "FC_DisableStorageSense": {
+      "Title": "Schakel Opslaggevoel uit",
+      "Description": "Voorkomt dat Storage Sense de prullenbak en de map Downloads volgens zijn eigen schema leegmaakt. Dit is geschreven als beleid, dus de schakelaar in Instellingen wordt achteraf grijs weergegeven."
+    },
+    "FC_AlignTaskbarLeft": {
+      "Title": "Lijn de taakbalk links uit",
+      "Description": "Verplaatst de taakbalkpictogrammen terug naar de linkerrand, waar ze stand hielden in Windows 10. Het standaardprofiel heeft hiervoor geen waarde, dus door opnieuw in te stellen wordt het verwijderd en wordt de beslissing aan Windows overgelaten."
+    },
+    "FC_AlwaysShowAllTrayIcons": {
+      "Title": "Toon altijd alle ladepictogrammen",
+      "Description": "Toont alle pictogrammen in het systeemvak in plaats van ze achter de pijl ^ te verbergen. (alleen Windows 10)"
+    },
+    "FC_DisableNewsandInterests": {
+      "Title": "Schakel Nieuws en interesses uit",
+      "Description": "Verwijdert de weer-/nieuwswidget van de taakbalk van Windows 10. (alleen Windows 10)"
+    },
+    "FC_RemoveMeetNowButton": {
+      "Title": "Knop Nu ontmoeten verwijderen",
+      "Description": "Verbergt de knop Nu ontmoeten (videogesprek) in het systeemvak. (alleen Windows 10)"
+    },
+    "FC_HideSearchfromTaskbar": {
+      "Title": "Zoekopdracht verbergen op de taakbalk",
+      "Description": "Verwijdert de zoekopdracht volledig van de taakbalk, zowel in velden als in pictogrammen. Zoeken wordt nog steeds geopend vanuit het Start-menu of met Win+S."
+    },
+    "FC_ShowSearchIconOnly": {
+      "Title": "Alleen zoekpictogram weergeven",
+      "Description": "Verkleint het zoekveld tot één enkel pictogram, waardoor de taakbalk de breedte terugkrijgt zonder de zoekopdracht volledig te verbergen."
+    },
+    "FC_HideTaskViewButton": {
+      "Title": "Knop Taakweergave verbergen",
+      "Description": "Verwijdert de knop Taakweergave van de taakbalk."
+    },
+    "FC_EnableEndTaskonTaskbar": {
+      "Title": "Schakel Taak beëindigen in op de taakbalk",
+      "Description": "Voegt een optie \"Taak beëindigen\" toe aan het rechtermuisknopmenu op de taakbalk voor snelle beëindiging van het proces. (alleen Windows 11)"
+    },
+    "FC_UseSmallTaskbarIcons": {
+      "Title": "Gebruik kleine taakbalkpictogrammen",
+      "Description": "Verkleint de taakbalkpictogramgrootte voor een compactere taakbalk. (alleen Windows 10)"
+    },
+    "FC_ReturntoLastActiveWindowonClick": {
+      "Title": "Keer terug naar het laatste actieve venster door te klikken",
+      "Description": "Als u op een gegroepeerde taakbalkknop klikt, keert u terug naar het venster dat u het laatst hebt gebruikt in plaats van dat u de miniatuurrij opent. Als u zweeft, worden nog steeds alle vensters van de groep weergegeven."
+    },
+    "FC_DisableBingSearchinStartMenu": {
+      "Title": "Schakel Bing Search uit in het Startmenu",
+      "Description": "Voorkomt dat het Start-menu getypte zoekopdrachten naar Bing/het web verzendt."
+    },
+    "FC_EnableDarkMode": {
+      "Title": "Schakel de donkere modus in",
+      "Description": "Schakelt Windows en zijn apps over naar het donkere kleurenschema. Het meegeleverde standaardthema zet beide op licht, en dat is wat het resetten terugzet."
+    },
+    "FC_EnableClassicContextMenus": {
+      "Title": "Schakel klassieke contextmenu's in",
+      "Description": "Herstelt het volledige contextmenu in Windows 10-stijl in Windows 11. (alleen Windows 11)"
+    },
+    "FC_DisableLockScreen": {
+      "Title": "Schakel het vergrendelscherm uit",
+      "Description": "Slaat het vergrendelscherm over en gaat bij het ontwaken direct naar het inlogscherm."
+    },
+    "FC_ShowMostUsedAppsinStartMenu": {
+      "Title": "Toon de meest gebruikte apps in het Startmenu",
+      "Description": "Forceert dat de lijst Meest gebruikt in het menu Start zichtbaar blijft. Het beleid hanteert 1 voor show en 2 voor hide; zonder dit beslist de schakelaar in Instellingen."
+    },
+    "FC_DisableSnapLayoutsWhenDragging": {
+      "Title": "Schakel Snaplay-outs uit tijdens het slepen",
+      "Description": "Voorkomt dat de lay-outbalk naar beneden valt wanneer u een venster naar de bovenrand van het scherm sleept. In een hoek slepen gaat nog steeds."
+    },
+    "FC_DisableSnapSuggestions": {
+      "Title": "Schakel Snap-suggesties uit",
+      "Description": "Nadat een venster is vastgemaakt, biedt Windows de resterende vensters aan voor de vrije helft van het scherm. Hierdoor wordt dat aanbod uitgeschakeld. De lay-outs op de knop Maximaliseren zijn een aparte instelling."
+    },
+    "FC_DisableSnapAssistFlyout": {
+      "Title": "Schakel Snap Assist Flyout uit",
+      "Description": "Schakelt de snaplay-out-flyout uit die verschijnt wanneer u over de knop Maximaliseren beweegt."
+    },
+    "FC_HideEdgeTabsinAltTab": {
+      "Title": "Randtabbladen verbergen in Alt Tab",
+      "Description": "Behoudt Alt Tab om vensters te openen en laat de browsertabbladen eruit, zodat de switcher niet langer vol raakt met pagina's."
+    },
+    "FC_DisableTransparencyEffects": {
+      "Title": "Schakel transparantie-effecten uit",
+      "Description": "Schakelt de doorschijnende taakbalk, het Start-menu en de vensterachtergronden uit. De oppervlakken worden stevig, wat de componist minder werk kost bij zwakke graphics."
+    },
+    "FC_HideSettingsHomePage": {
+      "Title": "Startpagina Instellingen verbergen",
+      "Description": "Verwijdert de startpagina uit de app Instellingen, zodat deze wordt geopend op Systeem en er geen aanbevelingskaarten worden weergegeven. Deze waarde is een lijst met pagina's, en door deze toe te passen vervangt u alles wat de lijst eerder bevatte."
+    },
+    "FC_SetStartMenutoMorePinsLayout": {
+      "Title": "Stel het Startmenu in op Meer pins-indeling",
+      "Description": "Stelt het Windows 11 Start-menu in om meer vastgezette apps en minder aanbevelingen weer te geven."
+    },
+    "FC_DisableStartMenuPhoneCompanion": {
+      "Title": "Schakel Startmenu Phone Companion uit",
+      "Description": "Verbergt het begeleidende telefoonpaneel dat Windows 11 opent aan de rechterkant van het Start-menu. Hetzelfde resultaat als de schakelaar onder Instellingen > Personalisatie > Start > Begeleiders."
+    },
+    "FC_KeepUpdatePauseAvailable": {
+      "Title": "Houd updatepauze beschikbaar",
+      "Description": "Verhoogt de pauzelimiet zodat Instellingen de lange 'pauze-updates'-perioden biedt in plaats van slechts één week."
+    },
+    "FC_NeverRestartWhileSignedIn": {
+      "Title": "Nooit opnieuw opstarten terwijl u bent aangemeld",
+      "Description": "Voorkomt dat Windows vanzelf opnieuw opstart om een update te voltooien terwijl iemand nog is aangemeld."
+    },
+    "FC_DownloadUpdatesButAskBeforeInstalling": {
+      "Title": "Download updates, maar vraag ernaar voordat u installeert",
+      "Description": "Blijft updates downloaden, maar wacht op uw klik om ze te installeren, in plaats van volgens zijn eigen schema te installeren."
+    },
+    "FC_DoNotIncludeDriversinUpdates": {
+      "Title": "Neem geen stuurprogramma's op in updates",
+      "Description": "Laat stuurprogramma-updates buiten Windows Update, zodat een werkend stuurprogramma niet achter uw rug om wordt vervangen."
+    },
+    "FC_DoNotRestartDevicesAutomatically": {
+      "Title": "Start apparaten niet automatisch opnieuw op",
+      "Description": "Blokkeert de automatische herstart die Windows plant na een update buiten actieve uren."
+    },
+    "FC_DoNotInstallUpdatesEarly": {
+      "Title": "Installeer updates niet vroegtijdig",
+      "Description": "Schakelt \"haal de nieuwste updates op zodra ze beschikbaar zijn\" uit, dus deze pc wacht op de reguliere uitrol in plaats van de eerste golf te nemen."
+    },
+    "FC_DownloadUpdatesOnlyFromMicrosoft": {
+      "Title": "Updates alleen downloaden van Microsoft",
+      "Description": "Schakelt Delivery Optimization alleen over op Microsoft-servers, dus deze pc haalt geen update-onderdelen op van andere machines en levert deze ook niet aan andere machines."
+    },
+    "FC_DoNotDownloadDeviceIconsandInfo": {
+      "Title": "Download geen apparaatpictogrammen en -informatie",
+      "Description": "Voorkomt dat Windows pictogrammen, namen en app-suggesties ophaalt voor nieuw aangesloten hardware. Apparaten werken nog steeds, ze tonen alleen een algemeen pictogram."
+    },
+    "WPFTweaksHiber": {
+      "Title": "Slaapstand - Uitschakelen",
+      "Description": "De slaapstand is eigenlijk bedoeld voor laptops, omdat hierin wordt opgeslagen wat er in het geheugen staat voordat de pc wordt uitgeschakeld. Het mag eigenlijk nooit gebruikt worden."
+    },
+    "WPFTweaksEdgeDebloat": {
+      "Title": "Microsoft Edge - Opschonen en privacy",
+      "Description": "Schakelt verschillende telemetrie-opties, pop-ups en andere ergernissen in Edge uit."
+    },
+    "WPFTweaksTelemetry": {
+      "Title": "Telemetrie - Uitschakelen",
+      "Description": "Schakelt Microsoft-telemetrie uit."
+    },
+    "WPFTweaksUTC": {
+      "Title": "Datum en tijd - Stel de tijd in op UTC",
+      "Description": "Essentieel voor computers die dual-boot zijn. Repareert de tijdsynchronisatie met Linux-systemen."
+    },
+    "WPFTweaksStorage": {
+      "Title": "Opslagdetectie - Uitschakelen",
+      "Description": "Storage Sense verwijdert tijdelijke bestanden automatisch."
+    },
+    "WPFTweaksWindowsAI": {
+      "Title": "Windows AI - Uitschakelen en verwijderen",
+      "Description": "Verwijdert en schakelt alle AI-functies/pakketten uit"
+    },
+    "WPFTweaksWPBT": {
+      "Title": "Windows Platform Binaire Tabel (WPBT) - Uitschakelen",
+      "Description": "Indien ingeschakeld, staat WPBT uw computerleverancier toe programma's uit te voeren tijdens het opstarten, zoals antidiefstalsoftware en softwarestuurprogramma's, en software geforceerd te installeren zonder toestemming van de gebruiker. Vormt een potentieel veiligheidsrisico."
+    },
+    "WPFTweaksDisableIPv6": {
+      "Title": "IPv6 - Uitschakelen",
+      "Description": "Schakelt IPv6 uit."
+    },
+    "WPFTweaksDisableBGapps": {
+      "Title": "Achtergrondapps - Uitschakelen",
+      "Description": "Schakelt uit dat alle Microsoft Store-apps op de achtergrond worden uitgevoerd, wat sinds Windows 11 afzonderlijk moet worden gedaan."
+    },
+    "WinForge_UltimatePerformance": {
+      "Title": "Schakel het Ultieme prestatie-energieplan in",
+      "Description": "Activeert het Ultimate Performance-energieschema voor lagere latentie en nul CPU-core-parking (aanbevolen op desktop-pc's; keert terug naar gebalanceerd)."
+    },
+    "FC_DisableWidgets": {
+      "Title": "Windows 11-widgets uitschakelen",
+      "Description": "Schakelt het Windows 11-widgetsbord en de taakbalkknop uit via systeembeleid. (Alleen Windows 11)"
+    },
+    "FC_DisableStartAccountNotifications": {
+      "Title": "Accountmeldingen in Startmenu uitschakelen",
+      "Description": "Verbergt aanmeldingsbadges en back-upmeldingen van Microsoft-accounts op het profielpictogram in Start. (Alleen Windows 11)"
+    },
+    "FC_DisableSearchHighlights": {
+      "Title": "Zoekhoogtepunten uitschakelen",
+      "Description": "Verwijdert dagelijkse illustraties, trendbanners en promotionele hoogtepunten uit de Windows-zoekbalk."
+    },
+    "FC_DisableWindowsErrorReporting": {
+      "Title": "Windows Foutrapportage uitschakelen",
+      "Description": "Voorkomt dat Windows crashdumps en foutrapporten verzamelt en naar Microsoft verzendt."
+    },
+    "FC_DisableEdgeBackgroundMode": {
+      "Title": "Edge-achtergrondmodus uitschakelen",
+      "Description": "Voorkomt dat Microsoft Edge vooraf wordt gestart of op de achtergrond actief blijft na het sluiten van alle vensters."
+    },
+    "WinForge_DisableFastStartup": {
+      "Title": "Snel opstarten uitschakelen",
+      "Description": "Schakelt Windows Snel opstarten uit zodat afsluiten een schone kernelstart zonder verouderde stuurprogrammastatus uitvoert."
+    },
+    "WinForge_EnableNumLockOnBoot": {
+      "Title": "NumLock inschakelen bij opstarten",
+      "Description": "Schakelt NumLock automatisch in bij het Windows-aanmeldscherm en tijdens opstarten."
+    },
+    "WinForge_ShowSecondsInClock": {
+      "Title": "Seconden weergeven in taakbalkklok",
+      "Description": "Toont seconden in de systeemklok op de Windows-taakbalk (UU:MM:SS)."
+    },
+    "WinForge_DisableDeliveryOptimizationP2P": {
+      "Title": "Bezorgingsoptimalisatie P2P uitschakelen",
+      "Description": "Voorkomt dat Windows Update gecachte updates via het lokale netwerk of internet naar andere pc’s uploadt."
+    },
+    "WinForge_DisableConsumerFeatures": {
+      "Title": "Windows-consumentenfuncties uitschakelen",
+      "Description": "Blokkeert automatische gesponsorde Store-appinstallaties, Start-promoties en tips."
+    },
+    "WinForge_DisableRemoteAssistance": {
+      "Title": "Hulp op afstand uitschakelen",
+      "Description": "Schakelt uitnodigingen voor Windows Hulp op afstand uit om het aanvalsoppervlak te verkleinen."
+    },
+    "WinForge_DisableCompatibilityTelemetry": {
+      "Title": "Compatibiliteits- & CEIP-telemetrie uitschakelen",
+      "Description": "Schakelt toepassingscompatibiliteitstelemetrie (AIT/Inventory) en het CEIP-programma uit."
+    },
+    "WinForge_DisableAutoPlay": {
+      "Title": "Automatisch afspelen voor alle media uitschakelen",
+      "Description": "Voorkomt dat Windows verwisselbare schijven en media automatisch uitvoert of opent bij aansluiten."
+    }
+  },
+  "Debloat": {
+    "Microsoft.GamingApp": {
+      "Description": "Fungeert als de primaire gamebibliotheekmanager, sociale community-interface en PC Game Pass-dashboard."
+    },
+    "Microsoft.BingWeather": {
+      "Description": "Geeft lokale realtime weertracking, radarkaarten en historische meteorologische voorspellingen weer."
+    },
+    "Microsoft.XboxGamingOverlay": {
+      "Description": "Biedt aanpasbare in-game statuswidgets, schuifregelaars voor audiobalans, systeembewakingstools en gameplay-opnames."
+    },
+    "Microsoft.XboxSpeechToTextOverlay": {
+      "Description": "Biedt live toegankelijkheidsondertiteling op systeemniveau en spraak-naar-tekstvertaling voor gaming-chatnetwerken."
+    },
+    "Microsoft.XboxIdentityProvider": {
+      "Description": "Beheert Xbox-netwerkgebruikersauthenticatie en accountvalidatie op de achtergrond voor verbonden titels. Waarschuwing: als u dit verwijdert, kan de aanmelding bij Microsoft-accounts worden verbroken voor niet-Xbox-games en -apps die afhankelijk zijn van deze authenticatiepijplijn."
+    },
+    "Microsoft.WindowsCalculator": {
+      "Description": "Voert standaard rekenkundige, wetenschappelijke bewerkingen, programmeerberekeningen en eenheidconversies uit."
+    },
+    "Microsoft.Copilot": {
+      "Description": "Lanceert de Microsoft AI-partner voor contextuele antwoorden, hulp bij creatief schrijven en intelligent zoeken op internet."
+    },
+    "Microsoft.WindowsCamera": {
+      "Description": "Maakt foto's en neemt videobestanden op via aangesloten webcams of beeldhardware."
+    },
+    "Microsoft.BingNews": {
+      "Description": "Verzamelt laatste nieuwskoppen, gepersonaliseerde artikelfeeds en actuele wereldgebeurtenissen."
+    },
+    "Microsoft.Windows.Photos": {
+      "Description": "Organiseert, bekijkt en snijdt lokale afbeeldingen bij met basishulpmiddelen voor kleuraanpassing en het maken van albums."
+    },
+    "Microsoft.StartExperiencesApp": {
+      "Description": "Voedt het Windows Widgets-bord en levert een gepersonaliseerde feed met nieuws-, weer-, sport- en financiële inhoud."
+    },
+    "Microsoft.Xbox.TCUI": {
+      "Description": "Biedt UI-modules voor kernaccountverbindingen voor eenmalige aanmelding binnen gametitels. Waarschuwing: als u dit verwijdert, kan de verificatie van uw Microsoft-account worden verbroken in games en apps waarvoor de Xbox-app anders niet nodig is."
+    },
+    "Microsoft.MicrosoftSolitaireCollection": {
+      "Description": "Bundelt ingebouwde kaartspelmodi, waaronder Klondike, Spider, FreeCell, Pyramid en TriPeaks, naast dagelijkse uitdagingen."
+    },
+    "Microsoft.ZuneVideo": {
+      "Description": "De standaard videospeler en storefront voor het kopen of huren van media."
+    },
+    "Microsoft.ZuneMusic": {
+      "Description": "Speelt lokale audio- en videobestanden af ​​met modern afspeellijstbeheer en castingmogelijkheden."
+    },
+    "Microsoft.MicrosoftOfficeHub": {
+      "Description": "Dient als een gecentraliseerd opstartprogramma en dashboard voor toegang tot cloudgebaseerde Microsoft 365-apps en recente documenten."
+    },
+    "Microsoft.BingSearch": {
+      "Description": "Integreert de zoekmogelijkheden en webservices van Microsoft Bing rechtstreeks in het besturingssysteem."
+    },
+    "Microsoft.Windows.DevHome": {
+      "Description": "Biedt een gespecialiseerd dashboard voor het instellen van de softwareontwikkelaarsomgeving, het synchroniseren van opslagplaatsen en hardwarewidgets."
+    },
+    "MicrosoftCorporationII.QuickAssist": {
+      "Description": "Maakt veilige technische ondersteuning op afstand en het delen van schermen via een internetverbinding mogelijk."
+    },
+    "Microsoft.GetHelp": {
+      "Description": "Biedt toegang tot geautomatiseerde handleidingen voor probleemoplossing, ondersteuningsdocumentatie en directe klantenondersteuning van Microsoft."
+    },
+    "Microsoft.WindowsFeedbackHub": {
+      "Description": "Hiermee kunnen gebruikers bugrapporten, functiesuggesties en diagnostische gegevens rechtstreeks naar Microsoft verzenden."
+    },
+    "Microsoft.OutlookForWindows": {
+      "Description": "Biedt modern e-mailbeheer, agendaplanning en contactorganisatiefuncties."
+    },
+    "Clipchamp.Clipchamp": {
+      "Description": "Biedt een gebruiksvriendelijke video-editor met ingebouwde sjablonen, effecten en tijdlijnbewerkingstools."
+    },
+    "MSTeams": {
+      "Description": "Vergemakkelijkt instant messaging, videoconferenties, het delen van bestanden en samenwerking op de werkplek."
+    },
+    "Microsoft.WindowsAlarms": {
+      "Description": "Beschikt over wereldklokken, alarmen, afteltimers, stopwatches en speciale tracking van focussessies."
+    },
+    "Microsoft.WindowsSoundRecorder": {
+      "Description": "Neemt live audio-invoer op en trimt deze met eenvoudige microfoonaanpassingsknoppen."
+    },
+    "Microsoft.Paint": {
+      "Description": "Biedt ingebouwde digitale schetsen, basisbeeldbewerking en grafische manipulatietools op pixelniveau."
+    },
+    "Microsoft.ScreenSketch": {
+      "Description": "Maakt schermafbeeldingen of schermopnamen met ingebouwde markeringen, bijsnijden van afbeeldingen en optische tekenherkenning (OCR)."
+    },
+    "Microsoft.WindowsNotepad": {
+      "Description": "Biedt een lichtgewicht teksteditor met ondersteuning voor meerdere tabbladen voor platte tekstbestanden en codefragmenten."
+    },
+    "Microsoft.Todos": {
+      "Description": "Creëert, volgt en synchroniseert persoonlijke taken, slimme lijsten en dagelijkse herinneringen."
+    },
+    "MicrosoftWindows.CrossDevice": {
+      "Description": "Beheert achtergrondconnectiviteit op systeemniveau met gekoppelde mobiele apparaten. Als u dit verwijdert, worden functies tussen verschillende apparaten mogelijk uitgeschakeld, zoals het spiegelen van telefoonschermen, bestandsoverdracht en overdracht van mobiele hotspots, geïntegreerd in de Windows-instellingen."
+    },
+    "Microsoft.PowerAutomateDesktop": {
+      "Description": "Automatiseert repetitieve workflows en desktoptaken met behulp van visuele scripting met weinig code."
+    },
+    "Microsoft.MicrosoftStickyNotes": {
+      "Description": "Creëert snelle, zwevende tekstnotities op het bureaublad die automatisch tussen apparaten worden gesynchroniseerd."
+    },
+    "Microsoft.YourPhone": {
+      "Description": "Synchroniseert sms-berichten, telefoonmeldingen, foto's en oproepen van een mobiel apparaat naar de desktop."
+    }
+  }
+}

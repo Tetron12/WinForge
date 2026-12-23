@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="winforge_logo.png" alt="WinForge Logo" width="76" />
+  <img src=".github/logo.png" alt="WinForge Logo" width="76" />
   <h1>WinForge</h1>
   <p><strong>Post-install Windows 11 setup, safe debloat, tweaks, and browser installer in one standalone script.</strong></p>
 
@@ -14,7 +14,7 @@
 
 ---
 
-WinForge packages post-install Windows provisioning, reversible registry tweaks, safe Appx bloatware cleanup, telemetry service tuning, Hosts telemetry blocking, DNS benchmarking, and Winget app installation into a single compiled file: [`dist/WinForge.cmd`](dist/WinForge.cmd) (~`1.7 MB`).
+WinForge packages post-install Windows provisioning, reversible registry tweaks, safe Appx bloatware cleanup, telemetry service tuning, Hosts telemetry blocking, DNS benchmarking, and Winget app installation into a single compiled file published on [GitHub Releases](https://github.com/Tetron12/WinForge/releases/latest): `WinForge.cmd` (~`1.7 MB`). *(Build locally anytime with `tools/Compile.ps1`.)*
 
 ## Guided Flow (GUI)
 
@@ -71,23 +71,26 @@ Double-click `WinForge.cmd` to start. UAC elevation re-extracts and verifies the
 
 ```text
 WinForge/
-├── config/          # JSON catalogs (apps, tweaks, debloat, services, DNS, GPU, defaults, 24 locales)
-├── dist/            # Compiled standalone WinForge.cmd
+├── .github/         # Logo PNG, issue/PR templates, CI/Release workflows
+├── config/          # JSON catalogs (apps, tweaks, debloat, services, DNS, GPU, defaults, locales)
+│   └── i18n/        # Per-language catalog overlays (23 files, lazy-loaded per active locale)
 ├── docs/            # Auto-generated reference docs (TWEAKS.md)
-├── functions/       # Modular PowerShell + WPF logic
-├── scripts/         # CLI bootstrap (start.ps1) and entrypoint (main.ps1)
-├── tests/           # Automated test suite (PS 5.1 & PS 7+)
-├── tools/           # Static hygiene & locale parity audit (audit.py)
-├── xaml/            # WPF MainWindow layout
-├── Compile.ps1      # Deterministic single-file builder
-└── winforge_logo.png # Logo PNG (for README & compile)
+├── src/
+│   ├── core/        # Core engine, localization, apps, debloat, tweaks, services, GPU, automation
+│   ├── ui/          # WPF controllers, chrome, scanners, wizard flow
+│   ├── MainWindow.xaml
+│   ├── main.ps1     # Entrypoint (STA UI runspace & unified headless/GUI execution order)
+│   └── start.ps1    # CLI bootstrap & SHA-256-pinned UAC elevation
+├── tests/           # Isolated automated test suite (PS 5.1 & PS 7+)
+└── tools/           # Build (Compile.ps1), static audit (audit.py), doc generator (generate_tweaks_doc.py)
 ```
 
 ## Build & Test from Source
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Compile.ps1
-python tools/audit.py
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\Compile.ps1
+python tools/audit.py --strict-keys
+python tools/generate_tweaks_doc.py --check
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\WinForge.Tests.ps1
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tests\WinForge.Tests.ps1
 ```

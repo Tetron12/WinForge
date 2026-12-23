@@ -1,0 +1,1029 @@
+{
+  "Apps": {
+    "brave": {
+      "Description": "Brave는 광고와 추적기를 차단하여 더 빠르고 안전한 탐색 경험을 제공하는 개인 정보 보호 중심의 웹 브라우저입니다."
+    },
+    "chrome": {
+      "Description": "Google 크롬은 속도, 단순성 및 Google 서비스와의 원활한 통합으로 널리 사용되는 웹 브라우저입니다."
+    },
+    "edge": {
+      "Description": "Microsoft Edge는 Chromium을 기반으로 구축된 최신 웹 브라우저로 성능, 보안 및 Microsoft 서비스와의 통합을 제공합니다."
+    },
+    "firefox": {
+      "Description": "Mozilla Firefox는 사용자 정의 옵션, 개인 정보 보호 기능 및 확장 기능으로 잘 알려진 오픈 소스 웹 브라우저입니다."
+    },
+    "librewolf": {
+      "Description": "LibreWolf는 개인 정보 보호 및 보안 기능이 추가로 강화된 Firefox 기반의 개인 정보 보호 중심 웹 브라우저입니다."
+    },
+    "opera": {
+      "Description": "Opera는 내장형 광고 차단기, 무료 VPN 및 사용자 정의 가능한 작업 공간을 갖춘 Chromium 기반 웹 브라우저입니다."
+    },
+    "tor": {
+      "Description": "Tor 브라우저는 익명 웹 브라우징을 위해 설계되었으며 Tor 네트워크를 활용하여 사용자 개인 정보 보호 및 보안을 보호합니다."
+    },
+    "vivaldi": {
+      "Description": "Vivaldi는 사용자 개인화 및 생산성 기능에 중점을 둔 고도로 사용자 정의 가능한 웹 브라우저입니다."
+    },
+    "ZenBrowser": {
+      "Description": "Firefox를 기반으로 구축된 현대적이고 개인 정보 보호에 중점을 둔 성능 중심 브라우저입니다."
+    },
+    "discord": {
+      "Description": "Discord는 게이머를 위해 설계되었지만 다양한 커뮤니티에서 사용되는 음성, 영상, 텍스트 채팅 기능을 갖춘 인기 있는 커뮤니케이션 플랫폼입니다."
+    },
+    "matrix": {
+      "Description": "Element는 Matrix의 클라이언트입니다. 안전하고 분산된 통신을 위한 개방형 네트워크입니다."
+    },
+    "protonmail": {
+      "Description": "Proton Mail은 Proton의 종단 간 암호화 이메일 서비스로, 제로 액세스 암호화로 개인 정보를 보호합니다."
+    },
+    "signal": {
+      "Description": "Signal은 안전한 비공개 통신을 위해 엔드투엔드 암호화를 제공하는 개인정보 보호 중심 메시징 앱입니다."
+    },
+    "slack": {
+      "Description": "Slack은 팀을 연결하고 채널, 메시징, 파일 공유를 통해 커뮤니케이션을 촉진하는 협업 허브입니다."
+    },
+    "teams": {
+      "Description": "Microsoft Teams는 Office 365와 통합되어 채팅, 화상 회의, 파일 공유 등을 제공하는 공동 작업 플랫폼입니다."
+    },
+    "teamspeak6": {
+      "Description": "팀스피크. 당신의 팀. 귀하의 규칙. 군용 수준의 보안, 지연 없는 성능, 비교할 수 없는 신뢰성 및 가동 시간을 갖춘 크로스 플랫폼에서 맑고 깨끗한 사운드를 사용하여 팀 동료와 통신하세요."
+    },
+    "telegram": {
+      "Description": "Telegram은 보안 기능, 속도 및 단순성으로 잘 알려진 클라우드 기반 인스턴트 메시징 앱입니다."
+    },
+    "thunderbird": {
+      "Description": "Mozilla Thunderbird는 고급 기능을 갖춘 무료 오픈 소스 이메일 클라이언트, 뉴스 클라이언트 및 채팅 클라이언트입니다."
+    },
+    "whatsapp": {
+      "Description": "WhatsApp Desktop은 Microsoft Store를 통해 배포되는 Meta의 공식 Windows 데스크톱 메시징 앱입니다."
+    },
+    "zoom": {
+      "Description": "Zoom은 온라인 회의, 웹 세미나, 협업 프로젝트를 위한 인기 있는 화상 회의 및 웹 회의 서비스입니다."
+    },
+    "1password": {
+      "Description": "1Password는 비밀번호를 안전하게 저장하고 관리할 수 있는 비밀번호 관리자입니다."
+    },
+    "7zip": {
+      "Description": "7-Zip은 무료 오픈 소스 파일 아카이버 유틸리티입니다. 다양한 압축 형식을 지원하고 높은 압축률을 제공하므로 파일 압축에 널리 사용됩니다."
+    },
+    "anydesk": {
+      "Description": "AnyDesk는 사용자가 원격으로 컴퓨터에 액세스하고 제어할 수 있는 원격 데스크톱 소프트웨어입니다. 빠른 연결과 낮은 대기 시간으로 유명합니다."
+    },
+    "autohotkey": {
+      "Description": "AutoHotkey는 사용자가 사용자 정의 자동화 스크립트와 매크로를 생성할 수 있는 Windows용 스크립팅 언어입니다. 반복적인 작업을 자동화하고 키보드 단축키를 사용자 정의하는 데 자주 사용됩니다."
+    },
+    "CloudflareWARP": {
+      "Description": "WARP는 Cloudflare에서 제공하는 프리미엄 VPN 서비스입니다. Cloudflare의 DNS 사용이 포함됩니다."
+    },
+    "crystaldiskinfo": {
+      "Description": "Crystal Disk Info는 하드 드라이브의 상태 및 성능에 대한 정보를 제공하는 디스크 상태 모니터링 도구입니다. 이는 사용자가 잠재적인 문제를 예측하고 드라이브 상태를 모니터링하는 데 도움이 됩니다."
+    },
+    "crystaldiskmark": {
+      "Description": "Crystal Disk Mark는 저장 장치의 읽기 및 쓰기 속도를 측정하는 디스크 벤치마킹 도구입니다. 이는 사용자가 하드 드라이브 및 SSD의 성능을 평가하는 데 도움이 됩니다."
+    },
+    "dropbox": {
+      "Description": "Dropbox는 파일을 동기화하고, 콘텐츠를 공유하고, 여러 장치에서 문서를 사용할 수 있도록 유지하는 클라우드 스토리지 클라이언트입니다."
+    },
+    "enteauth": {
+      "Description": "Ente Auth는 무료 크로스 플랫폼 종단 간 암호화 인증 앱입니다."
+    },
+    "everything": {
+      "Description": "Everything은 Windows에서 즉시 파일 이름으로 파일과 폴더를 찾는 검색 엔진입니다. Windows 검색과 달리 Everything은 처음에 컴퓨터에 있는 모든 파일과 폴더를 표시합니다(그래서 Everything이라는 이름이 붙었습니다). 표시되는 파일과 폴더를 제한하려면 검색 필터를 입력합니다."
+    },
+    "googledrive": {
+      "Description": "Google 계정에 연결된 기기 간 파일 동기화."
+    },
+    "xeheditor": {
+      "Description": "HxD는 바이너리 파일을 편집, 보기, 검색 및 분석할 수 있는 무료 16진수 편집기입니다."
+    },
+    "keepassxc": {
+      "Description": "KeePassXC는 가장 민감한 정보를 저장하고 관리하는 현대적이고 안전한 오픈 소스 비밀번호 관리자입니다. Windows, macOS 및 Linux 시스템에서 KeePassXC를 실행할 수 있습니다. KeePassXC는 안전한 개인 데이터 관리에 대한 요구가 매우 높은 사람들을 위한 것입니다. 사용자 이름, 비밀번호, URL, 첨부 파일, 메모 등 다양한 유형의 정보를 프라이빗 및 퍼블릭 클라우드 솔루션을 포함하여 어느 위치에나 저장할 수 있는 암호화된 오프라인 파일에 저장합니다. 쉽게 식별하고 관리할 수 있도록 항목에 대해 사용자 정의 제목과 아이콘을 지정할 수 있습니다. 또한 항목은 사용자 정의 가능한 그룹으로 정렬됩니다. 통합 검색 기능을 사용하면 고급 패턴을 사용하여 데이터베이스의 모든 항목을 쉽게 찾을 수 있습니다. 사용자 정의가 가능하고 빠르고 사용하기 쉬운 비밀번호 생성 유틸리티를 사용하면 문자 조합이나 기억하기 쉬운 암호 문구를 사용하여 비밀번호를 만들 수 있습니다."
+    },
+    "nanazip": {
+      "Description": "NanaZip은 빠르고 효율적인 파일 압축 및 압축 해제 도구입니다."
+    },
+    "openrgb": {
+      "Description": "OpenRGB는 다양한 구성 요소 및 주변 장치의 RGB 조명을 관리하고 제어하도록 설계된 오픈 소스 RGB 조명 제어 소프트웨어입니다."
+    },
+    "OVirtualBox": {
+      "Description": "Oracle VirtualBox는 x86 및 AMD64/Intel64 아키텍처를 위한 강력한 무료 오픈 소스 가상화 도구입니다."
+    },
+    "parsec": {
+      "Description": "Parsec은 여러 장치에서 협업하고 게임을 즐길 수 있는 대기 시간이 짧은 고품질 원격 데스크탑 공유 애플리케이션입니다."
+    },
+    "qbittorrent": {
+      "Description": "qBittorrent는 다른 토렌트 클라이언트에 대한 기능이 풍부하고 가벼운 대안을 제공하는 것을 목표로 하는 무료 오픈 소스 BitTorrent 클라이언트입니다."
+    },
+    "teracopy": {
+      "Description": "TeraCopy는 체크섬 확인 및 오류 복구를 통해 파일 복사 및 이동 작업을 가속화합니다."
+    },
+    "winrar": {
+      "Description": "WinRAR은 압축 파일을 생성, 관리 및 추출할 수 있는 강력한 아카이브 관리자입니다."
+    },
+    "wiztree": {
+      "Description": "WizTree는 하드 드라이브에서 가장 많은 공간을 차지하는 파일과 폴더를 빠르게 찾는 데 도움이 되는 빠른 디스크 공간 분석기입니다."
+    },
+    "arduinoide": {
+      "Description": "Arduino IDE 2는 Arduino 마이크로컨트롤러 보드 프로그래밍을 위한 최신 편집기이자 도구 체인입니다."
+    },
+    "bruno": {
+      "Description": "Bruno는 버전 제어 및 협업을 위해 컬렉션을 일반 텍스트 파일로 저장하는 로컬 우선 API 클라이언트입니다."
+    },
+    "chatgpt": {
+      "Description": "Microsoft Store를 통해 배포되는 Windows용 공식 ChatGPT 데스크톱 앱입니다."
+    },
+    "claude-code": {
+      "Description": "터미널 및 IDE 개발 워크플로를 위한 Anthropic의 에이전트 코딩 도구입니다."
+    },
+    "claude": {
+      "Description": "집중적인 AI 지원 작업 및 채팅을 위한 Anthropic의 Claude 데스크톱 애플리케이션입니다."
+    },
+    "clink": {
+      "Description": "Clink는 기본 Windows cmd.exe 속도와 GNU Readline 편집, 강력한 기록 검색, 구문 강조 및 Lua 스크립팅을 결합합니다."
+    },
+    "cmake": {
+      "Description": "CMake는 소프트웨어를 구축, 테스트 및 패키징하도록 설계된 오픈 소스 크로스 플랫폼 도구 제품군입니다."
+    },
+    "cursor": {
+      "Description": "에이전트 코딩 기능과 개발 워크플로를 위한 통합 AI 지원을 갖춘 AI 기반 코드 편집기(VS Code 기반)입니다."
+    },
+    "dockerdesktop": {
+      "Description": "Docker Desktop은 Windows에서 컨테이너화된 애플리케이션을 구축, 실행 및 테스트하기 위한 로컬 환경을 제공합니다."
+    },
+    "temurin21": {
+      "Description": "Eclipse Temurin 21(LTS)은 프로덕션에 즉시 사용 가능한 오픈 소스 OpenJDK 배포판입니다."
+    },
+    "git": {
+      "Description": "Git은 소프트웨어 개발 중 소스 코드의 변경 사항을 추적하는 데 널리 사용되는 분산 버전 제어 시스템입니다."
+    },
+    "githubcli": {
+      "Description": "GitHub CLI는 풀 요청, 문제, 릴리스 및 기타 GitHub 워크플로를 터미널로 가져옵니다."
+    },
+    "githubdesktop": {
+      "Description": "GitHub Desktop은 사용하기 쉬운 인터페이스로 GitHub 리포지토리에서 공동 작업을 단순화하는 시각적 Git 클라이언트입니다."
+    },
+    "golang": {
+      "Description": "Go(또는 Golang)는 단순성, 신뢰성 및 효율성을 위해 설계된 정적으로 유형이 지정되고 컴파일된 프로그래밍 언어입니다."
+    },
+    "lazygit": {
+      "Description": "Git 명령을 위한 간단한 터미널 UI입니다."
+    },
+    "neovim": {
+      "Description": "Neovim은 확장성이 뛰어난 텍스트 편집기이며 원래 Vim 편집기보다 개선되었습니다."
+    },
+    "nodejslts": {
+      "Description": "NodeJS LTS는 안정적이고 신뢰할 수 있는 서버 측 JavaScript 개발을 위한 장기 지원 릴리스를 제공합니다."
+    },
+    "notepadplus": {
+      "Description": "Notepad++는 무료 오픈 소스 코드 편집기이자 여러 언어를 지원하는 메모장 대체 도구입니다."
+    },
+    "posh": {
+      "Description": "Oh My Posh는 모든 쉘을 위한 크로스 플랫폼 프롬프트 테마 엔진입니다."
+    },
+    "pnpm": {
+      "Description": "pnpm은 JavaScript 및 Node.js 애플리케이션을 위한 빠르고 디스크 공간 효율적인 패키지 관리자입니다."
+    },
+    "postman": {
+      "Description": "Postman은 API 설계, 테스트, 문서화 및 협업을 위한 API 플랫폼이자 데스크톱 클라이언트입니다."
+    },
+    "python3": {
+      "Description": "Python은 웹 개발, 데이터 분석, 인공 지능 등에 사용되는 다목적 프로그래밍 언어입니다."
+    },
+    "rustlang": {
+      "Description": "Rust는 특히 시스템 프로그래밍에 중점을 두고 안전과 성능을 위해 설계된 프로그래밍 언어입니다."
+    },
+    "starship": {
+      "Description": "Starship은 PowerShell 및 기타 셸을 위한 빠르고 사용자 지정 가능한 크로스 플랫폼 프롬프트입니다."
+    },
+    "uv": {
+      "Description": "uv는 Rust로 작성된 빠른 Python 패키지이자 프로젝트 관리자입니다."
+    },
+    "visualstudio2022": {
+      "Description": "Visual Studio 2022는 애플리케이션을 빌드, 디버깅, 배포하기 위한 IDE(통합 개발 환경)입니다."
+    },
+    "vscode": {
+      "Description": "Visual Studio Code는 여러 프로그래밍 언어를 지원하는 무료 오픈 소스 코드 편집기입니다."
+    },
+    "winmerge": {
+      "Description": "WinMerge는 Windows용 오픈 소스 시각적 파일 및 폴더 비교 및 ​​병합 유틸리티입니다."
+    },
+    "drawio": {
+      "Description": "draw.io Desktop은 순서도, 아키텍처 및 ER 다이어그램을 위한 무료 오프라인 다이어그램 작성 애플리케이션입니다."
+    },
+    "joplin": {
+      "Description": "Joplin은 동기화 기능을 갖춘 오픈 소스 메모 작성 및 할 일 애플리케이션입니다."
+    },
+    "libreoffice": {
+      "Description": "LibreOffice는 다른 주요 오피스 제품군과 호환되는 강력한 무료 오피스 제품군입니다."
+    },
+    "obsidian": {
+      "Description": "Obsidian은 강력한 메모 작성 및 지식 관리 애플리케이션입니다."
+    },
+    "onlyoffice": {
+      "Description": "ONLYOFFICE Desktop은 문서 편집 및 협업을 위한 포괄적인 오피스 제품군입니다."
+    },
+    "zotero": {
+      "Description": "Zotero는 연구 자료를 수집, 정리, 인용 및 공유하는 데 도움이 되는 사용하기 쉬운 무료 도구입니다."
+    },
+    "aimp": {
+      "Description": "AIMP는 다양한 오디오 형식, 재생 목록 및 사용자 정의 가능한 사용자 인터페이스를 지원하는 기능이 풍부한 음악 플레이어입니다."
+    },
+    "audacity": {
+      "Description": "Audacity는 강력한 녹음 및 편집 기능으로 유명한 무료 오픈 소스 오디오 편집 소프트웨어입니다."
+    },
+    "blender": {
+      "Description": "Blender는 모델링, 조각, 애니메이션 및 렌더링 도구를 제공하는 강력한 오픈 소스 3D 제작 제품군입니다."
+    },
+    "eartrumpet": {
+      "Description": "EarTrumpet은 Windows용 오디오 제어 앱으로, 사운드 설정 관리를 위한 간단하고 직관적인 인터페이스를 제공합니다."
+    },
+    "foobar": {
+      "Description": "foobar2000은 모듈식 디자인과 고급 기능으로 잘 알려진 사용자 정의 및 확장성이 뛰어난 Windows용 음악 플레이어입니다."
+    },
+    "gimp": {
+      "Description": "GIMP는 사진 수정, 이미지 편집, 이미지 구성과 같은 작업에 사용되는 다용도 오픈 소스 래스터 그래픽 편집기입니다."
+    },
+    "handbrake": {
+      "Description": "HandBrake는 오픈 소스 비디오 트랜스코더로, 거의 모든 형식의 비디오를 널리 지원되는 코덱으로 변환할 수 있습니다."
+    },
+    "klite": {
+      "Description": "K-Lite 코덱 팩 표준은 미디어 재생에 필수적인 구성 요소를 제공하는 오디오 및 비디오 코덱과 관련 도구 모음입니다."
+    },
+    "obs": {
+      "Description": "OBS Studio는 비디오 녹화 및 라이브 스트리밍을 위한 무료 오픈 소스 소프트웨어입니다. 실시간 비디오/오디오 캡처 및 믹싱을 지원하므로 콘텐츠 제작자 사이에서 인기가 높습니다."
+    },
+    "Paintdotnet": {
+      "Description": "Paint.NET은 Windows용 무료 이미지 및 사진 편집 소프트웨어입니다. 직관적인 사용자 인터페이스가 특징이며 다양하고 강력한 편집 도구를 지원합니다."
+    },
+    "shotcut": {
+      "Description": "Shotcut은 4K 타임라인을 지원하는 무료 오픈 소스 크로스 플랫폼 비선형 비디오 편집기입니다."
+    },
+    "spotify": {
+      "Description": "Spotify는 수백만 곡의 노래와 팟캐스트에 즉시 액세스할 수 있는 디지털 음악 스트리밍 서비스입니다."
+    },
+    "battlenet": {
+      "Description": "Battle.net은 Activision Blizzard에서 만들고 개발한 게임을 위한 런처입니다."
+    },
+    "eaapp": {
+      "Description": "EA 앱은 Electronic Arts 게임에 액세스하고 플레이하기 위한 플랫폼입니다."
+    },
+    "epicgames": {
+      "Description": "Epic Games Launcher는 Epic Games Store의 게임에 액세스하고 플레이하기 위한 클라이언트입니다."
+    },
+    "gog": {
+      "Description": "GOG Galaxy는 DRM 없는 게임, 추가 콘텐츠 등을 제공하는 게임 클라이언트입니다."
+    },
+    "heroiclauncher": {
+      "Description": "Heroic Games Launcher는 Epic Games Store를 위한 오픈 소스 대체 게임 런처입니다."
+    },
+    "playnite": {
+      "Description": "Playnite는 모든 게임에 통합된 인터페이스를 제공한다는 단순한 목표를 가진 오픈 소스 비디오 게임 라이브러리 관리자입니다."
+    },
+    "prismlauncher": {
+      "Description": "Prism Launcher는 여러 인스턴스, 계정 및 모드를 관리할 수 있는 기능을 갖춘 오픈 소스 Minecraft 런처입니다."
+    },
+    "roblox": {
+      "Description": "Roblox는 사용자가 커뮤니티에서 개발한 게임을 만들고 플레이할 수 있는 플랫폼이자 게임 제작 시스템입니다."
+    },
+    "steam": {
+      "Description": "Steam은 비디오 게임 구매 및 플레이를 위한 디지털 배포 플랫폼으로, 멀티플레이어 게임, 비디오 스트리밍 등을 제공합니다."
+    },
+    "ubisoft": {
+      "Description": "Ubisoft Connect는 Ubisoft의 게임과 서비스에 대한 액세스를 제공하는 Ubisoft의 디지털 배포 및 온라인 게임 서비스입니다."
+    },
+    "cpuz": {
+      "Description": "CPU-Z는 Windows용 시스템 모니터링 및 진단 도구입니다. CPU, 메모리, 마더보드 등 컴퓨터의 하드웨어 구성 요소에 대한 자세한 정보를 제공합니다."
+    },
+    "ddu": {
+      "Description": "DDU(Display Driver Uninstaller)는 NVIDIA, AMD 및 Intel의 그래픽 드라이버를 완전히 제거하기 위한 도구입니다. 그래픽 드라이버 관련 문제를 해결하는 데 유용합니다."
+    },
+    "gpuz": {
+      "Description": "GPU-Z는 그래픽 카드 및 GPU에 대한 자세한 정보를 제공합니다."
+    },
+    "gsudo": {
+      "Description": "gsudo는 Windows의 sudo와 동일합니다. 이를 통해 현재 콘솔 창 내에서 직접 높은 관리 권한으로 명령을 실행할 수 있습니다."
+    },
+    "hwinfo": {
+      "Description": "HWiNFO는 Windows에 대한 포괄적인 하드웨어 정보 및 진단을 제공합니다."
+    },
+    "msiafterburner": {
+      "Description": "MSI Afterburner는 고급 기능을 갖춘 그래픽 카드 오버클러킹 유틸리티입니다."
+    },
+    "nmap": {
+      "Description": "Nmap(Network Mapper)은 네트워크 탐색 및 보안 감사를 위한 오픈 소스 도구입니다. 네트워크에서 장치를 검색하고 해당 포트 및 서비스에 대한 정보를 제공합니다."
+    },
+    "protonvpn": {
+      "Description": "Proton VPN은 Secure Core 및 Tor over VPN과 같은 기능을 통해 온라인에서 개인 정보를 보호하는 로그 없는 VPN 서비스입니다."
+    },
+    "putty": {
+      "Description": "PuTTY는 무료 오픈 소스 터미널 에뮬레이터, 직렬 콘솔 및 네트워크 파일 전송 애플리케이션입니다. SSH, Telnet, SCP 등 다양한 네트워크 프로토콜을 지원합니다."
+    },
+    "rufus": {
+      "Description": "Rufus는 USB 키나 펜 드라이브와 같은 부팅 가능한 USB 드라이브를 포맷하고 생성하는 데 도움이 되는 유틸리티입니다."
+    },
+    "simplewall": {
+      "Description": "Simplewall은 Windows용 무료 오픈 소스 방화벽 애플리케이션입니다. 이를 통해 사용자는 애플리케이션의 인바운드 및 아웃바운드 네트워크 트래픽을 제어하고 관리할 수 있습니다."
+    },
+    "systeminformer": {
+      "Description": "시스템 리소스를 모니터링하고, 소프트웨어를 디버깅하고, 맬웨어를 탐지하는 데 도움이 되는 강력한 무료 다목적 도구입니다."
+    },
+    "tailscale": {
+      "Description": "Tailscale 클라이언트를 사용하면 번거로움 없이 WireGuard®를 사용하여 모든 장치를 연결할 수 있습니다. Tailscale을 사용하면 앱을 설치하고 로그인하는 것만큼 쉽습니다."
+    },
+    "ventoy": {
+      "Description": "Ventoy는 부팅 가능한 USB 드라이브를 생성하기 위한 오픈 소스 도구입니다. 단일 USB 드라이브에서 여러 ISO 파일을 지원하므로 운영 체제 설치를 위한 다목적 솔루션이 됩니다."
+    },
+    "winscp": {
+      "Description": "WinSCP는 널리 사용되는 Windows용 오픈 소스 SFTP, FTP 및 SCP 클라이언트입니다. 로컬 컴퓨터와 원격 컴퓨터 간에 안전한 파일 전송이 가능합니다."
+    },
+    "wireguard": {
+      "Description": "WireGuard는 빠르고 현대적인 VPN(가상 사설망) 프로토콜입니다. 이는 다른 VPN 프로토콜보다 더 간단하고 효율적이며 안전하고 안정적인 연결을 제공하는 것을 목표로 합니다."
+    },
+    "wireshark": {
+      "Description": "Wireshark는 널리 사용되는 오픈 소스 네트워크 프로토콜 분석기입니다. 이를 통해 사용자는 실시간으로 네트워크 트래픽을 캡처하고 분석하여 네트워크 활동에 대한 자세한 통찰력을 제공할 수 있습니다."
+    },
+    "dotnet8": {
+      "Description": ".NET Desktop Runtime 8은 .NET 8로 개발된 애플리케이션을 실행하는 데 필요한 런타임 환경입니다."
+    },
+    "dotnet9": {
+      "Description": ".NET Desktop Runtime 9는 .NET 9로 개발된 애플리케이션을 실행하는 데 필요한 런타임 환경입니다."
+    },
+    "powershell": {
+      "Description": "PowerShell은 시스템 관리자를 위해 설계된 작업 자동화 프레임워크이자 스크립팅 언어로, 강력한 명령줄 기능을 제공합니다."
+    },
+    "powertoys": {
+      "Description": "PowerToys는 FancyZones, PowerRename 등과 같은 도구를 포함하여 고급 사용자가 생산성을 향상시킬 수 있는 유틸리티 세트입니다."
+    },
+    "processexplorer": {
+      "Description": "프로세스 탐색기는 작업 관리자이자 시스템 모니터입니다."
+    },
+    "processmonitor": {
+      "Description": "SysInternals 프로세스 모니터는 실시간 파일 시스템, 레지스트리 및 프로세스/스레드 활동을 보여주는 고급 모니터링 도구입니다."
+    },
+    "tcpview": {
+      "Description": "SysInternals TCPView는 시스템의 모든 TCP 및 UDP 끝점에 대한 자세한 목록을 표시하는 네트워크 모니터링 도구입니다."
+    },
+    "vc2015_32": {
+      "Description": "Visual C++ 2015~2022 32비트 재배포 가능 패키지는 32비트 애플리케이션을 실행하는 데 필요한 Visual C++ 라이브러리의 런타임 구성 요소를 설치합니다."
+    },
+    "vc2015_64": {
+      "Description": "Visual C++ 2015~2022 64비트 재배포 가능 패키지는 64비트 애플리케이션을 실행하는 데 필요한 Visual C++ 라이브러리의 런타임 구성 요소를 설치합니다."
+    },
+    "terminal": {
+      "Description": "Windows 터미널은 명령줄 사용자를 위한 빠르고 효율적인 최신 터미널 애플리케이션으로, 여러 탭, 창 등을 지원합니다."
+    },
+    "jellyfinmediaplayer": {
+      "Description": "Jellyfin Media Player는 미디어 라이브러리에 대한 액세스를 제공하는 Jellyfin 미디어 서버용 클라이언트 애플리케이션입니다."
+    },
+    "localsend": {
+      "Description": "AirDrop을 대체하는 오픈 소스 크로스 플랫폼입니다."
+    },
+    "moonlight": {
+      "Description": "Moonlight/GameStream 클라이언트를 사용하면 로컬 네트워크를 통해 PC 게임을 다른 장치로 스트리밍할 수 있습니다."
+    },
+    "sunshine": {
+      "Description": "Sunshine은 지연 시간이 짧은 스트리밍을 제공하여 Android 장치에서 PC 게임을 원격으로 플레이할 수 있는 GameStream 서버입니다."
+    },
+    "syncthing": {
+      "Description": "Syncthing은 로컬 웹 인터페이스를 통해 관리되며 클라우드 서버 없이 장치 간에 파일을 직접 안전하게 동기화하는 분산형 P2P 파일 동기화 도구입니다."
+    },
+    "fxsound": {
+      "Title": "",
+      "Description": "스피커와 헤드폰의 음량, 선명도 및 저음을 향상시키는 시스템 전체 오디오 개선 및 이퀄라이저입니다."
+    },
+    "twinkletray": {
+      "Title": "",
+      "Description": "시스템 트레이에서 DDC/CI를 통해 여러 외부 모니터의 밝기를 한 번에 조절하는 유틸리티입니다."
+    },
+    "flowlauncher": {
+      "Title": "",
+      "Description": "빠른 키보드 중심 앱 실행기, 파일 검색, 계산기 및 플러그인 명령 팔레트입니다."
+    },
+    "copyq": {
+      "Title": "",
+      "Description": "검색 가능한 기록, 고정 탭, 태그, 편집 및 스크립팅을 지원하는 고급 클립보드 관리자입니다."
+    },
+    "windhawk": {
+      "Title": "",
+      "Description": "작업 표시줄, 시작 메뉴 및 탐색기 동작을 안전하게 사용자 지정하는 모듈형 Windows 도구입니다."
+    },
+    "bitwarden": {
+      "Title": "",
+      "Description": "종단 간 암호화와 기기 간 클라우드 동기화를 지원하는 오픈 소스 비밀번호 및 패스키 관리자입니다."
+    },
+    "ytdlp": {
+      "Title": "",
+      "Description": "수천 개의 웹사이트를 지원하는 고기능 오픈 소스 명령줄 비디오·오디오 다운로더입니다."
+    },
+    "ffmpeg": {
+      "Title": "",
+      "Description": "오디오와 비디오를 변환, 녹화, 자르기 및 스트리밍하는 종합 크로스 플랫폼 멀티미디어 CLI 도구 모음입니다."
+    },
+    "losslesscut": {
+      "Title": "",
+      "Description": "FFmpeg 기반으로 재인코딩 없이 비디오와 오디오를 무손실 고속 자르기 및 병합하는 도구입니다."
+    },
+    "zoomit": {
+      "Title": "",
+      "Description": "기술 프레젠테이션을 위한 Sysinternals 화면 확대, 실시간 그리기 주석 및 카운트다운 타이머입니다."
+    },
+    "notion": {
+      "Title": "",
+      "Description": "노트, 문서, 위키, 데이터베이스 및 프로젝트 작업을 통합한 협업 워크스페이스 데스크톱 앱입니다."
+    },
+    "figma": {
+      "Title": "",
+      "Description": "협업 기반 UI/UX 인터페이스 디자인, 벡터 프로토타이핑 및 디자인 시스템 데스크톱 앱입니다."
+    }
+  },
+  "Tweaks": {
+    "FC_DisableFileExplorerAds": {
+      "Title": "파일 탐색기 광고 비활성화",
+      "Description": "파일 탐색기 상태 표시줄에서 동기화 공급자 알림(OneDrive 광고)을 비활성화합니다."
+    },
+    "FC_DisableFinishSetupAds": {
+      "Title": "설정 완료 광고 비활성화",
+      "Description": "사용자 프로필 생성 후 Windows에서 설정 프롬프트와 광고를 표시하지 않도록 합니다."
+    },
+    "FC_DisableLockScreenAds": {
+      "Title": "잠금 화면 광고 비활성화",
+      "Description": "잠금 화면에서 Windows Spotlight 광고 및 오버레이를 제거합니다."
+    },
+    "FC_DisablePersonalizedAds": {
+      "Title": "개인화된 광고 비활성화",
+      "Description": "앱 전체에서 개인화된 광고에 사용되는 광고 ID를 끕니다."
+    },
+    "FC_DisableSettingsAppAds": {
+      "Title": "설정 앱 광고 비활성화",
+      "Description": "설정 앱에서 Microsoft 계정, Office 및 앱 제안을 제거합니다."
+    },
+    "FC_DisableStartMenuAds": {
+      "Title": "시작 메뉴 광고 비활성화",
+      "Description": "시작 메뉴에서 앱 추천 및 광고를 제거합니다(Windows 11)."
+    },
+    "FC_DisableTailoredExperiences": {
+      "Title": "맞춤형 경험 비활성화",
+      "Description": "Microsoft가 진단 데이터를 사용하여 개인화된 팁, 광고 및 권장 사항을 표시하는 것을 방지합니다."
+    },
+    "FC_DisableTipsandSuggestions": {
+      "Title": "팁 및 제안 비활성화",
+      "Description": "잠금 화면과 알림에 표시되는 Windows 팁과 제안을 끕니다."
+    },
+    "FC_DisableWelcomeExperienceAds": {
+      "Title": "환영 경험 광고 비활성화",
+      "Description": "Windows 업데이트 후 \"새로운 기능\" 및 환영 환경을 숨깁니다."
+    },
+    "FC_DisableAIServiceAutostart": {
+      "Title": "AI 서비스 자동 시작 비활성화",
+      "Description": "Windows 대신 요청 시 시작되도록 Windows AI 패브릭 서비스를 설정합니다. 필요한 기능은 계속 시작되지만 더 이상 부팅 시 메모리를 보유하지 않습니다."
+    },
+    "FC_DisableChromeAIFeatures": {
+      "Title": "Chrome AI 기능 비활성화",
+      "Description": "로컬 모델, 기록 검색 및 주소 표시줄의 AI 항목을 포함한 Google 문서 정책을 통해 Google Chrome의 Gemini 부분을 끕니다."
+    },
+    "FC_DisableClickToDo": {
+      "Title": "클릭 투 할(Click To Do) 비활성화",
+      "Description": "Windows 키를 누른 채 클릭하면 화면에 있는 모든 항목에 대해 AI 작업을 제공하는 Click To Do 오버레이를 끕니다. 선택 및 복사는 이전과 동일하게 작동합니다."
+    },
+    "FC_DisableCopilotonTaskbar": {
+      "Title": "작업 표시줄에서 Copilot 비활성화",
+      "Description": "정책을 통해 작업 표시줄에서 Copilot 버튼을 제거합니다."
+    },
+    "FC_DisableEdgeAIFeatures": {
+      "Title": "Edge AI 기능 비활성화",
+      "Description": "브라우저가 도우미에게 전달하는 페이지 콘텐츠, Copilot 채팅 아이콘, AI 기록 검색 및 현지 언어 모델을 포함하여 Microsoft Edge의 Copilot 부분을 끕니다."
+    },
+    "FC_DisableNotepadAIFeatures": {
+      "Title": "메모장 AI 기능 비활성화",
+      "Description": "메모장에서 Copilot 항목을 제거하므로 다시 쓰기 및 요약이 더 이상 텍스트를 보내지 않습니다."
+    },
+    "FC_DisablePaintAIFeatures": {
+      "Title": "Paint AI 기능 비활성화",
+      "Description": "공동 창조자, 이미지 생성기, 생성 채우기, 생성 지우기 및 페인트에서 배경 제거를 제거합니다. 그림판의 다른 모든 내용은 그대로 유지됩니다."
+    },
+    "FC_DisableRecall": {
+      "Title": "리콜 비활성화",
+      "Description": "Copilot+ PC에서 리콜을 꺼진 상태로 유지합니다. Recall은 몇 초마다 화면 사진을 찍어 검색 가능하게 만듭니다. 이로 인해 전원을 켜는 것과 그 뒤에 있는 분석이 모두 차단됩니다."
+    },
+    "FC_DisableSearchBoxSuggestions": {
+      "Title": "검색창 제안 비활성화",
+      "Description": "개인 정보 보호를 위해 시작 메뉴 검색 상자에서 웹 기반 제안을 끕니다."
+    },
+    "FC_DisableEdgeBrowserSignin": {
+      "Title": "Edge 브라우저 로그인 비활성화",
+      "Description": "Microsoft Edge가 사용자에게 Microsoft 계정으로 로그인하라는 메시지를 표시하지 않도록 합니다."
+    },
+    "FC_DisableEdgeDefaultTopSites": {
+      "Title": "Edge 기본 상위 사이트 비활성화",
+      "Description": "Edge 새 탭 페이지에서 기본 상위 사이트 바로가기(예: MSN, Office)를 숨깁니다."
+    },
+    "FC_DisableEdgeDefaultBrowserPrompt": {
+      "Title": "Edge 기본 브라우저 프롬프트 비활성화",
+      "Description": "Edge가 사용자에게 기본 브라우저로 설정하라는 메시지를 표시하지 않도록 합니다."
+    },
+    "FC_DisableEdgeCollections": {
+      "Title": "Edge 컬렉션 비활성화",
+      "Description": "Microsoft Edge에서 컬렉션 기능을 비활성화합니다."
+    },
+    "FC_DisableEdgeShoppingAssistant": {
+      "Title": "Edge 쇼핑 도우미 비활성화",
+      "Description": "Edge에서 가격 비교 및 ​​쇼핑 도우미 사이드바를 끕니다."
+    },
+    "FC_DisableEdgeFirstRunExperience": {
+      "Title": "Edge First Run 경험 비활성화",
+      "Description": "Edge를 새로 설치하거나 업데이트한 후 나타나는 시작/첫 실행 페이지를 건너뜁니다."
+    },
+    "FC_DisableEdgeGamerMode": {
+      "Title": "Edge Gamer 모드 비활성화",
+      "Description": "Microsoft Edge에서 게이머 모드 기능을 비활성화합니다."
+    },
+    "FC_DisableEdgeHubsSidebar": {
+      "Title": "Edge Hub 사이드바 비활성화",
+      "Description": "Microsoft Edge에서 허브 사이드바(검색, 도구 등)를 제거합니다."
+    },
+    "FC_DisableEdgeImportonLaunch": {
+      "Title": "시작 시 Edge 가져오기 비활성화",
+      "Description": "Edge가 시작할 때마다 데이터 가져오기 대화 상자를 표시하지 않도록 합니다."
+    },
+    "FC_DisableEdgeStartupBoost": {
+      "Title": "Edge Startup Boost 비활성화",
+      "Description": "Edge를 닫은 후에도 백그라운드에서 계속 실행되는 Edge Startup Boost를 끕니다."
+    },
+    "FC_DisableEdgeNewTabQuickLinks": {
+      "Title": "Edge 새 탭 빠른 링크 비활성화",
+      "Description": "Edge 새 탭 페이지에서 빠른 링크 바로가기를 숨깁니다."
+    },
+    "FC_DisableEdgeUserFeedback": {
+      "Title": "Edge 사용자 피드백 비활성화",
+      "Description": "사용자가 Edge에서 Microsoft에 피드백을 제출하는 것을 방지합니다."
+    },
+    "FC_HideDriveLetters": {
+      "Title": "드라이브 문자 숨기기",
+      "Description": "앞에 문자 없이 드라이브 이름을 표시하므로 이 PC는 Windows(C:) 대신 Windows를 읽습니다. 문자는 경로를 입력하는 모든 곳에서 계속 작동합니다."
+    },
+    "FC_HideDuplicateRemovableDrives": {
+      "Title": "중복 이동식 드라이브 숨기기",
+      "Description": "이미 이 PC 아래에 있는 탐색 창에서 USB 스틱이 가져오는 두 번째 항목을 제거합니다."
+    },
+    "FC_HideGalleryfromNavigationPane": {
+      "Title": "탐색 창에서 갤러리 숨기기",
+      "Description": "탐색 창에서 갤러리 항목을 제거합니다. 사진은 현재 위치에 그대로 유지됩니다."
+    },
+    "FC_HideHomefromNavigationPane": {
+      "Title": "탐색 창에서 홈 숨기기",
+      "Description": "최근 파일과 권장 파일을 나열하는 탐색 창에서 홈 항목을 제거합니다."
+    },
+    "FC_HideOneDrivefromNavigationPane": {
+      "Title": "탐색 창에서 OneDrive 숨기기",
+      "Description": "탐색 창에서 OneDrive 항목을 제거합니다. 아무것도 연결 해제되거나 삭제되지 않으며 폴더는 더 이상 거기에 고정되지 않습니다."
+    },
+    "FC_OpenFileExplorerinThisPC": {
+      "Title": "이 PC에서 파일 탐색기 열기",
+      "Description": "홈 대신 이 PC에서 파일 탐색기를 열므로 드라이브가 가장 먼저 표시됩니다."
+    },
+    "FC_RemoveGiveAccessTofromContextMenu": {
+      "Title": "상황에 맞는 메뉴에서 액세스 권한 부여 제거",
+      "Description": "파일, 폴더 및 드라이브의 오른쪽 클릭 메뉴에서 공유 하위 메뉴를 제거합니다. 공유 자체는 속성 대화 상자를 통해 계속 작동합니다."
+    },
+    "FC_RemoveIncludeinLibraryfromContextMenu": {
+      "Title": "상황에 맞는 메뉴에서 라이브러리에 포함 제거",
+      "Description": "폴더의 오른쪽 클릭 메뉴에서 라이브러리 항목을 제거합니다. 도서관 자체는 그대로 유지됩니다."
+    },
+    "FC_ShowFileExtensions": {
+      "Title": "파일 확장자 표시",
+      "Description": "모든 이름 끝에 파일 형식이 표시됩니다. 이를 통해 Invoice.pdf.exe가 프로그램임을 알 수 있습니다."
+    },
+    "FC_ShowHiddenFilesandFolders": {
+      "Title": "숨겨진 파일 및 폴더 표시",
+      "Description": "Windows에서 눈에 띄지 않는 파일 및 폴더를 표시합니다. 시스템 파일은 숨겨진 상태로 유지되며 자체 스위치가 있습니다."
+    },
+    "FC_DisableGameBar": {
+      "Title": "게임 바 비활성화",
+      "Description": "Win+G에서 게임 바 오버레이가 열리는 것을 중지하고 게임이 시작될 때 인사하는 것을 중지합니다. 게임 모드 자체는 그대로 유지됩니다."
+    },
+    "FC_DisableGameDVR": {
+      "Title": "게임 DVR 비활성화",
+      "Description": "게임 성능과 CPU 사용량을 줄일 수 있는 Xbox 게임 DVR 백그라운드 녹화를 비활성화합니다."
+    },
+    "FC_DisablePowerThrottling": {
+      "Title": "전원 조절 비활성화",
+      "Description": "CPU가 모든 프로세스에 대해 최고 속도로 실행되도록 전원 조절을 비활성화하여 성능을 향상시킵니다."
+    },
+    "FC_OptimizeVisualEffectsforPerformance": {
+      "Title": "성능을 위한 시각 효과 최적화",
+      "Description": "드래그하는 동안 창, 작업 표시줄, 애니메이션 엿보기 및 창 내용을 끕니다. 그러면 성능 옵션 대화 상자에 사용자 정의가 표시됩니다."
+    },
+    "FC_DisableActivityHistory": {
+      "Title": "활동 기록 비활성화",
+      "Description": "Windows에서 타임라인 기능에 대한 활동(열린 앱, 사용된 파일) 기록을 중지합니다."
+    },
+    "FC_DisableAppLaunchTracking": {
+      "Title": "앱 실행 추적 비활성화",
+      "Description": "Windows에서 개인화된 시작 메뉴 제안을 위해 실행하는 앱을 추적하지 못하도록 합니다."
+    },
+    "FC_ReduceDiagnosticData": {
+      "Title": "진단 데이터 감소",
+      "Description": "Microsoft로 전송되는 Windows 진단 및 원격 측정 데이터를 허용되는 최소 수준으로 제한합니다."
+    },
+    "FC_DisableFindMyDevice": {
+      "Title": "내 장치 찾기 비활성화",
+      "Description": "Windows가 이 장치의 위치를 ​​보고하지 못하도록 하여 Microsoft 계정에서 장치를 찾을 수 있도록 합니다. 도난당한 노트북을 찾는 방법을 놓치게 됩니다."
+    },
+    "FC_DisableLocationTracking": {
+      "Title": "위치 추적 비활성화",
+      "Description": "장치의 모든 앱에 대해 Windows 위치 서비스를 비활성화합니다."
+    },
+    "FC_DisableLockScreenSlideshow": {
+      "Title": "잠금 화면 슬라이드쇼 비활성화",
+      "Description": "개인 사진을 사용할 수 있는 잠금 화면 슬라이드쇼를 비활성화합니다."
+    },
+    "FC_DisableNarratorOnlineServices": {
+      "Title": "내레이터 온라인 서비스 비활성화",
+      "Description": "Windows 내레이터가 Microsoft 온라인 서비스로 데이터를 보내는 것을 방지합니다."
+    },
+    "FC_DisableNotificationBanners": {
+      "Title": "알림 배너 비활성화",
+      "Description": "앱과 Windows 자체의 팝업 배너를 음소거합니다. 알림 센터는 여전히 이를 수집하므로 손실되는 것은 없으며 방해만 중지됩니다."
+    },
+    "FC_DisableOnlineSpeechRecognition": {
+      "Title": "온라인 음성 인식 비활성화",
+      "Description": "클라우드 기반 음성 인식 및 입력 개인화를 끕니다."
+    },
+    "FC_DisableSilentAppInstallation": {
+      "Title": "자동 앱 설치 비활성화",
+      "Description": "Windows가 백그라운드에서 추천 앱을 자동으로 설치하는 것을 중지합니다."
+    },
+    "FC_DisableWindowsSpotlightLockScreen": {
+      "Title": "Windows Spotlight 잠금 화면 비활성화",
+      "Description": "잠금 화면에 Microsoft에서 선별한 이미지와 팁을 표시하는 Windows 추천을 끕니다."
+    },
+    "FC_ShowBSODDetails": {
+      "Title": "BSOD 세부정보 표시",
+      "Description": "웃는 얼굴 대신 죽음의 블루 스크린에 기술 세부 정보(중지 코드, 매개변수)를 표시합니다."
+    },
+    "FC_EnableLongPaths": {
+      "Title": "긴 경로 활성화",
+      "Description": "매니페스트가 긴 경로 지원을 선언하는 프로그램의 260자 경로 제한을 해제합니다. 프로그램은 시작 시 값을 한 번 읽으므로 다시 시작해야만 모든 곳에 적용됩니다."
+    },
+    "FC_DisableHibernation": {
+      "Title": "최대 절전 모드 비활성화",
+      "Description": "hiberfil.sys를 삭제하고 RAM만큼 디스크 공간을 확보하는 최대 절전 모드를 비활성화합니다. 빠른 시작은 동일한 파일을 사용하고 함께 꺼지므로 다음 부팅은 전체 부팅입니다."
+    },
+    "FC_ReduceMenuShowDelay": {
+      "Title": "메뉴 표시 지연 줄이기",
+      "Description": "하위 메뉴 호버 지연을 10ms로 설정합니다. Windows 기본값은 400ms입니다. 현재 값이 이미 10ms 미만인 경우 이를 적용하면 값이 증가합니다."
+    },
+    "FC_DisableNetworkThrottling": {
+      "Title": "네트워크 조절 비활성화",
+      "Description": "백그라운드 작업에 대한 네트워크 처리량을 제한할 수 있는 Windows 멀티미디어 네트워킹 제한을 제거합니다."
+    },
+    "FC_SpeedUpShutdown": {
+      "Title": "종료 속도 향상",
+      "Description": "Windows가 종료 시 서비스가 중지될 때까지 기다리는 시간을 5000ms에서 1000ms로 줄입니다."
+    },
+    "FC_OptimizeMultimediaCPUPriority": {
+      "Title": "멀티미디어 CPU 우선순위 최적화",
+      "Description": "Windows 기본값인 20% 대신 백그라운드 작업을 위해 CPU 시간의 10%를 예약하여 게임과 멀티미디어에 더 많은 여유 공간을 제공합니다. 현재 값이 이미 10 미만인 경우 이를 적용하면 우선순위가 낮아집니다."
+    },
+    "FC_ShowVerboseStatusMessages": {
+      "Title": "자세한 상태 메시지 표시",
+      "Description": "일반적인 \"잠시 기다려 주십시오...\" 화면 대신 자세한 시작 및 종료 상태 메시지를 표시합니다."
+    },
+    "FC_DisableAutomaticDeviceEncryption": {
+      "Title": "자동 장치 암호화 비활성화",
+      "Description": "Windows가 설정 중에 또는 Microsoft 계정으로 처음 로그인하는 동안 장치 암호화가 자동으로 켜지지 않도록 합니다. 이미 암호화된 드라이브는 그대로 유지되므로 원하는 경우 직접 암호를 해독하십시오."
+    },
+    "FC_DisableEnhancePointerPrecision": {
+      "Title": "포인터 정밀도 향상 비활성화",
+      "Description": "마우스 가속을 끄므로 동일한 손 움직임이 항상 화면에서 동일한 거리를 커버합니다. 세 가지 값은 함께 속하며 로그인할 때 Windows에서 이를 읽습니다."
+    },
+    "FC_DisableStickyKeysShortcut": {
+      "Title": "고정 키 바로 가기 비활성화",
+      "Description": "Shift 키를 다섯 번 누르면 게임과 입력을 중단하는 고정 키 제공이 중단됩니다. 고정 키 자체는 접근성 설정에서 계속 사용할 수 있습니다."
+    },
+    "FC_DisableStorageSense": {
+      "Title": "저장소 감지 비활성화",
+      "Description": "Storage Sense가 자체 일정에 따라 휴지통과 다운로드 폴더를 비우는 것을 중지합니다. 이는 정책으로 작성되었으므로 나중에 설정의 스위치가 회색으로 표시됩니다."
+    },
+    "FC_AlignTaskbarLeft": {
+      "Title": "작업 표시줄 왼쪽 정렬",
+      "Description": "작업 표시줄 아이콘을 Windows 10의 왼쪽 가장자리로 다시 이동합니다. 기본 프로필에는 이에 대한 값이 없으므로 재설정하면 해당 프로필이 제거되고 결정은 Windows에 맡깁니다."
+    },
+    "FC_AlwaysShowAllTrayIcons": {
+      "Title": "항상 모든 트레이 아이콘 표시",
+      "Description": "^ 화살표 뒤에 숨기지 않고 모든 알림 영역 아이콘을 표시합니다. (윈도우 10만 해당)"
+    },
+    "FC_DisableNewsandInterests": {
+      "Title": "뉴스 및 관심분야 비활성화",
+      "Description": "Windows 10 작업 표시줄에서 날씨/뉴스 위젯을 제거합니다. (윈도우 10만 해당)"
+    },
+    "FC_RemoveMeetNowButton": {
+      "Title": "지금 미팅 버튼 제거",
+      "Description": "시스템 트레이에서 지금 미팅(영상 통화) 버튼을 숨깁니다. (윈도우 10만 해당)"
+    },
+    "FC_HideSearchfromTaskbar": {
+      "Title": "작업 표시줄에서 검색 숨기기",
+      "Description": "필드와 아이콘 모두 작업 표시줄에서 검색을 완전히 제거합니다. 검색은 시작 메뉴나 Win+S를 통해 계속 열립니다."
+    },
+    "FC_ShowSearchIconOnly": {
+      "Title": "검색 아이콘만 표시",
+      "Description": "검색 필드를 단일 아이콘으로 축소하여 검색을 완전히 숨기지 않고도 작업 표시줄의 너비를 다시 제공합니다."
+    },
+    "FC_HideTaskViewButton": {
+      "Title": "작업 보기 버튼 숨기기",
+      "Description": "작업 표시줄에서 작업 보기 버튼을 제거합니다."
+    },
+    "FC_EnableEndTaskonTaskbar": {
+      "Title": "작업 표시줄에서 작업 끝내기 활성화",
+      "Description": "빠른 프로세스 종료를 위해 작업 표시줄 오른쪽 클릭 메뉴에 \"작업 끝내기\" 옵션을 추가합니다. (윈도우 11만 해당)"
+    },
+    "FC_UseSmallTaskbarIcons": {
+      "Title": "작은 작업 표시줄 아이콘 사용",
+      "Description": "보다 컴팩트한 작업 표시줄을 위해 작업 표시줄 아이콘 크기를 줄입니다. (윈도우 10만 해당)"
+    },
+    "FC_ReturntoLastActiveWindowonClick": {
+      "Title": "클릭 시 마지막 활성 창으로 돌아가기",
+      "Description": "그룹화된 작업 표시줄 버튼을 클릭하면 축소판 행을 여는 대신 마지막으로 사용한 창을 다시 불러옵니다. 마우스를 올리면 그룹의 모든 창이 계속 표시됩니다."
+    },
+    "FC_DisableBingSearchinStartMenu": {
+      "Title": "시작 메뉴에서 Bing Search 비활성화",
+      "Description": "시작 메뉴에서 입력된 검색 쿼리를 Bing/웹으로 보내는 것을 중지합니다."
+    },
+    "FC_EnableDarkMode": {
+      "Title": "다크 모드 활성화",
+      "Description": "Windows와 해당 앱을 어두운 색 구성표로 전환합니다. 제공된 기본 테마는 둘 다 밝게 설정되며, 재설정하면 다시 설정됩니다."
+    },
+    "FC_EnableClassicContextMenus": {
+      "Title": "클래식 상황에 맞는 메뉴 활성화",
+      "Description": "Windows 11에서 전체 Windows 10 스타일의 마우스 오른쪽 버튼 클릭 컨텍스트 메뉴를 복원합니다. (Windows 11에만 해당)"
+    },
+    "FC_DisableLockScreen": {
+      "Title": "잠금 화면 비활성화",
+      "Description": "잠금 화면을 건너뛰고 깨우면 로그인 화면으로 바로 이동합니다."
+    },
+    "FC_ShowMostUsedAppsinStartMenu": {
+      "Title": "시작 메뉴에 가장 많이 사용한 앱 표시",
+      "Description": "시작 메뉴에 가장 많이 사용된 목록이 계속 표시되도록 합니다. 정책은 표시에 1을, 숨기기에 2를 사용합니다. 그것 없이는 설정의 스위치가 결정합니다."
+    },
+    "FC_DisableSnapLayoutsWhenDragging": {
+      "Title": "드래그 시 스냅 레이아웃 비활성화",
+      "Description": "창을 화면 위쪽 가장자리로 끌 때 레이아웃 막대가 아래로 떨어지는 것을 중지합니다. 모서리로 드래그해도 여전히 스냅됩니다."
+    },
+    "FC_DisableSnapSuggestions": {
+      "Title": "스냅 제안 비활성화",
+      "Description": "창을 스냅한 후 Windows는 화면의 남은 절반에 대해 나머지 창을 제공합니다. 그러면 해당 제안이 꺼집니다. 최대화 버튼의 레이아웃은 별도의 설정입니다."
+    },
+    "FC_DisableSnapAssistFlyout": {
+      "Title": "스냅 지원 플라이아웃 비활성화",
+      "Description": "최대화 버튼 위로 마우스를 가져갈 때 나타나는 스냅 레이아웃 플라이아웃을 비활성화합니다."
+    },
+    "FC_HideEdgeTabsinAltTab": {
+      "Title": "Alt 탭에서 가장자리 탭 숨기기",
+      "Description": "창을 열 때 Alt 탭을 유지하고 브라우저 탭은 그대로 두므로 전환기가 더 이상 페이지로 채워지지 않습니다."
+    },
+    "FC_DisableTransparencyEffects": {
+      "Title": "투명도 효과 비활성화",
+      "Description": "반투명 작업 표시줄, 시작 메뉴 및 창 배경을 끕니다. 표면이 단단해지기 때문에 작곡가가 약한 그래픽에 대한 작업 비용이 줄어듭니다."
+    },
+    "FC_HideSettingsHomePage": {
+      "Title": "설정 홈 페이지 숨기기",
+      "Description": "설정 앱에서 홈페이지를 제거하여 시스템에서 열리고 추천 카드가 표시되지 않도록 합니다. 이 값은 페이지 목록이며 이를 적용하면 이전 목록에 있던 모든 항목이 대체됩니다."
+    },
+    "FC_SetStartMenutoMorePinsLayout": {
+      "Title": "시작 메뉴를 더 많은 핀 레이아웃으로 설정",
+      "Description": "고정된 앱은 더 많이 표시하고 권장 사항은 더 적게 표시하도록 Windows 11 시작 메뉴를 설정합니다."
+    },
+    "FC_DisableStartMenuPhoneCompanion": {
+      "Title": "시작 메뉴 전화 도우미 비활성화",
+      "Description": "Windows 11의 시작 메뉴 오른쪽에 열리는 휴대폰 도우미 패널을 숨깁니다. 설정 > 개인 설정 > 시작 > 컴패니언 아래의 토글과 동일한 결과입니다."
+    },
+    "FC_KeepUpdatePauseAvailable": {
+      "Title": "업데이트 일시 중지를 유지하세요",
+      "Description": "일시중지 제한을 높여 설정에서 단 1주일이 아닌 긴 '업데이트 일시중지' 기간을 제공합니다."
+    },
+    "FC_NeverRestartWhileSignedIn": {
+      "Title": "로그인한 동안 다시 시작하지 않음",
+      "Description": "누군가 로그인되어 있는 동안 업데이트를 완료하기 위해 Windows가 자동으로 재부팅되는 것을 중지합니다."
+    },
+    "FC_DownloadUpdatesButAskBeforeInstalling": {
+      "Title": "업데이트를 다운로드하되 설치하기 전에 물어보세요.",
+      "Description": "업데이트를 계속 다운로드하지만 자체 일정에 따라 설치하는 대신 클릭하여 설치하기를 기다립니다."
+    },
+    "FC_DoNotIncludeDriversinUpdates": {
+      "Title": "업데이트에 드라이버를 포함하지 마세요",
+      "Description": "드라이버 업데이트를 Windows 업데이트에서 제외하므로 작동 중인 드라이버가 뒤에서 교체되지 않습니다."
+    },
+    "FC_DoNotRestartDevicesAutomatically": {
+      "Title": "장치를 자동으로 다시 시작하지 않음",
+      "Description": "사용 시간 외에 업데이트한 후 Windows가 예약하는 자동 다시 시작을 차단합니다."
+    },
+    "FC_DoNotInstallUpdatesEarly": {
+      "Title": "업데이트를 일찍 설치하지 마십시오",
+      "Description": "\"사용 가능한 최신 업데이트 받기\"를 끄므로 이 PC는 첫 번째 웨이브를 수행하는 대신 일반 출시를 기다립니다."
+    },
+    "FC_DownloadUpdatesOnlyFromMicrosoft": {
+      "Title": "Microsoft에서만 업데이트 다운로드",
+      "Description": "배달 최적화를 Microsoft 서버로만 전환하므로 이 PC는 업데이트 부분을 다른 컴퓨터에서 가져오거나 제공하지 않습니다."
+    },
+    "FC_DoNotDownloadDeviceIconsandInfo": {
+      "Title": "장치 아이콘 및 정보를 다운로드하지 마십시오",
+      "Description": "Windows가 새로 연결된 하드웨어에 대한 아이콘, 이름 및 앱 제안을 가져오는 것을 중지합니다. 장치는 여전히 작동하며 일반 아이콘만 표시됩니다."
+    },
+    "WPFTweaksHiber": {
+      "Title": "최대 절전 모드 - 비활성화",
+      "Description": "최대 절전 모드는 PC를 끄기 전에 메모리에 있는 내용을 저장하므로 실제로 랩톱에 적합합니다. 정말 절대 사용하면 안 됩니다."
+    },
+    "WPFTweaksEdgeDebloat": {
+      "Title": "마이크로소프트 엣지 - 디블로트",
+      "Description": "Edge의 다양한 원격 측정 옵션, 팝업 및 기타 성가심을 비활성화합니다."
+    },
+    "WPFTweaksTelemetry": {
+      "Title": "원격 측정 - 비활성화",
+      "Description": "Microsoft 원격 측정을 비활성화합니다."
+    },
+    "WPFTweaksUTC": {
+      "Title": "날짜 및 시간 - 시간을 UTC로 설정",
+      "Description": "이중 부팅하는 컴퓨터에 필수적입니다. Linux 시스템과의 시간 동기화를 수정합니다."
+    },
+    "WPFTweaksStorage": {
+      "Title": "저장소 감지 - 비활성화",
+      "Description": "Storage Sense는 임시 파일을 자동으로 삭제합니다."
+    },
+    "WPFTweaksWindowsAI": {
+      "Title": "Windows AI - 비활성화 및 제거",
+      "Description": "모든 AI 기능/패키지를 제거하고 비활성화합니다."
+    },
+    "WPFTweaksWPBT": {
+      "Title": "WPBT(Windows 플랫폼 바이너리 테이블) - 비활성화",
+      "Description": "활성화된 경우 WPBT를 사용하면 컴퓨터 공급업체가 부팅 시 도난 방지 소프트웨어, 소프트웨어 드라이버 및 사용자 동의 없이 소프트웨어 강제 설치와 같은 프로그램을 실행할 수 있습니다. 잠재적인 보안 위험을 초래합니다."
+    },
+    "WPFTweaksDisableIPv6": {
+      "Title": "IPv6 - 비활성화",
+      "Description": "IPv6을 비활성화합니다."
+    },
+    "WPFTweaksDisableBGapps": {
+      "Title": "백그라운드 앱 - 비활성화",
+      "Description": "Windows 11부터 개별적으로 수행해야 하는 모든 Microsoft Store 앱이 백그라운드에서 실행되지 않도록 비활성화합니다."
+    },
+    "WinForge_UltimatePerformance": {
+      "Title": "최고의 성능 전원 계획 활성화",
+      "Description": "낮은 대기 시간과 제로 CPU 코어 파킹을 위해 Ultimate Performance 전원 구성표를 활성화합니다(데스크탑 PC에 권장, 균형 조정으로 복귀)."
+    },
+    "FC_DisableWidgets": {
+      "Title": "Windows 11 위젯 비활성화",
+      "Description": "시스템 정책을 통해 Windows 11 위젯 보드와 작업 표시줄 항목을 비활성화합니다. (Windows 11 전용)"
+    },
+    "FC_DisableStartAccountNotifications": {
+      "Title": "시작 메뉴 계정 알림 비활성화",
+      "Description": "시작 메뉴 프로필 아이콘의 Microsoft 계정 로그인 배지 및 백업 알림을 숨깁니다. (Windows 11 전용)"
+    },
+    "FC_DisableSearchHighlights": {
+      "Title": "검색 하이라이트 비활성화",
+      "Description": "Windows 검색 표시줄에서 일일 일러스트, 인기 배너 및 홍보 하이라이트를 제거합니다."
+    },
+    "FC_DisableWindowsErrorReporting": {
+      "Title": "Windows 오류 보고 비활성화",
+      "Description": "Windows가 앱 충돌 덤프 및 오류 보고서를 수집하여 Microsoft로 전송하지 않도록 차단합니다."
+    },
+    "FC_DisableEdgeBackgroundMode": {
+      "Title": "Edge 백그라운드 모드 비활성화",
+      "Description": "모든 창을 닫은 후 Microsoft Edge가 미리 실행되거나 백그라운드에 상주하는 것을 중지합니다."
+    },
+    "WinForge_DisableFastStartup": {
+      "Title": "빠른 시작 끄기",
+      "Description": "Windows 빠른 시작(하이브리드 종료)을 꺼서 종료 시 이전 드라이버 상태 없이 깨끗하게 부팅되도록 합니다."
+    },
+    "WinForge_EnableNumLockOnBoot": {
+      "Title": "부팅 시 NumLock 자동 켜기",
+      "Description": "Windows 로그인 화면 및 부팅 시 NumLock을 자동으로 켭니다."
+    },
+    "WinForge_ShowSecondsInClock": {
+      "Title": "작업 표시줄 시계에 초 표시",
+      "Description": "Windows 작업 표시줄 시스템 트레이 시계에 초(HH:MM:SS)를 표시합니다."
+    },
+    "WinForge_DisableDeliveryOptimizationP2P": {
+      "Title": "배달 최적화 P2P 공유 끄기",
+      "Description": "Windows 업데이트가 캐시된 업데이트 패키지를 로컬 네트워크나 인터넷의 다른 PC로 업로드하지 않도록 차단합니다."
+    },
+    "WinForge_DisableConsumerFeatures": {
+      "Title": "Windows 소비자 기능 비활성화",
+      "Description": "Microsoft Store 후원 앱 자동 설치, 시작 메뉴 프로모션 및 안내 팁을 차단합니다."
+    },
+    "WinForge_DisableRemoteAssistance": {
+      "Title": "원격 지원 비활성화",
+      "Description": "Windows 원격 지원 초대를 비활성화하여 원격 노출 위험을 줄입니다."
+    },
+    "WinForge_DisableCompatibilityTelemetry": {
+      "Title": "호환성 및 CEIP 원격 분석 비활성화",
+      "Description": "응용 프로그램 호환성 원격 분석(AIT/인벤토리)과 사용자 환경 개선 프로그램을 비활성화합니다."
+    },
+    "WinForge_DisableAutoPlay": {
+      "Title": "모든 미디어 및 장치에 대해 자동 실행 끄기",
+      "Description": "이동식 드라이브나 미디어를 연결할 때 Windows가 자동으로 실행하거나 열지 않도록 차단합니다."
+    }
+  },
+  "Debloat": {
+    "Microsoft.GamingApp": {
+      "Description": "기본 게임 라이브러리 관리자, 소셜 커뮤니티 인터페이스 및 PC Game Pass 대시보드 역할을 합니다."
+    },
+    "Microsoft.BingWeather": {
+      "Description": "지역 실시간 기상 추적, 레이더 지도, 과거 기상 예보를 표시합니다."
+    },
+    "Microsoft.XboxGamingOverlay": {
+      "Description": "사용자 정의 가능한 게임 내 상태 위젯, 오디오 밸런싱 슬라이더, 시스템 모니터링 도구 및 게임 플레이 녹화를 제공합니다."
+    },
+    "Microsoft.XboxSpeechToTextOverlay": {
+      "Description": "게임 채팅 네트워크를 위한 시스템 수준의 실시간 접근성 캡션과 음성-텍스트 번역을 제공합니다."
+    },
+    "Microsoft.XboxIdentityProvider": {
+      "Description": "연결된 타이틀에 대한 Xbox 네트워크 사용자 인증 및 백그라운드 계정 확인을 관리합니다. 경고: 이를 제거하면 이 인증 파이프라인을 사용하는 Xbox 이외의 게임 및 앱에 대한 Microsoft 계정 로그인이 중단될 수 있습니다."
+    },
+    "Microsoft.WindowsCalculator": {
+      "Description": "표준 산술, 과학 연산, 프로그래밍 계산 및 단위 변환을 수행합니다."
+    },
+    "Microsoft.Copilot": {
+      "Description": "상황에 맞는 답변, 창의적인 글쓰기 지원 및 지능형 웹 검색을 위한 Microsoft AI 컴패니언을 시작합니다."
+    },
+    "Microsoft.WindowsCamera": {
+      "Description": "연결된 웹캠이나 이미징 하드웨어를 통해 사진을 캡처하고 비디오 파일을 녹화합니다."
+    },
+    "Microsoft.BingNews": {
+      "Description": "속보 헤드라인, 맞춤형 기사 피드, 세계 시사 이벤트를 집계합니다."
+    },
+    "Microsoft.Windows.Photos": {
+      "Description": "기본 색상 조정 및 앨범 생성 도구를 사용하여 로컬 이미지를 구성하고 보고 자릅니다."
+    },
+    "Microsoft.StartExperiencesApp": {
+      "Description": "Windows Widgets 보드를 강화하여 뉴스, 날씨, 스포츠 및 금융 콘텐츠의 개인화된 피드를 제공합니다."
+    },
+    "Microsoft.Xbox.TCUI": {
+      "Description": "게임 타이틀 내의 Single Sign-On 흐름을 위한 핵심 계정 연결 UI 모듈을 제공합니다. 경고: 이 기능을 제거하면 Xbox 앱이 필요하지 않은 게임 및 앱에서 Microsoft 계정 인증이 중단될 수 있습니다."
+    },
+    "Microsoft.MicrosoftSolitaireCollection": {
+      "Description": "Klondike, Spider, FreeCell, Pyramid 및 TriPeaks를 포함한 내장 카드 게임 모드를 일일 도전과 함께 번들로 제공합니다."
+    },
+    "Microsoft.ZuneVideo": {
+      "Description": "미디어 구매 또는 대여를 위한 기본 비디오 플레이어 및 매장입니다."
+    },
+    "Microsoft.ZuneMusic": {
+      "Description": "최신 재생 목록 관리 및 전송 기능을 통해 로컬 오디오 및 비디오 파일을 재생합니다."
+    },
+    "Microsoft.MicrosoftOfficeHub": {
+      "Description": "클라우드 기반 Microsoft 365 앱과 최근 문서에 액세스하기 위한 중앙 집중식 실행 프로그램 및 대시보드 역할을 합니다."
+    },
+    "Microsoft.BingSearch": {
+      "Description": "Microsoft Bing 검색 기능과 웹 서비스를 운영 체제에 직접 통합합니다."
+    },
+    "Microsoft.Windows.DevHome": {
+      "Description": "소프트웨어 개발자 환경 설정, 저장소 동기화 및 하드웨어 위젯을 위한 전문 대시보드를 제공합니다."
+    },
+    "MicrosoftCorporationII.QuickAssist": {
+      "Description": "인터넷 연결을 통해 안전한 원격 기술 지원 및 화면 공유가 가능합니다."
+    },
+    "Microsoft.GetHelp": {
+      "Description": "자동화된 문제 해결 가이드, 지원 문서 및 직접적인 Microsoft 고객 지원에 대한 액세스를 제공합니다."
+    },
+    "Microsoft.WindowsFeedbackHub": {
+      "Description": "사용자가 버그 보고서, 기능 제안 및 진단 데이터를 Microsoft에 직접 제출할 수 있습니다."
+    },
+    "Microsoft.OutlookForWindows": {
+      "Description": "최신 이메일 관리, 일정 예약, 연락처 조직 기능을 제공합니다."
+    },
+    "Clipchamp.Clipchamp": {
+      "Description": "템플릿, 효과, 타임라인 편집 도구가 내장된 사용자 친화적인 비디오 편집기를 제공합니다."
+    },
+    "MSTeams": {
+      "Description": "인스턴트 메시징, 화상 회의, 파일 공유 및 작업 공간 협업을 촉진합니다."
+    },
+    "Microsoft.WindowsAlarms": {
+      "Description": "세계 시계, 알람, 카운트다운 타이머, 스톱워치 및 전용 집중 세션 추적 기능이 있습니다."
+    },
+    "Microsoft.WindowsSoundRecorder": {
+      "Description": "간단한 마이크 조정 컨트롤을 사용하여 라이브 오디오 입력을 녹음하고 다듬습니다."
+    },
+    "Microsoft.Paint": {
+      "Description": "내장된 디지털 스케치, 기본 이미지 편집 및 픽셀 수준 그래픽 조작 도구를 제공합니다."
+    },
+    "Microsoft.ScreenSketch": {
+      "Description": "내장된 마크업, 이미지 자르기 및 광학 문자 인식(OCR)을 사용하여 스크린샷 또는 화면 녹화를 캡처합니다."
+    },
+    "Microsoft.WindowsNotepad": {
+      "Description": "일반 텍스트 파일 및 코드 조각에 대한 다중 탭 지원을 갖춘 경량 텍스트 편집기를 제공합니다."
+    },
+    "Microsoft.Todos": {
+      "Description": "개인 작업, 스마트 목록, 일일 알림을 생성, 추적 및 동기화합니다."
+    },
+    "MicrosoftWindows.CrossDevice": {
+      "Description": "페어링된 모바일 장치와의 시스템 수준 백그라운드 연결을 관리합니다. 이를 제거하면 휴대폰 화면 미러링, 파일 전송, Windows 설정에 통합된 모바일 핫스팟 핸드오프 등 장치 간 기능이 비활성화될 수 있습니다."
+    },
+    "Microsoft.PowerAutomateDesktop": {
+      "Description": "로우 코드 시각적 스크립팅을 사용하여 반복적인 워크플로와 데스크톱 작업을 자동화합니다."
+    },
+    "Microsoft.MicrosoftStickyNotes": {
+      "Description": "여러 장치에서 자동으로 동기화되는 빠른 부동 텍스트 메모를 바탕 화면에 만듭니다."
+    },
+    "Microsoft.YourPhone": {
+      "Description": "모바일 장치의 문자 메시지, 전화 알림, 사진, 통화를 데스크톱에 동기화합니다."
+    }
+  }
+}

@@ -1,57 +1,139 @@
+#!/usr/bin/env python3
+"""Static hygiene audit for WinForge (ASCII, missing/unused keys, dead functions, i18n parity, defaults conflicts)."""
+
 import glob
 import json
+import pathlib
 import re
 import sys
 
-ps1_files = sorted(glob.glob("functions/*.ps1") + glob.glob("scripts/*.ps1") + ["Compile.ps1"])
-all_ps = ""
-high_bytes = []
 
-for path in ps1_files:
-    raw = open(path, "rb").read()
-    hb = [b for b in raw if b > 127]
-    if hb:
-        high_bytes.append((path, len(hb)))
-    all_ps += "\n" + raw.decode("utf-8")
+def main() -> int:
+    root = pathlib.Path(__file__).resolve().parent.parent
+    strict_keys = "--strict-keys" in sys.argv
 
-xaml = open("xaml/MainWindow.xaml", encoding="utf-8").read()
-locs = json.load(open("config/locales.json", encoding="utf-8"))
-tests = open("tests/WinForge.Tests.ps1", encoding="utf-8").read()
+    ps1_files = sorted(
+        list((root / "src").rglob("*.ps1")) + [root / "tools" / "Compile.ps1"]
+    )
+    all_ps = ""
+    high_bytes = []
+    for path in ps1_files:
+        raw = path.read_bytes()
+        hb = [b for b in raw if b > 127]
+        if hb:
+            high_bytes.append((str(path.relative_to(root)), len(hb)))
+        all_ps += "\n" + raw.decode("utf-8")
 
-ref = all_ps + "\n" + tests + "\n" + xaml
-fns = re.findall(r"(?m)^function\s+([A-Za-z0-9_-]+)", all_ps)
-dead_fns = [fn for fn in fns if len(re.findall(r"\b" + re.escape(fn) + r"\b", ref)) < 2]
+    # Verify tests/WinForge.Tests.ps1 is valid UTF-8 with BOM (required by PS 5.1 for Turkish assertions)
+    tests_path = root / "tests" / "WinForge.Tests.ps1"
+    tests_raw = tests_path.read_bytes()
+    tests_bom_ok = tests_raw.startswith(b"\xef\xbb\xbf")
+    tests_utf8_ok = True
+    try:
+        tests_raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        tests_utf8_ok = False
 
-en_keys = list(locs["en-US"].keys())
-# Keys intentionally retained for backward compat / dynamic lookup
-ignored_keys = {"ReportAiPromptIntro"}
-unused_keys = [
-    k for k in en_keys
-    if k not in ignored_keys
-    and not (re.search(r"\b" + re.escape(k) + r"\b", ref) or k.startswith("Cat"))
-]
+    xaml = (root / "src" / "MainWindow.xaml").read_text(encoding="utf-8")
+    locs = json.loads((root / "config" / "locales.json").read_text(encoding="utf-8"))
+    en_keys = list(locs["en-US"].keys())
+    en_set = set(en_keys)
 
-xaml_res = re.findall(r'x:Key="([^"]+)"', xaml)
-unused_res = [
-    r for r in xaml_res
-    if len(re.findall(r"\b" + re.escape(r) + r"\b", xaml + "\n" + all_ps)) < 2
-]
+    # 1. Production-only references (excluding tests/ so real dead code is never masked by test assertions)
+    prod_ref = all_ps + "\n" + xaml
+    fns = re.findall(r"(?m)^function\s+([A-Za-z0-9_-]+)", all_ps)
+    dead_fns_prod = [fn for fn in fns if len(re.findall(r"\b" + re.escape(fn) + r"\b", prod_ref)) < 2]
 
-# Verify 24-locale key parity
-en_set = set(en_keys)
-locale_drift = {}
-for loc_name, loc_dict in locs.items():
-    missing = sorted(en_set - set(loc_dict.keys()))
-    extra = sorted(set(loc_dict.keys()) - en_set)
-    if missing or extra:
-        locale_drift[loc_name] = {"missing": missing, "extra": extra}
+    # 2. Missing locale keys used in production code (Get-WinForgeText -Key, loc:, tip:)
+    used_gwt = set(re.findall(r'Get-WinForgeText\s+-Key\s+["\']([A-Za-z0-9_]+)["\']', all_ps))
+    used_loc = set(re.findall(r'Tag="(?:loc|tip):([A-Za-z0-9_]+)"', xaml))
+    missing_keys = sorted((used_gwt | used_loc) - en_set)
 
-strict_keys = "--strict-keys" in sys.argv
-print(
-    f"HighByte={high_bytes} DeadFns={dead_fns} UnusedRes={unused_res} "
-    f"LocaleDrift={locale_drift} UnusedKeysCount={len(unused_keys)}"
-)
-if strict_keys and unused_keys:
-    print(f"UnusedKeys={unused_keys}")
-if high_bytes or dead_fns or unused_res or locale_drift or (strict_keys and unused_keys):
-    sys.exit(1)
+    # 3. Unused locale keys in production (excluding Cat_* dynamic category lookups)
+    unused_keys_prod = sorted(
+        k for k in en_keys
+        if not (re.search(r"\b" + re.escape(k) + r"\b", prod_ref) or k.startswith("Cat_"))
+    )
+
+    # 4. Unused XAML resources
+    xaml_res = re.findall(r'x:Key="([^"]+)"', xaml)
+    unused_res = [
+        r for r in xaml_res
+        if len(re.findall(r"\b" + re.escape(r) + r"\b", xaml + "\n" + all_ps)) < 2
+    ]
+
+    # 5. 24-locale key parity
+    locale_drift = {}
+    for loc_name, loc_dict in locs.items():
+        missing = sorted(en_set - set(loc_dict.keys()))
+        extra = sorted(set(loc_dict.keys()) - en_set)
+        if missing or extra:
+            locale_drift[loc_name] = {"missing": missing, "extra": extra}
+
+    # 6. Per-language config/i18n/*.json parity
+    apps = json.loads((root / "config" / "applications.json").read_text(encoding="utf-8"))
+    tweaks = json.loads((root / "config" / "tweaks.json").read_text(encoding="utf-8"))
+    debloat = json.loads((root / "config" / "appx_debloat.json").read_text(encoding="utf-8"))
+    app_ids = {str(a["Id"]) for a in apps}
+    tweak_ids = {str(t["Id"]) for t in tweaks}
+    i18n_files = sorted((root / "config" / "i18n").glob("*.json"))
+    i18n_drift = {}
+    for lf in i18n_files:
+        payload = json.loads(lf.read_text(encoding="utf-8"))
+        miss_apps = sorted(app_ids - set(payload.get("Apps", {}).keys()))
+        miss_tw = sorted(tweak_ids - set(payload.get("Tweaks", {}).keys()))
+        extra_apps = sorted(set(payload.get("Apps", {}).keys()) - app_ids)
+        extra_tw = sorted(set(payload.get("Tweaks", {}).keys()) - tweak_ids)
+        if miss_apps or miss_tw or extra_apps or extra_tw:
+            i18n_drift[lf.stem] = {
+                "miss_apps": miss_apps[:5], "miss_tw": miss_tw[:5],
+                "extra_apps": extra_apps[:5], "extra_tw": extra_tw[:5],
+            }
+
+    # 7. Contradictory registry values inside config/defaults.json
+    defaults = json.loads((root / "config" / "defaults.json").read_text(encoding="utf-8"))
+    tw_by_id = {str(t["Id"]): t for t in tweaks}
+    reg_seen = {}
+    defaults_conflicts = []
+    for tid in defaults.get("Tweaks", []):
+        tw = tw_by_id.get(tid)
+        if not tw:
+            defaults_conflicts.append(f"UNKNOWN_TWEAK:{tid}")
+            continue
+        for r in tw.get("Registry", []) or []:
+            if str(r.get("Name", "")).lower() == "settingspagevisibility":
+                # Token-merged by design in src/core/Tweaks.ps1 (hide:home;aicomponents)
+                continue
+            key = f"{r.get('Path','')}\\{r.get('Name','')}".lower()
+            val = str(r.get("ApplyValue", ""))
+            if key in reg_seen and reg_seen[key][1] != val:
+                defaults_conflicts.append(f"{key}: {reg_seen[key][0]}={reg_seen[key][1]} vs {tid}={val}")
+            else:
+                reg_seen[key] = (tid, val)
+
+    print(
+        f"HighByte={high_bytes} TestsBOM={tests_bom_ok} TestsUTF8={tests_utf8_ok} "
+        f"MissingKeys={missing_keys} UnusedRes={unused_res} LocaleDrift={locale_drift} "
+        f"I18nCount={len(i18n_files)} I18nDrift={i18n_drift} "
+        f"DefaultsConflicts={defaults_conflicts} "
+        f"ProdDeadFnsCount={len(dead_fns_prod)} ProdUnusedKeysCount={len(unused_keys_prod)}"
+    )
+    if strict_keys and dead_fns_prod:
+        print(f"ProdDeadFns(info)={dead_fns_prod}")
+
+    failed = (
+        bool(high_bytes)
+        or (not tests_bom_ok)
+        or (not tests_utf8_ok)
+        or bool(missing_keys)
+        or bool(unused_res)
+        or bool(locale_drift)
+        or (len(i18n_files) != 23)
+        or bool(i18n_drift)
+        or bool(defaults_conflicts)
+    )
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

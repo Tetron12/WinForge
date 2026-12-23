@@ -497,6 +497,9 @@ function Sync-WinForgeDryRunToggleByAdmin {
 function Update-WinForgeReviewSummary {
     <# Updates the Review confirmation button count/style, disk warning, and elevation banner. #>
     Sync-WinForgeDryRunToggleByAdmin
+    if ($sync.Controls["BtnReviewRollback"]) {
+        $sync.Controls["BtnReviewRollback"].ToolTip = Get-WinForgeText -Key "TipRollbackChanges"
+    }
     $selApps = @($sync.AppItems | Where-Object { $_.IsSelected })
     $newApps = @($selApps | Where-Object { -not (Test-WinForgeAppInstalled $_) })
 

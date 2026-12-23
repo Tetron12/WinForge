@@ -1,0 +1,1029 @@
+{
+  "Apps": {
+    "brave": {
+      "Description": "Brave là trình duyệt web tập trung vào quyền riêng tư, chặn quảng cáo và trình theo dõi, mang lại trải nghiệm duyệt web nhanh hơn và an toàn hơn."
+    },
+    "chrome": {
+      "Description": "Google Chrome là trình duyệt web được sử dụng rộng rãi, nổi tiếng với tốc độ, tính đơn giản và khả năng tích hợp liền mạch với các dịch vụ của Google."
+    },
+    "edge": {
+      "Description": "Microsoft Edge là trình duyệt web hiện đại được xây dựng trên Chrome, mang lại hiệu suất, bảo mật và tích hợp với các dịch vụ của Microsoft."
+    },
+    "firefox": {
+      "Description": "Mozilla Firefox là một trình duyệt web nguồn mở được biết đến với các tùy chọn tùy chỉnh, tính năng bảo mật và tiện ích mở rộng."
+    },
+    "librewolf": {
+      "Description": "LibreWolf là một trình duyệt web tập trung vào quyền riêng tư dựa trên Firefox, với các cải tiến bổ sung về quyền riêng tư và bảo mật."
+    },
+    "opera": {
+      "Description": "Opera là trình duyệt web dựa trên Chrome có trình chặn quảng cáo tích hợp, VPN miễn phí và không gian làm việc có thể tùy chỉnh."
+    },
+    "tor": {
+      "Description": "Tor Browser được thiết kế để duyệt web ẩn danh, sử dụng mạng Tor để bảo vệ quyền riêng tư và bảo mật của người dùng."
+    },
+    "vivaldi": {
+      "Description": "Vivaldi là một trình duyệt web có khả năng tùy biến cao, tập trung vào các tính năng năng suất và cá nhân hóa người dùng."
+    },
+    "ZenBrowser": {
+      "Description": "Trình duyệt hiện đại, tập trung vào quyền riêng tư, hướng đến hiệu suất được xây dựng trên Firefox."
+    },
+    "discord": {
+      "Description": "Discord là một nền tảng giao tiếp phổ biến với trò chuyện thoại, video và văn bản, được thiết kế dành cho game thủ nhưng được nhiều cộng đồng sử dụng."
+    },
+    "matrix": {
+      "Description": "Phần tử là ứng dụng khách cho Ma trận; một mạng mở để liên lạc an toàn, phi tập trung."
+    },
+    "protonmail": {
+      "Description": "Proton Mail là dịch vụ email được mã hóa đầu cuối của Proton, bảo vệ quyền riêng tư của bạn bằng mã hóa không truy cập."
+    },
+    "signal": {
+      "Description": "Signal là một ứng dụng nhắn tin tập trung vào quyền riêng tư, cung cấp mã hóa đầu cuối để liên lạc an toàn và riêng tư."
+    },
+    "slack": {
+      "Description": "Slack là một trung tâm cộng tác giúp kết nối các nhóm và tạo điều kiện giao tiếp thông qua các kênh, nhắn tin và chia sẻ tệp."
+    },
+    "teams": {
+      "Description": "Microsoft Teams là một nền tảng cộng tác tích hợp với Office 365 và cung cấp tính năng trò chuyện, hội thảo video, chia sẻ tệp, v.v."
+    },
+    "teamspeak6": {
+      "Description": "TEAMSPEAK. ĐỘI CỦA BẠN. QUY TẮC CỦA BẠN. Sử dụng âm thanh trong trẻo để giao tiếp với đồng đội của bạn trên nhiều nền tảng với độ bảo mật cấp quân sự, hiệu suất không bị lag cũng như độ tin cậy và thời gian hoạt động vô song."
+    },
+    "telegram": {
+      "Description": "Telegram là ứng dụng nhắn tin tức thời dựa trên đám mây được biết đến với các tính năng bảo mật, tốc độ và tính đơn giản."
+    },
+    "thunderbird": {
+      "Description": "Mozilla Thunderbird là ứng dụng email, ứng dụng tin tức và ứng dụng trò chuyện mã nguồn mở miễn phí với các tính năng nâng cao."
+    },
+    "whatsapp": {
+      "Description": "WhatsApp Desktop là ứng dụng nhắn tin chính thức trên máy tính để bàn Windows của Meta, được phân phối thông qua Microsoft Store."
+    },
+    "zoom": {
+      "Description": "Zoom là dịch vụ hội nghị truyền hình và hội thảo trên web phổ biến dành cho các cuộc họp trực tuyến, hội thảo trên web và các dự án hợp tác."
+    },
+    "1password": {
+      "Description": "1Password là trình quản lý mật khẩu cho phép bạn lưu trữ và quản lý mật khẩu của mình một cách an toàn."
+    },
+    "7zip": {
+      "Description": "7-Zip là tiện ích lưu trữ tệp mã nguồn mở và miễn phí. Nó hỗ trợ một số định dạng nén và cung cấp tỷ lệ nén cao, khiến nó trở thành lựa chọn phổ biến để nén tệp."
+    },
+    "anydesk": {
+      "Description": "AnyDesk là phần mềm máy tính từ xa cho phép người dùng truy cập và điều khiển máy tính từ xa. Nó được biết đến với kết nối nhanh và độ trễ thấp."
+    },
+    "autohotkey": {
+      "Description": "AutoHotkey là ngôn ngữ kịch bản dành cho Windows cho phép người dùng tạo các tập lệnh và macro tự động hóa tùy chỉnh. Nó thường được sử dụng để tự động hóa các tác vụ lặp đi lặp lại và tùy chỉnh các phím tắt."
+    },
+    "CloudflareWARP": {
+      "Description": "WARP là dịch vụ VPN freemium được cung cấp bởi Cloudflare. Bao gồm việc sử dụng DNS của Cloudflare"
+    },
+    "crystaldiskinfo": {
+      "Description": "Crystal Disk Info là một công cụ theo dõi tình trạng ổ đĩa cung cấp thông tin về trạng thái và hiệu suất của ổ cứng. Nó giúp người dùng dự đoán các vấn đề tiềm ẩn và theo dõi tình trạng ổ đĩa."
+    },
+    "crystaldiskmark": {
+      "Description": "Crystal Disk Mark là công cụ đo điểm chuẩn ổ đĩa để đo tốc độ đọc và ghi của thiết bị lưu trữ. Nó giúp người dùng đánh giá hiệu suất của ổ cứng và SSD."
+    },
+    "dropbox": {
+      "Description": "Dropbox là ứng dụng lưu trữ đám mây để đồng bộ hóa tệp, chia sẻ nội dung và giữ tài liệu có sẵn trên các thiết bị."
+    },
+    "enteauth": {
+      "Description": "Ente Auth là một ứng dụng xác thực được mã hóa đầu cuối, đa nền tảng, miễn phí."
+    },
+    "everything": {
+      "Description": "Mọi thứ đều là một công cụ tìm kiếm định vị các tệp và thư mục theo tên tệp ngay lập tức cho Windows. Không giống như tìm kiếm Windows Mọi thứ ban đầu hiển thị mọi tệp và thư mục trên máy tính của bạn (do đó có tên Mọi thứ). Bạn nhập vào bộ lọc tìm kiếm để giới hạn những tệp và thư mục nào được hiển thị."
+    },
+    "googledrive": {
+      "Description": "Đồng bộ hóa tệp trên các thiết bị đều được liên kết với tài khoản Google của bạn."
+    },
+    "xeheditor": {
+      "Description": "HxD là trình soạn thảo hex miễn phí cho phép bạn chỉnh sửa, xem, tìm kiếm và phân tích các tệp nhị phân."
+    },
+    "keepassxc": {
+      "Description": "KeePassXC là trình quản lý mật khẩu nguồn mở, an toàn và hiện đại, lưu trữ và quản lý những thông tin nhạy cảm nhất của bạn. Bạn có thể chạy KeePassXC trên các hệ thống Windows, macOS và Linux. KeePassXC dành cho những người có nhu cầu cực kỳ cao về quản lý dữ liệu cá nhân an toàn. Nó lưu nhiều loại thông tin khác nhau, chẳng hạn như tên người dùng, mật khẩu, URL, tệp đính kèm và ghi chú trong một tệp được mã hóa ngoại tuyến, có thể được lưu trữ ở bất kỳ vị trí nào, bao gồm cả giải pháp đám mây riêng tư và công cộng. Để dễ dàng xác định và quản lý, tiêu đề và biểu tượng do người dùng xác định có thể được chỉ định cho các mục. Ngoài ra, các mục được sắp xếp thành các nhóm có thể tùy chỉnh. Chức năng tìm kiếm tích hợp cho phép bạn sử dụng các mẫu nâng cao để dễ dàng tìm thấy bất kỳ mục nào trong cơ sở dữ liệu của bạn. Tiện ích tạo mật khẩu có thể tùy chỉnh, nhanh chóng và dễ sử dụng cho phép bạn tạo mật khẩu với bất kỳ tổ hợp ký tự nào hoặc cụm mật khẩu dễ nhớ."
+    },
+    "nanazip": {
+      "Description": "NanaZip là công cụ nén và giải nén file nhanh chóng và hiệu quả."
+    },
+    "openrgb": {
+      "Description": "OpenRGB là phần mềm điều khiển ánh sáng RGB nguồn mở được thiết kế để quản lý và điều khiển ánh sáng RGB cho nhiều thành phần và thiết bị ngoại vi khác nhau."
+    },
+    "OVirtualBox": {
+      "Description": "Oracle VirtualBox là một công cụ ảo hóa mã nguồn mở mạnh mẽ và miễn phí dành cho kiến ​​trúc x86 và AMD64/Intel64."
+    },
+    "parsec": {
+      "Description": "Parsec là ứng dụng chia sẻ máy tính từ xa chất lượng cao, độ trễ thấp để cộng tác và chơi game trên các thiết bị."
+    },
+    "qbittorrent": {
+      "Description": "qBittorrent là ứng dụng khách BitTorrent mã nguồn mở và miễn phí nhằm mục đích cung cấp giải pháp thay thế nhẹ và giàu tính năng cho các ứng dụng khách torrent khác."
+    },
+    "teracopy": {
+      "Description": "TeraCopy tăng tốc các thao tác sao chép và di chuyển tệp bằng tính năng xác minh tổng kiểm tra và khôi phục lỗi."
+    },
+    "winrar": {
+      "Description": "WinRAR là trình quản lý lưu trữ mạnh mẽ cho phép bạn tạo, quản lý và giải nén các tệp nén."
+    },
+    "wiztree": {
+      "Description": "WizTree là một công cụ phân tích dung lượng ổ đĩa nhanh giúp bạn nhanh chóng tìm thấy các tệp và thư mục tiêu tốn nhiều dung lượng nhất trên ổ cứng của bạn."
+    },
+    "arduinoide": {
+      "Description": "Arduino IDE 2 là một trình soạn thảo và chuỗi công cụ hiện đại để lập trình các bo mạch vi điều khiển Arduino."
+    },
+    "bruno": {
+      "Description": "Bruno là ứng dụng khách API cục bộ đầu tiên lưu trữ các bộ sưu tập dưới dạng tệp văn bản thuần túy để cộng tác và kiểm soát phiên bản."
+    },
+    "chatgpt": {
+      "Description": "Ứng dụng máy tính để bàn ChatGPT chính thức dành cho Windows, được phân phối thông qua Microsoft Store."
+    },
+    "claude-code": {
+      "Description": "Công cụ mã hóa tác nhân của Anthropic dành cho quy trình phát triển thiết bị đầu cuối và IDE."
+    },
+    "claude": {
+      "Description": "Ứng dụng máy tính để bàn Claude của Anthropic dành cho công việc và trò chuyện tập trung với sự hỗ trợ của AI."
+    },
+    "clink": {
+      "Description": "Clink kết hợp tốc độ cmd.exe gốc của Windows với tính năng chỉnh sửa GNU Readline, tìm kiếm lịch sử mạnh mẽ, tô sáng cú pháp và tập lệnh Lua."
+    },
+    "cmake": {
+      "Description": "CMake là một nhóm công cụ đa nền tảng, mã nguồn mở được thiết kế để xây dựng, thử nghiệm và đóng gói phần mềm."
+    },
+    "cursor": {
+      "Description": "Trình chỉnh sửa mã được hỗ trợ bởi AI (dựa trên VS Code) với các tính năng mã hóa tác nhân và hỗ trợ AI tích hợp cho quy trình phát triển."
+    },
+    "dockerdesktop": {
+      "Description": "Docker Desktop cung cấp môi trường cục bộ để xây dựng, chạy và thử nghiệm các ứng dụng được đóng gói trên Windows."
+    },
+    "temurin21": {
+      "Description": "Eclipse Temurin 21 (LTS) là một bản phân phối OpenJDK mã nguồn mở sẵn sàng sản xuất."
+    },
+    "git": {
+      "Description": "Git là một hệ thống kiểm soát phiên bản phân tán được sử dụng rộng rãi để theo dõi các thay đổi về mã nguồn trong quá trình phát triển phần mềm."
+    },
+    "githubcli": {
+      "Description": "GitHub CLI đưa các yêu cầu kéo, sự cố, bản phát hành và các quy trình công việc GitHub khác đến thiết bị đầu cuối."
+    },
+    "githubdesktop": {
+      "Description": "GitHub Desktop là ứng dụng khách Git trực quan giúp đơn giản hóa việc cộng tác trên kho GitHub bằng giao diện dễ sử dụng."
+    },
+    "golang": {
+      "Description": "Go (hoặc Golang) là ngôn ngữ lập trình được biên dịch, gõ tĩnh được thiết kế để đơn giản, độ tin cậy và hiệu quả."
+    },
+    "lazygit": {
+      "Description": "Giao diện người dùng thiết bị đầu cuối đơn giản cho các lệnh git."
+    },
+    "neovim": {
+      "Description": "Neovim là trình soạn thảo văn bản có khả năng mở rộng cao và là một cải tiến so với trình soạn thảo Vim gốc."
+    },
+    "nodejslts": {
+      "Description": "NodeJS LTS cung cấp các bản phát hành Hỗ trợ dài hạn để phát triển JavaScript phía máy chủ ổn định và đáng tin cậy."
+    },
+    "notepadplus": {
+      "Description": "Notepad++ là trình soạn thảo mã nguồn mở miễn phí và thay thế Notepad với sự hỗ trợ cho nhiều ngôn ngữ."
+    },
+    "posh": {
+      "Description": "Oh My Posh là một công cụ tạo chủ đề nhắc nhở đa nền tảng cho mọi trình bao."
+    },
+    "pnpm": {
+      "Description": "pnpm là trình quản lý gói nhanh và tiết kiệm dung lượng ổ đĩa dành cho các ứng dụng JavaScript và Node.js."
+    },
+    "postman": {
+      "Description": "Postman là một nền tảng API và ứng dụng khách dành cho máy tính để bàn để thiết kế, thử nghiệm, lập tài liệu và cộng tác trên API."
+    },
+    "python3": {
+      "Description": "Python là ngôn ngữ lập trình linh hoạt được sử dụng để phát triển web, phân tích dữ liệu, trí tuệ nhân tạo, v.v."
+    },
+    "rustlang": {
+      "Description": "Rust là ngôn ngữ lập trình được thiết kế nhằm đảm bảo an toàn và hiệu suất, đặc biệt tập trung vào lập trình hệ thống."
+    },
+    "starship": {
+      "Description": "Starship là lời nhắc nhanh, có thể tùy chỉnh, đa nền tảng dành cho PowerShell và các shell khác."
+    },
+    "uv": {
+      "Description": "uv là gói Python và trình quản lý dự án nhanh được viết bằng Rust."
+    },
+    "visualstudio2022": {
+      "Description": "Visual Studio 2022 là môi trường phát triển tích hợp (IDE) để xây dựng, gỡ lỗi và triển khai ứng dụng."
+    },
+    "vscode": {
+      "Description": "Visual Studio Code là trình soạn thảo mã nguồn mở miễn phí, hỗ trợ nhiều ngôn ngữ lập trình."
+    },
+    "winmerge": {
+      "Description": "WinMerge là một tiện ích khác biệt và hợp nhất tệp và thư mục trực quan mã nguồn mở dành cho Windows."
+    },
+    "drawio": {
+      "Description": "draw.io Desktop là một ứng dụng lập sơ đồ ngoại tuyến miễn phí dành cho sơ đồ, kiến ​​trúc và sơ đồ ER."
+    },
+    "joplin": {
+      "Description": "Joplin là một ứng dụng ghi chú và việc cần làm mã nguồn mở có khả năng đồng bộ hóa."
+    },
+    "libreoffice": {
+      "Description": "LibreOffice là bộ ứng dụng văn phòng mạnh mẽ và miễn phí, tương thích với các bộ ứng dụng văn phòng lớn khác."
+    },
+    "obsidian": {
+      "Description": "Obsidian là một ứng dụng quản lý kiến ​​thức và ghi chú mạnh mẽ."
+    },
+    "onlyoffice": {
+      "Description": "ONLYOFFICE Desktop là bộ ứng dụng văn phòng toàn diện để cộng tác và chỉnh sửa tài liệu."
+    },
+    "zotero": {
+      "Description": "Zotero là một công cụ miễn phí, dễ sử dụng để giúp bạn thu thập, sắp xếp, trích dẫn và chia sẻ tài liệu nghiên cứu của mình."
+    },
+    "aimp": {
+      "Description": "AIMP là trình phát nhạc giàu tính năng, hỗ trợ nhiều định dạng âm thanh, danh sách phát và giao diện người dùng có thể tùy chỉnh."
+    },
+    "audacity": {
+      "Description": "Audacity là phần mềm chỉnh sửa âm thanh mã nguồn mở và miễn phí được biết đến với khả năng ghi và chỉnh sửa mạnh mẽ."
+    },
+    "blender": {
+      "Description": "Blender là bộ công cụ tạo 3D mã nguồn mở mạnh mẽ, cung cấp các công cụ tạo mô hình, điêu khắc, hoạt hình và kết xuất."
+    },
+    "eartrumpet": {
+      "Description": "EarTrumpet là một ứng dụng điều khiển âm thanh dành cho Windows, cung cấp giao diện đơn giản và trực quan để quản lý cài đặt âm thanh."
+    },
+    "foobar": {
+      "Description": "foobar2000 là một trình phát nhạc có khả năng mở rộng và tùy biến cao dành cho Windows, được biết đến với thiết kế mô-đun và các tính năng nâng cao."
+    },
+    "gimp": {
+      "Description": "GIMP là trình chỉnh sửa đồ họa raster mã nguồn mở đa năng được sử dụng cho các tác vụ như chỉnh sửa ảnh, chỉnh sửa ảnh và bố cục ảnh."
+    },
+    "handbrake": {
+      "Description": "HandBrake là một bộ chuyển mã video nguồn mở, cho phép bạn chuyển đổi video từ hầu hết mọi định dạng sang một số codec được hỗ trợ rộng rãi."
+    },
+    "klite": {
+      "Description": "K-Lite Codec Pack Standard là tập hợp các codec âm thanh và video cũng như các công cụ liên quan, cung cấp các thành phần thiết yếu để phát lại phương tiện."
+    },
+    "obs": {
+      "Description": "OBS Studio là phần mềm mã nguồn mở và miễn phí để quay video và phát trực tiếp. Nó hỗ trợ thu và trộn video/âm thanh theo thời gian thực, khiến nó trở nên phổ biến đối với những người sáng tạo nội dung."
+    },
+    "Paintdotnet": {
+      "Description": "Paint.NET là phần mềm chỉnh sửa hình ảnh và hình ảnh miễn phí dành cho Windows. Nó có giao diện người dùng trực quan và hỗ trợ nhiều công cụ chỉnh sửa mạnh mẽ."
+    },
+    "shotcut": {
+      "Description": "Shotcut là trình chỉnh sửa video phi tuyến tính đa nền tảng, miễn phí, mã nguồn mở, hỗ trợ các mốc thời gian 4K."
+    },
+    "spotify": {
+      "Description": "Spotify là dịch vụ phát nhạc trực tuyến kỹ thuật số cho phép truy cập tức thì vào hàng triệu bài hát và podcast."
+    },
+    "battlenet": {
+      "Description": "Battle.net là trình khởi chạy dành cho các trò chơi được tạo và phát triển bởi Activision Blizzard"
+    },
+    "eaapp": {
+      "Description": "Ứng dụng EA là một nền tảng để truy cập và chơi các trò chơi Electronic Arts."
+    },
+    "epicgames": {
+      "Description": "Epic Games Launcher là ứng dụng khách để truy cập và chơi trò chơi từ Epic Games Store."
+    },
+    "gog": {
+      "Description": "GOG Galaxy là ứng dụng khách chơi game cung cấp các trò chơi không có DRM, nội dung bổ sung và hơn thế nữa."
+    },
+    "heroiclauncher": {
+      "Description": "Heroic Games Launcher là trình khởi chạy trò chơi thay thế mã nguồn mở cho Epic Games Store."
+    },
+    "playnite": {
+      "Description": "Playnite là trình quản lý thư viện trò chơi điện tử nguồn mở với một mục tiêu đơn giản: Cung cấp giao diện thống nhất cho tất cả các trò chơi của bạn."
+    },
+    "prismlauncher": {
+      "Description": "Prism Launcher là trình khởi chạy Minecraft mã nguồn mở với khả năng quản lý nhiều phiên bản, tài khoản và mod."
+    },
+    "roblox": {
+      "Description": "Roblox là một nền tảng và hệ thống tạo trò chơi cho phép người dùng tạo và chơi các trò chơi do cộng đồng phát triển."
+    },
+    "steam": {
+      "Description": "Steam là một nền tảng phân phối kỹ thuật số để mua và chơi trò chơi điện tử, cung cấp trò chơi nhiều người chơi, truyền phát video và hơn thế nữa."
+    },
+    "ubisoft": {
+      "Description": "Ubisoft Connect là dịch vụ phân phối kỹ thuật số và trò chơi trực tuyến của Ubisoft, cung cấp quyền truy cập vào các trò chơi và dịch vụ của Ubisoft."
+    },
+    "cpuz": {
+      "Description": "CPU-Z là công cụ giám sát và chẩn đoán hệ thống dành cho Windows. Nó cung cấp thông tin chi tiết về các thành phần phần cứng của máy tính, bao gồm CPU, bộ nhớ và bo mạch chủ."
+    },
+    "ddu": {
+      "Description": "Display Driver Gỡ cài đặt (DDU) là công cụ gỡ cài đặt hoàn toàn trình điều khiển đồ họa của NVIDIA, AMD và Intel. Nó rất hữu ích để khắc phục sự cố liên quan đến trình điều khiển đồ họa."
+    },
+    "gpuz": {
+      "Description": "GPU-Z cung cấp thông tin chi tiết về card đồ họa và GPU của bạn."
+    },
+    "gsudo": {
+      "Description": "gsudo là sudo tương đương với Windows. Nó cho phép bạn chạy các lệnh với đặc quyền quản trị nâng cao trực tiếp trong cửa sổ bảng điều khiển hiện tại."
+    },
+    "hwinfo": {
+      "Description": "HWiNFO cung cấp thông tin và chẩn đoán phần cứng toàn diện cho Windows."
+    },
+    "msiafterburner": {
+      "Description": "MSI Afterburner là tiện ích ép xung card đồ họa với những tính năng nâng cao."
+    },
+    "nmap": {
+      "Description": "Nmap (Network Mapper) là một công cụ nguồn mở để khám phá mạng và kiểm tra bảo mật. Nó phát hiện các thiết bị trên mạng và cung cấp thông tin về các cổng và dịch vụ của chúng."
+    },
+    "protonvpn": {
+      "Description": "Proton VPN là dịch vụ VPN không ghi nhật ký, bảo vệ quyền riêng tư trực tuyến của bạn bằng các tính năng như Secure Core và Tor qua VPN."
+    },
+    "putty": {
+      "Description": "PuTTY là trình mô phỏng thiết bị đầu cuối, bảng điều khiển nối tiếp và ứng dụng truyền tệp mạng miễn phí và mã nguồn mở. Nó hỗ trợ nhiều giao thức mạng khác nhau như SSH, Telnet và SCP."
+    },
+    "rufus": {
+      "Description": "Rufus là tiện ích giúp định dạng và tạo các ổ USB có khả năng khởi động, chẳng hạn như USB hoặc ổ bút."
+    },
+    "simplewall": {
+      "Description": "Simplewall là một ứng dụng tường lửa mã nguồn mở và miễn phí dành cho Windows. Nó cho phép người dùng kiểm soát và quản lý lưu lượng mạng vào và ra của các ứng dụng."
+    },
+    "systeminformer": {
+      "Description": "Một công cụ miễn phí, mạnh mẽ, đa năng giúp bạn giám sát tài nguyên hệ thống, gỡ lỗi phần mềm và phát hiện phần mềm độc hại."
+    },
+    "tailscale": {
+      "Description": "Ứng dụng khách Tailscale cho phép bạn kết nối tất cả các thiết bị của mình bằng WireGuard® mà không gặp rắc rối. Tailscale giúp việc cài đặt ứng dụng và đăng nhập trở nên dễ dàng."
+    },
+    "ventoy": {
+      "Description": "Ventoy là một công cụ mã nguồn mở để tạo ổ USB có khả năng khởi động. Nó hỗ trợ nhiều tệp ISO trên một ổ USB, khiến nó trở thành một giải pháp linh hoạt để cài đặt hệ điều hành."
+    },
+    "winscp": {
+      "Description": "WinSCP là ứng dụng khách SFTP, FTP và SCP mã nguồn mở phổ biến dành cho Windows. Nó cho phép truyền tập tin an toàn giữa máy tính cục bộ và máy tính từ xa."
+    },
+    "wireguard": {
+      "Description": "WireGuard là giao thức VPN (Mạng riêng ảo) nhanh và hiện đại. Nó nhằm mục đích đơn giản và hiệu quả hơn các giao thức VPN khác, cung cấp các kết nối an toàn và đáng tin cậy."
+    },
+    "wireshark": {
+      "Description": "Wireshark là một công cụ phân tích giao thức mạng nguồn mở được sử dụng rộng rãi. Nó cho phép người dùng nắm bắt và phân tích lưu lượng mạng trong thời gian thực, cung cấp thông tin chi tiết về hoạt động mạng."
+    },
+    "dotnet8": {
+      "Description": ".NET Desktop Runtime 8 là môi trường thời gian chạy cần thiết để chạy các ứng dụng được phát triển bằng .NET 8."
+    },
+    "dotnet9": {
+      "Description": ".NET Desktop Runtime 9 là môi trường thời gian chạy cần thiết để chạy các ứng dụng được phát triển bằng .NET 9."
+    },
+    "powershell": {
+      "Description": "PowerShell là một khung tự động hóa tác vụ và ngôn ngữ kịch bản được thiết kế cho quản trị viên hệ thống, cung cấp khả năng dòng lệnh mạnh mẽ."
+    },
+    "powertoys": {
+      "Description": "PowerToys là một bộ tiện ích dành cho người dùng thành thạo nhằm nâng cao năng suất, bao gồm các công cụ như FancyZones, PowerRename, v.v."
+    },
+    "processexplorer": {
+      "Description": "Process Explorer là trình quản lý tác vụ và giám sát hệ thống."
+    },
+    "processmonitor": {
+      "Description": "SysInternals Process Monitor là một công cụ giám sát nâng cao hiển thị hoạt động của hệ thống tệp, sổ đăng ký và quy trình/luồng theo thời gian thực."
+    },
+    "tcpview": {
+      "Description": "SysInternals TCPView là một công cụ giám sát mạng hiển thị danh sách chi tiết tất cả các điểm cuối TCP và UDP trên hệ thống của bạn."
+    },
+    "vc2015_32": {
+      "Description": "Gói có thể phân phối lại Visual C++ 2015-2022 32-bit cài đặt các thành phần thời gian chạy của thư viện Visual C++ cần thiết để chạy các ứng dụng 32-bit."
+    },
+    "vc2015_64": {
+      "Description": "Gói có thể phân phối lại Visual C++ 2015-2022 64-bit cài đặt các thành phần thời gian chạy của thư viện Visual C++ cần thiết để chạy các ứng dụng 64-bit."
+    },
+    "terminal": {
+      "Description": "Windows Terminal là một ứng dụng đầu cuối hiện đại, nhanh chóng và hiệu quả dành cho người dùng dòng lệnh, hỗ trợ nhiều tab, khung, v.v."
+    },
+    "jellyfinmediaplayer": {
+      "Description": "Jellyfin Media Player là một ứng dụng khách dành cho máy chủ phương tiện Jellyfin, cung cấp quyền truy cập vào thư viện phương tiện của bạn."
+    },
+    "localsend": {
+      "Description": "Một giải pháp thay thế đa nền tảng mã nguồn mở cho AirDrop."
+    },
+    "moonlight": {
+      "Description": "Moonlight/GameStream Client cho phép bạn truyền phát trò chơi PC tới các thiết bị khác qua mạng cục bộ của bạn."
+    },
+    "sunshine": {
+      "Description": "Sunshine là máy chủ GameStream cho phép bạn chơi trò chơi PC từ xa trên các thiết bị Android, cung cấp tính năng phát trực tuyến có độ trễ thấp."
+    },
+    "syncthing": {
+      "Description": "Syncthing là một công cụ đồng bộ hóa tệp ngang hàng, phi tập trung, đồng bộ hóa các tệp một cách an toàn trực tiếp trên các thiết bị mà không cần máy chủ đám mây, được quản lý thông qua giao diện web cục bộ."
+    },
+    "fxsound": {
+      "Title": "",
+      "Description": "Trình tăng cường âm thanh và bộ chỉnh âm toàn hệ thống giúp tăng âm lượng, độ rõ và âm trầm."
+    },
+    "twinkletray": {
+      "Title": "",
+      "Description": "Tiện ích khay hệ thống điều chỉnh độ sáng nhiều màn hình ngoài qua DDC/CI."
+    },
+    "flowlauncher": {
+      "Title": "",
+      "Description": "Trình khởi chạy bàn phím nhanh, tìm tệp, máy tính và bảng lệnh plugin cho Windows."
+    },
+    "copyq": {
+      "Title": "",
+      "Description": "Trình quản lý khay nhớ tạm nâng cao với lịch sử tìm kiếm, tab ghim, thẻ, chỉnh sửa và script."
+    },
+    "windhawk": {
+      "Title": "",
+      "Description": "Nền tảng tùy biến Windows dạng mô-đun giúp tinh chỉnh an toàn thanh tác vụ, Menu Start và Explorer."
+    },
+    "bitwarden": {
+      "Title": "",
+      "Description": "Trình quản lý mật khẩu và passkey mã nguồn mở, mã hóa đầu cuối với đồng bộ đám mây đa thiết bị."
+    },
+    "ytdlp": {
+      "Title": "",
+      "Description": "Công cụ dòng lệnh tải video và âm thanh mã nguồn mở hỗ trợ hàng nghìn trang web."
+    },
+    "ffmpeg": {
+      "Title": "",
+      "Description": "Bộ công cụ dòng lệnh đa phương tiện đầy đủ để chuyển đổi, ghi, cắt và phát trực tuyến âm thanh/video."
+    },
+    "losslesscut": {
+      "Title": "",
+      "Description": "Trình cắt ghép video và âm thanh không mất dữ liệu siêu nhanh dùng FFmpeg không cần mã hóa lại."
+    },
+    "zoomit": {
+      "Title": "",
+      "Description": "Công cụ Sysinternals phóng to màn hình, vẽ chú thích trực tiếp và đếm ngược khi thuyết trình."
+    },
+    "notion": {
+      "Title": "",
+      "Description": "Ứng dụng không gian làm việc kết hợp ghi chú, tài liệu, wiki, cơ sở dữ liệu và tác vụ dự án."
+    },
+    "figma": {
+      "Title": "",
+      "Description": "Ứng dụng máy tính cộng tác thiết kế giao diện UI/UX, tạo mẫu vector và hệ thống thiết kế."
+    }
+  },
+  "Tweaks": {
+    "FC_DisableFileExplorerAds": {
+      "Title": "Tắt quảng cáo File Explorer",
+      "Description": "Tắt thông báo của nhà cung cấp đồng bộ hóa (quảng cáo OneDrive) trong thanh trạng thái File Explorer."
+    },
+    "FC_DisableFinishSetupAds": {
+      "Title": "Tắt quảng cáo cài đặt hoàn tất",
+      "Description": "Ngăn Windows hiển thị lời nhắc thiết lập và quảng cáo sau khi tạo hồ sơ người dùng."
+    },
+    "FC_DisableLockScreenAds": {
+      "Title": "Tắt quảng cáo màn hình khóa",
+      "Description": "Xóa quảng cáo và lớp phủ Windows Spotlight khỏi màn hình khóa."
+    },
+    "FC_DisablePersonalizedAds": {
+      "Title": "Tắt quảng cáo được cá nhân hóa",
+      "Description": "Tắt ID quảng cáo dùng cho quảng cáo được cá nhân hóa trên các ứng dụng."
+    },
+    "FC_DisableSettingsAppAds": {
+      "Title": "Tắt cài đặt quảng cáo ứng dụng",
+      "Description": "Xóa các đề xuất về tài khoản Microsoft, Office và ứng dụng khỏi ứng dụng Cài đặt."
+    },
+    "FC_DisableStartMenuAds": {
+      "Title": "Vô hiệu hóa quảng cáo trên menu bắt đầu",
+      "Description": "Xóa các đề xuất ứng dụng và quảng cáo khỏi menu Bắt đầu (Windows 11)."
+    },
+    "FC_DisableTailoredExperiences": {
+      "Title": "Vô hiệu hóa trải nghiệm phù hợp",
+      "Description": "Ngăn Microsoft sử dụng dữ liệu chẩn đoán để hiển thị các mẹo, quảng cáo và đề xuất được cá nhân hóa."
+    },
+    "FC_DisableTipsandSuggestions": {
+      "Title": "Tắt mẹo và đề xuất",
+      "Description": "Tắt các mẹo và đề xuất của Windows xuất hiện trên màn hình khóa và trong thông báo."
+    },
+    "FC_DisableWelcomeExperienceAds": {
+      "Title": "Tắt quảng cáo trải nghiệm chào mừng",
+      "Description": "Ẩn trải nghiệm \"Có gì mới\" và chào mừng sau khi cập nhật Windows."
+    },
+    "FC_DisableAIServiceAutostart": {
+      "Title": "Tắt Tự động khởi động dịch vụ AI",
+      "Description": "Đặt dịch vụ Windows AI Fabric để khởi động theo yêu cầu thay vì với Windows. Các tính năng cần nó vẫn khởi động nó, chúng chỉ không còn giữ bộ nhớ khi khởi động nữa."
+    },
+    "FC_DisableChromeAIFeatures": {
+      "Title": "Tắt tính năng AI của Chrome",
+      "Description": "Tắt các phần Gemini của Google Chrome thông qua các chính sách trong tài liệu của Google, bao gồm mô hình cục bộ, tìm kiếm lịch sử và các mục nhập AI trên thanh địa chỉ."
+    },
+    "FC_DisableClickToDo": {
+      "Title": "Vô hiệu hóa Bấm để làm",
+      "Description": "Tắt lớp phủ Click To Do, lớp phủ này cung cấp các tác vụ AI trên bất kỳ nội dung nào trên màn hình khi bạn giữ phím Windows và nhấp chuột. Việc chọn và sao chép hoạt động như trước."
+    },
+    "FC_DisableCopilotonTaskbar": {
+      "Title": "Vô hiệu hóa Copilot trên thanh tác vụ",
+      "Description": "Xóa nút Copilot khỏi thanh tác vụ thông qua chính sách."
+    },
+    "FC_DisableEdgeAIFeatures": {
+      "Title": "Vô hiệu hóa các tính năng AI của Edge",
+      "Description": "Tắt các phần Copilot của Microsoft Edge, bao gồm nội dung trang mà trình duyệt sẽ chuyển cho trợ lý, biểu tượng trò chuyện Copilot, tìm kiếm lịch sử AI và mô hình ngôn ngữ địa phương."
+    },
+    "FC_DisableNotepadAIFeatures": {
+      "Title": "Vô hiệu hóa các tính năng AI của Notepad",
+      "Description": "Xóa các mục nhập Copilot khỏi Notepad, do đó Viết lại và Tóm tắt không còn gửi văn bản đi nữa."
+    },
+    "FC_DisablePaintAIFeatures": {
+      "Title": "Tắt tính năng Paint AI",
+      "Description": "Xóa Cocreator, Image Creator, Generative Fill, Generative Erase và Xóa nền khỏi Paint. Mọi thứ khác trong Paint vẫn giữ nguyên."
+    },
+    "FC_DisableRecall": {
+      "Title": "Tắt thu hồi",
+      "Description": "Tắt tính năng Thu hồi trên PC Copilot+. Recall sẽ chụp ảnh màn hình cứ sau vài giây và làm cho nó có thể tìm kiếm được. Điều này chặn cả việc bật nó và phân tích đằng sau nó."
+    },
+    "FC_DisableSearchBoxSuggestions": {
+      "Title": "Tắt đề xuất hộp tìm kiếm",
+      "Description": "Tắt các đề xuất dựa trên web trong hộp tìm kiếm trên menu Bắt đầu để bảo mật."
+    },
+    "FC_DisableEdgeBrowserSignin": {
+      "Title": "Tắt đăng nhập trình duyệt Edge",
+      "Description": "Ngăn Microsoft Edge nhắc người dùng đăng nhập bằng tài khoản Microsoft."
+    },
+    "FC_DisableEdgeDefaultTopSites": {
+      "Title": "Vô hiệu hóa các trang web hàng đầu mặc định của Edge",
+      "Description": "Ẩn các phím tắt trang web hàng đầu mặc định (ví dụ: MSN, Office) trên trang tab mới của Edge."
+    },
+    "FC_DisableEdgeDefaultBrowserPrompt": {
+      "Title": "Tắt lời nhắc trình duyệt mặc định của Edge",
+      "Description": "Ngăn Edge nhắc người dùng đặt nó làm trình duyệt mặc định."
+    },
+    "FC_DisableEdgeCollections": {
+      "Title": "Vô hiệu hóa bộ sưu tập cạnh",
+      "Description": "Tắt tính năng Bộ sưu tập trong Microsoft Edge."
+    },
+    "FC_DisableEdgeShoppingAssistant": {
+      "Title": "Vô hiệu hóa Trợ lý mua sắm Edge",
+      "Description": "Tắt tính năng so sánh giá và thanh bên hỗ trợ mua sắm trong Edge."
+    },
+    "FC_DisableEdgeFirstRunExperience": {
+      "Title": "Tắt trải nghiệm chạy lần đầu của Edge",
+      "Description": "Bỏ qua trang chào mừng/chạy lần đầu xuất hiện sau khi cài đặt hoặc cập nhật Edge mới."
+    },
+    "FC_DisableEdgeGamerMode": {
+      "Title": "Tắt chế độ Edge Gamer",
+      "Description": "Tắt tính năng Chế độ người chơi trong Microsoft Edge."
+    },
+    "FC_DisableEdgeHubsSidebar": {
+      "Title": "Vô hiệu hóa thanh bên Edge Hubs",
+      "Description": "Xóa thanh bên Hub (Khám phá, Công cụ, v.v.) khỏi Microsoft Edge."
+    },
+    "FC_DisableEdgeImportonLaunch": {
+      "Title": "Vô hiệu hóa nhập cạnh khi khởi chạy",
+      "Description": "Ngăn Edge hiển thị hộp thoại nhập dữ liệu mỗi lần khởi chạy."
+    },
+    "FC_DisableEdgeStartupBoost": {
+      "Title": "Vô hiệu hóa Edge Startup Boost",
+      "Description": "Tắt Edge Startup Boost để giữ Edge chạy ở chế độ nền sau khi đóng."
+    },
+    "FC_DisableEdgeNewTabQuickLinks": {
+      "Title": "Tắt liên kết nhanh tab mới của Edge",
+      "Description": "Ẩn các phím tắt liên kết nhanh trên trang tab mới của Edge."
+    },
+    "FC_DisableEdgeUserFeedback": {
+      "Title": "Tắt phản hồi của người dùng Edge",
+      "Description": "Ngăn người dùng gửi phản hồi cho Microsoft từ Edge."
+    },
+    "FC_HideDriveLetters": {
+      "Title": "Ẩn ký tự ổ đĩa",
+      "Description": "Hiển thị tên ổ đĩa không có chữ cái ở phía trước, vì vậy PC này đọc Windows thay vì Windows (C:). Các chữ cái tiếp tục hoạt động ở mọi nơi bạn gõ đường dẫn."
+    },
+    "FC_HideDuplicateRemovableDrives": {
+      "Title": "Ẩn các ổ đĩa di động trùng lặp",
+      "Description": "Xóa mục nhập thứ hai mà thanh USB có trong ngăn điều hướng, nơi nó đã nằm trong PC này."
+    },
+    "FC_HideGalleryfromNavigationPane": {
+      "Title": "Ẩn Thư viện khỏi Ngăn Điều hướng",
+      "Description": "Đưa mục Thư viện ra khỏi ngăn điều hướng. Ảnh của bạn vẫn ở nguyên vị trí."
+    },
+    "FC_HideHomefromNavigationPane": {
+      "Title": "Ẩn trang chủ khỏi ngăn dẫn hướng",
+      "Description": "Đưa mục nhập Trang chủ ra khỏi ngăn điều hướng, mục nhập liệt kê các tệp gần đây và được đề xuất."
+    },
+    "FC_HideOneDrivefromNavigationPane": {
+      "Title": "Ẩn OneDrive khỏi ngăn dẫn hướng",
+      "Description": "Đưa mục nhập OneDrive ra khỏi ngăn dẫn hướng. Không có gì bị hủy liên kết và không có gì bị xóa, thư mục chỉ không còn được ghim ở đó nữa."
+    },
+    "FC_OpenFileExplorerinThisPC": {
+      "Title": "Mở File Explorer trong PC này",
+      "Description": "Mở File Explorer trên PC này thay vì Home, vì vậy ổ đĩa là thứ đầu tiên bạn nhìn thấy."
+    },
+    "FC_RemoveGiveAccessTofromContextMenu": {
+      "Title": "Xóa Cấp quyền truy cập từ Menu ngữ cảnh",
+      "Description": "Xóa menu con chia sẻ khỏi menu chuột phải của tệp, thư mục và ổ đĩa. Việc chia sẻ vẫn tiếp tục hoạt động thông qua hộp thoại Thuộc tính."
+    },
+    "FC_RemoveIncludeinLibraryfromContextMenu": {
+      "Title": "Xóa Bao gồm trong Thư viện khỏi Menu ngữ cảnh",
+      "Description": "Xóa mục thư viện khỏi menu chuột phải của thư mục. Các thư viện tự ở lại."
+    },
+    "FC_ShowFileExtensions": {
+      "Title": "Hiển thị phần mở rộng tệp",
+      "Description": "Hiển thị loại tệp ở cuối mỗi tên, đó là cách bạn thấy rằng Bill.pdf.exe là một chương trình."
+    },
+    "FC_ShowHiddenFilesandFolders": {
+      "Title": "Hiển thị các tập tin và thư mục ẩn",
+      "Description": "Hiển thị các tập tin và thư mục mà Windows không thể nhìn thấy được. Các tập tin hệ thống vẫn được ẩn, chúng có công tắc riêng."
+    },
+    "FC_DisableGameBar": {
+      "Title": "Tắt thanh trò chơi",
+      "Description": "Ngăn lớp phủ Game Bar mở trên Win+G và chào bạn khi trò chơi bắt đầu. Bản thân Chế độ trò chơi không bị ảnh hưởng."
+    },
+    "FC_DisableGameDVR": {
+      "Title": "Tắt DVR trò chơi",
+      "Description": "Tắt tính năng ghi nền của Xbox Game DVR, điều này có thể làm giảm hiệu suất chơi trò chơi và mức sử dụng CPU."
+    },
+    "FC_DisablePowerThrottling": {
+      "Title": "Tắt tính năng tiết kiệm điện",
+      "Description": "Vô hiệu hóa Power Throttling để CPU chạy ở tốc độ tối đa cho tất cả các quy trình, cải thiện hiệu suất."
+    },
+    "FC_OptimizeVisualEffectsforPerformance": {
+      "Title": "Tối ưu hóa hiệu ứng hình ảnh cho hiệu suất",
+      "Description": "Tắt cửa sổ, thanh tác vụ và hoạt ảnh xem nhanh cũng như nội dung cửa sổ trong khi kéo. Sau đó, hộp thoại Tùy chọn Hiệu suất hiển thị Tùy chỉnh, vì nó vốn là như vậy."
+    },
+    "FC_DisableActivityHistory": {
+      "Title": "Tắt lịch sử hoạt động",
+      "Description": "Ngăn Windows ghi lại các hoạt động (ứng dụng đã mở, tệp được sử dụng) cho tính năng Dòng thời gian."
+    },
+    "FC_DisableAppLaunchTracking": {
+      "Title": "Tắt theo dõi khởi chạy ứng dụng",
+      "Description": "Ngăn Windows theo dõi những ứng dụng bạn khởi chạy để có đề xuất menu Bắt đầu được cá nhân hóa."
+    },
+    "FC_ReduceDiagnosticData": {
+      "Title": "Giảm dữ liệu chẩn đoán",
+      "Description": "Giới hạn dữ liệu chẩn đoán và đo từ xa của Windows được gửi tới Microsoft ở mức tối thiểu được phép."
+    },
+    "FC_DisableFindMyDevice": {
+      "Title": "Tắt Tìm thiết bị của tôi",
+      "Description": "Ngăn Windows báo cáo vị trí của thiết bị này để có thể tìm thấy thiết bị từ tài khoản Microsoft. Bạn mất cách định vị máy tính xách tay bị đánh cắp."
+    },
+    "FC_DisableLocationTracking": {
+      "Title": "Tắt theo dõi vị trí",
+      "Description": "Tắt dịch vụ định vị Windows cho tất cả ứng dụng trên thiết bị."
+    },
+    "FC_DisableLockScreenSlideshow": {
+      "Title": "Tắt trình chiếu màn hình khóa",
+      "Description": "Tắt trình chiếu màn hình khóa có thể sử dụng ảnh cá nhân."
+    },
+    "FC_DisableNarratorOnlineServices": {
+      "Title": "Tắt dịch vụ trực tuyến của Trình tường thuật",
+      "Description": "Ngăn Windows Narrator gửi dữ liệu đến các dịch vụ trực tuyến của Microsoft."
+    },
+    "FC_DisableNotificationBanners": {
+      "Title": "Tắt biểu ngữ thông báo",
+      "Description": "Tắt tiếng các biểu ngữ bật lên từ ứng dụng và từ chính Windows. Trung tâm thông báo vẫn thu thập chúng nên không mất gì cả, nó chỉ ngừng làm gián đoạn."
+    },
+    "FC_DisableOnlineSpeechRecognition": {
+      "Title": "Tắt nhận dạng giọng nói trực tuyến",
+      "Description": "Tắt tính năng nhận dạng giọng nói và cá nhân hóa đầu vào dựa trên đám mây."
+    },
+    "FC_DisableSilentAppInstallation": {
+      "Title": "Tắt cài đặt ứng dụng im lặng",
+      "Description": "Ngăn Windows âm thầm cài đặt các ứng dụng được đề xuất trong nền."
+    },
+    "FC_DisableWindowsSpotlightLockScreen": {
+      "Title": "Vô hiệu hóa màn hình khóa Windows Spotlight",
+      "Description": "Tắt Windows Spotlight để hiển thị các hình ảnh và mẹo do Microsoft tuyển chọn trên màn hình khóa."
+    },
+    "FC_ShowBSODDetails": {
+      "Title": "Hiển thị chi tiết BSOD",
+      "Description": "Hiển thị chi tiết kỹ thuật (stop code, thông số) trên Màn hình xanh chết chóc thay vì mặt cười."
+    },
+    "FC_EnableLongPaths": {
+      "Title": "Kích hoạt đường dẫn dài",
+      "Description": "Nâng giới hạn đường dẫn 260 ký tự cho các chương trình có bảng kê khai tuyên bố hỗ trợ đường dẫn dài. Các chương trình đọc giá trị một lần khi bắt đầu, vì vậy chỉ cần khởi động lại thì giá trị này sẽ được áp dụng ở mọi nơi."
+    },
+    "FC_DisableHibernation": {
+      "Title": "Tắt chế độ ngủ đông",
+      "Description": "Tắt chế độ ngủ đông, loại bỏ hiberfil.sys và giải phóng nhiều dung lượng ổ đĩa bằng RAM của bạn. Khởi động nhanh sử dụng cùng một tệp và bị tắt cùng với nó, vì vậy lần khởi động tiếp theo là lần khởi động đầy đủ."
+    },
+    "FC_ReduceMenuShowDelay": {
+      "Title": "Giảm độ trễ hiển thị menu",
+      "Description": "Đặt độ trễ di chuột của menu con thành 10 mili giây. Mặc định của Windows là 400ms. Nếu giá trị hiện tại của bạn đã dưới 10ms, việc áp dụng giá trị này sẽ làm tăng giá trị đó."
+    },
+    "FC_DisableNetworkThrottling": {
+      "Title": "Vô hiệu hóa điều tiết mạng",
+      "Description": "Loại bỏ bộ điều tiết mạng đa phương tiện của Windows có thể hạn chế thông lượng mạng cho các tác vụ nền."
+    },
+    "FC_SpeedUpShutdown": {
+      "Title": "Tăng tốc độ tắt máy",
+      "Description": "Giảm thời gian Windows chờ các dịch vụ dừng khi tắt máy từ 5000 mili giây xuống 1000 mili giây."
+    },
+    "FC_OptimizeMultimediaCPUPriority": {
+      "Title": "Tối ưu hóa mức độ ưu tiên CPU đa phương tiện",
+      "Description": "Dành 10% thời gian CPU cho các tác vụ nền thay vì 20% mặc định của Windows, mang lại nhiều khoảng trống hơn cho trò chơi và đa phương tiện. Nếu giá trị hiện tại của bạn đã dưới 10, việc áp dụng giá trị này sẽ làm giảm mức độ ưu tiên."
+    },
+    "FC_ShowVerboseStatusMessages": {
+      "Title": "Hiển thị thông báo trạng thái dài dòng",
+      "Description": "Hiển thị thông báo trạng thái khởi động và tắt máy chi tiết thay vì màn hình chung \"Vui lòng đợi...\"."
+    },
+    "FC_DisableAutomaticDeviceEncryption": {
+      "Title": "Vô hiệu hóa mã hóa thiết bị tự động",
+      "Description": "Ngăn Windows tự bật mã hóa thiết bị trong khi thiết lập hoặc lần đăng nhập đầu tiên bằng tài khoản Microsoft. Ổ đĩa đã được mã hóa vẫn giữ nguyên như vậy, vì vậy hãy tự giải mã nó nếu đó là điều bạn muốn."
+    },
+    "FC_DisableEnhancePointerPrecision": {
+      "Title": "Vô hiệu hóa nâng cao độ chính xác của con trỏ",
+      "Description": "Tắt khả năng tăng tốc của chuột, do đó, cùng một chuyển động của tay luôn bao phủ cùng một khoảng cách trên màn hình. Ba giá trị thuộc về nhau và Windows sẽ đọc chúng khi bạn đăng nhập."
+    },
+    "FC_DisableStickyKeysShortcut": {
+      "Title": "Tắt phím tắt Sticky Keys",
+      "Description": "Ngăn chặn năm lần nhấn Shift để cung cấp Phím cố định, lời nhắc làm gián đoạn trò chơi và nhập liệu. Bản thân Phím dính vẫn có sẵn trong cài đặt trợ năng."
+    },
+    "FC_DisableStorageSense": {
+      "Title": "Tắt tính năng lưu trữ Sense",
+      "Description": "Ngăn Storage Sense dọn sạch thùng rác và thư mục Tải xuống theo lịch trình riêng. Điều này được viết dưới dạng chính sách nên nút chuyển trong Cài đặt sau đó sẽ chuyển sang màu xám."
+    },
+    "FC_AlignTaskbarLeft": {
+      "Title": "Căn chỉnh thanh tác vụ sang trái",
+      "Description": "Di chuyển các biểu tượng trên thanh tác vụ trở lại cạnh trái, nơi chúng phù hợp với Windows 10. Cấu hình mặc định không có giá trị gì cho việc này, vì vậy việc đặt lại sẽ xóa nó và để Windows quyết định."
+    },
+    "FC_AlwaysShowAllTrayIcons": {
+      "Title": "Luôn hiển thị tất cả các biểu tượng khay",
+      "Description": "Hiển thị tất cả các biểu tượng khu vực thông báo thay vì ẩn chúng sau mũi tên ^. (Chỉ dành cho Windows 10)"
+    },
+    "FC_DisableNewsandInterests": {
+      "Title": "Tắt tin tức và sở thích",
+      "Description": "Xóa tiện ích thời tiết/tin tức khỏi thanh tác vụ Windows 10. (Chỉ dành cho Windows 10)"
+    },
+    "FC_RemoveMeetNowButton": {
+      "Title": "Xóa nút Gặp ngay",
+      "Description": "Ẩn nút Gặp ngay (cuộc gọi video) khỏi khay hệ thống. (Chỉ dành cho Windows 10)"
+    },
+    "FC_HideSearchfromTaskbar": {
+      "Title": "Ẩn tìm kiếm khỏi thanh tác vụ",
+      "Description": "Loại bỏ hoàn toàn tìm kiếm khỏi thanh tác vụ, trường và biểu tượng giống nhau. Tìm kiếm vẫn mở từ menu Bắt đầu hoặc bằng Win+S."
+    },
+    "FC_ShowSearchIconOnly": {
+      "Title": "Chỉ hiển thị biểu tượng tìm kiếm",
+      "Description": "Thu nhỏ trường tìm kiếm thành một biểu tượng duy nhất, giúp thanh tác vụ có chiều rộng trở lại mà không ẩn hoàn toàn tìm kiếm."
+    },
+    "FC_HideTaskViewButton": {
+      "Title": "Ẩn nút xem tác vụ",
+      "Description": "Loại bỏ nút Chế độ xem nhiệm vụ khỏi thanh tác vụ."
+    },
+    "FC_EnableEndTaskonTaskbar": {
+      "Title": "Bật tác vụ kết thúc trên thanh tác vụ",
+      "Description": "Thêm tùy chọn \"Kết thúc tác vụ\" vào menu chuột phải trên thanh tác vụ để kết thúc quá trình nhanh chóng. (Chỉ dành cho Windows 11)"
+    },
+    "FC_UseSmallTaskbarIcons": {
+      "Title": "Sử dụng các biểu tượng thanh tác vụ nhỏ",
+      "Description": "Giảm kích thước biểu tượng trên thanh tác vụ để thanh tác vụ nhỏ gọn hơn. (Chỉ dành cho Windows 10)"
+    },
+    "FC_ReturntoLastActiveWindowonClick": {
+      "Title": "Quay lại cửa sổ hoạt động cuối cùng khi nhấp chuột",
+      "Description": "Nhấp vào nút trên thanh tác vụ được nhóm sẽ quay lại cửa sổ bạn đã sử dụng lần cuối thay vì mở hàng hình thu nhỏ. Di chuột vẫn hiển thị tất cả các cửa sổ của nhóm."
+    },
+    "FC_DisableBingSearchinStartMenu": {
+      "Title": "Vô hiệu hóa tìm kiếm Bing trong Start Menu",
+      "Description": "Ngăn menu Bắt đầu gửi các truy vấn tìm kiếm đã nhập tới Bing/web."
+    },
+    "FC_EnableDarkMode": {
+      "Title": "Bật Chế độ tối",
+      "Description": "Chuyển Windows và các ứng dụng của nó sang bảng màu tối. Chủ đề mặc định được cung cấp sẽ bật sáng cả hai, đó là điều mà việc đặt lại sẽ đặt lại."
+    },
+    "FC_EnableClassicContextMenus": {
+      "Title": "Kích hoạt Menu ngữ cảnh cổ điển",
+      "Description": "Khôi phục menu ngữ cảnh nhấp chuột phải kiểu Windows 10 đầy đủ trong Windows 11. (chỉ dành cho Windows 11)"
+    },
+    "FC_DisableLockScreen": {
+      "Title": "Tắt màn hình khóa",
+      "Description": "Bỏ qua màn hình khóa và đi thẳng tới màn hình đăng nhập khi thức dậy."
+    },
+    "FC_ShowMostUsedAppsinStartMenu": {
+      "Title": "Hiển thị các ứng dụng được sử dụng nhiều nhất trong Start Menu",
+      "Description": "Buộc danh sách được sử dụng nhiều nhất trong menu Bắt đầu luôn hiển thị. Chính sách lấy 1 để hiển thị và 2 để ẩn; không có nó, công tắc trong Cài đặt sẽ quyết định."
+    },
+    "FC_DisableSnapLayoutsWhenDragging": {
+      "Title": "Tắt bố cục Snap khi kéo",
+      "Description": "Ngăn thanh bố cục thả xuống khi bạn kéo cửa sổ lên cạnh trên của màn hình. Kéo vào một góc vẫn bị kẹt."
+    },
+    "FC_DisableSnapSuggestions": {
+      "Title": "Tắt đề xuất Snap",
+      "Description": "Sau khi chụp một cửa sổ, Windows sẽ cung cấp các cửa sổ còn lại cho một nửa màn hình miễn phí. Điều này sẽ tắt ưu đãi đó. Bố cục trên nút phóng to là một cài đặt riêng biệt."
+    },
+    "FC_DisableSnapAssistFlyout": {
+      "Title": "Tắt Flyout Hỗ trợ Snap",
+      "Description": "Vô hiệu hóa hộp thả xuống bố cục snap xuất hiện khi di chuột qua nút phóng to."
+    },
+    "FC_HideEdgeTabsinAltTab": {
+      "Title": "Ẩn các tab cạnh trong tab Alt",
+      "Description": "Giữ Alt Tab để mở các cửa sổ và loại bỏ các tab trình duyệt, do đó trình chuyển đổi không còn lấp đầy các trang nữa."
+    },
+    "FC_DisableTransparencyEffects": {
+      "Title": "Tắt hiệu ứng trong suốt",
+      "Description": "Tắt thanh tác vụ mờ, menu Bắt đầu và hình nền cửa sổ. Các bề mặt trở nên chắc chắn, khiến nhà soạn nhạc tốn ít công sức hơn trên đồ họa yếu."
+    },
+    "FC_HideSettingsHomePage": {
+      "Title": "Ẩn trang chủ cài đặt",
+      "Description": "Xóa Trang chủ khỏi ứng dụng Cài đặt để trang này mở trên Hệ thống và không hiển thị thẻ đề xuất. Giá trị này là danh sách các trang và việc áp dụng nó sẽ thay thế bất kỳ danh sách nào được giữ trước đó."
+    },
+    "FC_SetStartMenutoMorePinsLayout": {
+      "Title": "Đặt Menu Bắt đầu thành Bố cục Ghim khác",
+      "Description": "Đặt menu Bắt đầu của Windows 11 để hiển thị nhiều ứng dụng được ghim hơn và ít đề xuất hơn."
+    },
+    "FC_DisableStartMenuPhoneCompanion": {
+      "Title": "Vô hiệu hóa Start Menu Phone Companion",
+      "Description": "Ẩn bảng điều khiển đồng hành với điện thoại mà Windows 11 mở ở bên phải menu Bắt đầu. Kết quả tương tự như chuyển đổi trong Cài đặt > Cá nhân hóa > Bắt đầu > Đồng hành."
+    },
+    "FC_KeepUpdatePauseAvailable": {
+      "Title": "Giữ bản tạm dừng cập nhật có sẵn",
+      "Description": "Tăng giới hạn tạm dừng để Cài đặt cung cấp khoảng thời gian \"tạm dừng cập nhật\" dài thay vì chỉ một tuần."
+    },
+    "FC_NeverRestartWhileSignedIn": {
+      "Title": "Không bao giờ khởi động lại khi đã đăng nhập",
+      "Description": "Ngăn Windows tự khởi động lại để hoàn tất bản cập nhật trong khi ai đó vẫn đăng nhập."
+    },
+    "FC_DownloadUpdatesButAskBeforeInstalling": {
+      "Title": "Tải xuống bản cập nhật nhưng hãy hỏi trước khi cài đặt",
+      "Description": "Tiếp tục tải xuống các bản cập nhật nhưng chờ bạn nhấp chuột để cài đặt chúng, thay vì cài đặt theo lịch trình riêng."
+    },
+    "FC_DoNotIncludeDriversinUpdates": {
+      "Title": "Không bao gồm trình điều khiển trong bản cập nhật",
+      "Description": "Loại bỏ các bản cập nhật trình điều khiển khỏi Windows Update để trình điều khiển đang hoạt động không bị thay thế sau lưng bạn."
+    },
+    "FC_DoNotRestartDevicesAutomatically": {
+      "Title": "Không tự động khởi động lại thiết bị",
+      "Description": "Chặn tự động khởi động lại mà Windows lên lịch sau khi cập nhật ngoài giờ hoạt động."
+    },
+    "FC_DoNotInstallUpdatesEarly": {
+      "Title": "Không cài đặt bản cập nhật sớm",
+      "Description": "Tắt \"nhận các bản cập nhật mới nhất ngay khi chúng có sẵn\", vì vậy máy tính này chờ giới thiệu thường xuyên thay vì nhận đợt đầu tiên."
+    },
+    "FC_DownloadUpdatesOnlyFromMicrosoft": {
+      "Title": "Chỉ tải xuống các bản cập nhật từ Microsoft",
+      "Description": "Chỉ chuyển Tối ưu hóa phân phối sang máy chủ của Microsoft, vì vậy máy tính này không lấy các bộ phận cập nhật cũng như không cung cấp chúng cho các máy khác."
+    },
+    "FC_DoNotDownloadDeviceIconsandInfo": {
+      "Title": "Không tải xuống biểu tượng và thông tin thiết bị",
+      "Description": "Ngăn Windows tìm nạp các biểu tượng, tên và đề xuất ứng dụng cho phần cứng mới được kết nối. Các thiết bị vẫn hoạt động, chúng chỉ hiển thị một biểu tượng chung."
+    },
+    "WPFTweaksHiber": {
+      "Title": "Ngủ đông - Tắt",
+      "Description": "Chế độ ngủ đông thực sự có ý nghĩa đối với máy tính xách tay vì nó lưu những gì có trong bộ nhớ trước khi tắt PC. Nó thực sự không bao giờ nên được sử dụng."
+    },
+    "WPFTweaksEdgeDebloat": {
+      "Title": "Microsoft Edge - Gỡ lỗi",
+      "Description": "Vô hiệu hóa các tùy chọn đo từ xa, cửa sổ bật lên và những phiền toái khác trong Edge."
+    },
+    "WPFTweaksTelemetry": {
+      "Title": "Đo từ xa - Tắt",
+      "Description": "Tắt Microsoft Telemetry."
+    },
+    "WPFTweaksUTC": {
+      "Title": "Ngày & Giờ - Đặt giờ thành UTC",
+      "Description": "Cần thiết cho các máy tính có khả năng khởi động kép. Sửa lỗi đồng bộ hóa thời gian với hệ thống Linux."
+    },
+    "WPFTweaksStorage": {
+      "Title": "Ý thức lưu trữ - Tắt",
+      "Description": "Storage Sense tự động xóa các tập tin tạm thời."
+    },
+    "WPFTweaksWindowsAI": {
+      "Title": "Windows AI - Vô hiệu hóa và xóa",
+      "Description": "Xóa và vô hiệu hóa tất cả các tính năng/gói AI"
+    },
+    "WPFTweaksWPBT": {
+      "Title": "Bảng nhị phân nền tảng Windows (WPBT) - Tắt",
+      "Description": "Nếu được bật, WPBT cho phép nhà cung cấp máy tính của bạn thực thi các chương trình khi khởi động, chẳng hạn như phần mềm chống trộm, trình điều khiển phần mềm cũng như buộc cài đặt phần mềm mà không có sự đồng ý của người dùng. Tiềm ẩn nguy cơ bảo mật."
+    },
+    "WPFTweaksDisableIPv6": {
+      "Title": "IPv6 - Vô hiệu hóa",
+      "Description": "Vô hiệu hóa IPv6."
+    },
+    "WPFTweaksDisableBGapps": {
+      "Title": "Ứng dụng nền - Tắt",
+      "Description": "Vô hiệu hóa tất cả các ứng dụng Microsoft Store chạy trong nền, việc này phải được thực hiện riêng lẻ kể từ Windows 11."
+    },
+    "WinForge_UltimatePerformance": {
+      "Title": "Kích hoạt gói năng lượng hiệu suất tối ưu",
+      "Description": "Kích hoạt sơ đồ năng lượng Hiệu suất tối ưu để có độ trễ thấp hơn và không đỗ lõi CPU (được khuyến nghị trên máy tính để bàn; hoàn nguyên về Cân bằng)."
+    },
+    "FC_DisableWidgets": {
+      "Title": "Tắt Widget Windows 11",
+      "Description": "Vô hiệu hóa bảng Widget Windows 11 và nút trên thanh tác vụ thông qua chính sách hệ thống. (Chỉ Windows 11)"
+    },
+    "FC_DisableStartAccountNotifications": {
+      "Title": "Tắt thông báo tài khoản trong Menu Start",
+      "Description": "Ẩn huy hiệu đăng nhập và thông báo sao lưu tài khoản Microsoft trên biểu tượng hồ sơ Menu Start. (Chỉ Windows 11)"
+    },
+    "FC_DisableSearchHighlights": {
+      "Title": "Tắt nội dung nổi bật tìm kiếm",
+      "Description": "Loại bỏ hình minh họa hằng ngày, biểu ngữ xu hướng và nội dung quảng bá khỏi thanh tìm kiếm Windows."
+    },
+    "FC_DisableWindowsErrorReporting": {
+      "Title": "Tắt Báo cáo Lỗi Windows",
+      "Description": "Ngăn Windows thu thập và gửi tệp kết xuất sự cố cùng báo cáo lỗi tới Microsoft."
+    },
+    "FC_DisableEdgeBackgroundMode": {
+      "Title": "Tắt chế độ chạy nền của Edge",
+      "Description": "Ngăn Microsoft Edge khởi chạy trước hoặc tiếp tục chạy nền sau khi đóng tất cả cửa sổ."
+    },
+    "WinForge_DisableFastStartup": {
+      "Title": "Tắt Khởi động nhanh (Fast Startup)",
+      "Description": "Tắt tính năng Khởi động nhanh của Windows để tắt máy sạch sẽ mà không lưu trạng thái trình điều khiển cũ."
+    },
+    "WinForge_EnableNumLockOnBoot": {
+      "Title": "Bật NumLock khi khởi động",
+      "Description": "Tự động bật phím NumLock tại màn hình đăng nhập và khi khởi động Windows."
+    },
+    "WinForge_ShowSecondsInClock": {
+      "Title": "Hiển thị giây trên đồng hồ thanh tác vụ",
+      "Description": "Hiển thị giây trong đồng hồ khay hệ thống trên thanh tác vụ Windows (HH:MM:SS)."
+    },
+    "WinForge_DisableDeliveryOptimizationP2P": {
+      "Title": "Tắt chia sẻ P2P Tối ưu hóa phân phối",
+      "Description": "Ngăn Windows Update tải lên các gói cập nhật đã lưu cho máy tính khác qua mạng nội bộ hoặc internet."
+    },
+    "WinForge_DisableConsumerFeatures": {
+      "Title": "Tắt tính năng người dùng phổ thông Windows",
+      "Description": "Chặn tự động cài đặt ứng dụng tài trợ từ Store, quảng cáo Menu Start và mẹo gợi ý."
+    },
+    "WinForge_DisableRemoteAssistance": {
+      "Title": "Tắt Hỗ trợ Từ xa (Remote Assistance)",
+      "Description": "Vô hiệu hóa lời mời Hỗ trợ Từ xa của Windows để giảm bề mặt truy cập từ xa."
+    },
+    "WinForge_DisableCompatibilityTelemetry": {
+      "Title": "Tắt đo từ xa tương thích & CEIP",
+      "Description": "Tắt đo từ xa tương thích ứng dụng (AIT/Kiểm kê) và Chương trình Cải thiện Trải nghiệm."
+    },
+    "WinForge_DisableAutoPlay": {
+      "Title": "Tắt Tự động phát (AutoPlay) cho mọi thiết bị",
+      "Description": "Ngăn Windows tự động chạy hoặc mở ổ đĩa di động và phương tiện khi cắm vào."
+    }
+  },
+  "Debloat": {
+    "Microsoft.GamingApp": {
+      "Description": "Đóng vai trò là người quản lý thư viện trò chơi chính, giao diện cộng đồng xã hội và bảng điều khiển PC Game Pass."
+    },
+    "Microsoft.BingWeather": {
+      "Description": "Hiển thị theo dõi thời tiết theo thời gian thực tại địa phương, bản đồ radar và dự báo khí tượng lịch sử."
+    },
+    "Microsoft.XboxGamingOverlay": {
+      "Description": "Cung cấp các tiện ích trạng thái trong trò chơi có thể tùy chỉnh, thanh trượt cân bằng âm thanh, công cụ giám sát hệ thống và ghi lại quá trình chơi trò chơi."
+    },
+    "Microsoft.XboxSpeechToTextOverlay": {
+      "Description": "Cung cấp chú thích trợ năng trực tiếp cấp hệ thống và dịch giọng nói thành văn bản cho mạng trò chuyện chơi game."
+    },
+    "Microsoft.XboxIdentityProvider": {
+      "Description": "Quản lý xác thực người dùng mạng Xbox và xác thực tài khoản nền cho các tựa game được kết nối. Cảnh báo: việc xóa tùy chọn này có thể làm gián đoạn quá trình đăng nhập tài khoản Microsoft đối với các ứng dụng và trò chơi không phải Xbox dựa trên quy trình xác thực này."
+    },
+    "Microsoft.WindowsCalculator": {
+      "Description": "Thực hiện số học tiêu chuẩn, các phép toán khoa học, tính toán lập trình và chuyển đổi đơn vị."
+    },
+    "Microsoft.Copilot": {
+      "Description": "Ra mắt ứng dụng đồng hành Microsoft AI cho các câu trả lời theo ngữ cảnh, hỗ trợ viết sáng tạo và tìm kiếm trên web thông minh."
+    },
+    "Microsoft.WindowsCamera": {
+      "Description": "Chụp ảnh và ghi lại các tập tin video thông qua webcam hoặc phần cứng hình ảnh được kết nối."
+    },
+    "Microsoft.BingNews": {
+      "Description": "Tổng hợp các tiêu đề tin tức nóng hổi, ​​​​nguồn cấp dữ liệu bài viết được cá nhân hóa và các sự kiện thời sự trên thế giới."
+    },
+    "Microsoft.Windows.Photos": {
+      "Description": "Sắp xếp, xem và cắt các hình ảnh cục bộ bằng các công cụ tạo album và điều chỉnh màu cơ bản."
+    },
+    "Microsoft.StartExperiencesApp": {
+      "Description": "Hỗ trợ bảng Windows Widgets, cung cấp nguồn cấp nội dung tin tức, thời tiết, thể thao và tài chính được cá nhân hóa."
+    },
+    "Microsoft.Xbox.TCUI": {
+      "Description": "Cung cấp các mô-đun giao diện người dùng kết nối tài khoản cốt lõi cho luồng đăng nhập một lần trong các tựa trò chơi. Cảnh báo: việc xóa tùy chọn này có thể phá vỡ quá trình xác thực tài khoản Microsoft trong các trò chơi và ứng dụng không yêu cầu ứng dụng Xbox."
+    },
+    "Microsoft.MicrosoftSolitaireCollection": {
+      "Description": "Gói các chế độ trò chơi bài tích hợp bao gồm Klondike, Spider, FreeCell, Pyramid và TriPeaks cùng với các thử thách hàng ngày."
+    },
+    "Microsoft.ZuneVideo": {
+      "Description": "Trình phát video và mặt tiền cửa hàng mặc định để mua hoặc thuê phương tiện."
+    },
+    "Microsoft.ZuneMusic": {
+      "Description": "Phát các tệp âm thanh và video cục bộ với khả năng truyền và quản lý danh sách phát hiện đại."
+    },
+    "Microsoft.MicrosoftOfficeHub": {
+      "Description": "Đóng vai trò là công cụ khởi động và bảng thông tin tập trung để truy cập các ứng dụng Microsoft 365 trên nền tảng đám mây và các tài liệu gần đây."
+    },
+    "Microsoft.BingSearch": {
+      "Description": "Tích hợp khả năng tìm kiếm và dịch vụ web của Microsoft Bing trực tiếp vào hệ điều hành."
+    },
+    "Microsoft.Windows.DevHome": {
+      "Description": "Cung cấp bảng điều khiển chuyên biệt để thiết lập môi trường nhà phát triển phần mềm, đồng bộ hóa kho lưu trữ và các tiện ích phần cứng."
+    },
+    "MicrosoftCorporationII.QuickAssist": {
+      "Description": "Cho phép hỗ trợ kỹ thuật từ xa một cách an toàn và chia sẻ màn hình qua kết nối internet."
+    },
+    "Microsoft.GetHelp": {
+      "Description": "Cung cấp quyền truy cập vào hướng dẫn khắc phục sự cố tự động, tài liệu hỗ trợ và hỗ trợ khách hàng trực tiếp của Microsoft."
+    },
+    "Microsoft.WindowsFeedbackHub": {
+      "Description": "Cho phép người dùng gửi báo cáo lỗi, đề xuất tính năng và dữ liệu chẩn đoán trực tiếp tới Microsoft."
+    },
+    "Microsoft.OutlookForWindows": {
+      "Description": "Cung cấp các tính năng quản lý email, lập lịch và tổ chức liên hệ hiện đại."
+    },
+    "Clipchamp.Clipchamp": {
+      "Description": "Cung cấp trình chỉnh sửa video thân thiện với người dùng với các mẫu, hiệu ứng và công cụ chỉnh sửa dòng thời gian tích hợp sẵn."
+    },
+    "MSTeams": {
+      "Description": "Tạo điều kiện thuận lợi cho việc nhắn tin tức thời, hội nghị video, chia sẻ tệp và cộng tác trong không gian làm việc."
+    },
+    "Microsoft.WindowsAlarms": {
+      "Description": "Có đồng hồ thế giới, báo thức, đồng hồ đếm ngược, đồng hồ bấm giờ và theo dõi phiên tập trung chuyên dụng."
+    },
+    "Microsoft.WindowsSoundRecorder": {
+      "Description": "Ghi và cắt các đầu vào âm thanh trực tiếp bằng các điều khiển điều chỉnh micrô đơn giản."
+    },
+    "Microsoft.Paint": {
+      "Description": "Cung cấp các công cụ phác thảo kỹ thuật số, chỉnh sửa hình ảnh cơ bản và thao tác đồ họa ở cấp độ pixel tích hợp."
+    },
+    "Microsoft.ScreenSketch": {
+      "Description": "Chụp ảnh màn hình hoặc ghi màn hình với tính năng đánh dấu, cắt ảnh và nhận dạng ký tự quang học (OCR) tích hợp."
+    },
+    "Microsoft.WindowsNotepad": {
+      "Description": "Cung cấp trình soạn thảo văn bản nhẹ với hỗ trợ nhiều tab cho các tệp văn bản thuần túy và đoạn mã."
+    },
+    "Microsoft.Todos": {
+      "Description": "Tạo, theo dõi và đồng bộ hóa các nhiệm vụ cá nhân, danh sách thông minh và lời nhắc hàng ngày."
+    },
+    "MicrosoftWindows.CrossDevice": {
+      "Description": "Quản lý kết nối nền ở cấp hệ thống với các thiết bị di động được ghép nối. Việc xóa tùy chọn này có thể vô hiệu hóa các tính năng trên nhiều thiết bị như phản chiếu màn hình điện thoại, truyền tệp và chuyển giao điểm phát sóng di động được tích hợp vào Cài đặt Windows."
+    },
+    "Microsoft.PowerAutomateDesktop": {
+      "Description": "Tự động hóa các quy trình công việc lặp đi lặp lại và các tác vụ trên máy tính để bàn bằng cách sử dụng tập lệnh trực quan mã thấp."
+    },
+    "Microsoft.MicrosoftStickyNotes": {
+      "Description": "Tạo ghi chú văn bản nổi, nhanh chóng trên màn hình và tự động đồng bộ hóa trên các thiết bị."
+    },
+    "Microsoft.YourPhone": {
+      "Description": "Đồng bộ hóa tin nhắn văn bản, thông báo điện thoại, ảnh và cuộc gọi từ thiết bị di động đến máy tính để bàn."
+    }
+  }
+}

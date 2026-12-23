@@ -1,0 +1,1029 @@
+{
+  "Apps": {
+    "brave": {
+      "Description": "Brave är en integritetsfokuserad webbläsare som blockerar annonser och spårare, vilket ger en snabbare och säkrare surfupplevelse."
+    },
+    "chrome": {
+      "Description": "Google Chrome är en mycket använd webbläsare känd för sin snabbhet, enkelhet och sömlösa integration med Googles tjänster."
+    },
+    "edge": {
+      "Description": "Microsoft Edge är en modern webbläsare byggd på Chromium, som erbjuder prestanda, säkerhet och integration med Microsoft-tjänster."
+    },
+    "firefox": {
+      "Description": "Mozilla Firefox är en webbläsare med öppen källkod känd för sina anpassningsalternativ, sekretessfunktioner och tillägg."
+    },
+    "librewolf": {
+      "Description": "LibreWolf är en integritetsfokuserad webbläsare baserad på Firefox, med ytterligare sekretess- och säkerhetsförbättringar."
+    },
+    "opera": {
+      "Description": "Opera är en Chromium-baserad webbläsare med en inbyggd annonsblockerare, gratis VPN och anpassningsbara arbetsytor."
+    },
+    "tor": {
+      "Description": "Tor-webbläsaren är designad för anonym webbsurfning och använder Tor-nätverket för att skydda användarnas integritet och säkerhet."
+    },
+    "vivaldi": {
+      "Description": "Vivaldi är en mycket anpassningsbar webbläsare med fokus på användaranpassning och produktivitetsfunktioner."
+    },
+    "ZenBrowser": {
+      "Description": "Den moderna, integritetsfokuserade, prestandadrivna webbläsaren byggd på Firefox."
+    },
+    "discord": {
+      "Description": "Discord är en populär kommunikationsplattform med röst-, video- och textchatt, designad för spelare men används av ett brett utbud av samhällen."
+    },
+    "matrix": {
+      "Description": "Element är en klient för Matrix; ett öppet nätverk för säker, decentraliserad kommunikation."
+    },
+    "protonmail": {
+      "Description": "Proton Mail är en end-to-end-krypterad e-posttjänst från Proton, som skyddar din integritet med noll-åtkomst kryptering."
+    },
+    "signal": {
+      "Description": "Signal är en integritetsfokuserad meddelandeapp som erbjuder end-to-end-kryptering för säker och privat kommunikation."
+    },
+    "slack": {
+      "Description": "Slack är ett samarbetsnav som kopplar samman team och underlättar kommunikation genom kanaler, meddelanden och fildelning."
+    },
+    "teams": {
+      "Description": "Microsoft Teams är en samarbetsplattform som integreras med Office 365 och erbjuder chatt, videokonferenser, fildelning och mer."
+    },
+    "teamspeak6": {
+      "Description": "TEAMSPEAK. DITT LAG. DINA REGLER. Använd kristallklart ljud för att kommunicera med dina lagkamrater plattformsoberoende med säkerhet av militär kvalitet, fördröjningsfri prestanda och oöverträffad tillförlitlighet och drifttid."
+    },
+    "telegram": {
+      "Description": "Telegram är en molnbaserad app för snabbmeddelanden känd för sina säkerhetsfunktioner, hastighet och enkelhet."
+    },
+    "thunderbird": {
+      "Description": "Mozilla Thunderbird är en gratis e-postklient med öppen källkod, nyhetsklient och chattklient med avancerade funktioner."
+    },
+    "whatsapp": {
+      "Description": "WhatsApp Desktop är den officiella Windows-skrivbordsmeddelandeappen från Meta, distribuerad via Microsoft Store."
+    },
+    "zoom": {
+      "Description": "Zoom är en populär tjänst för videokonferenser och webbkonferenser för onlinemöten, webbseminarier och samarbetsprojekt."
+    },
+    "1password": {
+      "Description": "1Password är en lösenordshanterare som låter dig lagra och hantera dina lösenord säkert."
+    },
+    "7zip": {
+      "Description": "7-Zip är ett gratis filarkiveringsverktyg med öppen källkod. Den stöder flera komprimeringsformat och ger ett högt komprimeringsförhållande, vilket gör det till ett populärt val för filkomprimering."
+    },
+    "anydesk": {
+      "Description": "AnyDesk är en fjärrskrivbordsprogramvara som gör det möjligt för användare att komma åt och kontrollera datorer på distans. Det är känt för sin snabba anslutning och låga latens."
+    },
+    "autohotkey": {
+      "Description": "AutoHotkey är ett skriptspråk för Windows som tillåter användare att skapa anpassade automatiseringsskript och makron. Det används ofta för att automatisera repetitiva uppgifter och anpassa kortkommandon."
+    },
+    "CloudflareWARP": {
+      "Description": "WARP är en freemium VPN-tjänst som tillhandahålls av Cloudflare. Inkluderar användning av Cloudflares DNS"
+    },
+    "crystaldiskinfo": {
+      "Description": "Crystal Disk Info är ett verktyg för diskhälsoövervakning som ger information om status och prestanda för hårddiskar. Det hjälper användare att förutse potentiella problem och övervaka enhetens hälsa."
+    },
+    "crystaldiskmark": {
+      "Description": "Crystal Disk Mark är ett diskbenchmarking-verktyg som mäter läs- och skrivhastigheterna för lagringsenheter. Det hjälper användare att bedöma prestandan hos sina hårddiskar och SSD:er."
+    },
+    "dropbox": {
+      "Description": "Dropbox är en molnlagringsklient för att synkronisera filer, dela innehåll och hålla dokument tillgängliga på olika enheter."
+    },
+    "enteauth": {
+      "Description": "Ente Auth är en gratis, plattformsoberoende, end-to-end krypterad autentiseringsapp."
+    },
+    "everything": {
+      "Description": "Allt är en sökmotor som lokaliserar filer och mappar efter filnamn direkt för Windows. Till skillnad från Windows Search visar Everything initialt varje fil och mapp på din dator (därav namnet Everything). Du skriver in ett sökfilter för att begränsa vilka filer och mappar som visas."
+    },
+    "googledrive": {
+      "Description": "Filsynkronisering på alla enheter kopplade till ditt Google-konto."
+    },
+    "xeheditor": {
+      "Description": "HxD är en gratis hex-redigerare som låter dig redigera, visa, söka och analysera binära filer."
+    },
+    "keepassxc": {
+      "Description": "KeePassXC är en modern, säker och öppen källkodshanterare som lagrar och hanterar din mest känsliga information. Du kan köra KeePassXC på Windows-, macOS- och Linux-system. KeePassXC är för personer med extremt höga krav på säker hantering av personuppgifter. Den sparar många olika typer av information, såsom användarnamn, lösenord, URL:er, bilagor och anteckningar i en offline, krypterad fil som kan lagras var som helst, inklusive privata och offentliga molnlösningar. För enkel identifiering och hantering kan användardefinierade titlar och ikoner specificeras för poster. Dessutom sorteras poster i anpassningsbara grupper. En integrerad sökfunktion låter dig använda avancerade mönster för att enkelt hitta vilken post som helst i din databas. Ett anpassningsbart, snabbt och lättanvänt verktyg för lösenordsgenerator låter dig skapa lösenord med valfri kombination av tecken eller lätta att komma ihåg lösenordsfraser."
+    },
+    "nanazip": {
+      "Description": "NanaZip är ett snabbt och effektivt verktyg för filkomprimering och dekomprimering."
+    },
+    "openrgb": {
+      "Description": "OpenRGB är en öppen källkod för RGB-ljusstyrningsprogram designad för att hantera och kontrollera RGB-belysning för olika komponenter och kringutrustning."
+    },
+    "OVirtualBox": {
+      "Description": "Oracle VirtualBox är ett kraftfullt och gratis virtualiseringsverktyg med öppen källkod för x86- och AMD64/Intel64-arkitekturer."
+    },
+    "parsec": {
+      "Description": "Parsec är en högkvalitativ applikation för delning av fjärrskrivbord med låg latens för att samarbeta och spela på olika enheter."
+    },
+    "qbittorrent": {
+      "Description": "qBittorrent är en gratis BitTorrent-klient med öppen källkod som syftar till att tillhandahålla ett funktionsrikt och lätt alternativ till andra torrentklienter."
+    },
+    "teracopy": {
+      "Description": "TeraCopy påskyndar filkopiering och -flyttning med kontrollsummaverifiering och felåterställning."
+    },
+    "winrar": {
+      "Description": "WinRAR är en kraftfull arkivhanterare som låter dig skapa, hantera och extrahera komprimerade filer."
+    },
+    "wiztree": {
+      "Description": "WizTree är en snabb diskutrymmesanalysator som hjälper dig att snabbt hitta de filer och mappar som förbrukar mest utrymme på din hårddisk."
+    },
+    "arduinoide": {
+      "Description": "Arduino IDE 2 är en modern redigerare och verktygskedja för programmering av Arduino-mikrokontrollerkort."
+    },
+    "bruno": {
+      "Description": "Bruno är en lokalt första API-klient som lagrar samlingar som vanliga textfiler för versionskontroll och samarbete."
+    },
+    "chatgpt": {
+      "Description": "Den officiella ChatGPT-skrivbordsappen för Windows, distribuerad via Microsoft Store."
+    },
+    "claude-code": {
+      "Description": "Anthropics agentkodningsverktyg för arbetsflöden för terminal- och IDE-utveckling."
+    },
+    "claude": {
+      "Description": "Anthropics Claude-skrivbordsapplikation för fokuserat AI-assisterat arbete och chatt."
+    },
+    "clink": {
+      "Description": "Clink kombinerar inbyggd Windows cmd.exe-hastighet med GNU Readline-redigering, kraftfull historiksökning, syntaxmarkering och Lua-skript."
+    },
+    "cmake": {
+      "Description": "CMake är en öppen källkod, plattformsoberoende familj av verktyg utformade för att bygga, testa och paketera programvara."
+    },
+    "cursor": {
+      "Description": "AI-driven kodredigerare (VS-kodbaserad) med agentiska kodningsfunktioner och integrerad AI-hjälp för utvecklingsarbetsflöden."
+    },
+    "dockerdesktop": {
+      "Description": "Docker Desktop tillhandahåller en lokal miljö för att bygga, köra och testa containeriserade applikationer på Windows."
+    },
+    "temurin21": {
+      "Description": "Eclipse Temurin 21 (LTS) är en produktionsklar OpenJDK-distribution med öppen källkod."
+    },
+    "git": {
+      "Description": "Git är ett distribuerat versionskontrollsystem som ofta används för att spåra ändringar i källkod under mjukvaruutveckling."
+    },
+    "githubcli": {
+      "Description": "GitHub CLI tar med pull-förfrågningar, problem, releaser och andra GitHub-arbetsflöden till terminalen."
+    },
+    "githubdesktop": {
+      "Description": "GitHub Desktop är en visuell Git-klient som förenklar samarbete på GitHub-arkiv med ett lättanvänt gränssnitt."
+    },
+    "golang": {
+      "Description": "Go (eller Golang) är ett statiskt skrivet, kompilerat programmeringsspråk designat för enkelhet, tillförlitlighet och effektivitet."
+    },
+    "lazygit": {
+      "Description": "Enkelt terminalgränssnitt för git-kommandon."
+    },
+    "neovim": {
+      "Description": "Neovim är en mycket utbyggbar textredigerare och en förbättring jämfört med den ursprungliga Vim-redigeraren."
+    },
+    "nodejslts": {
+      "Description": "NodeJS LTS tillhandahåller långtidssupportutgåvor för stabil och pålitlig JavaScript-utveckling på serversidan."
+    },
+    "notepadplus": {
+      "Description": "Notepad++ är en gratis, öppen källkodsredigerare och anteckningsblocksersättning med stöd för flera språk."
+    },
+    "posh": {
+      "Description": "Oh My Posh är en plattformsoberoende temamotor för alla skal."
+    },
+    "pnpm": {
+      "Description": "pnpm är en snabb och diskutrymmeseffektiv pakethanterare för JavaScript- och Node.js-applikationer."
+    },
+    "postman": {
+      "Description": "Postman är en API-plattform och skrivbordsklient för att designa, testa, dokumentera och samarbeta med API:er."
+    },
+    "python3": {
+      "Description": "Python är ett mångsidigt programmeringsspråk som används för webbutveckling, dataanalys, artificiell intelligens och mer."
+    },
+    "rustlang": {
+      "Description": "Rust är ett programmeringsspråk designat för säkerhet och prestanda, speciellt inriktat på systemprogrammering."
+    },
+    "starship": {
+      "Description": "Starship är en snabb, anpassningsbar, plattformsoberoende prompt för PowerShell och andra skal."
+    },
+    "uv": {
+      "Description": "uv är ett snabbt Python-paket och projektledare skrivet i Rust."
+    },
+    "visualstudio2022": {
+      "Description": "Visual Studio 2022 är en integrerad utvecklingsmiljö (IDE) för att bygga, felsöka och distribuera applikationer."
+    },
+    "vscode": {
+      "Description": "Visual Studio Code är en gratis kodredigerare med öppen källkod med stöd för flera programmeringsspråk."
+    },
+    "winmerge": {
+      "Description": "WinMerge är ett visuellt fil- och mappverktyg med öppen källkod för diff och sammanfogning för Windows."
+    },
+    "drawio": {
+      "Description": "draw.io Desktop är ett gratis offline-diagramprogram för flödesscheman, arkitektur och ER-diagram."
+    },
+    "joplin": {
+      "Description": "Joplin är en öppen källkodsapplikation för anteckningar och att göra med synkroniseringsmöjligheter."
+    },
+    "libreoffice": {
+      "Description": "LibreOffice är en kraftfull och gratis kontorssvit, kompatibel med andra stora kontorssviter."
+    },
+    "obsidian": {
+      "Description": "Obsidian är en kraftfull antecknings- och kunskapshanteringsapplikation."
+    },
+    "onlyoffice": {
+      "Description": "ONLYOFFICE Desktop är en omfattande kontorssvit för dokumentredigering och samarbete."
+    },
+    "zotero": {
+      "Description": "Zotero är ett gratis, lättanvänt verktyg som hjälper dig att samla in, organisera, citera och dela ditt forskningsmaterial."
+    },
+    "aimp": {
+      "Description": "AIMP är en funktionsrik musikspelare med stöd för olika ljudformat, spellistor och anpassningsbart användargränssnitt."
+    },
+    "audacity": {
+      "Description": "Audacity är en gratis och öppen källkod för ljudredigeringsprogram känd för sina kraftfulla inspelnings- och redigeringsmöjligheter."
+    },
+    "blender": {
+      "Description": "Blender är en kraftfull 3D-skapande svit med öppen källkod, som erbjuder verktyg för modellering, skulptering, animering och rendering."
+    },
+    "eartrumpet": {
+      "Description": "EarTrumpet är en ljudkontrollapp för Windows, som ger ett enkelt och intuitivt gränssnitt för att hantera ljudinställningar."
+    },
+    "foobar": {
+      "Description": "foobar2000 är en mycket anpassningsbar och utbyggbar musikspelare för Windows, känd för sin modulära design och avancerade funktioner."
+    },
+    "gimp": {
+      "Description": "GIMP är en mångsidig redigerare för rastergrafik med öppen källkod som används för uppgifter som fotoretuschering, bildredigering och bildkomposition."
+    },
+    "handbrake": {
+      "Description": "HandBrake är en videoomvandlare med öppen källkod, som låter dig konvertera video från nästan vilket format som helst till ett urval av brett stödda codecs."
+    },
+    "klite": {
+      "Description": "K-Lite Codec Pack Standard är en samling ljud- och videocodecs och relaterade verktyg, som tillhandahåller viktiga komponenter för medieuppspelning."
+    },
+    "obs": {
+      "Description": "OBS Studio är en gratis programvara med öppen källkod för videoinspelning och livestreaming. Det stöder realtidsinspelning och blandning av video/ljud, vilket gör det populärt bland innehållsskapare."
+    },
+    "Paintdotnet": {
+      "Description": "Paint.NET är ett gratis bild- och fotoredigeringsprogram för Windows. Den har ett intuitivt användargränssnitt och stöder ett brett utbud av kraftfulla redigeringsverktyg."
+    },
+    "shotcut": {
+      "Description": "Shotcut är en gratis icke-linjär videoredigerare med öppen källkod för flera plattformar som stöder 4K-tidslinjer."
+    },
+    "spotify": {
+      "Description": "Spotify är en digital musikströmningstjänst som ger omedelbar tillgång till miljontals låtar och podcaster."
+    },
+    "battlenet": {
+      "Description": "Battle.net är ett startprogram för spel skapade och utvecklade av Activision Blizzard"
+    },
+    "eaapp": {
+      "Description": "EA App är en plattform för att komma åt och spela Electronic Arts-spel."
+    },
+    "epicgames": {
+      "Description": "Epic Games Launcher är klienten för att komma åt och spela spel från Epic Games Store."
+    },
+    "gog": {
+      "Description": "GOG Galaxy är en spelklient som erbjuder DRM-fria spel, ytterligare innehåll och mer."
+    },
+    "heroiclauncher": {
+      "Description": "Heroic Games Launcher är en alternativ spelstartare med öppen källkod för Epic Games Store."
+    },
+    "playnite": {
+      "Description": "Playnite är en öppen källkod för videospelsbibliotekshanterare med ett enkelt mål: att tillhandahålla ett enhetligt gränssnitt för alla dina spel."
+    },
+    "prismlauncher": {
+      "Description": "Prism Launcher är en Minecraft launcher med öppen källkod med möjlighet att hantera flera instanser, konton och moddar."
+    },
+    "roblox": {
+      "Description": "Roblox är en plattform och ett spelsystem som låter användare skapa och spela spel som utvecklats av communityn."
+    },
+    "steam": {
+      "Description": "Steam är en digital distributionsplattform för att köpa och spela videospel, som erbjuder spel för flera spelare, videostreaming och mer."
+    },
+    "ubisoft": {
+      "Description": "Ubisoft Connect är Ubisofts digitala distribution och onlinespeltjänst, som ger tillgång till Ubisofts spel och tjänster."
+    },
+    "cpuz": {
+      "Description": "CPU-Z är ett systemövervaknings- och diagnostikverktyg för Windows. Den ger detaljerad information om datorns hårdvarukomponenter, inklusive CPU, minne och moderkort."
+    },
+    "ddu": {
+      "Description": "Display Driver Uninstaller (DDU) är ett verktyg för att helt avinstallera grafikdrivrutiner från NVIDIA, AMD och Intel. Det är användbart för att felsöka grafikdrivrutinrelaterade problem."
+    },
+    "gpuz": {
+      "Description": "GPU-Z ger detaljerad information om ditt grafikkort och GPU."
+    },
+    "gsudo": {
+      "Description": "gsudo är en sudo-motsvarighet för Windows. Det låter dig köra kommandon med förhöjda administrativa privilegier direkt i det aktuella konsolfönstret."
+    },
+    "hwinfo": {
+      "Description": "HWiNFO tillhandahåller omfattande hårdvaruinformation och diagnostik för Windows."
+    },
+    "msiafterburner": {
+      "Description": "MSI Afterburner är ett överklockningsverktyg för grafikkort med avancerade funktioner."
+    },
+    "nmap": {
+      "Description": "Nmap (Network Mapper) är ett verktyg med öppen källkod för nätverksutforskning och säkerhetsgranskning. Den upptäcker enheter i ett nätverk och ger information om deras portar och tjänster."
+    },
+    "protonvpn": {
+      "Description": "Proton VPN är en VPN-tjänst utan loggar som skyddar din integritet online med funktioner som Secure Core och Tor over VPN."
+    },
+    "putty": {
+      "Description": "PuTTY är en gratis terminalemulator med öppen källkod, seriekonsol och nätverksfilöverföring. Den stöder olika nätverksprotokoll som SSH, Telnet och SCP."
+    },
+    "rufus": {
+      "Description": "Rufus är ett verktyg som hjälper till att formatera och skapa startbara USB-enheter, såsom USB-nycklar eller pennenheter."
+    },
+    "simplewall": {
+      "Description": "Simplewall är ett gratis brandväggsprogram med öppen källkod för Windows. Det tillåter användare att kontrollera och hantera inkommande och utgående nätverkstrafik för applikationer."
+    },
+    "systeminformer": {
+      "Description": "Ett gratis, kraftfullt multifunktionsverktyg som hjälper dig att övervaka systemresurser, felsöka programvara och upptäcka skadlig programvara."
+    },
+    "tailscale": {
+      "Description": "Tailscale-klienten låter dig ansluta alla dina enheter med WireGuard®, utan krångel. Tailscale gör det lika enkelt som att installera en app och logga in."
+    },
+    "ventoy": {
+      "Description": "Ventoy är ett verktyg med öppen källkod för att skapa startbara USB-enheter. Den stöder flera ISO-filer på en enda USB-enhet, vilket gör det till en mångsidig lösning för att installera operativsystem."
+    },
+    "winscp": {
+      "Description": "WinSCP är en populär SFTP-, FTP- och SCP-klient med öppen källkod för Windows. Det tillåter säkra filöverföringar mellan en lokal och en fjärrdator."
+    },
+    "wireguard": {
+      "Description": "WireGuard är ett snabbt och modernt VPN-protokoll (Virtual Private Network). Det syftar till att vara enklare och mer effektivt än andra VPN-protokoll, vilket ger säkra och pålitliga anslutningar."
+    },
+    "wireshark": {
+      "Description": "Wireshark är en allmänt använd öppen källkodsanalysator för nätverksprotokoll. Det tillåter användare att fånga och analysera nätverkstrafik i realtid, vilket ger detaljerade insikter om nätverksaktiviteter."
+    },
+    "dotnet8": {
+      "Description": ".NET Desktop Runtime 8 är en runtime-miljö som krävs för att köra applikationer utvecklade med .NET 8."
+    },
+    "dotnet9": {
+      "Description": ".NET Desktop Runtime 9 är en runtime-miljö som krävs för att köra applikationer utvecklade med .NET 9."
+    },
+    "powershell": {
+      "Description": "PowerShell är ett ramverk för uppgiftsautomatisering och skriptspråk designat för systemadministratörer och erbjuder kraftfulla kommandoradsfunktioner."
+    },
+    "powertoys": {
+      "Description": "PowerToys är en uppsättning verktyg för avancerade användare för att öka produktiviteten, med verktyg som FancyZones, PowerRename och mer."
+    },
+    "processexplorer": {
+      "Description": "Process Explorer är en uppgiftshanterare och systemövervakare."
+    },
+    "processmonitor": {
+      "Description": "SysInternals Process Monitor är ett avancerat övervakningsverktyg som visar filsystem, register och process-/trådaktivitet i realtid."
+    },
+    "tcpview": {
+      "Description": "SysInternals TCPView är ett nätverksövervakningsverktyg som visar en detaljerad lista över alla TCP- och UDP-slutpunkter på ditt system."
+    },
+    "vc2015_32": {
+      "Description": "Visual C++ 2015-2022 32-bitars omdistribuerbart paket installerar runtime-komponenter av Visual C++-bibliotek som krävs för att köra 32-bitars applikationer."
+    },
+    "vc2015_64": {
+      "Description": "Visual C++ 2015-2022 64-bitars omdistribuerbart paket installerar runtime-komponenter av Visual C++-bibliotek som krävs för att köra 64-bitars applikationer."
+    },
+    "terminal": {
+      "Description": "Windows Terminal är en modern, snabb och effektiv terminalapplikation för kommandoradsanvändare, som stöder flera flikar, rutor och mer."
+    },
+    "jellyfinmediaplayer": {
+      "Description": "Jellyfin Media Player är en klientapplikation för Jellyfin mediaserver, som ger åtkomst till ditt mediebibliotek."
+    },
+    "localsend": {
+      "Description": "Ett plattformsoberoende alternativ med öppen källkod till AirDrop."
+    },
+    "moonlight": {
+      "Description": "Moonlight/GameStream Client låter dig strömma PC-spel till andra enheter över ditt lokala nätverk."
+    },
+    "sunshine": {
+      "Description": "Sunshine är en GameStream-server som låter dig spela PC-spel på distans på Android-enheter och erbjuder streaming med låg latens."
+    },
+    "syncthing": {
+      "Description": "Syncthing är ett decentraliserat, peer-to-peer filsynkroniseringsverktyg som säkert synkroniserar filer direkt över enheter utan molnservrar, som hanteras via ett lokalt webbgränssnitt."
+    },
+    "fxsound": {
+      "Title": "",
+      "Description": "Systemomfattande ljudförbättrare och equalizer som höjer volym, klarhet och bas."
+    },
+    "twinkletray": {
+      "Title": "",
+      "Description": "Systemfältsverktyg för att styra ljusstyrkan på flera externa skärmar via DDC/CI."
+    },
+    "flowlauncher": {
+      "Title": "",
+      "Description": "Snabb tangentbordsdriven appstartare, filsökare, miniräknare och kommandopalett för Windows."
+    },
+    "copyq": {
+      "Title": "",
+      "Description": "Avancerad urklippshanterare med sökbar historik, fästa flikar, taggar, redigering och skript."
+    },
+    "windhawk": {
+      "Title": "",
+      "Description": "Modulär Windows-anpassningsplattform för säkra justeringar av aktivitetsfält, Startmeny och Utforskaren."
+    },
+    "bitwarden": {
+      "Title": "",
+      "Description": "Öppen källkodshanterare för lösenord och passkeys med end-to-end-kryptering och molnsynk."
+    },
+    "ytdlp": {
+      "Title": "",
+      "Description": "Funktionsrik kommandoradsnedladdare med öppen källkod för video och ljud från tusentals webbplatser."
+    },
+    "ffmpeg": {
+      "Title": "",
+      "Description": "Komplett multimedia-CLI-verktyg för att konvertera, spela in, beskära och strömma ljud och video."
+    },
+    "losslesscut": {
+      "Title": "",
+      "Description": "Ultrasnabb förlustfri video- och ljudtrimmer driven av FFmpeg utan omkodning."
+    },
+    "zoomit": {
+      "Title": "",
+      "Description": "Sysinternals-verktyg för skärmzoom, live-ritning och nedräkningstimer vid presentationer."
+    },
+    "notion": {
+      "Title": "",
+      "Description": "Samlad arbetsyta för anteckningar, dokument, wikis, databaser och projektuppgifter."
+    },
+    "figma": {
+      "Title": "",
+      "Description": "Samarbetsinriktad app för UI/UX-design, vektorprototyper och designsystem."
+    }
+  },
+  "Tweaks": {
+    "FC_DisableFileExplorerAds": {
+      "Title": "Inaktivera File Explorer-annonser",
+      "Description": "Inaktiverar aviseringar från synkroniseringsleverantörer (OneDrive-annonser) i filutforskarens statusfält."
+    },
+    "FC_DisableFinishSetupAds": {
+      "Title": "Inaktivera Finish Setup Ads",
+      "Description": "Stoppar Windows från att visa installationsmeddelanden och annonser efter att användarprofilen skapats."
+    },
+    "FC_DisableLockScreenAds": {
+      "Title": "Inaktivera annonser på låsskärm",
+      "Description": "Tar bort Windows Spotlight-annonser och överlägg från låsskärmen."
+    },
+    "FC_DisablePersonalizedAds": {
+      "Title": "Inaktivera anpassade annonser",
+      "Description": "Stänger av reklam-ID som används för anpassade annonser i appar."
+    },
+    "FC_DisableSettingsAppAds": {
+      "Title": "Inaktivera inställningar för appannonser",
+      "Description": "Tar bort förslag på Microsoft-konto, Office och appar från appen Inställningar."
+    },
+    "FC_DisableStartMenuAds": {
+      "Title": "Inaktivera startmenyannonser",
+      "Description": "Tar bort apprekommendationer och annonser från Start-menyn (Windows 11)."
+    },
+    "FC_DisableTailoredExperiences": {
+      "Title": "Inaktivera skräddarsydda upplevelser",
+      "Description": "Förhindrar att Microsoft använder diagnostisk data för att visa personliga tips, annonser och rekommendationer."
+    },
+    "FC_DisableTipsandSuggestions": {
+      "Title": "Inaktivera tips och förslag",
+      "Description": "Stänger av Windows-tips och förslag som visas på låsskärmen och i aviseringar."
+    },
+    "FC_DisableWelcomeExperienceAds": {
+      "Title": "Inaktivera välkomstupplevelseannonser",
+      "Description": "Döljer \"Vad är nytt\" och välkomstupplevelsen efter Windows-uppdateringar."
+    },
+    "FC_DisableAIServiceAutostart": {
+      "Title": "Inaktivera AI Service Autostart",
+      "Description": "Ställer in Windows AI-tygtjänsten att starta på begäran istället för med Windows. Funktioner som behöver det startar det fortfarande, de håller helt enkelt inte längre minne från start."
+    },
+    "FC_DisableChromeAIFeatures": {
+      "Title": "Inaktivera Chrome AI-funktioner",
+      "Description": "Stänger av Gemini-delarna av Google Chrome genom policyerna som Google dokument, inklusive den lokala modellen, historiksökning och AI-posterna i adressfältet."
+    },
+    "FC_DisableClickToDo": {
+      "Title": "Inaktivera Click To Do",
+      "Description": "Stänger av Click To Do-överlägget, som erbjuder AI-åtgärder på allt som visas på skärmen när du håller ner Windows-tangenten och klickar. Att välja och kopiera fungerar som tidigare."
+    },
+    "FC_DisableCopilotonTaskbar": {
+      "Title": "Inaktivera Copilot i Aktivitetsfältet",
+      "Description": "Tar bort Copilot-knappen från aktivitetsfältet via policy."
+    },
+    "FC_DisableEdgeAIFeatures": {
+      "Title": "Inaktivera Edge AI-funktioner",
+      "Description": "Stänger av Copilot-delarna av Microsoft Edge, inklusive sidinnehållet som webbläsaren skulle lämna till assistenten, Copilot-chattikonen, AI-historiksökning och den lokala språkmodellen."
+    },
+    "FC_DisableNotepadAIFeatures": {
+      "Title": "Inaktivera Notepad AI-funktioner",
+      "Description": "Tar bort Copilot-posterna från Anteckningar, så Rewrite and Summarize skickar inte längre bort text."
+    },
+    "FC_DisablePaintAIFeatures": {
+      "Title": "Inaktivera Paint AI-funktioner",
+      "Description": "Tar bort Cocreator, Image Creator, Generativ fyllning, Generativ radering och ta bort bakgrund från färg. Allt annat i Paint förblir som det är."
+    },
+    "FC_DisableRecall": {
+      "Title": "Inaktivera återkallelse",
+      "Description": "Håller Recall avstängd på en Copilot+ PC. Recall tar en bild av skärmen med några sekunders mellanrum och gör den sökbar. Detta blockerar både att slå på den och analysen bakom den."
+    },
+    "FC_DisableSearchBoxSuggestions": {
+      "Title": "Inaktivera sökruteförslag",
+      "Description": "Stänger av webbaserade förslag i startmenyns sökruta för sekretess."
+    },
+    "FC_DisableEdgeBrowserSignin": {
+      "Title": "Inaktivera Edge Browser Login",
+      "Description": "Förhindrar att Microsoft Edge uppmanar användare att logga in med ett Microsoft-konto."
+    },
+    "FC_DisableEdgeDefaultTopSites": {
+      "Title": "Inaktivera Edge Default Top Sites",
+      "Description": "Döljer standardgenvägar för toppwebbplatser (t.ex. MSN, Office) på sidan Ny flik i Edge."
+    },
+    "FC_DisableEdgeDefaultBrowserPrompt": {
+      "Title": "Inaktivera Edge Default Browser Prompt",
+      "Description": "Hindrar Edge från att uppmana användare att ställa in den som standardwebbläsare."
+    },
+    "FC_DisableEdgeCollections": {
+      "Title": "Inaktivera Edge Collections",
+      "Description": "Inaktiverar funktionen Samlingar i Microsoft Edge."
+    },
+    "FC_DisableEdgeShoppingAssistant": {
+      "Title": "Inaktivera Edge Shopping Assistant",
+      "Description": "Stänger av sidofältet för prisjämförelse och shoppingassistent i Edge."
+    },
+    "FC_DisableEdgeFirstRunExperience": {
+      "Title": "Inaktivera Edge First Run Experience",
+      "Description": "Hoppar över välkomstsidan/första-körningssidan som visas efter en ny Edge-installation eller uppdatering."
+    },
+    "FC_DisableEdgeGamerMode": {
+      "Title": "Inaktivera Edge Gamer Mode",
+      "Description": "Inaktiverar funktionen Gamer Mode i Microsoft Edge."
+    },
+    "FC_DisableEdgeHubsSidebar": {
+      "Title": "Inaktivera Edge Hubs Sidebar",
+      "Description": "Tar bort hubbens sidofält (Discover, Tools, etc.) från Microsoft Edge."
+    },
+    "FC_DisableEdgeImportonLaunch": {
+      "Title": "Inaktivera Edge Import vid lansering",
+      "Description": "Förhindrar att Edge visar dialogrutan för importdata vid varje start."
+    },
+    "FC_DisableEdgeStartupBoost": {
+      "Title": "Inaktivera Edge Startup Boost",
+      "Description": "Stänger av Edge Startup Boost som håller Edge igång i bakgrunden efter stängning."
+    },
+    "FC_DisableEdgeNewTabQuickLinks": {
+      "Title": "Inaktivera Edge New Tab Quick Links",
+      "Description": "Döljer snabblänksgenvägar på sidan Ny flik i Edge."
+    },
+    "FC_DisableEdgeUserFeedback": {
+      "Title": "Inaktivera Edge User Feedback",
+      "Description": "Förhindrar användare från att skicka feedback till Microsoft från Edge."
+    },
+    "FC_HideDriveLetters": {
+      "Title": "Dölj enhetsbokstäver",
+      "Description": "Visar enhetsnamn utan bokstaven framför, så den här datorn läser Windows istället för Windows (C:). Bokstäverna fortsätter att fungera överallt där du skriver en sökväg."
+    },
+    "FC_HideDuplicateRemovableDrives": {
+      "Title": "Dölj dubbletter av flyttbara enheter",
+      "Description": "Tar bort den andra posten som ett USB-minne får i navigeringsfönstret, där det redan står under Den här datorn."
+    },
+    "FC_HideGalleryfromNavigationPane": {
+      "Title": "Dölj galleriet från navigeringsfönstret",
+      "Description": "Tar bort galleriposten från navigeringsfönstret. Dina bilder stannar där de är."
+    },
+    "FC_HideHomefromNavigationPane": {
+      "Title": "Dölj hem från navigeringsfönstret",
+      "Description": "Tar hemposten från navigeringsrutan, den som listar senaste och rekommenderade filer."
+    },
+    "FC_HideOneDrivefromNavigationPane": {
+      "Title": "Dölj OneDrive från navigeringsfönstret",
+      "Description": "Tar bort OneDrive-posten från navigeringsfönstret. Ingenting är bortkopplat och ingenting raderas, mappen är bara inte längre fäst där."
+    },
+    "FC_OpenFileExplorerinThisPC": {
+      "Title": "Öppna File Explorer i den här datorn",
+      "Description": "Öppnar File Explorer på den här datorn istället för Home, så enheterna är det första du ser."
+    },
+    "FC_RemoveGiveAccessTofromContextMenu": {
+      "Title": "Ta bort Ge åtkomst till från snabbmenyn",
+      "Description": "Tar bort delningsundermenyn från högerklicksmenyn med filer, mappar och enheter. Att dela sig själv fortsätter att arbeta genom dialogrutan Egenskaper."
+    },
+    "FC_RemoveIncludeinLibraryfromContextMenu": {
+      "Title": "Ta bort Inkludera i bibliotek från snabbmenyn",
+      "Description": "Tar bort biblioteksposten från högerklicksmenyn med mappar. Biblioteken själva stannar kvar."
+    },
+    "FC_ShowFileExtensions": {
+      "Title": "Visa filtillägg",
+      "Description": "Visar filtypen i slutet av varje namn, vilket är hur du ser att en invoice.pdf.exe är ett program."
+    },
+    "FC_ShowHiddenFilesandFolders": {
+      "Title": "Visa dolda filer och mappar",
+      "Description": "Visar filer och mappar Windows håller utom synhåll. Systemfiler förblir dolda, de har en egen switch."
+    },
+    "FC_DisableGameBar": {
+      "Title": "Inaktivera Game Bar",
+      "Description": "Stoppar spelfältsöverlägget från att öppnas på Win+G och från att hälsa dig välkommen när ett spel startar. Spelläget i sig är orört."
+    },
+    "FC_DisableGameDVR": {
+      "Title": "Inaktivera spel-DVR",
+      "Description": "Inaktiverar bakgrundsinspelning för Xbox Game DVR, vilket kan minska spelprestanda och CPU-användning."
+    },
+    "FC_DisablePowerThrottling": {
+      "Title": "Inaktivera Power Throttling",
+      "Description": "Inaktiverar Power Throttling så att CPU:n körs med full hastighet för alla processer, vilket förbättrar prestandan."
+    },
+    "FC_OptimizeVisualEffectsforPerformance": {
+      "Title": "Optimera visuella effekter för prestanda",
+      "Description": "Stänger av fönstret, aktivitetsfältet och tittanimationer och fönsterinnehållet medan du drar. Dialogrutan Prestandaalternativ visar sedan Anpassad, eftersom det är vad det är."
+    },
+    "FC_DisableActivityHistory": {
+      "Title": "Inaktivera aktivitetshistorik",
+      "Description": "Stoppar Windows från att spela in aktiviteter (öppnade appar, filer som används) för tidslinjefunktionen."
+    },
+    "FC_DisableAppLaunchTracking": {
+      "Title": "Inaktivera spårning av appstart",
+      "Description": "Hindrar Windows från att spåra vilka appar du startar för personliga förslag på startmenyn."
+    },
+    "FC_ReduceDiagnosticData": {
+      "Title": "Minska diagnostiska data",
+      "Description": "Begränsar Windows-diagnostik och telemetridata som skickas till Microsoft till den lägsta tillåtna nivån."
+    },
+    "FC_DisableFindMyDevice": {
+      "Title": "Inaktivera Hitta min enhet",
+      "Description": "Hindrar Windows från att rapportera enhetens plats så att den kan hittas från ett Microsoft-konto. Du förlorar det sättet att hitta en stulen bärbar dator."
+    },
+    "FC_DisableLocationTracking": {
+      "Title": "Inaktivera platsspårning",
+      "Description": "Inaktiverar Windows platstjänst för alla appar på enheten."
+    },
+    "FC_DisableLockScreenSlideshow": {
+      "Title": "Inaktivera bildspel på låsskärmen",
+      "Description": "Inaktiverar bildspelet på låsskärmen som kan använda personliga foton."
+    },
+    "FC_DisableNarratorOnlineServices": {
+      "Title": "Inaktivera Narrator Online Services",
+      "Description": "Förhindrar Windows Berättare från att skicka data till Microsofts onlinetjänster."
+    },
+    "FC_DisableNotificationBanners": {
+      "Title": "Inaktivera meddelandebanners",
+      "Description": "Tystar popup-banners från appar och från själva Windows. Notiscentralen samlar fortfarande in dem, så ingenting går förlorat, det slutar bara att avbryta."
+    },
+    "FC_DisableOnlineSpeechRecognition": {
+      "Title": "Inaktivera taligenkänning online",
+      "Description": "Stänger av molnbaserad taligenkänning och indataanpassning."
+    },
+    "FC_DisableSilentAppInstallation": {
+      "Title": "Inaktivera Silent App Installation",
+      "Description": "Stoppar Windows från att tyst installera föreslagna appar i bakgrunden."
+    },
+    "FC_DisableWindowsSpotlightLockScreen": {
+      "Title": "Inaktivera Windows Spotlight-låsskärm",
+      "Description": "Stänger av Windows Spotlight som visar Microsoft-kurerade bilder och tips på låsskärmen."
+    },
+    "FC_ShowBSODDetails": {
+      "Title": "Visa BSOD-detaljer",
+      "Description": "Visar tekniska detaljer (stoppkod, parametrar) på Blue Screen of Death istället för smileys."
+    },
+    "FC_EnableLongPaths": {
+      "Title": "Aktivera långa vägar",
+      "Description": "Lyftar sökvägsgränsen på 260 tecken för program vars manifest deklarerar stöd för lång väg. Program läser av värdet en gång vid start, så endast en omstart gör att det gäller överallt."
+    },
+    "FC_DisableHibernation": {
+      "Title": "Inaktivera viloläge",
+      "Description": "Inaktiverar viloläge, vilket tar bort hiberfil.sys och frigör så mycket diskutrymme som du har RAM. Snabbstart använder samma fil och stängs av tillsammans med den, så nästa start är full."
+    },
+    "FC_ReduceMenuShowDelay": {
+      "Title": "Minska menyvisningsfördröjning",
+      "Description": "Ställer in undermenyns hovringsfördröjning till 10ms. Windows standard är 400ms. Om ditt nuvarande värde redan är under 10 ms, ökar det om du använder detta."
+    },
+    "FC_DisableNetworkThrottling": {
+      "Title": "Inaktivera nätverksbegränsning",
+      "Description": "Tar bort Windows multimedianätverkskontroll som kan begränsa nätverkets genomströmning för bakgrundsuppgifter."
+    },
+    "FC_SpeedUpShutdown": {
+      "Title": "Påskynda avstängningen",
+      "Description": "Minskar tiden Windows väntar på att tjänster ska stoppas vid avstängning från 5 000 ms till 1 000 ms."
+    },
+    "FC_OptimizeMultimediaCPUPriority": {
+      "Title": "Optimera multimedia CPU-prioritet",
+      "Description": "Reserverar 10 % av CPU-tiden för bakgrundsuppgifter istället för Windows-standarden på 20 %, vilket ger mer utrymme för spel och multimedia. Om ditt nuvarande värde redan är under 10, minskar prioritet genom att tillämpa detta."
+    },
+    "FC_ShowVerboseStatusMessages": {
+      "Title": "Visa omfattande statusmeddelanden",
+      "Description": "Visar detaljerade start- och avstängningsstatusmeddelanden istället för den allmänna skärmen \"Vänta...\"."
+    },
+    "FC_DisableAutomaticDeviceEncryption": {
+      "Title": "Inaktivera automatisk enhetskryptering",
+      "Description": "Hindrar Windows från att slå på enhetskryptering av sig själv under installationen eller den första inloggningen med ett Microsoft-konto. En enhet som redan är krypterad förblir så, så dekryptera den själv om det är vad du vill."
+    },
+    "FC_DisableEnhancePointerPrecision": {
+      "Title": "Inaktivera Enhance Pointer Precision",
+      "Description": "Stänger av musens acceleration, så att samma handrörelse alltid täcker samma sträcka på skärmen. De tre värdena hör ihop och Windows läser dem när du loggar in."
+    },
+    "FC_DisableStickyKeysShortcut": {
+      "Title": "Inaktivera Sticky Keys-genväg",
+      "Description": "Stoppar fem tryckningar på Shift från att erbjuda Sticky Keys, uppmaningen som avbryter spel och skrivning. Själva Sticky Keys förblir tillgängliga i tillgänglighetsinställningarna."
+    },
+    "FC_DisableStorageSense": {
+      "Title": "Inaktivera Storage Sense",
+      "Description": "Stoppar Storage Sense från att tömma papperskorgen och nedladdningsmappen enligt sitt eget schema. Detta är skrivet som en policy, så växeln i Inställningar är nedtonad efteråt."
+    },
+    "FC_AlignTaskbarLeft": {
+      "Title": "Vänsterjustera aktivitetsfältet",
+      "Description": "Flyttar aktivitetsfältets ikoner tillbaka till den vänstra kanten, där de stod upp till Windows 10. Standardprofilen har inget värde för detta, så en återställning tar bort den och överlåter beslutet till Windows."
+    },
+    "FC_AlwaysShowAllTrayIcons": {
+      "Title": "Visa alltid alla fackikoner",
+      "Description": "Visar alla ikoner i meddelandefältet istället för att dölja dem bakom ^-pilen. (endast Windows 10)"
+    },
+    "FC_DisableNewsandInterests": {
+      "Title": "Inaktivera nyheter och intressen",
+      "Description": "Tar bort väder-/nyhetswidgeten från aktivitetsfältet i Windows 10. (endast Windows 10)"
+    },
+    "FC_RemoveMeetNowButton": {
+      "Title": "Ta bort Meet Now-knappen",
+      "Description": "Döljer knappen Möt nu (videosamtal) från systemfältet. (endast Windows 10)"
+    },
+    "FC_HideSearchfromTaskbar": {
+      "Title": "Dölj sökning från aktivitetsfältet",
+      "Description": "Tar bort sökningen från aktivitetsfältet helt, både fält och ikon. Sökning öppnas fortfarande från Start-menyn eller med Win+S."
+    },
+    "FC_ShowSearchIconOnly": {
+      "Title": "Visa endast sökikon",
+      "Description": "Krymper sökfältet till en enda ikon, vilket ger aktivitetsfältet tillbaka bredden utan att dölja sökningen helt."
+    },
+    "FC_HideTaskViewButton": {
+      "Title": "Dölj aktivitetsvy-knappen",
+      "Description": "Tar bort knappen Task View från aktivitetsfältet."
+    },
+    "FC_EnableEndTaskonTaskbar": {
+      "Title": "Aktivera Avsluta uppgift i Aktivitetsfältet",
+      "Description": "Lägger till alternativet \"Avsluta uppgift\" till högerklicksmenyn i aktivitetsfältet för snabb processavslutning. (endast Windows 11)"
+    },
+    "FC_UseSmallTaskbarIcons": {
+      "Title": "Använd små aktivitetsfältsikoner",
+      "Description": "Minskar storleken på aktivitetsfältets ikon för ett mer kompakt aktivitetsfält. (endast Windows 10)"
+    },
+    "FC_ReturntoLastActiveWindowonClick": {
+      "Title": "Återgå till det senaste aktiva fönstret vid klick",
+      "Description": "Om du klickar på en grupperad knapp i aktivitetsfältet återgår det fönster du använde senast istället för att öppna miniatyrraden. Om du håller muspekaren visas fortfarande alla fönster i gruppen."
+    },
+    "FC_DisableBingSearchinStartMenu": {
+      "Title": "Inaktivera Bing Search i Start-menyn",
+      "Description": "Stoppar Start-menyn från att skicka inskrivna sökfrågor till Bing/webben."
+    },
+    "FC_EnableDarkMode": {
+      "Title": "Aktivera mörkt läge",
+      "Description": "Växlar Windows och dess appar till det mörka färgschemat. Det levererade standardtemat tänder båda, vilket är vad återställningen återställer."
+    },
+    "FC_EnableClassicContextMenus": {
+      "Title": "Aktivera klassiska snabbmenyer",
+      "Description": "Återställer den fullständiga högerklicksmenyn i Windows 10-stil i Windows 11. (endast Windows 11)"
+    },
+    "FC_DisableLockScreen": {
+      "Title": "Inaktivera låsskärm",
+      "Description": "Hoppar över låsskärmen och går direkt till inloggningsskärmen vid väckning."
+    },
+    "FC_ShowMostUsedAppsinStartMenu": {
+      "Title": "Visa de mest använda apparna i Start-menyn",
+      "Description": "Tvingar den mest använda listan i Start-menyn att förbli synlig. Policyn tar 1 för att visa och 2 för att dölja; utan det bestämmer växeln i Inställningar."
+    },
+    "FC_DisableSnapLayoutsWhenDragging": {
+      "Title": "Inaktivera Snap Layouts när du drar",
+      "Description": "Stoppar layoutfältet från att falla ner när du drar ett fönster till skärmens övre kant. Att dra in i ett hörn knäpper fortfarande."
+    },
+    "FC_DisableSnapSuggestions": {
+      "Title": "Inaktivera Snap-förslag",
+      "Description": "Efter att ha knäppt ett fönster erbjuder Windows de återstående fönstren för den lediga halvan av skärmen. Detta stänger av det erbjudandet. Layouterna på maximera-knappen är en separat inställning."
+    },
+    "FC_DisableSnapAssistFlyout": {
+      "Title": "Inaktivera Snap Assist Flyout",
+      "Description": "Inaktiverar den utfällbara snaplayouten som visas när du håller muspekaren över maximera-knappen."
+    },
+    "FC_HideEdgeTabsinAltTab": {
+      "Title": "Dölj kantflikar i Alt Tab",
+      "Description": "Behåller Alt Tab för att öppna fönster och lämnar webbläsarflikarna utanför det, så att växlaren inte längre fylls upp med sidor."
+    },
+    "FC_DisableTransparencyEffects": {
+      "Title": "Inaktivera transparenseffekter",
+      "Description": "Stänger av det genomskinliga aktivitetsfältet, Start-menyn och fönsterbakgrunderna. Ytorna blir rejäla, vilket kostar kompositören mindre arbete på svag grafik."
+    },
+    "FC_HideSettingsHomePage": {
+      "Title": "Dölj startsidan för inställningar",
+      "Description": "Tar bort startsidan från appen Inställningar så att den öppnas på systemet och inte visar några rekommendationskort. Det här värdet är en lista med sidor, och om du använder det ersätter listan tidigare."
+    },
+    "FC_SetStartMenutoMorePinsLayout": {
+      "Title": "Ställ in Start-menyn på Layout för fler pins",
+      "Description": "Ställer in Windows 11 Start-menyn för att visa fler fästade appar och färre rekommendationer."
+    },
+    "FC_DisableStartMenuPhoneCompanion": {
+      "Title": "Inaktivera Start-menyn Phone Companion",
+      "Description": "Döljer telefonens medföljande panel som Windows 11 öppnar på höger sida av Start-menyn. Samma resultat som växlingen under Inställningar > Anpassning > Start > Följeslagare."
+    },
+    "FC_KeepUpdatePauseAvailable": {
+      "Title": "Håll uppdateringspaus tillgänglig",
+      "Description": "Höjer pausgränsen så att Inställningar erbjuder långa \"pausuppdateringar\"-perioder istället för bara en vecka."
+    },
+    "FC_NeverRestartWhileSignedIn": {
+      "Title": "Starta aldrig om när du är inloggad",
+      "Description": "Stoppar Windows från att starta om på egen hand för att slutföra en uppdatering medan någon fortfarande är inloggad."
+    },
+    "FC_DownloadUpdatesButAskBeforeInstalling": {
+      "Title": "Ladda ner uppdateringar men fråga innan du installerar",
+      "Description": "Fortsätter att ladda ner uppdateringar men väntar på att ditt klick ska installera dem, istället för att installera enligt sitt eget schema."
+    },
+    "FC_DoNotIncludeDriversinUpdates": {
+      "Title": "Inkludera inte drivrutiner i uppdateringar",
+      "Description": "Lämnar drivrutinsuppdateringar utanför Windows Update, så en fungerande drivrutin byts inte ut bakom din rygg."
+    },
+    "FC_DoNotRestartDevicesAutomatically": {
+      "Title": "Starta inte om enheter automatiskt",
+      "Description": "Blockerar den automatiska omstarten som Windows schemalägger efter en uppdatering utanför aktiva timmar."
+    },
+    "FC_DoNotInstallUpdatesEarly": {
+      "Title": "Installera inte uppdateringar tidigt",
+      "Description": "Stänger av \"få de senaste uppdateringarna så snart de är tillgängliga\", så den här datorn väntar på den vanliga utrullningen istället för att ta den första vågen."
+    },
+    "FC_DownloadUpdatesOnlyFromMicrosoft": {
+      "Title": "Ladda bara ned uppdateringar från Microsoft",
+      "Description": "Växlar leveransoptimering till endast Microsoft-servrar, så den här datorn varken hämtar uppdateringsdelar från eller skickar dem till andra maskiner."
+    },
+    "FC_DoNotDownloadDeviceIconsandInfo": {
+      "Title": "Ladda inte ner enhetsikoner och information",
+      "Description": "Hindrar Windows från att hämta ikoner, namn och appförslag för nyansluten hårdvara. Enheter fungerar fortfarande, de visar bara en generisk ikon."
+    },
+    "WPFTweaksHiber": {
+      "Title": "Viloläge - Inaktivera",
+      "Description": "Hibernation är egentligen avsedd för bärbara datorer eftersom det sparar det som finns i minnet innan du stänger av datorn. Den ska verkligen aldrig användas."
+    },
+    "WPFTweaksEdgeDebloat": {
+      "Title": "Microsoft Edge - Rensning och integritet",
+      "Description": "Inaktiverar olika telemetrialternativ, popup-fönster och andra störningar i Edge."
+    },
+    "WPFTweaksTelemetry": {
+      "Title": "Telemetri - Inaktivera",
+      "Description": "Inaktiverar Microsoft Telemetry."
+    },
+    "WPFTweaksUTC": {
+      "Title": "Datum och tid - Ställ in tiden på UTC",
+      "Description": "Viktigt för datorer som är dubbelstartade. Fixar tidssynkroniseringen med Linux-system."
+    },
+    "WPFTweaksStorage": {
+      "Title": "Storage Sense - Inaktivera",
+      "Description": "Storage Sense tar bort tillfälliga filer automatiskt."
+    },
+    "WPFTweaksWindowsAI": {
+      "Title": "Windows AI - Inaktivera och ta bort",
+      "Description": "Tar bort och inaktiverar alla AI-funktioner/-paket"
+    },
+    "WPFTweaksWPBT": {
+      "Title": "Windows Platform Binary Table (WPBT) - Inaktivera",
+      "Description": "Om aktiverat tillåter WPBT din datorleverantör att köra program vid uppstart, såsom stöldskyddsprogram, mjukvarudrivrutiner, samt tvångsinstallera programvara utan användarens samtycke. Medför potentiell säkerhetsrisk."
+    },
+    "WPFTweaksDisableIPv6": {
+      "Title": "IPv6 - Inaktivera",
+      "Description": "Inaktiverar IPv6."
+    },
+    "WPFTweaksDisableBGapps": {
+      "Title": "Bakgrundsappar - Inaktivera",
+      "Description": "Inaktiverar alla Microsoft Store-appar från att köras i bakgrunden, vilket måste göras individuellt sedan Windows 11."
+    },
+    "WinForge_UltimatePerformance": {
+      "Title": "Aktivera Ultimate Performance Power Plan",
+      "Description": "Aktiverar strömschemat Ultimate Performance för lägre latens och noll CPU-kärnparkering (rekommenderas på stationära datorer; återgår till Balanced)."
+    },
+    "FC_DisableWidgets": {
+      "Title": "Inaktivera Windows 11-widgetar",
+      "Description": "Inaktiverar Windows 11-widgetpanelen och aktivitetsfältsknappen via systempolicy. (Endast Windows 11)"
+    },
+    "FC_DisableStartAccountNotifications": {
+      "Title": "Inaktivera kontoaviseringar i Start-menyn",
+      "Description": "Döljer Microsoft-kontots inloggningsmärken och säkerhetskopieringsaviseringar på profilikonen i Start-menyn. (Endast Windows 11)"
+    },
+    "FC_DisableSearchHighlights": {
+      "Title": "Inaktivera sökhöjdpunkter",
+      "Description": "Tar bort dagliga illustrationer, trendbanderoller och kampanjinnehåll från Windows sökfält."
+    },
+    "FC_DisableWindowsErrorReporting": {
+      "Title": "Inaktivera Windows felrapportering",
+      "Description": "Förhindrar att Windows samlar in och skickar kraschdumpar och felrapporter till Microsoft."
+    },
+    "FC_DisableEdgeBackgroundMode": {
+      "Title": "Inaktivera bakgrundsläge för Edge",
+      "Description": "Stoppar Microsoft Edge från att förstarta eller ligga kvar i bakgrunden efter att alla fönster stängts."
+    },
+    "WinForge_DisableFastStartup": {
+      "Title": "Inaktivera snabb start",
+      "Description": "Stänger av Windows snabb start så att avstängning ger en helt ren kärnstart utan gammalt drivrutinstillstånd."
+    },
+    "WinForge_EnableNumLockOnBoot": {
+      "Title": "Aktivera NumLock vid start",
+      "Description": "Slår automatiskt på NumLock vid Windows inloggningsskärm och systemstart."
+    },
+    "WinForge_ShowSecondsInClock": {
+      "Title": "Visa sekunder i aktivitetsfältets klocka",
+      "Description": "Visar sekunder i klockan i Windows aktivitetsfält (TT:MM:SS)."
+    },
+    "WinForge_DisableDeliveryOptimizationP2P": {
+      "Title": "Inaktivera P2P för leveransoptimering",
+      "Description": "Stoppar Windows Update från att ladda upp cachade uppdateringar till andra datorer via nätverk eller internet."
+    },
+    "WinForge_DisableConsumerFeatures": {
+      "Title": "Inaktivera Windows konsumentfunktioner",
+      "Description": "Blockerar automatiska sponsrade Store-installationer, Start-kampanjer och tips."
+    },
+    "WinForge_DisableRemoteAssistance": {
+      "Title": "Inaktivera fjärrhjälp",
+      "Description": "Inaktiverar Windows-inbjudningar för fjärrhjälp för att minska fjärråtkomstytan."
+    },
+    "WinForge_DisableCompatibilityTelemetry": {
+      "Title": "Inaktivera kompatibilitets- & CEIP-telemetri",
+      "Description": "Inaktiverar programkompatibilitetstelemetri (AIT/Inventory) och CEIP-programmet."
+    },
+    "WinForge_DisableAutoPlay": {
+      "Title": "Inaktivera Spela upp automatiskt för alla enheter",
+      "Description": "Förhindrar att Windows automatiskt kör eller öppnar flyttbara enheter och media vid anslutning."
+    }
+  },
+  "Debloat": {
+    "Microsoft.GamingApp": {
+      "Description": "Fungerar som den primära spelbibliotekshanteraren, det sociala gränssnittet och PC Game Pass-instrumentpanelen."
+    },
+    "Microsoft.BingWeather": {
+      "Description": "Visar lokal väderspårning i realtid, radarkartor och historiska meteorologiska prognoser."
+    },
+    "Microsoft.XboxGamingOverlay": {
+      "Description": "Tillhandahåller anpassningsbara statuswidgets i spelet, skjutreglage för ljudbalansering, systemövervakningsverktyg och spelinspelning."
+    },
+    "Microsoft.XboxSpeechToTextOverlay": {
+      "Description": "Ger live-tillgänglighetstexter på systemnivå och röst-till-text-översättning för spelchattnätverk."
+    },
+    "Microsoft.XboxIdentityProvider": {
+      "Description": "Hanterar Xbox-nätverksanvändarautentisering och bakgrundskontovalidering för anslutna titlar. Varning: om du tar bort detta kan Microsoft-kontoinloggningen för icke-Xbox-spel och appar som förlitar sig på denna autentiseringspipeline bryta."
+    },
+    "Microsoft.WindowsCalculator": {
+      "Description": "Utför standardaritmetik, vetenskapliga operationer, programmeringsberäkningar och enhetsomvandlingar."
+    },
+    "Microsoft.Copilot": {
+      "Description": "Lanserar Microsoft AI-kompanjonen för kontextuella svar, kreativ skrivhjälp och intelligent webbsökning."
+    },
+    "Microsoft.WindowsCamera": {
+      "Description": "Fångar fotografier och spelar in videofiler via anslutna webbkameror eller bildbehandlingshårdvara."
+    },
+    "Microsoft.BingNews": {
+      "Description": "Samlar de senaste nyhetsrubriker, personligt anpassade artikelflöden och aktuella händelser i världen."
+    },
+    "Microsoft.Windows.Photos": {
+      "Description": "Ordnar, visar och beskär lokala bilder med grundläggande färgjustering och verktyg för att skapa album."
+    },
+    "Microsoft.StartExperiencesApp": {
+      "Description": "Driver Windows Widgets-brädet och levererar ett personligt flöde med nyheter, väder, sport och finansinnehåll."
+    },
+    "Microsoft.Xbox.TCUI": {
+      "Description": "Tillhandahåller gränssnittsmoduler för kärnkontoanslutning för enkel inloggningsflöden inom speltitlar. Varning: om du tar bort detta kan autentiseringen av Microsoft-konton brytas i spel och appar som annars inte kräver Xbox-appen."
+    },
+    "Microsoft.MicrosoftSolitaireCollection": {
+      "Description": "Buntar inbyggda kortspelslägen inklusive Klondike, Spider, FreeCell, Pyramid och TriPeaks tillsammans med dagliga utmaningar."
+    },
+    "Microsoft.ZuneVideo": {
+      "Description": "Standardvideospelaren och skyltfönstret för att köpa eller hyra media."
+    },
+    "Microsoft.ZuneMusic": {
+      "Description": "Spelar lokala ljud- och videofiler med modern spellisthantering och castingfunktioner."
+    },
+    "Microsoft.MicrosoftOfficeHub": {
+      "Description": "Fungerar som en centraliserad start och instrumentpanel för åtkomst till molnbaserade Microsoft 365-appar och senaste dokument."
+    },
+    "Microsoft.BingSearch": {
+      "Description": "Integrerar Microsoft Bing sökfunktioner och webbtjänster direkt i operativsystemet."
+    },
+    "Microsoft.Windows.DevHome": {
+      "Description": "Tillhandahåller en specialiserad instrumentpanel för inställningar för mjukvaruutvecklare, lagringssynkronisering och hårdvaruwidgets."
+    },
+    "MicrosoftCorporationII.QuickAssist": {
+      "Description": "Möjliggör säker teknisk fjärrsupport och skärmdelning över en internetanslutning."
+    },
+    "Microsoft.GetHelp": {
+      "Description": "Ger tillgång till automatiserade felsökningsguider, supportdokumentation och direkt Microsoft-kundhjälp."
+    },
+    "Microsoft.WindowsFeedbackHub": {
+      "Description": "Tillåter användare att skicka felrapporter, funktionsförslag och diagnostikdata direkt till Microsoft."
+    },
+    "Microsoft.OutlookForWindows": {
+      "Description": "Ger modern e-posthantering, kalenderschemaläggning och kontaktorganisationsfunktioner."
+    },
+    "Clipchamp.Clipchamp": {
+      "Description": "Ger en användarvänlig videoredigerare med inbyggda mallar, effekter och tidslinjeredigeringsverktyg."
+    },
+    "MSTeams": {
+      "Description": "Underlättar snabbmeddelanden, videokonferenser, fildelning och samarbete på arbetsplatsen."
+    },
+    "Microsoft.WindowsAlarms": {
+      "Description": "Har världsklockor, larm, nedräkningstimer, stoppur och dedikerad spårning av fokussessioner."
+    },
+    "Microsoft.WindowsSoundRecorder": {
+      "Description": "Spelar in och trimmar liveljudingångar med enkla mikrofonjusteringskontroller."
+    },
+    "Microsoft.Paint": {
+      "Description": "Ger inbyggd digital skissning, grundläggande bildredigering och grafiska manipuleringsverktyg på pixelnivå."
+    },
+    "Microsoft.ScreenSketch": {
+      "Description": "Fångar skärmdumpar eller skärminspelningar med inbyggd markering, bildbeskärning och optisk teckenigenkänning (OCR)."
+    },
+    "Microsoft.WindowsNotepad": {
+      "Description": "Ger en lätt textredigerare med stöd för flera flikar för vanliga textfiler och kodavsnitt."
+    },
+    "Microsoft.Todos": {
+      "Description": "Skapar, spårar och synkroniserar personliga uppgifter, smarta listor och dagliga påminnelser."
+    },
+    "MicrosoftWindows.CrossDevice": {
+      "Description": "Hanterar bakgrundsanslutning på systemnivå med parade mobila enheter. Om du tar bort detta kan funktioner över flera enheter som telefonskärmspegling, filöverföring och mobil hotspot-överlämning inaktiveras integrerade i Windows-inställningarna."
+    },
+    "Microsoft.PowerAutomateDesktop": {
+      "Description": "Automatiserar repetitiva arbetsflöden och skrivbordsuppgifter med visuellt skript med låg kod."
+    },
+    "Microsoft.MicrosoftStickyNotes": {
+      "Description": "Skapar snabba, flytande textanteckningar på skrivbordet som automatiskt synkroniseras mellan enheter."
+    },
+    "Microsoft.YourPhone": {
+      "Description": "Synkroniserar textmeddelanden, telefonaviseringar, foton och samtal från en mobil enhet till skrivbordet."
+    }
+  }
+}

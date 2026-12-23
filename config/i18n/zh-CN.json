@@ -1,0 +1,1029 @@
+{
+  "Apps": {
+    "brave": {
+      "Description": "Brave 是一款注重隐私的网络浏览器，可以阻止广告和跟踪器，提供更快、更安全的浏览体验。"
+    },
+    "chrome": {
+      "Description": "Google Chrome 是一种广泛使用的网络浏览器，以其速度、简单性以及与 Google 服务的无缝集成而闻名。"
+    },
+    "edge": {
+      "Description": "Microsoft Edge 是一款基于 Chromium 构建的现代 Web 浏览器，提供性能、安全性以及与 Microsoft 服务的集成。"
+    },
+    "firefox": {
+      "Description": "Mozilla Firefox 是一款开源 Web 浏览器，以其自定义选项、隐私功能和扩展而闻名。"
+    },
+    "librewolf": {
+      "Description": "LibreWolf 是一款基于 Firefox 的注重隐私的 Web 浏览器，具有额外的隐私和安全增强功能。"
+    },
+    "opera": {
+      "Description": "Opera 是一款基于 Chromium 的 Web 浏览器，具有内置广告拦截器、免费 VPN 和可自定义工作区。"
+    },
+    "tor": {
+      "Description": "Tor 浏览器专为匿名网页浏览而设计，利用 Tor 网络保护用户隐私和安全。"
+    },
+    "vivaldi": {
+      "Description": "Vivaldi 是一款高度可定制的网络浏览器，专注于用户个性化和生产力功能。"
+    },
+    "ZenBrowser": {
+      "Description": "基于 Firefox 构建的现代、注重隐私、性能驱动的浏览器。"
+    },
+    "discord": {
+      "Description": "Discord 是一个流行的通信平台，提供语音、视频和文本聊天功能，专为游戏玩家设计，但被广泛的社区所使用。"
+    },
+    "matrix": {
+      "Description": "Element 是 Matrix 的客户端；用于安全、去中心化通信的开放网络。"
+    },
+    "protonmail": {
+      "Description": "Proton Mail 是 Proton 提供的端到端加密电子邮件服务，通过零访问加密保护您的隐私。"
+    },
+    "signal": {
+      "Description": "Signal 是一款注重隐私的消息传递应用程序，为安全和私密的通信提供端到端加密。"
+    },
+    "slack": {
+      "Description": "Slack 是一个协作中心，可连接团队并通过渠道、消息传递和文件共享促进沟通。"
+    },
+    "teams": {
+      "Description": "Microsoft Teams 是一个与 Office 365 集成的协作平台，提供聊天、视频会议、文件共享等功能。"
+    },
+    "teamspeak6": {
+      "Description": "团队发言。您的团队。你的规则。使用清晰的声音与您的跨平台队友进行通信，并具有军用级安全性、无延迟性能以及无与伦比的可靠性和正常运行时间。"
+    },
+    "telegram": {
+      "Description": "Telegram 是一款基于云的即时通讯应用程序，以其安全功能、速度和简单性而闻名。"
+    },
+    "thunderbird": {
+      "Description": "Mozilla Thunderbird 是一款免费、开源的电子邮件客户端、新闻客户端和聊天客户端，具有高级功能。"
+    },
+    "whatsapp": {
+      "Description": "WhatsApp Desktop 是 Meta 的官方 Windows 桌面消息应用程序，通过 Microsoft Store 分发。"
+    },
+    "zoom": {
+      "Description": "Zoom 是一种流行的视频会议和网络会议服务，适用于在线会议、网络研讨会和协作项目。"
+    },
+    "1password": {
+      "Description": "1Password 是一个密码管理器，可让您安全地存储和管理您的密码。"
+    },
+    "7zip": {
+      "Description": "7-Zip 是一个免费的开源文件归档实用程序。它支持多种压缩格式并提供高压缩比，使其成为文件压缩的​​流行选择。"
+    },
+    "anydesk": {
+      "Description": "AnyDesk是一款远程桌面软件，使用户能够远程访问和控制计算机。它以其快速连接和低延迟而闻名。"
+    },
+    "autohotkey": {
+      "Description": "AutoHotkey 是一种 Windows 脚本语言，允许用户创建自定义自动化脚本和宏。它通常用于自动执行重复性任务和自定义键盘快捷键。"
+    },
+    "CloudflareWARP": {
+      "Description": "WARP 是 Cloudflare 提供的免费增值 VPN 服务。包括使用 Cloudflare 的 DNS"
+    },
+    "crystaldiskinfo": {
+      "Description": "Crystal Disk Info 是一款磁盘健康监控工具，可提供有关硬盘状态和性能的信息。它可以帮助用户预测潜在问题并监控驱动器运行状况。"
+    },
+    "crystaldiskmark": {
+      "Description": "Crystal Disk Mark 是一款磁盘基准测试工具，用于测量存储设备的读写速度。它可以帮助用户评估硬盘和 SSD 的性能。"
+    },
+    "dropbox": {
+      "Description": "Dropbox 是一个云存储客户端，用于同步文件、共享内容以及保持文档跨设备可用。"
+    },
+    "enteauth": {
+      "Description": "Ente Auth 是一款免费、跨平台、端到端加密验证器应用程序。"
+    },
+    "everything": {
+      "Description": "Everything is a 搜索引擎，可立即按文件名查找 Windows 的文件和文件夹。与 Windows 搜索 Everything 不同，它最初会显示计算机上的每个文件和文件夹（因此称为 Everything）。您输入搜索过滤器来限制显示的文件和文件夹。"
+    },
+    "googledrive": {
+      "Description": "跨设备同步文件均与您的 Google 帐户相关联。"
+    },
+    "xeheditor": {
+      "Description": "HxD 是一个免费的十六进制编辑器，允许您编辑、查看、搜索和分析二进制文件。"
+    },
+    "keepassxc": {
+      "Description": "KeePassXC 是一款现代、安全、开源的密码管理器，可存储和管理您最敏感的信息。您可以在 Windows、macOS 和 Linux 系统上运行 KeePassXC。 KeePassXC 适合对安全个人数据管理要求极高的人们。它将许多不同类型的信息（例如用户名、密码、URL、附件和注释）保存在离线加密文件中，该文件可以存储在任何位置，包括私有云和公共云解决方案。为了便于识别和管理，可以为条目指定用户定义的标题和图标。此外，条目被分类为可自定义的组。集成的搜索功能允许您使用高级模式轻松查找数据库中的任何条目。可定制、快速且易于使用的密码生成器实用程序允许您使用任意字符组合或易于记住的密码短语创建密码。"
+    },
+    "nanazip": {
+      "Description": "NanaZip 是一款快速高效的文件压缩和解压工具。"
+    },
+    "openrgb": {
+      "Description": "OpenRGB 是一款开源 RGB 照明控制软件，旨在管理和控制各种组件和外围设备的 RGB 照明。"
+    },
+    "OVirtualBox": {
+      "Description": "Oracle VirtualBox 是一款功能强大且免费的开源虚拟化工具，适用于 x86 和 AMD64/Intel64 架构。"
+    },
+    "parsec": {
+      "Description": "Parsec 是一款低延迟、高质量的远程桌面共享应用程序，用于跨设备协作和游戏。"
+    },
+    "qbittorrent": {
+      "Description": "qBittorrent 是一款免费开源的 BitTorrent 客户端，旨在为其他 torrent 客户端提供功能丰富且轻量级的替代方案。"
+    },
+    "teracopy": {
+      "Description": "TeraCopy 通过校验和验证和错误恢复来加速文件复制和移动操作。"
+    },
+    "winrar": {
+      "Description": "WinRAR 是一个功能强大的存档管理器，允许您创建、管理和解压压缩文件。"
+    },
+    "wiztree": {
+      "Description": "WizTree 是一款快速磁盘空间分析器，可帮助您快速找到占用硬盘空间最多的文件和文件夹。"
+    },
+    "arduinoide": {
+      "Description": "Arduino IDE 2 是用于对 Arduino 微控制器板进行编程的现代编辑器和工具链。"
+    },
+    "bruno": {
+      "Description": "Bruno 是本地优先的 API 客户端，它将集合存储为纯文本文件，以进行版本控制和协作。"
+    },
+    "chatgpt": {
+      "Description": "适用于 Windows 的官方 ChatGPT 桌面应用程序，通过 Microsoft Store 分发。"
+    },
+    "claude-code": {
+      "Description": "Anthropic 用于终端和 IDE 开发工作流程的代理编码工具。"
+    },
+    "claude": {
+      "Description": "Anthropic 的 Claude 桌面应用程序，用于专注于人工智能辅助的工作和聊天。"
+    },
+    "clink": {
+      "Description": "Clink 将本机 Windows cmd.exe 速度与 GNU Readline 编辑、强大的历史搜索、语法突出显示和 Lua 脚本结合在一起。"
+    },
+    "cmake": {
+      "Description": "CMake 是一个开源、跨平台的工具系列，旨在构建、测试和打包软件。"
+    },
+    "cursor": {
+      "Description": "由 AI 驱动的代码编辑器（基于 VS Code）具有代理编码功能和针对开发工作流程的集成 AI 辅助。"
+    },
+    "dockerdesktop": {
+      "Description": "Docker Desktop 提供了用于在 Windows 上构建、运行和测试容器化应用程序的本地环境。"
+    },
+    "temurin21": {
+      "Description": "Eclipse Temurin 21 (LTS) 是一个生产就绪的开源 OpenJDK 发行版。"
+    },
+    "git": {
+      "Description": "Git 是一种分布式版本控制系统，广泛用于跟踪软件开发过程中源代码的更改。"
+    },
+    "githubcli": {
+      "Description": "GitHub CLI 将拉取请求、问题、发布和其他 GitHub 工作流程带到终端。"
+    },
+    "githubdesktop": {
+      "Description": "GitHub Desktop 是一个可视化 Git 客户端，通过易于使用的界面简化了 GitHub 存储库上的协作。"
+    },
+    "golang": {
+      "Description": "Go（或 Golang）是一种静态类型、编译型编程语言，旨在简单、可靠和高效。"
+    },
+    "lazygit": {
+      "Description": "git 命令的简单终端 UI。"
+    },
+    "neovim": {
+      "Description": "Neovim 是一个高度可扩展的文本编辑器，是对原始 Vim 编辑器的改进。"
+    },
+    "nodejslts": {
+      "Description": "NodeJS LTS 为稳定可靠的服务器端 JavaScript 开发提供长期支持版本。"
+    },
+    "notepadplus": {
+      "Description": "Notepad++ 是一款免费的开源代码编辑器和记事本替代品，支持多种语言。"
+    },
+    "posh": {
+      "Description": "Oh My Posh 是适用于任何 shell 的跨平台提示主题引擎。"
+    },
+    "pnpm": {
+      "Description": "pnpm 是一个快速且节省磁盘空间的包管理器，适用于 JavaScript 和 Node.js 应用程序。"
+    },
+    "postman": {
+      "Description": "Postman 是一个 API 平台和桌面客户端，用于在 API 上进行设计、测试、记录和协作。"
+    },
+    "python3": {
+      "Description": "Python 是一种多功能编程语言，用于 Web 开发、数据分析、人工智能等。"
+    },
+    "rustlang": {
+      "Description": "Rust 是一种为安全性和性能而设计的编程语言，特别关注系统编程。"
+    },
+    "starship": {
+      "Description": "Starship 是适用于 PowerShell 和其他 shell 的快速、可定制、跨平台提示符。"
+    },
+    "uv": {
+      "Description": "uv 是一个用 Rust 编写的快速 Python 包和项目管理器。"
+    },
+    "visualstudio2022": {
+      "Description": "Visual Studio 2022 是一个用于构建、调试和部署应用程序的集成开发环境 (IDE)。"
+    },
+    "vscode": {
+      "Description": "Visual Studio Code 是一款免费的开源代码编辑器，支持多种编程语言。"
+    },
+    "winmerge": {
+      "Description": "WinMerge 是一款适用于 Windows 的开源可视化文件和文件夹差异与合并实用程序。"
+    },
+    "drawio": {
+      "Description": "draw.io Desktop 是一款免费的离线图表应用程序，用于绘制流程图、架构图和 ER 图。"
+    },
+    "joplin": {
+      "Description": "Joplin 是一款具有同步功能的开源笔记和待办事项应用程序。"
+    },
+    "libreoffice": {
+      "Description": "LibreOffice 是一款功能强大且免费的办公套件，与其他主要办公套件兼容。"
+    },
+    "obsidian": {
+      "Description": "Obsidian 是一款功能强大的笔记和知识管理应用程序。"
+    },
+    "onlyoffice": {
+      "Description": "ONLYOFFICE Desktop 是一款用于文档编辑和协作的综合办公套件。"
+    },
+    "zotero": {
+      "Description": "Zotero 是一款免费且易于使用的工具，可帮助您收集、组织、引用和共享您的研究材料。"
+    },
+    "aimp": {
+      "Description": "AIMP 是一款功能丰富的音乐播放器，支持各种音频格式、播放列表和可自定义的用户界面。"
+    },
+    "audacity": {
+      "Description": "Audacity 是一款免费开源音频编辑软件，以其强大的录音和编辑功能而闻名。"
+    },
+    "blender": {
+      "Description": "Blender 是一款功能强大的开源 3D 创建套件，提供建模、雕刻、动画和渲染工具。"
+    },
+    "eartrumpet": {
+      "Description": "EarTrumpet 是一款适用于 Windows 的音频控制应用程序，提供简单直观的界面来管理声音设置。"
+    },
+    "foobar": {
+      "Description": "foob​​ar2000 是一款高度可定制和可扩展的 Windows 音乐播放器，以其模块化设计和高级功能而闻名。"
+    },
+    "gimp": {
+      "Description": "GIMP 是一种多功能开源光栅图形编辑器，用于照片修饰、图像编辑和图像合成等任务。"
+    },
+    "handbrake": {
+      "Description": "HandBrake 是一款开源视频转码器，允许您将视频从几乎任何格式转换为广泛支持的编解码器。"
+    },
+    "klite": {
+      "Description": "K-Lite Codec Pack Standard 是音频和视频编解码器及相关工具的集合，为媒体播放提供了必要的组件。"
+    },
+    "obs": {
+      "Description": "OBS Studio 是一款用于视频录制和直播的免费开源软件。它支持实时视频/音频捕获和混合，使其受到内容创作者的欢迎。"
+    },
+    "Paintdotnet": {
+      "Description": "Paint.NET 是一款适用于 Windows 的免费图像和照片编辑软件。它具有直观的用户界面并支持各种强大的编辑工具。"
+    },
+    "shotcut": {
+      "Description": "Shotcut 是一款免费、开源、跨平台的非线性视频编辑器，支持 4K 时间线。"
+    },
+    "spotify": {
+      "Description": "Spotify 是一项数字音乐流媒体服务，可即时访问数百万首歌曲和播客。"
+    },
+    "battlenet": {
+      "Description": "Battle.net 是动视暴雪创建和开发的游戏启动器"
+    },
+    "eaapp": {
+      "Description": "EA App 是一个访问和玩 Electronic Arts 游戏的平台。"
+    },
+    "epicgames": {
+      "Description": "Epic Games Launcher 是用于访问和玩 Epic Games Store 游戏的客户端。"
+    },
+    "gog": {
+      "Description": "GOG Galaxy 是一款游戏客户端，提供无 DRM 的游戏、附加内容等。"
+    },
+    "heroiclauncher": {
+      "Description": "Heroic Games Launcher 是 Epic Games Store 的开源替代游戏启动器。"
+    },
+    "playnite": {
+      "Description": "Playnite 是一款开源视频游戏库管理器，其目标很简单：为所有游戏提供统一的界面。"
+    },
+    "prismlauncher": {
+      "Description": "Prism Launcher 是一款开源 Minecraft 启动器，能够管理多个实例、帐户和 mod。"
+    },
+    "roblox": {
+      "Description": "Roblox 是一个平台和游戏创建系统，允许用户创建和玩社区开发的游戏。"
+    },
+    "steam": {
+      "Description": "Steam 是一个用于购买和玩视频游戏的数字发行平台，提供多人游戏、视频流等。"
+    },
+    "ubisoft": {
+      "Description": "Ubisoft Connect 是 Ubisoft 的数字发行和在线游戏服务，提供对 Ubisoft 游戏和服务的访问。"
+    },
+    "cpuz": {
+      "Description": "CPU-Z 是一款适用于 Windows 的系统监控和诊断工具。它提供有关计算机硬件组件的详细信息，包括 CPU、内存和主板。"
+    },
+    "ddu": {
+      "Description": "Display Driver Uninstaller (DDU) 是一款用于彻底卸载 NVIDIA、AMD 和 Intel 显卡驱动程序的工具。它对于解决与图形驱动程序相关的问题非常有用。"
+    },
+    "gpuz": {
+      "Description": "GPU-Z 提供有关显卡和 GPU 的详细信息。"
+    },
+    "gsudo": {
+      "Description": "gsudo 与 Windows 中的 sudo 等效。它允许您直接在当前控制台窗口中以提升的管理权限运行命令。"
+    },
+    "hwinfo": {
+      "Description": "HWiNFO 为 Windows 提供全面的硬件信息和诊断。"
+    },
+    "msiafterburner": {
+      "Description": "MSI Afterburner 是一款具有高级功能的显卡超频实用程序。"
+    },
+    "nmap": {
+      "Description": "Nmap（Network Mapper）是一个用于网络探索和安全审计的开源工具。它发现网络上的设备并提供有关其端口和服务的信息。"
+    },
+    "protonvpn": {
+      "Description": "Proton VPN 是一种无日志 VPN 服务，可通过 Secure Core 和 Tor over VPN 等功能保护您的在线隐私。"
+    },
+    "putty": {
+      "Description": "PuTTY 是一款免费的开源终端仿真器、串行控制台和网络文件传输应用程序。支持SSH、Telnet、SCP等多种网络协议。"
+    },
+    "rufus": {
+      "Description": "Rufus 是一款实用程序，可帮助格式化和创建可启动 USB 驱动器，例如 USB 密钥或笔式驱动器。"
+    },
+    "simplewall": {
+      "Description": "Simplewall 是一款适用于 Windows 的免费开源防火墙应用程序。它允许用户控制和管理应用程序的入站和出站网络流量。"
+    },
+    "systeminformer": {
+      "Description": "一款免费、强大的多用途工具，可帮助您监控系统资源、调试软件和检测恶意软件。"
+    },
+    "tailscale": {
+      "Description": "Tailscale 客户端允许您使用 WireGuard® 连接所有设备，无需任何麻烦。 Tailscale 让一切变得像安装应用程序和登录一样简单。"
+    },
+    "ventoy": {
+      "Description": "Ventoy 是一个用于创建可启动 USB 驱动器的开源工具。它支持单个 USB 驱动器上的多个 ISO 文件，使其成为安装操作系统的多功能解决方案。"
+    },
+    "winscp": {
+      "Description": "WinSCP 是一款流行的 Windows 开源 SFTP、FTP 和 SCP 客户端。它允许在本地和远程计算机之间安全地传输文件。"
+    },
+    "wireguard": {
+      "Description": "WireGuard 是一种快速且现代的 VPN（虚拟专用网络）协议。它的目标是比其他 VPN 协议更简单、更高效，提供安全可靠的连接。"
+    },
+    "wireshark": {
+      "Description": "Wireshark 是一种广泛使用的开源网络协议分析器。它允许用户实时捕获和分析网络流量，提供对网络活动的详细见解。"
+    },
+    "dotnet8": {
+      "Description": ".NET Desktop Runtime 8 是运行使用 .NET 8 开发的应用程序所需的运行时环境。"
+    },
+    "dotnet9": {
+      "Description": ".NET Desktop Runtime 9 是运行使用 .NET 9 开发的应用程序所需的运行时环境。"
+    },
+    "powershell": {
+      "Description": "PowerShell 是一种专为系统管理员设计的任务自动化框架和脚本语言，提供强大的命令行功能。"
+    },
+    "powertoys": {
+      "Description": "PowerToys 是一组供高级用户提高工作效率的实用程序，其中包括 FancyZones、PowerRename 等工具。"
+    },
+    "processexplorer": {
+      "Description": "Process Explorer 是一个任务管理器和系统监视器。"
+    },
+    "processmonitor": {
+      "Description": "SysInternals Process Monitor 是一种高级监视工具，可显示实时文件系统、注册表和进程/线程活动。"
+    },
+    "tcpview": {
+      "Description": "SysInternals TCPView 是一个网络监控工具，可显示系统上所有 TCP 和 UDP 端点的详细列表。"
+    },
+    "vc2015_32": {
+      "Description": "Visual C++ 2015-2022 32 位可再发行软件包安装运行 32 位应用程序所需的 Visual C++ 库的运行时组件。"
+    },
+    "vc2015_64": {
+      "Description": "Visual C++ 2015-2022 64 位可再发行软件包安装运行 64 位应用程序所需的 Visual C++ 库的运行时组件。"
+    },
+    "terminal": {
+      "Description": "Windows Terminal 是面向命令行用户的现代、快速且高效的终端应用程序，支持多个选项卡、窗格等。"
+    },
+    "jellyfinmediaplayer": {
+      "Description": "Jellyfin Media Player 是 Jellyfin 媒体服务器的客户端应用程序，提供对媒体库的访问。"
+    },
+    "localsend": {
+      "Description": "AirDrop 的开源跨平台替代品。"
+    },
+    "moonlight": {
+      "Description": "Moonlight/GameStream 客户端允许您通过本地网络将 PC 游戏流式传输到其他设备。"
+    },
+    "sunshine": {
+      "Description": "Sunshine 是一款 GameStream 服务器，可让您在 Android 设备上远程玩 PC 游戏，并提供低延迟流媒体。"
+    },
+    "syncthing": {
+      "Description": "Syncthing 是一种去中心化的点对点文件同步工具，可以直接跨设备安全地同步文件，无需云服务器，并通过本地 Web 界面进行管理。"
+    },
+    "fxsound": {
+      "Title": "",
+      "Description": "系统级音频增强与均衡器工具，可提升扬声器和耳机的音量、清晰度与低音表现。"
+    },
+    "twinkletray": {
+      "Title": "",
+      "Description": "系统托盘工具，通过 DDC/CI 在同一滑块中调节多个外接显示器的亮度。"
+    },
+    "flowlauncher": {
+      "Title": "",
+      "Description": "适用于 Windows 的高速键盘启动器、文件搜索器、计算器及插件命令面板。"
+    },
+    "copyq": {
+      "Title": "",
+      "Description": "支持历史搜索、置顶标签页、分类标记、编辑与脚本的高级剪贴板管理器。"
+    },
+    "windhawk": {
+      "Title": "",
+      "Description": "模块化 Windows 定制平台，安全调整任务栏、开始菜单和资源管理器行为。"
+    },
+    "bitwarden": {
+      "Title": "",
+      "Description": "开源、端到端加密且支持跨设备云同步的密码与通行密钥管理器。"
+    },
+    "ytdlp": {
+      "Title": "",
+      "Description": "功能丰富的开源命令行音视频下载器，支持数千个网站。"
+    },
+    "ffmpeg": {
+      "Title": "",
+      "Description": "全功能跨平台命令行多媒体工具集，用于转换、录制、剪辑、封装和推流音视频。"
+    },
+    "losslesscut": {
+      "Title": "",
+      "Description": "基于 FFmpeg 的超快无损音视频剪辑器，无需重新编码即可分割与合并。"
+    },
+    "zoomit": {
+      "Title": "",
+      "Description": "Sysinternals 屏幕缩放、实时标注绘图及倒计时演示工具。"
+    },
+    "notion": {
+      "Title": "",
+      "Description": "集笔记、文档、知识库、数据库和项目任务于一体的协作工作区桌面应用。"
+    },
+    "figma": {
+      "Title": "",
+      "Description": "支持协作的 UI/UX 界面设计、矢量原型制作与设计系统桌面应用。"
+    }
+  },
+  "Tweaks": {
+    "FC_DisableFileExplorerAds": {
+      "Title": "禁用文件资源管理器广告",
+      "Description": "禁用文件资源管理器状态栏中的同步提供程序通知（OneDrive 广告）。"
+    },
+    "FC_DisableFinishSetupAds": {
+      "Title": "禁用完成设置广告",
+      "Description": "创建用户配置文件后阻止 Windows 显示设置提示和广告。"
+    },
+    "FC_DisableLockScreenAds": {
+      "Title": "禁用锁屏广告",
+      "Description": "删除 Windows Spotlight 广告并覆盖锁定屏幕。"
+    },
+    "FC_DisablePersonalizedAds": {
+      "Title": "禁用个性化广告",
+      "Description": "关闭用于跨应用个性化广告的广告 ID。"
+    },
+    "FC_DisableSettingsAppAds": {
+      "Title": "禁用设置应用程序广告",
+      "Description": "从“设置”应用中删除 Microsoft 帐户、Office 和应用建议。"
+    },
+    "FC_DisableStartMenuAds": {
+      "Title": "禁用开始菜单广告",
+      "Description": "从“开始”菜单中删除应用推荐和广告 (Windows 11)。"
+    },
+    "FC_DisableTailoredExperiences": {
+      "Title": "禁用定制体验",
+      "Description": "阻止 Microsoft 使用诊断数据来显示个性化提示、广告和建议。"
+    },
+    "FC_DisableTipsandSuggestions": {
+      "Title": "禁用提示和建议",
+      "Description": "关闭锁定屏幕和通知中显示的 Windows 提示和建议。"
+    },
+    "FC_DisableWelcomeExperienceAds": {
+      "Title": "禁用欢迎体验广告",
+      "Description": "隐藏 Windows 更新后的“新增功能”和欢迎体验。"
+    },
+    "FC_DisableAIServiceAutostart": {
+      "Title": "禁用AI服务自动启动",
+      "Description": "将 Windows AI 结构服务设置为按需启动，而不是随 Windows 一起启动。需要它的功能仍然会启动它，只是它们不再从启动时保留内存。"
+    },
+    "FC_DisableChromeAIFeatures": {
+      "Title": "禁用 Chrome AI 功能",
+      "Description": "通过 Google 文档的策略关闭 Google Chrome 的 Gemini 部分，包括本地模型、历史搜索和地址栏中的 AI 条目。"
+    },
+    "FC_DisableClickToDo": {
+      "Title": "禁用“点击执行”",
+      "Description": "关闭“单击待办事项”叠加层，当您按住 Windows 键并单击时，该叠加层可对屏幕上的任何内容提供 AI 操作。选择和复制的工作方式与以前一样。"
+    },
+    "FC_DisableCopilotonTaskbar": {
+      "Title": "在任务栏上禁用 Copilot",
+      "Description": "通过策略从任务栏中删除 Copilot 按钮。"
+    },
+    "FC_DisableEdgeAIFeatures": {
+      "Title": "禁用边缘 AI 功能",
+      "Description": "关闭 Microsoft Edge 的 Copilot 部分，包括浏览器将交给助手的页面内容、Copilot 聊天图标、AI 历史搜索和本地语言模型。"
+    },
+    "FC_DisableNotepadAIFeatures": {
+      "Title": "禁用记事本 AI 功能",
+      "Description": "从记事本中删除副驾驶条目，因此重写和总结不再发送文本。"
+    },
+    "FC_DisablePaintAIFeatures": {
+      "Title": "禁用 Paint AI 功能",
+      "Description": "删除 Cocreator、图像创建器、生成填充、生成擦除和从绘画中删除背景。 Paint 中的其他所有内容都保持原样。"
+    },
+    "FC_DisableRecall": {
+      "Title": "禁用召回",
+      "Description": "在 Copilot+ PC 上保持 Recall 处于关闭状态。 Recall 每隔几秒拍摄一次屏幕图片并使其可搜索。这会阻止其打开及其背后的分析。"
+    },
+    "FC_DisableSearchBoxSuggestions": {
+      "Title": "禁用搜索框建议",
+      "Description": "关闭“开始”菜单搜索框中基于网络的建议以保护隐私。"
+    },
+    "FC_DisableEdgeBrowserSignin": {
+      "Title": "禁用 Edge 浏览器登录",
+      "Description": "阻止 Microsoft Edge 提示用户使用 Microsoft 帐户登录。"
+    },
+    "FC_DisableEdgeDefaultTopSites": {
+      "Title": "禁用 Edge 默认热门站点",
+      "Description": "在 Edge 新标签页上隐藏默认的顶级站点快捷方式（例如 MSN、Office）。"
+    },
+    "FC_DisableEdgeDefaultBrowserPrompt": {
+      "Title": "禁用 Edge 默认浏览器提示",
+      "Description": "阻止 Edge 提示用户将其设置为默认浏览器。"
+    },
+    "FC_DisableEdgeCollections": {
+      "Title": "禁用边缘集合",
+      "Description": "禁用 Microsoft Edge 中的集合功能。"
+    },
+    "FC_DisableEdgeShoppingAssistant": {
+      "Title": "禁用边缘购物助手",
+      "Description": "关闭 Edge 中的价格比较和购物助理侧边栏。"
+    },
+    "FC_DisableEdgeFirstRunExperience": {
+      "Title": "禁用 Edge 首次运行体验",
+      "Description": "跳过全新 Edge 安装或更新后出现的欢迎/首次运行页面。"
+    },
+    "FC_DisableEdgeGamerMode": {
+      "Title": "禁用边缘玩家模式",
+      "Description": "禁用 Microsoft Edge 中的玩家模式功能。"
+    },
+    "FC_DisableEdgeHubsSidebar": {
+      "Title": "禁用边缘集线器侧边栏",
+      "Description": "从 Microsoft Edge 中删除集线器侧边栏（“发现”、“工具”等）。"
+    },
+    "FC_DisableEdgeImportonLaunch": {
+      "Title": "启动时禁用边缘导入",
+      "Description": "防止 Edge 在每次启动时显示导入数据对话框。"
+    },
+    "FC_DisableEdgeStartupBoost": {
+      "Title": "禁用边缘启动加速",
+      "Description": "关闭 Edge Startup Boost，这样 Edge 会在关闭后保持在后台运行。"
+    },
+    "FC_DisableEdgeNewTabQuickLinks": {
+      "Title": "禁用 Edge 新选项卡快速链接",
+      "Description": "隐藏 Edge 新标签页上的快速链接快捷方式。"
+    },
+    "FC_DisableEdgeUserFeedback": {
+      "Title": "禁用边缘用户反馈",
+      "Description": "阻止用户从 Edge 向 Microsoft 提交反馈。"
+    },
+    "FC_HideDriveLetters": {
+      "Title": "隐藏驱动器盘符",
+      "Description": "显示驱动器名称，前面不带字母，因此此电脑读取 Windows 而不是 Windows (C:)。无论您在何处键入路径，这些字母都会继续有效。"
+    },
+    "FC_HideDuplicateRemovableDrives": {
+      "Title": "隐藏重复的可移动驱动器",
+      "Description": "删除 USB 记忆棒在导航窗格中出现的第二个条目，该条目已位于“此电脑”下方。"
+    },
+    "FC_HideGalleryfromNavigationPane": {
+      "Title": "从导航窗格隐藏图库",
+      "Description": "将图库条目移出导航窗格。您的照片保留在原处。"
+    },
+    "FC_HideHomefromNavigationPane": {
+      "Title": "从导航窗格隐藏主页",
+      "Description": "将主页条目移出导航窗格，该窗格列出了最近的文件和推荐的文件。"
+    },
+    "FC_HideOneDrivefromNavigationPane": {
+      "Title": "从导航窗格隐藏 OneDrive",
+      "Description": "将 OneDrive 条目从导航窗格中取出。没有任何内容被取消链接，也没有任何内容被删除，该文件夹只是不再固定在那里。"
+    },
+    "FC_OpenFileExplorerinThisPC": {
+      "Title": "在此电脑中打开文件资源管理器",
+      "Description": "在这台电脑上而不是在主页上打开文件资源管理器，因此驱动器是您首先看到的。"
+    },
+    "FC_RemoveGiveAccessTofromContextMenu": {
+      "Title": "从上下文菜单中删除授予访问权限",
+      "Description": "从文件、文件夹和驱动器的右键菜单中删除共享子菜单。共享本身通过“属性”对话框继续工作。"
+    },
+    "FC_RemoveIncludeinLibraryfromContextMenu": {
+      "Title": "从上下文菜单中删除包含在库中",
+      "Description": "从文件夹的右键菜单中删除库条目。图书馆本身仍然存在。"
+    },
+    "FC_ShowFileExtensions": {
+      "Title": "显示文件扩展名",
+      "Description": "在每个名称的末尾显示文件类型，这就是您如何看待发票.pdf.exe 是一个程序的方式。"
+    },
+    "FC_ShowHiddenFilesandFolders": {
+      "Title": "显示隐藏文件和文件夹",
+      "Description": "显示 Windows 看不见的文件和文件夹。系统文件保持隐藏状态，它们有自己的开关。"
+    },
+    "FC_DisableGameBar": {
+      "Title": "禁用游戏栏",
+      "Description": "阻止游戏栏叠加层在 Win+G 上打开并在游戏开始时停止向您打招呼。游戏模式本身未受影响。"
+    },
+    "FC_DisableGameDVR": {
+      "Title": "禁用游戏 DVR",
+      "Description": "禁用 Xbox 游戏 DVR 后台录制，这会降低游戏性能和 CPU 使用率。"
+    },
+    "FC_DisablePowerThrottling": {
+      "Title": "禁用功率节流",
+      "Description": "禁用电源限制，以便 CPU 所有进程全速运行，从而提高性能。"
+    },
+    "FC_OptimizeVisualEffectsforPerformance": {
+      "Title": "优化视觉效果以提高性能",
+      "Description": "拖动时关闭窗口、任务栏和预览动画以及窗口内容。然后“性能选项”对话框将显示“自定义”，因为它就是这样。"
+    },
+    "FC_DisableActivityHistory": {
+      "Title": "禁用活动历史记录",
+      "Description": "阻止 Windows 记录时间线功能的活动（打开的应用程序、使用的文件）。"
+    },
+    "FC_DisableAppLaunchTracking": {
+      "Title": "禁用应用程序启动跟踪",
+      "Description": "防止 Windows 跟踪您启动的应用程序以获得个性化的“开始”菜单建议。"
+    },
+    "FC_ReduceDiagnosticData": {
+      "Title": "减少诊断数据",
+      "Description": "将发送给 Microsoft 的 Windows 诊断和遥测数据限制在允许的最低水平。"
+    },
+    "FC_DisableFindMyDevice": {
+      "Title": "禁用“查找我的设备”",
+      "Description": "阻止 Windows 报告此设备的位置，以便可以从 Microsoft 帐户找到它。您将失去定位被盗笔记本电脑的方法。"
+    },
+    "FC_DisableLocationTracking": {
+      "Title": "禁用位置跟踪",
+      "Description": "禁用设备上所有应用程序的 Windows 位置服务。"
+    },
+    "FC_DisableLockScreenSlideshow": {
+      "Title": "禁用锁屏幻灯片",
+      "Description": "禁用可以使用个人照片的锁屏幻灯片。"
+    },
+    "FC_DisableNarratorOnlineServices": {
+      "Title": "禁用讲述人在线服务",
+      "Description": "阻止 Windows 讲述人向 Microsoft 在线服务发送数据。"
+    },
+    "FC_DisableNotificationBanners": {
+      "Title": "禁用通知横幅",
+      "Description": "使应用程序和 Windows 本身的弹出横幅静音。通知中心仍然会收集它们，因此不会丢失任何内容，只是停止中断。"
+    },
+    "FC_DisableOnlineSpeechRecognition": {
+      "Title": "禁用在线语音识别",
+      "Description": "关闭基于云的语音识别和输入个性化。"
+    },
+    "FC_DisableSilentAppInstallation": {
+      "Title": "禁用静默应用程序安装",
+      "Description": "阻止 Windows 在后台静默安装建议的应用程序。"
+    },
+    "FC_DisableWindowsSpotlightLockScreen": {
+      "Title": "禁用 Windows Spotlight 锁定屏幕",
+      "Description": "关闭在锁定屏幕上显示 Microsoft 策划的图像和提示的 Windows Spotlight。"
+    },
+    "FC_ShowBSODDetails": {
+      "Title": "显示蓝屏详细信息",
+      "Description": "在蓝屏死机上显示技术详细信息（停止代码、参数），而不是笑脸。"
+    },
+    "FC_EnableLongPaths": {
+      "Title": "启用长路径",
+      "Description": "解除清单声明长路径支持的程序的 260 个字符路径限制。程序在启动时读取一次该值，因此只有重新启动才能使其在所有地方都适用。"
+    },
+    "FC_DisableHibernation": {
+      "Title": "禁用休眠",
+      "Description": "禁用休眠，这会删除 hiberfil.sys 并释放与 RAM 一样多的磁盘空间。快速启动使用相同的文件并随之关闭，因此下次启动是完整的启动。"
+    },
+    "FC_ReduceMenuShowDelay": {
+      "Title": "减少菜单显示延迟",
+      "Description": "将子菜单悬停延迟设置为 10 毫秒。 Windows 默认值为 400 毫秒。如果您的当前值已经低于 10 毫秒，应用此值会增加它。"
+    },
+    "FC_DisableNetworkThrottling": {
+      "Title": "禁用网络限制",
+      "Description": "消除了 Windows 多媒体网络限制，该限制可能会限制后台任务的网络吞吐量。"
+    },
+    "FC_SpeedUpShutdown": {
+      "Title": "加速关机",
+      "Description": "将 Windows 关闭时等待服务停止的时间从 5000 毫秒减少到 1000 毫秒。"
+    },
+    "FC_OptimizeMultimediaCPUPriority": {
+      "Title": "优化多媒体CPU优先级",
+      "Description": "为后台任务保留 10% 的 CPU 时间，而不是 Windows 默认的 20%，为游戏和多媒体提供更多空间。如果您的当前值已经低于 10，应用此值将降低优先级。"
+    },
+    "FC_ShowVerboseStatusMessages": {
+      "Title": "显示详细状态消息",
+      "Description": "显示详细的启动和关闭状态消息，而不是通用的“请稍候...”屏幕。"
+    },
+    "FC_DisableAutomaticDeviceEncryption": {
+      "Title": "禁用自动设备加密",
+      "Description": "阻止 Windows 在安装过程中或首次使用 Microsoft 帐户登录期间自行打开设备加密。已加密的驱动器将保持这种状态，因此，如果您需要的话，请自行解密。"
+    },
+    "FC_DisableEnhancePointerPrecision": {
+      "Title": "禁用增强指针精度",
+      "Description": "关闭鼠标加速，因此相同的手部移动始终在屏幕上移动相同的距离。这三个值属于同一组，Windows 在您登录时会读取它们。"
+    },
+    "FC_DisableStickyKeysShortcut": {
+      "Title": "禁用粘滞键快捷键",
+      "Description": "停止按五次 Shift 来提供粘滞键，即中断游戏和打字的提示。粘滞键本身在辅助功能设置中保持可用。"
+    },
+    "FC_DisableStorageSense": {
+      "Title": "禁用存储感知",
+      "Description": "阻止 Storage Sense 按自己的计划清空回收站和下载文件夹。这是作为策略编写的，因此设置中的开关随后呈灰色。"
+    },
+    "FC_AlignTaskbarLeft": {
+      "Title": "任务栏左对齐",
+      "Description": "将任务栏图标移回左边缘，在 Windows 10 中它们是可以承受的。默认配置文件对此没有任何价值，因此重置会将其删除并将决定权留给 Windows。"
+    },
+    "FC_AlwaysShowAllTrayIcons": {
+      "Title": "始终显示所有托盘图标",
+      "Description": "显示所有通知区域图标，而不是将它们隐藏在 ^ 箭头后面。 （仅限 Windows 10）"
+    },
+    "FC_DisableNewsandInterests": {
+      "Title": "禁用新闻和兴趣",
+      "Description": "从 Windows 10 任务栏中删除天气/新闻小部件。 （仅限 Windows 10）"
+    },
+    "FC_RemoveMeetNowButton": {
+      "Title": "删除“立即开会”按钮",
+      "Description": "隐藏系统托盘中的“立即开会”（视频通话）按钮。 （仅限 Windows 10）"
+    },
+    "FC_HideSearchfromTaskbar": {
+      "Title": "从任务栏隐藏搜索",
+      "Description": "从任务栏、字段和图标中完全删除搜索。搜索仍然从“开始”菜单或使用 Win+S 打开。"
+    },
+    "FC_ShowSearchIconOnly": {
+      "Title": "仅显示搜索图标",
+      "Description": "将搜索字段缩小为单个图标，从而使任务栏恢复原来的宽度，而不会完全隐藏搜索。"
+    },
+    "FC_HideTaskViewButton": {
+      "Title": "隐藏任务视图按钮",
+      "Description": "从任务栏中删除“任务视图”按钮。"
+    },
+    "FC_EnableEndTaskonTaskbar": {
+      "Title": "启用任务栏上的结束任务",
+      "Description": "在任务栏右键菜单中添加“结束任务”选项，以快速终止进程。 （仅限 Windows 11）"
+    },
+    "FC_UseSmallTaskbarIcons": {
+      "Title": "使用小任务栏图标",
+      "Description": "减小任务栏图标大小，使任务栏更加紧凑。 （仅限 Windows 10）"
+    },
+    "FC_ReturntoLastActiveWindowonClick": {
+      "Title": "单击时返回上一个活动窗口",
+      "Description": "单击分组任务栏按钮将返回您上次使用的窗口，而不是打开缩略图行。悬停仍然显示该组的所有窗口。"
+    },
+    "FC_DisableBingSearchinStartMenu": {
+      "Title": "在开始菜单中禁用 Bing 搜索",
+      "Description": "停止“开始”菜单向 Bing/网络发送键入的搜索查询。"
+    },
+    "FC_EnableDarkMode": {
+      "Title": "启用深色模式",
+      "Description": "将 Windows 及其应用程序切换为深色配色方案。附带的默认主题将两者设置为浅色，这就是重置后恢复的效果。"
+    },
+    "FC_EnableClassicContextMenus": {
+      "Title": "启用经典上下文菜单",
+      "Description": "在 Windows 11 中恢复完整的 Windows 10 风格的右键单击上下文菜单。（仅限 Windows 11）"
+    },
+    "FC_DisableLockScreen": {
+      "Title": "禁用锁屏",
+      "Description": "唤醒时跳过锁定屏幕并直接进入登录屏幕。"
+    },
+    "FC_ShowMostUsedAppsinStartMenu": {
+      "Title": "在开始菜单中显示最常用的应用程序",
+      "Description": "强制“开始”菜单中最常用的列表保持可见。该策略取 1 为显示，2 为隐藏；如果没有它，则由“设置”中的开关决定。"
+    },
+    "FC_DisableSnapLayoutsWhenDragging": {
+      "Title": "拖动时禁用捕捉布局",
+      "Description": "当您将窗口拖到屏幕的顶部边缘时，阻止布局栏下拉。拖到角落仍然会断线。"
+    },
+    "FC_DisableSnapSuggestions": {
+      "Title": "禁用快照建议",
+      "Description": "捕捉一个窗口后，Windows 会为屏幕的空闲一半提供剩余的窗口。这会关闭该优惠。最大化按钮上的布局是单独的设置。"
+    },
+    "FC_DisableSnapAssistFlyout": {
+      "Title": "禁用捕捉辅助弹出按钮",
+      "Description": "禁用将鼠标悬停在最大化按钮上时出现的捕捉布局弹出按钮。"
+    },
+    "FC_HideEdgeTabsinAltTab": {
+      "Title": "隐藏 Alt 选项卡中的边缘选项卡",
+      "Description": "保留 Alt Tab 打开窗口并保留浏览器选项卡，因此切换器不再充满页面。"
+    },
+    "FC_DisableTransparencyEffects": {
+      "Title": "禁用透明效果",
+      "Description": "关闭半透明任务栏、开始菜单和窗口背景。表面变得坚固，这减少了作曲家在弱图形上的工作量。"
+    },
+    "FC_HideSettingsHomePage": {
+      "Title": "隐藏设置主页",
+      "Description": "从“设置”应用程序中删除主页，以便它在系统上打开并且不显示推荐卡。该值是页面列表，应用它会替换之前包含的列表。"
+    },
+    "FC_SetStartMenutoMorePinsLayout": {
+      "Title": "将开始菜单设置为更多引脚布局",
+      "Description": "设置 Windows 11 开始菜单以显示更多固定应用程序和更少推荐。"
+    },
+    "FC_DisableStartMenuPhoneCompanion": {
+      "Title": "禁用开始菜单 Phone Companion",
+      "Description": "隐藏 Windows 11 在“开始”菜单右侧打开的手机配套面板。与“设置”>“个性化”>“开始”>“同伴”下的切换结果相同。"
+    },
+    "FC_KeepUpdatePauseAvailable": {
+      "Title": "保持更新暂停可用",
+      "Description": "提高暂停限制，以便“设置”提供较长的“暂停更新”期限，而不是仅一周。"
+    },
+    "FC_NeverRestartWhileSignedIn": {
+      "Title": "登录后切勿重新启动",
+      "Description": "当某人仍处于登录状态时，阻止 Windows 自行重新启动以完成更新。"
+    },
+    "FC_DownloadUpdatesButAskBeforeInstalling": {
+      "Title": "下载更新但安装前询问",
+      "Description": "不断下载更新，但等待您点击安装它们，而不是按照自己的计划进行安装。"
+    },
+    "FC_DoNotIncludeDriversinUpdates": {
+      "Title": "不要在更新中包含驱动程序",
+      "Description": "将驱动程序更新排除在 Windows 更新之外，因此不会在您背后更换可用的驱动程序。"
+    },
+    "FC_DoNotRestartDevicesAutomatically": {
+      "Title": "不要自动重启设备",
+      "Description": "阻止 Windows 在活动时间之外更新后安排的自动重新启动。"
+    },
+    "FC_DoNotInstallUpdatesEarly": {
+      "Title": "不要过早安装更新",
+      "Description": "关闭“一旦有最新更新就立即获取”，因此这台电脑会等待定期推出，而不是进行第一波更新。"
+    },
+    "FC_DownloadUpdatesOnlyFromMicrosoft": {
+      "Title": "仅从 Microsoft 下载更新",
+      "Description": "仅将交付优化切换到 Microsoft 服务器，因此这台电脑既不会从其他计算机中提取更新部件，也不会将其提供给其他计算机。"
+    },
+    "FC_DoNotDownloadDeviceIconsandInfo": {
+      "Title": "请勿下载设备图标和信息",
+      "Description": "阻止 Windows 获取新连接的硬件的图标、名称和应用程序建议。设备仍然可以工作，只是显示一个通用图标。"
+    },
+    "WPFTweaksHiber": {
+      "Title": "休眠 - 禁用",
+      "Description": "休眠实际上适用于笔记本电脑，因为它会在关闭电脑之前保存内存中的内容。它真的不应该被使用。"
+    },
+    "WPFTweaksEdgeDebloat": {
+      "Title": "Microsoft Edge - 膨胀",
+      "Description": "禁用 Edge 中的各种遥测选项、弹出窗口和其他烦恼。"
+    },
+    "WPFTweaksTelemetry": {
+      "Title": "遥测 - 禁用",
+      "Description": "禁用 Microsoft 遥测。"
+    },
+    "WPFTweaksUTC": {
+      "Title": "日期和时间 - 将时间设置为 UTC",
+      "Description": "对于双启动计算机至关重要。修复了与 Linux 系统的时间同步。"
+    },
+    "WPFTweaksStorage": {
+      "Title": "存储感知 - 禁用",
+      "Description": "Storage Sense 自动删除临时文件。"
+    },
+    "WPFTweaksWindowsAI": {
+      "Title": "Windows AI - 禁用和删除",
+      "Description": "删除并禁用所有 AI 功能/包"
+    },
+    "WPFTweaksWPBT": {
+      "Title": "Windows 平台二进制表 (WPBT) - 禁用",
+      "Description": "如果启用，WPBT 允许您的计算机供应商在启动时执行程序，例如防盗软件、软件驱动程序以及在未经用户同意的情况下强制安装软件。带来潜在的安全风险。"
+    },
+    "WPFTweaksDisableIPv6": {
+      "Title": "IPv6 - 禁用",
+      "Description": "禁用 IPv6。"
+    },
+    "WPFTweaksDisableBGapps": {
+      "Title": "后台应用程序 - 禁用",
+      "Description": "禁止所有 Microsoft Store 应用程序在后台运行，从 Windows 11 开始，这必须单独完成。"
+    },
+    "WinForge_UltimatePerformance": {
+      "Title": "启用终极性能电源计划",
+      "Description": "激活终极性能电源方案，以实现更低的延迟和零 CPU 核心停放（建议在台式电脑上使用；恢复为平衡）。"
+    },
+    "FC_DisableWidgets": {
+      "Title": "禁用 Windows 11 小组件",
+      "Description": "通过系统策略禁用 Windows 11 小组件面板及任务栏入口。（仅限 Windows 11）"
+    },
+    "FC_DisableStartAccountNotifications": {
+      "Title": "禁用“开始”菜单账户通知",
+      "Description": "隐藏“开始”菜单个人资料图标上的 Microsoft 账户登录与备份提醒徽章。（仅限 Windows 11）"
+    },
+    "FC_DisableSearchHighlights": {
+      "Title": "禁用搜索亮点（Search Highlights）",
+      "Description": "从 Windows 搜索栏移除每日图标插画、热门横幅和推广亮点内容。"
+    },
+    "FC_DisableWindowsErrorReporting": {
+      "Title": "禁用 Windows 错误报告",
+      "Description": "阻止 Windows 收集应用程序崩溃转储和错误报告并发送给 Microsoft。"
+    },
+    "FC_DisableEdgeBackgroundMode": {
+      "Title": "禁用 Edge 后台模式",
+      "Description": "阻止 Microsoft Edge 在关闭所有窗口后继续驻留后台或预启动。"
+    },
+    "WinForge_DisableFastStartup": {
+      "Title": "禁用快速启动",
+      "Description": "关闭 Windows 快速启动（混合关机），使关机执行完整内核清理而不保留旧驱动状态。"
+    },
+    "WinForge_EnableNumLockOnBoot": {
+      "Title": "开机自动开启 NumLock",
+      "Description": "在 Windows 登录界面和系统启动时自动启用数字小键盘锁定。"
+    },
+    "WinForge_ShowSecondsInClock": {
+      "Title": "在任务栏时钟中显示秒数",
+      "Description": "在 Windows 任务栏系统托盘时钟中显示秒数（时:分:秒）。"
+    },
+    "WinForge_DisableDeliveryOptimizationP2P": {
+      "Title": "禁用传递优化 P2P 上传",
+      "Description": "阻止 Windows 更新将缓存的更新包通过局域网或互联网上传给其他电脑。"
+    },
+    "WinForge_DisableConsumerFeatures": {
+      "Title": "禁用 Windows 消费者体验功能",
+      "Description": "阻止 Microsoft Store 自动安装赞助应用、开始菜单推广和软着陆提示。"
+    },
+    "WinForge_DisableRemoteAssistance": {
+      "Title": "禁用 Windows 远程协助",
+      "Description": "禁用 Windows 远程协助邀请以减少远程支持暴露面。"
+    },
+    "WinForge_DisableCompatibilityTelemetry": {
+      "Title": "禁用兼容性与 CEIP 遥测",
+      "Description": "禁用应用程序兼容性遥测（CompatTelRunner / AIT / 清单）以及客户体验改善计划。"
+    },
+    "WinForge_DisableAutoPlay": {
+      "Title": "为所有媒体和设备禁用自动播放",
+      "Description": "阻止 Windows 在插入可移动驱动器、光盘或媒体设备时自动运行或打开。"
+    }
+  },
+  "Debloat": {
+    "Microsoft.GamingApp": {
+      "Description": "充当主要游戏库管理器、社交社区界面和 PC Game Pass 仪表板。"
+    },
+    "Microsoft.BingWeather": {
+      "Description": "显示当地实时天气跟踪、雷达图和历史气象预报。"
+    },
+    "Microsoft.XboxGamingOverlay": {
+      "Description": "提供可定制的游戏内状态小部件、音频平衡滑块、系统监控工具和游戏录制。"
+    },
+    "Microsoft.XboxSpeechToTextOverlay": {
+      "Description": "为游戏聊天网络提供系统级实时辅助字幕和语音到文本翻译。"
+    },
+    "Microsoft.XboxIdentityProvider": {
+      "Description": "管理连接游戏的 Xbox 网络用户身份验证和后台帐户验证。警告：删除此项可能会破坏依赖此身份验证管道的非 Xbox 游戏和应用程序的 Microsoft 帐户登录。"
+    },
+    "Microsoft.WindowsCalculator": {
+      "Description": "执行标准算术、科学运算、编程计算和单位转换。"
+    },
+    "Microsoft.Copilot": {
+      "Description": "推出 Microsoft AI 伴侣，提供上下文答案、创意写作帮助和智能网络搜索。"
+    },
+    "Microsoft.WindowsCamera": {
+      "Description": "通过连接的网络摄像头或成像硬件捕获照片并记录视频文件。"
+    },
+    "Microsoft.BingNews": {
+      "Description": "聚合突发新闻头条、个性化文章提要和世界时事。"
+    },
+    "Microsoft.Windows.Photos": {
+      "Description": "使用基本的颜色调整和相册创建工具组织、查看和裁剪本地图像。"
+    },
+    "Microsoft.StartExperiencesApp": {
+      "Description": "为 Windows Widgets 板提供支持，提供新闻、天气、体育和财经内容的个性化提要。"
+    },
+    "Microsoft.Xbox.TCUI": {
+      "Description": "为游戏中的单点登录流程提供核心帐户连接 UI 模块。警告：删除此项可能会破坏不需要 Xbox 应用程序的游戏和应用程序中的 Microsoft 帐户身份验证。"
+    },
+    "Microsoft.MicrosoftSolitaireCollection": {
+      "Description": "捆绑内置纸牌游戏模式，包括 Klondike、Spider、FreeCell、Pyramid 和 TriPeaks 以及日常挑战。"
+    },
+    "Microsoft.ZuneVideo": {
+      "Description": "用于购买或租赁媒体的默认视频播放器和店面。"
+    },
+    "Microsoft.ZuneMusic": {
+      "Description": "使用现代播放列表管理和投射功能播放本地音频和视频文件。"
+    },
+    "Microsoft.MicrosoftOfficeHub": {
+      "Description": "充当集中式启动器和仪表板，用于访问基于云的 Microsoft 365 应用程序和最新文档。"
+    },
+    "Microsoft.BingSearch": {
+      "Description": "将 Microsoft Bing 搜索功能和 Web 服务直接集成到操作系统中。"
+    },
+    "Microsoft.Windows.DevHome": {
+      "Description": "为软件开发人员环境设置、存储库同步和硬件小部件提供专用仪表板。"
+    },
+    "MicrosoftCorporationII.QuickAssist": {
+      "Description": "通过互联网连接实现安全的远程技术支持和屏幕共享。"
+    },
+    "Microsoft.GetHelp": {
+      "Description": "提供对自动故障排除指南、支持文档和直接 Microsoft 客户帮助的访问。"
+    },
+    "Microsoft.WindowsFeedbackHub": {
+      "Description": "允许用户直接向 Microsoft 提交错误报告、功能建议和诊断数据。"
+    },
+    "Microsoft.OutlookForWindows": {
+      "Description": "提供现代电子邮件管理、日历安排和联系人组织功能。"
+    },
+    "Clipchamp.Clipchamp": {
+      "Description": "提供用户友好的视频编辑器，带有内置模板、效果和时间线编辑工具。"
+    },
+    "MSTeams": {
+      "Description": "促进即时消息、视频会议、文件共享和工作区协作。"
+    },
+    "Microsoft.WindowsAlarms": {
+      "Description": "具有世界时钟、闹钟、倒计时器、秒表和专用的焦点会话跟踪。"
+    },
+    "Microsoft.WindowsSoundRecorder": {
+      "Description": "通过简单的麦克风调节控制来录制和修剪实时音频输入。"
+    },
+    "Microsoft.Paint": {
+      "Description": "提供内置数字草图、基本图像编辑和像素级图形操作工具。"
+    },
+    "Microsoft.ScreenSketch": {
+      "Description": "使用内置标记、图像裁剪和光学字符识别 (OCR) 捕获屏幕截图或屏幕录制。"
+    },
+    "Microsoft.WindowsNotepad": {
+      "Description": "提供轻量级文本编辑器，支持纯文本文件和代码片段的多选项卡。"
+    },
+    "Microsoft.Todos": {
+      "Description": "创建、跟踪和同步个人任务、智能列表和每日提醒。"
+    },
+    "MicrosoftWindows.CrossDevice": {
+      "Description": "管理与配对移动设备的系统级后台连接。删除此项可能会禁用跨设备功能，例如集成到 Windows 设置中的手机屏幕镜像、文件传输和移动热点切换。"
+    },
+    "Microsoft.PowerAutomateDesktop": {
+      "Description": "使用低代码可视化脚本自动执行重复的工作流程和桌面任务。"
+    },
+    "Microsoft.MicrosoftStickyNotes": {
+      "Description": "在桌面上创建快速、浮动的文本注释，并自动跨设备同步。"
+    },
+    "Microsoft.YourPhone": {
+      "Description": "将移动设备上的短信、电话通知、照片和通话同步到桌面。"
+    }
+  }
+}

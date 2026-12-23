@@ -1,9 +1,9 @@
 # WinForge Core Engine - Logging, Temp Workspace, Runspaces, Restore Point, Config Export/Import, Telemetry
 
 function Get-WinForgeTempDir {
-    <# Ensures and returns the central temporary workspace under %TEMP%\WinForge. #>
+    <# Ensures and returns the central temporary workspace under %TEMP%\WinForge (or $env:WINFORGE_TEMP for isolated tests). #>
     param([string]$SubFolder = "")
-    $dir = Join-Path $env:TEMP "WinForge"
+    $dir = if (-not [string]::IsNullOrWhiteSpace($env:WINFORGE_TEMP)) { $env:WINFORGE_TEMP } else { Join-Path $env:TEMP "WinForge" }
     if (-not [string]::IsNullOrWhiteSpace($SubFolder)) {
         $dir = Join-Path $dir $SubFolder
     }

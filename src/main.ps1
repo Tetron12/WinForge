@@ -12,7 +12,10 @@ if (-not $sync["IsCompiled"]) {
         $sync.LogFile = Join-Path $logDir "winforge.log"
     }
 
-    $funcFiles = Get-ChildItem -Path (Join-Path $rootDir "functions") -Filter "*.ps1" | Sort-Object Name
+    $funcFiles = @(
+        Get-ChildItem -Path (Join-Path $rootDir "src\core") -Filter "*.ps1" | Sort-Object Name
+        Get-ChildItem -Path (Join-Path $rootDir "src\ui") -Filter "*.ps1" | Sort-Object Name
+    )
     foreach ($f in $funcFiles) {
         . $f.FullName
     }
@@ -22,16 +25,23 @@ if (-not $sync["IsCompiled"]) {
         $raw = [System.IO.File]::ReadAllText($c.FullName, [System.Text.Encoding]::UTF8)
         $sync.configs[$c.BaseName] = $raw | ConvertFrom-Json
     }
+    $sync.LazyI18nPaths = @{}
+    $i18nDir = Join-Path $rootDir "config\i18n"
+    if (Test-Path -LiteralPath $i18nDir) {
+        foreach ($lf in (Get-ChildItem -Path $i18nDir -Filter "*.json" | Sort-Object Name)) {
+            $sync.LazyI18nPaths[$lf.BaseName] = $lf.FullName
+        }
+    }
 
     $assetsObj = [ordered]@{
         LogoPng   = ""
         LogoIco   = ""
     }
-    $logoPngPath = Join-Path $rootDir "winforge_logo.png"
+    $logoPngPath = Join-Path $rootDir ".github\logo.png"
     if (Test-Path $logoPngPath) { $assetsObj.LogoPng = [Convert]::ToBase64String([IO.File]::ReadAllBytes($logoPngPath)) }
     $sync.configs.assets = [pscustomobject]$assetsObj
 
-    $sync.XamlText = [System.IO.File]::ReadAllText((Join-Path $rootDir "xaml\MainWindow.xaml"), [System.Text.Encoding]::UTF8)
+    $sync.XamlText = [System.IO.File]::ReadAllText((Join-Path $rootDir "src\MainWindow.xaml"), [System.Text.Encoding]::UTF8)
 }
 
 function Invoke-WinForgeHeadlessPlan {
@@ -182,33 +192,7 @@ function Invoke-WinForgeHeadlessPlan {
             $hasAnyAppWork = ($extraWingetIds.Count -gt 0 -or $resolvedAppIds.Count -gt 0)
             $null = Invoke-WinForgeSmartMaintenance -SkipWinget:(-not $hasAnyAppWork)
         }
-        $hasAppWork = (-not $Revert) -and ($extraWingetIds.Count -gt 0 -or $resolvedAppIds.Count -gt 0)
-        $baselineStartupKeys = if ($hasAppWork -and $DisableNewStartup -and (Get-Command Get-WinForgeStartupItems -ErrorAction SilentlyContinue)) {
-            @(Get-WinForgeStartupItems | ForEach-Object { [string]$_.Key })
-        } else { @() }
-        $baselineShortcutPaths = if ($hasAppWork -and $CleanNewShortcuts -and (Get-Command Get-WinForgeDesktopShortcutSnapshot -ErrorAction SilentlyContinue)) {
-            @(Get-WinForgeDesktopShortcutSnapshot)
-        } else { @() }
-        if (-not $Revert -and $extraWingetIds.Count -gt 0) {
-            if (Resolve-WinForgeAutoWinget) {
-                foreach ($gPkg in $extraWingetIds) {
-                    $gCode = Invoke-WinForgeWingetInstallById -RawId $gPkg -Scope $WingetScope
-                    if (-not (Test-WinForgeWingetSuccessCode -ExitCode ([int]$gCode))) { $hadFailure = $true }
-                }
-            } else {
-                $hadFailure = $true
-            }
-        }
-        if (-not $Revert -and $resolvedAppIds.Count -gt 0) {
-            $appRes = Install-WinForgeApps -AppIds $resolvedAppIds -Scope $WingetScope
-            if ($appRes -and $appRes.Failed -gt 0) { $hadFailure = $true }
-        }
-        if ($hasAppWork -and $DisableNewStartup -and (Get-Command Disable-WinForgeNewStartupEntries -ErrorAction SilentlyContinue)) {
-            $null = Disable-WinForgeNewStartupEntries -BaselineKeys $baselineStartupKeys
-        }
-        if ($hasAppWork -and $CleanNewShortcuts -and (Get-Command Remove-WinForgeNewDesktopShortcuts -ErrorAction SilentlyContinue)) {
-            $null = Remove-WinForgeNewDesktopShortcuts -BaselinePaths $baselineShortcutPaths
-        }
+        # Stage 2: Tweaks, Update Policy, Power Plan, Hibernation, Hosts Guard & DNS
         $appliedTweaks = @()
         if ($targetTweakObjs.Count -gt 0) {
             if ($tweakAction -eq "Apply" -and (Get-Command New-WinForgeTweakSnapshot -ErrorAction SilentlyContinue)) {
@@ -241,11 +225,6 @@ function Invoke-WinForgeHeadlessPlan {
         if (-not $Revert -and ($null -ne $HostsGuard) -and (Get-Command Invoke-WinForgeHostsTelemetryGuard -ErrorAction SilentlyContinue)) {
             if (-not (Invoke-WinForgeHostsTelemetryGuard -Enable ([bool]$HostsGuard))) { $hadFailure = $true }
         }
-        if (-not $Revert -and $ServiceModes -and $ServiceModes.Count -gt 0 -and (Get-Command Set-WinForgeServiceStartMode -ErrorAction SilentlyContinue)) {
-            foreach ($sKey in $ServiceModes.Keys) {
-                if (-not (Set-WinForgeServiceStartMode -ServiceName $sKey -StartMode ([string]$ServiceModes[$sKey]) -IgnoreMissing -SkipIfDisabled)) { $hadFailure = $true }
-            }
-        }
         if (-not $Revert) {
             if ($Dns -eq "__DHCP__") {
                 if (-not (Invoke-WinForgePhysicalAdaptersDns -Reset)) { $hadFailure = $true }
@@ -259,11 +238,47 @@ function Invoke-WinForgeHeadlessPlan {
             } elseif ($Dns -and $Dns -ne "__KEEP__") {
                 if (-not (Invoke-WinForgePhysicalAdaptersDns -ProviderName $Dns)) { $hadFailure = $true }
             }
+
+            # Stage 3: Cleanup, Services & Optional Components (matches GUI stage order)
             if ($targetDebloat.Count -gt 0) { $null = Remove-WinForgeAppxPackages -PackageIds $targetDebloat }
+            if ($ServiceModes -and $ServiceModes.Count -gt 0 -and (Get-Command Set-WinForgeServiceStartMode -ErrorAction SilentlyContinue)) {
+                foreach ($sKey in $ServiceModes.Keys) {
+                    if (-not (Set-WinForgeServiceStartMode -ServiceName $sKey -StartMode ([string]$ServiceModes[$sKey]) -IgnoreMissing -SkipIfDisabled)) { $hadFailure = $true }
+                }
+            }
             if ($OneDrive) { if (-not (Invoke-WinForgeOneDriveUninstall)) { $hadFailure = $true } }
             if ($RemoveEdge) { if (-not (Invoke-WinForgeEdgeUninstall)) { $hadFailure = $true } }
             if ($DisableDefender) { if (-not (Invoke-WinForgeDisableDefender)) { $hadFailure = $true } }
             if ($RemoveXbox) { if (-not (Invoke-WinForgeXboxUninstall)) { $hadFailure = $true } }
+        }
+
+        # Stage 4: Applications, GPU Tools & Post-App Cleanup (matches GUI stage order)
+        $hasAppWork = (-not $Revert) -and ($extraWingetIds.Count -gt 0 -or $resolvedAppIds.Count -gt 0)
+        $baselineStartupKeys = if ($hasAppWork -and $DisableNewStartup -and (Get-Command Get-WinForgeStartupItems -ErrorAction SilentlyContinue)) {
+            @(Get-WinForgeStartupItems | ForEach-Object { [string]$_.Key })
+        } else { @() }
+        $baselineShortcutPaths = if ($hasAppWork -and $CleanNewShortcuts -and (Get-Command Get-WinForgeDesktopShortcutSnapshot -ErrorAction SilentlyContinue)) {
+            @(Get-WinForgeDesktopShortcutSnapshot)
+        } else { @() }
+        if (-not $Revert -and $extraWingetIds.Count -gt 0) {
+            if (Resolve-WinForgeAutoWinget) {
+                foreach ($gPkg in $extraWingetIds) {
+                    $gCode = Invoke-WinForgeWingetInstallById -RawId $gPkg -Scope $WingetScope
+                    if (-not (Test-WinForgeWingetSuccessCode -ExitCode ([int]$gCode))) { $hadFailure = $true }
+                }
+            } else {
+                $hadFailure = $true
+            }
+        }
+        if (-not $Revert -and $resolvedAppIds.Count -gt 0) {
+            $appRes = Install-WinForgeApps -AppIds $resolvedAppIds -Scope $WingetScope
+            if ($appRes -and $appRes.Failed -gt 0) { $hadFailure = $true }
+        }
+        if ($hasAppWork -and $DisableNewStartup -and (Get-Command Disable-WinForgeNewStartupEntries -ErrorAction SilentlyContinue)) {
+            $null = Disable-WinForgeNewStartupEntries -BaselineKeys $baselineStartupKeys
+        }
+        if ($hasAppWork -and $CleanNewShortcuts -and (Get-Command Remove-WinForgeNewDesktopShortcuts -ErrorAction SilentlyContinue)) {
+            $null = Remove-WinForgeNewDesktopShortcuts -BaselinePaths $baselineShortcutPaths
         }
         if (-not $Revert -and $CleanCache -and (Get-Command Invoke-WinForgePostCacheCleanup -ErrorAction SilentlyContinue)) {
             $null = Invoke-WinForgePostCacheCleanup
