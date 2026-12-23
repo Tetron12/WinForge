@@ -23,21 +23,28 @@
 
 ## Capabilities
 
-- **Win11Debloat-Style Home & Express / Custom Wizard**: Opens onto a calm, flat matte-graphite Home screen (solid `#111317` canvas, neutral `#181B21` panels, zero shadows, zero gradients, zero distracting animations) and two clear choices: **Recommended Setup** (simple 3-step flow: optional Edge/OneDrive/Defender/Xbox components -> Apps -> Review & Apply, with no cluttered 5-step button) or **Custom Mode** (step through **1. Cleanup & AI -> 2. System Tweaks -> 3. Network, Power & Drivers -> 4. Applications -> 5. Review & Apply** with a decluttered summary card, reboot-reason list, Dry-Run preview, one-click rollback, and keyboard shortcuts `Ctrl+F`, `Ctrl+L`, `Ctrl+1..5`, `Space`, `Esc`, `Alt+Left/Right/Home`).
+- **Win11Debloat-Style Guided 3-Step Flow (Compact & Centered)**: Opens in a compact, screen-centered `980×620` matte-graphite window (`#111317` canvas, `#181B21` panels, zero shadows, zero gradients, zero distracting animations) with a single **Recommended Setup** flow: **1. Optional Windows Components** (Edge / OneDrive / Defender / Xbox) -> **2. Select Applications** (141 curated Winget apps) -> **3. Review & Apply** (smart summary, reboot reasons, Dry-Run preview, one-click rollback, and keyboard shortcuts `Ctrl+F`, `Ctrl+L`, `Ctrl+1..3`, `Space`, `Esc`, `Alt+Left/Right/Home`).
 - **Instant Startup, Compact Bundle & Smart Caching**: Compiles deterministically into a single `~2.3 MB` `dist/WinForge.cmd` via `LF`-normalized gzip+Base64 config compression (cleaning up its temp runtime file safely on exit without racing UAC elevation). Renders immediately while cached hardware telemetry (including TPM 2.0 & Secure Boot status), current DNS inspection, and per-step system scanners run asynchronously via a thread-safe UI pump (`ConcurrentQueue`). Winget/dependency downloads disable PowerShell progress bar rendering (`$ProgressPreference = 'SilentlyContinue'`) to prevent PS 5.1 throttling.
 - **Curated Applications (141 Apps / 11 Categories)**: Focuses strictly on transformative non-built-in power tools with embedded PNG brand icons, a unified frosted Category Accordion starting with **Recommended Picks** (29 curated power tools), **bilingual EN/TR diacritic-insensitive semantic search** (e.g., `tarayici`, `pdf`, `zip`, `sifre`, `muzik`, `oyun`), automatic installed-app detection, custom Winget ID input, live Winget search, PC installed app import, official Winget JSON export/import, Winget scope `user`/`machine`, offline bundle download, bulk uninstall, and automatic transient Winget retry.
 - **Automatic GPU & Driver Advisor**: Inspects multi-GPU PCI Vendor/Device IDs (`NVIDIA 10DE`, `AMD 1002`, `Intel 8086`), driver age, and automatically queries Windows Update driver offers in the background (plus AMD/Intel Winget version checks); detects fallback Microsoft Basic Display Adapters, provides a one-click Windows Update GPU driver block guard, displays recommended GPU driver tools & diagnostics (`DDU`, `GPU-Z`), links official driver portals, and shows 5 core runtimes (`VC++ x64/x86`, `DirectX`, `.NET 8`, `.NET 9`) as 2-column selection cards.
-- **Cleanup, Startup & Services (163 Debloat Targets / 14 Curated Services)**: Unified 2x2 icon-plate quick toggles for **OneDrive**, **Microsoft Edge** (preserving WebView2), **Windows Defender & SmartScreen** (with live Tamper Protection detection and one-click restore/security links), and **Xbox & Game Bar**, plus **App Cleanup & AI**, **Startup Manager** (32/64-bit `Run`/`RunOnce`, Startup folders & Scheduled Tasks with orphan detection), **Services Manager** (preset-backed safe defaults & restore), and **Junk Cleaner** (Temp, Windows Update, Delivery Optimization, WER, DirectX Shader & Thumbnail caches).
+- **Cleanup & Services Engine (163 Debloat Targets / 14 Curated Services)**: Unified 2x2 icon-plate quick toggles for **OneDrive**, **Microsoft Edge** (preserving WebView2), **Windows Defender & SmartScreen** (with live Tamper Protection detection), and **Xbox & Game Bar**, plus automatic safe bloatware cleanup, preset telemetry service tuning, and post-setup cache cleanup inside **Recommended Setup**.
 - **System Tweaks, Live Update Policy, Maintenance & Auto-DNS Advisor (121 Tweaks / 8 DoH Presets)**: Scans current registry state (`Applied` vs `Default`), reads the active Windows Update policy automatically (`Get-WinForgeWindowsUpdatePolicy`), creates pre-apply Registry Snapshots with **History & Diff** and one-click/auto rollback, includes Windows **Computer Name** rename & validation, Power Plan / Hibernation controls, Hosts Telemetry Guard, Smart Maintenance (`DISM + SFC Repair`, `Winget Reset`, `DNS & Winsock Flush`), and continuously benchmarks upstream DNS providers (`Cloudflare`, `Google`, `Quad9`, `OpenDNS`, `AdGuard`) with live Windows 11 DoH verification.
 - **24-Language Localization, Accessibility, Drag & Drop & UAC Continuity**: Auto-detects the OS display language, switches across all 24 locales (`412` keys) live at runtime (including RTL layout for `ar-SA`), provides `AutomationProperties.Name` + tooltips across icon-only controls, supports smart `.json` drag-and-drop summaries (reporting new uninstalled apps + tweaks/cleanup queued), preserves selections across UAC elevation, and exports single-file dark HTML setup reports.
 
 ## Usage
 
-### One-Line Launch (PowerShell)
+### Quick Download & Launch (Verify SHA-256)
+
+Download `WinForge.cmd` and `WinForge.cmd.sha256` from the [GitHub Release page](https://github.com/Tetron12/WinForge/releases/latest) (recommended), or grab the latest build from `main` and verify its hash before running:
 
 ```powershell
-irm https://raw.githubusercontent.com/Tetron12/WinForge/main/dist/WinForge.cmd -OutFile "$env:TEMP\WinForge.cmd"; & "$env:TEMP\WinForge.cmd"
+# Download from Releases (recommended) and verify SHA-256:
+Get-FileHash .\WinForge.cmd -Algorithm SHA256
+Get-Content .\WinForge.cmd.sha256
+.\WinForge.cmd
 ```
+
+*(Note: Unverified remote download inside UAC elevation is disabled; `WinForge.cmd` must be present locally to elevate.)*
 
 ### Quick Local Launch (Single-File `WinForge.cmd`)
 

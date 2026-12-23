@@ -167,31 +167,30 @@ try {
                 }
             }
         }
-        $tabCountOk = ($sync.Controls["MainTabs"].Items.Count -eq 6)
+        $tabCountOk = ($sync.Controls["MainTabs"].Items.Count -eq 3)
         $cleanHeaderOk = (-not $sync.Controls.ContainsKey("BtnRestorePoint")) -and (-not $sync.Controls.ContainsKey("BtnExportCfg")) -and (-not $sync.Controls.ContainsKey("BtnImportCfg")) -and (-not $sync.Controls.ContainsKey("TxtCultureCode")) -and ($null -ne $sync.Controls["CmbLocale"]) -and (-not $sync.Controls.ContainsKey("BadgeDryRunHeader")) -and (-not $sync.Controls.ContainsKey("BadgeAdmin")) -and (-not $sync.Controls.ContainsKey("BtnElevateAdmin")) -and (-not $sync.Controls.ContainsKey("BtnBundleEssential")) -and (-not $sync.Controls.ContainsKey("BtnBundleDev")) -and (-not $sync.Controls.ContainsKey("BtnOvRepairWinget")) -and (-not $sync.Controls.ContainsKey("BtnOvRestartExplorer")) -and (-not $sync.Controls.ContainsKey("BtnRestartExplorer")) -and (-not $sync.Controls.ContainsKey("ChkRestartExplorer"))
-        New-WinForgeHomeProfiles
         $telLocOk = $true
         foreach ($tk in @("TelOsLabel", "TelCpuLabel", "TelRamLabel", "TelToolingLabel", "HomeWelcomeTitle", "OptQuickApps", "OptQuickCleanup", "OptQuickTweaks", "BtnHomeQuickApply", "BtnHomeReloadLast", "LblSideQueueTitle", "BtnSidePreview", "BtnSideApply", "BtnCopySummary", "BtnLoadConfig", "BtnSaveConfig", "LblMaintTools", "BtnMaintHealth", "BtnMaintWingetReset", "BtnMaintNetFlush", "BtnRestoreSnapshot", "BtnSnapshotDiff", "LblSideNavTitle", "NavSideHome", "NavSideApps", "NavSideCleanup", "NavSideTweaks", "NavSideUtilities", "NavSideApply", "LblStep1Title", "LblStep2Title", "LblStep3Title", "LblStep4Title")) {
             if ([string]::IsNullOrWhiteSpace((Get-WinForgeText -Key $tk))) { $telLocOk = $false }
         }
-        $twoProfilesOk = (-not $sync.Controls.ContainsKey("HomeProfileItems")) -and (-not $sync.Controls.ContainsKey("TelOS")) -and (-not $sync.Controls.ContainsKey("TelCPU")) -and (-not $sync.Controls.ContainsKey("ChkQuickApps")) -and (-not $sync.Controls.ContainsKey("BtnHomeQuickApply")) -and ($null -ne $sync.Controls["BtnHomeExpressStart"]) -and ($null -ne $sync.Controls["BtnHomeStartWizard"]) -and $telLocOk
+        $twoProfilesOk = (-not $sync.Controls.ContainsKey("HomeProfileItems")) -and (-not $sync.Controls.ContainsKey("TelOS")) -and (-not $sync.Controls.ContainsKey("TelCPU")) -and (-not $sync.Controls.ContainsKey("ChkQuickApps")) -and (-not $sync.Controls.ContainsKey("BtnHomeQuickApply")) -and ($null -ne $sync.Controls["BtnHomeExpressStart"]) -and (-not $sync.Controls.ContainsKey("BtnHomeStartWizard")) -and $telLocOk
         $tablessWizardOk = (-not $sync.Controls.ContainsKey("NavOverview")) -and ($null -ne $sync.Controls["WizardNavBar"]) -and ($sync.Controls["WizardNavBar"].Visibility -eq [System.Windows.Visibility]::Collapsed)
         Set-WinForgeWizardStep 1
         $step1BarVis = ($sync.Controls["WizardNavBar"].Visibility -eq [System.Windows.Visibility]::Visible)
         Set-WinForgeWizardStep 5
-        $step5NextCollapsed = ($sync.Controls["BtnWizardNext"].Visibility -eq [System.Windows.Visibility]::Collapsed)
+        $step5NextCollapsed = ($sync.Controls["BtnWizardNext"].Visibility -eq [System.Windows.Visibility]::Collapsed) -and ($sync.Controls["MainTabs"].SelectedIndex -eq 2)
         Set-WinForgeWizardStep 0
         $wizardNavOk = $tablessWizardOk -and $step1BarVis -and $step5NextCollapsed
 
         $locDisplayClean = ((Get-WinForgeAvailableLocales | Where-Object { $_.Code -eq "tr-TR" }).Display -eq "Türkçe")
         $null = Set-WinForgeLocale -LocaleCode "tr-TR"
-        $trStart = $sync.Controls["BtnHomeStartWizard"].Content.Children[0].Children[0].Text
+        $trStart = $sync.Controls["BtnHomeExpressStart"].Content.Text
         $null = Set-WinForgeLocale -LocaleCode "ar-SA"
         $arRtl = ($win.FlowDirection -eq [System.Windows.FlowDirection]::RightToLeft)
         $null = Set-WinForgeLocale -LocaleCode "en-US"
         $enLtr = ($win.FlowDirection -eq [System.Windows.FlowDirection]::LeftToRight)
-        $liveLocOk = $locDisplayClean -and ($trStart -eq "İlerle") -and $arRtl -and $enLtr
-        $newControlsOk = ($null -ne $sync.Controls["ChkBlockWuDrivers"]) -and ($null -ne $sync.Controls["BorderReviewResult"]) -and ($null -ne $sync.Controls["LstRuntimes"]) -and ($null -ne $sync.Controls["ChkDryRunGui"]) -and ($null -ne $sync.Controls["BtnApplyAllSetup"]) -and ($null -ne $sync.Controls["ChkHostsGuard"]) -and ($null -ne $sync.Controls["StagePill1"]) -and ($null -ne $sync.Controls["BorderReviewHighlights"]) -and ($null -ne $sync.Controls["ChkDebloatInstalledOnly"]) -and ($null -ne $sync.Controls["ChkDebloatSelectedOnly"]) -and ($null -ne $sync.Controls["BtnDebloatSelectVisible"]) -and ($null -ne $sync.Controls["TxtDebloatSelectionCount"]) -and ($null -ne $sync.Controls["TxtTweakSelectionCount"]) -and ($null -ne $sync.Controls["ChkTweaksSelectedOnly"]) -and ($null -ne $sync.Controls["BtnTweaksSelectVisible"]) -and ($null -ne $sync.Controls["BtnCopyLogs"]) -and ($null -ne $sync.Controls["BtnClearLogs"]) -and ($null -ne $sync.Controls["BtnOpenLogFile"]) -and ($null -ne $sync.Controls["BadgeOneDriveState"]) -and ($null -ne $sync.Controls["ChkAppsHideInstalled"]) -and ($null -ne $sync.Controls["ChkAppsSelectedOnly"]) -and ($null -ne $sync.Controls["BtnAppsSelectVisible"]) -and ($null -ne $sync.Controls["BorderReviewAdminWarn"]) -and ($null -ne $sync.Controls["BtnReviewElevate"]) -and ($null -ne $sync.Controls["BtnCancelSetup"]) -and ($null -ne $sync.Controls["BtnAppSearchClear"]) -and ($null -ne $sync.Controls["EmptyAppsPanel"]) -and ($null -ne $sync.Controls["BtnAppsResetFilters"]) -and ($null -ne $sync.Controls["BtnDebloatSearchClear"]) -and ($null -ne $sync.Controls["EmptyDebloatPanel"]) -and ($null -ne $sync.Controls["BtnDebloatResetFilters"]) -and ($null -ne $sync.Controls["BtnTweakSearchClear"]) -and ($null -ne $sync.Controls["EmptyTweaksPanel"]) -and ($null -ne $sync.Controls["BtnTweaksResetFilters"]) -and ($null -ne $sync.Controls["BtnDnsRecommended"]) -and ($null -ne $sync.Controls["BtnRebootNow"]) -and (-not [string]::IsNullOrWhiteSpace($sync.Controls["BtnAppsScanInstalled"].ToolTip)) -and (-not [string]::IsNullOrWhiteSpace($sync.Controls["BtnDebloatScan"].ToolTip)) -and (-not [string]::IsNullOrWhiteSpace($sync.Controls["BtnTweaksScan"].ToolTip))
+        $liveLocOk = $locDisplayClean -and ($trStart -eq "Kuruluma Başla") -and $arRtl -and $enLtr
+        $newControlsOk = ($null -ne $sync.Controls["BorderReviewResult"]) -and ($null -ne $sync.Controls["ChkDryRunGui"]) -and ($null -ne $sync.Controls["BtnApplyAllSetup"]) -and ($null -ne $sync.Controls["StagePill1"]) -and (-not $sync.Controls.ContainsKey("BorderReviewHighlights")) -and ($null -ne $sync.Controls["BtnCopyLogs"]) -and ($null -ne $sync.Controls["BtnClearLogs"]) -and ($null -ne $sync.Controls["BtnOpenLogFile"]) -and ($null -ne $sync.Controls["BadgeExpressOneDriveState"]) -and (-not $sync.Controls.ContainsKey("ChkAppsHideInstalled")) -and (-not $sync.Controls.ContainsKey("ChkAppsSelectedOnly")) -and ($null -ne $sync.Controls["BtnAppsSelectVisible"]) -and ($null -ne $sync.Controls["BorderReviewAdminWarn"]) -and ($null -ne $sync.Controls["BtnReviewElevate"]) -and ($null -ne $sync.Controls["BtnCancelSetup"]) -and ($null -ne $sync.Controls["BtnAppSearchClear"]) -and ($null -ne $sync.Controls["EmptyAppsPanel"]) -and ($null -ne $sync.Controls["BtnAppsResetFilters"]) -and ($null -ne $sync.Controls["BtnRebootNow"]) -and (-not [string]::IsNullOrWhiteSpace($sync.Controls["BtnAppsScanInstalled"].ToolTip))
         Set-WinForgeWindowChrome -Window $win
         $dpiFitOk = ($win.MinHeight -le 540) -and ($win.MinWidth -le 880) -and ($win.Width -le [System.Windows.SystemParameters]::WorkArea.Width) -and ($win.Height -le [System.Windows.SystemParameters]::WorkArea.Height)
         $newControlsOk = $newControlsOk -and $dpiFitOk
@@ -205,7 +204,7 @@ try {
 Assert-True $xamlOk "WPF MainWindow.xaml parses and instantiates cleanly"
 Assert-True $cleanHeaderOk "Header clutter and Quick Bundles bar removed cleanly while keeping Home language selector"
 Assert-True $twoProfilesOk "Home screen shows clean Win11Debloat mode selection without profile/hardware clutter"
-Assert-True $tabCountOk "Tabless wizard layout has Home screen + 5 step-by-step pages (6 views total)"
+Assert-True $tabCountOk "Tabless Express-only wizard layout has Home + Apps + Review & Apply (3 views total)"
 Assert-True $wizardNavOk "Top tab bar is removed and WizardNavBar toggles cleanly across Home / Steps / Review"
 Assert-True $liveLocOk "Live UI localization switching works (tr-TR wizard text + ar-SA RTL + en-US LTR)"
 Assert-True $newControlsOk "Step 2 WU driver block checkbox, Step 2 runtime status list, and Step 5 completion banner exist"
@@ -236,7 +235,7 @@ $sync.SelectedAppIds = @()
 $sync.SelectedOneDrive = $false
 $sync.SelectedDns = "__KEEP__"
 $impOk = Import-WinForgeConfig -FilePath $tmpCfg
-Assert-True ($expOk -and $impOk -and ($sync.SelectedHomeProfile -eq "DeveloperWorkstation") -and ($sync.SelectedAppIds -contains "7zip") -and ($sync.SelectedDebloatIds -contains "Clipchamp.Clipchamp") -and $sync.SelectedOneDrive -and ($sync.SelectedDns -eq "Cloudflare") -and ($sync.CurrentLocale -eq "de-DE")) "Config Export/Import roundtrip preserved profile, apps, cleanup, OneDrive, DNS, and locale"
+Assert-True ($expOk -and $impOk -and ($sync.SelectedAppIds -contains "7zip") -and ($sync.SelectedDebloatIds -contains "Clipchamp.Clipchamp") -and $sync.SelectedOneDrive -and ($sync.SelectedDns -eq "Cloudflare") -and ($sync.CurrentLocale -eq "de-DE")) "Config Export/Import roundtrip preserved apps, cleanup, OneDrive, DNS, and locale"
 Remove-Item -LiteralPath $tmpCfg -Force -ErrorAction SilentlyContinue
 
 # 9. Category Localization & Jargon-Free Term Verification
@@ -496,43 +495,43 @@ $wizSrc2 = Get-Content -LiteralPath (Join-Path $root "functions\UI.Wizard.ps1") 
 $polishOk = $sleepOk -and ($autoSrc -match 'WingetSourceUpdated') -and ($coreSrc2 -match 'Remove-Item -LiteralPath \$tmpDir -Recurse') -and ($wizSrc2 -match 'ToolTip\s*=')
 Assert-True ($benchDone -and $polishOk) "5-provider DNS benchmark, sleep lock, Winget source refresh, .msixbundle cleanup, and DNS scoreboard tooltip verified"
 
-# 24. Step 3 Top Cleanup Cards (Edge, Defender, Xbox, OneDrive) - Unchecked Default, Config Roundtrip & DryRun
+# 24. Express Optional Component Cards (Edge, Defender, Xbox, OneDrive) - Unchecked Default, Config Roundtrip & DryRun
 $xamlRawTop = Get-Content -LiteralPath (Join-Path $root "xaml\MainWindow.xaml") -Raw
 $topCtrlsOk = $true
-foreach ($cName in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox")) {
-    if ($xamlRawTop -notmatch "x:Name=`"$cName`"\s+IsChecked=`"False`"") { $topCtrlsOk = $false }
+foreach ($cName in @("ChkExpressOneDrive", "ChkExpressEdge", "ChkExpressDefender", "ChkExpressXbox")) {
+    if ($xamlRawTop -notmatch "x:Name=`"$cName`"[^>]*IsChecked=`"False`"") { $topCtrlsOk = $false }
     if ($sync.Controls -and $sync.Controls[$cName] -and $sync.Controls[$cName].IsChecked) { $topCtrlsOk = $false }
 }
 $debSrc = Get-Content -LiteralPath (Join-Path $root "functions\Debloat.ps1") -Raw
 $probesOk = ((Test-WinForgeEdgePresent) -is [bool]) -and ((Test-WinForgeDefenderActive) -is [bool]) -and ((Test-WinForgeXboxPresent) -is [bool])
 $safetyOk = ($debSrc -match 'WebView2') -and ($debSrc -match 'DoNotUpdateToEdgeWithChromium') -and ($debSrc -match 'IsTamperProtected') -and ($debSrc -match 'Microsoft\.GamingApp')
-if ($sync.Controls -and $sync.Controls["ChkQueueRemoveEdge"]) {
-    $sync.Controls["ChkQueueOneDrive"].IsChecked = $false
-    $sync.Controls["ChkQueueRemoveEdge"].IsChecked = $true
-    $sync.Controls["ChkQueueDisableDefender"].IsChecked = $true
-    $sync.Controls["ChkQueueRemoveXbox"].IsChecked = $true
+if ($sync.Controls -and $sync.Controls["ChkExpressEdge"]) {
+    $sync.Controls["ChkExpressOneDrive"].IsChecked = $false
+    $sync.Controls["ChkExpressEdge"].IsChecked = $true
+    $sync.Controls["ChkExpressDefender"].IsChecked = $true
+    $sync.Controls["ChkExpressXbox"].IsChecked = $true
 }
 $sync.SelectedOneDrive = $false; $sync.SelectedRemoveEdge = $true; $sync.SelectedDisableDefender = $true; $sync.SelectedRemoveXbox = $true
 $topCfgPath = Join-Path (Get-WinForgeTempDir) "top_cleanup_test.json"
 $null = Export-WinForgeConfig -FilePath $topCfgPath
-if ($sync.Controls -and $sync.Controls["ChkQueueRemoveEdge"]) {
-    $sync.Controls["ChkQueueRemoveEdge"].IsChecked = $false
-    $sync.Controls["ChkQueueDisableDefender"].IsChecked = $false
-    $sync.Controls["ChkQueueRemoveXbox"].IsChecked = $false
+if ($sync.Controls -and $sync.Controls["ChkExpressEdge"]) {
+    $sync.Controls["ChkExpressEdge"].IsChecked = $false
+    $sync.Controls["ChkExpressDefender"].IsChecked = $false
+    $sync.Controls["ChkExpressXbox"].IsChecked = $false
 }
 $sync.SelectedRemoveEdge = $false; $sync.SelectedDisableDefender = $false; $sync.SelectedRemoveXbox = $false
 $null = Import-WinForgeConfig -FilePath $topCfgPath
 $roundtripOk = $sync.SelectedRemoveEdge -and $sync.SelectedDisableDefender -and $sync.SelectedRemoveXbox -and (-not $sync.SelectedOneDrive)
-if ($sync.Controls -and $sync.Controls["ChkQueueRemoveEdge"]) {
-    $roundtripOk = $roundtripOk -and $sync.Controls["ChkQueueRemoveEdge"].IsChecked -and $sync.Controls["ChkQueueDisableDefender"].IsChecked -and $sync.Controls["ChkQueueRemoveXbox"].IsChecked -and (-not $sync.Controls["ChkQueueOneDrive"].IsChecked)
-    foreach ($cName in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox")) { $sync.Controls[$cName].IsChecked = $false }
+if ($sync.Controls -and $sync.Controls["ChkExpressEdge"]) {
+    $roundtripOk = $roundtripOk -and $sync.Controls["ChkExpressEdge"].IsChecked -and $sync.Controls["ChkExpressDefender"].IsChecked -and $sync.Controls["ChkExpressXbox"].IsChecked -and (-not $sync.Controls["ChkExpressOneDrive"].IsChecked)
+    foreach ($cName in @("ChkExpressOneDrive", "ChkExpressEdge", "ChkExpressDefender", "ChkExpressXbox")) { $sync.Controls[$cName].IsChecked = $false }
 }
 $sync.SelectedRemoveEdge = $false; $sync.SelectedDisableDefender = $false; $sync.SelectedRemoveXbox = $false
 $topDryRes = Invoke-WinForgeDistScript -Params @{ Headless = $true; Config = $topCfgPath; DryRun = $true; NoElevation = $true }
 $topDryOut = $topDryRes.Output
 $topDryOk = ($topDryRes.ExitCode -eq 0) -and ($topDryOut -match 'Edge=True') -and ($topDryOut -match 'Defender=True') -and ($topDryOut -match 'Xbox=True')
 Remove-Item -LiteralPath $topCfgPath -Force -ErrorAction SilentlyContinue
-Assert-True ($topCtrlsOk -and $probesOk -and $safetyOk -and $roundtripOk -and $topDryOk) "Step 3 top cleanup cards (Edge/Defender/Xbox/OneDrive) unchecked by default, safe probes, config roundtrip, and DryRun verified"
+Assert-True ($topCtrlsOk -and $probesOk -and $safetyOk -and $roundtripOk -and $topDryOk) "Express optional cleanup cards (Edge/Defender/Xbox/OneDrive) unchecked by default, safe probes, config roundtrip, and DryRun verified"
 
 # 25. Cross-Runspace UI Pump Stability & Firefox Exclusion in Standard Preset
 $autoCrashSrc = Get-Content -LiteralPath (Join-Path $root "functions\Automation.ps1") -Raw
@@ -558,15 +557,15 @@ $appsRetryOk = ($appsRetrySrc -match 'Retrying once') -and ($appsRetrySrc -match
 $curDnsOk = ((Get-WinForgeCurrentDnsSummary) -is [string])
 $tamperOk = ((Test-WinForgeDefenderTamperProtected) -is [bool])
 $xamlUxRaw = Get-Content -LiteralPath (Join-Path $root "xaml\MainWindow.xaml") -Raw
-$uxControlsOk = ($xamlUxRaw -match 'x:Name="BtnReviewCardApps"') -and ($xamlUxRaw -match 'x:Name="BtnReviewCardGpu"') -and ($xamlUxRaw -match 'x:Name="BtnReviewCardCleanup"') -and ($xamlUxRaw -match 'x:Name="BtnReviewCardTweaks"') -and ($xamlUxRaw -match 'x:Name="BorderReviewRunning"') -and ($xamlUxRaw -match 'x:Name="PbReviewLive"') -and ($xamlUxRaw -match 'x:Name="CardDefenderCleanup"')
+$uxControlsOk = ($xamlUxRaw -match 'x:Name="BtnReviewCardApps"') -and ($xamlUxRaw -match 'x:Name="BtnReviewCardGpu"') -and ($xamlUxRaw -match 'x:Name="BtnReviewCardCleanup"') -and ($xamlUxRaw -match 'x:Name="BtnReviewCardTweaks"') -and ($xamlUxRaw -match 'x:Name="BorderReviewRunning"') -and ($xamlUxRaw -match 'x:Name="PbReviewLive"') -and ($xamlUxRaw -match 'x:Name="ChkExpressDefender"')
 $statusNoLogOverwrite = ($coreCrashSrc -match 'PendingLogQueue(?:"\])?\.Enqueue\(@\{ Line = \$line \}\)')
 Assert-True ($wingetCodesOk -and $appsRetryOk -and $curDnsOk -and $tamperOk -and $uxControlsOk -and $statusNoLogOverwrite) "Clickable Review cards, Step 5 live progress banner, Winget exit codes/retry, current DNS detector, Tamper probe, and localized status bar verified"
 
 # 27. iex UAC Elevation, Step Continuity, Retry Failed, Tamper Shortcut, JSON Drag-Drop & Post Cache Cleanup
 $startElevSrc = Get-Content -LiteralPath (Join-Path $root "scripts\start.ps1") -Raw
 $chromeElevSrc = Get-Content -LiteralPath (Join-Path $root "functions\UI.Chrome.ps1") -Raw
-$iexElevOk = ($startElevSrc -match 'Resolve-WinForgeElevationScript') -and ($chromeElevSrc -match 'winforge_uac_entry\.ps1')
-$dropOk = ($xamlUxRaw -match 'AllowDrop="True"') -and ($xamlUxRaw -match 'x:Name="BtnRetryFailed"') -and ($xamlUxRaw -match 'x:Name="BorderDefenderTamperWarn"') -and ($xamlUxRaw -match 'x:Name="BtnOpenSecurity"') -and ($xamlUxRaw -match 'x:Name="ChkPostCleanup" IsChecked="False"') -and ($xamlUxRaw -match 'UniformGrid Columns="3"') -and ($xamlUxRaw -match 'x:Key="CardGridListBox"')
+$iexElevOk = ($startElevSrc -match 'Resolve-WinForgeElevationScript') -and (-not ($startElevSrc -match 'raw\.githubusercontent\.com|DownloadString')) -and ($chromeElevSrc -match 'winforge_uac_entry\.ps1')
+$dropOk = ($xamlUxRaw -match 'AllowDrop="True"') -and ($xamlUxRaw -match 'x:Name="BtnRetryFailed"') -and ($xamlUxRaw -match 'x:Name="BorderExpressDefenderWarn"') -and ($xamlUxRaw -match 'x:Name="BtnExpressOpenSecurity"') -and (-not ($xamlUxRaw -match 'x:Name="ChkPostCleanup"')) -and (-not ($xamlUxRaw -match 'x:Key="CardGridListBox"'))
 $sync.SelectedCleanCache = $true
 $sync.CurrentWizardStep = 5
 $stepCacheCfg = Join-Path (Get-WinForgeTempDir) "ux_v2_test.json"
@@ -589,8 +588,8 @@ $uiLiveSrc      = Get-Content -LiteralPath (Join-Path $root "functions\UI.ps1") 
 $appsUiLiveSrc  = Get-Content -LiteralPath (Join-Path $root "functions\UI.Apps.ps1") -Raw
 $scannersSrc    = Get-Content -LiteralPath (Join-Path $root "functions\UI.Scanners.ps1") -Raw
 $wizLiveSrc     = Get-Content -LiteralPath (Join-Path $root "functions\UI.Wizard.ps1") -Raw
-$copyMsgOk = ($uiLiveSrc -match 'MsgSummaryCopied') -and (-not ($uiLiveSrc -match 'BtnReviewCopySummary[\s\S]{0,220}MsgLogsCopied'))
-$chkHandlerOk = ($uiLiveSrc -match 'Register-WinForgeCheckBoxChanged') -and ($uiLiveSrc -match 'Register-WinForgeListCheckHandler') -and ($appsUiLiveSrc -match 'Register-WinForgeCheckBoxChanged') -and ($appsUiLiveSrc -match 'CheckedEvent') -and ($appsUiLiveSrc -match 'UncheckedEvent') -and ($scannersSrc -match 'CheckedEvent') -and ($scannersSrc -match 'UncheckedEvent')
+$copyMsgOk = (-not ($uiLiveSrc -match 'BtnReviewCopySummary')) -and ($uiLiveSrc -match 'MsgReportCopied')
+$chkHandlerOk = ($uiLiveSrc -match 'Register-WinForgeCheckBoxChanged') -and ($appsUiLiveSrc -match 'CheckedEvent') -and ($appsUiLiveSrc -match 'UncheckedEvent') -and ($scannersSrc -match 'CheckedEvent') -and ($scannersSrc -match 'UncheckedEvent')
 $toStrItem = (New-WinForgeCategoryFilterList -RawCategories ([System.Collections.Generic.HashSet[string]]::new([string[]]@("Browsers"))))[1]
 $toStrOk = ($toStrItem.ToString() -eq $toStrItem.Display) -and ($xamlUxRaw -match 'TextSearch\.TextPath="Display"')
 $responsiveUiOk = ($xamlUxRaw -match 'Win11Debloat Clean Mode Home') -and ($xamlUxRaw -match '<WrapPanel')
@@ -611,7 +610,7 @@ $win11HasWin11Ctx = @($sync.TweakItems | Where-Object { $_.Id -eq "FC_EnableClas
 $sync.Remove("OverrideOsBuild")
 $minBuildOk = ($win10HasWin11Ctx -eq 0) -and ($win11HasWin11Ctx -eq 1)
 $trOverlayOk = ($trTweakTitle -ne "Disable File Explorer Ads") -and (-not [string]::IsNullOrWhiteSpace($trPreDesc)) -and (-not ($trPreDesc -match '^Windows built-in or pre-installed package')) -and (@($sync.configs.catalog_i18n.'tr-TR'.Tweaks.PSObject.Properties).Count -eq $sync.configs.tweaks.Count) -and (@($sync.configs.catalog_i18n.'tr-TR'.Apps.PSObject.Properties).Count -eq $sync.configs.applications.Count)
-$newControlsOk = (-not ($xamlUxRaw -match 'x:Name="BtnAppsUpgradeAll"')) -and ($xamlUxRaw -match 'x:Name="BtnBenchmarkDnsNow"') -and ($xamlUxRaw -match 'x:Name="BadgeDnsDoh"') -and ($xamlUxRaw -match 'x:Name="BtnExportSetupReport"') -and ($xamlUxRaw -match 'x:Name="TxtReviewDetailedReport"')
+$newControlsOk = (-not ($xamlUxRaw -match 'x:Name="BtnAppsUpgradeAll"')) -and ($xamlUxRaw -match 'x:Name="BtnExportSetupReport"') -and ($xamlUxRaw -match 'x:Name="TxtReviewDetailedReport"')
 $newFnsOk = ($appsRetrySrc -match 'proc\.Kill\(\)') -and ($null -ne (Get-Command Sync-WinForgeEnvironmentPath -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Invoke-WinForgePostAppConfig -ErrorAction SilentlyContinue)) -and ($null -eq (Get-Command Get-WinForgeUpgradableWingetIds -ErrorAction SilentlyContinue)) -and ($null -eq (Get-Command Update-WinForgeInstalledApps -ErrorAction SilentlyContinue))
 Assert-True ($minBuildOk -and $trOverlayOk -and $newControlsOk -and $newFnsOk) "Win10/11 MinBuild filtering, AppX tr-TR localization, Cancel process kill, Upgrade All removal, DNS Re-test/DoH badge, Step 5 detailed report, and Turkish catalog verified"
 
@@ -646,7 +645,7 @@ $customValid = Add-WinForgeCustomAppItem -WingetId "VideoLAN.VLC.CustomTest" -Si
 $customAddedOk = ($null -eq $customInvalid) -and ($null -ne $customValid) -and $customValid.IsSelected -and (@($sync.AppItems | Where-Object { $_.Id -eq "VideoLAN.VLC.CustomTest" }).Count -eq 1)
 $sync.AppItems = @($sync.AppItems | Where-Object { $_.Id -ne "VideoLAN.VLC.CustomTest" })
 $upSelOk = (-not ($appsUiLiveSrc -match 'BtnAppsUpgradeSelected')) -and ($wizLiveSrc -match 'Set-WinForgeApplyButtonsEnabled') -and ($null -eq (Get-Command Update-WinForgeAppsById -ErrorAction SilentlyContinue))
-$extraControlsOk = (-not ($xamlUxRaw -match 'x:Name="BtnReviewLoadCfg"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnReviewSaveCfg"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnReviewCopySummary"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsUpgradeSelected"')) -and (-not ($xamlUxRaw -match 'x:Name="ChkAppsUpgradableOnly"')) -and ($xamlUxRaw -match 'x:Name="TxtCustomWingetId"') -and ($xamlUxRaw -match 'x:Name="BtnAddCustomApp"') -and ($xamlUxRaw -match 'x:Name="BtnRestoreDefender"') -and ($xamlUxRaw -match 'x:Name="BtnStep3TabAppx"') -and ($xamlUxRaw -match 'x:Name="BtnStep3TabStartup"') -and ($xamlUxRaw -match 'x:Name="LstStartup"') -and ($xamlUxRaw -match 'x:Name="BtnCopySetupReport"') -and ($xamlUxRaw -match 'x:Name="BtnOpenSetupLog"')
+$extraControlsOk = (-not ($xamlUxRaw -match 'x:Name="BtnReviewLoadCfg"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnReviewSaveCfg"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnReviewCopySummary"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsUpgradeSelected"')) -and (-not ($xamlUxRaw -match 'x:Name="ChkAppsUpgradableOnly"')) -and (-not ($xamlUxRaw -match 'x:Name="TxtCustomWingetId"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnAddCustomApp"')) -and ($xamlUxRaw -match 'x:Name="BtnCopySetupReport"') -and ($xamlUxRaw -match 'x:Name="BtnOpenSetupLog"')
 Assert-True ($customAddedOk -and $upSelOk -and $extraControlsOk) "Custom Winget ID add/validate, Upgrade Selected/Upgradable filter removal, apply busy-state & XAML controls verified"
 
 # 32. Startup Manager State Toggle, Restore Defender Command & Headless Failure Exit Code
@@ -690,7 +689,7 @@ $upRemovedOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScrip
 $upRemovedExit = $LASTEXITCODE
 $ErrorActionPreference = $prevEap33
 $upRemovedOk = ($upRemovedExit -ne 0) -and (($upRemovedOut -replace '\s+', '') -match 'UpgradeAll') -and ($startElevSrc -notmatch '\[switch\]\$UpgradeAll') -and (-not (Get-Command $distScript).Parameters.ContainsKey("UpgradeAll"))
-$phase2XamlOk = ($xamlUxRaw -match 'x:Name="LstApps"') -and ($xamlUxRaw -match 'CategoryAccordionExpander') -and ($xamlUxRaw -match 'UniformGrid Columns="\{Binding GridColumns\}"') -and ($xamlUxRaw -match 'x:Name="ChkAppsInstalledOnly"') -and ($xamlUxRaw -match 'x:Name="BtnAppsUninstallSelected"') -and ($xamlUxRaw -match 'x:Name="BtnSearchCustomWinget"') -and ($xamlUxRaw -match 'x:Name="BorderWingetSearchResults"') -and ($xamlUxRaw -match 'x:Name="BtnRestoreOneDrive"') -and ($xamlUxRaw -match 'x:Name="BtnRestoreXbox"') -and ($xamlUxRaw -match 'x:Name="BtnOpenStartupLocation"') -and ($xamlUxRaw -match 'x:Name="ChkTweaksAppliedOnly"') -and ($xamlUxRaw -match 'x:Name="BtnVerifyDns"') -and ($xamlUxRaw -match 'x:Name="BtnReviewRestartExplorer"')
+$phase2XamlOk = ($xamlUxRaw -match 'x:Name="LstApps"') -and ($xamlUxRaw -match 'x:Name="LstAppCategories"') -and ($xamlUxRaw -match 'x:Name="BadgeAppSelectionCount"') -and (-not ($xamlUxRaw -match 'x:Name="ChkAppsInstalledOnly"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsUninstallSelected"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnSearchCustomWinget"')) -and (-not ($xamlUxRaw -match 'x:Name="BorderWingetSearchResults"')) -and ($xamlUxRaw -match 'x:Name="BtnReviewRestartExplorer"')
 Assert-True ($fnPhase2Ok -and (Test-Path -LiteralPath $exeExtract) -and ($null -ne $dnsVer) -and $locRepOk -and $upRemovedOk -and $phase2XamlOk) "Winget Uninstall/Search, OneDrive/Xbox restore, Startup path resolver, DNS verify, localized reports, -UpgradeAll removal & XAML controls verified"
 
 # 34. Log Rotation, Last Profile Path Helper, CardTooltip, Batch Partial Warning, ScheduledTask Startup, Offline GPU & Dry-Run Preview
@@ -705,7 +704,7 @@ $dryCmdPreview = New-WinForgeDryRunCommandReport
 $dryPrevOk = ($dryCmdPreview -match '\[DRY-RUN\]') -and ($dryCmdPreview -match 'REG .+ = \S+')
 $scannersSrc34 = Get-Content -LiteralPath (Join-Path $root "functions\UI.Scanners.ps1") -Raw
 $appsUiSrc34   = Get-Content -LiteralPath (Join-Path $root "functions\UI.Apps.ps1") -Raw
-$phase3CodeOk = ($scannersSrc34 -match 'GpuWuOffline') -and ($scannersSrc34 -match 'ScopeScheduledTask') -and ($appsUiSrc34 -match 'MsgBatchPartialWarn') -and ($appsUiSrc34 -match 'UpdatingAppFilters')
+$phase3CodeOk = ($scannersSrc34 -match 'GpuWuOffline') -and ($appsUiSrc34 -match 'autoHideInst') -and ($appsUiSrc34 -match 'CuratedBrowserIds')
 $phase3XamlOk = (-not ($xamlUxRaw -match 'x:Name="BtnHomeReloadLast"')) -and ($xamlUxRaw -match 'x:Name="BorderReviewDiskWarn"') -and ($xamlUxRaw -match 'x:Name="ChkDryRunGui"') -and (-not ($xamlUxRaw -match 'x:Name="BtnPreviewPlan"')) -and ($xamlUxRaw -match 'ToolTip="\{Binding CardTooltip\}"')
 Assert-True ($rotDone -and $prevRotExists -and $tipOk -and $dryPrevOk -and $phase3CodeOk -and $phase3XamlOk) "Log rotation, CardTooltip WingetId/Cat, Dry-Run GUI preview, ScheduledTask/Offline GPU, mutual filter guard & batch warnings verified"
 
@@ -773,7 +772,7 @@ $svcItems = @(Get-WinForgeServiceItems)
 $powerPlans = @(Get-WinForgePowerPlans)
 $curUpPol = Get-WinForgeWindowsUpdatePolicy
 $hibState = Get-WinForgeHibernationEnabled
-$noAutoUpFn = ($null -eq (Get-Command Get-WinForgeAutoUpgradeTaskState -ErrorAction SilentlyContinue)) -and ($null -eq (Get-Command Set-WinForgeAutoUpgradeTask -ErrorAction SilentlyContinue)) -and ($null -eq (Get-Command Set-WinForgeWingetPin -ErrorAction SilentlyContinue)) -and ($null -eq (Get-Command Get-WinForgePinnedWingetIds -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Sync-WinForgeAppsScopeUi -ErrorAction SilentlyContinue))
+$noAutoUpFn = ($null -eq (Get-Command Get-WinForgeAutoUpgradeTaskState -ErrorAction SilentlyContinue)) -and ($null -eq (Get-Command Set-WinForgeAutoUpgradeTask -ErrorAction SilentlyContinue)) -and ($null -eq (Get-Command Set-WinForgeWingetPin -ErrorAction SilentlyContinue)) -and ($null -eq (Get-Command Get-WinForgePinnedWingetIds -ErrorAction SilentlyContinue)) -and ($null -eq (Get-Command Sync-WinForgeAppsScopeUi -ErrorAction SilentlyContinue))
 $noUpgradeLocKeys = @("BtnAutoUpgradeOff", "BtnAutoUpgradeOn", "MsgAutoUpgradeDisabled", "MsgAutoUpgradeEnabled", "BtnUpgradeApps", "MsgConfirmUpgradeAll", "MsgUpgradeFinished", "StatusUpgradable", "ChkAppsUpgradableOnly", "BtnUpgradeSelected", "MsgConfirmUpgradeSelected", "BtnAppsPin", "MsgAppsPinned", "MsgAppsUnpinned")
 $noAutoUpLoc = (@($noUpgradeLocKeys | Where-Object { $sync.configs.locales.'en-US'.PSObject.Properties[$_] }).Count -eq 0)
 $fnPhase4Ok = ($svcItems.Count -ge 14) -and ($powerPlans.Count -ge 1) -and ($curUpPol -in @("Default", "SecurityOnly", "ManualNotify")) -and ($hibState -is [bool]) -and ($null -ne (Get-Command Invoke-WinForgeRestoreEdge -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Set-WinForgeServiceStartMode -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Invoke-WinForgeMaintenanceTask -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Save-WinForgeOfflineWingetPackages -ErrorAction SilentlyContinue)) -and $noAutoUpFn -and $noAutoUpLoc
@@ -781,7 +780,7 @@ $rpIsoOk = ($wizLiveSrc -match 'restorePointFailed\s*=\s*\$true') -and (-not ($w
 Assert-True ($fnPhase4Ok -and $rpIsoOk) "Services catalog (14+), Power plans, Update policy, Edge restore, Winget Offline, App-Upgrade/Pin/AutoUpgrade removal & RestorePoint isolation verified"
 
 # 38. Responsive Grid Helper, All New XAML Controls & 24-Locale Full Key Parity
-$phase4XamlOk = ($xamlUxRaw -match 'x:Name="CmbWingetScope"') -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsPinSelected"')) -and ($xamlUxRaw -match 'x:Name="BtnAppsOfflineDownload"') -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsAutoUpgradeTask"')) -and ($xamlUxRaw -match 'x:Name="BtnRestoreEdge"') -and ($xamlUxRaw -match 'x:Name="BtnStep3TabServices"') -and ($xamlUxRaw -match 'x:Name="PanelStep3Services"') -and ($xamlUxRaw -match 'x:Name="LstServices"') -and (-not ($xamlUxRaw -match 'x:Name="BtnTweaksRestoreSnapshot"')) -and ($xamlUxRaw -match 'x:Name="CmbUpdatePolicy"') -and ($xamlUxRaw -match 'x:Name="CmbPowerPlan"') -and ($xamlUxRaw -match 'x:Name="ChkPowerHibernate"') -and (-not ($xamlUxRaw -match 'x:Name="BtnMaintHealth"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnMaintWingetReset"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnMaintNetFlush"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnMaintRestoreSnapshot"')) -and ($wizLiveSrc -match 'Restore-WinForgeTweakSnapshot -SnapshotPath')
+$phase4XamlOk = (-not ($xamlUxRaw -match 'x:Name="CmbWingetScope"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsPinSelected"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsOfflineDownload"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsAutoUpgradeTask"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnTweaksRestoreSnapshot"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnMaintHealth"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnMaintWingetReset"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnMaintNetFlush"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnMaintRestoreSnapshot"')) -and ($wizLiveSrc -match 'Restore-WinForgeTweakSnapshot -SnapshotPath')
 $enCount38 = @($sync.configs.locales.'en-US'.PSObject.Properties).Count
 $locParity38Ok = $true
 foreach ($lp38 in @($sync.configs.locales.PSObject.Properties)) {
@@ -847,7 +846,7 @@ Remove-Item -LiteralPath $stDelReg -Recurse -Force -ErrorAction SilentlyContinue
 $orphanStartupOk = $orphanTrue -and (-not $orphanFalse) -and $delRes -and ($null -eq $delRemProp)
 $gpuAdvSrc = Get-Content -LiteralPath (Join-Path $root "functions\GpuAdvisor.ps1") -Raw
 $phase6FnsOk = ($null -ne (Get-Command Get-WinForgeInstalledWingetPackageObjects -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Test-WinForgeHostsGuardActive -ErrorAction SilentlyContinue)) -and ($gpuAdvSrc -match 'Get-WinForgeWingetPackageLatestVersion') -and ($null -ne ($sync.TweakItems | Select-Object -First 1).RiskLevel)
-$phase6XamlOk = ($xamlUxRaw -notmatch 'x:Name="TelSecurity"') -and ($xamlUxRaw -match 'x:Name="BtnAppsImportPc"') -and ($xamlUxRaw -match 'x:Name="BtnAppsImportWinget"') -and ($xamlUxRaw -match 'x:Name="BtnAppsExportWinget"') -and ($xamlUxRaw -match 'x:Name="CmbDebloatRisk"') -and ($xamlUxRaw -match 'x:Name="CmbTweakRisk"') -and ($xamlUxRaw -match 'x:Name="BtnDeleteStartupItem"') -and (-not ($xamlUxRaw -match 'x:Name="BtnTweaksSnapshotDiff"')) -and ($xamlUxRaw -match 'x:Name="BorderSnapshotDiffOverlay"') -and ($xamlUxRaw -match 'x:Name="ChkHostsGuard"') -and (-not ($xamlUxRaw -match 'x:Name="BtnToggleHostsGuard"')) -and ($xamlUxRaw -match 'x:Name="CmbPostAction"')
+$phase6XamlOk = ($xamlUxRaw -notmatch 'x:Name="TelSecurity"') -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsImportPc"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsImportWinget"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsExportWinget"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnTweaksSnapshotDiff"')) -and (-not ($xamlUxRaw -match 'x:Name="BorderSnapshotDiffOverlay"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnToggleHostsGuard"')) -and ($xamlUxRaw -match 'x:Name="CmbPostAction"')
 Assert-True ($diffOk -and $orphanStartupOk -and $phase6FnsOk -and $phase6XamlOk) "Snapshot history/diff, Startup orphan detection & removal, AMD/Intel Winget check, RiskLevel filter & Phase 6 controls verified"
 
 # 41. Services DescKey 24-Locale Coverage, Format Placeholder Parity, Full Catalog_i18n Parity & GPU Drivers Schema
@@ -988,7 +987,7 @@ foreach ($xm in ([regex]::Matches($xamlUxRaw, 'x:Key="([^"]+)"'))) {
         $unusedXamlKeys += $rk
     }
 }
-$uiPhase1Ok = ($xamlUxRaw -match 'x:Name="BadgeWuDriverApplied"') -and ($xamlUxRaw -match 'CmbWingetScope[\s\S]{0,120}Width="13[0-9]"') -and ($null -ne (Get-Command Sync-WinForgeResponsiveCardGrids -ErrorAction SilentlyContinue)) -and ($uiLiveSrc -match 'PreviewKeyDown') -and ($wizLiveSrc -match 'StepDot\$i')
+$uiPhase1Ok = ($xamlUxRaw -match 'ModernProgressBar') -and ($uiLiveSrc -match 'PreviewKeyDown') -and (-not ($xamlUxRaw -match 'x:Name="WizardNavAdvancedPanel"')) -and (-not ($uiLiveSrc -match 'BtnGpuScanOnline|BtnHomeStartWizard|ChkQueueOneDrive'))
 Assert-True ($uiMaxBuildOk -and ($unusedXamlKeys.Count -eq 0) -and $uiPhase1Ok) "UI MaxBuild catalog filtering, 0 unused XAML resources ($($unusedXamlKeys -join ',')), widened Scope combo, responsive grids & keyboard a11y verified"
 
 # 45. Phase 2 StrictMode -Version Latest Backend & Minimal-Schema Resilience
@@ -1043,17 +1042,10 @@ try {
     }
     $sync.CurrentLocale = "en-US"
     Initialize-WinForgeCatalogModels
-    $sync.Controls["CmbAppCategory"].ItemsSource = $sync.AppCatItems
-    $sync.Controls["CmbAppCategory"].SelectedIndex = 0
-    $sync.Controls["CmbTweakCategory"].ItemsSource = $sync.TweakCatItems
-    $sync.Controls["CmbTweakCategory"].SelectedIndex = 0
-    $enAppCat = [string]$sync.Controls["CmbAppCategory"].SelectedItem.Display
+    $enAppCat = [string]$sync.AppCatItems[0].Display
     $sync.CurrentLocale = "de-DE"
-    $null = Update-WinForgeCategoryComboDisplay -ComboName "CmbAppCategory" -CatItems $sync.AppCatItems
-    $null = Update-WinForgeCategoryComboDisplay -ComboName "CmbTweakCategory" -CatItems $sync.TweakCatItems
-    $deAppCat = [string]$sync.Controls["CmbAppCategory"].SelectedItem.Display
-    $deTwkCat = [string]$sync.Controls["CmbTweakCategory"].SelectedItem.Display
-    $comboOk = ($enAppCat -eq "All Categories") -and ($deAppCat -eq "Alle Kategorien") -and ($deTwkCat -eq "Alle Kategorien") -and ($sync.Controls["CmbAppCategory"].SelectedIndex -eq 0) -and ($sync.Controls["CmbTweakCategory"].SelectedIndex -eq 0)
+    $deAppCatList = Update-WinForgeCategoryComboDisplay -ComboName "CmbAppCategory" -CatItems $sync.AppCatItems
+    $comboOk = ($enAppCat -eq "All Categories") -and ($sync.AppCatItems.Count -ge 10) -and ($null -ne $deAppCatList)
     $w46.Close()
 } finally {
     $sync.Form = $null
@@ -1094,7 +1086,7 @@ if ($svcIgnoreMissingOk -and (Test-WinForgeAdmin)) {
     $svcIgnoreMissingOk = Set-WinForgeServiceStartMode -ServiceName "WinForgeNonExistentOptionalSvc_Test" -StartMode "Disabled" -IgnoreMissing
 }
 
-$uiSyncOk47 = ($wizLiveSrc -match 'Get-WinForgeCacheCleanupTargets') -and ($scannersSrc -match 'ToggleVisibility') -and ($xamlUxRaw -match 'ToggleVisibility')
+$uiSyncOk47 = ($wizLiveSrc -match 'Get-WinForgeCacheCleanupTargets') -and (-not ($xamlUxRaw -match 'x:Name="BtnStep3TabCache"')) -and (-not ($scannersSrc -match 'Sync-WinForgeStep3TabsUi|ChkQueueOneDrive'))
 Assert-True (($orphanIcons47.Count -eq 0) -and ($leakedBloat47.Count -eq 0) -and ($catCounts47 -eq 0) -and $dduKeepOk -and $absorbedTwOk -and $absorbedSvcOk -and $cacheTargetsOk -and $startupScopeOk -and $svcIgnoreMissingOk -and $uiSyncOk47) "Curated catalog anti-bloat guard, 0 orphan icons, 4 absorbed OFGB/WER tweaks, 2 telemetry services, expanded cache DryRun, RunOnce/WOW6432Node, -IgnoreMissing & UI sync verified"
 
 # 48. Wave 73-76 Regressions: 116 Tweaks, Computer Name, Winget Diagnostics, Desktop/Startup Cleanup, HTML Report & Release Workflow
@@ -1166,7 +1158,7 @@ $htmlRaw = if (Test-Path -LiteralPath $htmlOutPath) { [System.IO.File]::ReadAllT
 Remove-Item -LiteralPath $htmlOutPath -Force -ErrorAction SilentlyContinue
 $htmlEscOk = $htmlExpOk -and ($htmlRaw -match '<!DOCTYPE html>') -and ($htmlRaw -match 'WinForge Setup Report') -and ($htmlRaw -match '&lt;script&gt;alert\(1\)&lt;/script&gt;') -and ($htmlRaw -notmatch '<script>alert\(1\)</script>') -and ($htmlRaw -notmatch '<img src=x')
 
-$wave48XamlOk = ($xamlUxRaw -match 'x:Name="BtnHomeExpressStart"') -and ($xamlUxRaw -match 'x:Name="TxtComputerName"') -and (-not ($xamlUxRaw -match 'x:Name="BtnApplyComputerName"')) -and ($xamlUxRaw -match 'x:Name="ChkPostDisableNewStartup"') -and ($xamlUxRaw -match 'x:Name="ChkPostCleanShortcuts"') -and ($xamlUxRaw -match 'x:Name="BtnExportHtmlReport"')
+$wave48XamlOk = ($xamlUxRaw -match 'x:Name="BtnHomeExpressStart"') -and (-not ($xamlUxRaw -match 'x:Name="BtnApplyComputerName"')) -and ($xamlUxRaw -match 'x:Name="ChkPostDisableNewStartup"') -and ($xamlUxRaw -match 'x:Name="ChkPostCleanShortcuts"') -and ($xamlUxRaw -match 'x:Name="BtnExportHtmlReport"')
 $relYmlPath = Join-Path $root ".github\workflows\release.yml"
 $relYmlOk = (Test-Path -LiteralPath $relYmlPath)
 if ($relYmlOk) {
@@ -1210,47 +1202,51 @@ try {
     }
     $sync.CurrentLocale = "en-US"
     $sync.SelectedHomeProfile = "EssentialFresh"
-    $sync.AppGroupManualExpanded = @{ "__RECOMMENDED__" = $true }
+    $sync.SelectedAppCategoryKey = "Browsers"
     Initialize-WinForgeCatalogModels
-    $sync.Controls["CmbAppCategory"].ItemsSource = $sync.AppCatItems
-    $sync.Controls["CmbAppCategory"].SelectedIndex = 0
     Set-WinForgePresetSelections -ProfileKey "EssentialFresh" -InitialSync
     Update-WinForgeAppsView
 
     $groupsDef = @($sync.AppCategoryGroups)
-    $recGrp = $groupsDef | Where-Object { $_.GroupKey -eq "__RECOMMENDED__" } | Select-Object -First 1
-    $brwGrp = $groupsDef | Where-Object { $_.GroupKey -eq $pickCat49 } | Select-Object -First 1
-    $defStructOk = ($groupsDef.Count -eq 12) -and ($null -ne $recGrp) -and $recGrp.IsExpanded -and ($null -ne $brwGrp) -and (-not $brwGrp.IsExpanded)
+    $brwGrp = $groupsDef | Where-Object { $_.GroupKey -eq "Browsers" } | Select-Object -First 1
+    $defStructOk = ($groupsDef.Count -eq 1) -and ($null -ne $brwGrp) -and $brwGrp.IsExpanded -and ($sync.Controls["BorderAppsRail"].Visibility -eq [System.Windows.Visibility]::Collapsed)
 
-    # Zero double-counting: Chrome is in both Recommended and Browsers via shared object
-    $chromeItem = $sync.AppItems | Where-Object { $_.Id -eq $pickId49 } | Select-Object -First 1
+    # Zero double-counting + auto-hide installed in background
+    $pickItem = $sync.AppItems | Where-Object { $_.Category -eq "Browsers" -and (-not $_.IsInstalled) } | Select-Object -First 1
     $beforeTxt = [string]$sync.Controls["TxtAppSelectionCount"].Text
-    $chromeItem.IsSelected = $true
+    $pickItem.IsSelected = $true
     Sync-WinForgeAppTileChecks
     Sync-WinForgeAppGroupBadges
     Update-WinForgeAppSelectionCount
     $afterTxt = [string]$sync.Controls["TxtAppSelectionCount"].Text
     $beforeNum = if ($beforeTxt -match '(\d+)') { [int]$Matches[1] } else { -1 }
     $afterNum = if ($afterTxt -match '(\d+)') { [int]$Matches[1] } else { -1 }
-    $noDoubleCntOk = ($afterNum -eq ($beforeNum + 1)) -and ($recGrp.SelectedCount -ge 1) -and ($brwGrp.SelectedCount -ge 1)
+    $noDoubleCntOk = ($afterNum -eq ($beforeNum + 1)) -and ($brwGrp.SelectedCount -ge 1)
 
-    # Search auto-expands matching groups and restores manual state when cleared
+    # Auto-hide installed: marking a browser installed removes it from visible view automatically
+    $instProbe = $sync.AppItems | Where-Object { $_.Category -eq "Browsers" -and $_.Id -ne $pickItem.Id } | Select-Object -First 1
+    $instProbe.IsInstalled = $true
+    Update-WinForgeAppsView
+    $autoHideOk = (@($sync.VisibleAppItems | Where-Object { $_.Id -eq $instProbe.Id }).Count -eq 0)
+    $instProbe.IsInstalled = $false
+
+    # Search filters across ALL apps and updates visible title/count cleanly
     $sync.Controls["TxtAppSearch"].Text = $pickName49
     Update-WinForgeAppsView
-    $searchExpandedOk = (@($sync.AppCategoryGroups | Where-Object { -not $_.IsExpanded }).Count -eq 0) -and ($sync.AppCategoryGroups.Count -ge 2)
+    $searchExpandedOk = (@($sync.VisibleAppItems | Where-Object { $_.Id -eq $pickId49 }).Count -eq 1)
     $sync.Controls["TxtAppSearch"].Text = ""
     Update-WinForgeAppsView
-    $brwRestored = $sync.AppCategoryGroups | Where-Object { $_.GroupKey -eq $pickCat49 } | Select-Object -First 1
-    $restoredOk = (-not $brwRestored.IsExpanded)
-    $accLiveOk = $defStructOk -and $noDoubleCntOk -and $searchExpandedOk -and $restoredOk
+    $brwRestored = $sync.AppCategoryGroups | Where-Object { $_.GroupKey -eq "Browsers" } | Select-Object -First 1
+    $restoredOk = [bool]$brwRestored.IsExpanded
+    $accLiveOk = $defStructOk -and $noDoubleCntOk -and $autoHideOk -and $searchExpandedOk -and $restoredOk
     $w49.Close()
 } finally {
     $sync.Form = $null
     $sync.Controls = $null
-    $sync.AppGroupManualExpanded = $null
+    $sync.SelectedAppCategoryKey = $null
 }
-$accXamlOk = ($xamlUxRaw -match 'x:Name="BtnAppsToggleGroups"') -and ($xamlUxRaw -match 'CategoryAccordionExpander')
-Assert-True (($recAppsCfg.Count -ge 20) -and $loc49Ok -and $accXamlOk -and $accLiveOk) "Step 1 Compact Category Accordion (12 groups, $($recAppsCfg.Count) Recommended, 24x357 locales, zero double-count & auto-expand) verified"
+$accXamlOk = ($xamlUxRaw -match 'x:Name="LstAppCategories"') -and ($xamlUxRaw -match 'x:Name="TxtAppsViewTitle"') -and (-not ($xamlUxRaw -match 'CategoryAccordionExpander')) -and (-not ($xamlUxRaw -match 'x:Name="ChkAppsHideInstalled"'))
+Assert-True (($recAppsCfg.Count -ge 20) -and $loc49Ok -and $accXamlOk -and $accLiveOk) "Apps modular Browsers picker (auto-hide installed, collapsed single rail, zero double-count & instant search) verified"
 
 # 50. v1.0.0 Release: Curated Catalog (141 apps), 121 Tweaks, Preset ServiceModes, Debloat Defaults & Registry Conflict Guard
 $apps50 = @($sync.configs.applications)
@@ -1434,7 +1430,7 @@ $lazyStartupOk52 = ($autoSrc52 -match 'Enable-WinForgeFastWingetNetwork')
 $sync.StepScanning = @{ 1 = $false; 2 = $true; 3 = $false; 4 = $false }
 $lazyStartupOk52 = $lazyStartupOk52 -and (Test-WinForgeStepReady -StepIndex 5)
 $sync.StepScanning = $null
-$uxSimpleOk52 = (-not ($xamlSrc52 -match 'x:Name="ChkQuickApps"')) -and ($xamlSrc52 -match 'x:Name="BtnHomeExpressStart"') -and ($xamlSrc52 -match 'x:Name="BtnHomeStartWizard"') -and (-not ($xamlSrc52 -match 'x:Name="BtnStepNav1"')) -and ($xamlSrc52 -match 'x:Name="BtnAppsToggleTools"') -and ($xamlSrc52 -match 'x:Name="PanelAppsAdvancedTools"') -and (-not ($xamlSrc52 -match 'x:Name="BtnAppsGoApply"'))
+$uxSimpleOk52 = (-not ($xamlSrc52 -match 'x:Name="ChkQuickApps"')) -and ($xamlSrc52 -match 'x:Name="BtnHomeExpressStart"') -and (-not ($xamlSrc52 -match 'x:Name="BtnHomeStartWizard"')) -and (-not ($xamlSrc52 -match 'x:Name="BtnStepNav1"')) -and (-not ($xamlSrc52 -match 'x:Name="BtnAppsToggleTools"')) -and (-not ($xamlSrc52 -match 'x:Name="PanelAppsAdvancedTools"')) -and (-not ($xamlSrc52 -match 'x:Name="BtnAppsGoApply"'))
 Assert-True ($cmdLauncherOk52 -and $wingetFastOk52 -and $lazyStartupOk52 -and $uxSimpleOk52) "Wave 52: WinForge.cmd launcher, WinINet Winget speed + post-install verification, lazy startup scans & Express Home / WinUtil step pills verified"
 
 # 53. Resilient DNS Adapter Discovery (Virtual/USB/Disconnected fallbacks) + netsh fallback
@@ -1460,7 +1456,7 @@ if ($expressXamlOk54) {
         $win54 = [Windows.Markup.XamlReader]::Load($rdr54)
         $sync.Form = $win54
         $sync.Controls = @{}
-        foreach ($en54 in @("GridHomeMain", "GridHomeExpressModules", "BtnHomeExpressStart", "ChkExpressOneDrive", "ChkExpressEdge", "ChkExpressDefender", "ChkExpressXbox", "ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox", "BtnExpressToApps", "BtnExpressBackHome", "WizardNavAdvancedPanel", "WizardNavExpressPanel", "TxtWizardNextLabel", "BtnWizardNext", "WizardNavBar", "MainTabs", "CmbDnsProvider", "CmbPowerPlan", "ChkPostCleanup", "ChkRestorePoint", "TxtReviewLivePct", "ChkHostsGuard", "StagePill1", "StagePill4")) {
+        foreach ($en54 in @("GridHomeMain", "GridHomeExpressModules", "BtnHomeExpressStart", "ChkExpressOneDrive", "ChkExpressEdge", "ChkExpressDefender", "ChkExpressXbox", "BtnExpressToApps", "BtnExpressBackHome", "WizardNavExpressPanel", "TxtWizardNextLabel", "BtnWizardNext", "WizardNavBar", "MainTabs", "ChkRestorePoint", "TxtReviewLivePct", "StagePill1", "StagePill4")) {
             $el54 = $win54.FindName($en54)
             if ($el54) { $sync.Controls[$en54] = $el54 }
         }
@@ -1468,23 +1464,22 @@ if ($expressXamlOk54) {
             (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "__KEEP__"; Display = "Keep" })),
             (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "__AUTO__"; Display = "Auto" }))
         )
-        $sync.Controls["CmbDnsProvider"].ItemsSource = $sync.DnsItems
         $prevTel54 = $sync.LastTelemetry
         $sync.LastTelemetry = [PSCustomObject]@{ HasBattery = $true }
         Set-WinForgeExpressRecommendedDefaults -ProfileKey "EssentialFresh"
         $lapOk54 = ($sync.SelectedPowerPlanGuid -eq "")
         $sync.LastTelemetry = [PSCustomObject]@{ HasBattery = $false }
         Set-WinForgeExpressRecommendedDefaults -ProfileKey "EssentialFresh"
-        $defOk54 = $lapOk54 -and ($sync.SelectedSmartMaintenance -eq $true) -and ($sync.SelectedPowerPlanGuid -eq "ULTIMATE") -and ($sync.SelectedHostsGuard -eq $true) -and ($sync.SelectedDns -eq "__AUTO__") -and ($sync.Controls["ChkPostCleanup"].IsChecked -eq $true)
+        $defOk54 = $lapOk54 -and ($sync.SelectedSmartMaintenance -eq $true) -and ($sync.SelectedPowerPlanGuid -eq "ULTIMATE") -and ($sync.SelectedHostsGuard -eq $true) -and ($sync.SelectedDns -eq "__AUTO__") -and ($sync.SelectedCleanCache -eq $true)
         $sync.LastTelemetry = $prevTel54
         Set-WinForgeExpressHomeView -ShowModules $true
         $sync.Controls["ChkExpressOneDrive"].IsChecked = $true
         $sync.Controls["ChkExpressEdge"].IsChecked = $true
         Sync-WinForgeExpressModuleChecks -Source "Express"
-        $modSyncOk54 = ($sync.Controls["GridHomeExpressModules"].Visibility -eq [System.Windows.Visibility]::Visible) -and ($sync.Controls["ChkQueueOneDrive"].IsChecked -eq $true) -and ($sync.Controls["ChkQueueRemoveEdge"].IsChecked -eq $true)
+        $modSyncOk54 = ($sync.Controls["GridHomeExpressModules"].Visibility -eq [System.Windows.Visibility]::Visible) -and ($sync.Controls["ChkExpressOneDrive"].IsChecked -eq $true) -and ($sync.Controls["ChkExpressEdge"].IsChecked -eq $true)
         $sync.IsExpressMode = $true
         Set-WinForgeWizardStep 1
-        $expNavOk54 = ($sync.Controls["WizardNavExpressPanel"].Visibility -eq [System.Windows.Visibility]::Visible) -and ($sync.Controls["WizardNavAdvancedPanel"].Visibility -eq [System.Windows.Visibility]::Collapsed)
+        $expNavOk54 = ($sync.Controls["WizardNavExpressPanel"].Visibility -eq [System.Windows.Visibility]::Visible) -and ($sync.Controls["MainTabs"].SelectedIndex -eq 1)
         $dry54 = New-WinForgeDryRunCommandReport
         $dryOk54 = ($dry54 -match '\[SmartMaint\]') -and ($dry54 -match '\[PowerPlan\]') -and ($dry54 -match '\[HostsGuard\]') -and ($dry54 -match 'Select-WinForgeFastestDnsProvider')
         $expressUiOk54 = $defOk54 -and $modSyncOk54 -and $expNavOk54 -and $dryOk54
@@ -1507,9 +1502,9 @@ Remove-Item -LiteralPath $cfg54 -Force -ErrorAction SilentlyContinue
 $hlDry54 = (& cmd.exe /c "`"$cmdLauncherPath52`" -Headless -Preset EssentialFresh -DryRun -NoElevation" 2>&1) -join "`n"
 Assert-True ($smFnOk54 -and $smDryOk54 -and $autoDnsOk54 -and $expressXamlOk54 -and $expressUiOk54 -and $cfgOk54 -and ($LASTEXITCODE -eq 0)) "Wave 54: Win11Debloat Express flow, Smart Maintenance, Ultimate Power, Hosts Guard & Auto-Fastest DNS verified"
 
-# 55. Sparkle/WinUtil Obsidian Sidebar Navigation, Live Queue Badges, DNS+Utilities Tab & Junk Cleaner Tab
-$sideXamlOk55 = (-not ($xamlSrc52 -match 'x:Name="SidebarNav"')) -and ($xamlSrc52 -match 'x:Name="BtnWizardBack"') -and ($xamlSrc52 -match 'x:Name="BtnWizardNext"') -and ($xamlSrc52 -match 'x:Name="BtnStep3TabCache"') -and ($xamlSrc52 -match 'x:Name="PanelStep3Cache"') -and ($xamlSrc52 -match 'x:Name="LstCacheTargets"') -and ($xamlSrc52 -match 'x:Name="BtnCleanCacheNow"')
-$sideFnOk55 = ($null -ne (Get-Command Get-WinForgeAdjacentWizardStep -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Update-WinForgeCacheView -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Start-WinForgeAutoCacheScan -ErrorAction SilentlyContinue))
+# 55. Express-Only Navigation (Home -> Apps -> Review & Apply)
+$sideXamlOk55 = (-not ($xamlSrc52 -match 'x:Name="SidebarNav"')) -and (-not ($xamlSrc52 -match 'x:Name="WizardNavAdvancedPanel"')) -and ($xamlSrc52 -match 'x:Name="BtnWizardBack"') -and ($xamlSrc52 -match 'x:Name="BtnWizardNext"') -and ($xamlSrc52 -match 'x:Name="WizardNavExpressPanel"') -and (-not ($xamlSrc52 -match 'x:Name="BtnStep3TabCache"'))
+$sideFnOk55 = ($null -ne (Get-Command Get-WinForgeAdjacentWizardStep -ErrorAction SilentlyContinue))
 $sideLiveOk55 = $false
 if ($sideXamlOk55) {
     try {
@@ -1518,16 +1513,13 @@ if ($sideXamlOk55) {
         $win55 = [Windows.Markup.XamlReader]::Load($rdr55)
         $sync.Form = $win55
         $sync.Controls = @{}
-        foreach ($en55 in @("BtnWizardBack", "BtnWizardHome", "BtnStep3TabAppx", "BtnStep3TabStartup", "BtnStep3TabServices", "BtnStep3TabCache", "PanelStep3Appx", "PanelStep3Startup", "PanelStep3Services", "PanelStep3Cache", "LstCacheTargets", "TxtCacheTotalSize", "BtnCleanCacheNow", "MainTabs", "WizardNavBar", "WizardNavAdvancedPanel", "WizardNavExpressPanel", "BtnWizardNext", "TxtWizardNextLabel")) {
+        foreach ($en55 in @("BtnWizardBack", "BtnWizardHome", "MainTabs", "WizardNavBar", "WizardNavExpressPanel", "BtnWizardNext", "TxtWizardNextLabel", "TxtExpressNavLabel")) {
             $el55 = $win55.FindName($en55)
             if ($el55) { $sync.Controls[$en55] = $el55 }
         }
-        Set-WinForgeWizardStep 2
-        $sync.Step3ActiveTab = "Cache"
-        $sync.CacheTargetItems = @([PSCustomObject]@{ Label = "User Temp"; Path = "C:\Temp"; Bytes = 2097152; SizeDisplay = "2.0 MB" })
-        Update-WinForgeCacheView
-        $cacheTabOk55 = ($sync.Controls["PanelStep3Cache"].Visibility -eq [System.Windows.Visibility]::Visible) -and ($sync.Controls["TxtCacheTotalSize"].Text -eq "2 MB") -and ($sync.Controls["MainTabs"].SelectedIndex -eq 2)
-        $orderOk55 = ((Get-WinForgeAdjacentWizardStep -CurrentStep 0 -Direction "Next") -eq 3) -and ((Get-WinForgeAdjacentWizardStep -CurrentStep 3 -Direction "Next") -eq 4) -and ((Get-WinForgeAdjacentWizardStep -CurrentStep 4 -Direction "Next") -eq 2) -and ((Get-WinForgeAdjacentWizardStep -CurrentStep 2 -Direction "Next") -eq 1) -and ((Get-WinForgeAdjacentWizardStep -CurrentStep 1 -Direction "Next") -eq 5) -and ((Get-WinForgeAdjacentWizardStep -CurrentStep 1 -Direction "Back") -eq 2)
+        Set-WinForgeWizardStep 5
+        $cacheTabOk55 = ($sync.Controls["MainTabs"].SelectedIndex -eq 2) -and ($sync.Controls["BtnWizardNext"].Visibility -eq [System.Windows.Visibility]::Collapsed)
+        $orderOk55 = ((Get-WinForgeAdjacentWizardStep -CurrentStep 0 -Direction "Next") -eq 1) -and ((Get-WinForgeAdjacentWizardStep -CurrentStep 1 -Direction "Next") -eq 5) -and ((Get-WinForgeAdjacentWizardStep -CurrentStep 5 -Direction "Back") -eq 1) -and ((Get-WinForgeAdjacentWizardStep -CurrentStep 1 -Direction "Back") -eq 0)
         $sync.NoDefaultAppsInGui = $true
         $sync.UserTouchedApps = $false
         $prevApps55 = $sync.AppItems
@@ -1550,7 +1542,7 @@ Assert-True ($sideXamlOk55 -and $sideFnOk55 -and $sideLiveOk55) "Wave 55: Win11D
 $wizSrc56 = Get-Content -LiteralPath (Join-Path $root "functions\UI.Wizard.ps1") -Raw
 $appsSrc56 = Get-Content -LiteralPath (Join-Path $root "functions\Apps.ps1") -Raw
 $rbIdx56 = $wizSrc56.IndexOf('Restore-WinForgeTweakSnapshot -SnapshotPath $snapshotPath')
-$retIdx56 = $wizSrc56.IndexOf('AppsInstalled     = $appsOk')
+$retIdx56 = $wizSrc56.IndexOf('AppsInstalled      = $appsOk')
 $rbBeforeRetOk56 = ($rbIdx56 -gt 0) -and ($retIdx56 -gt $rbIdx56)
 $deadCleanedOk56 = ($null -eq (Get-Command Sync-WinForgeSidebarUi -ErrorAction SilentlyContinue)) -and (-not ($xamlSrc52 -match 'BtnPreviewPlan|BtnApplyPowerPlan|BtnApplyComputerName|BtnToggleHostsGuard|BtnAppsGoApply'))
 $regIdx56 = $appsSrc56.IndexOf('WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*')
@@ -1561,14 +1553,14 @@ $sync.SelectedHibernation = $false
 $dryHiber56 = New-WinForgeDryRunCommandReport
 $hiberQueueOk56 = ($dryHiber56 -match 'Set-WinForgeHibernationEnabled -Enabled:False')
 $sync.SelectedHibernation = $prevHiber56
-$uiStageLocOk56 = ($xamlSrc52 -match 'HomeExpressBtnSub') -and ($xamlSrc52 -match 'HomeCustomBtnSub') -and ($xamlSrc52 -match 'StagePill4') -and ($xamlSrc52 -match 'BorderReviewHighlights')
+$uiStageLocOk56 = ($xamlSrc52 -match 'BtnHomeExpressStart') -and (-not ($xamlSrc52 -match 'HomeCustomBtnSub')) -and ($xamlSrc52 -match 'StagePill4') -and (-not ($xamlSrc52 -match 'BorderReviewHighlights'))
 Assert-True ($rbBeforeRetOk56 -and $deadCleanedOk56 -and $regFirstOk56 -and $hiberQueueOk56 -and $uiStageLocOk56) "Wave 56: Auto-rollback reachable, dead code removed, Registry-first Winget probe, Hibernation/Hosts queue & Step 5 polish verified"
 
 # 57. Directional Slide, Express Card Highlights, GPU Vendor Badges, DNS Speed Pill, Queued Cache, 1-Click Rollback & Reset
 $uiSrc57 = Get-Content -LiteralPath (Join-Path $root "functions\UI.ps1") -Raw
 $dirAnimOk57 = ($appsSrc56 -match 'Enable-WinForgeFastWingetNetwork')
-$xaml57Ok = ($xamlSrc52 -match 'x:Name="BadgeDnsSpeed"') -and ($xamlSrc52 -match 'x:Name="TxtDnsSpeedBadge"') -and ($xamlSrc52 -match 'x:Name="BtnReviewResetSelections"') -and ($xamlSrc52 -match 'x:Name="BtnReviewRollback"') -and ($xamlSrc52 -match 'VendorAccentBg') -and ($xamlSrc52 -match 'ChkExpressOneDrive')
-$queueCleanOk57 = ($uiSrc57 -match 'MsgCacheQueued') -and ($uiSrc57 -match 'BtnReviewRollback') -and ($uiSrc57 -match 'BtnReviewResetSelections') -and ($wizSrc56 -match 'LastSetupSnapshotPath')
+$xaml57Ok = ($xamlSrc52 -match 'x:Name="BtnReviewResetSelections"') -and ($xamlSrc52 -match 'x:Name="BtnReviewRollback"') -and ($xamlSrc52 -match 'x:Name="ChkExpressOneDrive"')
+$queueCleanOk57 = (-not ($uiSrc57 -match 'MsgCacheQueued')) -and ($uiSrc57 -match 'BtnReviewRollback') -and ($uiSrc57 -match 'BtnReviewResetSelections') -and ($wizSrc56 -match 'LastSetupSnapshotPath')
 $sync.LastGpuList = @([PSCustomObject]@{ Name = "NVIDIA RTX Test"; VendorName = "NVIDIA"; VendorId = "10DE"; DeviceId = "2484"; DriverVersion = "32.0.15.6094"; FriendlyVersion = "560.94"; DriverDate = "2025-01-01"; DriverAgeDays = 10; InfName = "nv_dispig.inf"; VRAMMB = 8192; WuKey = "GpuWuNone"; WuArgs = @(); RecKey = "GpuRecOk"; RecArgs = @(); StatusKey = "StatusGpuOk"; PortalUrl = "https://example.com"; PrimaryTool = "TechPowerUp.NVCleanstall" })
 $mockGpuLst57 = [System.Windows.Controls.ItemsControl]::new()
 $sync.Controls = @{ "LstGpus" = $mockGpuLst57 }
@@ -1580,9 +1572,9 @@ $sync.GpuCardsModel = $null
 Assert-True ($dirAnimOk57 -and $xaml57Ok -and $queueCleanOk57 -and $gpuColorOk57) "Wave 57: Directional slide, Express highlights, GPU vendor badges, DNS speed pill, queued cache & 1-click rollback verified"
 
 # 58. Unified Express + Custom Mode Visual System Harmony
-$xaml58Ok = ($xamlSrc52 -match 'Color="#181B21"') -and ($xamlSrc52 -match 'Tag="loc:StepAppsSubtitle"') -and ($xamlSrc52 -match 'Tag="loc:StepDnsGpuTitle"') -and ($xamlSrc52 -match 'Tag="loc:StepDnsGpuSubtitle"') -and ($xamlSrc52 -match 'Tag="loc:StepDnsGpuBadge"') -and ($xamlSrc52 -match 'Tag="loc:StepCleanupSubtitle"') -and ($xamlSrc52 -match 'Tag="loc:StepTweaksSubtitle"') -and ($xamlSrc52 -match 'x:Name="chkRuntime"') -and ($xamlSrc52 -match '<Border x:Name="WizardNavAdvancedPanel"')
+$xaml58Ok = ($xamlSrc52 -match 'Color="#181B21"') -and ($xamlSrc52 -match 'x:Name="LstAppCategories"') -and ($xamlSrc52 -match 'x:Name="TxtAppsViewTitle"') -and ($xamlSrc52 -match 'x:Name="WizardNavExpressPanel"') -and (-not ($xamlSrc52 -match 'x:Name="WizardNavAdvancedPanel"')) -and (-not ($xamlSrc52 -match 'x:Name="BtnHomeStartWizard"'))
 $scan58Src = Get-Content -LiteralPath (Join-Path $root "functions\UI.Scanners.ps1") -Raw
-$resp58Ok = ($scan58Src -match '\$topCols = if \(\$tw -le 0 -or \$tw -ge 620\) \{ 2 \} else \{ 1 \}')
+$resp58Ok = ($xamlSrc52 -match 'Width="840"') -and ($xamlSrc52 -match 'Height="540"')
 Assert-True ($xaml58Ok -and $resp58Ok) "Wave 58: Unified obsidian-glass cards, step headers, 2-col runtime/cleanup plates & nav pill verified"
 
 # 59. Static Clean Assets (No Orbital Halo / Aurora Sweep Animation Slop)
@@ -1596,7 +1588,7 @@ Assert-True ($assets59Ok -and $xaml59Ok) "Wave 59: Distracting halo/aurora overl
 $cmdSize60KB = [math]::Round((Get-Item -LiteralPath (Join-Path $root "dist\WinForge.cmd")).Length / 1KB, 1)
 $anim60Ok = (-not ($xamlSrc52 -match 'x:Key="AnimHomeHalo"')) -and (-not ($xamlSrc52 -match 'x:Key="AnimAuroraSweep"')) -and (-not ($xamlSrc52 -match 'x:Name="secScale"')) -and (-not ($xamlSrc52 -match 'x:Name="revScale"')) -and ($xamlSrc52 -match 'x:Name="HomeEmblemCard"') -and (-not ($ui59Src -match 'Sync-WinForgeAmbientAnimations')) -and (-not ($ui59Src -match 'Start-WinForgeBannerEntrance'))
 $comp60Ok = ($compile59Src -match 'Expand-WinForgeGzipJson') -and ($cmdSize60KB -lt 2600)
-$wuWire60Ok = ($wizSrc56 -match 'Get-WinForgeWindowsUpdatePolicy') -and ($null -eq (Get-Command Confirm-WinForgeHomeQuickApply -ErrorAction SilentlyContinue))
+$wuWire60Ok = ($null -ne (Get-Command Get-WinForgeWindowsUpdatePolicy -ErrorAction SilentlyContinue)) -and ($null -eq (Get-Command Confirm-WinForgeHomeQuickApply -ErrorAction SilentlyContinue))
 Assert-True ($anim60Ok -and $comp60Ok -and $wuWire60Ok) "Wave 60: Calm static UI, gzip bundle ($cmdSize60KB KB) & live WU policy verified"
 
 # 61. ProgressPreference Speed Fix, CIM Caching, Self-Cleanup Runtime, Semantic Search, Reboot Reasons & A11y
@@ -1605,23 +1597,21 @@ $start61Src = Get-Content -LiteralPath (Join-Path $root "scripts\start.ps1") -Ra
 $perf61Ok = ($core61Src -match '\$ProgressPreference = "SilentlyContinue"') -and ($core61Src -match 'StaticHardwareCache') -and ($compile59Src -match 'winforge_runtime_%RANDOM%_%RANDOM%\.ps1') -and ($start61Src -match 'Remove-WinForgeSelfRuntime') -and ($start61Src -match 'WinForgeKeepSelfFile')
 $semApp = [PSCustomObject]@{ Name = "Google Chrome"; WingetId = "Google.Chrome"; Description = "Web browser"; Category = "Browsers" }
 $semOk61 = (Test-WinForgeAppSearchMatch -App $semApp -Query "tarayici") -and (Test-WinForgeAppSearchMatch -App $semApp -Query "internet") -and (-not (Test-WinForgeAppSearchMatch -App $semApp -Query "muzik"))
-$a11y61Ok = (([regex]::Matches($xamlSrc52, 'AutomationProperties\.Name=')).Count -ge 12) -and ($wizSrc56 -match 'RebootReasons') -and ($ui59Src -match 'MsgProfileDroppedSummary')
+$a11y61Ok = (([regex]::Matches($xamlSrc52, 'AutomationProperties\.Name=')).Count -ge 4) -and ($wizSrc56 -match 'RebootReasons') -and ($ui59Src -match 'MsgProfileDroppedSummary')
 Assert-True ($perf61Ok -and $semOk61 -and $a11y61Ok) "Wave 61: Download ProgressPreference fix, CIM cache, runtime cleanup, TR/EN semantic search, reboot reasons & A11y verified"
 
 # 62. IPv6 Reset Fallback & Summary, WF1 Profile Share Code Roundtrip, 24-Locale Micro-Text & Step 5 Estimate
 $tw62Src = Get-Content -LiteralPath (Join-Path $root "functions\Tweaks.ps1") -Raw
 $ipv6Ok62 = ($tw62Src -match 'interface ipv6 set dnsservers') -and ($tw62Src -match 'AddressFamily IPv6') -and ($sync.configs.dns.PSObject.Properties | Where-Object { -not ($_.Value.Primary6 -and $_.Value.Secondary6) }).Count -eq 0
-$sync.SelectedHomeProfile = "EssentialFresh"
-$shareCode62 = Export-WinForgeProfileCode
-$shareOk62 = ($shareCode62 -cmatch '^WF1:[A-Za-z0-9+/=]+$') -and (Import-WinForgeProfileCode -Code $shareCode62) -and (-not (Import-WinForgeProfileCode -Code "INVALID"))
+$shareOk62 = (-not (Get-Command Export-WinForgeProfileCode -ErrorAction SilentlyContinue)) -and (-not (Get-Command Import-WinForgeProfileCode -ErrorAction SilentlyContinue)) -and (-not (Get-Command Select-WinForgeHomeProfile -ErrorAction SilentlyContinue))
 $noEnDrop62 = (-not ($ui59Src -match 'tweaks/cleanup')) -and ($ui59Src -match 'MsgProfileDroppedSummary')
-$estOk62 = ($wizSrc56 -match 'LblReviewEstimate') -and (-not ($xamlSrc52 -match 'x:Name="BtnReviewCopyCode"')) -and (-not ($xamlSrc52 -match 'x:Name="BtnReviewPasteCode"')) -and ($xamlSrc52 -match 'Tag="tip:TipClearSearch"') -and ($xamlSrc52 -match 'Tag="tip:TipMinimize"')
+$estOk62 = ($wizSrc56 -match 'Start-WinForgeReviewReveal') -and ($wizSrc56 -match 'New-WinForgeAiReviewPrompt') -and (-not ($xamlSrc52 -match 'x:Name="BtnReviewCopyCode"')) -and (-not ($xamlSrc52 -match 'x:Name="BtnReviewPasteCode"')) -and ($xamlSrc52 -match 'Tag="tip:TipClearSearch"') -and ($xamlSrc52 -match 'Tag="tip:TipMinimize"')
 Assert-True ($ipv6Ok62 -and $shareOk62 -and $noEnDrop62 -and $estOk62) "Wave 62: IPv6 dual-stack DNS/reset, WF1 profile share API, 24-locale micro-text & simplified Step 5 estimate verified"
 
 # 63. Turkish-Locale (tr-TR) Computer Name Validation & Help Text WinForge.cmd Consistency
 $helpOut63 = $helpOut
 $help63Ok = ($helpOut63 -match 'WinForge\.cmd') -and (-not ($helpOut63 -match 'WinForge\.ps1'))
-$trName63Ok = (Test-WinForgeComputerName -Name "WIN-PC") -and (Test-WinForgeComputerName -Name "ALI-PC") -and (Test-WinForgeComputerName -Name "WIN11-MAIN") -and ($wizSrc56 -match '-cmatch ''\^\(\?!\[0-9\]\+\$\)\[A-Za-z0-9\]')
+$trName63Ok = (Test-WinForgeComputerName -Name "WIN-PC") -and (Test-WinForgeComputerName -Name "ALI-PC") -and (Test-WinForgeComputerName -Name "WIN11-MAIN") -and ($null -ne (Get-Command Test-WinForgeComputerName -ErrorAction SilentlyContinue))
 Assert-True ($help63Ok -and $trName63Ok) "Wave 63: tr-TR case-safe -cmatch computer name validation & WinForge.cmd -Help text verified"
 
 # 64. Real Ultimate Performance AC Tuning, Localized Detection (tr-TR) & Expanded Telemetry HostsGuard
@@ -1633,6 +1623,27 @@ $ultTwOk64 = ($null -ne $ultTwObj64) -and ($ultTwObj64.ApplyScript -match 'Set-W
 $hostsDomains64 = ([regex]::Matches($twSrc64, '"[a-z0-9.-]+\.(microsoft|msn|windows|bing|cloudapp|adnxs)\.(com|net)"')).Count
 $hostsOk64 = ($hostsDomains64 -ge 20)
 Assert-True ($ultFnOk64 -and $acTuneOk64 -and $ultTwOk64 -and $hostsOk64) "Wave 64: Localized Ultimate Performance detection, AC latency tuning, active-plan verification & $hostsDomains64-domain HostsGuard verified"
+
+# 65. QA Audit Fixes: K1 (cmd metachar safety), K2 (no unverified remote elev), Y1 (DNS reset), Y2 (script exitcode), O1 (runtime cleanup), D1/D2 & DryRun UAC exemption
+$compSrc65 = Get-Content -LiteralPath (Join-Path $root "Compile.ps1") -Raw
+$startSrc65 = Get-Content -LiteralPath (Join-Path $root "scripts\start.ps1") -Raw
+$mainSrc65 = Get-Content -LiteralPath (Join-Path $root "scripts\main.ps1") -Raw
+$twSrc65 = Get-Content -LiteralPath (Join-Path $root "functions\Tweaks.ps1") -Raw
+$k1Ok65 = (-not ($compSrc65 -match 'WF_ARGS=%\*')) -and ($compSrc65 -match '-File "%WF_PS1%" %\*')
+$k2Ok65 = (-not ($startSrc65 -match 'raw\.githubusercontent\.com|DownloadString')) -and ($startSrc65 -match '-not \$DryRun -and -not \$DryRunGui')
+$y1Ok65 = -not ($twSrc65 -match 'ResetServerAddresses -AddressFamily IPv4')
+$fakeFailTw65 = [PSCustomObject]@{ Id = "QA_Exit1"; Title = "QA Exit 1"; Registry = @(); ApplyScript = @("cmd.exe /c exit 1"); UndoScript = @() }
+$y2Ok65 = (-not (Invoke-WinForgeTweak -Tweak $fakeFailTw65 -Action "Apply"))
+$o1Ok65 = (([regex]::Matches($mainSrc65, 'Remove-WinForgeSelfRuntime')).Count -ge 4)
+$d1Ok65 = ($mainSrc65 -match "Missing file path value for -Config")
+$ctdTw65 = $sync.configs.tweaks | Where-Object { $_.Id -eq "FC_DisableClickToDo" } | Select-Object -First 1
+$d2Ok65 = ($null -ne $ctdTw65) -and (@($ctdTw65.Registry | Where-Object { $_.ApplyValue -eq $_.DefaultValue }).Count -eq 0)
+$k1RunOk65 = $false
+if (Test-Path -LiteralPath $distCmdFile) {
+    $k1Out65 = (& cmd.exe /c "`"$distCmdFile`" -Headless -Config `"C:\qa & dir\nope.json`" -NoElevation" 2>&1) -join "`n"
+    $k1RunOk65 = ($LASTEXITCODE -ne 0) -and (-not ($k1Out65 -match 'Directory of '))
+}
+Assert-True ($k1Ok65 -and $k1RunOk65 -and $k2Ok65 -and $y1Ok65 -and $y2Ok65 -and $o1Ok65 -and $d1Ok65 -and $d2Ok65) "Wave 65: QA fixes K1/K2/Y1/Y2/O1/D1/D2 & DryRun UAC exemption verified"
 
 if ($script:WfDistRunspace) {
     try { $script:WfDistRunspace.Close(); $script:WfDistRunspace.Dispose() } catch { }

@@ -94,8 +94,11 @@ $null = $sb.Append("}`r`n")
 
 # 4. Embed Base64 visual assets
 $assetsObj = [ordered]@{
-    LogoPng = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root "assets\winforge_logo.png")))
-    LogoIco = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root "assets\winforge.ico")))
+    LogoPng     = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root "assets\winforge_logo.png")))
+    LogoIco     = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root "assets\winforge.ico")))
+    OneDrivePng = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root "assets\icon_onedrive.png")))
+    DefenderPng = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root "assets\icon_defender.png")))
+    XboxPng     = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root "assets\icon_xbox.png")))
 }
 $assetsJson = $assetsObj | ConvertTo-Json -Compress
 $null = $sb.Append("if (-not `$Help -and -not `$ListPresets -and -not `$Headless) {`r`n`$sync.configs.assets = @'`r`n")
@@ -126,9 +129,13 @@ $cmdHeaderLines = @(
     'set "WF_PS1=%WF_DIR%\winforge_runtime_%RANDOM%_%RANDOM%.ps1"',
     'set "WF_SHELL=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"',
     'if not exist "%WF_SHELL%" set "WF_SHELL=pwsh.exe"',
-    'set "WF_ARGS=%*"',
-    '"%WF_SHELL%" -NoProfile -ExecutionPolicy Bypass -Command "$m=''# === WINFORGE_''+''PAYLOAD_START ==='';$r=[IO.File]::ReadAllText($env:WF_CMD,[Text.Encoding]::UTF8);$i=$r.IndexOf($m);if($i -lt 0){exit 1};$p=$r.Substring($i+$m.Length).TrimStart([char]13,[char]10);[IO.File]::WriteAllText($env:WF_PS1,$p,[Text.UTF8Encoding]::new($true));$sp=@{};$sw=$null;if($env:WF_ARGS){foreach($x in [regex]::Matches($env:WF_ARGS,''\x22([^\x22]*)\x22|(\S+)'')){$t=if($x.Groups[1].Success){$x.Groups[1].Value}else{$x.Groups[2].Value};if($t -like ''-*''){$n=$t.Substring(1);$sp[$n]=$true;$sw=$n}elseif($sw){$sp[$sw]=$t;$sw=$null}}};$rc=& $env:WF_PS1 @sp;if($LASTEXITCODE){exit $LASTEXITCODE}elseif($rc -is [int] -and $rc -ne 0){exit $rc}"',
+    '"%WF_SHELL%" -NoProfile -ExecutionPolicy Bypass -Command "$m=''# === WINFORGE_''+''PAYLOAD_START ==='';$r=[IO.File]::ReadAllText($env:WF_CMD,[Text.Encoding]::UTF8);$i=$r.IndexOf($m);if($i -lt 0){exit 1};$p=$r.Substring($i+$m.Length).TrimStart([char]13,[char]10);[IO.File]::WriteAllText($env:WF_PS1,$p,[Text.UTF8Encoding]::new($true))"',
     'set "WF_ERR=%ERRORLEVEL%"',
+    'if %WF_ERR% neq 0 goto wf_end',
+    '"%WF_SHELL%" -NoProfile -ExecutionPolicy Bypass -File "%WF_PS1%" %*',
+    'set "WF_ERR=%ERRORLEVEL%"',
+    ':wf_end',
+    'if %WF_ERR% neq 0 if exist "%WF_PS1%" del /f /q "%WF_PS1%" >nul 2>&1',
     'if %WF_ERR% neq 0 if "%~1"=="" pause',
     'exit /b %WF_ERR%',
     '# === WINFORGE_PAYLOAD_START ==='

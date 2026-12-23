@@ -417,7 +417,6 @@ function Start-WinForgeAutoAppsScan {
             if ($sync.Controls["LstRuntimes"]) { $sync.Controls["LstRuntimes"].Items.Refresh() }
         }
         Sync-WinForgeRuntimeSelection -FromApps
-        New-WinForgeHomeProfiles
         if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
         Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Auto-detected $($installedSet.Count) installed Winget packages."
     }
@@ -474,7 +473,6 @@ function Start-WinForgeAutoDebloatScan {
                 $d.IsSelected = $false
             }
         }
-        Update-WinForgeDebloatView
         if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
         Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Auto-scanned Appx packages ($presentCount catalog matches present)."
     }
@@ -508,18 +506,15 @@ function Start-WinForgeAutoTweaksScan {
             $t.StateLabel = Get-WinForgeText -Key $sk
             $t.StateBg = $pal.Bg; $t.StateDot = $pal.Dot; $t.StateFg = $pal.Fg
         }
-        if ($doS -and (-not $sync.UserOverrodeSelections) -and $sync.SelectedHomeProfile) {
-            Set-WinForgePresetSelections -ProfileKey $sync.SelectedHomeProfile -InitialSync
+        if ($doS -and (-not $sync.UserOverrodeSelections)) {
+            Set-WinForgePresetSelections -ProfileKey "EssentialFresh" -InitialSync
         } else {
             if ($doS) {
                 foreach ($t in $sync.TweakItems) {
                     if ($t.StateKey -eq "StatusApplied") { $t.IsSelected = $false }
                 }
             }
-            Update-WinForgeTweaksView
-            Sync-WinForgeDriverGuardCheckbox
         }
-        New-WinForgeHomeProfiles
         if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
         Write-WinForgeLog -Level "OK" -Component "Tweaks" -Message "Auto-scanned $($sync.TweakItems.Count) registry tweaks ($appliedCount already applied)."
     }

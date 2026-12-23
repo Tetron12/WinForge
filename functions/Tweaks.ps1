@@ -276,8 +276,12 @@ function Invoke-WinForgeTweak {
         if ($scripts) {
             foreach ($code in $scripts) {
                 if (-not [string]::IsNullOrWhiteSpace($code)) {
+                    $global:LASTEXITCODE = 0
                     $sb = [scriptblock]::Create($code)
                     & $sb
+                    if ($global:LASTEXITCODE -and $global:LASTEXITCODE -ne 0) {
+                        throw "Script tweak command exited with code $global:LASTEXITCODE."
+                    }
                 }
             }
         }
@@ -372,16 +376,13 @@ function Invoke-WinForgePhysicalAdaptersDns {
                     Set-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -ResetServerAddresses -ErrorAction Stop
                     $resetOk = $true
                 } catch {
-                    try {
-                        Set-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -ResetServerAddresses -AddressFamily IPv4 -ErrorAction SilentlyContinue
-                        $resetOk = $true
-                    } catch { }
-                    if (-not $resetOk) {
-                        $null = & netsh.exe interface ipv4 set dnsservers "name=$($ad.Name)" source=dhcp 2>$null
-                        if ($LASTEXITCODE -eq 0) { $resetOk = $true }
-                        $null = & netsh.exe interface ipv6 set dnsservers "name=$($ad.Name)" source=dhcp 2>$null
-                        if ($LASTEXITCODE -eq 0) { $resetOk = $true }
-                    }
+                    Write-WinForgeLog -Level "WARN" -Component "DNS" -Message "ResetServerAddresses failed on '$($ad.Name)', falling back to netsh: $($_.Exception.Message)"
+                    $global:LASTEXITCODE = 0
+                    $null = & netsh.exe interface ipv4 set dnsservers "name=$($ad.Name)" source=dhcp 2>$null
+                    if ($LASTEXITCODE -eq 0) { $resetOk = $true }
+                    $global:LASTEXITCODE = 0
+                    $null = & netsh.exe interface ipv6 set dnsservers "name=$($ad.Name)" source=dhcp 2>$null
+                    if ($LASTEXITCODE -eq 0) { $resetOk = $true }
                 }
                 if ($resetOk) {
                     Write-WinForgeLog -Level "OK" -Component "DNS" -Message "Reset DNS to DHCP on '$($ad.Name)'."

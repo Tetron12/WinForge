@@ -301,6 +301,7 @@ if ($ListPresets) {
             Write-Host ("{0,-22} Apps: {1,3}  Tweaks: {2,3}  CleanupSafe: {3}" -f $pk, $pr.Apps.Count, $pr.Tweaks.Count, [bool]$pr.DebloatDefaultSafe)
         }
     }
+    if (Get-Command Remove-WinForgeSelfRuntime -ErrorAction SilentlyContinue) { Remove-WinForgeSelfRuntime }
     if ($env:WINFORGE_HEADLESS_CHILD -eq "1" -or $script:WinForgeIsFileProcess) { exit 0 }
     return
 }
@@ -350,6 +351,9 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $RestoreSnapsh
 
     if ($Config) {
         try {
+            if ($Config -match '^-' -and -not (Test-Path -LiteralPath $Config)) {
+                throw "Missing file path value for -Config (received '$Config')."
+            }
             if (-not (Test-Path -LiteralPath $Config)) {
                 throw "Configuration file not found: $Config"
             }
@@ -396,6 +400,7 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $RestoreSnapsh
     }
     if (-not $headlessOk) {
         Write-WinForgeLog -Level "ERROR" -Component "Headless" -Message "Headless run finished with one or more errors."
+        if (Get-Command Remove-WinForgeSelfRuntime -ErrorAction SilentlyContinue) { Remove-WinForgeSelfRuntime }
         $global:LASTEXITCODE = 1
         if ($env:WINFORGE_HEADLESS_CHILD -eq "1" -or $script:WinForgeIsFileProcess) { exit 1 }
         return 1

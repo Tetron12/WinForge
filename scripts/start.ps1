@@ -182,32 +182,12 @@ if ($env:WINFORGE_TMP_ENTRY -and (Test-Path -LiteralPath $env:WINFORGE_TMP_ENTRY
 function Resolve-WinForgeElevationScript {
     param([string]$CurrentPath, [string]$WorkDir)
     if ($CurrentPath -and (Test-Path -LiteralPath $CurrentPath)) { return $CurrentPath }
-    $staged = Join-Path $WorkDir "winforge_uac_entry.ps1"
-    $wc = $null
-    try {
-        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-        $wc = New-Object System.Net.WebClient
-        $wc.Encoding = [System.Text.Encoding]::UTF8
-        $rawCmd = $wc.DownloadString("https://raw.githubusercontent.com/Tetron12/WinForge/main/dist/WinForge.cmd")
-        $marker = "# === WINFORGE_" + "PAYLOAD_START ==="
-        $idx = $rawCmd.IndexOf($marker)
-        if ($idx -ge 0) {
-            $psBody = $rawCmd.Substring($idx + $marker.Length).TrimStart([char]13, [char]10)
-            [System.IO.File]::WriteAllText($staged, $psBody, [System.Text.UTF8Encoding]::new($true))
-        }
-        if ((Test-Path -LiteralPath $staged) -and ((Get-Item -LiteralPath $staged).Length -gt 10000)) {
-            return $staged
-        }
-    } catch { }
-    finally {
-        if ($wc) { $wc.Dispose() }
-    }
-    Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue
+    Write-Host "WinForge elevation requires a local WinForge.cmd file (unverified remote download disabled). Download WinForge.cmd from Releases and verify its SHA-256 hash." -ForegroundColor Yellow
     return ""
 }
 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $Help -and -not $ListPresets -and -not $NoElevation -and -not $isAdmin) {
+if (-not $Help -and -not $ListPresets -and -not $DryRun -and -not $DryRunGui -and -not $NoElevation -and -not $isAdmin) {
     $entryForElev = Resolve-WinForgeElevationScript -CurrentPath $PSCommandPath -WorkDir $logDir
     if ($entryForElev) {
         $elevParams = @{}

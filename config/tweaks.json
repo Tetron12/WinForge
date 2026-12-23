@@ -363,13 +363,6 @@
         "Type": "DWORD",
         "ApplyValue": "1",
         "DefaultValue": "<deletevalue>"
-      },
-      {
-        "Path": "HKCU:\\Software\\Microsoft\\Windows\\Shell\\ClickToDo",
-        "Name": "DisableClickToDo",
-        "Type": "DWORD",
-        "ApplyValue": "<deletevalue>",
-        "DefaultValue": "<deletevalue>"
       }
     ],
     "ApplyScript": [],

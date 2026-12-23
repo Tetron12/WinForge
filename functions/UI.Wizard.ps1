@@ -1,7 +1,9 @@
-# WinForge UI Wizard & Orchestration - Step Navigation, Home Profiles, Localization Sync, Review & Apply
+# WinForge UI Wizard & Orchestration - Express Flow, Review Summary, Dry-Run & Setup Execution
+
+# === 1. Express Navigation & Step State ===
 
 function Test-WinForgeStepReady {
-    <# Allows Steps 0..4 to open immediately for browsing while Step 5 waits for active catalog scans (1,3,4) to settle. #>
+    <# Allows Home (0) and Apps (1) immediately while Review (5) waits for active catalog scans (1,3,4) to settle. #>
     param([int]$StepIndex)
 
     if (-not $sync.StepScanning -or $StepIndex -lt 5) { return $true }
@@ -11,16 +13,64 @@ function Test-WinForgeStepReady {
     return $true
 }
 
+function Get-WinForgeWizardStepOrder {
+    <# Express-only flow: Home (0) -> Select Applications (1) -> Review & Apply (5). #>
+    return @(0, 1, 5)
+}
+
+function Get-WinForgeAdjacentWizardStep {
+    param(
+        [int]$CurrentStep,
+        [ValidateSet("Next", "Back")][string]$Direction = "Next"
+    )
+    $order = Get-WinForgeWizardStepOrder
+    $idx = [Array]::IndexOf($order, $CurrentStep)
+    if ($idx -lt 0) { $idx = 0 }
+    if ($Direction -eq "Next") {
+        return $order[[Math]::Min($order.Count - 1, $idx + 1)]
+    }
+    return $order[[Math]::Max(0, $idx - 1)]
+}
+
+function Start-WinForgeFadeSlideIn {
+    <# Plays a crisp, subtle 165ms Fluent-style fade + 6px lift when switching views. #>
+    param([System.Windows.UIElement]$Element)
+    if (-not $Element) { return }
+    try {
+        $ease = New-Object System.Windows.Media.Animation.CubicEase
+        $ease.EasingMode = [System.Windows.Media.Animation.EasingMode]::EaseOut
+        $dur = [System.Windows.Duration]::new([TimeSpan]::FromMilliseconds(165))
+        $Element.BeginAnimation([System.Windows.UIElement]::OpacityProperty, $null)
+        $Element.Opacity = 0.0
+        $aOp = New-Object System.Windows.Media.Animation.DoubleAnimation(0.0, 1.0, $dur)
+        $aOp.EasingFunction = $ease
+        $Element.BeginAnimation([System.Windows.UIElement]::OpacityProperty, $aOp)
+
+        $tt = $Element.RenderTransform -as [System.Windows.Media.TranslateTransform]
+        if (-not $tt) {
+            $tt = New-Object System.Windows.Media.TranslateTransform(0, 6)
+            $Element.RenderTransform = $tt
+        }
+        $tt.BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, $null)
+        $tt.Y = 6.0
+        $aY = New-Object System.Windows.Media.Animation.DoubleAnimation(6.0, 0.0, $dur)
+        $aY.EasingFunction = $ease
+        $tt.BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, $aY)
+    } catch { }
+}
+
 function Set-WinForgeExpressHomeView {
-    <# Switches Home (Step 0) between profile selection and the Express 1/2 Optional Windows Components view. #>
+    <# Switches Home (Step 0) between the welcome button and Step 1 / 3 Optional Windows Components. #>
     param([bool]$ShowModules = $false)
+    $prev = [bool]$sync.InExpressModulesView
     if ($sync) { $sync.InExpressModulesView = $ShowModules }
     if (-not ($sync -and $sync.Controls)) { return }
-    if ($sync.Controls["GridHomeMain"]) {
-        $sync.Controls["GridHomeMain"].Visibility = if ($ShowModules) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
-    }
-    if ($sync.Controls["GridHomeExpressModules"]) {
-        $sync.Controls["GridHomeExpressModules"].Visibility = if ($ShowModules) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    $gm = $sync.Controls["GridHomeMain"]
+    $ge = $sync.Controls["GridHomeExpressModules"]
+    if ($gm) { $gm.Visibility = if ($ShowModules) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible } }
+    if ($ge) { $ge.Visibility = if ($ShowModules) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed } }
+    if ($prev -ne $ShowModules) {
+        Start-WinForgeFadeSlideIn -Element $(if ($ShowModules) { $ge } else { $gm })
     }
     if ($ShowModules -and (Get-Command Sync-WinForgeTopCleanupBadges -ErrorAction SilentlyContinue)) {
         Sync-WinForgeTopCleanupBadges
@@ -28,37 +78,137 @@ function Set-WinForgeExpressHomeView {
 }
 
 function Sync-WinForgeExpressModuleChecks {
-    <# Keeps Express optional component checkboxes and Step 3 queue checkboxes two-way synchronized cleanly. #>
-    param([ValidateSet("Express", "Queue")][string]$Source = "Queue")
-    if (-not ($sync -and $sync.Controls) -or $sync.SyncingExpressChecks) { return }
-    $pairs = @(
-        @{ Express = "ChkExpressOneDrive"; Queue = "ChkQueueOneDrive" },
-        @{ Express = "ChkExpressEdge";     Queue = "ChkQueueRemoveEdge" },
-        @{ Express = "ChkExpressDefender"; Queue = "ChkQueueDisableDefender" },
-        @{ Express = "ChkExpressXbox";     Queue = "ChkQueueRemoveXbox" }
-    )
-    $sync.SyncingExpressChecks = $true
-    try {
-        foreach ($p in $pairs) {
-            $eCtrl = $sync.Controls[$p.Express]
-            $qCtrl = $sync.Controls[$p.Queue]
-            if (-not ($eCtrl -and $qCtrl)) { continue }
-            if ($Source -eq "Express") {
-                $qCtrl.IsChecked = [bool]$eCtrl.IsChecked
-            } else {
-                $eCtrl.IsChecked = [bool]$qCtrl.IsChecked
-            }
-        }
-    } finally {
-        $sync.SyncingExpressChecks = $false
-    }
+    <# Refreshes the Defender Tamper Protection banner whenever Express optional component toggles change. #>
+    param([ValidateSet("Express", "Queue")][string]$Source = "Express")
+    if (-not ($sync -and $sync.Controls)) { return }
     if (Get-Command Sync-WinForgeDefenderTamperBanner -ErrorAction SilentlyContinue) {
         Sync-WinForgeDefenderTamperBanner
     }
 }
 
+function Set-WinForgeWizardStep {
+    <# Transitions between Home (0), Select Apps (1 -> Tab 1), and Review & Apply (5 -> Tab 2). #>
+    param([int]$StepIndex)
+
+    $clamped = switch ($StepIndex) {
+        1 { 1 }
+        5 { 5 }
+        default { if ($StepIndex -ge 2) { 5 } else { 0 } }
+    }
+    if (-not (Test-WinForgeStepReady -StepIndex $clamped)) {
+        if ($sync.StatusText) {
+            $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait"
+        }
+        return
+    }
+    $prevStep = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { -1 }
+    $sync.CurrentWizardStep = $clamped
+    if (-not $sync.Controls) { return }
+
+    if ($sync.Controls["MainTabs"]) {
+        $tabCount = $sync.Controls["MainTabs"].Items.Count
+        $tabIdx = if ($clamped -eq 5 -and $tabCount -le 3) { 2 } elseif ($clamped -ge $tabCount) { [Math]::Max(0, $tabCount - 1) } else { $clamped }
+        $sync.Controls["MainTabs"].SelectedIndex = $tabIdx
+        if ($prevStep -ne $clamped) {
+            $selTab = $sync.Controls["MainTabs"].SelectedItem -as [System.Windows.Controls.TabItem]
+            if ($selTab -and $selTab.Content -is [System.Windows.UIElement]) {
+                Start-WinForgeFadeSlideIn -Element $selTab.Content
+            }
+        }
+    }
+    if ($sync.Controls["WizardNavBar"]) {
+        $sync.Controls["WizardNavBar"].Visibility = if ($clamped -eq 0) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+    }
+    if ($sync.Controls["BtnWizardNext"]) {
+        $sync.Controls["BtnWizardNext"].Visibility = if ($clamped -ge 5) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+    }
+    if ($sync.Controls["WizardNavExpressPanel"]) {
+        $sync.Controls["WizardNavExpressPanel"].Visibility = if ($clamped -ge 1) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
+    if ($sync.Controls["TxtExpressNavLabel"]) {
+        if ($clamped -eq 1) {
+            $sync.Controls["TxtExpressNavLabel"].Tag = $null
+            $sync.Controls["TxtExpressNavLabel"].Text = "2 / 3"
+        } elseif ($clamped -eq 5) {
+            $sync.Controls["TxtExpressNavLabel"].Tag = $null
+            $sync.Controls["TxtExpressNavLabel"].Text = "3 / 3"
+        }
+    }
+    if ($sync.Controls["TxtWizardNextLabel"]) {
+        $nextKey = if ($clamped -eq 1) { "BtnExpressApplyNow" } else { "BtnWizardNext" }
+        $sync.Controls["TxtWizardNextLabel"].Tag = "loc:$nextKey"
+        $sync.Controls["TxtWizardNextLabel"].Text = Get-WinForgeText -Key $nextKey
+    }
+    if ($clamped -eq 0) {
+        Set-WinForgeExpressHomeView -ShowModules ([bool]$sync.InExpressModulesView)
+    } elseif ($clamped -eq 5) {
+        Update-WinForgeReviewSummary
+    }
+    if ($sync.Controls["BtnCancelSetup"]) {
+        $sync.Controls["BtnCancelSetup"].Visibility = if ($sync.IsApplyingSetup -and ($clamped -ne 5)) {
+            [System.Windows.Visibility]::Visible
+        } else {
+            [System.Windows.Visibility]::Collapsed
+        }
+    }
+}
+
+# === 2. Express Recommended Defaults & Presets ===
+
+function Set-WinForgePresetSelections {
+    <# Applies a preset's safe tweaks, bloatware list, and telemetry service modes (Apps stay unselected in GUI). #>
+    param(
+        [string]$ProfileKey,
+        [switch]$InitialSync
+    )
+
+    if ([string]::IsNullOrWhiteSpace($ProfileKey) -or $ProfileKey -eq "Custom") { return }
+    $preset = Resolve-WinForgePreset -PresetKey $ProfileKey
+    if (-not $preset) { return }
+    if (-not $InitialSync) { $sync.UserOverrodeSelections = $true }
+
+    if ($sync.AppItems -and (-not ($InitialSync -and $sync.UserTouchedApps))) {
+        $skipPresetApps = [bool]($sync.NoDefaultAppsInGui)
+        foreach ($a in $sync.AppItems) {
+            $a.IsSelected = ((-not $skipPresetApps) -and ($preset.Apps -contains $a.Id) -and (-not (Test-WinForgeAppInstalled $a)))
+        }
+        Sync-WinForgeRuntimeSelection -FromApps
+        Update-WinForgeAppsView
+    }
+    if ($sync.TweakItems) {
+        foreach ($t in $sync.TweakItems) {
+            $want = ($preset.Tweaks -contains $t.Id)
+            $t.IsSelected = ($want -and ($t.StateKey -ne "StatusApplied"))
+        }
+    }
+    if ($sync.DebloatItems) {
+        foreach ($d in $sync.DebloatItems) {
+            $isPres = if ($sync.InstalledAppxSet) { $sync.InstalledAppxSet.Contains($d.PackageId) } else { $true }
+            $d.IsSelected = ($preset.DebloatDefaultSafe -and $d.SelectedByDefault -and $isPres)
+        }
+    }
+    $svcModes = @{}
+    if ($preset.PSObject.Properties["ServiceModes"] -and $preset.ServiceModes) {
+        if ($preset.ServiceModes -is [System.Collections.IDictionary]) {
+            foreach ($sk in $preset.ServiceModes.Keys) {
+                if ($sk -and $preset.ServiceModes[$sk]) { $svcModes[[string]$sk] = [string]$preset.ServiceModes[$sk] }
+            }
+        } else {
+            foreach ($sp in $preset.ServiceModes.PSObject.Properties) {
+                if ($sp.Name -and $sp.Value) { $svcModes[[string]$sp.Name] = [string]$sp.Value }
+            }
+        }
+    }
+    $sync["SelectedServiceModes"] = $svcModes
+    if (-not $InitialSync) {
+        $twCnt  = if ($sync.TweakItems) { @($sync.TweakItems | Where-Object { $_.IsSelected }).Count } else { 0 }
+        $debCnt = if ($sync.DebloatItems) { @($sync.DebloatItems | Where-Object { $_.IsSelected }).Count } else { 0 }
+        Write-WinForgeLog -Level "INFO" -Component "Setup" -Message "Defaults queued ($twCnt tweaks, $debCnt cleanup, $($svcModes.Count) services)."
+    }
+}
+
 function Set-WinForgeExpressRecommendedDefaults {
-    <# Prepares all sensible Recommended optimizations (Smart Maintenance, Bloatware, Tweaks, Ultimate Power, Hosts Guard, Auto-Fastest DNS) before user chooses Optional Modules & Apps. #>
+    <# Prepares safe default setup: Smart Maintenance, Bloatware, Safe Tweaks, Battery-aware Power Plan, Hosts Guard, Auto-Fastest DNS & Post-Setup Cache Cleanup. #>
     param([string]$ProfileKey = "EssentialFresh")
     if ([string]::IsNullOrWhiteSpace($ProfileKey) -or $ProfileKey -eq "Custom") { $ProfileKey = "EssentialFresh" }
 
@@ -76,268 +226,40 @@ function Set-WinForgeExpressRecommendedDefaults {
     $sync.SelectedPowerPlanGuid = if ($hasBattery) { "" } else { "ULTIMATE" }
     $sync.SelectedHostsGuard = $true
     $sync.SelectedDns = "__AUTO__"
+    $sync.SelectedCleanCache = $true
 
     if ($sync.TweakItems) {
-        $twChanged = $false
         $ultTw = $sync.TweakItems | Where-Object { $_.Id -eq "WinForge_UltimatePerformance" } | Select-Object -First 1
         $ptTw  = $sync.TweakItems | Where-Object { $_.Id -eq "FC_DisablePowerThrottling" } | Select-Object -First 1
         if ($hasBattery) {
-            if ($ultTw -and $ultTw.IsSelected) { $ultTw.IsSelected = $false; $twChanged = $true }
-            if ($ptTw -and $ptTw.IsSelected)   { $ptTw.IsSelected = $false; $twChanged = $true }
-        } else {
-            if ($ultTw -and $ultTw.StateKey -ne "StatusApplied" -and (-not $ultTw.IsSelected)) {
-                $ultTw.IsSelected = $true
-                $twChanged = $true
-            }
+            if ($ultTw) { $ultTw.IsSelected = $false }
+            if ($ptTw)  { $ptTw.IsSelected = $false }
+        } elseif ($ultTw -and $ultTw.StateKey -ne "StatusApplied") {
+            $ultTw.IsSelected = $true
         }
-        if ($twChanged) { Update-WinForgeTweaksView }
     }
     if ($sync.Controls) {
-        if ($sync.Controls["ChkRestorePoint"]) { $sync.Controls["ChkRestorePoint"].IsChecked = $true }
-        if ($sync.Controls["ChkPostCleanup"]) { $sync.Controls["ChkPostCleanup"].IsChecked = $true }
-        if ($sync.Controls["ChkHostsGuard"]) {
-            $sync.UpdatingHostsGuard = $true
-            try { $sync.Controls["ChkHostsGuard"].IsChecked = $true } finally { $sync.UpdatingHostsGuard = $false }
-        }
-        if ($sync.Controls["CmbDnsProvider"] -and $sync.DnsItems) {
-            for ($di = 0; $di -lt $sync.DnsItems.Count; $di++) {
-                if ($sync.DnsItems[$di].RawKey -eq "__AUTO__") {
-                    $sync.Controls["CmbDnsProvider"].SelectedIndex = $di
-                    break
-                }
-            }
-        }
-        if ($sync.Controls["TxtExpressAutoSummaryFull"]) {
-            $baseSummary = Get-WinForgeText -Key "ExpressAutoSummaryFull"
-            $pwrNote = Get-WinForgeText -Key $(if ($hasBattery) { "ExpressPowerNoteLaptop" } else { "ExpressPowerNoteDesktop" })
-            $sync.Controls["TxtExpressAutoSummaryFull"].Text = "$baseSummary`n$pwrNote"
-        }
         Sync-WinForgeUpdateAndPowerUi
     }
-    $pwrLabel = if ($hasBattery) { "BalancedKept(Laptop)" } else { "UltimatePerf(Desktop)" }
-    Write-WinForgeLog -Level "OK" -Component "Profile" -Message "Prepared Recommended Express defaults for '$ProfileKey' (SmartMaint, $pwrLabel, HostsGuard, AutoDNS)."
+    $pwrLabel = if ($hasBattery) { "Balanced(Laptop)" } else { "Ultimate(Desktop)" }
+    Write-WinForgeLog -Level "OK" -Component "Setup" -Message "Ready (SmartMaint, $pwrLabel, HostsGuard, AutoDNS)."
 }
 
-function Get-WinForgeWizardStepOrder {
-    <# Defines natural Win11Debloat flow order where App selection comes at the end right before Apply. #>
-    return @(0, 3, 4, 2, 1, 5)
-}
-
-function Get-WinForgeAdjacentWizardStep {
-    param(
-        [int]$CurrentStep,
-        [ValidateSet("Next", "Back")][string]$Direction = "Next"
-    )
-    $order = Get-WinForgeWizardStepOrder
-    $idx = [Array]::IndexOf($order, $CurrentStep)
-    if ($idx -lt 0) { $idx = 0 }
-    if ($Direction -eq "Next") {
-        $nextIdx = [Math]::Min($order.Count - 1, $idx + 1)
-        return $order[$nextIdx]
-    } else {
-        $prevIdx = [Math]::Max(0, $idx - 1)
-        return $order[$prevIdx]
-    }
-}
-
-function Set-WinForgeWizardStep {
-    param([int]$StepIndex)
-
-    $clamped = [Math]::Max(0, [Math]::Min(5, $StepIndex))
-    if (-not (Test-WinForgeStepReady -StepIndex $clamped)) {
-        if ($sync.StatusText) {
-            $sync.StatusText.Text = Get-WinForgeText -Key "MsgStepScanningWait"
-        }
-        return
-    }
-    $prevStep = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { -1 }
-    $sync.CurrentWizardStep = $clamped
-    if (-not $sync.Controls) { return }
-
-    if ($sync.Controls["MainTabs"]) {
-        $sync.Controls["MainTabs"].SelectedIndex = $clamped
-    }
-    if ($sync.Controls["WizardNavBar"]) {
-        $sync.Controls["WizardNavBar"].Visibility = if ($clamped -eq 0) {
-            [System.Windows.Visibility]::Collapsed
-        } else {
-            [System.Windows.Visibility]::Visible
-        }
-    }
-    if ($sync.Controls["BtnWizardNext"]) {
-        $sync.Controls["BtnWizardNext"].Visibility = if ($clamped -ge 5) {
-            [System.Windows.Visibility]::Collapsed
-        } else {
-            [System.Windows.Visibility]::Visible
-        }
-    }
-    $inExpressApps = [bool]($sync.IsExpressMode -and $clamped -eq 1)
-    if ($sync.Controls["WizardNavAdvancedPanel"]) {
-        $sync.Controls["WizardNavAdvancedPanel"].Visibility = if ($inExpressApps) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
-    }
-    if ($sync.Controls["WizardNavExpressPanel"]) {
-        $sync.Controls["WizardNavExpressPanel"].Visibility = if ($inExpressApps) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
-    }
-    if ($sync.Controls["TxtWizardNextLabel"]) {
-        $nextKey = if ($inExpressApps) { "BtnExpressApplyNow" } else { "BtnWizardNext" }
-        $sync.Controls["TxtWizardNextLabel"].Tag = "loc:$nextKey"
-        $sync.Controls["TxtWizardNextLabel"].Text = Get-WinForgeText -Key $nextKey
-    }
-    if ($clamped -eq 0) {
-        Set-WinForgeExpressHomeView -ShowModules ([bool]$sync.InExpressModulesView)
-    }
-
-    if ($clamped -ge 1) {
-        $bc = [System.Windows.Media.BrushConverter]::new()
-        $bActive = $bc.ConvertFromString("#3B82F6")
-        $bDone = $bc.ConvertFromString("#2563EB")
-        $bIdle = $bc.ConvertFromString("#2B313C")
-        $stepKeyMap = @{
-            1 = "StepAppsTitle"
-            2 = "StepDnsGpuTitle"
-            3 = "StepCleanupTitle"
-            4 = "StepTweaksTitle"
-            5 = "StepReviewTitle"
-        }
-        $visualOrder = @(3, 4, 2, 1, 5)
-        $visIdx = [Array]::IndexOf($visualOrder, $clamped)
-        $visNum = if ($visIdx -ge 0) { $visIdx + 1 } else { $clamped }
-        for ($i = 1; $i -le 5; $i++) {
-            $stepAtPos = $visualOrder[$i - 1]
-            $dot = $sync.Controls["StepDot$i"]
-            if ($dot) {
-                $dot.Fill = if ($i -eq $visNum) { $bActive } elseif ($i -lt $visNum) { $bDone } else { $bIdle }
-                $dot.Width = if ($i -eq $visNum) { 24 } else { 8 }
-                $dot.ToolTip = Get-WinForgeText -Key $stepKeyMap[$stepAtPos]
-            }
-        }
-        if ($sync.Controls["TxtWizardStepLabel"]) {
-            $sTitle = Get-WinForgeText -Key $stepKeyMap[$clamped]
-            $sync.Controls["TxtWizardStepLabel"].Text = Get-WinForgeText -Key "LblWizardStep" -FormatArgs @($visNum, 5, $sTitle)
-        }
-        if ($clamped -eq 1 -and $sync.Controls["CmbAppCategory"]) {
-            if ((-not $sync.Controls["CmbAppCategory"].ItemsSource) -and $sync.AppCatItems) {
-                $sync.Controls["CmbAppCategory"].ItemsSource = $sync.AppCatItems
-            }
-            if ($sync.Controls["CmbAppCategory"].Items.Count -gt 0 -and $sync.Controls["CmbAppCategory"].SelectedIndex -lt 0) {
-                $sync.Controls["CmbAppCategory"].SelectedIndex = 0
-            }
-        } elseif ($clamped -eq 2) {
-            if ((-not $sync.DnsBenchmarkStarted) -and (Get-Command Start-WinForgeAutoDnsBenchmark -ErrorAction SilentlyContinue)) {
-                $sync.DnsBenchmarkStarted = $true
-                $null = Start-WinForgeAutoDnsBenchmark -DurationSeconds 30 -IntervalSeconds 10
-            }
-        } elseif ($clamped -eq 3 -and $sync.Controls["CmbDebloatRisk"]) {
-            if ($sync.Controls["CmbDebloatRisk"].Items.Count -eq 0) { Sync-WinForgeUpdateAndPowerUi }
-            if ($sync.Controls["CmbDebloatRisk"].Items.Count -gt 0 -and $sync.Controls["CmbDebloatRisk"].SelectedIndex -lt 0) {
-                $sync.Controls["CmbDebloatRisk"].SelectedIndex = 0
-            }
-        } elseif ($clamped -eq 4) {
-            if ($sync.Controls["CmbTweakCategory"]) {
-                if ((-not $sync.Controls["CmbTweakCategory"].ItemsSource) -and $sync.TweakCatItems) {
-                    $sync.Controls["CmbTweakCategory"].ItemsSource = $sync.TweakCatItems
-                }
-                if ($sync.Controls["CmbTweakCategory"].Items.Count -gt 0 -and $sync.Controls["CmbTweakCategory"].SelectedIndex -lt 0) {
-                    $sync.Controls["CmbTweakCategory"].SelectedIndex = 0
-                }
-            }
-            if ($sync.Controls["CmbTweakRisk"] -and $sync.Controls["CmbTweakRisk"].Items.Count -gt 0 -and $sync.Controls["CmbTweakRisk"].SelectedIndex -lt 0) {
-                $sync.Controls["CmbTweakRisk"].SelectedIndex = 0
-            }
-            if ((-not $sync.DnsBenchmarkStarted) -and (Get-Command Start-WinForgeAutoDnsBenchmark -ErrorAction SilentlyContinue)) {
-                $sync.DnsBenchmarkStarted = $true
-                $null = Start-WinForgeAutoDnsBenchmark -DurationSeconds 30 -IntervalSeconds 10
-            }
-        } elseif ($clamped -eq 5) {
-            Update-WinForgeReviewSummary
-        }
-        if (Get-Command Sync-WinForgeResponsiveCardGrids -ErrorAction SilentlyContinue) {
-            Sync-WinForgeResponsiveCardGrids
-        }
-    }
-    if ($sync.Controls["BtnCancelSetup"]) {
-        $sync.Controls["BtnCancelSetup"].Visibility = if ($sync.IsApplyingSetup -and ($clamped -ne 5)) {
-            [System.Windows.Visibility]::Visible
-        } else {
-            [System.Windows.Visibility]::Collapsed
-        }
-    }
-}
-
-function Set-WinForgePresetSelections {
-    param(
-        [string]$ProfileKey,
-        [switch]$InitialSync
-    )
-
-    if ([string]::IsNullOrWhiteSpace($ProfileKey) -or $ProfileKey -eq "Custom") { return }
-    $preset = Resolve-WinForgePreset -PresetKey $ProfileKey
-    if (-not $preset) { return }
-    if (-not $InitialSync) { $sync.UserOverrodeSelections = $true }
-
-    $wantApps = if ($sync.Controls -and $sync.Controls["ChkQuickApps"]) { [bool]$sync.Controls["ChkQuickApps"].IsChecked } else { $true }
-    $wantClean = if ($sync.Controls -and $sync.Controls["ChkQuickCleanup"]) { [bool]$sync.Controls["ChkQuickCleanup"].IsChecked } else { $true }
-    $wantTweaks = if ($sync.Controls -and $sync.Controls["ChkQuickTweaks"]) { [bool]$sync.Controls["ChkQuickTweaks"].IsChecked } else { $true }
-
-    if ($sync.AppItems -and (-not ($InitialSync -and $sync.UserTouchedApps))) {
-        $skipPresetApps = [bool]($sync.NoDefaultAppsInGui)
-        foreach ($a in $sync.AppItems) {
-            $a.IsSelected = ((-not $skipPresetApps) -and $wantApps -and ($preset.Apps -contains $a.Id) -and (-not (Test-WinForgeAppInstalled $a)))
-        }
-        Sync-WinForgeRuntimeSelection -FromApps
-        Update-WinForgeAppsView
-    }
-    if ($sync.TweakItems) {
-        $isDesktop = ($sync.LastTelemetry -and (-not $sync.LastTelemetry.HasBattery))
-        foreach ($t in $sync.TweakItems) {
-            $want = $wantTweaks -and ($preset.Tweaks -contains $t.Id)
-            if ($wantTweaks -and ($ProfileKey -in @("DeveloperWorkstation", "GamingLowLatency")) -and $t.Id -eq "WinForge_UltimatePerformance" -and $isDesktop) {
-                $want = $true
-            }
-            $t.IsSelected = ($want -and ($t.StateKey -ne "StatusApplied"))
-        }
-        Update-WinForgeTweaksView
-        Sync-WinForgeDriverGuardCheckbox
-    }
-    if ($sync.DebloatItems) {
-        foreach ($d in $sync.DebloatItems) {
-            $isPres = if ($sync.InstalledAppxSet) { $sync.InstalledAppxSet.Contains($d.PackageId) } else { $true }
-            $d.IsSelected = ($wantClean -and $preset.DebloatDefaultSafe -and $d.SelectedByDefault -and $isPres)
-        }
-        Update-WinForgeDebloatView
-    }
-    $svcModes = @{}
-    if ($wantClean -and $preset.PSObject.Properties["ServiceModes"] -and $preset.ServiceModes) {
-        if ($preset.ServiceModes -is [System.Collections.IDictionary]) {
-            foreach ($sk in $preset.ServiceModes.Keys) {
-                if ($sk -and $preset.ServiceModes[$sk]) { $svcModes[[string]$sk] = [string]$preset.ServiceModes[$sk] }
-            }
-        } else {
-            foreach ($sp in $preset.ServiceModes.PSObject.Properties) {
-                if ($sp.Name -and $sp.Value) { $svcModes[[string]$sp.Name] = [string]$sp.Value }
-            }
-        }
-    }
-    $sync["SelectedServiceModes"] = $svcModes
-    if (Get-Command Update-WinForgeServicesView -ErrorAction SilentlyContinue) {
-        Update-WinForgeServicesView
-    }
-    Write-WinForgeLog -Level "OK" -Component "Profile" -Message "Selected profile '$($preset.Name)'."
-}
+# === 3. Reset & Clean-Slate State ===
 
 function Clear-WinForgeCustomSetupSelections {
-    <# Resets all Apps, GPU tools/runtimes, Cleanup, Tweaks, Hostname, and Post-setup options for a clean custom slate. #>
-    $sync.SelectedHomeProfile = "Custom"
-    $sync.LastAppliedProfileKey = "Custom"
+    <# Resets all queued apps, runtimes, cleanup targets, tweaks, power, DNS, and post-setup options. #>
     $sync.UserOverrodeSelections = $true
     $sync.UserTouchedApps = $true
-    $sync.IsExpressMode = $false
+    $sync.IsExpressMode = $true
     $sync.InExpressModulesView = $false
     $sync.SelectedSmartMaintenance = $false
+    $sync.SelectedCleanCache = $false
     $sync.SelectedPowerPlanGuid = ""
     $sync.SelectedHibernation = $null
     $sync.SelectedHostsGuard = $null
     $sync.SelectedDns = "__KEEP__"
+    $sync["SelectedServiceModes"] = @{}
 
     if ($sync.AppItems) {
         foreach ($a in $sync.AppItems) { $a.IsSelected = $false }
@@ -345,159 +267,32 @@ function Clear-WinForgeCustomSetupSelections {
     }
     if ($sync.RuntimeItems) {
         foreach ($r in $sync.RuntimeItems) { $r.IsSelected = $false }
-        if ($sync.Controls -and $sync.Controls["LstRuntimes"]) { $sync.Controls["LstRuntimes"].Items.Refresh() }
     }
     if ($sync.GpuCardsModel) {
         foreach ($g in $sync.GpuCardsModel) {
             $g.QueuePrimaryTool = $false
             $g.QueueDdu = $false
         }
-        if ($sync.Controls -and $sync.Controls["LstGpus"]) { $sync.Controls["LstGpus"].Items.Refresh() }
     }
     if ($sync.DebloatItems) {
         foreach ($d in $sync.DebloatItems) { $d.IsSelected = $false }
-        Update-WinForgeDebloatView
     }
     if ($sync.TweakItems) {
         foreach ($t in $sync.TweakItems) { $t.IsSelected = $false }
-        Update-WinForgeTweaksView
-        Sync-WinForgeDriverGuardCheckbox
     }
     if ($sync.Controls) {
-        foreach ($chk in @("ChkQueueOneDrive", "ChkQueueRemoveEdge", "ChkQueueDisableDefender", "ChkQueueRemoveXbox", "ChkPostCleanup", "ChkPostDisableNewStartup", "ChkPostCleanShortcuts", "ChkHostsGuard", "ChkDryRunGui")) {
+        foreach ($chk in @("ChkExpressOneDrive", "ChkExpressEdge", "ChkExpressDefender", "ChkExpressXbox", "ChkPostDisableNewStartup", "ChkPostCleanShortcuts", "ChkDryRunGui")) {
             if ($sync.Controls[$chk]) { $sync.Controls[$chk].IsChecked = (($chk -eq "ChkDryRunGui") -and [bool]$sync.StartInDryRun) }
         }
-        if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].Items.Count -gt 0) { $sync.Controls["CmbDnsProvider"].SelectedIndex = 0 }
-        if ($sync.Controls["CmbUpdatePolicy"] -and $sync.Controls["CmbUpdatePolicy"].Items.Count -gt 0) { $sync.Controls["CmbUpdatePolicy"].SelectedIndex = 0 }
-        if ($sync.Controls["TxtComputerName"]) { $sync.Controls["TxtComputerName"].Text = [string]$env:COMPUTERNAME }
-        Update-WinForgeDebloatSelectionCount
         Sync-WinForgeDefenderTamperBanner
     }
-    $sync["SelectedServiceModes"] = @{}
-    if (Get-Command Update-WinForgeServicesView -ErrorAction SilentlyContinue) {
-        Update-WinForgeServicesView
-    }
-    New-WinForgeHomeProfiles
-    Write-WinForgeLog -Level "OK" -Component "Profile" -Message "Started clean-slate custom setup."
+    Write-WinForgeLog -Level "INFO" -Component "Setup" -Message "Selections reset."
 }
 
-function New-WinForgeHomeProfiles {
-    $metaMap = [ordered]@{
-        "EssentialFresh"       = @{ Keys = @("PresetEssentialTitle", "PresetEssentialDesc", "PresetStandardBadge"); Icon = [char]0xE71D; Accent = "#3B82F6"; CardSelBg = "#202632"; Bg = "#22262E"; Border = "#2E3440" }
-        "DeveloperWorkstation" = @{ Keys = @("PresetDevTitle",       "PresetDevDesc",       "PresetDevBadge");      Icon = [char]0xE943; Accent = "#3B82F6"; CardSelBg = "#202632"; Bg = "#22262E"; Border = "#2E3440" }
-        "GamingLowLatency"     = @{ Keys = @("PresetGamingTitle",    "PresetGamingDesc",    "PresetGamingBadge");   Icon = [char]0xE7FC; Accent = "#3B82F6"; CardSelBg = "#202632"; Bg = "#22262E"; Border = "#2E3440" }
-        "MinimalPrivacy"       = @{ Keys = @("PresetMinimalTitle",   "PresetMinimalDesc",   "PresetMinimalBadge");  Icon = [char]0xE72E; Accent = "#3B82F6"; CardSelBg = "#202632"; Bg = "#22262E"; Border = "#2E3440" }
-    }
-    if ($sync.SelectedHomeProfile -ne "Custom" -and (-not $sync.SelectedHomeProfile -or -not $metaMap.Contains($sync.SelectedHomeProfile))) {
-        $sync.SelectedHomeProfile = "EssentialFresh"
-    }
-
-    $appNameById = @{}
-    if ($sync.configs -and $sync.configs.applications) {
-        foreach ($appEntry in $sync.configs.applications) { $appNameById[$appEntry.Id] = $appEntry.Name }
-    }
-    $stdPreset = Resolve-WinForgePreset -PresetKey "EssentialFresh"
-    $stdAppSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    if ($stdPreset -and $stdPreset.Apps) {
-        foreach ($sa in $stdPreset.Apps) { $null = $stdAppSet.Add($sa) }
-    }
-
-    $models = @()
-    $selectedModel = $null
-    foreach ($k in $metaMap.Keys) {
-        $v = Resolve-WinForgePreset -PresetKey $k
-        if (-not $v) { continue }
-        $m = $metaMap[$k]
-        $isSel = ($sync.SelectedHomeProfile -eq $k)
-        $appCnt = $v.Apps.Count
-        if ($sync.AppItems -and (-not ($sync.StepScanning -and $sync.StepScanning[1]))) {
-            $appCnt = @($sync.AppItems | Where-Object { ($v.Apps -contains $_.Id) -and (-not (Test-WinForgeAppInstalled $_)) }).Count
-        }
-        $twCnt = $v.Tweaks.Count
-        if ($sync.TweakItems -and (-not ($sync.StepScanning -and $sync.StepScanning[4]))) {
-            $twCnt = @($sync.TweakItems | Where-Object { ($v.Tweaks -contains $_.Id) -and ($_.StateKey -ne "StatusApplied") }).Count
-        }
-
-        $orderedIds = if ($k -in @("DeveloperWorkstation", "GamingLowLatency")) {
-            @($v.Apps | Where-Object { -not $stdAppSet.Contains($_) }) + @($v.Apps | Where-Object { $stdAppSet.Contains($_) })
-        } else {
-            @($v.Apps)
-        }
-        $previewIcons = @()
-        foreach ($aid in ($orderedIds | Select-Object -First 7)) {
-            $vis = Get-WinForgeAppVisual -AppId $aid -Category "Utilities"
-            if ($vis -and $vis.ImageBytes) {
-                $previewIcons += [PSCustomObject]@{
-                    Id    = $aid
-                    Name  = if ($appNameById[$aid]) { $appNameById[$aid] } else { $aid }
-                    Image = $vis.ImageBytes
-                }
-            }
-        }
-        $extraCnt = [Math]::Max(0, $v.Apps.Count - $previewIcons.Count)
-
-        $cardModel = [PSCustomObject]@{
-            AutomationId    = "HomeProfile_$k"
-            Key             = $k
-            Name            = Get-WinForgeText -Key $m.Keys[0]
-            Description     = Get-WinForgeText -Key $m.Keys[1]
-            RoleBadge       = Get-WinForgeText -Key $m.Keys[2]
-            Summary         = Get-WinForgeText -Key "LblPresetMeta" -FormatArgs @($appCnt, $twCnt)
-            IconGlyph       = [string]$m.Icon
-            AccentColor     = $m.Accent
-            BadgeBg         = $m.Bg
-            BadgeBorder     = $m.Border
-            CardBg          = if ($isSel) { $m.CardSelBg } else { "#181B21" }
-            CardBorder      = if ($isSel) { $m.Accent } else { "#262B35" }
-            TopStripeBrush  = if ($isSel) { $m.Accent } else { "#262B35" }
-            HoverBorder     = $m.Accent
-            RingBrush       = if ($isSel) { $m.Accent } else { "#475569" }
-            DotVisibility   = if ($isSel) { "Visible" } else { "Collapsed" }
-            PreviewIcons    = $previewIcons
-            ExtraAppsLabel  = if ($extraCnt -gt 0) { "+$extraCnt" } else { "" }
-            ExtraAppsVis    = if ($extraCnt -gt 0) { "Visible" } else { "Collapsed" }
-        }
-        $models += $cardModel
-        if ($isSel) { $selectedModel = $cardModel }
-    }
-
-    if ($sync.Controls -and $sync.Controls["HomeProfileItems"]) {
-        $sync.Controls["HomeProfileItems"].ItemsSource = $models
-    }
-    if ($sync.Controls -and $sync.Controls["TxtHomeSelectedMeta"]) {
-        if ($selectedModel) {
-            $sync.Controls["TxtHomeSelectedMeta"].Text = "$($selectedModel.Name)  -  $($selectedModel.Summary)"
-            if ($sync.Controls["DotHomeSelected"]) {
-                $sync.Controls["DotHomeSelected"].Fill = ([System.Windows.Media.BrushConverter]::new()).ConvertFromString($selectedModel.AccentColor)
-            }
-        } elseif ($sync.SelectedHomeProfile -eq "Custom") {
-            $sync.Controls["TxtHomeSelectedMeta"].Text = Get-WinForgeText -Key "BtnHomeCustomSetup"
-            if ($sync.Controls["DotHomeSelected"]) {
-                $sync.Controls["DotHomeSelected"].Fill = ([System.Windows.Media.BrushConverter]::new()).ConvertFromString("#94A3B8")
-            }
-        }
-    }
-}
-
-function Select-WinForgeHomeProfile {
-    param(
-        [Parameter(Mandatory = $true)][string]$ProfileKey,
-        [switch]$InitialSync
-    )
-    $sync.SelectedHomeProfile = $ProfileKey
-    $sync.LastAppliedProfileKey = $ProfileKey
-    if ($InitialSync -or ($sync.StepScanning -and ($sync.StepScanning.Values -contains $true))) {
-        $sync.UserOverrodeSelections = $false
-        $sync.UserTouchedApps = $false
-        New-WinForgeHomeProfiles
-        Set-WinForgePresetSelections -ProfileKey $ProfileKey -InitialSync
-    } else {
-        New-WinForgeHomeProfiles
-        Set-WinForgePresetSelections -ProfileKey $ProfileKey
-    }
-}
+# === 4. Catalog, Runtime, GPU & Post-Action Sync ===
 
 function New-WinForgeLocalizedGpuCards {
+    <# Builds localized GPU diagnostic cards (binds to LstGpus only when that optional control is present). #>
     if (-not $sync.LastGpuList) { return }
     $prevTools = @{}
     $prevDdu = @{}
@@ -507,7 +302,6 @@ function New-WinForgeLocalizedGpuCards {
             $prevDdu[$old.Name] = [bool]$old.QueueDdu
         }
     }
-
     $cards = @()
     $lblVer = Get-WinForgeText -Key "GpuDriverVer"
     $lblDate = Get-WinForgeText -Key "GpuDriverDate"
@@ -532,15 +326,11 @@ function New-WinForgeLocalizedGpuCards {
             "TechPowerUp.GPU-Z"                    { "GPU-Z" }
             default                                { $primaryTool }
         }
-        $btnToolLabel = if ($primaryTool -eq "TechPowerUp.GPU-Z") {
-            Get-WinForgeText -Key "BtnInstallGpuDiag"
-        } else {
-            "$btnTool ($toolShort)"
-        }
+        $btnToolLabel = if ($primaryTool -eq "TechPowerUp.GPU-Z") { Get-WinForgeText -Key "BtnInstallGpuDiag" } else { "$btnTool ($toolShort)" }
         $vStyle = switch -Regex ([string]$g.VendorName) {
-            'NVIDIA' { @{ Bg = "#12261C"; Border = "#225943"; Fg = "#3DB58A" } }
+            'NVIDIA'         { @{ Bg = "#12261C"; Border = "#225943"; Fg = "#3DB58A" } }
             'AMD|ATI|Radeon' { @{ Bg = "#2C1619"; Border = "#7F1D1D"; Fg = "#F87171" } }
-            default  { @{ Bg = "#22262E"; Border = "#2E3440"; Fg = "#A6B0BD" } }
+            default          { @{ Bg = "#22262E"; Border = "#2E3440"; Fg = "#A6B0BD" } }
         }
         $cards += [PSCustomObject]@{
             Name               = $g.Name
@@ -549,45 +339,28 @@ function New-WinForgeLocalizedGpuCards {
             VendorAccentBorder = $vStyle.Border
             VendorAccentFg     = $vStyle.Fg
             DriverDisplay      = if ($g.FriendlyVersion -ne $g.DriverVersion) { "$($g.FriendlyVersion) ($($g.DriverVersion))" } else { $g.DriverVersion }
-            DriverDateDisplay = if ($g.DriverAgeDays -ge 0) { "$($g.DriverDate) ($($g.DriverAgeDays)$daysShort)" } else { $g.DriverDate }
-            InfAndVram        = "{0} / {1} MB" -f $(if ($g.InfName) { $g.InfName } else { "N/A" }), $g.VRAMMB
-            WindowsUpdateInfo = Get-WinForgeText -Key $g.WuKey -FormatArgs $g.WuArgs
-            Recommendation    = Get-WinForgeText -Key $g.RecKey -FormatArgs $g.RecArgs
-            PortalUrl         = $g.PortalUrl
-            PrimaryToolId     = $primaryTool
-            QueuePrimaryTool  = if ($prevTools.ContainsKey($g.Name)) { $prevTools[$g.Name] } else { $false }
-            QueueDdu          = if ($prevDdu.ContainsKey($g.Name)) { $prevDdu[$g.Name] } else { $false }
-            StatusBadge       = Get-WinForgeText -Key $g.StatusKey
-            BadgeBg           = $pal.Bg; BadgeBorder = $pal.Dot; BadgeDot = $pal.Dot; BadgeFg = $pal.Fg
-            LblDriverVer      = $lblVer; LblDriverDate = $lblDate; LblInfVram = $lblInf; LblWinUpdate = $lblWu
-            BtnPortalText     = $btnPortal; BtnToolText = $btnToolLabel; BtnDduText = $btnDdu
+            DriverDateDisplay  = if ($g.DriverAgeDays -ge 0) { "$($g.DriverDate) ($($g.DriverAgeDays)$daysShort)" } else { $g.DriverDate }
+            InfAndVram         = "{0} / {1} MB" -f $(if ($g.InfName) { $g.InfName } else { "N/A" }), $g.VRAMMB
+            WindowsUpdateInfo  = Get-WinForgeText -Key $g.WuKey -FormatArgs $g.WuArgs
+            Recommendation     = Get-WinForgeText -Key $g.RecKey -FormatArgs $g.RecArgs
+            PortalUrl          = $g.PortalUrl
+            PrimaryToolId      = $primaryTool
+            QueuePrimaryTool   = if ($prevTools.ContainsKey($g.Name)) { $prevTools[$g.Name] } else { $false }
+            QueueDdu           = if ($prevDdu.ContainsKey($g.Name)) { $prevDdu[$g.Name] } else { $false }
+            StatusBadge        = Get-WinForgeText -Key $g.StatusKey
+            BadgeBg            = $pal.Bg; BadgeBorder = $pal.Dot; BadgeDot = $pal.Dot; BadgeFg = $pal.Fg
+            LblDriverVer       = $lblVer; LblDriverDate = $lblDate; LblInfVram = $lblInf; LblWinUpdate = $lblWu
+            BtnPortalText      = $btnPortal; BtnToolText = $btnToolLabel; BtnDduText = $btnDdu
         }
     }
     $sync.GpuCardsModel = $cards
-    $sync.Controls["LstGpus"].ItemsSource = $cards
-}
-
-function Sync-WinForgeDriverGuardCheckbox {
-    if (-not ($sync -and $sync.Controls -and $sync.TweakItems)) { return }
-    $chk = $sync.Controls["ChkBlockWuDrivers"]
-    if (-not $chk) { return }
-    $tw = $sync.TweakItems | Where-Object { $_.Id -eq "FC_DoNotncludeDriversinUpdates" } | Select-Object -First 1
-    if ($tw) {
-        $sync.UpdatingDriverGuard = $true
-        try {
-            $isApplied = ($tw.StateKey -eq "StatusApplied")
-            $chk.IsChecked = ($tw.IsSelected -or $isApplied)
-            $chk.IsEnabled = (-not $isApplied)
-            if ($sync.Controls["BadgeWuDriverApplied"]) {
-                $sync.Controls["BadgeWuDriverApplied"].Visibility = if ($isApplied) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
-            }
-        } finally {
-            $sync.UpdatingDriverGuard = $false
-        }
+    if ($sync.Controls -and $sync.Controls["LstGpus"]) {
+        $sync.Controls["LstGpus"].ItemsSource = $cards
     }
 }
 
 function New-WinForgeLocalizedRuntimes {
+    <# Initializes/localizes core runtime tracking models for deduplication against selected Apps. #>
     if (-not ($sync.configs.gpu_drivers -and $sync.configs.gpu_drivers.CoreRuntimes)) { return }
     $pWarn = Get-WinForgeStatusPalette "warn"
     $rtReqKeyMap = @{
@@ -622,11 +395,14 @@ function New-WinForgeLocalizedRuntimes {
             if ($reqKey) { $r.RequiredFor = Get-WinForgeText -Key $reqKey }
         }
     }
-    $sync.Controls["LstRuntimes"].ItemsSource = $sync.RuntimeItems
-    $sync.Controls["LstRuntimes"].Items.Refresh()
+    if ($sync.Controls -and $sync.Controls["LstRuntimes"]) {
+        $sync.Controls["LstRuntimes"].ItemsSource = $sync.RuntimeItems
+        $sync.Controls["LstRuntimes"].Items.Refresh()
+    }
 }
 
 function Update-WinForgeCategoryComboDisplay {
+    <# Refreshes localized display names inside a category ComboBox without losing SelectedIndex. #>
     param([string]$ComboName, [object[]]$CatItems)
     if (-not ($sync.Controls -and $sync.Controls[$ComboName] -and $CatItems -and $CatItems.Count -gt 0)) { return $CatItems }
     $cmb = $sync.Controls[$ComboName]
@@ -648,173 +424,30 @@ function Update-WinForgeCategoryComboDisplay {
 }
 
 function Sync-WinForgeUpdateAndPowerUi {
-    <# Refreshes localized Windows Update policy selector, Power Plan selector, Hibernation toggle, and Snapshot buttons. #>
-    if (-not ($sync -and $sync.Controls)) { return }
-    if ($sync.Controls["CmbUpdatePolicy"]) {
-        $upList = @(
-            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "Keep";         Display = (Get-WinForgeText -Key "UpPolKeep") })),
-            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "SecurityOnly"; Display = (Get-WinForgeText -Key "UpPolSecurity") })),
-            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "ManualNotify"; Display = (Get-WinForgeText -Key "UpPolManual") })),
-            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "Default";      Display = (Get-WinForgeText -Key "UpPolDefault") }))
-        )
-        $curPol = if ($sync.SelectedUpdatePolicy) {
-            [string]$sync.SelectedUpdatePolicy
-        } elseif (Get-Command Get-WinForgeWindowsUpdatePolicy -ErrorAction SilentlyContinue) {
-            $detectedPol = [string](Get-WinForgeWindowsUpdatePolicy)
-            if ($detectedPol -in @("SecurityOnly", "ManualNotify")) { $detectedPol } else { "Keep" }
-        } else { "Keep" }
-        $sync.UpdatePolicyItems = $upList
-        $sync.UpdatingUpdateCombo = $true
-        try {
-            $sync.Controls["CmbUpdatePolicy"].ItemsSource = $upList
-            $sIdx = 0
-            for ($i = 0; $i -lt $upList.Count; $i++) { if ($upList[$i].RawKey -eq $curPol) { $sIdx = $i; break } }
-            $sync.Controls["CmbUpdatePolicy"].SelectedIndex = $sIdx
-        } finally { $sync.UpdatingUpdateCombo = $false }
-    }
-    if ($sync.Controls["CmbPowerPlan"] -and (Get-Command Get-WinForgePowerPlans -ErrorAction SilentlyContinue)) {
-        $plans = @(Get-WinForgePowerPlans)
-        $ppList = @()
-        $activeIdx = 0
-        $idx = 0
-        $hasUlt = $false
-        foreach ($p in $plans) {
-            if (Test-WinForgeIsUltimatePowerScheme -Guid $p.Guid -Name $p.Name) { $hasUlt = $true }
-            $lbl = if ($p.IsActive) { "$($p.Name) *" } else { $p.Name }
-            $ppList += Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = $p.Guid; Display = $lbl })
-            if ($p.IsActive) { $activeIdx = $idx }
-            $idx++
-        }
-        if (-not $hasUlt) {
-            $ppList += Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "ULTIMATE"; Display = (Get-WinForgeText -Key "PowerPlanUltimate") })
-        }
-        if ($ppList.Count -gt 0) {
-            $sync.PowerPlanItems = $ppList
-            $sync.Controls["CmbPowerPlan"].ItemsSource = $ppList
-            $pickedIdx = $activeIdx
-            if ($sync.SelectedPowerPlanGuid) {
-                for ($pi = 0; $pi -lt $ppList.Count; $pi++) {
-                    $rk = [string]$ppList[$pi].RawKey
-                    if (($rk -ieq $sync.SelectedPowerPlanGuid) -or ($sync.SelectedPowerPlanGuid -eq "ULTIMATE" -and ($rk -eq "ULTIMATE" -or (Test-WinForgeIsUltimatePowerScheme -Guid $rk -Name $ppList[$pi].Display)))) {
-                        $pickedIdx = $pi
-                        break
-                    }
-                }
-            }
-            $sync.UpdatingPowerCombo = $true
-            try { $sync.Controls["CmbPowerPlan"].SelectedIndex = $pickedIdx } finally { $sync.UpdatingPowerCombo = $false }
-        }
-    }
-    if ($sync.Controls["ChkPowerHibernate"] -and (Get-Command Get-WinForgeHibernationEnabled -ErrorAction SilentlyContinue)) {
-        $sync.UpdatingHiber = $true
-        try {
-            $sync.Controls["ChkPowerHibernate"].IsChecked = if ($null -ne $sync.SelectedHibernation) { [bool]$sync.SelectedHibernation } else { (Get-WinForgeHibernationEnabled) }
-        } finally { $sync.UpdatingHiber = $false }
-    }
-    if ($sync.Controls["TxtComputerName"] -and [string]::IsNullOrWhiteSpace($sync.Controls["TxtComputerName"].Text)) {
-        $sync.Controls["TxtComputerName"].Text = [string]$env:COMPUTERNAME
-    }
-    if ($sync.Controls["HintComputerName"] -and $sync.Controls["TxtComputerName"]) {
-        $sync.Controls["HintComputerName"].Visibility = if ([string]::IsNullOrEmpty($sync.Controls["TxtComputerName"].Text)) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
-    }
-    $hasSnap = if (Get-Command Get-WinForgeLatestTweakSnapshot -ErrorAction SilentlyContinue) { [bool](Get-WinForgeLatestTweakSnapshot) } else { $false }
-    if ($sync.Controls["BtnTweaksRestoreSnapshot"]) {
-        $sync.Controls["BtnTweaksRestoreSnapshot"].Visibility = if ($hasSnap) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
-    }
-    if ($sync.Controls["BtnTweaksSnapshotDiff"]) {
-        $sync.Controls["BtnTweaksSnapshotDiff"].Visibility = if ($hasSnap) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
-    }
-    if ($sync.Controls["BtnMaintRestoreSnapshot"]) {
-        $sync.Controls["BtnMaintRestoreSnapshot"].IsEnabled = $hasSnap
-    }
-    if ($sync.Controls["ChkHostsGuard"] -and (Get-Command Test-WinForgeHostsGuardActive -ErrorAction SilentlyContinue)) {
-        $hgState = if ($null -ne $sync.SelectedHostsGuard) { [bool]$sync.SelectedHostsGuard } else { (Test-WinForgeHostsGuardActive) }
-        $sync.UpdatingHostsGuard = $true
-        try { $sync.Controls["ChkHostsGuard"].IsChecked = $hgState } finally { $sync.UpdatingHostsGuard = $false }
-    }
-    foreach ($riskComboName in @("CmbDebloatRisk", "CmbTweakRisk")) {
-        if ($sync.Controls[$riskComboName]) {
-            $curRk = if ($sync.Controls[$riskComboName].SelectedItem) { [string]$sync.Controls[$riskComboName].SelectedItem.RawKey } else { "__ALL__" }
-            $rkList = @(
-                (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "__ALL__"; Display = (Get-WinForgeText -Key "RiskAll") })),
-                (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "safe";    Display = (Get-WinForgeText -Key "StatusSafe") })),
-                (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "caution"; Display = (Get-WinForgeText -Key "StatusCaution") }))
-            )
-            $sync.UpdatingRiskCombo = $true
-            try {
-                $sync.Controls[$riskComboName].ItemsSource = $rkList
-                $rIdx = 0
-                for ($ri = 0; $ri -lt $rkList.Count; $ri++) { if ($rkList[$ri].RawKey -eq $curRk) { $rIdx = $ri; break } }
-                $sync.Controls[$riskComboName].SelectedIndex = $rIdx
-            } finally { $sync.UpdatingRiskCombo = $false }
-        }
-    }
-    if ($sync.Controls["CmbPostAction"]) {
-        $curPa = if ($sync.Controls["CmbPostAction"].SelectedItem) { [string]$sync.Controls["CmbPostAction"].SelectedItem.RawKey } else { "None" }
-        $paList = @(
-            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "None";     Display = (Get-WinForgeText -Key "PostActNone") })),
-            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "Restart";  Display = (Get-WinForgeText -Key "PostActRestart") })),
-            (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "Shutdown"; Display = (Get-WinForgeText -Key "PostActShutdown") }))
-        )
-        $sync.Controls["CmbPostAction"].ItemsSource = $paList
-        $pIdx = 0
-        for ($pi = 0; $pi -lt $paList.Count; $pi++) { if ($paList[$pi].RawKey -eq $curPa) { $pIdx = $pi; break } }
-        $sync.Controls["CmbPostAction"].SelectedIndex = $pIdx
-    }
+    <# Refreshes the Review screen's Post-Setup Action ComboBox (None / Restart / Shutdown). #>
+    if (-not ($sync -and $sync.Controls -and $sync.Controls["CmbPostAction"])) { return }
+    $curPa = if ($sync.Controls["CmbPostAction"].SelectedItem) { [string]$sync.Controls["CmbPostAction"].SelectedItem.RawKey } else { "None" }
+    $paList = @(
+        (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "None";     Display = (Get-WinForgeText -Key "PostActNone") })),
+        (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "Restart";  Display = (Get-WinForgeText -Key "PostActRestart") })),
+        (Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "Shutdown"; Display = (Get-WinForgeText -Key "PostActShutdown") }))
+    )
+    $sync.Controls["CmbPostAction"].ItemsSource = $paList
+    $pIdx = 0
+    for ($pi = 0; $pi -lt $paList.Count; $pi++) { if ($paList[$pi].RawKey -eq $curPa) { $pIdx = $pi; break } }
+    $sync.Controls["CmbPostAction"].SelectedIndex = $pIdx
 }
 
-function Update-WinForgeSnapshotDiffView {
-    <# Populates the Snapshot Diff textbox comparing the chosen pre-WinForge backup against live Registry state. #>
-    if (-not ($sync -and $sync.Controls -and $sync.Controls["CmbSnapshotPicker"])) { return }
-    $sel = $sync.Controls["CmbSnapshotPicker"].SelectedItem
-    if (-not $sel -or -not $sel.Path) { return }
-    $rows = @(Get-WinForgeTweakSnapshotDiff -SnapshotPath $sel.Path)
-    $changedCnt = @($rows | Where-Object { $_.Changed }).Count
-    $lines = @()
-    foreach ($r in $rows) {
-        $tag = if ($r.Changed) { "[CHANGED]" } else { "[MATCH]  " }
-        $lines += "$tag $($r.Path)\$($r.Name) : Before='$($r.Before)' -> Current='$($r.Current)' ($($r.TweakId))"
-    }
-    if ($sync.Controls["TxtSnapshotDiffBody"]) {
-        $sync.Controls["TxtSnapshotDiffBody"].Text = if ($lines.Count -gt 0) { $lines -join [Environment]::NewLine } else { "-" }
-    }
-    if ($sync.Controls["TxtSnapshotDiffMeta"]) {
-        $sync.Controls["TxtSnapshotDiffMeta"].Text = Get-WinForgeText -Key "LblSnapshotDiffMeta" -FormatArgs @($rows.Count, $changedCnt, $sel.CreatedAt)
-    }
+function Update-WinForgeDnsBenchmarkUi {
+    <# Placeholder hook called by the UI pump when background DNS benchmark rounds complete (Express picks fastest automatically). #>
+    return
 }
 
-function Show-WinForgeSnapshotDiffModal {
-    <# Opens the Registry Snapshot History & Diff Viewer modal populated with saved backups. #>
-    if (-not ($sync -and $sync.Controls -and $sync.Controls["BorderSnapshotDiffOverlay"])) { return }
-    $snaps = @(Get-WinForgeTweakSnapshotList | ForEach-Object { Set-WinForgeDisplayToString $_ })
-    if ($snaps.Count -eq 0) { return }
-    if ($sync.Controls["CmbSnapshotPicker"]) {
-        $sync.Controls["CmbSnapshotPicker"].ItemsSource = $snaps
-        $sync.Controls["CmbSnapshotPicker"].SelectedIndex = 0
-    }
-    Update-WinForgeSnapshotDiffView
-    $sync.Controls["BorderSnapshotDiffOverlay"].Visibility = [System.Windows.Visibility]::Visible
-}
+# === 5. Live Localization Sync ===
 
 function Update-WinForgeLocalizedDynamicContent {
-    New-WinForgeHomeProfiles
     New-WinForgeLocalizedGpuCards
     New-WinForgeLocalizedRuntimes
-
-    if ($sync.Controls["CmbDnsProvider"] -and $sync.DnsItems) {
-        $selIdx = [Math]::Max(0, $sync.Controls["CmbDnsProvider"].SelectedIndex)
-        foreach ($dItem in $sync.DnsItems) {
-            if ($dItem.RawKey -eq "__KEEP__") { $dItem.Display = Get-WinForgeText -Key "DnsKeepCurrent" }
-            elseif ($dItem.RawKey -eq "__AUTO__") { $dItem.Display = Get-WinForgeText -Key "DnsAutoFastest" }
-            elseif ($dItem.RawKey -eq "__DHCP__") { $dItem.Display = Get-WinForgeText -Key "DnsResetDhcp" }
-        }
-        $sync.Controls["CmbDnsProvider"].Items.Refresh()
-        $sync.Controls["CmbDnsProvider"].SelectedIndex = $selIdx
-        Update-WinForgeDnsBenchmarkUi
-    }
-
-    $sync.AppCatItems = Update-WinForgeCategoryComboDisplay -ComboName "CmbAppCategory" -CatItems $sync.AppCatItems
-    $sync.TweakCatItems = Update-WinForgeCategoryComboDisplay -ComboName "CmbTweakCategory" -CatItems $sync.TweakCatItems
 
     if ($sync.AppItems) {
         foreach ($a in $sync.AppItems) {
@@ -841,7 +474,6 @@ function Update-WinForgeLocalizedDynamicContent {
                 $d.DescriptionDisplay = Get-WinForgeCatalogLocalizedField -Kind "Debloat" -Id $d.PackageId -Field "Description" -DefaultText $d.Description
             }
         }
-        Update-WinForgeDebloatView
     }
     if ($sync.TweakItems) {
         foreach ($t in $sync.TweakItems) {
@@ -850,27 +482,68 @@ function Update-WinForgeLocalizedDynamicContent {
             if ($t.RawTitle) { $t.Title = Get-WinForgeCatalogLocalizedField -Kind "Tweak" -Id $t.Id -Field "Title" -DefaultText $t.RawTitle }
             if ($t.RawDescription) { $t.Description = Get-WinForgeCatalogLocalizedField -Kind "Tweak" -Id $t.Id -Field "Description" -DefaultText $t.RawDescription }
         }
-        Update-WinForgeTweaksView
-    }
-
-    if ($sync.LastTelemetry) {
-        if ($sync.Controls["TelWinget"]) {
-            $sync.Controls["TelWinget"].Text = if ($sync.LastTelemetry.WingetReady) { Get-WinForgeText -Key "TelWingetReady" } else { Get-WinForgeText -Key "TelWingetMissing" }
-        }
     }
     Sync-WinForgeTopCleanupBadges
-    if (Get-Command Sync-WinForgeAppsScopeUi -ErrorAction SilentlyContinue) { Sync-WinForgeAppsScopeUi }
-    if (Get-Command Sync-WinForgeUpdateAndPowerUi -ErrorAction SilentlyContinue) { Sync-WinForgeUpdateAndPowerUi }
-    if (Get-Command Sync-WinForgeStep3TabsUi -ErrorAction SilentlyContinue) { Sync-WinForgeStep3TabsUi }
-    if (Get-Command Update-WinForgeStartupView -ErrorAction SilentlyContinue) { Update-WinForgeStartupView }
-    if (Get-Command Update-WinForgeServicesView -ErrorAction SilentlyContinue) { Update-WinForgeServicesView }
-    if ($sync.Controls["BorderLogContainer"] -and $sync.Controls["BtnToggleLogs"]) {
-        $isVis = ($sync.Controls["BorderLogContainer"].Visibility -eq [System.Windows.Visibility]::Visible)
+    Sync-WinForgeUpdateAndPowerUi
+    if ($sync.Controls -and $sync.Controls["GridLogOverlay"] -and $sync.Controls["BtnToggleLogs"]) {
+        $isVis = ($sync.Controls["GridLogOverlay"].Visibility -eq [System.Windows.Visibility]::Visible)
         $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key $(if ($isVis) { "BtnHideLogs" } else { "BtnShowLogs" })
     }
     if ($null -ne $sync.CurrentWizardStep) {
         Set-WinForgeWizardStep $sync.CurrentWizardStep
     }
+}
+
+# === 6. Review Summary & Queued Item Resolvers ===
+
+function Get-WinForgeQueuedRuntimeItems {
+    <# Returns selected runtimes excluding packages already queued in Apps. #>
+    param([object[]]$SelectedApps = @())
+    if (-not $sync.RuntimeItems) { return @() }
+    $selPkgIds = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($sa in $SelectedApps) {
+        $lk = (Resolve-WinForgeWingetTarget -RawId $sa.WingetId).PackageId
+        if ($lk) { $null = $selPkgIds.Add($lk) }
+    }
+    $result = @()
+    foreach ($r in $sync.RuntimeItems) {
+        $rtPkg = (Resolve-WinForgeWingetTarget -RawId $r.WingetId).PackageId
+        if ($r.IsSelected -and (-not $rtPkg -or -not $selPkgIds.Contains($rtPkg))) { $result += $r }
+    }
+    return $result
+}
+
+function Get-WinForgeQueuedServiceModes {
+    <# Resolves pending queued Windows service mode changes, filtering missing or already-matching services once scanned. #>
+    $res = @()
+    $map = if ($sync -and $sync["SelectedServiceModes"]) { $sync["SelectedServiceModes"] } else { $null }
+    if (-not $map -or $map.Count -eq 0) { return $res }
+
+    $svcByName = @{}
+    $svcItems = $sync["ServiceItems"]
+    $hasScanned = ($null -ne $svcItems -and @($svcItems).Count -gt 0)
+    if ($hasScanned) {
+        foreach ($s in $svcItems) {
+            if ($s -and $s.Name) { $svcByName[[string]$s.Name] = $s }
+        }
+    }
+    foreach ($svcName in ($map.Keys | Sort-Object)) {
+        $targetMode = [string]$map[$svcName]
+        if ([string]::IsNullOrWhiteSpace($targetMode)) { continue }
+        if ($hasScanned) {
+            if (-not $svcByName.ContainsKey($svcName)) { continue }
+            $cur = $svcByName[$svcName]
+            if ($cur.PSObject.Properties["Present"] -and (-not $cur.Present)) { continue }
+            if ([string]$cur.StartMode -eq $targetMode) { continue }
+        }
+        $disp = if ($hasScanned -and $svcByName[$svcName].DisplayName) { [string]$svcByName[$svcName].DisplayName } else { [string]$svcName }
+        $res += [PSCustomObject]@{
+            Name        = [string]$svcName
+            DisplayName = $disp
+            TargetMode  = $targetMode
+        }
+    }
+    return $res
 }
 
 function Set-WinForgeReviewCard {
@@ -906,54 +579,34 @@ function Set-WinForgeReviewCard {
     }
 }
 
-function Get-WinForgeQueuedRuntimeItems {
-    <# Returns selected Step 2 runtimes excluding packages already queued in Step 1 Apps. #>
-    param([object[]]$SelectedApps = @())
-    if (-not $sync.RuntimeItems) { return @() }
-    $selPkgIds = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    foreach ($sa in $SelectedApps) {
-        $lk = (Resolve-WinForgeWingetTarget -RawId $sa.WingetId).PackageId
-        if ($lk) { $null = $selPkgIds.Add($lk) }
-    }
-    $result = @()
-    foreach ($r in $sync.RuntimeItems) {
-        $rtPkg = (Resolve-WinForgeWingetTarget -RawId $r.WingetId).PackageId
-        if ($r.IsSelected -and (-not $rtPkg -or -not $selPkgIds.Contains($rtPkg))) { $result += $r }
-    }
-    return $result
-}
+function Start-WinForgeReviewReveal {
+    <# Plays a calm downward slide/unfold animation on the concise Review summary drawer. #>
+    if (-not ($sync -and $sync.Controls -and $sync.Controls["BorderReviewSummaryReveal"])) { return }
+    $panel = $sync.Controls["BorderReviewSummaryReveal"]
+    $tg = $panel.RenderTransform -as [System.Windows.Media.TransformGroup]
+    if (-not $tg -or $tg.Children.Count -lt 2) { return }
+    $scale = $tg.Children[0] -as [System.Windows.Media.ScaleTransform]
+    $shift = $tg.Children[1] -as [System.Windows.Media.TranslateTransform]
+    if (-not $scale -or -not $shift) { return }
 
-function Get-WinForgeQueuedServiceModes {
-    <# Resolves pending queued Windows service mode changes, filtering out missing or already-matching services once scanned. #>
-    $res = @()
-    $map = if ($sync -and $sync["SelectedServiceModes"]) { $sync["SelectedServiceModes"] } else { $null }
-    if (-not $map -or $map.Count -eq 0) { return $res }
+    $ease = New-Object System.Windows.Media.Animation.CubicEase
+    $ease.EasingMode = [System.Windows.Media.Animation.EasingMode]::EaseOut
+    $delay = [TimeSpan]::FromMilliseconds(110)
+    $dur   = [System.Windows.Duration]::new([TimeSpan]::FromMilliseconds(320))
 
-    $svcByName = @{}
-    $svcItems = $sync["ServiceItems"]
-    $hasScanned = ($null -ne $svcItems -and @($svcItems).Count -gt 0)
-    if ($hasScanned) {
-        foreach ($s in $svcItems) {
-            if ($s -and $s.Name) { $svcByName[[string]$s.Name] = $s }
-        }
-    }
-    foreach ($svcName in ($map.Keys | Sort-Object)) {
-        $targetMode = [string]$map[$svcName]
-        if ([string]::IsNullOrWhiteSpace($targetMode)) { continue }
-        if ($hasScanned) {
-            if (-not $svcByName.ContainsKey($svcName)) { continue }
-            $cur = $svcByName[$svcName]
-            if ($cur.PSObject.Properties["Present"] -and (-not $cur.Present)) { continue }
-            if ([string]$cur.StartMode -eq $targetMode) { continue }
-        }
-        $disp = if ($hasScanned -and $svcByName[$svcName].DisplayName) { [string]$svcByName[$svcName].DisplayName } else { [string]$svcName }
-        $res += [PSCustomObject]@{
-            Name        = [string]$svcName
-            DisplayName = $disp
-            TargetMode  = $targetMode
-        }
-    }
-    return $res
+    $aOp = New-Object System.Windows.Media.Animation.DoubleAnimation(0.0, 1.0, $dur)
+    $aOp.BeginTime = $delay; $aOp.EasingFunction = $ease
+    $aSc = New-Object System.Windows.Media.Animation.DoubleAnimation(0.94, 1.0, $dur)
+    $aSc.BeginTime = $delay; $aSc.EasingFunction = $ease
+    $aSh = New-Object System.Windows.Media.Animation.DoubleAnimation(-18.0, 0.0, $dur)
+    $aSh.BeginTime = $delay; $aSh.EasingFunction = $ease
+
+    $panel.Opacity = 0.0
+    $scale.ScaleY = 0.94
+    $shift.Y = -18.0
+    $panel.BeginAnimation([System.Windows.UIElement]::OpacityProperty, $aOp)
+    $scale.BeginAnimation([System.Windows.Media.ScaleTransform]::ScaleYProperty, $aSc)
+    $shift.BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, $aSh)
 }
 
 function Update-WinForgeReviewSummary {
@@ -963,9 +616,15 @@ function Update-WinForgeReviewSummary {
     $newApps = @($selApps | Where-Object { -not (Test-WinForgeAppInstalled $_) })
     $existingAppsCount = $selApps.Count - $newApps.Count
     $appLabels = @($selApps | ForEach-Object { $_.Name })
-    Set-WinForgeReviewCard -CountCtrl "TxtReviewAppsCount" -ListCtrl "TxtReviewAppsList" -Labels $appLabels -MaxPreview 8 -NoneText $noneTxt
-    if ($existingAppsCount -gt 0 -and $sync.Controls["TxtReviewAppsCount"]) {
-        $sync.Controls["TxtReviewAppsCount"].Text = Get-WinForgeText -Key "LblAppsSummaryMixed" -FormatArgs @($newApps.Count, $existingAppsCount)
+    Set-WinForgeReviewCard -CountCtrl "TxtReviewAppsCount" -ListCtrl "TxtReviewAppsList" -Labels $appLabels -MaxPreview 6 -NoneText $noneTxt
+    if ($sync.Controls["TxtReviewAppsCount"]) {
+        $sync.Controls["TxtReviewAppsCount"].Text = "$($selApps.Count)"
+    }
+    if ($sync.Controls["BtnReviewCardApps"]) {
+        $sync.Controls["BtnReviewCardApps"].Visibility = if ($selApps.Count -gt 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
+    if ($sync.Controls["DivReviewApps"]) {
+        $sync.Controls["DivReviewApps"].Visibility = if ($selApps.Count -gt 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
     }
 
     $gpuLabels = @()
@@ -978,77 +637,141 @@ function Update-WinForgeReviewSummary {
     foreach ($rt in (Get-WinForgeQueuedRuntimeItems -SelectedApps $selApps)) {
         $gpuLabels += $rt.Name
     }
-    Set-WinForgeReviewCard -CountCtrl "TxtReviewGpuCount" -ListCtrl "TxtReviewGpuList" -Labels $gpuLabels -MaxPreview 6 -NoneText $noneTxt
+    Set-WinForgeReviewCard -CountCtrl "TxtReviewGpuCount" -ListCtrl "TxtReviewGpuList" -Labels $gpuLabels -MaxPreview 5 -NoneText $noneTxt
+    if ($sync.Controls["TxtReviewGpuCount"]) {
+        $sync.Controls["TxtReviewGpuCount"].Text = "$($gpuLabels.Count)"
+    }
+    if ($sync.Controls["BtnReviewCardGpu"]) {
+        $sync.Controls["BtnReviewCardGpu"].Visibility = if ($gpuLabels.Count -gt 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
+    if ($sync.Controls["DivReviewGpu"]) {
+        $sync.Controls["DivReviewGpu"].Visibility = if ($gpuLabels.Count -gt 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
 
+    # Ultra-concise Components & Cleanup summary (localized, zero English leaks)
+    $compParts = @()
+    $compCount = 0
+    if ($sync.Controls["ChkExpressOneDrive"] -and $sync.Controls["ChkExpressOneDrive"].IsChecked) { $compParts += "OneDrive"; $compCount++ }
+    if ($sync.Controls["ChkExpressEdge"]     -and $sync.Controls["ChkExpressEdge"].IsChecked)     { $compParts += "Edge"; $compCount++ }
+    if ($sync.Controls["ChkExpressDefender"] -and $sync.Controls["ChkExpressDefender"].IsChecked) { $compParts += "Defender"; $compCount++ }
+    if ($sync.Controls["ChkExpressXbox"]     -and $sync.Controls["ChkExpressXbox"].IsChecked)     { $compParts += "Xbox & Game Bar"; $compCount++ }
+    $debCount = @($sync.DebloatItems | Where-Object { $_.IsSelected }).Count
+    if ($debCount -gt 0) {
+        $compParts += "$debCount $(Get-WinForgeText -Key 'StageCleanup')"
+        $compCount += $debCount
+    }
+    $svcCount = @(Get-WinForgeQueuedServiceModes).Count
+    if ($svcCount -gt 0) {
+        $compParts += "$svcCount $(Get-WinForgeText -Key 'LblServicesShort')"
+        $compCount += $svcCount
+    }
     $cleanupLabels = @()
-    if ($sync.Controls["ChkQueueOneDrive"] -and $sync.Controls["ChkQueueOneDrive"].IsChecked) {
-        $cleanupLabels += "Microsoft OneDrive"
-    }
-    if ($sync.Controls["ChkQueueRemoveEdge"] -and $sync.Controls["ChkQueueRemoveEdge"].IsChecked) {
-        $cleanupLabels += "Microsoft Edge"
-    }
-    if ($sync.Controls["ChkQueueDisableDefender"] -and $sync.Controls["ChkQueueDisableDefender"].IsChecked) {
-        $cleanupLabels += "Windows Defender"
-    }
-    if ($sync.Controls["ChkQueueRemoveXbox"] -and $sync.Controls["ChkQueueRemoveXbox"].IsChecked) {
-        $cleanupLabels += "Xbox & Game Bar"
-    }
+    if ($sync.Controls["ChkExpressOneDrive"] -and $sync.Controls["ChkExpressOneDrive"].IsChecked) { $cleanupLabels += "Microsoft OneDrive" }
+    if ($sync.Controls["ChkExpressEdge"]     -and $sync.Controls["ChkExpressEdge"].IsChecked)     { $cleanupLabels += "Microsoft Edge" }
+    if ($sync.Controls["ChkExpressDefender"] -and $sync.Controls["ChkExpressDefender"].IsChecked) { $cleanupLabels += "Windows Defender" }
+    if ($sync.Controls["ChkExpressXbox"]     -and $sync.Controls["ChkExpressXbox"].IsChecked)     { $cleanupLabels += "Xbox & Game Bar" }
     $cleanupLabels += @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Name })
     foreach ($qSvc in (Get-WinForgeQueuedServiceModes)) {
         $cleanupLabels += "$($qSvc.DisplayName): $($qSvc.TargetMode)"
     }
-    if ($sync.Controls["ChkPostCleanup"] -and $sync.Controls["ChkPostCleanup"].IsChecked) {
-        $cleanupLabels += (Get-WinForgeText -Key "LblCleanCacheShort")
-    }
-    if ($sync.SelectedSmartMaintenance) {
-        $cleanupLabels += (Get-WinForgeText -Key "LblSmartMaintShort")
-    }
+    if ($sync.SelectedCleanCache) { $cleanupLabels += (Get-WinForgeText -Key "LblCleanCacheShort") }
+    if ($sync.SelectedSmartMaintenance) { $cleanupLabels += (Get-WinForgeText -Key "LblSmartMaintShort") }
     if ($sync.Controls["ChkPostDisableNewStartup"] -and $sync.Controls["ChkPostDisableNewStartup"].IsChecked) {
         $cleanupLabels += (Get-WinForgeText -Key "OptPostDisableNewStartup")
     }
     if ($sync.Controls["ChkPostCleanShortcuts"] -and $sync.Controls["ChkPostCleanShortcuts"].IsChecked) {
         $cleanupLabels += (Get-WinForgeText -Key "OptPostCleanShortcuts")
     }
-    Set-WinForgeReviewCard -CountCtrl "TxtReviewCleanupCount" -ListCtrl "TxtReviewCleanupList" -Labels $cleanupLabels -MaxPreview 6 -NoneText $noneTxt
+    if ($sync.Controls["TxtReviewCleanupCount"]) {
+        $sync.Controls["TxtReviewCleanupCount"].Text = "$compCount"
+    }
+    if ($sync.Controls["TxtReviewCleanupList"]) {
+        $sync.Controls["TxtReviewCleanupList"].Text = if ($compParts.Count -gt 0) { $compParts -join "  $([char]0x00B7)  " } else { $noneTxt }
+    }
+    if ($sync.Controls["BtnReviewCardCleanup"]) {
+        $sync.Controls["BtnReviewCardCleanup"].Visibility = if ($compCount -gt 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
+    if ($sync.Controls["DivReviewCleanup"]) {
+        $sync.Controls["DivReviewCleanup"].Visibility = if ($compCount -gt 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
 
-    $selectedTweakItems = @($sync.TweakItems | Where-Object { $_.IsSelected })
-    $tweakLabels = @($selectedTweakItems | ForEach-Object { $_.Title })
-    $dnsSel = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { $sync.Controls["CmbDnsProvider"].SelectedItem } else { $null }
-    if ($dnsSel -and $dnsSel.RawKey -and $dnsSel.RawKey -ne "__KEEP__") { $tweakLabels += "$(Get-WinForgeText -Key 'LblReviewPrefixDns'): $($dnsSel.Display)" }
-    $upPolSel = if ($sync.Controls["CmbUpdatePolicy"] -and $sync.Controls["CmbUpdatePolicy"].SelectedItem) { $sync.Controls["CmbUpdatePolicy"].SelectedItem } else { $null }
-    if ($upPolSel -and $upPolSel.RawKey -and $upPolSel.RawKey -ne "Keep") { $tweakLabels += "$(Get-WinForgeText -Key 'LblReviewPrefixUpdate'): $($upPolSel.Display)" }
+    # Ultra-concise System & Network single-line row
+    $sysParts = @()
+    if ($sync.SelectedSmartMaintenance) { $sysParts += (Get-WinForgeText -Key "LblSmartMaintShort") }
     if ($sync.SelectedPowerPlanGuid) {
-        $ppDisp = if ($sync.Controls["CmbPowerPlan"] -and $sync.Controls["CmbPowerPlan"].SelectedItem) { [string]$sync.Controls["CmbPowerPlan"].SelectedItem.Display } else { [string]$sync.SelectedPowerPlanGuid }
+        $ppDisp = if ($sync.SelectedPowerPlanGuid -eq "ULTIMATE") { Get-WinForgeText -Key "PowerPlanUltimate" } else { [string]$sync.SelectedPowerPlanGuid }
+        $sysParts += "$(Get-WinForgeText -Key 'LblReviewPrefixPower'): $ppDisp"
+    }
+    if ($null -ne $sync.SelectedHibernation) {
+        $hbState = Get-WinForgeText -Key $(if ($sync.SelectedHibernation) { "SvcStateRunning" } else { "SvcModeDisabled" })
+        $sysParts += "$(Get-WinForgeText -Key 'ChkPowerHibernate'): $hbState"
+    }
+    if ($sync.SelectedHostsGuard -eq $true) { $sysParts += (Get-WinForgeText -Key "LblHostsGuardShort") }
+    if ($sync.SelectedDns -and $sync.SelectedDns -ne "__KEEP__") {
+        $dnsLbl = switch ($sync.SelectedDns) {
+            "__AUTO__" { Get-WinForgeText -Key "DnsAutoFastest" }
+            "__DHCP__" { Get-WinForgeText -Key "DnsResetDhcp" }
+            default    { [string]$sync.SelectedDns }
+        }
+        $sysParts += "$(Get-WinForgeText -Key 'LblReviewPrefixDns'): $dnsLbl"
+    }
+    if ($sync.SelectedUpdatePolicy -and $sync.SelectedUpdatePolicy -ne "Keep") {
+        $sysParts += "$(Get-WinForgeText -Key 'LblReviewPrefixUpdate'): $($sync.SelectedUpdatePolicy)"
+    }
+    if ($sync.SelectedCleanCache) { $sysParts += (Get-WinForgeText -Key "LblCleanCacheShort") }
+    if ($sync.Controls["RowReviewSystem"]) {
+        $sysVis = if ($sysParts.Count -gt 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        $sync.Controls["RowReviewSystem"].Visibility = $sysVis
+        if ($sync.Controls["DivReviewSystem"]) { $sync.Controls["DivReviewSystem"].Visibility = $sysVis }
+    }
+    if ($sync.Controls["TxtReviewSystemSummary"]) {
+        $sync.Controls["TxtReviewSystemSummary"].Text = if ($sysParts.Count -gt 0) { $sysParts -join "  $([char]0x00B7)  " } else { $noneTxt }
+    }
+
+    # Ultra-concise Tweaks single-line summary
+    $selectedTweakItems = @($sync.TweakItems | Where-Object { $_.IsSelected })
+    $tweakCatGroups = @($selectedTweakItems | Group-Object Category | Sort-Object Count -Descending | ForEach-Object {
+        $cLbl = Get-WinForgeCategoryText -RawCategory $_.Name
+        "$cLbl ($($_.Count))"
+    })
+    $tweakLabels = @($selectedTweakItems | ForEach-Object { $_.Title })
+    if ($sync.SelectedDns -and $sync.SelectedDns -ne "__KEEP__") {
+        $dnsLbl = switch ($sync.SelectedDns) {
+            "__AUTO__" { Get-WinForgeText -Key "DnsAutoFastest" }
+            "__DHCP__" { Get-WinForgeText -Key "DnsResetDhcp" }
+            default    { [string]$sync.SelectedDns }
+        }
+        $tweakLabels += "$(Get-WinForgeText -Key 'LblReviewPrefixDns'): $dnsLbl"
+    }
+    if ($sync.SelectedUpdatePolicy -and $sync.SelectedUpdatePolicy -ne "Keep") {
+        $tweakLabels += "$(Get-WinForgeText -Key 'LblReviewPrefixUpdate'): $($sync.SelectedUpdatePolicy)"
+    }
+    if ($sync.SelectedPowerPlanGuid) {
+        $ppDisp = if ($sync.SelectedPowerPlanGuid -eq "ULTIMATE") { Get-WinForgeText -Key "PowerPlanUltimate" } else { [string]$sync.SelectedPowerPlanGuid }
         $tweakLabels += "$(Get-WinForgeText -Key 'LblReviewPrefixPower'): $ppDisp"
     }
     if ($null -ne $sync.SelectedHibernation) {
         $hbState = Get-WinForgeText -Key $(if ($sync.SelectedHibernation) { "SvcStateRunning" } else { "SvcModeDisabled" })
         $tweakLabels += "$(Get-WinForgeText -Key 'ChkPowerHibernate'): $hbState"
     }
-    if ($sync.SelectedHostsGuard -eq $true) {
-        $tweakLabels += (Get-WinForgeText -Key "LblHostsGuardShort")
-    }
-    $compName = if ($sync.Controls["TxtComputerName"]) { $sync.Controls["TxtComputerName"].Text.Trim() } else { "" }
-    if ($compName -and ($compName -ine $env:COMPUTERNAME)) { $tweakLabels += "$(Get-WinForgeText -Key 'LblReviewPrefixPc'): $compName" }
-    Set-WinForgeReviewCard -CountCtrl "TxtReviewTweaksCount" -ListCtrl "TxtReviewTweaksList" -Labels $tweakLabels -MaxPreview 5 -NoneText $noneTxt
+    if ($sync.SelectedHostsGuard -eq $true) { $tweakLabels += (Get-WinForgeText -Key "LblHostsGuardShort") }
 
-    $totalActions = $newApps.Count + $gpuLabels.Count + $cleanupLabels.Count + $tweakLabels.Count
-    if ($sync.Controls["BorderReviewHighlights"] -and $sync.Controls["TxtReviewHighlights"]) {
-        if ($totalActions -gt 0) {
-            $hiParts = @()
-            if ($sync.Controls["ChkRestorePoint"] -and $sync.Controls["ChkRestorePoint"].IsChecked) { $hiParts += (Get-WinForgeText -Key "ReviewHighlightRestore") }
-            if ($sync.SelectedSmartMaintenance) { $hiParts += (Get-WinForgeText -Key "LblSmartMaintShort") }
-            if ($cleanupLabels.Count -gt 0) { $hiParts += (Get-WinForgeText -Key "ReviewHighlightCleanup" -FormatArgs @($cleanupLabels.Count)) }
-            if ($tweakLabels.Count -gt 0) { $hiParts += (Get-WinForgeText -Key "ReviewHighlightTweaks" -FormatArgs @($tweakLabels.Count)) }
-            if (($newApps.Count + $gpuLabels.Count) -gt 0) { $hiParts += (Get-WinForgeText -Key "ReviewHighlightApps" -FormatArgs @(($newApps.Count + $gpuLabels.Count))) }
-            $estMin = [Math]::Max(1, [Math]::Ceiling(($newApps.Count + $gpuLabels.Count) * 0.4 + $cleanupLabels.Count * 0.04 + $tweakLabels.Count * 0.02 + $(if ($sync.SelectedSmartMaintenance) { 1.0 } else { 0.0 })))
-            $hiParts += (Get-WinForgeText -Key "LblReviewEstimate" -FormatArgs @($estMin))
-            $sync.Controls["TxtReviewHighlights"].Text = ($hiParts -join "  $([char]0x00B7)  ")
-            $sync.Controls["BorderReviewHighlights"].Visibility = [System.Windows.Visibility]::Visible
+    if ($sync.Controls["TxtReviewTweaksCount"]) {
+        $sync.Controls["TxtReviewTweaksCount"].Text = "$($selectedTweakItems.Count)"
+    }
+    if ($sync.Controls["TxtReviewTweaksList"]) {
+        $sync.Controls["TxtReviewTweaksList"].Text = if ($tweakCatGroups.Count -gt 0) {
+            $tweakCatGroups -join "  $([char]0x00B7)  "
         } else {
-            $sync.Controls["BorderReviewHighlights"].Visibility = [System.Windows.Visibility]::Collapsed
+            $noneTxt
         }
     }
+    if ($sync.Controls["BtnReviewCardTweaks"]) {
+        $sync.Controls["BtnReviewCardTweaks"].Visibility = if ($selectedTweakItems.Count -gt 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    }
+    # Always show the unified card so integrated options remain accessible even when empty
+
+    $totalActions = $newApps.Count + $gpuLabels.Count + $cleanupLabels.Count + $tweakLabels.Count
     if ($sync.Controls["BtnApplyAllSetup"]) {
         $isTestOnly = [bool]($sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked)
         $applyKey = if ($isTestOnly) { "BtnApplyTestOnly" } else { "BtnApplyAllSetup" }
@@ -1080,13 +803,13 @@ function Update-WinForgeReviewSummary {
 }
 
 function Get-WinForgeDiagnosticSummary {
-    <# Builds a concise localized system hardware, profile, and queued-action summary for clipboard export. #>
+    <# Builds a concise localized system hardware, profile, and queued-action summary for clipboard/report export. #>
     $tel = if ($sync.LastTelemetry) { $sync.LastTelemetry } else { Get-WinForgeSystemTelemetry }
     $osText = if ($tel) { "$($tel.OSCaption) ($($tel.OSBuild))" } else { "Windows" }
     $cpuText = if ($tel) { $tel.CPUName } else { "-" }
     $ramText = if ($tel) { "$($tel.RAMTotalGB) GB" } else { "-" }
     $psText = if ($tel) { "PS $($tel.PSVersion)" } else { "PS $($PSVersionTable.PSVersion)" }
-    $prof = if ($sync.SelectedHomeProfile) { $sync.SelectedHomeProfile } else { "Custom" }
+    $prof = "WinForge"
     $noneWord = Get-WinForgeText -Key "LblNoneWord"
 
     $apps = @($sync.AppItems | Where-Object { $_.IsSelected -and (-not (Test-WinForgeAppInstalled $_)) } | ForEach-Object { $_.Name })
@@ -1111,13 +834,10 @@ function Set-WinForgeApplyButtonsEnabled {
     <# Prevents duplicate setup runs and toggles live progress / cancel controls while a job is active. #>
     param([bool]$Enabled)
     $sync.IsApplyingSetup = (-not $Enabled)
-    if ($Enabled) {
-        $sync.CancelSetupRequested = $false
-        $sync["ActiveSetupStage"] = 0
-    } else {
-        $sync["ActiveSetupStage"] = 1
-    }
-    foreach ($btnName in @("BtnApplyAllSetup", "BtnHomeExpressStart", "BtnExpressToApps", "BtnAppsUninstallSelected", "BtnCleanCacheNow")) {
+    $sync["ActiveSetupStage"] = if ($Enabled) { 0 } else { 1 }
+    if ($Enabled) { $sync.CancelSetupRequested = $false }
+
+    foreach ($btnName in @("BtnApplyAllSetup", "BtnHomeExpressStart", "BtnExpressToApps")) {
         if ($sync.Controls[$btnName]) { $sync.Controls[$btnName].IsEnabled = $Enabled }
     }
     foreach ($cancelName in @("BtnCancelSetup", "BtnReviewCancel")) {
@@ -1139,108 +859,10 @@ function Set-WinForgeApplyButtonsEnabled {
     }
 }
 
-function Update-WinForgeDnsBenchmarkUi {
-    <# Refreshes live DNS latency measurements, current DNS label, and recommended provider chip in Step 4. #>
-    if (-not $sync -or -not $sync.DnsItems) { return }
-    $bench = $sync.DnsBenchmark
-    $avgByKey = if ($bench) { $bench.AvgByKey } else { $null }
-    $famMap = if ($bench) { $bench.FamilyMap } else { $null }
-    $winner = if ($bench) { [string]$bench.WinnerKey } else { "" }
-    $star = [char]0x2605
-    $check = [char]0x2713
-    $dot = [char]0x00B7
-
-    $keepBase = Get-WinForgeText -Key "DnsKeepCurrent"
-    $keepDisplay = if ($sync.CurrentDnsSummary) { "$keepBase  [$($sync.CurrentDnsSummary)]" } else { $keepBase }
-    $autoDisplay = Get-WinForgeText -Key "DnsAutoFastest"
-    $dhcpDisplay = Get-WinForgeText -Key "DnsResetDhcp"
-    foreach ($dItem in $sync.DnsItems) {
-        $rk = [string]$dItem.RawKey
-        if ($rk -eq "__KEEP__") { $dItem.Display = $keepDisplay; continue }
-        if ($rk -eq "__AUTO__") { $dItem.Display = $autoDisplay; continue }
-        if ($rk -eq "__DHCP__") { $dItem.Display = $dhcpDisplay; continue }
-        $rootKey = if ($famMap -and $famMap.ContainsKey($rk)) { $famMap[$rk] } else { $rk }
-        if ($avgByKey -and $avgByKey.ContainsKey($rootKey)) {
-            $ms = $avgByKey[$rootKey]
-            $badge = if ($rk -eq $winner) { " $star" } else { "" }
-            $dItem.Display = "$rk  $dot  $ms ms$badge"
-        } else {
-            $dItem.Display = $rk
-        }
-    }
-
-    if ($sync.Controls -and $sync.Controls["CmbDnsProvider"] -and (-not $sync.Controls["CmbDnsProvider"].IsDropDownOpen)) {
-        $cmbDns = $sync.Controls["CmbDnsProvider"]
-        $idx = $cmbDns.SelectedIndex
-        $cmbDns.Items.Refresh()
-        if ($idx -ge 0 -and $idx -lt $cmbDns.Items.Count) { $cmbDns.SelectedIndex = $idx }
-    }
-
-    if ($bench -and $sync.Controls -and $sync.Controls["BtnDnsRecommended"] -and $sync.Controls["TxtDnsRecommendedLabel"]) {
-        if ($winner -and $bench.WinnerAvgMs -gt 0) {
-            $bestText = Get-WinForgeText -Key "DnsBestBadge" -FormatArgs @($winner, $bench.WinnerAvgMs)
-            $selDnsKey = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { [string]$sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "" }
-            $isWinnerSel = ($selDnsKey -eq $winner)
-            $bc = [System.Windows.Media.BrushConverter]::new()
-            if ($isWinnerSel) {
-                $sync.Controls["TxtDnsRecommendedLabel"].Text = "$check $bestText"
-                $sync.Controls["TxtDnsRecommendedLabel"].Foreground = $bc.ConvertFromString("#86EFAC")
-                $sync.Controls["BtnDnsRecommended"].Background = $bc.ConvertFromString("#16261D")
-                $sync.Controls["BtnDnsRecommended"].BorderBrush = $bc.ConvertFromString("#235334")
-            } else {
-                if ($bench.Running -and (-not $bench.Completed)) {
-                    $progText = Get-WinForgeText -Key "DnsTestingBadge" -FormatArgs @($bench.RoundsCompleted, $bench.TotalRounds)
-                    $sync.Controls["TxtDnsRecommendedLabel"].Text = "$progText  $dot  $bestText"
-                } else {
-                    $sync.Controls["TxtDnsRecommendedLabel"].Text = "$star $bestText"
-                }
-                $sync.Controls["TxtDnsRecommendedLabel"].Foreground = $bc.ConvertFromString("#C9D1D9")
-                $sync.Controls["BtnDnsRecommended"].Background = $bc.ConvertFromString("#22262E")
-                $sync.Controls["BtnDnsRecommended"].BorderBrush = $bc.ConvertFromString("#3B82F6")
-            }
-            $sync.Controls["BtnDnsRecommended"].Visibility = [System.Windows.Visibility]::Visible
-            if ($avgByKey -and $avgByKey.Count -gt 0) {
-                $ranked = @($avgByKey.GetEnumerator() | Sort-Object Value)
-                $rankLines = @()
-                for ($ri = 0; $ri -lt $ranked.Count; $ri++) {
-                    $rankLines += "#$($ri + 1) $($ranked[$ri].Key): $($ranked[$ri].Value) ms"
-                }
-                $sync.Controls["BtnDnsRecommended"].ToolTip = ($rankLines -join [Environment]::NewLine)
-            }
-            if ($sync.Controls["BadgeDnsSpeed"] -and $sync.Controls["TxtDnsSpeedBadge"] -and $sync.Controls["DotDnsSpeed"]) {
-                $msVal = [double]$bench.WinnerAvgMs
-                $spdPal = if ($msVal -le 30) { Get-WinForgeStatusPalette "positive" } elseif ($msVal -le 70) { Get-WinForgeStatusPalette "warn" } else { Get-WinForgeStatusPalette "danger" }
-                $sync.Controls["BadgeDnsSpeed"].Background = $bc.ConvertFromString($spdPal.Bg)
-                $sync.Controls["BadgeDnsSpeed"].BorderBrush = $bc.ConvertFromString($spdPal.Dot)
-                $sync.Controls["DotDnsSpeed"].Fill = $bc.ConvertFromString($spdPal.Dot)
-                $sync.Controls["TxtDnsSpeedBadge"].Foreground = $bc.ConvertFromString($spdPal.Fg)
-                $sync.Controls["TxtDnsSpeedBadge"].Text = "$msVal ms"
-                $sync.Controls["BadgeDnsSpeed"].Visibility = [System.Windows.Visibility]::Visible
-            }
-        }
-    }
-
-    if ($sync.Controls -and $sync.Controls["BadgeDnsDoh"]) {
-        $selDnsKey = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { [string]$sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "" }
-        $dohUrl = ""
-        if ($selDnsKey -and $sync.configs -and $sync.configs.dns) {
-            $dProp = $sync.configs.dns.PSObject.Properties[$selDnsKey]
-            if ($dProp -and $dProp.Value -and $dProp.Value.DohTemplate) {
-                $dohUrl = [string]$dProp.Value.DohTemplate
-            }
-        }
-        if ($dohUrl) {
-            $sync.Controls["BadgeDnsDoh"].Visibility = [System.Windows.Visibility]::Visible
-            $sync.Controls["BadgeDnsDoh"].ToolTip = "DNS over HTTPS: $dohUrl"
-        } else {
-            $sync.Controls["BadgeDnsDoh"].Visibility = [System.Windows.Visibility]::Collapsed
-            $sync.Controls["BadgeDnsDoh"].ToolTip = $null
-        }
-    }
-}
+# === 7. Dry-Run Preview, Setup Execution & Completion Report ===
 
 function New-WinForgeDryRunCommandReport {
-    <# Builds a complete command-level simulation preview of every queued action without modifying Windows. #>
+    <# Builds a command-level simulation preview of every queued action without modifying Windows. #>
     $selectedApps = @($sync.AppItems | Where-Object { $_.IsSelected -and (-not (Test-WinForgeAppInstalled $_)) })
     $gpuWingetIds = @()
     if ($sync.GpuCardsModel) {
@@ -1254,18 +876,17 @@ function New-WinForgeDryRunCommandReport {
     }
     $debloatIds = @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.PackageId })
     $tweakList  = @($sync.TweakItems | Where-Object { $_.IsSelected })
-    $hasCtrl = ($null -ne $sync -and $null -ne $sync.Controls)
-    $dnsSel = if ($hasCtrl -and $sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { $sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "__KEEP__" }
-    $upPolSel = if ($hasCtrl -and $sync.Controls["CmbUpdatePolicy"] -and $sync.Controls["CmbUpdatePolicy"].SelectedItem) { [string]$sync.Controls["CmbUpdatePolicy"].SelectedItem.RawKey } else { "Keep" }
-    $scopeStr = if ($sync.WingetScope) { " --scope $($sync.WingetScope)" } else { "" }
+    $hasCtrl    = ($null -ne $sync -and $null -ne $sync.Controls)
+    $dnsSel     = if ($sync.SelectedDns) { [string]$sync.SelectedDns } else { "__KEEP__" }
+    $upPolSel   = if ($sync.SelectedUpdatePolicy) { [string]$sync.SelectedUpdatePolicy } else { "Keep" }
+    $scopeStr   = if ($sync.WingetScope) { " --scope $($sync.WingetScope)" } else { "" }
 
     $lines = @(
         "[DRY-RUN] " + (Get-WinForgeText -Key "MsgDryRunDone"),
         ""
     )
-    if ($hasCtrl -and $sync.Controls["ChkRestorePoint"] -and $sync.Controls["ChkRestorePoint"].IsChecked) {
-        $lines += "-> Checkpoint-Computer / SystemRestore::CreateRestorePoint"
-    }
+    # Restore point is ALWAYS created automatically before applying changes
+    $lines += "-> Checkpoint-Computer / SystemRestore::CreateRestorePoint"
     if ($sync.SelectedSmartMaintenance) {
         $lines += "-> [SmartMaint] Verify Winget & DISM /CheckHealth (auto-repair only if needed) + Clear DNS cache"
     }
@@ -1300,10 +921,10 @@ function New-WinForgeDryRunCommandReport {
     } elseif ($dnsSel -and $dnsSel -ne "__KEEP__") {
         $lines += "-> [DNS] Set-DnsClientServerAddress + Add-DnsClientDohServerAddress ($dnsSel)"
     }
-    if ($hasCtrl -and $sync.Controls["ChkQueueOneDrive"] -and $sync.Controls["ChkQueueOneDrive"].IsChecked) { $lines += "-> [Cleanup] OneDriveSetup.exe /uninstall + DisableFileSyncNGSC=1" }
-    if ($hasCtrl -and $sync.Controls["ChkQueueRemoveEdge"] -and $sync.Controls["ChkQueueRemoveEdge"].IsChecked) { $lines += "-> [Cleanup] Edge setup.exe --force-uninstall (keep WebView2)" }
-    if ($hasCtrl -and $sync.Controls["ChkQueueDisableDefender"] -and $sync.Controls["ChkQueueDisableDefender"].IsChecked) { $lines += "-> [Cleanup] Disable Windows Defender & SmartScreen policies" }
-    if ($hasCtrl -and $sync.Controls["ChkQueueRemoveXbox"] -and $sync.Controls["ChkQueueRemoveXbox"].IsChecked) { $lines += "-> [Cleanup] Remove Xbox Appx + AllowGameDVR=0" }
+    if ($hasCtrl -and $sync.Controls["ChkExpressOneDrive"] -and $sync.Controls["ChkExpressOneDrive"].IsChecked) { $lines += "-> [Cleanup] OneDriveSetup.exe /uninstall + DisableFileSyncNGSC=1" }
+    if ($hasCtrl -and $sync.Controls["ChkExpressEdge"]     -and $sync.Controls["ChkExpressEdge"].IsChecked)     { $lines += "-> [Cleanup] Edge setup.exe --force-uninstall (keep WebView2)" }
+    if ($hasCtrl -and $sync.Controls["ChkExpressDefender"] -and $sync.Controls["ChkExpressDefender"].IsChecked) { $lines += "-> [Cleanup] Disable Windows Defender & SmartScreen policies" }
+    if ($hasCtrl -and $sync.Controls["ChkExpressXbox"]     -and $sync.Controls["ChkExpressXbox"].IsChecked)     { $lines += "-> [Cleanup] Remove Xbox Appx + AllowGameDVR=0" }
     foreach ($did in $debloatIds) {
         $lines += "-> [Appx] Remove-AppxPackage $did"
     }
@@ -1318,11 +939,7 @@ function New-WinForgeDryRunCommandReport {
         $t = Resolve-WinForgeWingetTarget -RawId $ap.WingetId
         $lines += "-> winget install --id $($t.PackageId) --exact $($t.SourceArgs -join ' ')$scopeStr --silent"
     }
-    $compName = if ($hasCtrl -and $sync.Controls["TxtComputerName"]) { $sync.Controls["TxtComputerName"].Text.Trim() } else { "" }
-    if ($compName -and ($compName -ine $env:COMPUTERNAME)) {
-        $lines += "-> [ComputerName] Rename-Computer -NewName $compName"
-    }
-    if ($hasCtrl -and $sync.Controls["ChkPostCleanup"] -and $sync.Controls["ChkPostCleanup"].IsChecked) {
+    if ($sync.SelectedCleanCache) {
         if (Get-Command Get-WinForgeCacheCleanupTargets -ErrorAction SilentlyContinue) {
             foreach ($ct in @(Get-WinForgeCacheCleanupTargets)) {
                 $scopeNote = if ($ct.Filter) { "$($ct.Path)\$($ct.Filter)" } else { $ct.Path }
@@ -1341,8 +958,161 @@ function New-WinForgeDryRunCommandReport {
     return ($lines -join [Environment]::NewLine)
 }
 
+function New-WinForgeAiReviewPrompt {
+    <# Builds a complete AI-ready Markdown prompt with system context and every exact command that will execute. #>
+    $tel = if ($sync.LastTelemetry) { $sync.LastTelemetry } else { Get-WinForgeSystemTelemetry }
+    $hasCtrl = ($null -ne $sync -and $null -ne $sync.Controls)
+    $selectedApps = @($sync.AppItems | Where-Object { $_.IsSelected -and (-not (Test-WinForgeAppInstalled $_)) })
+    $debloatItems = @($sync.DebloatItems | Where-Object { $_.IsSelected })
+    $tweakList    = @($sync.TweakItems | Where-Object { $_.IsSelected })
+    $svcList      = @(Get-WinForgeQueuedServiceModes)
+    $gpuWingetIds = @()
+    if ($sync.GpuCardsModel) {
+        foreach ($g in $sync.GpuCardsModel) {
+            if ($g.QueuePrimaryTool -and $g.PrimaryToolId -and ($gpuWingetIds -notcontains $g.PrimaryToolId)) { $gpuWingetIds += $g.PrimaryToolId }
+            if ($g.QueueDdu -and ($gpuWingetIds -notcontains "Wagnardsoft.DisplayDriverUninstaller")) { $gpuWingetIds += "Wagnardsoft.DisplayDriverUninstaller" }
+        }
+    }
+    foreach ($r in (Get-WinForgeQueuedRuntimeItems -SelectedApps $selectedApps)) {
+        if ($r.WingetId -and ($gpuWingetIds -notcontains $r.WingetId)) { $gpuWingetIds += $r.WingetId }
+    }
+    $scopeStr = if ($sync.WingetScope) { " --scope $($sync.WingetScope)" } else { "" }
+    $devType = if ($tel -and $tel.HasBattery) { "Laptop (HasBattery=True)" } elseif ($tel) { "Desktop (HasBattery=False)" } else { "Unknown" }
+
+    $lines = [System.Collections.Generic.List[string]]::new()
+    $lines.Add((Get-WinForgeText -Key "ReportAiPromptIntro"))
+    $lines.Add("")
+    $lines.Add("## System Info")
+    if ($tel) {
+        $lines.Add("- OS: $($tel.OSCaption) (Build $($tel.OSBuild))")
+        $lines.Add("- CPU: $($tel.CPUName)")
+        $lines.Add("- RAM: $($tel.RAMTotalGB) GB")
+        $lines.Add("- Device: $devType")
+        $lines.Add("- Free System Disk: $($tel.DiskFreeGB) GB")
+        $lines.Add("- Admin: $($tel.IsAdmin)")
+        $lines.Add("- PowerShell: $($tel.PSVersion)")
+    }
+    $lines.Add("- Locale: $($sync.CurrentLocale)")
+    $lines.Add("")
+
+    $lines.Add("## Safety & Maintenance")
+    # Restore point is ALWAYS created automatically before applying changes
+    $lines.Add("- ``Checkpoint-Computer -Description 'WinForge Pre-Setup' -RestorePointType MODIFY_SETTINGS``")
+    if ($tweakList.Count -gt 0) {
+        $lines.Add("- Pre-change Registry Snapshot -> ``%TEMP%\WinForge\backups\latest_snapshot.json``")
+    }
+    if ($sync.SelectedSmartMaintenance) {
+        $lines.Add("- ``winget source update`` (repair only if broken)")
+        $lines.Add("- ``DISM.exe /Online /Cleanup-Image /CheckHealth`` (run /RestoreHealth + sfc /scannow only if unhealthy)")
+        $lines.Add("- ``ipconfig /flushdns``")
+    }
+    $lines.Add("")
+
+    if ($sync.SelectedPowerPlanGuid -or $null -ne $sync.SelectedHibernation -or $sync.SelectedHostsGuard -eq $true -or ($sync.SelectedDns -and $sync.SelectedDns -ne "__KEEP__") -or ($sync.SelectedUpdatePolicy -and $sync.SelectedUpdatePolicy -ne "Keep")) {
+        $lines.Add("## System, Power & Network")
+        if ($sync.SelectedPowerPlanGuid) {
+            $lines.Add("- ``powercfg /setactive $($sync.SelectedPowerPlanGuid)`` (via Set-WinForgePowerPlan)")
+        }
+        if ($null -ne $sync.SelectedHibernation) {
+            $hbArg = if ($sync.SelectedHibernation) { "on" } else { "off" }
+            $lines.Add("- ``powercfg /hibernate $hbArg``")
+        }
+        if ($sync.SelectedHostsGuard -eq $true) {
+            $lines.Add("- Hosts Guard: append telemetry/ad block entries to ``C:\Windows\System32\drivers\etc\hosts`` (reversible)")
+        }
+        $dnsSel = if ($sync.SelectedDns) { [string]$sync.SelectedDns } else { "__KEEP__" }
+        if ($dnsSel -eq "__DHCP__") {
+            $lines.Add("- ``Set-DnsClientServerAddress -ResetServerAddresses`` + netsh IPv4/IPv6 DHCP reset")
+        } elseif ($dnsSel -eq "__AUTO__") {
+            $lines.Add("- Auto-benchmark DNS latency -> ``Set-DnsClientServerAddress`` + ``Add-DnsClientDohServerAddress`` (fastest provider)")
+        } elseif ($dnsSel -ne "__KEEP__") {
+            $lines.Add("- ``Set-DnsClientServerAddress`` + ``Add-DnsClientDohServerAddress`` ($dnsSel)")
+        }
+        if ($sync.SelectedUpdatePolicy -and $sync.SelectedUpdatePolicy -ne "Keep") {
+            $lines.Add("- ``Set-WinForgeWindowsUpdatePolicy -PolicyMode $($sync.SelectedUpdatePolicy)``")
+        }
+        $lines.Add("")
+    }
+
+    if ($tweakList.Count -gt 0) {
+        $lines.Add("## Registry & Script Tweaks ($($tweakList.Count))")
+        foreach ($tw in $tweakList) {
+            $lines.Add("### $($tw.Title) (``$($tw.Id)`` | Category: $($tw.Category))")
+            if ($tw.Raw -and $tw.Raw.Registry) {
+                foreach ($r in $tw.Raw.Registry) {
+                    $tStr = if ($r.PSObject.Properties["Type"] -and $r.Type) { [string]$r.Type } else { "REG" }
+                    $vStr = if ($r.PSObject.Properties["ApplyValue"] -and $null -ne $r.ApplyValue) { [string]$r.ApplyValue } else { "" }
+                    $dStr = if ($r.PSObject.Properties["DefaultValue"] -and $null -ne $r.DefaultValue) { " (default: $($r.DefaultValue))" } else { "" }
+                    $lines.Add("- ``[$tStr] $($r.Path)\$($r.Name) = $vStr``$dStr")
+                }
+            }
+            if ($tw.Raw -and $tw.Raw.ApplyScript) {
+                foreach ($sc in @($tw.Raw.ApplyScript)) {
+                    if (-not [string]::IsNullOrWhiteSpace([string]$sc)) {
+                        $lines.Add("- ``PS> $sc``")
+                    }
+                }
+            }
+        }
+        $lines.Add("")
+    }
+
+    $optRemovals = @()
+    if ($hasCtrl -and $sync.Controls["ChkExpressOneDrive"] -and $sync.Controls["ChkExpressOneDrive"].IsChecked) { $optRemovals += "``OneDriveSetup.exe /uninstall`` + ``DisableFileSyncNGSC=1``" }
+    if ($hasCtrl -and $sync.Controls["ChkExpressEdge"]     -and $sync.Controls["ChkExpressEdge"].IsChecked)     { $optRemovals += "``Edge setup.exe --uninstall --system-level --force-uninstall`` (keeps WebView2)" }
+    if ($hasCtrl -and $sync.Controls["ChkExpressDefender"] -and $sync.Controls["ChkExpressDefender"].IsChecked) { $optRemovals += "Disable Windows Defender & SmartScreen policies" }
+    if ($hasCtrl -and $sync.Controls["ChkExpressXbox"]     -and $sync.Controls["ChkExpressXbox"].IsChecked)     { $optRemovals += "Remove Xbox Appx packages + ``AllowGameDVR=0``" }
+    if ($optRemovals.Count -gt 0 -or $debloatItems.Count -gt 0 -or $svcList.Count -gt 0) {
+        $lines.Add("## Components, Appx Cleanup & Services")
+        foreach ($o in $optRemovals) { $lines.Add("- [Component] $o") }
+        foreach ($d in $debloatItems) { $lines.Add("- ``Get-AppxPackage -AllUsers '$($d.PackageId)' | Remove-AppxPackage``") }
+        foreach ($s in $svcList) { $lines.Add("- ``Set-Service -Name '$($s.Name)' -StartupType $($s.TargetMode)``") }
+        $lines.Add("")
+    }
+
+    if ($gpuWingetIds.Count -gt 0 -or $selectedApps.Count -gt 0) {
+        $lines.Add("## Applications & Runtimes to Install ($($gpuWingetIds.Count + $selectedApps.Count))")
+        foreach ($gid in $gpuWingetIds) {
+            $t = Resolve-WinForgeWingetTarget -RawId $gid
+            $lines.Add("- ``winget install --id $($t.PackageId) --exact$scopeStr --silent``")
+        }
+        foreach ($ap in $selectedApps) {
+            $t = Resolve-WinForgeWingetTarget -RawId $ap.WingetId
+            $src = ($t.SourceArgs -join ' ').Trim()
+            $srcPart = if ($src) { " $src" } else { "" }
+            $lines.Add("- $($ap.Name): ``winget install --id $($t.PackageId) --exact$srcPart$scopeStr --silent``")
+        }
+        $lines.Add("")
+    }
+
+    $postLines = @()
+    if ($sync.SelectedCleanCache) {
+        if (Get-Command Get-WinForgeCacheCleanupTargets -ErrorAction SilentlyContinue) {
+            foreach ($ct in @(Get-WinForgeCacheCleanupTargets)) {
+                $scNote = if ($ct.Filter) { "$($ct.Path)\$($ct.Filter)" } else { $ct.Path }
+                $postLines += "Clear $($ct.Label): ``$scNote``"
+            }
+        } else {
+            $postLines += "Clear %TEMP%, WU Cache, Delivery Optimization, WER, D3DSCache & Thumbnails"
+        }
+    }
+    if ($hasCtrl -and $sync.Controls["ChkPostDisableNewStartup"] -and $sync.Controls["ChkPostDisableNewStartup"].IsChecked) {
+        $postLines += "Disable newly added Startup entries (diff vs pre-install baseline)"
+    }
+    if ($hasCtrl -and $sync.Controls["ChkPostCleanShortcuts"] -and $sync.Controls["ChkPostCleanShortcuts"].IsChecked) {
+        $postLines += "Remove newly added Desktop shortcuts (diff vs pre-install baseline)"
+    }
+    if ($postLines.Count -gt 0) {
+        $lines.Add("## Post-Setup Cleanup")
+        foreach ($pl in $postLines) { $lines.Add("- $pl") }
+        $lines.Add("")
+    }
+
+    return ($lines -join [Environment]::NewLine)
+}
+
 function Show-WinForgeDryRunPreview {
-    <# Displays simulated commands directly in Step 5 result banner without altering Windows. #>
+    <# Displays simulated commands directly in the Review result banner without altering Windows. #>
     $rep = New-WinForgeDryRunCommandReport
     $sync.LastSetupReportText = $rep
     if ($sync.Controls -and $sync.Controls["BorderReviewResult"]) {
@@ -1381,13 +1151,10 @@ function Invoke-WinForgeQueuedSetup {
 
     if ($isRetryMode) {
         $appIds = @($RetryAppIds)
-        $gpuWingetIds = @()
-        $debloatIds = @()
-        $queuedServices = @()
-        $tweakList = @()
+        $gpuWingetIds = @(); $debloatIds = @(); $queuedServices = @(); $tweakList = @()
         $removeOneDrive = $false; $removeEdge = $false; $disableDefender = $false; $removeXbox = $false
         $createRestore = $false; $cleanCache = $false; $disableNewStartup = $false; $cleanNewShortcuts = $false; $smartMaint = $false
-        $dnsSel = "__KEEP__"; $dnsDisplay = ""; $upPolicy = "Keep"; $compName = ""; $powerPlanGuid = ""; $hostsGuard = $null
+        $dnsSel = "__KEEP__"; $dnsDisplay = ""; $upPolicy = "Keep"; $powerPlanGuid = ""; $hostsGuard = $null; $hibernationSel = $null
     } else {
         $selectedApps = @($sync.AppItems | Where-Object { $_.IsSelected })
         $appIds = @($selectedApps | ForEach-Object { $_.Id })
@@ -1401,46 +1168,29 @@ function Invoke-WinForgeQueuedSetup {
         foreach ($r in (Get-WinForgeQueuedRuntimeItems -SelectedApps $selectedApps)) {
             if ($r.WingetId -and ($gpuWingetIds -notcontains $r.WingetId)) { $gpuWingetIds += $r.WingetId }
         }
-        $debloatIds = @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.PackageId })
-        $queuedServices = @(Get-WinForgeQueuedServiceModes)
-        $tweakList = @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Raw })
-        $removeOneDrive    = [bool]($sync.Controls["ChkQueueOneDrive"] -and $sync.Controls["ChkQueueOneDrive"].IsChecked)
-        $removeEdge        = [bool]($sync.Controls["ChkQueueRemoveEdge"] -and $sync.Controls["ChkQueueRemoveEdge"].IsChecked)
-        $disableDefender   = [bool]($sync.Controls["ChkQueueDisableDefender"] -and $sync.Controls["ChkQueueDisableDefender"].IsChecked)
-        $removeXbox        = [bool]($sync.Controls["ChkQueueRemoveXbox"] -and $sync.Controls["ChkQueueRemoveXbox"].IsChecked)
-        $cleanCache        = [bool]($sync.Controls["ChkPostCleanup"] -and $sync.Controls["ChkPostCleanup"].IsChecked)
+        $debloatIds        = @($sync.DebloatItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.PackageId })
+        $queuedServices    = @(Get-WinForgeQueuedServiceModes)
+        $tweakList         = @($sync.TweakItems | Where-Object { $_.IsSelected } | ForEach-Object { $_.Raw })
+        $removeOneDrive    = [bool]($sync.Controls["ChkExpressOneDrive"] -and $sync.Controls["ChkExpressOneDrive"].IsChecked)
+        $removeEdge        = [bool]($sync.Controls["ChkExpressEdge"]     -and $sync.Controls["ChkExpressEdge"].IsChecked)
+        $disableDefender   = [bool]($sync.Controls["ChkExpressDefender"] -and $sync.Controls["ChkExpressDefender"].IsChecked)
+        $removeXbox        = [bool]($sync.Controls["ChkExpressXbox"]     -and $sync.Controls["ChkExpressXbox"].IsChecked)
+        $cleanCache        = [bool]$sync.SelectedCleanCache
         $disableNewStartup = [bool]($sync.Controls["ChkPostDisableNewStartup"] -and $sync.Controls["ChkPostDisableNewStartup"].IsChecked)
-        $cleanNewShortcuts = [bool]($sync.Controls["ChkPostCleanShortcuts"] -and $sync.Controls["ChkPostCleanShortcuts"].IsChecked)
-        $createRestore     = [bool]($sync.Controls["ChkRestorePoint"] -and $sync.Controls["ChkRestorePoint"].IsChecked)
+        $cleanNewShortcuts = [bool]($sync.Controls["ChkPostCleanShortcuts"]    -and $sync.Controls["ChkPostCleanShortcuts"].IsChecked)
+        $createRestore     = $true
         $smartMaint        = [bool]$sync.SelectedSmartMaintenance
         $powerPlanGuid     = if ($sync.SelectedPowerPlanGuid) { [string]$sync.SelectedPowerPlanGuid } else { "" }
         $hibernationSel    = $sync.SelectedHibernation
         $hostsGuard        = $sync.SelectedHostsGuard
-        $dnsSel = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem) { $sync.Controls["CmbDnsProvider"].SelectedItem.RawKey } else { "__KEEP__" }
-        $dnsDisplay = if ($sync.Controls["CmbDnsProvider"] -and $sync.Controls["CmbDnsProvider"].SelectedItem -and $dnsSel -ne "__KEEP__") { [string]$sync.Controls["CmbDnsProvider"].SelectedItem.Display } else { "" }
-        $upPolicy = if ($sync.Controls["CmbUpdatePolicy"] -and $sync.Controls["CmbUpdatePolicy"].SelectedItem) { [string]$sync.Controls["CmbUpdatePolicy"].SelectedItem.RawKey } else { "Keep" }
-        $compName = if ($sync.Controls["TxtComputerName"]) { $sync.Controls["TxtComputerName"].Text.Trim() } else { "" }
-        if ($compName -and ($compName -ine $env:COMPUTERNAME)) {
-            $validComp = if (Get-Command Test-WinForgeComputerName -ErrorAction SilentlyContinue) {
-                Test-WinForgeComputerName -Name $compName
-            } else {
-                ($compName -cmatch '^(?![0-9]+$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,13}[A-Za-z0-9])?$')
-            }
-            if (-not $validComp) {
-                if ($sync.Form) {
-                    [System.Windows.MessageBox]::Show($sync.Form, (Get-WinForgeText -Key "MsgComputerNameInvalid"), "WinForge", [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning) | Out-Null
-                }
-                if ($sync.Controls["TxtComputerName"]) { $null = $sync.Controls["TxtComputerName"].Focus() }
-                return
-            }
-        } else {
-            $compName = ""
-        }
+        $dnsSel            = if ($sync.SelectedDns) { [string]$sync.SelectedDns } else { "__KEEP__" }
+        $dnsDisplay        = if ($dnsSel -eq "__AUTO__") { Get-WinForgeText -Key "DnsAutoFastest" } elseif ($dnsSel -and $dnsSel -ne "__KEEP__") { [string]$dnsSel } else { "" }
+        $upPolicy          = if ($sync.SelectedUpdatePolicy) { [string]$sync.SelectedUpdatePolicy } else { "Keep" }
 
-        $newAppCnt = @($selectedApps | Where-Object { -not (Test-WinForgeAppInstalled $_) }).Count
+        $newAppCnt   = @($selectedApps | Where-Object { -not (Test-WinForgeAppInstalled $_) }).Count
         $topCleanCnt = $(if ($removeOneDrive) { 1 } else { 0 }) + $(if ($removeEdge) { 1 } else { 0 }) + $(if ($disableDefender) { 1 } else { 0 }) + $(if ($removeXbox) { 1 } else { 0 }) + $(if ($cleanCache) { 1 } else { 0 }) + $(if ($disableNewStartup) { 1 } else { 0 }) + $(if ($cleanNewShortcuts) { 1 } else { 0 })
-        $cleanCnt = $debloatIds.Count + $queuedServices.Count + $topCleanCnt + $(if ($smartMaint) { 1 } else { 0 })
-        $tweakCnt = $tweakList.Count + $(if ($dnsSel -and $dnsSel -ne "__KEEP__") { 1 } else { 0 }) + $(if ($upPolicy -and $upPolicy -ne "Keep") { 1 } else { 0 }) + $(if ($powerPlanGuid) { 1 } else { 0 }) + $(if ($null -ne $hibernationSel) { 1 } else { 0 }) + $(if ($hostsGuard -eq $true) { 1 } else { 0 }) + $(if ($compName) { 1 } else { 0 })
+        $cleanCnt    = $debloatIds.Count + $queuedServices.Count + $topCleanCnt + $(if ($smartMaint) { 1 } else { 0 })
+        $tweakCnt    = $tweakList.Count + $(if ($dnsSel -and $dnsSel -ne "__KEEP__") { 1 } else { 0 }) + $(if ($upPolicy -and $upPolicy -ne "Keep") { 1 } else { 0 }) + $(if ($powerPlanGuid) { 1 } else { 0 }) + $(if ($null -ne $hibernationSel) { 1 } else { 0 }) + $(if ($hostsGuard -eq $true) { 1 } else { 0 })
         if (($newAppCnt + $gpuWingetIds.Count + $cleanCnt + $tweakCnt) -le 0) { return }
 
         $canAutoElevate = (-not (Test-WinForgeAdmin)) -and $sync.Form -and (($sync.EntryScriptPath -and (Test-Path -LiteralPath $sync.EntryScriptPath)) -or $sync.IsCompiled) -and (Get-Command Invoke-WinForgeElevate -ErrorAction SilentlyContinue)
@@ -1452,338 +1202,304 @@ function Invoke-WinForgeQueuedSetup {
                 if (Invoke-WinForgeElevate -AutoApply) { return }
             }
         }
-
         if (-not $SkipConfirm -and $sync.Form) {
             $confirmMsg = Get-WinForgeText -Key "MsgConfirmApply" -FormatArgs @($newAppCnt, $gpuWingetIds.Count, $cleanCnt, $tweakCnt)
-            $ans = [System.Windows.MessageBox]::Show(
-                $sync.Form,
-                $confirmMsg,
-                "WinForge",
-                [System.Windows.MessageBoxButton]::YesNo,
-                [System.Windows.MessageBoxImage]::Question
-            )
+            $ans = [System.Windows.MessageBox]::Show($sync.Form, $confirmMsg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question)
             if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { return }
         }
-    } else {
-        $hibernationSel = $null
     }
 
     $sync.CancelSetupRequested = $false
     Set-WinForgeApplyButtonsEnabled -Enabled $false
-
     if ($sync.Controls["BorderReviewResult"]) {
         $sync.Controls["BorderReviewResult"].Visibility = [System.Windows.Visibility]::Collapsed
     }
 
     $wingetScope = if ($sync.WingetScope) { [string]$sync.WingetScope } else { "" }
-    $powerPlanDisp = if ($sync.Controls["CmbPowerPlan"] -and $sync.Controls["CmbPowerPlan"].SelectedItem) { [string]$sync.Controls["CmbPowerPlan"].SelectedItem.Display } else { "" }
+    $powerPlanDisp = if ($powerPlanGuid -eq "ULTIMATE") { Get-WinForgeText -Key "PowerPlanUltimate" } else { $powerPlanGuid }
     $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{
         AppIds = $appIds; GpuIds = $gpuWingetIds; DebloatIds = $debloatIds; QueuedServices = $queuedServices; Tweaks = $tweakList
         RemoveOneDrive = $removeOneDrive; RemoveEdge = $removeEdge; DisableDefender = $disableDefender; RemoveXbox = $removeXbox
         CleanCache = $cleanCache; DisableNewStartup = $disableNewStartup; CleanNewShortcuts = $cleanNewShortcuts; SmartMaint = $smartMaint
         CreateRestore = $createRestore; DnsMode = $dnsSel; DnsDisplay = $dnsDisplay; UpdatePolicy = $upPolicy
-        PowerPlanGuid = $powerPlanGuid; Hibernation = $hibernationSel; HostsGuard = $hostsGuard; ComputerName = $compName; PowerPlanDisplay = $powerPlanDisp; WingetScope = $wingetScope
+        PowerPlanGuid = $powerPlanGuid; Hibernation = $hibernationSel; HostsGuard = $hostsGuard; PowerPlanDisplay = $powerPlanDisp; WingetScope = $wingetScope
     } -ScriptBlock {
-        param($AppIds, $GpuIds, $DebloatIds, $QueuedServices, $Tweaks, $RemoveOneDrive, $RemoveEdge, $DisableDefender, $RemoveXbox, $CleanCache, $DisableNewStartup, $CleanNewShortcuts, $SmartMaint, $CreateRestore, $DnsMode, $DnsDisplay, $UpdatePolicy, $PowerPlanGuid, $Hibernation, $HostsGuard, $ComputerName, $PowerPlanDisplay, $WingetScope)
+        param($AppIds, $GpuIds, $DebloatIds, $QueuedServices, $Tweaks, $RemoveOneDrive, $RemoveEdge, $DisableDefender, $RemoveXbox, $CleanCache, $DisableNewStartup, $CleanNewShortcuts, $SmartMaint, $CreateRestore, $DnsMode, $DnsDisplay, $UpdatePolicy, $PowerPlanGuid, $Hibernation, $HostsGuard, $PowerPlanDisplay, $WingetScope)
         $setupSw = [System.Diagnostics.Stopwatch]::StartNew()
-        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $installedAppNames = @(); $skippedAppNames = @(); $failedAppNames = @(); $failedAppIds = @(); $failureDetails = @(); $twOk = 0; $twFail = 0; $appliedTweakTitles = @(); $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false; $defChanged = $false; $restorePointFailed = $false; $snapshotPath = ""; $shortcutsRemoved = 0; $startupDisabled = 0; $renamedComp = ""; $compReboot = $false
+        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $installedAppNames = @(); $skippedAppNames = @(); $failedAppNames = @(); $failedAppIds = @(); $failureDetails = @(); $twOk = 0; $twFail = 0; $appliedTweakTitles = @(); $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false; $defChanged = $false; $restorePointFailed = $false; $snapshotPath = ""; $shortcutsRemoved = 0; $startupDisabled = 0
         $null = Set-WinForgeSleepPrevention -Enable $true
         try {
+            $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + @($QueuedServices).Count + $(if ($CreateRestore) { 1 } else { 0 }) + $(if ($SmartMaint) { 1 } else { 0 }) + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($UpdatePolicy -and $UpdatePolicy -ne "Keep") { 1 } else { 0 }) + $(if ($PowerPlanGuid) { 1 } else { 0 }) + $(if ($null -ne $Hibernation) { 1 } else { 0 }) + $(if ($HostsGuard -eq $true) { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 }) + $(if ($RemoveEdge) { 1 } else { 0 }) + $(if ($DisableDefender) { 1 } else { 0 }) + $(if ($RemoveXbox) { 1 } else { 0 }) + $(if ($CleanCache) { 1 } else { 0 })
+            $progCur = 0
 
-        $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + @($QueuedServices).Count + $(if ($CreateRestore) { 1 } else { 0 }) + $(if ($SmartMaint) { 1 } else { 0 }) + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($UpdatePolicy -and $UpdatePolicy -ne "Keep") { 1 } else { 0 }) + $(if ($PowerPlanGuid) { 1 } else { 0 }) + $(if ($null -ne $Hibernation) { 1 } else { 0 }) + $(if ($HostsGuard -eq $true) { 1 } else { 0 }) + $(if ($ComputerName) { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 }) + $(if ($RemoveEdge) { 1 } else { 0 }) + $(if ($DisableDefender) { 1 } else { 0 }) + $(if ($RemoveXbox) { 1 } else { 0 }) + $(if ($CleanCache) { 1 } else { 0 })
-        $progCur = 0
-
-        $sync["ActiveSetupStage"] = 1
-        if ($CreateRestore) {
-            $progCur++
-            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "OptCreateRestorePoint")
-            if (-not (New-WinForgeRestorePoint)) { $restorePointFailed = $true }
-        }
-        if ($SmartMaint -and -not $sync.CancelSetupRequested -and (Get-Command Invoke-WinForgeSmartMaintenance -ErrorAction SilentlyContinue)) {
-            $progCur++
-            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "LblSmartMaintShort")
-            $null = Invoke-WinForgeSmartMaintenance
-        }
-        $sync["ActiveSetupStage"] = 2
-        if ($Tweaks -and $Tweaks.Count -gt 0 -and -not $sync.CancelSetupRequested) {
-            if (Get-Command New-WinForgeTweakSnapshot -ErrorAction SilentlyContinue) {
-                $snapshotPath = New-WinForgeTweakSnapshot -Tweaks $Tweaks
+            # Stage 1: Restore Point & Smart Maintenance
+            $sync["ActiveSetupStage"] = 1
+            if ($CreateRestore) {
+                $progCur++
+                Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "OptCreateRestorePoint")
+                if (-not (New-WinForgeRestorePoint)) { $restorePointFailed = $true }
             }
-            $twMsg = Get-WinForgeText -Key "ProgressApplyingTweaks"
-            foreach ($tw in $Tweaks) {
-                if ($sync.CancelSetupRequested) {
-                    Write-WinForgeLog -Level "WARN" -Component "Tweaks" -Message "Tweak application cancelled by user."
-                    break
+            if ($SmartMaint -and -not $sync.CancelSetupRequested -and (Get-Command Invoke-WinForgeSmartMaintenance -ErrorAction SilentlyContinue)) {
+                $progCur++
+                Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "LblSmartMaintShort")
+                $null = Invoke-WinForgeSmartMaintenance
+            }
+
+            # Stage 2: Tweaks, Power, Hosts Guard & DNS
+            $sync["ActiveSetupStage"] = 2
+            if ($Tweaks -and $Tweaks.Count -gt 0 -and -not $sync.CancelSetupRequested) {
+                if (Get-Command New-WinForgeTweakSnapshot -ErrorAction SilentlyContinue) {
+                    $snapshotPath = New-WinForgeTweakSnapshot -Tweaks $Tweaks
                 }
-                $progCur++
-                Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "$twMsg ($($tw.Title))"
-                if (Invoke-WinForgeTweak -Tweak $tw -Action "Apply") {
-                    $twOk++
-                    $appliedTweakTitles += [string]$tw.Title
-                } else {
-                    $twFail++
+                $twMsg = Get-WinForgeText -Key "ProgressApplyingTweaks"
+                foreach ($tw in $Tweaks) {
+                    if ($sync.CancelSetupRequested) {
+                        Write-WinForgeLog -Level "WARN" -Component "Tweaks" -Message "Tweak application cancelled by user."
+                        break
+                    }
+                    $progCur++
+                    Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "$twMsg ($($tw.Title))"
+                    if (Invoke-WinForgeTweak -Tweak $tw -Action "Apply") {
+                        $twOk++
+                        $appliedTweakTitles += [string]$tw.Title
+                    } else { $twFail++ }
                 }
             }
-        }
-        if ($UpdatePolicy -and $UpdatePolicy -ne "Keep" -and -not $sync.CancelSetupRequested) {
-            $progCur++
-            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Windows Update: $UpdatePolicy"
-            if (Set-WinForgeWindowsUpdatePolicy -PolicyMode $UpdatePolicy) { $twOk++ } else { $otherFail++ }
-        }
-        if ($PowerPlanGuid -and -not $sync.CancelSetupRequested -and (Get-Command Set-WinForgePowerPlan -ErrorAction SilentlyContinue)) {
-            $progCur++
-            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Power Plan -> $PowerPlanGuid"
-            if (Set-WinForgePowerPlan -PlanGuidOrAlias $PowerPlanGuid) { $twOk++ } else { $otherFail++ }
-        }
-        if ($null -ne $Hibernation -and -not $sync.CancelSetupRequested -and (Get-Command Set-WinForgeHibernationEnabled -ErrorAction SilentlyContinue)) {
-            $progCur++
-            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Hibernation -> $([bool]$Hibernation)"
-            if (Set-WinForgeHibernationEnabled -Enabled ([bool]$Hibernation)) { $twOk++ } else { $otherFail++ }
-        }
-        if ($HostsGuard -eq $true -and -not $sync.CancelSetupRequested -and (Get-Command Invoke-WinForgeHostsTelemetryGuard -ErrorAction SilentlyContinue)) {
-            $progCur++
-            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "LblHostsGuardShort")
-            if (Invoke-WinForgeHostsTelemetryGuard -Enable $true) { $twOk++ } else { $otherFail++ }
-        }
-        if (-not $sync.CancelSetupRequested) {
-            if ($DnsMode -eq "__DHCP__") {
+            if ($UpdatePolicy -and $UpdatePolicy -ne "Keep" -and -not $sync.CancelSetupRequested) {
                 $progCur++
-                Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "DNS -> DHCP"
-                if (Invoke-WinForgePhysicalAdaptersDns -Reset) { $dnsChanged = $true } else { $otherFail++ }
-            } elseif ($DnsMode -eq "__AUTO__") {
+                Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Windows Update: $UpdatePolicy"
+                if (Set-WinForgeWindowsUpdatePolicy -PolicyMode $UpdatePolicy) { $twOk++ } else { $otherFail++ }
+            }
+            if ($PowerPlanGuid -and -not $sync.CancelSetupRequested -and (Get-Command Set-WinForgePowerPlan -ErrorAction SilentlyContinue)) {
                 $progCur++
-                $pickedDns = if (Get-Command Select-WinForgeFastestDnsProvider -ErrorAction SilentlyContinue) { Select-WinForgeFastestDnsProvider } else { "" }
-                if ($pickedDns) {
-                    Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "DNS -> $pickedDns"
-                    if (Invoke-WinForgePhysicalAdaptersDns -ProviderName $pickedDns) {
-                        $dnsChanged = $true
-                        $DnsDisplay = $pickedDns
-                    } else { $otherFail++ }
-                } else {
-                    Write-WinForgeLog -Level "WARN" -Component "DNS" -Message "Auto-DNS skipped (no reachable resolver)."
+                Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Power Plan -> $PowerPlanGuid"
+                if (Set-WinForgePowerPlan -PlanGuidOrAlias $PowerPlanGuid) { $twOk++ } else { $otherFail++ }
+            }
+            if ($null -ne $Hibernation -and -not $sync.CancelSetupRequested -and (Get-Command Set-WinForgeHibernationEnabled -ErrorAction SilentlyContinue)) {
+                $progCur++
+                Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Hibernation -> $([bool]$Hibernation)"
+                if (Set-WinForgeHibernationEnabled -Enabled ([bool]$Hibernation)) { $twOk++ } else { $otherFail++ }
+            }
+            if ($HostsGuard -eq $true -and -not $sync.CancelSetupRequested -and (Get-Command Invoke-WinForgeHostsTelemetryGuard -ErrorAction SilentlyContinue)) {
+                $progCur++
+                Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "LblHostsGuardShort")
+                if (Invoke-WinForgeHostsTelemetryGuard -Enable $true) { $twOk++ } else { $otherFail++ }
+            }
+            if (-not $sync.CancelSetupRequested) {
+                if ($DnsMode -eq "__DHCP__") {
+                    $progCur++
+                    Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "DNS -> DHCP"
+                    if (Invoke-WinForgePhysicalAdaptersDns -Reset) { $dnsChanged = $true } else { $otherFail++ }
+                } elseif ($DnsMode -eq "__AUTO__") {
+                    $progCur++
+                    $pickedDns = if (Get-Command Select-WinForgeFastestDnsProvider -ErrorAction SilentlyContinue) { Select-WinForgeFastestDnsProvider } else { "" }
+                    if ($pickedDns) {
+                        Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "DNS -> $pickedDns"
+                        if (Invoke-WinForgePhysicalAdaptersDns -ProviderName $pickedDns) {
+                            $dnsChanged = $true
+                            $DnsDisplay = $pickedDns
+                        } else { $otherFail++ }
+                    } else {
+                        Write-WinForgeLog -Level "WARN" -Component "DNS" -Message "Auto-DNS skipped (no reachable resolver)."
+                    }
+                } elseif ($DnsMode -and $DnsMode -ne "__KEEP__") {
+                    $progCur++
+                    Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "DNS -> $DnsMode"
+                    if (Invoke-WinForgePhysicalAdaptersDns -ProviderName $DnsMode) { $dnsChanged = $true } else { $otherFail++ }
                 }
-            } elseif ($DnsMode -and $DnsMode -ne "__KEEP__") {
-                $progCur++
-                Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "DNS -> $DnsMode"
-                if (Invoke-WinForgePhysicalAdaptersDns -ProviderName $DnsMode) { $dnsChanged = $true } else { $otherFail++ }
             }
-        }
-        $sync["ActiveSetupStage"] = 3
-        if ($DebloatIds -and $DebloatIds.Count -gt 0 -and -not $sync.CancelSetupRequested) {
-            $progCur++
-            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "ProgressApplyingCleanup")
-            $debCount = [int](Remove-WinForgeAppxPackages -PackageIds $DebloatIds)
-        }
-        if ($QueuedServices -and $QueuedServices.Count -gt 0 -and -not $sync.CancelSetupRequested -and (Get-Command Set-WinForgeServiceStartMode -ErrorAction SilentlyContinue)) {
-            foreach ($qs in $QueuedServices) {
-                if ($sync.CancelSetupRequested) { break }
-                $progCur++
-                Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "$($qs.Name) -> $($qs.TargetMode)"
-                if (Set-WinForgeServiceStartMode -ServiceName $qs.Name -StartMode $qs.TargetMode) { $debCount++ } else { $otherFail++ }
-            }
-        }
-        if ($RemoveOneDrive -and -not $sync.CancelSetupRequested) {
-            $progCur++
-            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "OneDrive"
-            if (Invoke-WinForgeOneDriveUninstall) { $debCount++ } else { $otherFail++ }
-        }
-        if ($RemoveEdge -and -not $sync.CancelSetupRequested) {
-            $progCur++
-            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Microsoft Edge"
-            if (Invoke-WinForgeEdgeUninstall) { $debCount++ } else { $otherFail++ }
-        }
-        if ($DisableDefender -and -not $sync.CancelSetupRequested) {
-            $progCur++
-            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Windows Defender"
-            if (Invoke-WinForgeDisableDefender) { $defChanged = $true } else { $otherFail++ }
-        }
-        if ($RemoveXbox -and -not $sync.CancelSetupRequested) {
-            $progCur++
-            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Xbox & Game Bar"
-            if (Invoke-WinForgeXboxUninstall) { $debCount++ } else { $otherFail++ }
-        }
 
-        $sync["ActiveSetupStage"] = 4
-
-        $baselineStartupKeys = @()
-        $baselineShortcuts = @()
-        $needOnline = (($GpuIds -and $GpuIds.Count -gt 0) -or ($AppIds -and $AppIds.Count -gt 0))
-        if ($needOnline -and -not $sync.CancelSetupRequested) {
-            if ($DisableNewStartup -and (Get-Command Get-WinForgeStartupItems -ErrorAction SilentlyContinue)) {
-                $baselineStartupKeys = @(Get-WinForgeStartupItems | ForEach-Object { if ($_.PSObject.Properties["Key"] -and $_.Key) { [string]$_.Key } else { [string]$_.Id } })
+            # Stage 3: Cleanup, Services & Optional Components
+            $sync["ActiveSetupStage"] = 3
+            if ($DebloatIds -and $DebloatIds.Count -gt 0 -and -not $sync.CancelSetupRequested) {
+                $progCur++
+                Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "ProgressApplyingCleanup")
+                $debCount = [int](Remove-WinForgeAppxPackages -PackageIds $DebloatIds)
             }
-            if ($CleanNewShortcuts -and (Get-Command Get-WinForgeDesktopShortcutSnapshot -ErrorAction SilentlyContinue)) {
-                $baselineShortcuts = @(Get-WinForgeDesktopShortcutSnapshot)
-            }
-        }
-        $hasNet = if ($needOnline -and -not $sync.CancelSetupRequested) { Test-WinForgeInternetConnection } else { $true }
-        if ($sync.CancelSetupRequested) {
-            $appsSkip += $AppIds.Count + $GpuIds.Count
-        } elseif ($needOnline -and -not $hasNet) {
-            $offlineSkip = $true
-            $appsSkip += $AppIds.Count + $GpuIds.Count
-            Write-WinForgeLog -Level "WARN" -Component "Network" -Message "No internet connection detected. Skipped online package downloads; local tweaks & cleanup finished."
-        } else {
-            if ($GpuIds -and $GpuIds.Count -gt 0) {
-                $null = Resolve-WinForgeAutoWinget
-                $gpuInstalled = Get-WinForgeInstalledWingetIds
-                foreach ($pkg in $GpuIds) {
+            if ($QueuedServices -and $QueuedServices.Count -gt 0 -and -not $sync.CancelSetupRequested -and (Get-Command Set-WinForgeServiceStartMode -ErrorAction SilentlyContinue)) {
+                foreach ($qs in $QueuedServices) {
                     if ($sync.CancelSetupRequested) { break }
                     $progCur++
-                    $norm = Resolve-WinForgeWingetTarget -RawId $pkg
-                    Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "ProgressInstallingApp" -FormatArgs @($norm.PackageId))
-                    if ($norm.LookupId -and $gpuInstalled.Contains($norm.LookupId)) {
-                        Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Skipped '$($norm.PackageId)' - already installed."
-                        $appsSkip++
-                        continue
+                    Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "$($qs.Name) -> $($qs.TargetMode)"
+                    if (Set-WinForgeServiceStartMode -ServiceName $qs.Name -StartMode $qs.TargetMode) { $debCount++ } else { $otherFail++ }
+                }
+            }
+            if ($RemoveOneDrive -and -not $sync.CancelSetupRequested) {
+                $progCur++; Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "OneDrive"
+                if (Invoke-WinForgeOneDriveUninstall) { $debCount++ } else { $otherFail++ }
+            }
+            if ($RemoveEdge -and -not $sync.CancelSetupRequested) {
+                $progCur++; Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Microsoft Edge"
+                if (Invoke-WinForgeEdgeUninstall) { $debCount++ } else { $otherFail++ }
+            }
+            if ($DisableDefender -and -not $sync.CancelSetupRequested) {
+                $progCur++; Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Windows Defender"
+                if (Invoke-WinForgeDisableDefender) { $defChanged = $true } else { $otherFail++ }
+            }
+            if ($RemoveXbox -and -not $sync.CancelSetupRequested) {
+                $progCur++; Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Xbox & Game Bar"
+                if (Invoke-WinForgeXboxUninstall) { $debCount++ } else { $otherFail++ }
+            }
+
+            # Stage 4: Applications & Post-Install Cleanup
+            $sync["ActiveSetupStage"] = 4
+            $baselineStartupKeys = @(); $baselineShortcuts = @()
+            $needOnline = (($GpuIds -and $GpuIds.Count -gt 0) -or ($AppIds -and $AppIds.Count -gt 0))
+            if ($needOnline -and -not $sync.CancelSetupRequested) {
+                if ($DisableNewStartup -and (Get-Command Get-WinForgeStartupItems -ErrorAction SilentlyContinue)) {
+                    $baselineStartupKeys = @(Get-WinForgeStartupItems | ForEach-Object { if ($_.PSObject.Properties["Key"] -and $_.Key) { [string]$_.Key } else { [string]$_.Id } })
+                }
+                if ($CleanNewShortcuts -and (Get-Command Get-WinForgeDesktopShortcutSnapshot -ErrorAction SilentlyContinue)) {
+                    $baselineShortcuts = @(Get-WinForgeDesktopShortcutSnapshot)
+                }
+            }
+            $hasNet = if ($needOnline -and -not $sync.CancelSetupRequested) { Test-WinForgeInternetConnection } else { $true }
+            if ($sync.CancelSetupRequested) {
+                $appsSkip += $AppIds.Count + $GpuIds.Count
+            } elseif ($needOnline -and -not $hasNet) {
+                $offlineSkip = $true
+                $appsSkip += $AppIds.Count + $GpuIds.Count
+                Write-WinForgeLog -Level "WARN" -Component "Network" -Message "No internet connection detected. Skipped online package downloads; local tweaks & cleanup finished."
+            } else {
+                if ($GpuIds -and $GpuIds.Count -gt 0) {
+                    $null = Resolve-WinForgeAutoWinget
+                    $gpuInstalled = Get-WinForgeInstalledWingetIds
+                    foreach ($pkg in $GpuIds) {
+                        if ($sync.CancelSetupRequested) { break }
+                        $progCur++
+                        $norm = Resolve-WinForgeWingetTarget -RawId $pkg
+                        Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "ProgressInstallingApp" -FormatArgs @($norm.PackageId))
+                        if ($norm.LookupId -and $gpuInstalled.Contains($norm.LookupId)) {
+                            Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Skipped '$($norm.PackageId)' - already installed."
+                            $appsSkip++; continue
+                        }
+                        $code = Invoke-WinForgeWingetInstallById -RawId $pkg -Scope $WingetScope
+                        if (Test-WinForgeWingetSuccessCode -ExitCode $code) {
+                            if ($code -eq 3010 -or $code -eq 1641) { $wingetReboot = $true }
+                            $appsOk++
+                        } else {
+                            $appsFail++
+                            $failedAppNames += $norm.PackageId
+                            if (Get-Command Get-WinForgeWingetFailureReason -ErrorAction SilentlyContinue) {
+                                $gDiag = Get-WinForgeWingetFailureReason -ExitCode ([int]$code)
+                                $failureDetails += [PSCustomObject]@{ Name = $norm.PackageId; WingetId = $pkg; ExitCode = [int]$code; ReasonKey = $gDiag.ReasonKey; Reason = $gDiag.Reason }
+                            }
+                        }
                     }
-                    $code = Invoke-WinForgeWingetInstallById -RawId $pkg -Scope $WingetScope
-                    if (Test-WinForgeWingetSuccessCode -ExitCode $code) {
-                        if ($code -eq 3010 -or $code -eq 1641) { $wingetReboot = $true }
-                        $appsOk++
-                    } else {
-                        $appsFail++
-                        $failedAppNames += $norm.PackageId
-                        if (Get-Command Get-WinForgeWingetFailureReason -ErrorAction SilentlyContinue) {
-                            $gDiag = Get-WinForgeWingetFailureReason -ExitCode ([int]$code)
-                            $failureDetails += [PSCustomObject]@{ Name = $norm.PackageId; WingetId = $pkg; ExitCode = [int]$code; ReasonKey = $gDiag.ReasonKey; Reason = $gDiag.Reason }
+                }
+                if ($AppIds -and $AppIds.Count -gt 0 -and -not $sync.CancelSetupRequested) {
+                    $onPkgProg = {
+                        param($idx, $total, $appName, $wingetId)
+                        $pMsg = Get-WinForgeText -Key "MsgInstallingProgress" -FormatArgs @($idx, $total, $appName)
+                        $sync.PendingProgressState = @{
+                            IsDeterminate = $true; IsBusy = $true; Current = ($progCur + $idx); Total = $progTotal; Label = $pMsg; Dirty = $true
+                        }
+                    }
+                    $appRes = Install-WinForgeApps -AppIds $AppIds -ProgressOffset $progCur -ProgressTotal $progTotal -Scope $WingetScope -OnItemProgress $onPkgProg
+                    $progCur += $AppIds.Count
+                    if ($appRes) {
+                        $appsOk += $appRes.Installed; $appsSkip += $appRes.Skipped; $appsFail += $appRes.Failed
+                        if ($appRes.InstalledNames) { $installedAppNames += @($appRes.InstalledNames) }
+                        if ($appRes.SkippedNames)   { $skippedAppNames   += @($appRes.SkippedNames) }
+                        if ($appRes.FailedNames)    { $failedAppNames    += @($appRes.FailedNames) }
+                        if ($appRes.FailedIds)      { $failedAppIds      += @($appRes.FailedIds) }
+                        if ($appRes.PSObject.Properties["FailureDetails"] -and $appRes.FailureDetails) { $failureDetails += @($appRes.FailureDetails) }
+                        if ($appRes.RebootRequired) { $wingetReboot = $true }
+                    }
+                }
+                if (-not $sync.CancelSetupRequested) {
+                    if ($DisableNewStartup -and (Get-Command Disable-WinForgeNewStartupEntries -ErrorAction SilentlyContinue)) {
+                        $stRes = Disable-WinForgeNewStartupEntries -BaselineKeys $baselineStartupKeys
+                        if ($stRes) { $startupDisabled = [int]$stRes.DisabledCount }
+                    }
+                    if ($CleanNewShortcuts -and (Get-Command Remove-WinForgeNewDesktopShortcuts -ErrorAction SilentlyContinue)) {
+                        $scRes = Remove-WinForgeNewDesktopShortcuts -BaselinePaths $baselineShortcuts
+                        if ($scRes) {
+                            $shortcutsRemoved = if ($scRes.PSObject.Properties["RemovedCount"]) { [int]$scRes.RemovedCount } elseif ($scRes.PSObject.Properties["RemovedPaths"]) { @($scRes.RemovedPaths).Count } else { 0 }
                         }
                     }
                 }
             }
-            if ($AppIds -and $AppIds.Count -gt 0 -and -not $sync.CancelSetupRequested) {
-                $onPkgProg = {
-                    param($idx, $total, $appName, $wingetId)
-                    $pMsg = Get-WinForgeText -Key "MsgInstallingProgress" -FormatArgs @($idx, $total, $appName)
-                    $sync.PendingProgressState = @{
-                        IsDeterminate = $true
-                        IsBusy        = $true
-                        Current       = ($progCur + $idx)
-                        Total         = $progTotal
-                        Label         = $pMsg
-                        Dirty         = $true
-                    }
-                }
-                $appRes = Install-WinForgeApps -AppIds $AppIds -ProgressOffset $progCur -ProgressTotal $progTotal -Scope $WingetScope -OnItemProgress $onPkgProg
-                $progCur += $AppIds.Count
-                if ($appRes) {
-                    $appsOk += $appRes.Installed
-                    $appsSkip += $appRes.Skipped
-                    $appsFail += $appRes.Failed
-                    if ($appRes.InstalledNames) { $installedAppNames += @($appRes.InstalledNames) }
-                    if ($appRes.SkippedNames) { $skippedAppNames += @($appRes.SkippedNames) }
-                    if ($appRes.FailedNames) { $failedAppNames += @($appRes.FailedNames) }
-                    if ($appRes.FailedIds) { $failedAppIds += @($appRes.FailedIds) }
-                    if ($appRes.PSObject.Properties["FailureDetails"] -and $appRes.FailureDetails) { $failureDetails += @($appRes.FailureDetails) }
-                    if ($appRes.RebootRequired) { $wingetReboot = $true }
-                }
+            if ($CleanCache -and -not $sync.CancelSetupRequested) {
+                $progCur++; Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "ProgressApplyingCleanup")
+                if (-not (Invoke-WinForgePostCacheCleanup)) { $otherFail++ }
             }
-            if (-not $sync.CancelSetupRequested) {
-                if ($DisableNewStartup -and (Get-Command Disable-WinForgeNewStartupEntries -ErrorAction SilentlyContinue)) {
-                    $stRes = Disable-WinForgeNewStartupEntries -BaselineKeys $baselineStartupKeys
-                    if ($stRes) { $startupDisabled = [int]$stRes.DisabledCount }
-                }
-                if ($CleanNewShortcuts -and (Get-Command Remove-WinForgeNewDesktopShortcuts -ErrorAction SilentlyContinue)) {
-                    $scRes = Remove-WinForgeNewDesktopShortcuts -BaselinePaths $baselineShortcuts
-                    if ($scRes) {
-                        $shortcutsRemoved = if ($scRes.PSObject.Properties["RemovedCount"]) { [int]$scRes.RemovedCount } elseif ($scRes.PSObject.Properties["RemovedPaths"]) { @($scRes.RemovedPaths).Count } else { 0 }
-                    }
-                }
-            }
-        }
-        if ($ComputerName -and -not $sync.CancelSetupRequested -and (Get-Command Set-WinForgeComputerName -ErrorAction SilentlyContinue)) {
-            $progCur++
-            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "PC -> $ComputerName"
-            $cnRes = Set-WinForgeComputerName -NewName $ComputerName
-            if ($cnRes -and $cnRes.Success) {
-                if ($cnRes.Changed) { $renamedComp = $ComputerName }
-                if ($cnRes.RebootRequired) { $compReboot = $true }
+
+            if (-not $sync.CancelSetupRequested -and ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $defChanged)) {
+                Invoke-WinForgeAutoShellRefresh -Tweaks $Tweaks
             } else {
-                $otherFail++
+                Send-WinForgeShellSettingChange
             }
-        }
-        if ($CleanCache -and -not $sync.CancelSetupRequested) {
-            $progCur++
-            Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "ProgressApplyingCleanup")
-            if (-not (Invoke-WinForgePostCacheCleanup)) { $otherFail++ }
-        }
-
-        if (-not $sync.CancelSetupRequested -and ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $defChanged)) {
-            Invoke-WinForgeAutoShellRefresh -Tweaks $Tweaks
-        } else {
-            Send-WinForgeShellSettingChange
-        }
-        $wasCancelled = [bool]$sync.CancelSetupRequested
-        if ($wasCancelled) {
-            Write-WinForgeLog -Level "WARN" -Component "WinForge" -Message "Setup stopped after user cancellation request."
-        } else {
-            Write-WinForgeLog -Level "OK" -Component "WinForge" -Message "Queued workstation setup complete."
-        }
-        $setupSw.Stop()
-        $elapsedSec = [math]::Round($setupSw.Elapsed.TotalSeconds, 1)
-        $needRebootVal = ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $wingetReboot -or $defChanged -or $compReboot)
-        $rebootReasons = @()
-        if ($compReboot) { $rebootReasons += (Get-WinForgeText -Key "LblComputerNameTitle").TrimEnd(':') }
-        if ($defChanged) { $rebootReasons += "Windows Defender" }
-        if ($twOk -gt 0) { $rebootReasons += (Get-WinForgeText -Key "StepTweaksTitle") }
-        if ($debCount -gt 0) { $rebootReasons += (Get-WinForgeText -Key "StepCleanupTitle") }
-        if ($dnsChanged) { $rebootReasons += (Get-WinForgeText -Key "LblReviewPrefixDns") }
-        if ($wingetReboot) { $rebootReasons += "Winget" }
-        $repLines = @(
-            (Get-WinForgeText -Key "ReportSetupTitle" -FormatArgs @([DateTime]::Now.ToString('yyyy-MM-dd HH:mm:ss'))),
-            (Get-WinForgeText -Key "ReportLineDuration" -FormatArgs @($elapsedSec, $wasCancelled, $needRebootVal)),
-            (Get-WinForgeText -Key "ReportLineAppsStats" -FormatArgs @($appsOk, $appsSkip, $appsFail)),
-            (Get-WinForgeText -Key "ReportLineTweakStats" -FormatArgs @($twOk, $twFail, $debCount, $dnsChanged))
-        )
-        if ($installedAppNames.Count -gt 0) { $repLines += (Get-WinForgeText -Key "ReportLineInstalled" -FormatArgs @(($installedAppNames -join ', '))) }
-        if ($skippedAppNames.Count -gt 0)   { $repLines += (Get-WinForgeText -Key "ReportLineSkipped" -FormatArgs @(($skippedAppNames -join ', '))) }
-        if ($failedAppNames.Count -gt 0)    { $repLines += (Get-WinForgeText -Key "ReportLineFailed" -FormatArgs @(($failedAppNames -join ', '))) }
-        if ($failureDetails.Count -gt 0) {
-            foreach ($fd in $failureDetails) {
-                $repLines += "  - $($fd.Name) ($($fd.WingetId)): $($fd.Reason) [exit $($fd.ExitCode)]"
+            $wasCancelled = [bool]$sync.CancelSetupRequested
+            if ($wasCancelled) {
+                Write-WinForgeLog -Level "WARN" -Component "WinForge" -Message "Setup stopped after user cancellation request."
+            } else {
+                Write-WinForgeLog -Level "OK" -Component "WinForge" -Message "Queued workstation setup complete."
             }
-        }
-        if ($appliedTweakTitles.Count -gt 0){ $repLines += (Get-WinForgeText -Key "ReportLineAppliedTw" -FormatArgs @(($appliedTweakTitles -join ', '))) }
-        if ($snapshotPath)                   { $repLines += (Get-WinForgeText -Key "ReportLineSnapshot" -FormatArgs @($snapshotPath)) }
-        if ($restorePointFailed)             { $repLines += (Get-WinForgeText -Key "ReviewRestorePointSkippedNote") }
-        $repText = $repLines -join [Environment]::NewLine
+            $setupSw.Stop()
+            $elapsedSec = [math]::Round($setupSw.Elapsed.TotalSeconds, 1)
+            $needRebootVal = ($twOk -gt 0 -or $debCount -gt 0 -or $dnsChanged -or $wingetReboot -or $defChanged)
+            $rebootReasons = @()
+            if ($defChanged)   { $rebootReasons += "Windows Defender" }
+            if ($twOk -gt 0)   { $rebootReasons += (Get-WinForgeText -Key "StepTweaksTitle") }
+            if ($debCount -gt 0) { $rebootReasons += (Get-WinForgeText -Key "StepCleanupTitle") }
+            if ($dnsChanged)   { $rebootReasons += (Get-WinForgeText -Key "LblReviewPrefixDns") }
+            if ($wingetReboot) { $rebootReasons += "Winget" }
 
-        if ($twFail -gt 0 -and $twOk -eq 0 -and $snapshotPath -and (Get-Command Restore-WinForgeTweakSnapshot -ErrorAction SilentlyContinue)) {
-            Write-WinForgeLog -Level "WARN" -Component "Snapshot" -Message "Auto-restoring pre-change tweak snapshot after failure..."
-            $null = Restore-WinForgeTweakSnapshot -SnapshotPath $snapshotPath
-        }
-        $sync["ActiveSetupStage"] = 5
+            $repLines = @(
+                (Get-WinForgeText -Key "ReportSetupTitle" -FormatArgs @([DateTime]::Now.ToString('yyyy-MM-dd HH:mm:ss'))),
+                (Get-WinForgeText -Key "ReportLineDuration" -FormatArgs @($elapsedSec, $wasCancelled, $needRebootVal)),
+                (Get-WinForgeText -Key "ReportLineAppsStats" -FormatArgs @($appsOk, $appsSkip, $appsFail)),
+                (Get-WinForgeText -Key "ReportLineTweakStats" -FormatArgs @($twOk, $twFail, $debCount, $dnsChanged))
+            )
+            if ($installedAppNames.Count -gt 0) { $repLines += (Get-WinForgeText -Key "ReportLineInstalled" -FormatArgs @(($installedAppNames -join ', '))) }
+            if ($skippedAppNames.Count -gt 0)   { $repLines += (Get-WinForgeText -Key "ReportLineSkipped" -FormatArgs @(($skippedAppNames -join ', '))) }
+            if ($failedAppNames.Count -gt 0)    { $repLines += (Get-WinForgeText -Key "ReportLineFailed" -FormatArgs @(($failedAppNames -join ', '))) }
+            if ($failureDetails.Count -gt 0) {
+                foreach ($fd in $failureDetails) {
+                    $repLines += "  - $($fd.Name) ($($fd.WingetId)): $($fd.Reason) [exit $($fd.ExitCode)]"
+                }
+            }
+            if ($appliedTweakTitles.Count -gt 0) { $repLines += (Get-WinForgeText -Key "ReportLineAppliedTw" -FormatArgs @(($appliedTweakTitles -join ', '))) }
+            if ($snapshotPath)                   { $repLines += (Get-WinForgeText -Key "ReportLineSnapshot" -FormatArgs @($snapshotPath)) }
+            if ($restorePointFailed)             { $repLines += (Get-WinForgeText -Key "ReviewRestorePointSkippedNote") }
+            $repText = $repLines -join [Environment]::NewLine
 
-        return [PSCustomObject]@{
-            AppsInstalled     = $appsOk
-            AppsSkipped       = $appsSkip
-            AppsFailed        = $appsFail
-            InstalledAppNames = @($installedAppNames)
-            SkippedAppNames   = @($skippedAppNames)
-            FailedAppNames    = @($failedAppNames)
-            FailedAppIds      = @($failedAppIds)
-            FailureDetails    = @($failureDetails)
-            TweaksApplied     = $twOk
-            TweaksFailed      = $twFail
-            AppliedTweakTitles= @($appliedTweakTitles)
-            OtherFailed       = $otherFail
-            DebloatRemoved    = $debCount
-            ShortcutsRemoved  = $shortcutsRemoved
-            StartupDisabled   = $startupDisabled
-            RenamedComputer   = $renamedComp
-            Dns               = $DnsDisplay
-            PowerPlan         = $PowerPlanDisplay
-            OfflineSkipped    = $offlineSkip
-            RestorePointFailed= $restorePointFailed
-            SnapshotPath      = $snapshotPath
-            Cancelled         = $wasCancelled
-            ElapsedSeconds    = $elapsedSec
-            DetailedReport    = $repText
-            NeedReboot        = $needRebootVal
-            RebootReasons     = @($rebootReasons)
-        }
+            if ($twFail -gt 0 -and $twOk -eq 0 -and $snapshotPath -and (Get-Command Restore-WinForgeTweakSnapshot -ErrorAction SilentlyContinue)) {
+                Write-WinForgeLog -Level "WARN" -Component "Snapshot" -Message "Auto-restoring pre-change tweak snapshot after failure..."
+                $null = Restore-WinForgeTweakSnapshot -SnapshotPath $snapshotPath
+            }
+            $sync["ActiveSetupStage"] = 5
+
+            return [PSCustomObject]@{
+                AppsInstalled      = $appsOk
+                AppsSkipped        = $appsSkip
+                AppsFailed         = $appsFail
+                InstalledAppNames  = @($installedAppNames)
+                SkippedAppNames    = @($skippedAppNames)
+                FailedAppNames     = @($failedAppNames)
+                FailedAppIds       = @($failedAppIds)
+                FailureDetails     = @($failureDetails)
+                TweaksApplied      = $twOk
+                TweaksFailed       = $twFail
+                AppliedTweakTitles = @($appliedTweakTitles)
+                OtherFailed        = $otherFail
+                DebloatRemoved     = $debCount
+                ShortcutsRemoved   = $shortcutsRemoved
+                StartupDisabled    = $startupDisabled
+                Dns                = $DnsDisplay
+                PowerPlan          = $PowerPlanDisplay
+                OfflineSkipped     = $offlineSkip
+                RestorePointFailed = $restorePointFailed
+                SnapshotPath       = $snapshotPath
+                Cancelled          = $wasCancelled
+                ElapsedSeconds     = $elapsedSec
+                DetailedReport     = $repText
+                NeedReboot         = $needRebootVal
+                RebootReasons      = @($rebootReasons)
+            }
         } catch {
-            Write-WinForgeLog -Level "ERR" -Component "Setup" -Message "Setup encountered an unexpected error: $($_.Exception.Message)"
+            Write-WinForgeLog -Level "ERROR" -Component "Setup" -Message "Setup encountered an unexpected error: $($_.Exception.Message)"
             if ($snapshotPath -and (Get-Command Restore-WinForgeTweakSnapshot -ErrorAction SilentlyContinue)) {
                 Write-WinForgeLog -Level "WARN" -Component "Snapshot" -Message "Auto-rolling back registry snapshot after setup error..."
                 $null = Restore-WinForgeTweakSnapshot -SnapshotPath $snapshotPath
@@ -1797,12 +1513,7 @@ function Invoke-WinForgeQueuedSetup {
         Set-WinForgeApplyButtonsEnabled -Enabled $true
         $sync.LastFailedAppIds = if ($res -and $res.FailedAppIds) { @($res.FailedAppIds) } else { @() }
         $sync.LastSetupReportModel = $res
-        if ($sync.Controls -and $sync.Controls["BtnTweaksRestoreSnapshot"] -and (Get-Command Get-WinForgeLatestTweakSnapshot -ErrorAction SilentlyContinue)) {
-            $hasSnap = [bool](Get-WinForgeLatestTweakSnapshot)
-            $sync.Controls["BtnTweaksRestoreSnapshot"].Visibility = if ($hasSnap) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
-            if ($sync.Controls["BtnTweaksSnapshotDiff"]) { $sync.Controls["BtnTweaksSnapshotDiff"].Visibility = if ($hasSnap) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed } }
-            if ($sync.Controls["BtnMaintRestoreSnapshot"]) { $sync.Controls["BtnMaintRestoreSnapshot"].IsEnabled = $hasSnap }
-        }
+
         if ($res -and $sync.Controls["BorderReviewResult"]) {
             $totalFail = $res.AppsFailed + $res.TweaksFailed + $res.OtherFailed
             $hasWarn = ($totalFail -gt 0 -or $res.OfflineSkipped -or $res.Cancelled)
@@ -1817,8 +1528,8 @@ function Invoke-WinForgeQueuedSetup {
                 $body += "  |  " + (Get-WinForgeText -Key "ReviewFailedAppsNote" -FormatArgs @(($res.FailedAppNames -join ", ")))
             }
             if ($res.RestorePointFailed) { $body += "  |  " + (Get-WinForgeText -Key "ReviewRestorePointSkippedNote") }
-            if ($res.Cancelled) { $body += "  |  " + (Get-WinForgeText -Key "ReviewCancelledNote") }
-            if ($res.OfflineSkipped) { $body += "  |  " + (Get-WinForgeText -Key "ReviewOfflineNote") }
+            if ($res.Cancelled)          { $body += "  |  " + (Get-WinForgeText -Key "ReviewCancelledNote") }
+            if ($res.OfflineSkipped)     { $body += "  |  " + (Get-WinForgeText -Key "ReviewOfflineNote") }
             if ($res.NeedReboot) {
                 $body += "  |  " + (Get-WinForgeText -Key "ReviewRebootNote")
                 if ($res.RebootReasons -and $res.RebootReasons.Count -gt 0) {
@@ -1846,9 +1557,13 @@ function Invoke-WinForgeQueuedSetup {
                 $sync.Controls["BtnRebootNow"].Visibility = if ($res.NeedReboot) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
             }
             $sync.Controls["BorderReviewResult"].Visibility = [System.Windows.Visibility]::Visible
-
             if ($totalFail -gt 0) {
-                if ($sync.Controls["BorderLogContainer"]) { $sync.Controls["BorderLogContainer"].Visibility = [System.Windows.Visibility]::Visible }
+                if ($sync.Controls["GridLogOverlay"]) { $sync.Controls["GridLogOverlay"].Visibility = [System.Windows.Visibility]::Visible }
+    if ($sync.Controls["BorderLogContainer"]) {
+        $lShift = $sync.Controls["BorderLogContainer"].RenderTransform -as [System.Windows.Media.TranslateTransform]
+        if ($lShift) { $lShift.Y = 0 }
+    }
+    if ($sync.Controls["BorderLogBackdrop"]) { $sync.Controls["BorderLogBackdrop"].Opacity = 1 }
                 if ($sync.Controls["BtnToggleLogs"]) { $sync.Controls["BtnToggleLogs"].Content = Get-WinForgeText -Key "BtnHideLogs" }
             }
         }

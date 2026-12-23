@@ -9,6 +9,9 @@ function Set-WinForgeWindowChrome {
             if ($Window.Height -gt ($wa.Height - 24)) { $Window.Height = [Math]::Max(460, ($wa.Height - 24)) }
             if ($Window.MinHeight -gt $Window.Height) { $Window.MinHeight = $Window.Height }
             if ($Window.MinWidth -gt $Window.Width) { $Window.MinWidth = $Window.Width }
+            $Window.WindowStartupLocation = [System.Windows.WindowStartupLocation]::Manual
+            $Window.Left = [Math]::Round($wa.Left + (($wa.Width - $Window.Width) / 2))
+            $Window.Top  = [Math]::Round($wa.Top  + (($wa.Height - $Window.Height) / 2))
         }
     } catch { }
     $Window.Add_SourceInitialized({
@@ -152,13 +155,6 @@ function Update-WinForgeTelemetry {
             }
             if (-not $t) { return }
             Set-WinForgeTelemetryView -Telemetry $t
-            if ((-not $sync.UserOverrodeSelections) -and ($sync.SelectedHomeProfile -in @("DeveloperWorkstation", "GamingLowLatency")) -and (-not $t.HasBattery) -and $sync.TweakItems) {
-                $tw = $sync.TweakItems | Where-Object { $_.Id -eq "WinForge_UltimatePerformance" } | Select-Object -First 1
-                if ($tw -and $tw.StateKey -ne "StatusApplied") {
-                    $tw.IsSelected = $true
-                    Update-WinForgeTweaksView
-                }
-            }
             if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
         }
         return
