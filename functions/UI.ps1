@@ -1,6 +1,6 @@
 # WinForge WPF UI Controller - Window Initialization, Express Flow Wiring & Lifecycle
 
-# === 1. Visual Tree & Card Input Helpers ===
+# === 1. Visual Tree Helpers ===
 
 function Find-WinForgeVisualChild {
     <# Searches the WPF visual tree for the first child matching TargetType. #>
@@ -17,64 +17,6 @@ function Find-WinForgeVisualChild {
         if ($sub) { return $sub }
     }
     return $null
-}
-
-function Register-WinForgeCardClick {
-    <# Toggles the card CheckBox when clicking anywhere on a card outside the CheckBox itself. #>
-    param(
-        [Parameter(Mandatory = $true)][string]$ListName,
-        [Parameter(Mandatory = $true)][scriptblock]$OnChanged
-    )
-    $lb = $sync.Controls[$ListName]
-    if (-not $lb) { return }
-    $lb.Tag = $OnChanged
-    $lb.Add_MouseLeftButtonUp({
-        param($sender, $e)
-        $cur = $e.OriginalSource
-        $container = $null
-        while ($cur -is [System.Windows.DependencyObject]) {
-            if ($cur -is [System.Windows.Controls.CheckBox]) { return }
-            if ($cur -is [System.Windows.Controls.ListBoxItem]) { $container = $cur; break }
-            $cur = [System.Windows.Media.VisualTreeHelper]::GetParent($cur)
-        }
-        if ($container) {
-            $chk = Find-WinForgeVisualChild -Parent $container -TargetType ([System.Windows.Controls.CheckBox])
-            if ($chk) {
-                $chk.IsChecked = (-not [bool]$chk.IsChecked)
-                if ($sender.Tag) { & $sender.Tag }
-            }
-        }
-    })
-}
-
-function Register-WinForgeCardKeyboardToggle {
-    <# Toggles the focused card CheckBox when pressing Space inside a card grid ListBox. #>
-    param(
-        [Parameter(Mandatory = $true)][string]$ListName,
-        [Parameter(Mandatory = $true)][scriptblock]$OnChanged
-    )
-    $lb = $sync.Controls[$ListName]
-    if (-not $lb) { return }
-    $lb.Add_PreviewKeyDown(({
-        param($sender, $e)
-        if ($e.Key -ne [System.Windows.Input.Key]::Space) { return }
-        $focused = [System.Windows.Input.Keyboard]::FocusedElement
-        if ($focused -is [System.Windows.Controls.CheckBox]) { return }
-        $cur = $focused -as [System.Windows.DependencyObject]
-        $container = $null
-        while ($cur -is [System.Windows.DependencyObject]) {
-            if ($cur -is [System.Windows.Controls.ListBoxItem]) { $container = $cur; break }
-            $cur = [System.Windows.Media.VisualTreeHelper]::GetParent($cur)
-        }
-        if ($container) {
-            $chk = Find-WinForgeVisualChild -Parent $container -TargetType ([System.Windows.Controls.CheckBox])
-            if ($chk) {
-                $chk.IsChecked = (-not [bool]$chk.IsChecked)
-                if ($OnChanged) { & $OnChanged }
-                $e.Handled = $true
-            }
-        }
-    }).GetNewClosure())
 }
 
 # === 2. Window Initialization, Assets & Locale ===
@@ -328,16 +270,6 @@ function Show-WinForgeUI {
             Set-WinForgeWizardStep 0
         })
     }
-    if ($sync.Controls["BtnReviewCardApps"]) {
-        $sync.Controls["BtnReviewCardApps"].Add_Click({ Set-WinForgeWizardStep 1 })
-    }
-    if ($sync.Controls["BtnReviewCardCleanup"]) {
-        $sync.Controls["BtnReviewCardCleanup"].Add_Click({
-            $sync.IsExpressMode = $true
-            Set-WinForgeExpressHomeView -ShowModules $true
-            Set-WinForgeWizardStep 0
-        })
-    }
 
     # === 5. Review, Apply, Export & Recovery Actions ===
 
@@ -381,11 +313,6 @@ function Show-WinForgeUI {
     }
     Register-WinForgeCheckBoxChanged -ControlName "ChkDryRunGui" -Handler {
         if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
-    }
-    foreach ($postOptChk in @("ChkPostDisableNewStartup", "ChkPostCleanShortcuts")) {
-        Register-WinForgeCheckBoxChanged -ControlName $postOptChk -Handler {
-            if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }
-        }
     }
     if ($sync.Controls["BtnReviewElevate"]) {
         $sync.Controls["BtnReviewElevate"].Add_Click({ $null = Invoke-WinForgeElevate })
@@ -458,13 +385,6 @@ function Show-WinForgeUI {
             if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -eq [System.Windows.MessageBoxResult]::Yes) {
                 Restart-Computer -Force
             }
-        })
-    }
-    if ($sync.Controls["BtnReviewResetSelections"]) {
-        $sync.Controls["BtnReviewResetSelections"].Add_Click({
-            Clear-WinForgeCustomSetupSelections
-            Update-WinForgeReviewSummary
-            if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgCustomSetupLoaded" }
         })
     }
     if ($sync.Controls["BtnReviewRollback"]) {
@@ -596,13 +516,6 @@ function Show-WinForgeUI {
 
     # === 7. Keyboard Shortcuts, Drag-Drop & Window Lifecycle ===
 
-    Register-WinForgeCardKeyboardToggle -ListName "LstApps" -OnChanged {
-        $sync.UserTouchedApps = $true
-        $sync.UserOverrodeSelections = $true
-        Sync-WinForgeRuntimeSelection -FromApps
-        Update-WinForgeAppSelectionCount
-    }
-
     $window.Add_PreviewKeyDown({
         param($sender, $e)
         $mods = [System.Windows.Input.Keyboard]::Modifiers
@@ -632,10 +545,15 @@ function Show-WinForgeUI {
             }
             $e.Handled = $true
         } elseif ($e.Key -eq [System.Windows.Input.Key]::Escape) {
-            $focused = [System.Windows.Input.Keyboard]::FocusedElement
-            if ($focused -is [System.Windows.Controls.TextBox] -and $focused.Name -eq "TxtAppSearch" -and -not [string]::IsNullOrEmpty($focused.Text)) {
-                $focused.Text = ""
+            if ($sync.Controls["GridLogOverlay"] -and $sync.Controls["GridLogOverlay"].Visibility -eq [System.Windows.Visibility]::Visible) {
+                if ($sync["SetLogDrawerOpen"]) { & $sync["SetLogDrawerOpen"] $false }
                 $e.Handled = $true
+            } else {
+                $focused = [System.Windows.Input.Keyboard]::FocusedElement
+                if ($focused -is [System.Windows.Controls.TextBox] -and $focused.Name -eq "TxtAppSearch" -and -not [string]::IsNullOrEmpty($focused.Text)) {
+                    $focused.Text = ""
+                    $e.Handled = $true
+                }
             }
         } elseif ($altDown) {
             $cur = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }

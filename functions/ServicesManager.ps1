@@ -131,33 +131,6 @@ function Set-WinForgeServiceStartMode {
     }
 }
 
-function Restore-WinForgeServicesSnapshot {
-    <# Restores previously modified Windows services back to their pre-WinForge StartMode snapshot. #>
-    if (-not (Test-WinForgeAdmin)) {
-        Write-WinForgeLog -Level "WARN" -Component "Services" -Message "Administrator rights required to restore service startup defaults."
-        return $false
-    }
-    $path = Get-WinForgeServicesBackupPath
-    if (-not (Test-Path -LiteralPath $path)) {
-        Write-WinForgeLog -Level "WARN" -Component "Services" -Message "No Windows service snapshot found yet."
-        return $false
-    }
-    try {
-        $raw = [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
-        $restored = 0
-        foreach ($p in $raw.PSObject.Properties) {
-            if ($p.Value -in @("Automatic", "Manual", "Disabled")) {
-                if (Set-WinForgeServiceStartMode -ServiceName $p.Name -StartMode ([string]$p.Value) -IgnoreMissing) { $restored++ }
-            }
-        }
-        Write-WinForgeLog -Level "OK" -Component "Services" -Message "Restored startup modes for $restored services from snapshot."
-        return $true
-    } catch {
-        Write-WinForgeLog -Level "ERROR" -Component "Services" -Message "Service snapshot restore failed: $($_.Exception.Message)"
-        return $false
-    }
-}
-
 function Test-WinForgeSystemHealthNeeded {
     <# Runs fast DISM /CheckHealth (~1s) to detect whether deep DISM RestoreHealth + SFC repair is actually needed. #>
     if (-not (Test-WinForgeAdmin)) { return $false }

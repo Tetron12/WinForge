@@ -414,7 +414,6 @@ function Start-WinForgeAutoAppsScan {
                     $r.StatusBg = $pWarn.Bg; $r.StatusDot = $pWarn.Dot; $r.StatusFg = $pWarn.Fg
                 }
             }
-            if ($sync.Controls["LstRuntimes"]) { $sync.Controls["LstRuntimes"].Items.Refresh() }
         }
         Sync-WinForgeRuntimeSelection -FromApps
         if ($sync.CurrentWizardStep -eq 5) { Update-WinForgeReviewSummary }

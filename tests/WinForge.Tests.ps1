@@ -190,7 +190,7 @@ try {
         $null = Set-WinForgeLocale -LocaleCode "en-US"
         $enLtr = ($win.FlowDirection -eq [System.Windows.FlowDirection]::LeftToRight)
         $liveLocOk = $locDisplayClean -and ($trStart -eq "Kuruluma Başla") -and $arRtl -and $enLtr
-        $newControlsOk = ($null -ne $sync.Controls["BorderReviewResult"]) -and ($null -ne $sync.Controls["ChkDryRunGui"]) -and ($null -ne $sync.Controls["BtnApplyAllSetup"]) -and ($null -ne $sync.Controls["StagePill1"]) -and (-not $sync.Controls.ContainsKey("BorderReviewHighlights")) -and ($null -ne $sync.Controls["BtnCopyLogs"]) -and ($null -ne $sync.Controls["BtnClearLogs"]) -and ($null -ne $sync.Controls["BtnOpenLogFile"]) -and ($null -ne $sync.Controls["BadgeExpressOneDriveState"]) -and (-not $sync.Controls.ContainsKey("ChkAppsHideInstalled")) -and (-not $sync.Controls.ContainsKey("ChkAppsSelectedOnly")) -and ($null -ne $sync.Controls["BtnAppsSelectVisible"]) -and ($null -ne $sync.Controls["BorderReviewAdminWarn"]) -and ($null -ne $sync.Controls["BtnReviewElevate"]) -and ($null -ne $sync.Controls["BtnCancelSetup"]) -and ($null -ne $sync.Controls["BtnAppSearchClear"]) -and ($null -ne $sync.Controls["EmptyAppsPanel"]) -and ($null -ne $sync.Controls["BtnAppsResetFilters"]) -and ($null -ne $sync.Controls["BtnRebootNow"]) -and (-not [string]::IsNullOrWhiteSpace($sync.Controls["BtnAppsScanInstalled"].ToolTip))
+        $newControlsOk = ($null -ne $sync.Controls["BorderReviewResult"]) -and ($null -ne $sync.Controls["ChkDryRunGui"]) -and ($null -ne $sync.Controls["BtnApplyAllSetup"]) -and ($null -ne $sync.Controls["BtnReviewCopyAi"]) -and ($null -ne $sync.Controls["StagePill1"]) -and (-not $sync.Controls.ContainsKey("BorderReviewHighlights")) -and ($null -ne $sync.Controls["BtnCopyLogs"]) -and (-not $sync.Controls.ContainsKey("BtnClearLogs")) -and ($null -ne $sync.Controls["BtnOpenLogFile"]) -and ($null -ne $sync.Controls["GridLogOverlay"]) -and ($null -ne $sync.Controls["LstLogEntries"]) -and ($null -ne $sync.Controls["BadgeExpressOneDriveState"]) -and (-not $sync.Controls.ContainsKey("ChkAppsHideInstalled")) -and (-not $sync.Controls.ContainsKey("ChkAppsSelectedOnly")) -and ($null -ne $sync.Controls["BtnAppsSelectVisible"]) -and ($null -ne $sync.Controls["BorderReviewAdminWarn"]) -and ($null -ne $sync.Controls["BtnReviewElevate"]) -and ($null -ne $sync.Controls["BtnCancelSetup"]) -and ($null -ne $sync.Controls["BtnAppSearchClear"]) -and ($null -ne $sync.Controls["EmptyAppsPanel"]) -and ($null -ne $sync.Controls["BtnAppsResetFilters"]) -and ($null -ne $sync.Controls["BtnRebootNow"]) -and (-not [string]::IsNullOrWhiteSpace($sync.Controls["BtnAppsScanInstalled"].ToolTip))
         Set-WinForgeWindowChrome -Window $win
         $dpiFitOk = ($win.MinHeight -le 540) -and ($win.MinWidth -le 880) -and ($win.Width -le [System.Windows.SystemParameters]::WorkArea.Width) -and ($win.Height -le [System.Windows.SystemParameters]::WorkArea.Height)
         $newControlsOk = $newControlsOk -and $dpiFitOk
@@ -557,7 +557,7 @@ $appsRetryOk = ($appsRetrySrc -match 'Retrying once') -and ($appsRetrySrc -match
 $curDnsOk = ((Get-WinForgeCurrentDnsSummary) -is [string])
 $tamperOk = ((Test-WinForgeDefenderTamperProtected) -is [bool])
 $xamlUxRaw = Get-Content -LiteralPath (Join-Path $root "xaml\MainWindow.xaml") -Raw
-$uxControlsOk = ($xamlUxRaw -match 'x:Name="BtnReviewCardApps"') -and ($xamlUxRaw -match 'x:Name="BtnReviewCardGpu"') -and ($xamlUxRaw -match 'x:Name="BtnReviewCardCleanup"') -and ($xamlUxRaw -match 'x:Name="BtnReviewCardTweaks"') -and ($xamlUxRaw -match 'x:Name="BorderReviewRunning"') -and ($xamlUxRaw -match 'x:Name="PbReviewLive"') -and ($xamlUxRaw -match 'x:Name="ChkExpressDefender"')
+$uxControlsOk = (-not ($xamlUxRaw -match 'x:Name="BtnReviewCardApps"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnReviewCardGpu"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnReviewCardCleanup"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnReviewCardTweaks"')) -and ($xamlUxRaw -match 'x:Name="BtnReviewCopyAi"') -and ($xamlUxRaw -match 'x:Name="BtnApplyAllSetup"') -and ($xamlUxRaw -match 'x:Name="BorderReviewRunning"') -and ($xamlUxRaw -match 'x:Name="PbReviewLive"') -and ($xamlUxRaw -match 'x:Name="ChkExpressDefender"')
 $statusNoLogOverwrite = ($coreCrashSrc -match 'PendingLogQueue(?:"\])?\.Enqueue\(@\{ Line = \$line \}\)')
 Assert-True ($wingetCodesOk -and $appsRetryOk -and $curDnsOk -and $tamperOk -and $uxControlsOk -and $statusNoLogOverwrite) "Clickable Review cards, Step 5 live progress banner, Winget exit codes/retry, current DNS detector, Tamper probe, and localized status bar verified"
 
@@ -589,7 +589,7 @@ $appsUiLiveSrc  = Get-Content -LiteralPath (Join-Path $root "functions\UI.Apps.p
 $scannersSrc    = Get-Content -LiteralPath (Join-Path $root "functions\UI.Scanners.ps1") -Raw
 $wizLiveSrc     = Get-Content -LiteralPath (Join-Path $root "functions\UI.Wizard.ps1") -Raw
 $copyMsgOk = (-not ($uiLiveSrc -match 'BtnReviewCopySummary')) -and ($uiLiveSrc -match 'MsgReportCopied')
-$chkHandlerOk = ($uiLiveSrc -match 'Register-WinForgeCheckBoxChanged') -and ($appsUiLiveSrc -match 'CheckedEvent') -and ($appsUiLiveSrc -match 'UncheckedEvent') -and ($scannersSrc -match 'CheckedEvent') -and ($scannersSrc -match 'UncheckedEvent')
+$chkHandlerOk = ($uiLiveSrc -match 'Register-WinForgeCheckBoxChanged') -and ($appsUiLiveSrc -match 'CheckedEvent') -and ($appsUiLiveSrc -match 'UncheckedEvent') -and (-not ($uiLiveSrc -match 'Register-WinForgeCardKeyboardToggle')) -and ($scannersSrc -match 'Register-WinForgeCheckBoxChanged')
 $toStrItem = (New-WinForgeCategoryFilterList -RawCategories ([System.Collections.Generic.HashSet[string]]::new([string[]]@("Browsers"))))[1]
 $toStrOk = ($toStrItem.ToString() -eq $toStrItem.Display) -and ($xamlUxRaw -match 'TextSearch\.TextPath="Display"')
 $responsiveUiOk = ($xamlUxRaw -match 'Win11Debloat Clean Mode Home') -and ($xamlUxRaw -match '<WrapPanel')
@@ -846,7 +846,7 @@ Remove-Item -LiteralPath $stDelReg -Recurse -Force -ErrorAction SilentlyContinue
 $orphanStartupOk = $orphanTrue -and (-not $orphanFalse) -and $delRes -and ($null -eq $delRemProp)
 $gpuAdvSrc = Get-Content -LiteralPath (Join-Path $root "functions\GpuAdvisor.ps1") -Raw
 $phase6FnsOk = ($null -ne (Get-Command Get-WinForgeInstalledWingetPackageObjects -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Test-WinForgeHostsGuardActive -ErrorAction SilentlyContinue)) -and ($gpuAdvSrc -match 'Get-WinForgeWingetPackageLatestVersion') -and ($null -ne ($sync.TweakItems | Select-Object -First 1).RiskLevel)
-$phase6XamlOk = ($xamlUxRaw -notmatch 'x:Name="TelSecurity"') -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsImportPc"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsImportWinget"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsExportWinget"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnTweaksSnapshotDiff"')) -and (-not ($xamlUxRaw -match 'x:Name="BorderSnapshotDiffOverlay"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnToggleHostsGuard"')) -and ($xamlUxRaw -match 'x:Name="CmbPostAction"')
+$phase6XamlOk = ($xamlUxRaw -notmatch 'x:Name="TelSecurity"') -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsImportPc"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsImportWinget"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsExportWinget"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnTweaksSnapshotDiff"')) -and (-not ($xamlUxRaw -match 'x:Name="BorderSnapshotDiffOverlay"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnToggleHostsGuard"')) -and (-not ($xamlUxRaw -match 'x:Name="CmbPostAction"')) -and (-not ($xamlUxRaw -match 'x:Key="ReviewCardBtn"'))
 Assert-True ($diffOk -and $orphanStartupOk -and $phase6FnsOk -and $phase6XamlOk) "Snapshot history/diff, Startup orphan detection & removal, AMD/Intel Winget check, RiskLevel filter & Phase 6 controls verified"
 
 # 41. Services DescKey 24-Locale Coverage, Format Placeholder Parity, Full Catalog_i18n Parity & GPU Drivers Schema
@@ -1044,8 +1044,9 @@ try {
     Initialize-WinForgeCatalogModels
     $enAppCat = [string]$sync.AppCatItems[0].Display
     $sync.CurrentLocale = "de-DE"
-    $deAppCatList = Update-WinForgeCategoryComboDisplay -ComboName "CmbAppCategory" -CatItems $sync.AppCatItems
-    $comboOk = ($enAppCat -eq "All Categories") -and ($sync.AppCatItems.Count -ge 10) -and ($null -ne $deAppCatList)
+    Initialize-WinForgeCatalogModels
+    $deAppCat = [string]$sync.AppCatItems[0].Display
+    $comboOk = ($enAppCat -eq "All Categories") -and ($sync.AppCatItems.Count -ge 10) -and ($deAppCat -ne $enAppCat)
     $w46.Close()
 } finally {
     $sync.Form = $null
@@ -1158,7 +1159,7 @@ $htmlRaw = if (Test-Path -LiteralPath $htmlOutPath) { [System.IO.File]::ReadAllT
 Remove-Item -LiteralPath $htmlOutPath -Force -ErrorAction SilentlyContinue
 $htmlEscOk = $htmlExpOk -and ($htmlRaw -match '<!DOCTYPE html>') -and ($htmlRaw -match 'WinForge Setup Report') -and ($htmlRaw -match '&lt;script&gt;alert\(1\)&lt;/script&gt;') -and ($htmlRaw -notmatch '<script>alert\(1\)</script>') -and ($htmlRaw -notmatch '<img src=x')
 
-$wave48XamlOk = ($xamlUxRaw -match 'x:Name="BtnHomeExpressStart"') -and (-not ($xamlUxRaw -match 'x:Name="BtnApplyComputerName"')) -and ($xamlUxRaw -match 'x:Name="ChkPostDisableNewStartup"') -and ($xamlUxRaw -match 'x:Name="ChkPostCleanShortcuts"') -and ($xamlUxRaw -match 'x:Name="BtnExportHtmlReport"')
+$wave48XamlOk = ($xamlUxRaw -match 'x:Name="BtnHomeExpressStart"') -and (-not ($xamlUxRaw -match 'x:Name="BtnApplyComputerName"')) -and (-not ($xamlUxRaw -match 'x:Name="ChkPostDisableNewStartup"')) -and (-not ($xamlUxRaw -match 'x:Name="ChkPostCleanShortcuts"')) -and ($xamlUxRaw -match 'x:Name="BtnExportHtmlReport"')
 $relYmlPath = Join-Path $root ".github\workflows\release.yml"
 $relYmlOk = (Test-Path -LiteralPath $relYmlPath)
 if ($relYmlOk) {
@@ -1456,7 +1457,7 @@ if ($expressXamlOk54) {
         $win54 = [Windows.Markup.XamlReader]::Load($rdr54)
         $sync.Form = $win54
         $sync.Controls = @{}
-        foreach ($en54 in @("GridHomeMain", "GridHomeExpressModules", "BtnHomeExpressStart", "ChkExpressOneDrive", "ChkExpressEdge", "ChkExpressDefender", "ChkExpressXbox", "BtnExpressToApps", "BtnExpressBackHome", "WizardNavExpressPanel", "TxtWizardNextLabel", "BtnWizardNext", "WizardNavBar", "MainTabs", "ChkRestorePoint", "TxtReviewLivePct", "StagePill1", "StagePill4")) {
+        foreach ($en54 in @("GridHomeMain", "GridHomeExpressModules", "BtnHomeExpressStart", "ChkExpressOneDrive", "ChkExpressEdge", "ChkExpressDefender", "ChkExpressXbox", "BtnExpressToApps", "BtnExpressBackHome", "WizardNavExpressPanel", "TxtWizardNextLabel", "BtnWizardNext", "WizardNavBar", "MainTabs", "TxtReviewLivePct", "StagePill1", "StagePill4")) {
             $el54 = $win54.FindName($en54)
             if ($el54) { $sync.Controls[$en54] = $el54 }
         }
@@ -1475,7 +1476,7 @@ if ($expressXamlOk54) {
         Set-WinForgeExpressHomeView -ShowModules $true
         $sync.Controls["ChkExpressOneDrive"].IsChecked = $true
         $sync.Controls["ChkExpressEdge"].IsChecked = $true
-        Sync-WinForgeExpressModuleChecks -Source "Express"
+        Sync-WinForgeDefenderTamperBanner
         $modSyncOk54 = ($sync.Controls["GridHomeExpressModules"].Visibility -eq [System.Windows.Visibility]::Visible) -and ($sync.Controls["ChkExpressOneDrive"].IsChecked -eq $true) -and ($sync.Controls["ChkExpressEdge"].IsChecked -eq $true)
         $sync.IsExpressMode = $true
         Set-WinForgeWizardStep 1
@@ -1559,11 +1560,10 @@ Assert-True ($rbBeforeRetOk56 -and $deadCleanedOk56 -and $regFirstOk56 -and $hib
 # 57. Directional Slide, Express Card Highlights, GPU Vendor Badges, DNS Speed Pill, Queued Cache, 1-Click Rollback & Reset
 $uiSrc57 = Get-Content -LiteralPath (Join-Path $root "functions\UI.ps1") -Raw
 $dirAnimOk57 = ($appsSrc56 -match 'Enable-WinForgeFastWingetNetwork')
-$xaml57Ok = ($xamlSrc52 -match 'x:Name="BtnReviewResetSelections"') -and ($xamlSrc52 -match 'x:Name="BtnReviewRollback"') -and ($xamlSrc52 -match 'x:Name="ChkExpressOneDrive"')
-$queueCleanOk57 = (-not ($uiSrc57 -match 'MsgCacheQueued')) -and ($uiSrc57 -match 'BtnReviewRollback') -and ($uiSrc57 -match 'BtnReviewResetSelections') -and ($wizSrc56 -match 'LastSetupSnapshotPath')
+$xaml57Ok = (-not ($xamlSrc52 -match 'x:Name="BtnReviewResetSelections"')) -and ($xamlSrc52 -match 'x:Name="BtnReviewRollback"') -and ($xamlSrc52 -match 'x:Name="ChkExpressOneDrive"')
+$queueCleanOk57 = (-not ($uiSrc57 -match 'MsgCacheQueued')) -and ($uiSrc57 -match 'BtnReviewRollback') -and (-not ($uiSrc57 -match 'BtnReviewResetSelections')) -and ($wizSrc56 -match 'LastSetupSnapshotPath')
 $sync.LastGpuList = @([PSCustomObject]@{ Name = "NVIDIA RTX Test"; VendorName = "NVIDIA"; VendorId = "10DE"; DeviceId = "2484"; DriverVersion = "32.0.15.6094"; FriendlyVersion = "560.94"; DriverDate = "2025-01-01"; DriverAgeDays = 10; InfName = "nv_dispig.inf"; VRAMMB = 8192; WuKey = "GpuWuNone"; WuArgs = @(); RecKey = "GpuRecOk"; RecArgs = @(); StatusKey = "StatusGpuOk"; PortalUrl = "https://example.com"; PrimaryTool = "TechPowerUp.NVCleanstall" })
-$mockGpuLst57 = [System.Windows.Controls.ItemsControl]::new()
-$sync.Controls = @{ "LstGpus" = $mockGpuLst57 }
+$sync.Controls = @{}
 New-WinForgeLocalizedGpuCards
 $gpuColorOk57 = ($sync.GpuCardsModel.Count -eq 1) -and ($sync.GpuCardsModel[0].VendorAccentFg -eq "#3DB58A")
 $sync.Controls = $null
@@ -1605,7 +1605,7 @@ $tw62Src = Get-Content -LiteralPath (Join-Path $root "functions\Tweaks.ps1") -Ra
 $ipv6Ok62 = ($tw62Src -match 'interface ipv6 set dnsservers') -and ($tw62Src -match 'AddressFamily IPv6') -and ($sync.configs.dns.PSObject.Properties | Where-Object { -not ($_.Value.Primary6 -and $_.Value.Secondary6) }).Count -eq 0
 $shareOk62 = (-not (Get-Command Export-WinForgeProfileCode -ErrorAction SilentlyContinue)) -and (-not (Get-Command Import-WinForgeProfileCode -ErrorAction SilentlyContinue)) -and (-not (Get-Command Select-WinForgeHomeProfile -ErrorAction SilentlyContinue))
 $noEnDrop62 = (-not ($ui59Src -match 'tweaks/cleanup')) -and ($ui59Src -match 'MsgProfileDroppedSummary')
-$estOk62 = ($wizSrc56 -match 'Start-WinForgeReviewReveal') -and ($wizSrc56 -match 'New-WinForgeAiReviewPrompt') -and (-not ($xamlSrc52 -match 'x:Name="BtnReviewCopyCode"')) -and (-not ($xamlSrc52 -match 'x:Name="BtnReviewPasteCode"')) -and ($xamlSrc52 -match 'Tag="tip:TipClearSearch"') -and ($xamlSrc52 -match 'Tag="tip:TipMinimize"')
+$estOk62 = (-not ($wizSrc56 -match 'Start-WinForgeReviewReveal')) -and ($wizSrc56 -match 'New-WinForgeAiReviewPrompt') -and ($wizSrc56 -match 'SetLogDrawerOpen') -and (-not ($xamlSrc52 -match 'x:Name="BtnReviewCopyCode"')) -and (-not ($xamlSrc52 -match 'x:Name="BtnReviewPasteCode"')) -and ($xamlSrc52 -match 'Tag="tip:TipClearSearch"') -and ($xamlSrc52 -match 'Tag="tip:TipMinimize"')
 Assert-True ($ipv6Ok62 -and $shareOk62 -and $noEnDrop62 -and $estOk62) "Wave 62: IPv6 dual-stack DNS/reset, WF1 profile share API, 24-locale micro-text & simplified Step 5 estimate verified"
 
 # 63. Turkish-Locale (tr-TR) Computer Name Validation & Help Text WinForge.cmd Consistency

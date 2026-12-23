@@ -29,43 +29,28 @@ function Get-WinForgeAppVisual {
         }
     }
 
-    $palettes = @{
-        "blue"   = @{ Bg = "#22262E"; Border = "#2E3440"; Fg = "#A6B0BD" }
-        "cyan"   = @{ Bg = "#22262E"; Border = "#2E3440"; Fg = "#A6B0BD" }
-        "violet" = @{ Bg = "#22262E"; Border = "#2E3440"; Fg = "#A6B0BD" }
-        "amber"  = @{ Bg = "#22262E"; Border = "#2E3440"; Fg = "#A6B0BD" }
-        "slate"  = @{ Bg = "#22262E"; Border = "#2E3440"; Fg = "#A6B0BD" }
+    $catGlyphs = @{
+        "__RECOMMENDED__"  = 0xE735
+        "Browsers"         = 0xE774
+        "Utilities"        = 0xE71D
+        "Security"         = 0xE72E
+        "Multimedia Tools" = 0xE714
+        "Development"      = 0xE943
+        "Document"         = 0xE8A5
+        "Communications"   = 0xE8BD
+        "Microsoft Tools"  = 0xE90F
+        "Pro Tools"        = 0xE968
+        "Games"            = 0xE7FC
+        "Selfhosted Tools" = 0xE753
     }
 
-    $catDefaults = @{
-        "__RECOMMENDED__"  = @{ Code = 0xE735; Pal = "amber";  Accent = "#FBBF24" }
-        "Browsers"         = @{ Code = 0xE774; Pal = "cyan";   Accent = "#4CC2FF" }
-        "Utilities"        = @{ Code = 0xE71D; Pal = "slate";  Accent = "#94A3B8" }
-        "Security"         = @{ Code = 0xE72E; Pal = "amber";  Accent = "#FBBF24" }
-        "Multimedia Tools" = @{ Code = 0xE714; Pal = "violet"; Accent = "#A78BFA" }
-        "Development"      = @{ Code = 0xE943; Pal = "cyan";   Accent = "#4CC2FF" }
-        "Document"         = @{ Code = 0xE8A5; Pal = "blue";   Accent = "#60A5FA" }
-        "Communications"   = @{ Code = 0xE8BD; Pal = "blue";   Accent = "#60A5FA" }
-        "Microsoft Tools"  = @{ Code = 0xE90F; Pal = "cyan";   Accent = "#4CC2FF" }
-        "Pro Tools"        = @{ Code = 0xE968; Pal = "amber";  Accent = "#FBBF24" }
-        "Games"            = @{ Code = 0xE7FC; Pal = "violet"; Accent = "#A78BFA" }
-        "Selfhosted Tools" = @{ Code = 0xE753; Pal = "cyan";   Accent = "#4CC2FF" }
-    }
-
-    $spec = if ($catDefaults.ContainsKey($Category)) {
-        $catDefaults[$Category]
-    } else {
-        @{ Code = 0xE71D; Pal = "slate"; Accent = "#94A3B8" }
-    }
-
-    $pal = $palettes[$spec.Pal]
+    $code = if ($catGlyphs.ContainsKey($Category)) { $catGlyphs[$Category] } else { 0xE71D }
     return [PSCustomObject]@{
         ImageBytes = $iconBytes
-        Glyph      = [string][char]$spec.Code
-        Bg         = $pal.Bg
-        Border     = $pal.Border
-        Fg         = $pal.Fg
-        Accent     = $spec.Accent
+        Glyph      = [string][char]$code
+        Bg         = "#22262E"
+        Border     = "#2E3440"
+        Fg         = "#A6B0BD"
     }
 }
 
@@ -544,7 +529,12 @@ function Register-WinForgeAppsEvents {
     }
     if ($sync.Controls["BtnAppsResetFilters"]) {
         $sync.Controls["BtnAppsResetFilters"].Add_Click({
-            $sync["SelectedAppCategoryKey"] = "Browsers"
+            $defaultCat = if ($sync["CuratedAppCategories"] -and @($sync["CuratedAppCategories"]).Count -gt 0) {
+                [string]$sync["CuratedAppCategories"][0]
+            } else {
+                "Browsers"
+            }
+            $sync["SelectedAppCategoryKey"] = $defaultCat
             if ($sync.Controls["TxtAppSearch"]) { $sync.Controls["TxtAppSearch"].Text = "" }
             Update-WinForgeAppsView
         })

@@ -21,25 +21,6 @@ function Register-WinForgeCheckBoxChanged {
     $cb.Add_Unchecked($Handler)
 }
 
-function Register-WinForgeListCheckHandler {
-    <# Attaches Checked and Unchecked routed events to a card ListBox, suppressing virtualization noise during ItemsSource refreshes. #>
-    param(
-        [Parameter(Mandatory = $true)][string]$ListName,
-        [Parameter(Mandatory = $true)][scriptblock]$OnChanged
-    )
-    $lb = $sync.Controls[$ListName]
-    if (-not $lb) { return }
-    $routed = [System.Windows.RoutedEventHandler]{
-        param($sender, $e)
-        if ($sync.UpdatingListViews) { return }
-        if ($e.OriginalSource -is [System.Windows.Controls.CheckBox] -and $e.OriginalSource.IsLoaded) {
-            & $OnChanged
-        }
-    }.GetNewClosure()
-    $lb.AddHandler([System.Windows.Controls.Primitives.ToggleButton]::CheckedEvent, $routed)
-    $lb.AddHandler([System.Windows.Controls.Primitives.ToggleButton]::UncheckedEvent, $routed)
-}
-
 function New-WinForgeCategoryFilterList {
     param([System.Collections.Generic.HashSet[string]]$RawCategories)
     $list = @(Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = "__ALL__"; Display = (Get-WinForgeText -Key "LblAllCategories") }))
@@ -47,19 +28,6 @@ function New-WinForgeCategoryFilterList {
         $list += Set-WinForgeDisplayToString ([PSCustomObject]@{ RawKey = $c; Display = (Get-WinForgeCategoryText -RawCategory $c) })
     }
     return $list
-}
-
-function Get-WinForgeSearchFilterState {
-    param([string]$TextBoxName, [string]$HintName, [string]$ComboName = "")
-    $search = if ($sync.Controls[$TextBoxName]) { $sync.Controls[$TextBoxName].Text.Trim() } else { "" }
-    if ($sync.Controls[$HintName]) {
-        $sync.Controls[$HintName].Visibility = if ([string]::IsNullOrEmpty($search)) { "Visible" } else { "Collapsed" }
-    }
-    $catKey = "__ALL__"
-    if ($ComboName -and $sync.Controls[$ComboName] -and $sync.Controls[$ComboName].SelectedItem -and $sync.Controls[$ComboName].SelectedItem.RawKey) {
-        $catKey = $sync.Controls[$ComboName].SelectedItem.RawKey
-    }
-    return [PSCustomObject]@{ Search = $search; CategoryKey = $catKey }
 }
 
 function Update-WinForgeSelectionCounter {

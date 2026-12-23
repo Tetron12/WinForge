@@ -95,15 +95,10 @@ function Write-WinForgeLog {
         Write-Host $line
     }
 
-    if ($sync -and $sync["Form"] -and (($null -ne $sync["LogEntries"]) -or $sync["LogBox"])) {
+    if ($sync -and $sync["Form"] -and ($null -ne $sync["LogEntries"])) {
         if ($sync["Form"].Dispatcher.CheckAccess()) {
             try {
-                if ($null -ne $sync["LogEntries"]) {
-                    Add-WinForgeUiLogEntry -Line $line
-                } elseif ($sync["LogBox"]) {
-                    $sync["LogBox"].AppendText($line + [Environment]::NewLine)
-                    $sync["LogBox"].ScrollToEnd()
-                }
+                Add-WinForgeUiLogEntry -Line $line
             } catch { }
         } else {
             if (-not $sync["PendingLogQueue"]) {
@@ -415,19 +410,10 @@ function Invoke-WinForgeUiPump {
     <# Drains queued logs, progress updates, DNS benchmark UI refreshes, and completed DNS runspace on the UI thread. #>
     if ($sync.PendingLogQueue) {
         $entry = $null
-        $sb = New-Object System.Text.StringBuilder
         while ($sync.PendingLogQueue.TryDequeue([ref]$entry)) {
-            if ($entry -and $entry.Line) {
-                if ($null -ne $sync["LogEntries"]) {
-                    Add-WinForgeUiLogEntry -Line ([string]$entry.Line)
-                } else {
-                    $null = $sb.AppendLine([string]$entry.Line)
-                }
+            if ($entry -and $entry.Line -and ($null -ne $sync["LogEntries"])) {
+                Add-WinForgeUiLogEntry -Line ([string]$entry.Line)
             }
-        }
-        if ($sb.Length -gt 0 -and $sync.LogBox) {
-            $sync.LogBox.AppendText($sb.ToString())
-            $sync.LogBox.ScrollToEnd()
         }
     }
 
@@ -703,34 +689,6 @@ function Get-WinForgeSystemTelemetry {
     }
 }
 
-function Set-WinForgeLastProfilePath {
-    <# Remembers the last user-exported or loaded profile path inside central temp workspace. #>
-    param([string]$FilePath)
-    if ([string]::IsNullOrWhiteSpace($FilePath)) { return }
-    try {
-        $tmpRoot = (Get-WinForgeTempDir).TrimEnd('\')
-        if ($FilePath.StartsWith($tmpRoot, [StringComparison]::OrdinalIgnoreCase)) { return }
-        if ($sync) { $sync.LastProfilePath = $FilePath }
-        $marker = Join-Path $tmpRoot "last_profile.path"
-        [System.IO.File]::WriteAllText($marker, $FilePath, [System.Text.UTF8Encoding]::new($false))
-    } catch { }
-}
-
-function Get-WinForgeLastProfilePath {
-    <# Returns the last remembered user profile JSON path if it still exists on disk. #>
-    try {
-        if ($sync -and $sync["LastProfilePath"] -and (Test-Path -LiteralPath $sync["LastProfilePath"])) {
-            return [string]$sync["LastProfilePath"]
-        }
-        $marker = Join-Path (Get-WinForgeTempDir) "last_profile.path"
-        if (Test-Path -LiteralPath $marker) {
-            $p = ([System.IO.File]::ReadAllText($marker, [System.Text.Encoding]::UTF8)).Trim()
-            if ($p -and (Test-Path -LiteralPath $p)) { return $p }
-        }
-    } catch { }
-    return ""
-}
-
 function Export-WinForgeConfig {
     param(
         [Parameter(Mandatory = $true)]
@@ -759,9 +717,9 @@ function Export-WinForgeConfig {
         $edgeOut       = if ($hasUi -and $sync["Controls"]["ChkExpressEdge"])     { [bool]$sync["Controls"]["ChkExpressEdge"].IsChecked }     else { [bool]$sync["SelectedRemoveEdge"] }
         $defenderOut   = if ($hasUi -and $sync["Controls"]["ChkExpressDefender"]) { [bool]$sync["Controls"]["ChkExpressDefender"].IsChecked } else { [bool]$sync["SelectedDisableDefender"] }
         $xboxOut       = if ($hasUi -and $sync["Controls"]["ChkExpressXbox"])     { [bool]$sync["Controls"]["ChkExpressXbox"].IsChecked }     else { [bool]$sync["SelectedRemoveXbox"] }
-        $cleanCacheOut = [bool]$sync["SelectedCleanCache"]
-        $disNewStartOut = if ($hasUi -and $sync["Controls"]["ChkPostDisableNewStartup"]) { [bool]$sync["Controls"]["ChkPostDisableNewStartup"].IsChecked } else { [bool]$sync["SelectedDisableNewStartup"] }
-        $cleanShortOut  = if ($hasUi -and $sync["Controls"]["ChkPostCleanShortcuts"]) { [bool]$sync["Controls"]["ChkPostCleanShortcuts"].IsChecked } else { [bool]$sync["SelectedCleanNewShortcuts"] }
+        $cleanCacheOut  = [bool]$sync["SelectedCleanCache"]
+        $disNewStartOut = [bool]$sync["SelectedDisableNewStartup"]
+        $cleanShortOut  = [bool]$sync["SelectedCleanNewShortcuts"]
         $compNameOut    = if ($sync["SelectedComputerName"]) { [string]$sync["SelectedComputerName"] } else { "" }
         if ([string]::Equals($compNameOut, $env:COMPUTERNAME, [StringComparison]::OrdinalIgnoreCase)) { $compNameOut = "" }
         $wizardStepOut = if ($hasUi -and $null -ne $sync["CurrentWizardStep"]) { [int]$sync["CurrentWizardStep"] } else { 0 }
@@ -780,13 +738,7 @@ function Export-WinForgeConfig {
         } elseif ($sync["SelectedServiceModes"]) {
             $svcModesOut = $sync["SelectedServiceModes"]
         }
-        $dnsOut = if ($hasUi -and $sync["Controls"]["CmbDnsProvider"] -and $sync["Controls"]["CmbDnsProvider"].SelectedItem) {
-            [string]$sync["Controls"]["CmbDnsProvider"].SelectedItem.RawKey
-        } elseif ($sync["SelectedDns"]) {
-            [string]$sync["SelectedDns"]
-        } else {
-            "__KEEP__"
-        }
+        $dnsOut = if ($sync["SelectedDns"]) { [string]$sync["SelectedDns"] } else { "__KEEP__" }
         $gpuToolOut = $false
         $gpuDduOut = $false
         if ($sync["GpuCardsModel"]) {
@@ -825,7 +777,6 @@ function Export-WinForgeConfig {
         }
         $json = $payload | ConvertTo-Json -Depth 6
         [System.IO.File]::WriteAllText($FilePath, $json, [System.Text.UTF8Encoding]::new($false))
-        Set-WinForgeLastProfilePath -FilePath $FilePath
         Write-WinForgeLog -Level "OK" -Component "Config" -Message "Exported configuration to $FilePath"
         return $true
     } catch {
@@ -884,20 +835,6 @@ function Import-WinForgeConfig {
         $sync.SelectedServiceModes = $svcMapIn
 
         $hasUi = [bool]($sync["Form"] -and $sync["Controls"])
-        if ($hasUi -and $sync.Controls["CmbUpdatePolicy"] -and $sync.UpdatePolicyItems) {
-            for ($ui = 0; $ui -lt $sync.UpdatePolicyItems.Count; $ui++) {
-                if ($sync.UpdatePolicyItems[$ui].RawKey -eq $sync.SelectedUpdatePolicy) {
-                    $sync.Controls["CmbUpdatePolicy"].SelectedIndex = $ui; break
-                }
-            }
-        }
-        if ($hasUi -and $sync.Controls["CmbPowerPlan"] -and $sync.PowerPlanItems -and $sync.SelectedPowerPlanGuid) {
-            for ($pi = 0; $pi -lt $sync.PowerPlanItems.Count; $pi++) {
-                if ($sync.PowerPlanItems[$pi].RawKey -ieq $sync.SelectedPowerPlanGuid) {
-                    $sync.Controls["CmbPowerPlan"].SelectedIndex = $pi; break
-                }
-            }
-        }
         if ($hasUi -and $cfg.PSObject.Properties["OneDrive"] -and $sync.Controls["ChkExpressOneDrive"]) {
             $sync.Controls["ChkExpressOneDrive"].IsChecked = $sync.SelectedOneDrive
         }
@@ -909,12 +846,6 @@ function Import-WinForgeConfig {
         }
         if ($hasUi -and $cfg.PSObject.Properties["RemoveXbox"] -and $sync.Controls["ChkExpressXbox"]) {
             $sync.Controls["ChkExpressXbox"].IsChecked = $sync.SelectedRemoveXbox
-        }
-        if ($hasUi -and $sync.Controls["ChkPostDisableNewStartup"] -and $cfg.PSObject.Properties["DisableNewStartup"]) {
-            $sync.Controls["ChkPostDisableNewStartup"].IsChecked = $sync.SelectedDisableNewStartup
-        }
-        if ($hasUi -and $sync.Controls["ChkPostCleanShortcuts"] -and $cfg.PSObject.Properties["CleanNewShortcuts"]) {
-            $sync.Controls["ChkPostCleanShortcuts"].IsChecked = $sync.SelectedCleanNewShortcuts
         }
 
         if ($sync["AppItems"] -or $sync["TweakItems"] -or $sync["DebloatItems"]) {
@@ -975,7 +906,6 @@ function Import-WinForgeConfig {
             Update-WinForgeReviewSummary
         }
         Write-WinForgeLog -Level "OK" -Component "Config" -Message "Imported configuration from $FilePath"
-        Set-WinForgeLastProfilePath -FilePath $FilePath
         return $true
     } catch {
         Write-WinForgeLog -Level "ERROR" -Component "Config" -Message "Import failed: $($_.Exception.Message)"

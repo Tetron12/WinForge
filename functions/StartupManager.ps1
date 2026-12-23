@@ -319,29 +319,6 @@ function Remove-WinForgeStartupItem {
     }
 }
 
-function Open-WinForgeStartupLocation {
-    <# Opens Windows Explorer highlighting the executable or shortcut file of a startup entry. #>
-    param([Parameter(Mandatory = $true)]$StartupItem)
-    $path = Get-WinForgeStartupExecutablePath -Command ([string]$StartupItem.Command)
-    if ($path -and (Test-Path -LiteralPath $path)) {
-        Start-Process -FilePath "explorer.exe" -ArgumentList @("/select,`"$path`"")
-        return $true
-    }
-    $dir = ""
-    try {
-        $probe = if ($path) { $path } else { [string]$StartupItem.Command }
-        if ($probe) {
-            $candDir = Split-Path $probe -Parent -ErrorAction SilentlyContinue
-            if ($candDir -and (Test-Path -LiteralPath $candDir)) { $dir = $candDir }
-        }
-    } catch { }
-    if ($dir) {
-        Start-Process -FilePath "explorer.exe" -ArgumentList @("`"$dir`"")
-        return $true
-    }
-    return $false
-}
-
 function Disable-WinForgeNewStartupEntries {
     <# Disables only newly added enabled startup entries not present in BaselineKeys captured before app installs. #>
     param(
