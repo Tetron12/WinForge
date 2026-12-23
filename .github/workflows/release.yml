@@ -49,6 +49,7 @@ jobs:
           Write-Host "SHA256: $hash"
 
       - name: Attest build provenance
+        if: github.event.repository.private == false
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
           subject-path: |
