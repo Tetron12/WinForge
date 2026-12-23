@@ -71,7 +71,7 @@ Double-click `WinForge.cmd` to start. UAC elevation re-extracts and verifies the
 
 ```text
 WinForge/
-├── assets/          # Logo, ICO, and component PNG icons
+├── assets/          # Logo PNG (for README & compile)
 ├── config/          # JSON catalogs (apps, tweaks, debloat, services, DNS, GPU, presets, 24 locales)
 ├── dist/            # Compiled standalone WinForge.cmd
 ├── docs/            # Auto-generated reference docs (TWEAKS.md)
