@@ -973,11 +973,8 @@
                                     <TextBlock Tag="loc:LblReviewConfirmTitle" Text="Are you sure?" FontSize="26" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center" Margin="0,0,0,22"/>
 
                                     <!-- Primary Action + Secondary Controls (Test Mode & Copy Changes) -->
-                                    <Button x:Name="BtnApplyAllSetup" Style="{StaticResource HeroActionBtn}" FontSize="14" HorizontalAlignment="Center" Margin="0,0,0,18">
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <TextBlock x:Name="IconApplyAllSetup" Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="#FFFFFF" Margin="0,1,9,0" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtApplyAllSetup" Text="Apply Setup" VerticalAlignment="Center"/>
-                                        </StackPanel>
+                                    <Button x:Name="BtnApplyAllSetup" Style="{StaticResource HeroActionBtn}" FontSize="14" Padding="34,0" HorizontalAlignment="Center" Margin="0,0,0,18">
+                                        <TextBlock x:Name="TxtApplyAllSetup" Text="Apply Setup" VerticalAlignment="Center"/>
                                     </Button>
 
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,18">
@@ -993,11 +990,35 @@
                                     </StackPanel>
 
                                     <!-- 3. Warnings (only shown if applicable) -->
-                                    <Border x:Name="BorderReviewAdminWarn" Background="#241D12" BorderBrush="#6E4E1B" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,8" Visibility="Collapsed">
-                                        <DockPanel>
-                                            <Button x:Name="BtnReviewElevate" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="26" Padding="10,0" Margin="10,0,0,0" Visibility="Collapsed" Tag="loc:BtnRestartAsAdmin" Content="Restart as Admin"/>
-                                            <TextBlock Tag="loc:ReviewAdminWarnText" Text="Running without Administrator privileges. System policies, OneDrive removal, DNS updates, and Restore Points require elevation." Foreground="#FDE68A" FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                        </DockPanel>
+                                    <Border x:Name="BorderReviewAdminWarn" BorderBrush="#6B4D1C" BorderThickness="1" CornerRadius="10" Margin="0,0,0,10" ClipToBounds="True" Visibility="Collapsed">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                <GradientStop Color="#261D0F" Offset="0"/>
+                                                <GradientStop Color="#1B1610" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="3.5"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.Column="0" Background="#F59E0B"/>
+                                            <DockPanel Grid.Column="1" Margin="13,11,13,11" LastChildFill="True">
+                                                <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="8" Background="#322512" BorderBrush="#78541A" BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="&#xEA18;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#FBBF24" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <Button x:Name="BtnReviewElevate" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="30" Padding="12,0" Margin="14,0,0,0" VerticalAlignment="Center" Background="#322411" BorderBrush="#A16B19" Foreground="#FEF3C7" Visibility="Collapsed">
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <TextBlock Text="&#xEA18;" FontFamily="Segoe MDL2 Assets" FontSize="11.5" Foreground="#FBBF24" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                                        <TextBlock Tag="loc:BtnRestartAsAdmin" Text="Restart as Admin" FontSize="12" FontWeight="SemiBold" Foreground="#FEF3C7" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </Button>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Tag="loc:ReviewAdminWarnTitle" Text="Administrator Privileges Required" FontSize="12.5" FontWeight="SemiBold" Foreground="#FDE68A" Margin="0,0,0,2"/>
+                                                    <TextBlock Tag="loc:ReviewAdminWarnText" Text="Running without Administrator privileges. System policies, OneDrive removal, DNS updates, and Restore Points require elevation." Foreground="#D6C294" FontSize="11.5" TextWrapping="Wrap" LineHeight="16"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Grid>
                                     </Border>
 
                                     <Border x:Name="BorderReviewDiskWarn" Background="#241D12" BorderBrush="#6E4E1B" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,8" Visibility="Collapsed">

@@ -547,9 +547,6 @@ function Update-WinForgeReviewSummary {
         } else {
             $sync.Controls["BtnApplyAllSetup"].Content = $labelText
         }
-        if ($sync.Controls["IconApplyAllSetup"]) {
-            $sync.Controls["IconApplyAllSetup"].Text = if ($isTestOnly) { [string][char]0xE9D9 } else { [string][char]0xE768 }
-        }
         $bcApply = [System.Windows.Media.BrushConverter]::new()
         $grad = New-Object System.Windows.Media.LinearGradientBrush
         $grad.StartPoint = New-Object System.Windows.Point(0, 0)
