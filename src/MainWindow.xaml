@@ -749,7 +749,7 @@
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                                                 <Button x:Name="BtnExpressToApps" Style="{StaticResource PrimaryBtn}" Height="33" Padding="16,0">
                                                     <StackPanel Orientation="Horizontal">
-                                                        <TextBlock Tag="loc:BtnExpressToApps" Text="Next: Select Apps" VerticalAlignment="Center"/>
+                                                        <TextBlock Tag="loc:BtnExpressToApps" Text="Next: Select Browsers" VerticalAlignment="Center"/>
                                                         <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="11" Margin="7,1,0,0" VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                 </Button>
