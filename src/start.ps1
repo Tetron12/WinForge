@@ -263,10 +263,6 @@ $logDir = Join-Path $env:TEMP "WinForge"
 if (-not (Test-Path -LiteralPath $logDir)) {
     New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 }
-if ($env:WINFORGE_TMP_ENTRY -and (Test-Path -LiteralPath $env:WINFORGE_TMP_ENTRY)) {
-    Remove-Item -LiteralPath $env:WINFORGE_TMP_ENTRY -Force -ErrorAction SilentlyContinue
-    Remove-Item Env:WINFORGE_TMP_ENTRY -ErrorAction SilentlyContinue
-}
 
 function Resolve-WinForgeElevationScript {
     param([string]$CurrentPath, [string]$WorkDir)
@@ -289,13 +285,11 @@ if (-not $Help -and -not $DryRun -and -not $DryRunGui -and -not $NoElevation -an
         if ($Headless -or $Config -or $DryRun -or $Revert -or $RestoreSnapshot -or $PowerPlan -or $Maintenance -or $ComputerName) {
             try {
                 $enc = New-WinForgeElevationCommand -ScriptPath $entryForElev -Parameters $elevParams -HeadlessMode
-                if (-not $PSCommandPath) { $env:WINFORGE_TMP_ENTRY = $entryForElev }
                 $elevProc = Start-Process -FilePath $psCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $enc) -Verb RunAs -Wait -PassThru -ErrorAction Stop
                 $global:LASTEXITCODE = $elevProc.ExitCode
                 if ($script:WinForgeIsFileProcess) { exit $elevProc.ExitCode }
                 return $elevProc.ExitCode
             } catch {
-                if (-not $PSCommandPath) { Remove-Item -LiteralPath $entryForElev -Force -ErrorAction SilentlyContinue; Remove-Item Env:WINFORGE_TMP_ENTRY -ErrorAction SilentlyContinue }
                 Write-Host "Elevation declined or failed: $($_.Exception.Message)" -ForegroundColor Red
                 $global:LASTEXITCODE = 1
                 if ($script:WinForgeIsFileProcess) { exit 1 }
@@ -306,13 +300,11 @@ if (-not $Help -and -not $DryRun -and -not $DryRunGui -and -not $NoElevation -an
         $script:WinForgeKeepSelfFile = $true
         try {
             $enc = New-WinForgeElevationCommand -ScriptPath $entryForElev -Parameters $elevParams
-            if (-not $PSCommandPath) { $env:WINFORGE_TMP_ENTRY = $entryForElev }
             Start-Process -FilePath $psCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $enc) -Verb RunAs -ErrorAction Stop
             if ($script:WinForgeIsFileProcess) { exit 0 }
             return
         } catch {
             $script:WinForgeKeepSelfFile = $false
-            if (-not $PSCommandPath) { Remove-Item -LiteralPath $entryForElev -Force -ErrorAction SilentlyContinue; Remove-Item Env:WINFORGE_TMP_ENTRY -ErrorAction SilentlyContinue }
             # UAC declined; continue gracefully in Standard User mode
         }
     }
