@@ -15,24 +15,39 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Verify Winget package IDs in config/applications.json
+      - name: Verify Winget package IDs in applications, GPU runtimes, and GpuAdvisor
         shell: pwsh
         run: |
           $apps = Get-Content -LiteralPath "config/applications.json" -Raw -Encoding UTF8 | ConvertFrom-Json
-          $missing = @()
+          $gpu = Get-Content -LiteralPath "config/gpu_drivers.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+          $targets = @()
           foreach ($a in $apps) {
-            $rawId = [string]$a.WingetId
-            if ([string]::IsNullOrWhiteSpace($rawId)) { continue }
+            if (-not [string]::IsNullOrWhiteSpace([string]$a.WingetId)) {
+              $targets += [PSCustomObject]@{ Label = [string]$a.Id; RawId = [string]$a.WingetId }
+            }
+          }
+          foreach ($rt in @($gpu.CoreRuntimes)) {
+            if (-not [string]::IsNullOrWhiteSpace([string]$rt.WingetId)) {
+              $targets += [PSCustomObject]@{ Label = "runtime:$($rt.Id)"; RawId = [string]$rt.WingetId }
+            }
+          }
+          foreach ($gid in @("AMD.Adrenalin", "Intel.GraphicsSoftware", "TechPowerUp.NVCleanstall", "TechPowerUp.GPU-Z", "Intel.IntelDriverAndSupportAssistant", "Wagnardsoft.DisplayDriverUninstaller")) {
+            $targets += [PSCustomObject]@{ Label = "gpu:$gid"; RawId = $gid }
+          }
+          $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+          $missing = @()
+          foreach ($t in $targets) {
+            if (-not $seen.Add($t.RawId)) { continue }
             $srcArgs = @()
-            $pkgId = $rawId
-            if ($rawId -match '^msstore:(.+)$') {
+            $pkgId = $t.RawId
+            if ($t.RawId -match '^msstore:(.+)$') {
               $pkgId = $Matches[1]; $srcArgs = @("--source", "msstore")
-            } elseif ($rawId -match '^(9[A-Z0-9]{11}|XP[A-Z0-9]{12})$') {
+            } elseif ($t.RawId -match '^(9[A-Z0-9]{11}|XP[A-Z0-9]{12})$') {
               $srcArgs = @("--source", "msstore")
             }
             $null = & winget.exe show --id $pkgId --exact @srcArgs --accept-source-agreements --disable-interactivity 2>$null
             if ($LASTEXITCODE -ne 0) {
-              $missing += "$($a.Id) ($rawId) [exit $LASTEXITCODE]"
+              $missing += "$($t.Label) ($($t.RawId)) [exit $LASTEXITCODE]"
             }
           }
           if ($missing.Count -gt 0) {
@@ -40,4 +55,4 @@ jobs:
             $missing | ForEach-Object { Write-Host "  - $_" }
             exit 1
           }
-          Write-Host "All $($apps.Count) Winget IDs resolved cleanly." -ForegroundColor Green
+          Write-Host "All $($seen.Count) unique Winget IDs resolved cleanly." -ForegroundColor Green

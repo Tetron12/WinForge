@@ -100,7 +100,7 @@ function Set-WinForgeServiceStartMode {
     }
 
     try {
-        $cim = try { Get-CimInstance Win32_Service -Filter "Name='$($ServiceName -replace "'", "''")'" -ErrorAction Stop } catch { $null }
+        $cim = try { Get-CimInstance Win32_Service -Filter "Name='$($ServiceName -replace "'", "\'")'" -ErrorAction Stop } catch { $null }
         $orig = ""
         if ($cim) {
             $orig = switch ([string]$cim.StartMode) { "Auto" { "Automatic" } default { [string]$cim.StartMode } }

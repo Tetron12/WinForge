@@ -207,8 +207,7 @@ function Test-WinForgeWingetPackageInstalled {
     if ($target.PackageId -eq "Google.Chrome" -and ($nameCandidates -notcontains "Google Chrome")) {
         $nameCandidates += "Google Chrome"
     }
-    $pkgLeaf = ($target.PackageId -split '\.')[-1]
-    if ($nameCandidates.Count -gt 0 -or $pkgLeaf) {
+    if ($nameCandidates.Count -gt 0) {
         foreach ($regRoot in @(
             "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
             "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*",
@@ -221,7 +220,8 @@ function Test-WinForgeWingetPackageInstalled {
                     if ($keyName -and ($keyName -ieq $target.PackageId)) { return $true }
                     if (-not $dn) { continue }
                     foreach ($cand in $nameCandidates) {
-                        if ($dn -ieq $cand -or $dn -like "$cand *") { return $true }
+                        $esc = [regex]::Escape($cand)
+                        if ($dn -ieq $cand -or $dn -imatch "^$esc\s+(?:v?\d|\()") { return $true }
                     }
                 }
             } catch { }

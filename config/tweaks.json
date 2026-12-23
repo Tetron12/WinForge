@@ -2426,7 +2426,7 @@
         "Title":  "Hide Settings Home Page",
         "Category":  "Appearance",
         "Restart":  "",
-        "Description":  "Removes the Home page from the Settings app, so it opens on System and shows no recommendation cards. This value is a list of pages, and applying it replaces whatever the list held before.",
+        "Description":  "Removes the Home page from the Settings app, so it opens on System and shows no recommendation cards. WinForge merges this token into any existing SettingsPageVisibility list instead of overwriting it.",
         "DefaultSelected":  true,
         "Registry":  [
                          {
@@ -3024,7 +3024,7 @@
                          }
                      ],
         "ApplyScript":  [
-                            "$pkg = Get-AppxPackage MicrosoftWindows.Client.CoreAI -ErrorAction SilentlyContinue\r\nif ($pkg) {\r\n    $sid = (Get-LocalUser $env:USERNAME -ErrorAction SilentlyContinue).SID.Value\r\n    if ($sid) { New-Item \"HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Appx\\AppxAllUserStore\\EndOfLife\\$sid\\$($pkg.PackageFullName)\" -Force | Out-Null }\r\n    Remove-AppxPackage -Package $pkg.PackageFullName -ErrorAction SilentlyContinue\r\n}\r\nGet-AppxPackage -AllUsers \u0027*Copilot*\u0027 -ErrorAction SilentlyContinue | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue\r\nif (Get-Service -Name WSAIFabricSvc -ErrorAction SilentlyContinue) { Set-Service -Name WSAIFabricSvc -StartupType Disabled -ErrorAction SilentlyContinue }\r\n$recall = Get-WindowsOptionalFeature -Online -FeatureName Recall -ErrorAction SilentlyContinue\r\nif ($recall -and $recall.State -eq \u0027Enabled\u0027) { Disable-WindowsOptionalFeature -FeatureName Recall -Online -NoRestart -ErrorAction SilentlyContinue | Out-Null }"
+                            "$pkg = Get-AppxPackage MicrosoftWindows.Client.CoreAI -ErrorAction SilentlyContinue\r\nif ($pkg) {\r\n    $sid = try { [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value } catch { \u0027\u0027 }\r\n    if ($sid) { New-Item \"HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Appx\\AppxAllUserStore\\EndOfLife\\$sid\\$($pkg.PackageFullName)\" -Force | Out-Null }\r\n    Remove-AppxPackage -Package $pkg.PackageFullName -ErrorAction SilentlyContinue\r\n}\r\nGet-AppxPackage -AllUsers \u0027*Copilot*\u0027 -ErrorAction SilentlyContinue | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue\r\nif (Get-Service -Name WSAIFabricSvc -ErrorAction SilentlyContinue) { Set-Service -Name WSAIFabricSvc -StartupType Disabled -ErrorAction SilentlyContinue }\r\n$recall = Get-WindowsOptionalFeature -Online -FeatureName Recall -ErrorAction SilentlyContinue\r\nif ($recall -and $recall.State -eq \u0027Enabled\u0027) { Disable-WindowsOptionalFeature -FeatureName Recall -Online -NoRestart -ErrorAction SilentlyContinue | Out-Null }"
                         ],
         "UndoScript":  [
                            "if (Get-Service -Name WSAIFabricSvc -ErrorAction SilentlyContinue) { Set-Service -Name WSAIFabricSvc -StartupType Manual -ErrorAction SilentlyContinue }"
@@ -3103,13 +3103,7 @@
         "Description":  "Activates Ultimate Performance (reusing localized schemes without duplicates), tunes AC knobs (disables USB selective suspend, disk sleep, PCIe ASPM, Wi-Fi power saving; sets CPU min/max \u0026 core parking to 100%), and verifies active scheme. DC battery settings remain untouched.",
         "DefaultSelected":  false,
         "Registry":  [
-                         {
-                             "Path":  "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power\\User\\PowerSchemes",
-                             "Name":  "ActivePowerScheme",
-                             "Type":  "String",
-                             "ApplyValue":  "e9a42b02-d5df-448d-aa00-03f14749eb61",
-                             "DefaultValue":  "381b4222-f694-41f0-9685-ff5bb260df2e"
-                         }
+
                      ],
         "ApplyScript":  "if (-not (Set-WinForgePowerPlan -PlanGuidOrAlias \u0027ULTIMATE\u0027)) { throw \u0027Failed to activate Ultimate Performance power plan.\u0027 }",
         "UndoScript":  "powercfg -setactive 381b4222-f694-41f0-9685-ff5bb260df2e"

@@ -767,7 +767,7 @@ function New-WinForgeAiReviewPrompt {
 
     $lines.Add("## Safety & Maintenance")
     # Restore point is ALWAYS created automatically before applying changes
-    $lines.Add("- ``Checkpoint-Computer -Description 'WinForge Pre-Setup' -RestorePointType MODIFY_SETTINGS``")
+    $lines.Add("- ``Checkpoint-Computer -Description 'WinForge Pre-Configuration Checkpoint' -RestorePointType MODIFY_SETTINGS``")
     if ($tweakList.Count -gt 0) {
         $lines.Add("- Pre-change Registry Snapshot -> ``%TEMP%\WinForge\backups\latest_snapshot.json``")
     }
@@ -781,7 +781,11 @@ function New-WinForgeAiReviewPrompt {
     if ($sync.SelectedPowerPlanGuid -or $null -ne $sync.SelectedHibernation -or $sync.SelectedHostsGuard -eq $true -or ($sync.SelectedDns -and $sync.SelectedDns -ne "__KEEP__") -or ($sync.SelectedUpdatePolicy -and $sync.SelectedUpdatePolicy -ne "Keep")) {
         $lines.Add("## System, Power & Network")
         if ($sync.SelectedPowerPlanGuid) {
-            $lines.Add("- ``powercfg /setactive $($sync.SelectedPowerPlanGuid)`` (via Set-WinForgePowerPlan)")
+            if ($sync.SelectedPowerPlanGuid -eq "ULTIMATE") {
+                $lines.Add("- Activate Ultimate Performance power plan via ``Set-WinForgePowerPlan -PlanGuidOrAlias 'ULTIMATE'`` (reuses localized scheme or duplicates ``e9a42b02-d5df-448d-aa00-03f14749eb61``)")
+            } else {
+                $lines.Add("- ``powercfg /setactive $($sync.SelectedPowerPlanGuid)`` (via Set-WinForgePowerPlan)")
+            }
         }
         if ($null -ne $sync.SelectedHibernation) {
             $hbArg = if ($sync.SelectedHibernation) { "on" } else { "off" }
@@ -835,7 +839,7 @@ function New-WinForgeAiReviewPrompt {
     if ($optRemovals.Count -gt 0 -or $debloatItems.Count -gt 0 -or $svcList.Count -gt 0) {
         $lines.Add("## Components, Appx Cleanup & Services")
         foreach ($o in $optRemovals) { $lines.Add("- [Component] $o") }
-        foreach ($d in $debloatItems) { $lines.Add("- ``Get-AppxPackage -AllUsers '$($d.PackageId)' | Remove-AppxPackage``") }
+        foreach ($d in $debloatItems) { $lines.Add("- ``Get-AppxPackage -AllUsers '$($d.PackageId)' | Remove-AppxPackage -AllUsers`` (+ provisioned package removal)") }
         foreach ($s in $svcList) { $lines.Add("- ``Set-Service -Name '$($s.Name)' -StartupType $($s.TargetMode)``") }
         $lines.Add("")
     }

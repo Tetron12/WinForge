@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Static hygiene audit for WinForge (ASCII, missing/unused keys, dead functions, i18n parity, defaults conflicts)."""
 
-import glob
 import json
 import pathlib
 import re
@@ -73,7 +72,6 @@ def main() -> int:
     # 6. Per-language config/i18n/*.json parity
     apps = json.loads((root / "config" / "applications.json").read_text(encoding="utf-8"))
     tweaks = json.loads((root / "config" / "tweaks.json").read_text(encoding="utf-8"))
-    debloat = json.loads((root / "config" / "appx_debloat.json").read_text(encoding="utf-8"))
     app_ids = {str(a["Id"]) for a in apps}
     tweak_ids = {str(t["Id"]) for t in tweaks}
     i18n_files = sorted((root / "config" / "i18n").glob("*.json"))
@@ -90,11 +88,13 @@ def main() -> int:
                 "extra_apps": extra_apps[:5], "extra_tw": extra_tw[:5],
             }
 
-    # 7. Contradictory registry values inside config/defaults.json
+    # 7. Contradictory registry and Set-Service values inside config/defaults.json
     defaults = json.loads((root / "config" / "defaults.json").read_text(encoding="utf-8"))
     tw_by_id = {str(t["Id"]): t for t in tweaks}
     reg_seen = {}
+    svc_seen = {}
     defaults_conflicts = []
+    svc_mode_map = {"automatic": "2", "auto": "2", "manual": "3", "disabled": "4"}
     for tid in defaults.get("Tweaks", []):
         tw = tw_by_id.get(tid)
         if not tw:
@@ -104,12 +104,32 @@ def main() -> int:
             if str(r.get("Name", "")).lower() == "settingspagevisibility":
                 # Token-merged by design in src/core/Tweaks.ps1 (hide:home;aicomponents)
                 continue
-            key = f"{r.get('Path','')}\\{r.get('Name','')}".lower()
+            rpath = str(r.get("Path", ""))
+            rname = str(r.get("Name", ""))
             val = str(r.get("ApplyValue", ""))
+            key = f"{rpath}\\{rname}".lower()
             if key in reg_seen and reg_seen[key][1] != val:
                 defaults_conflicts.append(f"{key}: {reg_seen[key][0]}={reg_seen[key][1]} vs {tid}={val}")
             else:
                 reg_seen[key] = (tid, val)
+            m_svc = re.match(r"^hklm:\\system\\currentcontrolset\\services\\([^\\]+)$", rpath, re.I)
+            if m_svc and rname.lower() == "start":
+                sname = m_svc.group(1).lower()
+                if sname in svc_seen and svc_seen[sname][1] != val:
+                    defaults_conflicts.append(f"service:{sname}: {svc_seen[sname][0]}={svc_seen[sname][1]} vs {tid}={val}")
+                else:
+                    svc_seen[sname] = (tid, val)
+        scripts = tw.get("ApplyScript") or []
+        if isinstance(scripts, str):
+            scripts = [scripts]
+        for sc in scripts:
+            for sname, smode in re.findall(r"Set-Service\s+-Name\s+['\"]?([A-Za-z0-9_.-]+)['\"]?\s+-StartupType\s+([A-Za-z]+)", str(sc), re.I):
+                sk = sname.lower()
+                sv = svc_mode_map.get(smode.lower(), smode.lower())
+                if sk in svc_seen and svc_seen[sk][1] != sv:
+                    defaults_conflicts.append(f"service:{sk}: {svc_seen[sk][0]}={svc_seen[sk][1]} vs {tid}={sv}")
+                else:
+                    svc_seen[sk] = (tid, sv)
 
     print(
         f"HighByte={high_bytes} TestsBOM={tests_bom_ok} TestsUTF8={tests_utf8_ok} "
@@ -121,6 +141,7 @@ def main() -> int:
     if strict_keys and dead_fns_prod:
         print(f"ProdDeadFns(info)={dead_fns_prod}")
 
+    fail_unused = "--fail-unused" in sys.argv
     failed = (
         bool(high_bytes)
         or (not tests_bom_ok)
@@ -131,6 +152,7 @@ def main() -> int:
         or (len(i18n_files) != 23)
         or bool(i18n_drift)
         or bool(defaults_conflicts)
+        or (fail_unused and (bool(dead_fns_prod) or bool(unused_keys_prod)))
     )
     return 1 if failed else 0
 

@@ -263,7 +263,11 @@ function Show-WinForgeUI {
                 $cur = $e.OriginalSource -as [System.Windows.DependencyObject]
                 while ($cur -and $cur -ne $sender) {
                     if ($cur -is [System.Windows.Controls.Primitives.ToggleButton]) { return }
-                    $cur = [System.Windows.Media.VisualTreeHelper]::GetParent($cur)
+                    if (-not ($cur -is [System.Windows.Media.Visual] -or $cur -is [System.Windows.Media.Media3D.Visual3D])) {
+                        $cur = [System.Windows.LogicalTreeHelper]::GetParent($cur)
+                    } else {
+                        $cur = [System.Windows.Media.VisualTreeHelper]::GetParent($cur)
+                    }
                 }
                 $cb = $sync.Controls[$chkKey]
                 if ($cb -and $cb.IsEnabled) {
@@ -577,6 +581,13 @@ function Show-WinForgeUI {
             }
         } elseif ($ctrlDown -and ($e.Key -in @([System.Windows.Input.Key]::D1, [System.Windows.Input.Key]::D2, [System.Windows.Input.Key]::D3))) {
             $kNum = ([int]$e.Key - [int][System.Windows.Input.Key]::D0)
+            if (-not $sync.UserOverrodeSelections -and (-not $sync.SelectedDns -or $sync.SelectedDns -eq "__KEEP__")) {
+                Set-WinForgeExpressRecommendedDefaults
+            }
+            if ((-not $sync.DnsBenchmarkStarted) -and (Get-Command Start-WinForgeAutoDnsBenchmark -ErrorAction SilentlyContinue)) {
+                $sync.DnsBenchmarkStarted = $true
+                $null = Start-WinForgeAutoDnsBenchmark -DurationSeconds 6 -IntervalSeconds 3
+            }
             if ($kNum -eq 1) {
                 $sync.IsExpressMode = $true
                 Set-WinForgeExpressHomeView -ShowModules $true
@@ -606,7 +617,12 @@ function Show-WinForgeUI {
                 Set-WinForgeWizardStep 0
                 $e.Handled = $true
             } elseif ($cur -ge 1 -and $realKey -eq [System.Windows.Input.Key]::Left) {
-                Set-WinForgeWizardStep (Get-WinForgeAdjacentWizardStep -CurrentStep $cur -Direction "Back")
+                if ($cur -eq 1) {
+                    Set-WinForgeExpressHomeView -ShowModules $true
+                    Set-WinForgeWizardStep 0
+                } else {
+                    Set-WinForgeWizardStep (Get-WinForgeAdjacentWizardStep -CurrentStep $cur -Direction "Back")
+                }
                 $e.Handled = $true
             } elseif ($cur -ge 1 -and $cur -lt 5 -and $realKey -eq [System.Windows.Input.Key]::Right) {
                 Set-WinForgeWizardStep (Get-WinForgeAdjacentWizardStep -CurrentStep $cur -Direction "Next")

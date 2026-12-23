@@ -22,7 +22,7 @@ function Invoke-WinForgeWithLogMutex {
     try {
         $mutex = New-Object System.Threading.Mutex($false, "WinForgeLogMutex")
         try {
-            $acquired = $mutex.WaitOne(1000)
+            $acquired = $mutex.WaitOne(2000)
         } catch [System.Threading.AbandonedMutexException] {
             $acquired = $true
         }
@@ -39,12 +39,12 @@ function Invoke-WinForgeWithLogMutex {
 }
 
 function Invoke-WinForgeLogRotation {
-    <# Rotates active winforge.log to winforge.prev.log when file size reaches the configured threshold (default 2 MB). #>
+    <# Rotates active winforge.log to winforge.log.prev.log when file size reaches the configured threshold (default 2 MB). #>
     param(
         [string]$LogPath = "",
         [int64]$MaxBytes = 2097152
     )
-    if ([string]::IsNullOrWhiteSpace($LogPath) -and $sync) { $LogPath = [string]$sync["LogPath"]; if (-not $LogPath) { $LogPath = [string]$sync["LogFile"] } }
+    if ([string]::IsNullOrWhiteSpace($LogPath) -and $sync) { $LogPath = [string]$sync["LogFile"] }
     if ([string]::IsNullOrWhiteSpace($LogPath) -or (-not (Test-Path -LiteralPath $LogPath))) { return $false }
     try {
         $info = Get-Item -LiteralPath $LogPath -ErrorAction Stop
@@ -115,6 +115,9 @@ function Add-WinForgeUiLogEntry {
     if ([string]::IsNullOrWhiteSpace($Line)) { return }
     if (-not $sync["LogPlainBuffer"]) { $sync["LogPlainBuffer"] = New-Object System.Text.StringBuilder }
     $null = $sync["LogPlainBuffer"].AppendLine($Line)
+    if ($sync["LogPlainBuffer"].Length -gt 262144) {
+        $null = $sync["LogPlainBuffer"].Remove(0, ($sync["LogPlainBuffer"].Length - 196608))
+    }
     if ($null -eq $sync["LogEntries"]) { return }
 
     $time = ""

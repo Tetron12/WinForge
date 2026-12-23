@@ -135,14 +135,23 @@ function Invoke-WinForgeOneDriveUninstall {
         $setup32 = Join-Path $env:SystemRoot "System32\OneDriveSetup.exe"
         $uninstaller = if (Test-Path $setup64) { $setup64 } elseif (Test-Path $setup32) { $setup32 } else { "" }
 
+        $odExitCode = 0
         if ($uninstaller) {
-            Start-Process -FilePath $uninstaller -ArgumentList "/uninstall" -Wait -NoNewWindow
+            $odProc = Start-Process -FilePath $uninstaller -ArgumentList "/uninstall" -Wait -PassThru -NoNewWindow
+            if ($odProc) { $odExitCode = [int]$odProc.ExitCode }
+            if ($odExitCode -notin @(0, 3010, 1641)) {
+                Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "OneDrive uninstaller exited with code $odExitCode."
+            }
         }
 
         # Prevent OneDrive from auto-reinstalling and hide from Explorer sidebar
         Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\OneDrive" -Name "DisableFileSyncNGSC" -Value 1 -Type "DWord"
         Set-WinForgeRegistryValue -Path "HKCU:\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}" -Name "System.IsPinnedToNameSpaceTree" -Value 0 -Type "DWord"
 
+        if ($odExitCode -notin @(0, 3010, 1641) -and (Test-WinForgeOneDrivePresent)) {
+            Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "OneDrive appears still present after uninstaller exit code $odExitCode."
+            return $false
+        }
         Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "OneDrive removed and disabled via policy."
         return $true
     } catch {
@@ -224,8 +233,14 @@ function Invoke-WinForgeEdgeUninstall {
             }
         }
 
+        $edgeExitCode = 0
         if ($setupExe -and (Test-Path -LiteralPath $setupExe)) {
-            Start-Process -FilePath $setupExe -ArgumentList "--uninstall --system-level --verbose-logging --force-uninstall" -Wait -NoNewWindow
+            $edgeProc = Start-Process -FilePath $setupExe -ArgumentList "--uninstall --system-level --verbose-logging --force-uninstall" -Wait -PassThru -NoNewWindow
+            if ($edgeProc) { $edgeExitCode = [int]$edgeProc.ExitCode }
+            # Chromium setup.exe returns 0 or 19 on successful uninstall, 3010/1641 on reboot-pending
+            if ($edgeExitCode -notin @(0, 19, 3010, 1641)) {
+                Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Edge uninstaller exited with code $edgeExitCode."
+            }
         }
 
         if (Initialize-WinForgeAppxModule) {
@@ -246,6 +261,10 @@ function Invoke-WinForgeEdgeUninstall {
             if ($lnk -and (Test-Path -LiteralPath $lnk)) { Remove-Item -LiteralPath $lnk -Force -ErrorAction SilentlyContinue }
         }
 
+        if ($edgeExitCode -notin @(0, 19, 3010, 1641) -and (Test-WinForgeEdgePresent)) {
+            Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "Microsoft Edge appears still installed after uninstaller exit code $edgeExitCode."
+            return $false
+        }
         Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Microsoft Edge uninstalled (WebView2 runtime preserved)."
         return $true
     } catch {

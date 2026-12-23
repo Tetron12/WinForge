@@ -20,7 +20,7 @@
         <SolidColorBrush x:Key="WfBg" Color="#111317"/>
         <SolidColorBrush x:Key="WfCard" Color="#181B21"/>
         <SolidColorBrush x:Key="WfBorder" Color="#262B35"/>
-        <SolidColorBrush x:Key="SparkleTextSecondary" Color="#8B949E"/>
+        <SolidColorBrush x:Key="WfTextSecondary" Color="#8B949E"/>
 
         <SolidColorBrush x:Key="PrimaryBtnBrush" Color="#2563EB"/>
         <SolidColorBrush x:Key="PrimaryBtnHoverBrush" Color="#1D4ED8"/>
@@ -102,7 +102,7 @@
             </Setter>
         </Style>
 
-        <!-- WinUtil / Sparkle Animated Pill Toggle Switch -->
+        <!-- WinUtil Animated Pill Toggle Switch -->
         <Style x:Key="PillToggleSwitch" TargetType="CheckBox">
             <Setter Property="Foreground" Value="#E2E8F0"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -249,7 +249,7 @@
             <TextBlock Text="{Binding Display}" Foreground="#F8FAFC" TextTrimming="CharacterEllipsis"/>
         </DataTemplate>
 
-        <!-- Primary Action Button (Sparkle Blue Gradient Pill) -->
+        <!-- Primary Action Button (Blue Gradient Pill) -->
         <Style x:Key="PrimaryBtn" TargetType="Button">
             <Setter Property="Background" Value="{StaticResource PrimaryBtnBrush}"/>
             <Setter Property="Foreground" Value="#FFFFFF"/>
@@ -345,7 +345,7 @@
             </Setter>
         </Style>
 
-        <!-- Secondary Sparkle Glass Button -->
+        <!-- Secondary Glass Button -->
         <Style x:Key="SecondaryBtn" TargetType="Button">
             <Setter Property="Background" Value="#181B21"/>
             <Setter Property="Foreground" Value="#E2E8F0"/>
@@ -406,7 +406,7 @@
             </Setter>
         </Style>
 
-        <!-- Sparkle Card Container Style -->
+        <!-- Card Container Style -->
         <Style x:Key="CardBorder" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource WfCard}"/>
             <Setter Property="BorderBrush" Value="{StaticResource WfBorder}"/>
@@ -586,7 +586,7 @@
                                     </ScrollViewer>
                                 </Grid>
 
-                                <!-- EXPRESS STEP 1 / 2: OPTIONAL WINDOWS COMPONENTS (Sparkle Pill Cards) -->
+                                <!-- EXPRESS STEP 1 / 3: OPTIONAL WINDOWS COMPONENTS (Pill Cards) -->
                                 <Grid x:Name="GridHomeExpressModules" Visibility="Collapsed">
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="*"/>
@@ -627,7 +627,7 @@
                                                                 </Border>
                                                                 <TextBlock Tag="loc:ChkQueueOneDrive" Text="Remove Microsoft OneDrive" FontSize="13.5" FontWeight="SemiBold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
                                                             </DockPanel>
-                                                            <TextBlock Tag="loc:ExpressOneDriveDesc" Text="Uninstalls OneDrive client and disables automatic cloud sync policies. You can restore it later anytime." FontSize="11.5" Foreground="{StaticResource SparkleTextSecondary}" TextWrapping="Wrap"/>
+                                                            <TextBlock Tag="loc:ExpressOneDriveDesc" Text="Uninstalls OneDrive client and disables automatic cloud sync policies. You can restore it later anytime." FontSize="11.5" Foreground="{StaticResource WfTextSecondary}" TextWrapping="Wrap"/>
                                                         </StackPanel>
                                                     </DockPanel>
                                                 </Border>
@@ -661,7 +661,7 @@
                                                                 </Border>
                                                                 <TextBlock Tag="loc:ChkQueueRemoveEdge" Text="Remove Microsoft Edge (keeps WebView2)" FontSize="13.5" FontWeight="SemiBold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
                                                             </DockPanel>
-                                                            <TextBlock Tag="loc:ExpressEdgeDesc" Text="Cleanly removes Edge browser while preserving WebView2 Runtime required by desktop apps and widgets." FontSize="11.5" Foreground="{StaticResource SparkleTextSecondary}" TextWrapping="Wrap"/>
+                                                            <TextBlock Tag="loc:ExpressEdgeDesc" Text="Cleanly removes Edge browser while preserving WebView2 Runtime required by desktop apps and widgets." FontSize="11.5" Foreground="{StaticResource WfTextSecondary}" TextWrapping="Wrap"/>
                                                         </StackPanel>
                                                     </DockPanel>
                                                 </Border>
@@ -695,7 +695,7 @@
                                                                 </Border>
                                                                 <TextBlock Tag="loc:ChkQueueDisableDefender" Text="Disable Windows Defender &amp; SmartScreen" FontSize="13.5" FontWeight="SemiBold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
                                                             </DockPanel>
-                                                            <TextBlock Tag="loc:ExpressDefenderDesc" Text="Turns off real-time antivirus scanning and SmartScreen via Group Policy. Only disable if using another AV." FontSize="11.5" Foreground="{StaticResource SparkleTextSecondary}" TextWrapping="Wrap"/>
+                                                            <TextBlock Tag="loc:ExpressDefenderDesc" Text="Turns off real-time antivirus scanning and SmartScreen via Group Policy. Only disable if using another AV." FontSize="11.5" Foreground="{StaticResource WfTextSecondary}" TextWrapping="Wrap"/>
                                                         </StackPanel>
                                                     </DockPanel>
                                                 </Border>
@@ -729,7 +729,7 @@
                                                                 </Border>
                                                                 <TextBlock Tag="loc:ChkQueueRemoveXbox" Text="Remove Xbox &amp; Game Bar" FontSize="13.5" FontWeight="SemiBold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
                                                             </DockPanel>
-                                                            <TextBlock Tag="loc:ExpressXboxDesc" Text="Removes Xbox Appx apps and Game Bar overlay. Leave unchecked if you play PC Game Pass games." FontSize="11.5" Foreground="{StaticResource SparkleTextSecondary}" TextWrapping="Wrap"/>
+                                                            <TextBlock Tag="loc:ExpressXboxDesc" Text="Removes Xbox Appx apps and Game Bar overlay. Leave unchecked if you play PC Game Pass games." FontSize="11.5" Foreground="{StaticResource WfTextSecondary}" TextWrapping="Wrap"/>
                                                         </StackPanel>
                                                     </DockPanel>
                                                 </Border>

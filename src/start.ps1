@@ -254,6 +254,15 @@ try {
     if (`$cleanupPath -and (Test-Path -LiteralPath `$cleanupPath)) {
         Remove-Item -LiteralPath `$cleanupPath -Force -ErrorAction SilentlyContinue
     }
+    if (`$launch.ScriptPath -and ([IO.Path]::GetFileName(`$launch.ScriptPath) -like 'winforge_runtime*.ps1')) {
+        `$tmpRoot = [IO.Path]::GetFullPath((Join-Path `$env:TEMP 'WinForge'))
+        try {
+            `$spFull = [IO.Path]::GetFullPath(`$launch.ScriptPath)
+            if (`$spFull.StartsWith(`$tmpRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath `$spFull)) {
+                Remove-Item -LiteralPath `$spFull -Force -ErrorAction SilentlyContinue
+            }
+        } catch { }
+    }
 }
 "@
     return [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($bootstrap))

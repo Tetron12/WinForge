@@ -37,10 +37,12 @@ def main() -> int:
         title = str(tw.get("Title", "")).replace("|", "\\|").strip()
         desc = " ".join(str(tw.get("Description", "")).split()).replace("|", "\\|")
         is_def = "Yes" if tw_id in default_ids else "No"
-        # Tweaks with Registry entries or explicit UndoScript/DefaultValue are reversible
-        has_reg = bool(tw.get("Registry"))
-        has_undo = bool(tw.get("UndoScript")) or bool(tw.get("RevertScript"))
-        reversible = "Yes" if (has_reg or has_undo or tw.get("Reversible", True)) else "No"
+        # Tweaks with Registry DefaultValues or explicit UndoScript/RevertScript are reversible
+        reg_entries = tw.get("Registry") or []
+        has_reg = bool(reg_entries) and all("DefaultValue" in r and str(r.get("DefaultValue", "")) != "" for r in reg_entries)
+        undo_raw = tw.get("UndoScript") or tw.get("RevertScript")
+        has_undo = (isinstance(undo_raw, str) and bool(undo_raw.strip())) or (isinstance(undo_raw, list) and any(str(x).strip() for x in undo_raw))
+        reversible = "Yes" if (has_reg or has_undo) else "No"
         lines.append(f"| `{tw_id}` | {cat} | {title} | {is_def} | {reversible} | {desc} |")
 
     content = "\n".join(lines) + "\n"

@@ -198,15 +198,14 @@ function Invoke-WinForgeHeadlessPlan {
             if ($tweakAction -eq "Apply" -and (Get-Command New-WinForgeTweakSnapshot -ErrorAction SilentlyContinue)) {
                 $null = New-WinForgeTweakSnapshot -Tweaks $targetTweakObjs
             }
+            $isLaptop = $false
+            if ($tweakAction -eq "Apply") {
+                try { $isLaptop = [bool](Get-CimInstance -ClassName Win32_Battery -ErrorAction SilentlyContinue) } catch { }
+            }
             foreach ($tw in $targetTweakObjs) {
-                if ($tweakAction -eq "Apply" -and $tw.Id -eq "WinForge_UltimatePerformance") {
-                    try {
-                        $bat = Get-CimInstance -ClassName Win32_Battery -ErrorAction SilentlyContinue
-                        if ($bat) {
-                            Write-WinForgeLog -Level "INFO" -Component "Power" -Message "Skipped 'WinForge_UltimatePerformance' on battery-powered laptop to preserve thermals and battery life."
-                            continue
-                        }
-                    } catch { }
+                if ($tweakAction -eq "Apply" -and $isLaptop -and ($tw.Id -in @("WinForge_UltimatePerformance", "FC_DisablePowerThrottling"))) {
+                    Write-WinForgeLog -Level "INFO" -Component "Power" -Message "Skipped '$($tw.Id)' on battery-powered laptop to preserve thermals and battery life."
+                    continue
                 }
                 $appliedTweaks += $tw
                 $twOk = Invoke-WinForgeTweak -Tweak $tw -Action $tweakAction
@@ -344,7 +343,7 @@ if ($Headless -or $Config -or $DryRun -or $Revert -or $RestoreSnapshot -or $Powe
         $cnOut = Set-WinForgeComputerName -NewName $ComputerName -DryRun:$DryRun
         if (-not $cnOut.Success) { $headlessOk = $false }
     }
-    if (($DryRun -or $Revert) -and -not $Config -and -not $RestoreSnapshot -and -not $Maintenance -and -not $PowerPlan -and -not $ComputerName) {
+    if (($Headless -or $DryRun -or $Revert) -and -not $Config -and -not $RestoreSnapshot -and -not $Maintenance -and -not $PowerPlan -and -not $ComputerName) {
         $defObj = Get-WinForgeDefaults
         if (-not $defObj) {
             Write-WinForgeLog -Level "ERROR" -Component "Headless" -Message "Default configuration (config/defaults.json) not loaded."

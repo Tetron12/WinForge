@@ -1635,6 +1635,32 @@ if (Test-Path -LiteralPath $distCmdFile) {
 }
 Assert-True ($k1Ok65 -and $k1RunOk65 -and $k2Ok65 -and $y1Ok65 -and $y2Ok65 -and $o1Ok65 -and $d1Ok65 -and $d2Ok65) "Wave 65: QA fixes K1/K2/Y1/Y2/O1/D1/D2 & DryRun UAC exemption verified"
 
+# 66. Full Audit Completion Fixes: bare -Headless, %TEMP% runtime cleanup, AI service conflict, WindowsIdentity SID, laptop PowerThrottling, Debloat exit codes, Apps regex, Core buffer cap, WQL escape, XAML Sparkle cleanup
+$coreSrc66 = Get-Content -LiteralPath (Join-Path $root "src\core\Core.ps1") -Raw
+$debSrc66  = Get-Content -LiteralPath (Join-Path $root "src\core\Debloat.ps1") -Raw
+$appsSrc66 = Get-Content -LiteralPath (Join-Path $root "src\core\Apps.ps1") -Raw
+$svcSrc66  = Get-Content -LiteralPath (Join-Path $root "src\core\ServicesManager.ps1") -Raw
+$twSrc66   = Get-Content -LiteralPath (Join-Path $root "src\core\Tweaks.ps1") -Raw
+$uiSrc66   = Get-Content -LiteralPath (Join-Path $root "src\ui\UI.ps1") -Raw
+$xamlSrc66 = Get-Content -LiteralPath (Join-Path $root "src\MainWindow.xaml") -Raw
+$aiTw66    = $sync.configs.tweaks | Where-Object { $_.Id -eq "WPFTweaksWindowsAI" } | Select-Object -First 1
+$ultTw66   = $sync.configs.tweaks | Where-Object { $_.Id -eq "WinForge_UltimatePerformance" } | Select-Object -First 1
+$w66Ok = ($mainSrc65 -match '\(\$Headless -or \$DryRun -or \$Revert\)') -and
+         ($mainSrc65 -match 'FC_DisablePowerThrottling') -and
+         ($startSrc65 -match "winforge_runtime\*\.ps1") -and
+         (-not ($stdP.Tweaks -contains "FC_DisableAIServiceAutostart")) -and
+         ($stdP.Tweaks -contains "WPFTweaksWindowsAI") -and
+         (($aiTw66.ApplyScript -join " ") -match 'WindowsIdentity') -and
+         ((-not $ultTw66.Registry) -or (@($ultTw66.Registry).Count -eq 0)) -and
+         ($debSrc66 -match 'odExitCode') -and ($debSrc66 -match 'edgeExitCode') -and
+         ($appsSrc66 -notmatch '\$pkgLeaf') -and ($appsSrc66 -notmatch '\$dn -like "\$cand \*"') -and
+         ($coreSrc66 -match '262144') -and ($coreSrc66 -notmatch '\$sync\["LogPath"\]') -and
+         ($svcSrc66 -match '\\''') -and
+         ($twSrc66 -match '\$subKey\.Dispose\(\)') -and
+         ($uiSrc66 -match 'Set-WinForgeExpressRecommendedDefaults') -and
+         ($xamlSrc66 -notmatch 'Sparkle')
+Assert-True $w66Ok "Wave 66: Bare -Headless, runtime leak cleanup, AI service conflict, WindowsIdentity SID, laptop guard, exit codes, Apps match, buffer cap, WQL escape & XAML cleanup verified"
+
 if ($script:WfDistRunspace) {
     try { $script:WfDistRunspace.Close(); $script:WfDistRunspace.Dispose() } catch { }
 }
