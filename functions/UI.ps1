@@ -507,8 +507,8 @@ function Show-WinForgeUI {
 
         Start-WinForgeAutoStartup
 
+        Sync-WinForgeDryRunToggleByAdmin -ApplyDefault
         if ($sync.StartInDryRun) {
-            if ($sync.Controls["ChkDryRunGui"]) { $sync.Controls["ChkDryRunGui"].IsChecked = $true }
             if ($sync.StatusText) { $sync.StatusText.Text = "" }
             Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "Launched GUI in Dry-Run simulation mode (-DryRunGui). No changes will be written to Windows."
         }

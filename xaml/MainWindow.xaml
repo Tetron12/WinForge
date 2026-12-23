@@ -154,6 +154,13 @@
                                 <Setter TargetName="Track" Property="BorderBrush" Value="#C9D1D9"/>
                                 <Setter TargetName="Track" Property="BorderThickness" Value="1.8"/>
                             </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Cursor" Value="Arrow"/>
+                                <Setter Property="Opacity" Value="0.65"/>
+                                <Setter TargetName="Track" Property="Background" Value="#373D47"/>
+                                <Setter TargetName="Track" Property="BorderBrush" Value="#474E5B"/>
+                                <Setter TargetName="Knob" Property="Fill" Value="#9CA3AF"/>
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>

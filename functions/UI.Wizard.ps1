@@ -269,9 +269,10 @@ function Clear-WinForgeCustomSetupSelections {
         foreach ($t in $sync.TweakItems) { $t.IsSelected = $false }
     }
     if ($sync.Controls) {
-        foreach ($chk in @("ChkExpressOneDrive", "ChkExpressEdge", "ChkExpressDefender", "ChkExpressXbox", "ChkDryRunGui")) {
-            if ($sync.Controls[$chk]) { $sync.Controls[$chk].IsChecked = (($chk -eq "ChkDryRunGui") -and [bool]$sync.StartInDryRun) }
+        foreach ($chk in @("ChkExpressOneDrive", "ChkExpressEdge", "ChkExpressDefender", "ChkExpressXbox")) {
+            if ($sync.Controls[$chk]) { $sync.Controls[$chk].IsChecked = $false }
         }
+        Sync-WinForgeDryRunToggleByAdmin -ApplyDefault
         Sync-WinForgeDefenderTamperBanner
     }
     Write-WinForgeLog -Level "INFO" -Component "Setup" -Message "Selections reset."
@@ -490,8 +491,26 @@ function Get-WinForgeQueuedServiceModes {
     return $res
 }
 
+function Sync-WinForgeDryRunToggleByAdmin {
+    <# Forces Test mode ON and disabled (grayed out) without elevation; defaults OFF and enabled for Administrators. #>
+    param([switch]$ApplyDefault)
+    if (-not ($sync -and $sync.Controls -and $sync.Controls["ChkDryRunGui"])) { return }
+    $chk = $sync.Controls["ChkDryRunGui"]
+    $isAdm = if ($sync.LastTelemetry) { [bool]$sync.LastTelemetry.IsAdmin } else { Test-WinForgeAdmin }
+    if (-not $isAdm) {
+        $chk.IsChecked = $true
+        $chk.IsEnabled = $false
+    } else {
+        $chk.IsEnabled = $true
+        if ($ApplyDefault) {
+            $chk.IsChecked = [bool]$sync.StartInDryRun
+        }
+    }
+}
+
 function Update-WinForgeReviewSummary {
     <# Updates the Review confirmation button count/style, disk warning, and elevation banner. #>
+    Sync-WinForgeDryRunToggleByAdmin
     $selApps = @($sync.AppItems | Where-Object { $_.IsSelected })
     $newApps = @($selApps | Where-Object { -not (Test-WinForgeAppInstalled $_) })
 
