@@ -110,22 +110,12 @@ Assert-True $allLocalesComplete "All 24 locales contain non-empty translations f
 Assert-True (-not [string]::IsNullOrWhiteSpace((Get-WinForgeText -Key "PresetEssentialTitle" -LocaleCode "tr-TR")) -and (Get-WinForgeText -Key "PresetEssentialTitle" -LocaleCode "tr-TR") -ne "Essential Fresh PC") "Turkish preset title is natively localized"
 $validAppIds = [System.Collections.Generic.HashSet[string]]::new([string[]]$sync.configs.applications.Id)
 $validTweakIds = [System.Collections.Generic.HashSet[string]]::new([string[]]$sync.configs.tweaks.Id)
-$stdP = Resolve-WinForgePreset -PresetKey "EssentialFresh"
-$devP = Resolve-WinForgePreset -PresetKey "DeveloperWorkstation"
-$rawDevExtends = ($sync.configs.presets.DeveloperWorkstation.Extends -eq "EssentialFresh")
-$supersetOk = ($null -ne $stdP) -and ($null -ne $devP) -and $rawDevExtends
-if ($supersetOk) {
-    foreach ($sa in $stdP.Apps) { if (-not ($devP.Apps -contains $sa) -or -not $validAppIds.Contains($sa)) { $supersetOk = $false } }
-    foreach ($st in $stdP.Tweaks) { if (-not ($devP.Tweaks -contains $st) -or -not $validTweakIds.Contains($st)) { $supersetOk = $false } }
-    foreach ($da in $devP.Apps) { if (-not $validAppIds.Contains($da)) { $supersetOk = $false } }
-    foreach ($dt in $devP.Tweaks) { if (-not $validTweakIds.Contains($dt)) { $supersetOk = $false } }
-    if (-not (($devP.Apps -contains "python3") -and ($devP.Apps -contains "nodejslts") -and ($devP.Tweaks -contains "FC_EnableLongPaths"))) { $supersetOk = $false }
-    if ($stdP.Apps -contains "firefox") { $supersetOk = $false }
-}
+$stdP = Get-WinForgeDefaults
+$defaultsValidOk = ($null -ne $stdP) -and ($null -eq $sync.configs.presets) -and (@($stdP.Tweaks | Where-Object { -not $validTweakIds.Contains($_) }).Count -eq 0)
 $stdAntiBloatOk = ($stdP.Tweaks -contains "FC_DisableBingSearchinStartMenu") -and ($stdP.Tweaks -contains "FC_DisableSearchBoxSuggestions") -and ($stdP.Tweaks -contains "FC_DisableCopilotonTaskbar") -and ($stdP.Tweaks -contains "FC_DisableRecall") -and ($stdP.Tweaks -contains "WPFTweaksEdgeDebloat") -and ($stdP.Tweaks.Count -ge 50)
-Assert-True $supersetOk "Developer dynamically extends EssentialFresh via Extends inheritance (Apps: $($devP.Apps.Count), Tweaks: $($devP.Tweaks.Count))"
-Assert-True $stdAntiBloatOk "Standard profile pre-selects all Bing search, AI, Edge bloat, and annoyance tweaks ($($stdP.Tweaks.Count) tweaks)"
-Assert-True ($sync.configs.applications.Count -ge 130 -and $sync.configs.applications.Count -le 160 -and ($sync.configs.applications.Id -contains "opera") -and (-not ($sync.configs.applications.Id -contains "malwarebytes")) -and ($sync.configs.applications.Id -contains "spotify") -and ($sync.configs.applications.Id -contains "golang") -and ($sync.configs.applications.Id -contains "clink") -and ($sync.configs.applications.Id -contains "bitwarden") -and (-not ($stdP.Apps -contains "powertoys")) -and (-not ($stdP.Apps -contains "sharex")) -and (-not ($stdP.Apps -contains "vlc")) -and (-not ($stdP.Apps -contains "imageglass")) -and ($stdP.Apps -contains "localsend") -and ($stdP.Apps -contains "fxsound") -and ($devP.Apps -contains "clink") -and (-not ($devP.Apps -contains "starship")) -and (-not ($devP.Apps -contains "dockerdesktop")) -and (-not ($devP.Apps -contains "bruno"))) "Curated application catalog ($($sync.configs.applications.Count) apps) and updated presets verified"
+Assert-True $defaultsValidOk "Neutral defaults.json loaded cleanly with valid tweak IDs ($($stdP.Tweaks.Count) tweaks, 0 presets)"
+Assert-True $stdAntiBloatOk "Default setup pre-selects all Bing search, AI, Edge bloat, and annoyance tweaks ($($stdP.Tweaks.Count) tweaks)"
+Assert-True ($sync.configs.applications.Count -ge 130 -and $sync.configs.applications.Count -le 160 -and ($sync.configs.applications.Id -contains "opera") -and (-not ($sync.configs.applications.Id -contains "malwarebytes")) -and ($sync.configs.applications.Id -contains "spotify") -and ($sync.configs.applications.Id -contains "golang") -and ($sync.configs.applications.Id -contains "clink") -and ($sync.configs.applications.Id -contains "bitwarden")) "Curated application catalog ($($sync.configs.applications.Count) apps) verified"
 Assert-True ($sync.configs.tweaks.Count -ge 100) "Tweaks catalog loaded ($($sync.configs.tweaks.Count) tweaks)"
 Assert-True ($sync.configs.appx_debloat.Count -ge 150) "Appx debloat catalog loaded ($($sync.configs.appx_debloat.Count) items)"
 $spacedAppx = @($sync.configs.appx_debloat | Where-Object { $_.Name -cmatch '\s(?!(?:of|by|in|to|on|at|or|an|as|is|my)\b)[a-z]{1,2}\s' })
@@ -223,14 +213,12 @@ Assert-True ($states.Count -eq 15) "Registry tweak live state scanner inspected 
 # 8. Config Export/Import Roundtrip
 $tmpCfg = Join-Path $env:TEMP "WinForge\roundtrip_test.json"
 $sync.CurrentLocale = "de-DE"
-$sync.SelectedHomeProfile = "DeveloperWorkstation"
 $sync.SelectedAppIds = @("7zip", "git")
 $sync.SelectedTweakIds = @("FC_ShowFileExtensions")
 $sync.SelectedDebloatIds = @("Clipchamp.Clipchamp")
 $sync.SelectedOneDrive = $true
 $sync.SelectedDns = "Cloudflare"
 $expOk = Export-WinForgeConfig -FilePath $tmpCfg
-$sync.SelectedHomeProfile = "EssentialFresh"
 $sync.SelectedAppIds = @()
 $sync.SelectedOneDrive = $false
 $sync.SelectedDns = "__KEEP__"
@@ -287,17 +275,17 @@ $dnsCleanOk = ($dnsEntries.Count -ge 8) -and (@($dnsEntries | Where-Object { $_.
 Assert-True $dnsCleanOk "DNS catalog exposes valid DoH templates across all $($dnsEntries.Count) providers with zero dead fields"
 $hasProgFn = $null -ne (Get-Command Set-WinForgeProgress -ErrorAction SilentlyContinue)
 $sync.UserOverrodeSelections = $false
-Set-WinForgePresetSelections -ProfileKey "EssentialFresh" -InitialSync
-Assert-True ($hasProgFn -and (-not $sync.UserOverrodeSelections)) "Set-WinForgePresetSelections -InitialSync preserves startup scanner state and Set-WinForgeProgress is loaded"
+Set-WinForgeDefaultSelections -InitialSync
+Assert-True ($hasProgFn -and (-not $sync.UserOverrodeSelections)) "Set-WinForgeDefaultSelections -InitialSync preserves startup scanner state and Set-WinForgeProgress is loaded"
 $plusSample = "Notepad++  Notepad++.Notepad++  8.7  winget"
 $plusMatched = ($plusSample -cmatch '\s([A-Za-z0-9_+-]+\.[A-Za-z0-9_.+-]+)\s') -and ($Matches[1] -eq "Notepad++.Notepad++")
 Assert-True $plusMatched "Winget parser token regex matches package IDs containing '+' (Notepad++.Notepad++)"
 
 # 13. Compiled Single-File End-to-End Smoke Tests (-DryRun + -Config in fresh child process)
 $shellBin = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
-$dryOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Preset DeveloperWorkstation -DryRun -NoElevation -Locale "de-DE" 2>&1) -join "`n"
+$dryOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -DryRun -NoElevation -Locale "de-DE" 2>&1) -join "`n"
 $dryExit = $LASTEXITCODE
-Assert-True (($dryExit -eq 0) -and ($dryOut -match '\[DRY-RUN\]') -and ($dryOut -match 'python3')) "Compiled dist\WinForge.cmd -Headless -Preset DeveloperWorkstation -DryRun succeeds cleanly (ExitCode: $dryExit)"
+Assert-True (($dryExit -eq 0) -and ($dryOut -match '\[DRY-RUN\]') -and ($dryOut -match 'FC_ShowFileExtensions')) "Compiled dist\WinForge.cmd -Headless -DryRun succeeds cleanly (ExitCode: $dryExit)"
 
 $tmpDryCfg = Join-Path $env:TEMP "WinForge\e2e_cfg_test.json"
 '{"Locale":"tr-TR","Apps":["7zip"],"Tweaks":["FC_ShowFileExtensions"],"Debloat":["Clipchamp.Clipchamp"],"OneDrive":false,"Dns":"__KEEP__"}' | Set-Content -LiteralPath $tmpDryCfg -Encoding UTF8
@@ -357,8 +345,8 @@ $sync.AppItems = @(
     [PSCustomObject]@{ Id = "fxsound";  Name = "FxSound";   StatusKey = "StatusAvailable"; IsSelected = $false }
 )
 $sync.UserTouchedApps = $false
-Set-WinForgePresetSelections -ProfileKey "EssentialFresh" -InitialSync
-Assert-True ((-not $sync.AppItems[0].IsSelected) -and $sync.AppItems[1].IsSelected) "Set-WinForgePresetSelections automatically excludes StatusInstalled apps cleanly"
+Set-WinForgeDefaultSelections -InitialSync
+Assert-True ((-not $sync.AppItems[0].IsSelected) -and (-not $sync.AppItems[1].IsSelected)) "Set-WinForgeDefaultSelections leaves apps unselected cleanly"
 $sync.AppItems = $null
 
 $hasSmartApps = (Get-Command Start-WinForgeAutoAppsScan).Parameters.ContainsKey("SmartSelect")
@@ -385,7 +373,7 @@ $mainSrc = Get-Content -LiteralPath (Join-Path $root "scripts\main.ps1") -Raw
 $cleanMain = ($mainSrc -notmatch 'WinForge Console active') -and ($mainSrc -notmatch 'Starting WinForge UI on dedicated STA runspace')
 Assert-True $cleanMain "Startup script scripts\main.ps1 omits amateur console banner noise"
 
-# 16. Runtime Sync, Dynamic Home Counts & Extended Headless CLI (-ListPresets / -Revert / -Help)
+# 16. Runtime Sync, Dynamic Home Counts & Extended Headless CLI (-Revert / -Help)
 $sync.AppItems = @([PSCustomObject]@{ Id = "dotnet8"; WingetId = "Microsoft.DotNet.DesktopRuntime.8"; StatusKey = "StatusAvailable"; IsSelected = $true })
 $sync.RuntimeItems = @([PSCustomObject]@{ Id = "dotnet8"; WingetId = "Microsoft.DotNet.DesktopRuntime.8"; StatusKey = "StatusRecommended"; IsSelected = $false })
 Sync-WinForgeRuntimeSelection -FromApps
@@ -397,16 +385,13 @@ $sync.AppItems = $null
 $sync.RuntimeItems = $null
 Assert-True ($appToRtOk -and $rtToAppOk) "Sync-WinForgeRuntimeSelection synchronizes Step 1 Apps and Step 2 Core Runtimes bi-directionally"
 
-$listRes = Invoke-WinForgeDistScript -Params @{ ListPresets = $true }
-$listOut = $listRes.Output
-$listOk = ($listRes.ExitCode -eq 0) -and ($listOut -match 'EssentialFresh') -and ($listOut -match 'DeveloperWorkstation')
-$revRes = Invoke-WinForgeDistScript -Params @{ Headless = $true; Preset = "EssentialFresh"; Revert = $true; DryRun = $true; NoElevation = $true }
+$revRes = Invoke-WinForgeDistScript -Params @{ Headless = $true; Revert = $true; DryRun = $true; NoElevation = $true }
 $revOut = $revRes.Output
 $revOk = ($revRes.ExitCode -eq 0) -and ($revOut -match 'TweakAction=Revert')
 $helpRes = Invoke-WinForgeDistScript -Params @{ Help = $true }
 $helpOut = $helpRes.Output
-$helpOk = ($helpRes.ExitCode -eq 0) -and ($helpOut -match 'WinForge CLI Usage')
-Assert-True ($listOk -and $revOk -and $helpOk) "Compiled dist\WinForge.cmd payload supports -ListPresets, -Revert -DryRun, and -Help cleanly"
+$helpOk = ($helpRes.ExitCode -eq 0) -and ($helpOut -match 'WinForge CLI Usage') -and (-not ($helpOut -match '-ListPresets|-Preset'))
+Assert-True ($revOk -and $helpOk) "Compiled dist\WinForge.cmd payload supports -Revert -DryRun and -Help cleanly (no -Preset/-ListPresets)"
 
 # 17. PS7 Appx Compat, IPv4 DNS Fallback, Config Import Sync & Winget LogSummary
 $hasAppxInit = ($null -ne (Get-Command Initialize-WinForgeAppxModule -ErrorAction SilentlyContinue)) -and (Initialize-WinForgeAppxModule -is [bool])
@@ -460,7 +445,7 @@ Assert-True ($zeroPersist -and ($sumText -match 'WinForge Summary') -and ($sumTe
 $mutexRes = Invoke-WinForgeWithLogMutex -Action { return "mutex_ok" }
 $startSrc = Get-Content -LiteralPath (Join-Path $root "scripts\start.ps1") -Raw
 $mainSrc = Get-Content -LiteralPath (Join-Path $root "scripts\main.ps1") -Raw
-$hasRevertSync = ($startSrc -match '\$Headless\s+-or\s+\$Config\s+-or\s+\$Preset\s+-or\s+\$DryRun\s+-or\s+\$Revert')
+$hasRevertSync = ($startSrc -match '\$Headless\s+-or\s+\$Config\s+-or\s+\$DryRun\s+-or\s+\$Revert')
 $autoSrc = Get-Content -LiteralPath (Join-Path $root "functions\Automation.ps1") -Raw
 $hasHeadlessBroadcast = ($mainSrc -match 'Invoke-WinForgeAutoShellRefresh') -and ($autoSrc -match 'Send-WinForgeShellSettingChange')
 $gpuProps = @($firstGpu.PSObject.Properties.Name)
@@ -708,15 +693,13 @@ $phase3CodeOk = ($scannersSrc34 -match 'GpuWuOffline') -and ($appsUiSrc34 -match
 $phase3XamlOk = (-not ($xamlUxRaw -match 'x:Name="BtnHomeReloadLast"')) -and ($xamlUxRaw -match 'x:Name="BorderReviewDiskWarn"') -and ($xamlUxRaw -match 'x:Name="ChkDryRunGui"') -and (-not ($xamlUxRaw -match 'x:Name="BtnPreviewPlan"')) -and ($xamlUxRaw -match 'ToolTip="\{Binding CardTooltip\}"')
 Assert-True ($rotDone -and $prevRotExists -and $tipOk -and $dryPrevOk -and $phase3CodeOk -and $phase3XamlOk) "Log rotation, CardTooltip WingetId/Cat, Dry-Run GUI preview, ScheduledTask/Offline GPU, mutual filter guard & batch warnings verified"
 
-# 35. 4 Presets (GamingLowLatency, MinimalPrivacy), CustomApps/Runtime/Scope Export-Import & Granular Headless DryRun
-$gamP = Resolve-WinForgePreset -PresetKey "GamingLowLatency"
-$minP = Resolve-WinForgePreset -PresetKey "MinimalPrivacy"
+# 35. Neutral defaults.json, CustomApps/Runtime/Scope Export-Import & Granular Headless DryRun
 $catAppSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 foreach ($ca in $sync.configs.applications) { $null = $catAppSet.Add($ca.Id) }
 $catTwSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 foreach ($ct in $sync.configs.tweaks) { $null = $catTwSet.Add($ct.Id) }
-$presetsValid = ($null -ne $gamP) -and ($null -ne $minP) -and (@($gamP.Apps | Where-Object { -not $catAppSet.Contains($_) }).Count -eq 0) -and (@($minP.Apps | Where-Object { -not $catAppSet.Contains($_) }).Count -eq 0) -and (@($gamP.Tweaks | Where-Object { -not $catTwSet.Contains($_) }).Count -eq 0) -and (@($minP.Tweaks | Where-Object { -not $catTwSet.Contains($_) }).Count -eq 0)
-$list4Ok = ($listRes.ExitCode -eq 0) -and ($listOut -match 'GamingLowLatency') -and ($listOut -match 'MinimalPrivacy')
+$presetsValid = ($null -ne $stdP) -and (@($stdP.Tweaks | Where-Object { -not $catTwSet.Contains($_) }).Count -eq 0)
+$list4Ok = (-not (Test-Path -LiteralPath (Join-Path $root "config\presets.json"))) -and (Test-Path -LiteralPath (Join-Path $root "config\defaults.json"))
 $custMock = Add-WinForgeCustomAppItem -WingetId "Custom.SnapshotVerifyTool" -Silent
 $sync.WingetScope = "user"
 $sync.SelectedUpdatePolicy = "SecurityOnly"
@@ -736,7 +719,7 @@ Remove-Item -LiteralPath $expPath35 -Force -ErrorAction SilentlyContinue
 $sync.AppItems = @($sync.AppItems | Where-Object { $_.Id -ne "Custom.SnapshotVerifyTool" })
 $sync.WingetScope = ""
 $sync.SelectedUpdatePolicy = "Keep"
-Assert-True ($presetsValid -and $list4Ok -and $expMetaOk -and $impMetaOk -and $headDry35Ok) "Gaming/Minimal presets, -ListPresets x4, CustomApps/Scope/UpdatePolicy config persistence & granular headless DryRun verified"
+Assert-True ($presetsValid -and $list4Ok -and $expMetaOk -and $impMetaOk -and $headDry35Ok) "defaults.json, CustomApps/Scope/UpdatePolicy config persistence & granular headless DryRun verified"
 
 # 36. Pre-Apply Registry Snapshot & True Original-State Restore Round-Trip
 $snapRegPath = "HKCU:\Software\WinForgeSnapshotRegTest"
@@ -950,7 +933,7 @@ Assert-True ($convTypesOk -and $defSnapOk -and $fmtArgsOk -and $unquotedExistsOk
 # 43. Extended Headless CLI Edge Cases (-Maintenance, -PowerPlan, Invalid -Config) & Full Repo ASCII Hygiene
 $maintDryRes = Invoke-WinForgeDistScript -Params @{ Headless = $true; Maintenance = "NetworkFlush"; DryRun = $true; NoElevation = $true }
 $maintDryOut = $maintDryRes.Output
-$maintDryOk = ($maintDryRes.ExitCode -eq 0) -and ($maintDryOut -match '\[DRY-RUN\] \[Maintenance\].*NetworkFlush') -and ($maintDryOut -notmatch 'EssentialFresh')
+$maintDryOk = ($maintDryRes.ExitCode -eq 0) -and ($maintDryOut -match '\[DRY-RUN\] \[Maintenance\].*NetworkFlush') -and ($maintDryOut -notmatch 'TweakAction=Apply')
 $pwrDryRes = Invoke-WinForgeDistScript -Params @{ Headless = $true; PowerPlan = "ULTIMATE"; DryRun = $true; NoElevation = $true }
 $pwrDryOut = $pwrDryRes.Output
 $pwrDryOk = ($pwrDryRes.ExitCode -eq 0) -and ($pwrDryOut -match '\[DRY-RUN\] \[PowerPlan\] powercfg /setactive ULTIMATE') -and ($pwrDryOut -notmatch 'TweakAction=Apply')
@@ -1119,7 +1102,7 @@ foreach ($lp48 in $localeProps) {
 $compValidOk = (Test-WinForgeComputerName -Name "WIN-DEV-01") -and (-not (Test-WinForgeComputerName -Name "")) -and (-not (Test-WinForgeComputerName -Name "-bad")) -and (-not (Test-WinForgeComputerName -Name "bad-")) -and (-not (Test-WinForgeComputerName -Name "123456")) -and (-not (Test-WinForgeComputerName -Name "TOO-LONG-HOSTNAME-16")) -and (-not (Test-WinForgeComputerName -Name "bad_name"))
 $compDry = Set-WinForgeComputerName -NewName "WIN-DEV-01" -DryRun
 $compSame = Set-WinForgeComputerName -NewName $env:COMPUTERNAME
-$compDryRes = Invoke-WinForgeDistScript -Params @{ Headless = $true; Preset = "EssentialFresh"; ComputerName = "WIN-DEV-01"; DryRun = $true; NoElevation = $true }
+$compDryRes = Invoke-WinForgeDistScript -Params @{ Headless = $true; ComputerName = "WIN-DEV-01"; DryRun = $true; NoElevation = $true }
 $compDryOut = $compDryRes.Output
 $compOk = $compValidOk -and $compDry.Success -and $compDry.DryRun -and $compSame.Success -and (-not $compSame.Changed) -and ($compDryRes.ExitCode -eq 0) -and ($compDryOut -match 'WIN-DEV-01')
 
@@ -1182,7 +1165,7 @@ foreach ($lp49 in $localeProps) {
 }
 
 $accLiveOk = $false
-# v1.0.0: pick a Recommended power tool (not in EssentialFresh) that lives in both Recommended and its native category
+# v1.0.0: pick a Recommended power tool that lives in both Recommended and its native category
 $pickCfg49 = $sync.configs.applications | Where-Object { $_.Id -eq "bitwarden" } | Select-Object -First 1
 $pickId49 = "bitwarden"; $pickCat49 = [string]$pickCfg49.Category; $pickName49 = [string]$pickCfg49.Name
 try {
@@ -1202,10 +1185,9 @@ try {
         }
     }
     $sync.CurrentLocale = "en-US"
-    $sync.SelectedHomeProfile = "EssentialFresh"
     $sync.SelectedAppCategoryKey = "Browsers"
     Initialize-WinForgeCatalogModels
-    Set-WinForgePresetSelections -ProfileKey "EssentialFresh" -InitialSync
+    Set-WinForgeDefaultSelections -InitialSync
     Update-WinForgeAppsView
 
     $groupsDef = @($sync.AppCategoryGroups)
@@ -1296,61 +1278,50 @@ foreach ($tid50 in $newTw50.Keys) {
         $rr50 = @($t50.Registry | Where-Object { $_.Path -eq $pp50[0] -and $_.Name -eq $pp50[1] })
         if ($rr50.Count -ne 1 -or $rr50[0].Type -ne "DWord" -or [string]::IsNullOrWhiteSpace([string]$rr50[0].DefaultValue)) { $newTwOk50 = $false }
     }
-    foreach ($pk50 in @($stdP, $devP, $gamP, $minP)) { if ($pk50.Tweaks -notcontains $tid50) { $newTwOk50 = $false } }
+    if ($stdP.Tweaks -notcontains $tid50) { $newTwOk50 = $false }
 }
 $subjective50 = @("FC_EnableDarkMode","FC_HideSearchfromTaskbar","FC_ShowSearchIconOnly","FC_DisableHibernation","WPFTweaksDisableIPv6","FC_DoNotIncludeDriversinUpdates")
 $subjAllExist50 = (@($subjective50 | Where-Object { $sync.configs.tweaks.Id -notcontains $_ }).Count -eq 0)
-$subjOk50 = $subjAllExist50 -and (@($stdP.Tweaks | Where-Object { $subjective50 -contains $_ }).Count -eq 0) -and (@($minP.Tweaks | Where-Object { $subjective50 -contains $_ }).Count -eq 0)
+$subjOk50 = $subjAllExist50 -and (@($stdP.Tweaks | Where-Object { $subjective50 -contains $_ }).Count -eq 0)
 $tweakIds50 = @($tw50 | ForEach-Object { [string]$_.Id })
-$presetIdsOk50 = $true
-foreach ($pk50 in @($stdP, $devP, $gamP, $minP)) {
-    if (@($pk50.Tweaks | Where-Object { $tweakIds50 -notcontains $_ }).Count -ne 0) { $presetIdsOk50 = $false }
-    if (@($pk50.Apps | Where-Object { $appIds50 -notcontains $_ }).Count -ne 0) { $presetIdsOk50 = $false }
-}
-$essApps50 = @("7zip","everything","fxsound","eartrumpet","twinkletray","localsend","notepadplus","vc2015_64","dotnet8")
-$essAppsOk50 = ($stdP.Apps.Count -eq $essApps50.Count) -and (@($essApps50 | Where-Object { $stdP.Apps -notcontains $_ }).Count -eq 0)
+$presetIdsOk50 = (@($stdP.Tweaks | Where-Object { $tweakIds50 -notcontains $_ }).Count -eq 0)
 $safeAdded50 = @("FC_EnableLongPaths","FC_ShowBSODDetails","FC_DoNotRestartDevicesAutomatically","FC_DoNotDownloadDeviceIconsandInfo","FC_HideDuplicateRemovableDrives")
 $optDropped50 = @("FC_DisableLocationTracking","FC_DisableFindMyDevice","FC_DisableGameBar","FC_DisableGameDVR","WPFTweaksDisableBGapps","FC_DisableStorageSense","WPFTweaksStorage")
-$bgOk50 = (@($safeAdded50 | Where-Object { $stdP.Tweaks -notcontains $_ }).Count -eq 0) -and (@($optDropped50 | Where-Object { $stdP.Tweaks -contains $_ }).Count -eq 0) -and ($stdP.Tweaks -contains "WPFTweaksTelemetry") -and ($stdP.Tweaks -contains "WPFTweaksWindowsAI") -and ($stdP.Tweaks -contains "WPFTweaksEdgeDebloat") -and ($minP.Tweaks -contains "WPFTweaksTelemetry")
-Assert-True (($tw50.Count -eq 121) -and $newTwOk50 -and $subjOk50 -and $presetIdsOk50 -and $essAppsOk50 -and $bgOk50) "v1.0.0 tweaks: 121 tweaks, 5 safe tweaks added, 7 side-effect tweaks kept optional, EssentialFresh apps curated (Essential: $($stdP.Apps.Count) apps/$($stdP.Tweaks.Count) tweaks, Minimal: $($minP.Tweaks.Count) tweaks)"
+$bgOk50 = (@($safeAdded50 | Where-Object { $stdP.Tweaks -notcontains $_ }).Count -eq 0) -and (@($optDropped50 | Where-Object { $stdP.Tweaks -contains $_ }).Count -eq 0) -and ($stdP.Tweaks -contains "WPFTweaksTelemetry") -and ($stdP.Tweaks -contains "WPFTweaksWindowsAI") -and ($stdP.Tweaks -contains "WPFTweaksEdgeDebloat")
+Assert-True (($tw50.Count -eq 121) -and $newTwOk50 -and $subjOk50 -and $presetIdsOk50 -and $bgOk50) "v1.0.0 tweaks: 121 tweaks, 5 safe tweaks added, 7 side-effect tweaks kept optional (defaults: $($stdP.Tweaks.Count) tweaks)"
 
-# 50c. No contradictory registry values across any selected preset (SettingsPageVisibility is token-merged by design)
+# 50c. No contradictory registry values in defaults.json (SettingsPageVisibility is token-merged by design)
 $conflicts50 = New-Object System.Collections.Generic.List[string]
-foreach ($pk50 in @($stdP, $devP, $gamP, $minP)) {
-    $seen50 = @{}
-    foreach ($tid50 in @($pk50.Tweaks | Select-Object -Unique)) {
-        $t50 = $tw50 | Where-Object { $_.Id -eq $tid50 } | Select-Object -First 1
-        foreach ($rr50 in @($t50.Registry)) {
-            if (-not $rr50 -or [string]$rr50.Name -eq "SettingsPageVisibility") { continue }
-            $key50 = ("{0}|{1}" -f $rr50.Path, $rr50.Name).ToLowerInvariant()
-            if ($seen50.ContainsKey($key50) -and [string]$seen50[$key50].V -ne [string]$rr50.ApplyValue) { $conflicts50.Add("$key50 : $($seen50[$key50].Id)=$($seen50[$key50].V) vs $tid50=$($rr50.ApplyValue)") }
-            elseif (-not $seen50.ContainsKey($key50)) { $seen50[$key50] = @{ Id = $tid50; V = $rr50.ApplyValue } }
-        }
+$seen50 = @{}
+foreach ($tid50 in @($stdP.Tweaks | Select-Object -Unique)) {
+    $t50 = $tw50 | Where-Object { $_.Id -eq $tid50 } | Select-Object -First 1
+    foreach ($rr50 in @($t50.Registry)) {
+        if (-not $rr50 -or [string]$rr50.Name -eq "SettingsPageVisibility") { continue }
+        $key50 = ("{0}|{1}" -f $rr50.Path, $rr50.Name).ToLowerInvariant()
+        if ($seen50.ContainsKey($key50) -and [string]$seen50[$key50].V -ne [string]$rr50.ApplyValue) { $conflicts50.Add("$key50 : $($seen50[$key50].Id)=$($seen50[$key50].V) vs $tid50=$($rr50.ApplyValue)") }
+        elseif (-not $seen50.ContainsKey($key50)) { $seen50[$key50] = @{ Id = $tid50; V = $rr50.ApplyValue } }
     }
 }
-Assert-True ($conflicts50.Count -eq 0) "Zero contradictory registry values across all 4 resolved presets (conflicts: $($conflicts50 -join '; '))"
+Assert-True ($conflicts50.Count -eq 0) "Zero contradictory registry values across defaults.json (conflicts: $($conflicts50 -join '; '))"
 
-# 50d. ServiceModes: all 9 safe services on EssentialFresh/MinimalPrivacy, inherited by Developer/Gaming, cloned into the UI queue, headless DryRun preview
+# 50d. ServiceModes: all 9 safe services in defaults.json, cloned into the UI queue, headless DryRun preview
 $safeSvc50 = @($sync.configs.services | Where-Object { $_.Recommendation -eq "safe" } | ForEach-Object { [string]$_.Name })
 $svcModesOk50 = ($safeSvc50.Count -eq 9)
-foreach ($pk50 in @($stdP, $devP, $gamP, $minP)) {
-    $sm50 = $pk50.ServiceModes
-    if ($null -eq $sm50) { $svcModesOk50 = $false; continue }
-    $smNames50 = if ($sm50 -is [System.Collections.IDictionary]) { @($sm50.Keys) } else { @($sm50.PSObject.Properties | ForEach-Object { $_.Name }) }
-    if ($smNames50.Count -ne 9 -or @($safeSvc50 | Where-Object { $smNames50 -notcontains $_ }).Count -ne 0) { $svcModesOk50 = $false }
-}
+$sm50 = $stdP.ServiceModes
+$smNames50 = if ($sm50 -is [System.Collections.IDictionary]) { @($sm50.Keys) } else { @($sm50.PSObject.Properties | ForEach-Object { $_.Name }) }
+$svcModesOk50 = $svcModesOk50 -and ($smNames50.Count -eq 9) -and (@($safeSvc50 | Where-Object { $smNames50 -notcontains $_ }).Count -eq 0)
 $svcDiag50 = if ($stdP.ServiceModes -is [System.Collections.IDictionary]) { $stdP.ServiceModes["DiagTrack"] } else { $stdP.ServiceModes.DiagTrack }
 $svcWer50 = if ($stdP.ServiceModes -is [System.Collections.IDictionary]) { $stdP.ServiceModes["WerSvc"] } else { $stdP.ServiceModes.WerSvc }
 $svcModesOk50 = $svcModesOk50 -and ($svcDiag50 -eq "Disabled") -and ($svcWer50 -eq "Manual")
 
 $sync.AppItems = @([PSCustomObject]@{ Id = "7zip"; Name = "7-Zip"; StatusKey = "StatusAvailable"; IsSelected = $false })
 $sync.UserTouchedApps = $false
-Set-WinForgePresetSelections -ProfileKey "EssentialFresh" -InitialSync
+Set-WinForgeDefaultSelections -InitialSync
 $queued50 = $sync["SelectedServiceModes"]
 $cloneOk50 = ($null -ne $queued50) -and ($queued50["DiagTrack"] -eq "Disabled") -and (@($queued50.Keys).Count -eq 9)
 if ($cloneOk50) {
     $queued50["DiagTrack"] = "Manual"
-    $presetRaw50 = $sync.configs.presets.EssentialFresh.ServiceModes
+    $presetRaw50 = $sync.configs.defaults.ServiceModes
     $cloneOk50 = ([string]$presetRaw50.DiagTrack -eq "Disabled")
 }
 $qFnOk50 = ($null -ne (Get-Command Get-WinForgeQueuedServiceModes -ErrorAction SilentlyContinue))
@@ -1361,7 +1332,7 @@ $sync.AppItems = $null
 $svcDry50 = $dryOut
 $svcDryExit50 = $dryExit
 $svcDryOk50 = ($svcDryExit50 -eq 0) -and ($svcDry50 -match 'DiagTrack=Disabled') -and ($svcDry50 -match 'WerSvc=Manual')
-Assert-True ($svcModesOk50 -and $cloneOk50 -and $qFnOk50 -and $clearedOk50 -and $svcDryOk50) "Preset ServiceModes: 9 safe services inherited by all presets, cloned into UI queue (non-mutating), cleared on reset, headless DryRun lists Name=Mode (ExitCode: $svcDryExit50)"
+Assert-True ($svcModesOk50 -and $cloneOk50 -and $qFnOk50 -and $clearedOk50 -and $svcDryOk50) "Default ServiceModes: 9 safe services cloned into UI queue (non-mutating), cleared on reset, headless DryRun lists Name=Mode (ExitCode: $svcDryExit50)"
 
 # 50e. Appx debloat auto-selection: non-essential bloat pre-selected, core Windows utilities stay optional
 $dbl50 = @($sync.configs.appx_debloat)
@@ -1418,8 +1389,8 @@ if (Test-Path -LiteralPath $cmdLauncherPath52) {
     if (-not (Test-Path -LiteralPath $cmdIsoDir52)) { New-Item -ItemType Directory -Force -Path $cmdIsoDir52 | Out-Null }
     $cmdIsoFile52 = Join-Path $cmdIsoDir52 "WinForge.cmd"
     Copy-Item -LiteralPath $cmdLauncherPath52 -Destination $cmdIsoFile52 -Force
-    $cmdHelpOut52 = (& cmd.exe /c "`"$cmdIsoFile52`" -ListPresets" 2>&1) -join "`n"
-    $cmdStandaloneOk52 = ($LASTEXITCODE -eq 0) -and ($cmdHelpOut52 -match 'EssentialFresh') -and ($cmdHelpOut52 -match 'DeveloperWorkstation')
+    $cmdHelpOut52 = (& cmd.exe /c "`"$cmdIsoFile52`" -Help" 2>&1) -join "`n"
+    $cmdStandaloneOk52 = ($LASTEXITCODE -eq 0) -and ($cmdHelpOut52 -match 'WinForge CLI Usage') -and (-not ($cmdHelpOut52 -match 'EssentialFresh|DeveloperWorkstation|ListPresets|-Preset'))
     Remove-Item -LiteralPath $cmdIsoDir52 -Recurse -Force -ErrorAction SilentlyContinue
 }
 $cmdLauncherOk52 = (Test-Path -LiteralPath $cmdLauncherPath52) -and ((Get-Content -LiteralPath $cmdLauncherPath52 -Raw) -match 'ExecutionPolicy Bypass') -and ($cmdStandaloneOk52)
@@ -1467,10 +1438,10 @@ if ($expressXamlOk54) {
         )
         $prevTel54 = $sync.LastTelemetry
         $sync.LastTelemetry = [PSCustomObject]@{ HasBattery = $true }
-        Set-WinForgeExpressRecommendedDefaults -ProfileKey "EssentialFresh"
+        Set-WinForgeExpressRecommendedDefaults
         $lapOk54 = ($sync.SelectedPowerPlanGuid -eq "")
         $sync.LastTelemetry = [PSCustomObject]@{ HasBattery = $false }
-        Set-WinForgeExpressRecommendedDefaults -ProfileKey "EssentialFresh"
+        Set-WinForgeExpressRecommendedDefaults
         $defOk54 = $lapOk54 -and ($sync.SelectedSmartMaintenance -eq $true) -and ($sync.SelectedPowerPlanGuid -eq "ULTIMATE") -and ($sync.SelectedHostsGuard -eq $true) -and ($sync.SelectedDns -eq "__AUTO__") -and ($sync.SelectedCleanCache -eq $true)
         $sync.LastTelemetry = $prevTel54
         Set-WinForgeExpressHomeView -ShowModules $true
@@ -1500,7 +1471,7 @@ $sync.SelectedSmartMaintenance = $false; $sync.SelectedDns = "__KEEP__"
 $null = Import-WinForgeConfig -FilePath $cfg54
 $cfgOk54 = ($json54.SmartMaintenance -eq $true) -and ($json54.Dns -eq "__AUTO__") -and ($sync.SelectedSmartMaintenance -eq $true) -and ($sync.SelectedDns -eq "__AUTO__")
 Remove-Item -LiteralPath $cfg54 -Force -ErrorAction SilentlyContinue
-$hlDry54 = (& cmd.exe /c "`"$cmdLauncherPath52`" -Headless -Preset EssentialFresh -DryRun -NoElevation" 2>&1) -join "`n"
+$hlDry54 = (& cmd.exe /c "`"$cmdLauncherPath52`" -Headless -DryRun -NoElevation" 2>&1) -join "`n"
 Assert-True ($smFnOk54 -and $smDryOk54 -and $autoDnsOk54 -and $expressXamlOk54 -and $expressUiOk54 -and $cfgOk54 -and ($LASTEXITCODE -eq 0)) "Wave 54: Win11Debloat Express flow, Smart Maintenance, Ultimate Power, Hosts Guard & Auto-Fastest DNS verified"
 
 # 55. Express-Only Navigation (Home -> Apps -> Review & Apply)
@@ -1525,7 +1496,7 @@ if ($sideXamlOk55) {
         $sync.UserTouchedApps = $false
         $prevApps55 = $sync.AppItems
         $sync.AppItems = @([PSCustomObject]@{ Id = "7zip"; Name = "7-Zip"; Category = "Utilities"; IsSelected = $true })
-        Set-WinForgePresetSelections -ProfileKey "EssentialFresh" -InitialSync
+        Set-WinForgeDefaultSelections -InitialSync
         $noDefAppsOk55 = (-not $sync.AppItems[0].IsSelected)
         $sync.AppItems = $prevApps55
         $sync.NoDefaultAppsInGui = $false

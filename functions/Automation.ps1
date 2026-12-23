@@ -506,7 +506,7 @@ function Start-WinForgeAutoTweaksScan {
             $t.StateBg = $pal.Bg; $t.StateDot = $pal.Dot; $t.StateFg = $pal.Fg
         }
         if ($doS -and (-not $sync.UserOverrodeSelections)) {
-            Set-WinForgePresetSelections -ProfileKey "EssentialFresh" -InitialSync
+            Set-WinForgeDefaultSelections -InitialSync
         } else {
             if ($doS) {
                 foreach ($t in $sync.TweakItems) {

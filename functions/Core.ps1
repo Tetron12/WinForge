@@ -168,44 +168,13 @@ function Set-WinForgeRegistryValue {
     }
 }
 
-function Resolve-WinForgePreset {
-    <# Resolves a setup preset and recursively inherits Apps, Tweaks, ServiceModes, and cleanup defaults via Extends. #>
-    param(
-        [Parameter(Mandatory = $true)][string]$PresetKey,
-        [string[]]$Visited = @()
-    )
-
-    if (-not ($sync["configs"] -and $sync["configs"]["presets"] -and $sync["configs"]["presets"].PSObject.Properties[$PresetKey])) {
+function Get-WinForgeDefaults {
+    <# Returns the default safe tweaks, bloatware flag, and telemetry service modes from config/defaults.json. #>
+    if (-not ($sync["configs"] -and $sync["configs"]["defaults"])) {
         return $null
     }
-    if ($Visited -contains $PresetKey) {
-        throw "Circular preset inheritance detected at '$PresetKey'."
-    }
-
-    $raw = $sync["configs"]["presets"].PSObject.Properties[$PresetKey].Value
-    $appsList = New-Object System.Collections.Generic.List[string]
-    $tweaksList = New-Object System.Collections.Generic.List[string]
-    $seenApps = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    $seenTweaks = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $raw = $sync["configs"]["defaults"]
     $svcModes = @{}
-    $debloatSafe = [bool]($raw.PSObject.Properties["DebloatDefaultSafe"] -and $raw.DebloatDefaultSafe)
-
-    if ($raw.PSObject.Properties["Extends"] -and -not [string]::IsNullOrWhiteSpace($raw.Extends)) {
-        $parent = Resolve-WinForgePreset -PresetKey ([string]$raw.Extends) -Visited ($Visited + $PresetKey)
-        if ($parent) {
-            foreach ($pa in $parent.Apps) { if ($seenApps.Add($pa)) { $appsList.Add($pa) } }
-            foreach ($pt in $parent.Tweaks) { if ($seenTweaks.Add($pt)) { $tweaksList.Add($pt) } }
-            if ($parent.PSObject.Properties["ServiceModes"] -and $parent.ServiceModes) {
-                foreach ($pk in $parent.ServiceModes.Keys) {
-                    $svcModes[[string]$pk] = [string]$parent.ServiceModes[$pk]
-                }
-            }
-            $debloatSafe = ($debloatSafe -or [bool]$parent.DebloatDefaultSafe)
-        }
-    }
-
-    if ($raw.PSObject.Properties["Apps"] -and $raw.Apps) { foreach ($a in $raw.Apps) { if ($a -and $seenApps.Add($a)) { $appsList.Add($a) } } }
-    if ($raw.PSObject.Properties["Tweaks"] -and $raw.Tweaks) { foreach ($t in $raw.Tweaks) { if ($t -and $seenTweaks.Add($t)) { $tweaksList.Add($t) } } }
     if ($raw.PSObject.Properties["ServiceModes"] -and $raw.ServiceModes) {
         foreach ($sp in $raw.ServiceModes.PSObject.Properties) {
             if ($sp.Value -in @("Automatic", "Manual", "Disabled")) {
@@ -213,16 +182,10 @@ function Resolve-WinForgePreset {
             }
         }
     }
-
     return [PSCustomObject]@{
-        Key                = $PresetKey
-        Name               = if ($raw.PSObject.Properties["Name"]) { [string]$raw.Name } else { $PresetKey }
-        Description        = if ($raw.PSObject.Properties["Description"]) { [string]$raw.Description } else { "" }
-        Extends            = if ($raw.PSObject.Properties["Extends"]) { [string]$raw.Extends } else { "" }
-        Apps               = @($appsList)
-        Tweaks             = @($tweaksList)
+        Tweaks             = if ($raw.PSObject.Properties["Tweaks"] -and $raw.Tweaks) { @($raw.Tweaks | ForEach-Object { [string]$_ }) } else { @() }
         ServiceModes       = $svcModes
-        DebloatDefaultSafe = $debloatSafe
+        DebloatDefaultSafe = [bool]($raw.PSObject.Properties["DebloatDefaultSafe"] -and $raw.DebloatDefaultSafe)
     }
 }
 
@@ -753,7 +716,6 @@ function Export-WinForgeConfig {
         $payload = [ordered]@{
             ExportedAt      = (Get-Date).ToString("o")
             Locale          = $sync["CurrentLocale"]
-            Profile         = "EssentialFresh"
             WizardStep      = $wizardStepOut
             Apps            = @($appsOut | Where-Object { $_ })
             CustomApps      = @($customAppsOut | Where-Object { $_ })

@@ -7,8 +7,6 @@
     DoH DNS configuration, and 24-language localized WPF interface.
 .PARAMETER Config
     Path to an exported JSON profile file to apply headlessly.
-.PARAMETER Preset
-    Built-in setup profile key to apply headlessly (EssentialFresh, DeveloperWorkstation, GamingLowLatency, or MinimalPrivacy).
 .PARAMETER Locale
     Preferred UI/log locale code (for example, en-US, tr-TR, de-DE, ja-JP).
 .PARAMETER NoElevation
@@ -20,11 +18,9 @@
 .PARAMETER DryRunGui
     Launches the interactive WPF wizard with Dry-Run simulation mode pre-enabled so no changes are applied to Windows.
 .PARAMETER Revert
-    Reverts tweaks defined in the target preset or JSON configuration in headless mode.
+    Reverts tweaks in the default setup or JSON configuration in headless mode.
 .PARAMETER SkipRestorePoint
     Skips automatic System Restore Point creation during headless execution.
-.PARAMETER ListPresets
-    Lists built-in setup presets with application and tweak counts, then exits.
 .PARAMETER WingetScope
     Optional Winget installation scope override for headless runs (user or machine).
 .PARAMETER RestoreSnapshot
@@ -41,8 +37,8 @@
     .\WinForge.ps1
     Launches the interactive WPF setup wizard.
 .EXAMPLE
-    .\WinForge.ps1 -Headless -Preset DeveloperWorkstation -DryRun
-    Previews all Developer preset applications, cleanup targets, and tweaks without changing Windows.
+    .\WinForge.cmd -Headless -DryRun
+    Previews all default tweaks, cleanup targets, and services without changing Windows.
 .EXAMPLE
     .\WinForge.ps1 -Headless -Config .\winforge-profile.json -SkipRestorePoint
     Applies a custom exported profile JSON headlessly without creating a restore point.
@@ -52,8 +48,6 @@
 [CmdletBinding()]
 param(
     [string]$Config = "",
-    [ValidateSet("", "EssentialFresh", "DeveloperWorkstation", "GamingLowLatency", "MinimalPrivacy")]
-    [string]$Preset = "",
     [string]$Locale = "",
     [switch]$NoElevation,
     [switch]$Headless,
@@ -61,7 +55,6 @@ param(
     [switch]$DryRunGui,
     [switch]$Revert,
     [switch]$SkipRestorePoint,
-    [switch]$ListPresets,
     [ValidateSet("", "user", "machine")]
     [string]$WingetScope = "",
     [switch]$RestoreSnapshot,
@@ -265,7 +258,7 @@ function Resolve-WinForgeElevationScript {
 }
 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $Help -and -not $ListPresets -and -not $DryRun -and -not $DryRunGui -and -not $NoElevation -and -not $isAdmin) {
+if (-not $Help -and -not $DryRun -and -not $DryRunGui -and -not $NoElevation -and -not $isAdmin) {
     $entryForElev = Resolve-WinForgeElevationScript -CurrentPath $PSCommandPath -WorkDir $logDir
     if ($entryForElev) {
         $elevParams = @{}
@@ -274,7 +267,7 @@ if (-not $Help -and -not $ListPresets -and -not $DryRun -and -not $DryRunGui -an
         }
         $psCmd = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
 
-        if ($Headless -or $Config -or $Preset -or $DryRun -or $Revert -or $RestoreSnapshot -or $PowerPlan -or $Maintenance -or $ComputerName) {
+        if ($Headless -or $Config -or $DryRun -or $Revert -or $RestoreSnapshot -or $PowerPlan -or $Maintenance -or $ComputerName) {
             try {
                 $enc = New-WinForgeElevationCommand -ScriptPath $entryForElev -Parameters $elevParams -HeadlessMode
                 if (-not $PSCommandPath) { $env:WINFORGE_TMP_ENTRY = $entryForElev }
@@ -335,7 +328,7 @@ try {
 } catch { }
 
 # Hide console window smoothly when launching interactive WPF GUI (CLI modes keep stdout intact)
-if (-not $Help -and -not $ListPresets -and -not $Headless -and -not $DryRun -and -not $Revert -and -not $RestoreSnapshot -and -not $PowerPlan -and -not $Maintenance -and -not $ComputerName -and -not $Config -and -not $Preset) {
+if (-not $Help -and -not $Headless -and -not $DryRun -and -not $Revert -and -not $RestoreSnapshot -and -not $PowerPlan -and -not $Maintenance -and -not $ComputerName -and -not $Config) {
     try {
         Add-Type -Namespace WinForgeNative -Name ConsoleUtil -MemberDefinition @'
 [System.Runtime.InteropServices.DllImport("kernel32.dll")]

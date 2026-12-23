@@ -50,11 +50,9 @@ Double-click `WinForge.cmd` to start. UAC elevation re-extracts and verifies the
 .\dist\WinForge.cmd
 .\dist\WinForge.cmd -DryRunGui
 
-# Built-in presets: EssentialFresh | DeveloperWorkstation | GamingLowLatency | MinimalPrivacy
-.\dist\WinForge.cmd -ListPresets
-.\dist\WinForge.cmd -Headless -Preset EssentialFresh -DryRun
-.\dist\WinForge.cmd -Headless -Preset DeveloperWorkstation
-.\dist\WinForge.cmd -Headless -Preset EssentialFresh -Revert
+# Preview or revert the default safe setup headlessly
+.\dist\WinForge.cmd -Headless -DryRun
+.\dist\WinForge.cmd -Headless -Revert
 
 # Custom profile JSON, rollback, maintenance & help
 .\dist\WinForge.cmd -Headless -Config .\winforge-profile.json -WingetScope user -SkipRestorePoint

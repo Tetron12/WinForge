@@ -43,7 +43,7 @@ foreach ($f in $funcFiles) {
     Add-WinForgeChunk ([System.IO.File]::ReadAllText($f.FullName, $utf8Read))
 }
 
-# 3. Embed all JSON configs (Fastest gzip + Base64 for rapid builds & compact bundle; skip heavy payloads on -Help/-ListPresets)
+# 3. Embed all JSON configs (Optimal gzip + Base64 for compact bundle; skip heavy payloads on -Help/-Headless)
 Add-WinForgeChunk @'
 function Expand-WinForgeGzipJson {
     param([Parameter(Mandatory = $true)][string]$Base64Gzip)
@@ -76,7 +76,7 @@ foreach ($c in $cfgFiles) {
     $b64Gz = [Convert]::ToBase64String($msOut.ToArray())
     $msOut.Dispose()
     if ($c.BaseName -eq "catalog_i18n") {
-        # Deferred until ContentRendered in GUI; skipped entirely for -Help/-ListPresets/-Headless
+        # Deferred until ContentRendered in GUI; skipped entirely for -Help/-Headless
         $deferredLines.Add("        `$sync.LazyGzipConfigs['catalog_i18n'] = '$b64Gz'")
     } elseif ($c.BaseName -eq "app_icons") {
         $skipForCliLines.Add("        `$sync.configs.app_icons = Expand-WinForgeGzipJson '$b64Gz'")
@@ -85,7 +85,7 @@ foreach ($c in $cfgFiles) {
     }
 }
 if ($skipForCliLines.Count -gt 0 -or $deferredLines.Count -gt 0) {
-    $null = $sb.Append("    if (-not `$ListPresets -and -not `$Headless) {`r`n")
+    $null = $sb.Append("    if (-not `$Headless) {`r`n")
     foreach ($sl in $skipForCliLines) { $null = $sb.Append($sl).Append("`r`n") }
     foreach ($dl in $deferredLines) { $null = $sb.Append($dl).Append("`r`n") }
     $null = $sb.Append("    }`r`n")
@@ -101,7 +101,7 @@ $assetsObj = [ordered]@{
     XboxPng     = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root "assets\icon_xbox.png")))
 }
 $assetsJson = $assetsObj | ConvertTo-Json -Compress
-$null = $sb.Append("if (-not `$Help -and -not `$ListPresets -and -not `$Headless) {`r`n`$sync.configs.assets = @'`r`n")
+$null = $sb.Append("if (-not `$Help -and -not `$Headless) {`r`n`$sync.configs.assets = @'`r`n")
 $null = $sb.Append($assetsJson)
 $null = $sb.Append("`r`n'@ | ConvertFrom-Json`r`n}`r`n")
 

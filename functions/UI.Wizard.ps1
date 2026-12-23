@@ -144,50 +144,39 @@ function Set-WinForgeWizardStep {
     }
 }
 
-# === 2. Express Recommended Defaults & Presets ===
+# === 2. Default Safe Selections ===
 
-function Set-WinForgePresetSelections {
-    <# Applies a preset's safe tweaks, bloatware list, and telemetry service modes (Apps stay unselected in GUI). #>
-    param(
-        [string]$ProfileKey,
-        [switch]$InitialSync
-    )
+function Set-WinForgeDefaultSelections {
+    <# Applies the default safe tweaks, bloatware list, and telemetry service modes (Apps stay unselected in GUI). #>
+    param([switch]$InitialSync)
 
-    if ([string]::IsNullOrWhiteSpace($ProfileKey) -or $ProfileKey -eq "Custom") { return }
-    $preset = Resolve-WinForgePreset -PresetKey $ProfileKey
-    if (-not $preset) { return }
+    $defaults = Get-WinForgeDefaults
+    if (-not $defaults) { return }
     if (-not $InitialSync) { $sync.UserOverrodeSelections = $true }
 
     if ($sync.AppItems -and (-not ($InitialSync -and $sync.UserTouchedApps))) {
-        $skipPresetApps = [bool]($sync.NoDefaultAppsInGui)
         foreach ($a in $sync.AppItems) {
-            $a.IsSelected = ((-not $skipPresetApps) -and ($preset.Apps -contains $a.Id) -and (-not (Test-WinForgeAppInstalled $a)))
+            $a.IsSelected = $false
         }
         Sync-WinForgeRuntimeSelection -FromApps
         Update-WinForgeAppsView
     }
     if ($sync.TweakItems) {
         foreach ($t in $sync.TweakItems) {
-            $want = ($preset.Tweaks -contains $t.Id)
+            $want = ($defaults.Tweaks -contains $t.Id)
             $t.IsSelected = ($want -and ($t.StateKey -ne "StatusApplied"))
         }
     }
     if ($sync.DebloatItems) {
         foreach ($d in $sync.DebloatItems) {
             $isPres = if ($sync.InstalledAppxSet) { $sync.InstalledAppxSet.Contains($d.PackageId) } else { $true }
-            $d.IsSelected = ($preset.DebloatDefaultSafe -and $d.SelectedByDefault -and $isPres)
+            $d.IsSelected = ($defaults.DebloatDefaultSafe -and $d.SelectedByDefault -and $isPres)
         }
     }
     $svcModes = @{}
-    if ($preset.PSObject.Properties["ServiceModes"] -and $preset.ServiceModes) {
-        if ($preset.ServiceModes -is [System.Collections.IDictionary]) {
-            foreach ($sk in $preset.ServiceModes.Keys) {
-                if ($sk -and $preset.ServiceModes[$sk]) { $svcModes[[string]$sk] = [string]$preset.ServiceModes[$sk] }
-            }
-        } else {
-            foreach ($sp in $preset.ServiceModes.PSObject.Properties) {
-                if ($sp.Name -and $sp.Value) { $svcModes[[string]$sp.Name] = [string]$sp.Value }
-            }
+    if ($defaults.ServiceModes) {
+        foreach ($sk in $defaults.ServiceModes.Keys) {
+            if ($sk -and $defaults.ServiceModes[$sk]) { $svcModes[[string]$sk] = [string]$defaults.ServiceModes[$sk] }
         }
     }
     $sync["SelectedServiceModes"] = $svcModes
@@ -200,10 +189,7 @@ function Set-WinForgePresetSelections {
 
 function Set-WinForgeExpressRecommendedDefaults {
     <# Prepares safe default setup: Smart Maintenance, Bloatware, Safe Tweaks, Battery-aware Power Plan, Hosts Guard, Auto-Fastest DNS & Post-Setup Cache Cleanup. #>
-    param([string]$ProfileKey = "EssentialFresh")
-    if ([string]::IsNullOrWhiteSpace($ProfileKey) -or $ProfileKey -eq "Custom") { $ProfileKey = "EssentialFresh" }
-
-    Set-WinForgePresetSelections -ProfileKey $ProfileKey
+    Set-WinForgeDefaultSelections
     $hasBattery = $false
     if ($sync.LastTelemetry -and $null -ne $sync.LastTelemetry.HasBattery) {
         $hasBattery = [bool]$sync.LastTelemetry.HasBattery

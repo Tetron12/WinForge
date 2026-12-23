@@ -286,16 +286,15 @@ function Invoke-WinForgeHeadlessPlan {
 if ($Help) {
     Write-Host @"
 WinForge CLI Usage:
-  .\WinForge.cmd                                              Launch WPF Wizard GUI
-  .\WinForge.cmd -ListPresets                                 List built-in setup presets
-  .\WinForge.cmd -Headless -Preset DeveloperWorkstation         Apply Developer preset headlessly
-  .\WinForge.cmd -Headless -Preset GamingLowLatency -DryRun   Preview Gaming preset safely
-  .\WinForge.cmd -Headless -Preset EssentialFresh -Revert     Revert tweaks in a preset
-  .\WinForge.cmd -Headless -Config .\profile.json             Apply custom JSON profile
-  .\WinForge.cmd -Headless -RestoreSnapshot                   Restore pre-WinForge registry snapshot
-  .\WinForge.cmd -Headless -PowerPlan ULTIMATE                Switch active Windows power plan
-  .\WinForge.cmd -Headless -Maintenance SystemHealth          Run SystemHealth, WingetReset, or NetworkFlush
-  .\WinForge.cmd -Headless -ComputerName DEV-PC               Rename Windows computer (NetBIOS 1-15 chars)
+  .\WinForge.cmd                                    Launch WPF GUI
+  .\WinForge.cmd -DryRunGui                         Launch WPF GUI in Test mode
+  .\WinForge.cmd -Headless -DryRun                  Preview default setup safely
+  .\WinForge.cmd -Headless -Revert                  Revert default tweaks
+  .\WinForge.cmd -Headless -Config .\profile.json   Apply custom JSON profile
+  .\WinForge.cmd -Headless -RestoreSnapshot         Restore pre-WinForge registry snapshot
+  .\WinForge.cmd -Headless -PowerPlan ULTIMATE      Switch active Windows power plan
+  .\WinForge.cmd -Headless -Maintenance SystemHealth Run SystemHealth, WingetReset, or NetworkFlush
+  .\WinForge.cmd -Headless -ComputerName DEV-PC     Rename Windows computer (NetBIOS 1-15 chars)
   Flags: -Locale <code> | -WingetScope user|machine | -SkipRestorePoint | -NoElevation | -Help
 "@
     if (Get-Command Remove-WinForgeSelfRuntime -ErrorAction SilentlyContinue) { Remove-WinForgeSelfRuntime }
@@ -303,21 +302,8 @@ WinForge CLI Usage:
     return
 }
 
-if ($ListPresets) {
-    $presetKeys = if ($sync.configs -and $sync.configs.presets) { @($sync.configs.presets.PSObject.Properties.Name) } else { @("EssentialFresh", "DeveloperWorkstation", "GamingLowLatency", "MinimalPrivacy") }
-    foreach ($pk in $presetKeys) {
-        $pr = Resolve-WinForgePreset -PresetKey $pk
-        if ($pr) {
-            Write-Host ("{0,-22} Apps: {1,3}  Tweaks: {2,3}  CleanupSafe: {3}" -f $pk, $pr.Apps.Count, $pr.Tweaks.Count, [bool]$pr.DebloatDefaultSafe)
-        }
-    }
-    if (Get-Command Remove-WinForgeSelfRuntime -ErrorAction SilentlyContinue) { Remove-WinForgeSelfRuntime }
-    if ($env:WINFORGE_HEADLESS_CHILD -eq "1" -or $script:WinForgeIsFileProcess) { exit 0 }
-    return
-}
-
 # Headless CLI Execution Mode
-if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $RestoreSnapshot -or $PowerPlan -or $Maintenance -or $ComputerName) {
+if ($Headless -or $Config -or $DryRun -or $Revert -or $RestoreSnapshot -or $PowerPlan -or $Maintenance -or $ComputerName) {
     $sync.CurrentLocale = Resolve-WinForgeLocale -RequestedLocale $Locale
     if ($WingetScope) { $sync.WingetScope = $WingetScope }
     Write-WinForgeLog -Component "Headless" -Message "Starting headless WinForge execution (Locale: $($sync.CurrentLocale), DryRun: $([bool]$DryRun), Revert: $([bool]$Revert), RestoreSnapshot: $([bool]$RestoreSnapshot))..."
@@ -341,19 +327,17 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $RestoreSnapsh
             $headlessOk = $false
         }
     }
-    if ($ComputerName -and -not $Config -and -not $Preset) {
+    if ($ComputerName -and -not $Config) {
         $cnOut = Set-WinForgeComputerName -NewName $ComputerName -DryRun:$DryRun
         if (-not $cnOut.Success) { $headlessOk = $false }
     }
-    $targetPreset = if ($Preset) { $Preset } elseif (($DryRun -or $Revert) -and -not $Config -and -not $RestoreSnapshot -and -not $Maintenance -and -not $PowerPlan -and -not $ComputerName) { "EssentialFresh" } else { "" }
-    if ($targetPreset) {
-        $pObj = Resolve-WinForgePreset -PresetKey $targetPreset
-        if (-not $pObj) {
-            Write-WinForgeLog -Level "ERROR" -Component "Headless" -Message "Unknown preset '$targetPreset'."
+    if (($DryRun -or $Revert) -and -not $Config -and -not $RestoreSnapshot -and -not $Maintenance -and -not $PowerPlan -and -not $ComputerName) {
+        $defObj = Get-WinForgeDefaults
+        if (-not $defObj) {
+            Write-WinForgeLog -Level "ERROR" -Component "Headless" -Message "Default configuration (config/defaults.json) not loaded."
             $headlessOk = $false
         } else {
-            $presetSvcs = if ($pObj.PSObject.Properties["ServiceModes"] -and $pObj.ServiceModes) { $pObj.ServiceModes } else { @{} }
-            if (-not (Invoke-WinForgeHeadlessPlan -Apps ([string[]]$pObj.Apps) -Tweaks ([string[]]$pObj.Tweaks) -DebloatSafe ([bool]$pObj.DebloatDefaultSafe) -ServiceModes $presetSvcs -WingetScope $WingetScope -ComputerName $ComputerName -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
+            if (-not (Invoke-WinForgeHeadlessPlan -Apps @() -Tweaks ([string[]]$defObj.Tweaks) -DebloatSafe ([bool]$defObj.DebloatDefaultSafe) -ServiceModes $defObj.ServiceModes -WingetScope $WingetScope -ComputerName $ComputerName -DryRun:$DryRun -Revert:$Revert -SkipRestorePoint:$SkipRestorePoint)) {
                 $headlessOk = $false
             }
         }

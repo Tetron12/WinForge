@@ -203,7 +203,7 @@ function Show-WinForgeUI {
     if ($sync.Controls["BtnHomeExpressStart"]) {
         $sync.Controls["BtnHomeExpressStart"].Add_Click({
             $sync.IsExpressMode = $true
-            Set-WinForgeExpressRecommendedDefaults -ProfileKey "EssentialFresh"
+            Set-WinForgeExpressRecommendedDefaults
             Set-WinForgeExpressHomeView -ShowModules $true
             if ((-not $sync.DnsBenchmarkStarted) -and (Get-Command Start-WinForgeAutoDnsBenchmark -ErrorAction SilentlyContinue)) {
                 $sync.DnsBenchmarkStarted = $true
@@ -519,7 +519,7 @@ function Show-WinForgeUI {
                 $sync.ImportedAutoApply = $false
             }
         } else {
-            Set-WinForgePresetSelections -ProfileKey "EssentialFresh" -InitialSync
+            Set-WinForgeDefaultSelections -InitialSync
         }
 
         Start-WinForgeAutoStartup
