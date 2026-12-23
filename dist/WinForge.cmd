@@ -8988,12 +8988,12 @@ $sync.XamlText = @'
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ProgressBar">
-                        <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="3" ClipToBounds="True">
+                        <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="1" ClipToBounds="True">
                             <Grid>
-                                <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" CornerRadius="3"/>
-                                <Border x:Name="IndeterminatePill" HorizontalAlignment="Left" Width="62" Background="{TemplateBinding Foreground}" CornerRadius="3" Visibility="Collapsed">
+                                <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" CornerRadius="1"/>
+                                <Border x:Name="IndeterminatePill" HorizontalAlignment="Left" Width="180" Background="{TemplateBinding Foreground}" CornerRadius="1" Visibility="Collapsed">
                                     <Border.RenderTransform>
-                                        <TranslateTransform x:Name="IndetShift" X="-64"/>
+                                        <TranslateTransform x:Name="IndetShift" X="-190"/>
                                     </Border.RenderTransform>
                                 </Border>
                             </Grid>
@@ -9005,7 +9005,7 @@ $sync.XamlText = @'
                                 <Trigger.EnterActions>
                                     <BeginStoryboard x:Name="IndetBoard">
                                         <Storyboard RepeatBehavior="Forever">
-                                            <DoubleAnimation Storyboard.TargetName="IndetShift" Storyboard.TargetProperty="X" From="-66" To="188" Duration="0:0:1.15">
+                                            <DoubleAnimation Storyboard.TargetName="IndetShift" Storyboard.TargetProperty="X" From="-190" To="920" Duration="0:0:1.35">
                                                 <DoubleAnimation.EasingFunction>
                                                     <CubicEase EasingMode="EaseInOut"/>
                                                 </DoubleAnimation.EasingFunction>
@@ -9735,14 +9735,16 @@ $sync.XamlText = @'
                 </Grid>
             </Border>
 
-            <!-- SLIM STATUS FOOTER -->
-            <Border Grid.Row="3" Background="#0D0F12" BorderBrush="#22262E" BorderThickness="0,1,0,0" Padding="16,6">
-                <DockPanel>
-                    <Button x:Name="BtnToggleLogs" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="26" Padding="10,2" Tag="loc:BtnShowLogs" Content="Logs" Margin="8,0,0,0"/>
-                    <Button x:Name="BtnCancelSetup" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="26" Padding="10,2" Visibility="Collapsed" Tag="loc:BtnCancelSetup" Content="Cancel" Foreground="#FCA5A5" BorderBrush="#7F1D1D" Margin="8,0,0,0"/>
-                    <ProgressBar x:Name="ProgressBar" DockPanel.Dock="Right" Style="{StaticResource ModernProgressBar}" Width="180" Height="5" Visibility="Collapsed" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="StatusText" Text="" FontWeight="Medium" Foreground="#8B949E" VerticalAlignment="Center" FontSize="12"/>
-                </DockPanel>
+            <!-- SLIM STATUS FOOTER (full-width top hairline progress + calm left status + right Logs button) -->
+            <Border Grid.Row="3" Background="#0D0F12" BorderBrush="#22262E" BorderThickness="0,1,0,0">
+                <Grid>
+                    <ProgressBar x:Name="ProgressBar" Style="{StaticResource ModernProgressBar}" Height="2.5" VerticalAlignment="Top" HorizontalAlignment="Stretch" Background="Transparent" Visibility="Collapsed"/>
+                    <DockPanel Margin="16,6">
+                        <Button x:Name="BtnToggleLogs" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="26" Padding="10,2" Tag="loc:BtnShowLogs" Content="Logs" Margin="8,0,0,0"/>
+                        <Button x:Name="BtnCancelSetup" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="26" Padding="10,2" Visibility="Collapsed" Tag="loc:BtnCancelSetup" Content="Cancel" Foreground="#FCA5A5" BorderBrush="#7F1D1D" Margin="8,0,0,0"/>
+                        <TextBlock x:Name="StatusText" Text="" FontWeight="Medium" Foreground="#8B949E" VerticalAlignment="Center" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                </Grid>
             </Border>
 
             <!-- GPU-COMPOSITED BOTTOM LOG DRAWER OVERLAY (zero window resize, zero top-edge jitter) -->
