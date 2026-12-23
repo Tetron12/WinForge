@@ -45,7 +45,10 @@ jobs:
         shell: pwsh
         run: |
           Install-Module -Name PSScriptAnalyzer -Scope CurrentUser -Force -ErrorAction Stop
-          $findings = Invoke-ScriptAnalyzer -Path functions, scripts, Compile.ps1 -Recurse -Severity Error
+          $findings = @()
+          foreach ($p in @("functions", "scripts", "Compile.ps1")) {
+            $findings += @(Invoke-ScriptAnalyzer -Path $p -Recurse -Severity Error)
+          }
           if ($findings) {
             $findings | Format-Table -AutoSize
             exit 1
