@@ -1023,7 +1023,8 @@ function Invoke-WinForgeQueuedSetup {
             if ($SmartMaint -and -not $sync.CancelSetupRequested -and (Get-Command Invoke-WinForgeSmartMaintenance -ErrorAction SilentlyContinue)) {
                 $progCur++
                 Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "LblSmartMaintShort")
-                $null = Invoke-WinForgeSmartMaintenance
+                $hasAnyAppWork = ((@($AppIds).Count -gt 0) -or (@($GpuIds).Count -gt 0))
+                $null = Invoke-WinForgeSmartMaintenance -SkipWinget:(-not $hasAnyAppWork)
             }
 
             # Stage 2: Tweaks, Power, Hosts Guard & DNS

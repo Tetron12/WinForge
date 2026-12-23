@@ -137,12 +137,13 @@ function Set-WinForgeServiceStartMode {
 }
 
 function Test-WinForgeSystemHealthNeeded {
-    <# Runs fast DISM /CheckHealth (~1s) to detect whether deep DISM RestoreHealth + SFC repair is actually needed. #>
+    <# Runs fast locale-independent DISM /CheckHealth (~1s) to detect whether deep DISM RestoreHealth + SFC repair is actually needed. #>
     if (-not (Test-WinForgeAdmin)) { return $false }
     try {
-        $out = (& dism.exe /Online /Cleanup-Image /CheckHealth 2>&1) -join " "
+        $out = (& dism.exe /English /Online /Cleanup-Image /CheckHealth 2>&1) -join " "
         if ($LASTEXITCODE -ne 0) { return $true }
-        if ($out -match 'repairable|corrupted|component store corruption') { return $true }
+        if ($out -match 'No component store corruption detected') { return $false }
+        if ($out -match 'component store is repairable|is corrupted|corruption was detected') { return $true }
         return $false
     } catch {
         return $false
@@ -221,26 +222,31 @@ function Invoke-WinForgeSmartMaintenance {
     <# Automatically runs Winget repair/reset or DISM+SFC only when health checks detect a problem, then flushes DNS cache. #>
     param(
         [switch]$DryRun,
-        [switch]$SkipSystemImageCheck
+        [switch]$SkipSystemImageCheck,
+        [switch]$SkipWinget
     )
 
     $wingetFixed = $false
     $sysFixed = $false
     $dnsFlushed = $false
 
-    $wgOk = if (Get-Command Test-WinForgeWinget -ErrorAction SilentlyContinue) { Test-WinForgeWinget } else { $true }
-    $hasNet = if (Get-Command Test-WinForgeInternetConnection -ErrorAction SilentlyContinue) { Test-WinForgeInternetConnection } else { $true }
-    $wgFresh = if ($wgOk -and (Get-Command Test-WinForgeWingetSourceFresh -ErrorAction SilentlyContinue)) { Test-WinForgeWingetSourceFresh -MaxAgeHours 12 } else { $wgOk }
-    if (-not $wgOk -or ((-not $wgFresh) -and $hasNet)) {
-        if ($DryRun) {
-            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [SmartMaint] Winget repair/source reset needed (Ready=$wgOk, Fresh=$wgFresh)"
-            $wingetFixed = $true
+    if (-not $SkipWinget) {
+        $wgOk = if (Get-Command Test-WinForgeWinget -ErrorAction SilentlyContinue) { Test-WinForgeWinget } else { $true }
+        $hasNet = if (Get-Command Test-WinForgeInternetConnection -ErrorAction SilentlyContinue) { Test-WinForgeInternetConnection } else { $true }
+        $wgFresh = if ($wgOk -and (Get-Command Test-WinForgeWingetSourceFresh -ErrorAction SilentlyContinue)) { Test-WinForgeWingetSourceFresh -MaxAgeHours 12 } else { $wgOk }
+        if (-not $wgOk -or ((-not $wgFresh) -and $hasNet)) {
+            if ($DryRun) {
+                Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [SmartMaint] Winget repair/source reset needed (Ready=$wgOk, Fresh=$wgFresh)"
+                $wingetFixed = $true
+            } else {
+                Write-WinForgeLog -Component "Maintenance" -Message "Smart Maintenance: refreshing or repairing Winget..."
+                $wingetFixed = [bool](Invoke-WinForgeMaintenanceTask -TaskKind "WingetReset")
+            }
         } else {
-            Write-WinForgeLog -Component "Maintenance" -Message "Smart Maintenance: refreshing or repairing Winget..."
-            $wingetFixed = [bool](Invoke-WinForgeMaintenanceTask -TaskKind "WingetReset")
+            Write-WinForgeLog -Level "INFO" -Component "Maintenance" -Message "Smart Maintenance: Winget is healthy; source reset skipped."
         }
     } else {
-        Write-WinForgeLog -Level "INFO" -Component "Maintenance" -Message "Smart Maintenance: Winget is healthy; source reset skipped."
+        Write-WinForgeLog -Level "INFO" -Component "Maintenance" -Message "Smart Maintenance: no apps queued; Winget repair skipped."
     }
 
     if (-not $SkipSystemImageCheck) {

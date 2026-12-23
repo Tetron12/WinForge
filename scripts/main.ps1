@@ -181,7 +181,8 @@ function Invoke-WinForgeHeadlessPlan {
             $null = New-WinForgeRestorePoint
         }
         if (-not $Revert -and $SmartMaintenance -and (Get-Command Invoke-WinForgeSmartMaintenance -ErrorAction SilentlyContinue)) {
-            $null = Invoke-WinForgeSmartMaintenance
+            $hasAnyAppWork = ($extraWingetIds.Count -gt 0 -or $resolvedAppIds.Count -gt 0)
+            $null = Invoke-WinForgeSmartMaintenance -SkipWinget:(-not $hasAnyAppWork)
         }
         $hasAppWork = (-not $Revert) -and ($extraWingetIds.Count -gt 0 -or $resolvedAppIds.Count -gt 0)
         $baselineStartupKeys = if ($hasAppWork -and $DisableNewStartup -and (Get-Command Get-WinForgeStartupItems -ErrorAction SilentlyContinue)) {
