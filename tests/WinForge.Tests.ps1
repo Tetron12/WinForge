@@ -218,7 +218,7 @@ $states = @($tweakSample | ForEach-Object { Test-WinForgeTweakState -Tweak $_ })
 Assert-True ($states.Count -eq 15) "Registry tweak live state scanner inspected 15 rules cleanly"
 
 # 8. Config Export/Import Roundtrip
-$tmpCfg = Join-Path $env:TEMP "WinForge\roundtrip_test.json"
+$tmpCfg = Join-Path (Get-WinForgeTempDir) "roundtrip_test.json"
 $sync.CurrentLocale = "de-DE"
 $sync.SelectedAppIds = @("7zip", "git")
 $sync.SelectedTweakIds = @("FC_ShowFileExtensions")
@@ -294,7 +294,7 @@ $dryOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Hea
 $dryExit = $LASTEXITCODE
 Assert-True (($dryExit -eq 0) -and ($dryOut -match '\[DRY-RUN\]') -and ($dryOut -match 'FC_ShowFileExtensions')) "Compiled dist\WinForge.cmd -Headless -DryRun succeeds cleanly (ExitCode: $dryExit)"
 
-$tmpDryCfg = Join-Path $env:TEMP "WinForge\e2e_cfg_test.json"
+$tmpDryCfg = Join-Path (Get-WinForgeTempDir) "e2e_cfg_test.json"
 '{"Locale":"tr-TR","Apps":["7zip"],"Tweaks":["FC_ShowFileExtensions"],"Debloat":["Clipchamp.Clipchamp"],"OneDrive":false,"Dns":"__KEEP__"}' | Set-Content -LiteralPath $tmpDryCfg -Encoding UTF8
 $cfgRes = Invoke-WinForgeDistScript -Params @{ Headless = $true; Config = $tmpDryCfg; DryRun = $true; NoElevation = $true }
 $cfgOut = $cfgRes.Output
