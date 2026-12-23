@@ -9939,7 +9939,7 @@ if (-not $sync["IsCompiled"]) {
         LogoPng   = ""
         LogoIco   = ""
     }
-    $logoPngPath = Join-Path $rootDir "assets\winforge_logo.png"
+    $logoPngPath = Join-Path $rootDir "winforge_logo.png"
     if (Test-Path $logoPngPath) { $assetsObj.LogoPng = [Convert]::ToBase64String([IO.File]::ReadAllBytes($logoPngPath)) }
     $sync.configs.assets = [pscustomobject]$assetsObj
 

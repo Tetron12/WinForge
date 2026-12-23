@@ -6,7 +6,7 @@ WinForge automates Windows system configuration, Winget software deployment, App
 
 - **Privilege Elevation**: WinForge inspects current permissions and requests Windows UAC elevation when launched without Administrator privileges (falling back gracefully in interactive mode if UAC is declined).
 - **Package Sources**: Applications, GPU utilities, and core runtimes are installed from official upstream Winget package identifiers defined in [`config/applications.json`](config/applications.json) and [`config/gpu_drivers.json`](config/gpu_drivers.json) rather than bundled third-party binaries.
-- **Auditability & Build Integrity**: [`dist/WinForge.cmd`](dist/WinForge.cmd) is a plain-text Windows command + PowerShell bundle generated deterministically from the modular sources (`scripts/`, `functions/`, `config/`, `xaml/`, `assets/`) via [`Compile.ps1`](Compile.ps1). Users and reviewers can inspect, verify `Get-FileHash .\dist\WinForge.cmd -Algorithm SHA256`, preview operations with `-DryRun`, or rebuild locally before execution.
+- **Auditability & Build Integrity**: [`dist/WinForge.cmd`](dist/WinForge.cmd) is a plain-text Windows command + PowerShell bundle generated deterministically from the modular sources (`scripts/`, `functions/`, `config/`, `xaml/`, `winforge_logo.png`) via [`Compile.ps1`](Compile.ps1). Users and reviewers can inspect, verify `Get-FileHash .\dist\WinForge.cmd -Algorithm SHA256`, preview operations with `-DryRun`, or rebuild locally before execution.
 - **Transparency**: Operations, Winget exit codes, and errors are recorded cleanly in the expandable UI log viewer and `%TEMP%\WinForge\winforge.log`.
 
 ## Scope of Support

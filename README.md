@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/winforge_logo.png" alt="WinForge Logo" width="76" />
+  <img src="winforge_logo.png" alt="WinForge Logo" width="76" />
   <h1>WinForge</h1>
   <p><strong>Post-install Windows 11 setup, safe debloat, tweaks, and browser installer in one standalone script.</strong></p>
 
@@ -71,7 +71,6 @@ Double-click `WinForge.cmd` to start. UAC elevation re-extracts and verifies the
 
 ```text
 WinForge/
-├── assets/          # Logo PNG (for README & compile)
 ├── config/          # JSON catalogs (apps, tweaks, debloat, services, DNS, GPU, defaults, 24 locales)
 ├── dist/            # Compiled standalone WinForge.cmd
 ├── docs/            # Auto-generated reference docs (TWEAKS.md)
@@ -80,7 +79,8 @@ WinForge/
 ├── tests/           # Automated test suite (PS 5.1 & PS 7+)
 ├── tools/           # Static hygiene & locale parity audit (audit.py)
 ├── xaml/            # WPF MainWindow layout
-└── Compile.ps1      # Deterministic single-file builder
+├── Compile.ps1      # Deterministic single-file builder
+└── winforge_logo.png # Logo PNG (for README & compile)
 ```
 
 ## Build & Test from Source

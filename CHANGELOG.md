@@ -17,7 +17,7 @@ All notable changes to WinForge follow [Semantic Versioning](https://semver.org/
 - Pruned 159 unused `locales.json` keys (`272` active keys across 24 locales, `0` drift, `audit.py --strict-keys` green).
 - Added `WARN` logging to critical system-changing `catch` blocks across `Tweaks.ps1`, `Debloat.ps1`, and `ServicesManager.ps1`.
 - Replaced `config/presets.json` and the `-Preset` / `-ListPresets` CLI flags with neutral `config/defaults.json` (`77` tweaks, `DebloatDefaultSafe: true`, `9` services).
-- Embedded window/component icons directly inside `Compile.ps1` and removed unused screenshots and loose icon files from `assets/` (retaining only `assets/winforge_logo.png` for `README.md`).
+- Embedded window/component icons directly inside `Compile.ps1`, removed the `assets/` folder, and moved `winforge_logo.png` to the repository root (for `README.md` and compilation).
 - Updated `README.md`, `SECURITY.md`, and issue/PR templates for Windows 11 positioning, `Languages: 24`, and `dist/WinForge.cmd`.
 - Renamed 17 `FC_*` tweak IDs missing the letter `I` across `config/tweaks.json`, `config/catalog_i18n.json`, and tests.
 - Switched `Compile.ps1` gzip compression from `Fastest` to `Optimal` (`dist/WinForge.cmd` ~`1.7 MB`).
