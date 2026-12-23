@@ -28,9 +28,7 @@ if (-not $sync["IsCompiled"]) {
         LogoIco   = ""
     }
     $logoPngPath = Join-Path $rootDir "assets\winforge_logo.png"
-    $icoPath     = Join-Path $rootDir "assets\winforge.ico"
     if (Test-Path $logoPngPath) { $assetsObj.LogoPng = [Convert]::ToBase64String([IO.File]::ReadAllBytes($logoPngPath)) }
-    if (Test-Path $icoPath)     { $assetsObj.LogoIco = [Convert]::ToBase64String([IO.File]::ReadAllBytes($icoPath)) }
     $sync.configs.assets = [pscustomobject]$assetsObj
 
     $sync.XamlText = [System.IO.File]::ReadAllText((Join-Path $rootDir "xaml\MainWindow.xaml"), [System.Text.Encoding]::UTF8)

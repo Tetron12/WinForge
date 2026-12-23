@@ -19,4 +19,4 @@ body:
     id: notes
     attributes:
       label: Additional context
-      description: Any compatibility, rollback, or Windows 10/11 notes.
+      description: Any compatibility, rollback, or Windows 11 notes.

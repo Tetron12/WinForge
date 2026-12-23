@@ -26,7 +26,7 @@ WinForge opens in a compact, centered `840×540` matte-graphite window with 3 st
 
 Keyboard shortcuts: `Ctrl+F` (search), `Ctrl+L` (toggle logs), `Ctrl+1..3` (jump step), `Esc` (close logs / clear search), `Alt+Left/Right/Home` (navigate).
 
-> **Security Notice — Windows Defender:** The *Disable Windows Defender & SmartScreen* toggle is **never enabled by default** in any preset and requires an extra confirmation prompt. Disabling real-time protection leaves your PC exposed unless another antivirus is installed. Because this script includes optional Defender-disabling logic, some security scanners may flag it heuristically; inspect the source and verify checksums/attestation before running.
+> **Security Notice — Windows Defender:** The *Disable Windows Defender & SmartScreen* toggle is **never enabled by default** and requires an extra confirmation prompt. Disabling real-time protection leaves your PC exposed unless another antivirus is installed. Because this script includes optional Defender-disabling logic, some security scanners may flag it heuristically; inspect the source and verify checksums/attestation before running.
 
 ## Download & Verify
 
@@ -72,7 +72,7 @@ Double-click `WinForge.cmd` to start. UAC elevation re-extracts and verifies the
 ```text
 WinForge/
 ├── assets/          # Logo PNG (for README & compile)
-├── config/          # JSON catalogs (apps, tweaks, debloat, services, DNS, GPU, presets, 24 locales)
+├── config/          # JSON catalogs (apps, tweaks, debloat, services, DNS, GPU, defaults, 24 locales)
 ├── dist/            # Compiled standalone WinForge.cmd
 ├── docs/            # Auto-generated reference docs (TWEAKS.md)
 ├── functions/       # Modular PowerShell + WPF logic

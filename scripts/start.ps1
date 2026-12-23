@@ -34,13 +34,13 @@
 .PARAMETER Help
     Displays concise CLI usage instructions and exits cleanly.
 .EXAMPLE
-    .\WinForge.ps1
+    .\WinForge.cmd
     Launches the interactive WPF setup wizard.
 .EXAMPLE
     .\WinForge.cmd -Headless -DryRun
     Previews all default tweaks, cleanup targets, and services without changing Windows.
 .EXAMPLE
-    .\WinForge.ps1 -Headless -Config .\winforge-profile.json -SkipRestorePoint
+    .\WinForge.cmd -Headless -Config .\winforge-profile.json -SkipRestorePoint
     Applies a custom exported profile JSON headlessly without creating a restore point.
 .LINK
     https://github.com/Tetron12/WinForge
