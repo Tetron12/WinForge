@@ -478,6 +478,7 @@ function Get-WinForgeQueuedServiceModes {
             $cur = $svcByName[$svcName]
             if ($cur.PSObject.Properties["Present"] -and (-not $cur.Present)) { continue }
             if ([string]$cur.StartMode -eq $targetMode) { continue }
+            if ([string]$cur.StartMode -eq "Disabled" -and $targetMode -eq "Manual") { continue }
         }
         $disp = if ($hasScanned -and $svcByName[$svcName].DisplayName) { [string]$svcByName[$svcName].DisplayName } else { [string]$svcName }
         $res += [PSCustomObject]@{
@@ -1067,7 +1068,7 @@ function Invoke-WinForgeQueuedSetup {
                     if ($sync.CancelSetupRequested) { break }
                     $progCur++
                     Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "$($qs.Name) -> $($qs.TargetMode)"
-                    if (Set-WinForgeServiceStartMode -ServiceName $qs.Name -StartMode $qs.TargetMode) { $debCount++ } else { $otherFail++ }
+                    if (Set-WinForgeServiceStartMode -ServiceName $qs.Name -StartMode $qs.TargetMode -IgnoreMissing -SkipIfDisabled) { $debCount++ } else { $otherFail++ }
                 }
             }
             if ($RemoveOneDrive -and -not $sync.CancelSetupRequested) {

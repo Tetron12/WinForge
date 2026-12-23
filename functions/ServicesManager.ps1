@@ -88,7 +88,8 @@ function Set-WinForgeServiceStartMode {
     param(
         [Parameter(Mandatory = $true)][string]$ServiceName,
         [Parameter(Mandatory = $true)][ValidateSet("Automatic", "Manual", "Disabled")][string]$StartMode,
-        [switch]$IgnoreMissing
+        [switch]$IgnoreMissing,
+        [switch]$SkipIfDisabled
     )
 
     if (-not (Test-WinForgeAdmin)) {
@@ -112,6 +113,10 @@ function Set-WinForgeServiceStartMode {
                 return $false
             }
             $orig = try { [string]$gs.StartType } catch { "" }
+        }
+        if ($SkipIfDisabled -and $orig -eq "Disabled" -and $StartMode -eq "Manual") {
+            Write-WinForgeLog -Level "INFO" -Component "Services" -Message "Skipped service '$ServiceName' (already Disabled; keeping stricter state)."
+            return $true
         }
         if ($orig -in @("Automatic", "Manual", "Disabled")) {
             Save-WinForgeServiceOriginalMode -ServiceName $ServiceName -OriginalMode $orig

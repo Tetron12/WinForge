@@ -235,7 +235,7 @@ function Invoke-WinForgeHeadlessPlan {
         }
         if (-not $Revert -and $ServiceModes -and $ServiceModes.Count -gt 0 -and (Get-Command Set-WinForgeServiceStartMode -ErrorAction SilentlyContinue)) {
             foreach ($sKey in $ServiceModes.Keys) {
-                if (-not (Set-WinForgeServiceStartMode -ServiceName $sKey -StartMode ([string]$ServiceModes[$sKey]) -IgnoreMissing)) { $hadFailure = $true }
+                if (-not (Set-WinForgeServiceStartMode -ServiceName $sKey -StartMode ([string]$ServiceModes[$sKey]) -IgnoreMissing -SkipIfDisabled)) { $hadFailure = $true }
             }
         }
         if (-not $Revert) {

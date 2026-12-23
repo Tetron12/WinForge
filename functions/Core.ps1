@@ -561,9 +561,14 @@ function Repair-WinForgeWinget {
         if (Get-Command Initialize-WinForgeAppxModule -ErrorAction SilentlyContinue) {
             $null = Initialize-WinForgeAppxModule
         }
-        $appx = Get-AppxPackage -Name "Microsoft.DesktopAppInstaller" -AllUsers -ErrorAction SilentlyContinue
-        if ($appx) {
-            Add-AppxPackage -DisableDevelopmentMode -Register "$($appx.InstallLocation)\AppXManifest.xml" -ErrorAction SilentlyContinue
+        $appx = Get-AppxPackage -Name "Microsoft.DesktopAppInstaller" -AllUsers -ErrorAction SilentlyContinue |
+            Sort-Object Version -Descending |
+            Select-Object -First 1
+        if ($appx -and -not [string]::IsNullOrWhiteSpace($appx.InstallLocation)) {
+            $manifestPath = Join-Path $appx.InstallLocation "AppXManifest.xml"
+            if (Test-Path -LiteralPath $manifestPath) {
+                Add-AppxPackage -DisableDevelopmentMode -Register $manifestPath -ErrorAction SilentlyContinue
+            }
         }
 
         if (-not (Test-WinForgeWinget)) {

@@ -480,7 +480,7 @@
     "Title": "Disable Paint AI Features",
     "Category": "AI",
     "Restart": "",
-    "Description": "Removes Cocreator, Image Creator, Generative Fill, Generative Erase and Remove Background from Paint. Everything else in Paint stays as it is.",
+    "Description": "Removes cloud/generative AI features (Cocreator, Image Creator, Generative Fill, Generative Erase) from Paint while keeping local Remove Background and all other tools.",
     "DefaultSelected": true,
     "Registry": [
       {
@@ -507,13 +507,6 @@
       {
         "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
         "Name": "DisableGenerativeErase",
-        "Type": "DWORD",
-        "ApplyValue": "1",
-        "DefaultValue": "<deletevalue>"
-      },
-      {
-        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
-        "Name": "DisableRemoveBackground",
         "Type": "DWORD",
         "ApplyValue": "1",
         "DefaultValue": "<deletevalue>"
@@ -1512,14 +1505,14 @@
     "Title": "Speed Up Shutdown",
     "Category": "System",
     "Restart": "",
-    "Description": "Reduces the time Windows waits for services to stop on shutdown from 5000ms to 1000ms.",
+    "Description": "Reduces the time Windows waits for services to stop on shutdown from 5000ms to 2500ms.",
     "DefaultSelected": true,
     "Registry": [
       {
         "Path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control",
         "Name": "WaitToKillServiceTimeout",
         "Type": "String",
-        "ApplyValue": "1000",
+        "ApplyValue": "2500",
         "DefaultValue": "5000"
       }
     ],
