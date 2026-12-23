@@ -1,12 +1,13 @@
 <div align="center">
   <img src="assets/winforge_logo.png" alt="WinForge Logo" width="76" />
   <h1>WinForge</h1>
-  <p><strong>Post-install Windows 10 &amp; 11 setup, safe debloat, tweaks, and Winget browser/app installer in one standalone script.</strong></p>
+  <p><strong>Post-install Windows 11 setup, safe debloat, tweaks, and browser installer in one standalone script.</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0078D6?style=flat-square&logo=windows" alt="Windows 10 / 11" />
+    <img src="https://img.shields.io/badge/Platform-Windows%2011-0078D6?style=flat-square&logo=windows" alt="Windows 11" />
     <img src="https://img.shields.io/badge/PowerShell-5.1%20%7C%207%2B-5391FE?style=flat-square&logo=powershell" alt="PowerShell 5.1 and 7+" />
-    <img src="https://img.shields.io/badge/Languages-24%20Locales-34D399?style=flat-square" alt="24 Locales" />
+    <img src="https://img.shields.io/badge/Languages-24-34D399?style=flat-square" alt="24 Languages" />
+    <a href="https://github.com/Tetron12/WinForge/releases/latest"><img src="https://img.shields.io/github/v/release/Tetron12/WinForge?style=flat-square&label=Release&color=6366F1" alt="Latest Release" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-FBBF24?style=flat-square" alt="MIT License" /></a>
   </p>
 </div>
