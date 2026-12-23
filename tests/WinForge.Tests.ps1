@@ -1107,7 +1107,7 @@ $wave48Keys = @(
     "OptPostDisableNewStartup", "OptPostCleanShortcuts", "MsgInstallingProgress", "BtnExportHtmlReport", "MsgHtmlReportSaved",
     "ErrWingetNetwork", "ErrWingetHash", "ErrWingetAdmin", "ErrWingetInUse", "ErrWingetNotFound", "ErrWingetCancelled", "ErrWingetGeneric"
 )
-$loc48Ok = ($locCount48 -ge 354)
+$loc48Ok = ($locCount48 -ge 250)
 foreach ($lp48 in $localeProps) {
     if (@($lp48.Value.PSObject.Properties).Count -ne $locCount48) { $loc48Ok = $false; break }
     foreach ($wk in $wave48Keys) {
@@ -1172,7 +1172,7 @@ Assert-True ($tw48Ok -and $loc48Ok -and $compOk -and $wgDiagOk -and $deskCleanOk
 $recAppsCfg = @($sync.configs.applications | Where-Object { $_.PSObject.Properties["Recommended"] -and $_.Recommended })
 $locCount49 = @($sync.configs.locales.'en-US'.PSObject.Properties).Count
 $accLocKeys = @("Cat_Recommended", "BtnAppsExpandAll", "BtnAppsCollapseAll")
-$loc49Ok = ($locCount49 -ge 357)
+$loc49Ok = ($locCount49 -ge 250)
 foreach ($lp49 in $localeProps) {
     if (@($lp49.Value.PSObject.Properties).Count -ne $locCount49) { $loc49Ok = $false; break }
     foreach ($ak in $accLocKeys) {

@@ -26,7 +26,9 @@ function Save-WinForgeServiceOriginalMode {
             $json = $map | ConvertTo-Json -Depth 4
             [System.IO.File]::WriteAllText($path, $json, [System.Text.UTF8Encoding]::new($false))
         }
-    } catch { }
+    } catch {
+        Write-WinForgeLog -Level "WARN" -Component "Services" -Message "Could not persist original mode for '$ServiceName': $($_.Exception.Message)"
+    }
 }
 
 function Get-WinForgeServiceItems {
@@ -125,7 +127,11 @@ function Set-WinForgeServiceStartMode {
         if ($StartMode -eq "Disabled") {
             $svc = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
             if ($svc -and $svc.Status -eq "Running") {
-                try { Stop-Service -Name $ServiceName -Force -ErrorAction SilentlyContinue } catch { }
+                try {
+                    Stop-Service -Name $ServiceName -Force -ErrorAction Stop
+                } catch {
+                    Write-WinForgeLog -Level "WARN" -Component "Services" -Message "Could not stop service '$ServiceName': $($_.Exception.Message)"
+                }
             }
         }
         Write-WinForgeLog -Level "OK" -Component "Services" -Message "Set service '$ServiceName' startup mode to '$StartMode'."
@@ -270,7 +276,9 @@ function Invoke-WinForgeSmartMaintenance {
             if (Get-Command Clear-DnsClientCache -ErrorAction SilentlyContinue) { Clear-DnsClientCache -ErrorAction SilentlyContinue }
             $null = & ipconfig.exe /flushdns 2>$null
             $dnsFlushed = ($LASTEXITCODE -eq 0)
-        } catch { }
+        } catch {
+            Write-WinForgeLog -Level "WARN" -Component "Maintenance" -Message "DNS cache flush failed: $($_.Exception.Message)"
+        }
     }
 
     return [PSCustomObject]@{

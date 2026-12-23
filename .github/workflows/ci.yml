@@ -38,7 +38,7 @@ jobs:
       - name: Run static ASCII, dead-code & localization hygiene audit
         shell: pwsh
         run: |
-          python tools/audit.py
+          python tools/audit.py --strict-keys
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run PSScriptAnalyzer (errors only)

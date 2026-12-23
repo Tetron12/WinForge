@@ -647,7 +647,11 @@ function Restore-WinForgeTweakSnapshot {
                 if (-not [bool]$ent.Existed) {
                     if (Test-Path -LiteralPath $path) {
                         if ($name -eq "(Default)") {
-                            try { (Get-Item -LiteralPath $path -ErrorAction SilentlyContinue).OpenSubKey("", $true).DeleteValue("", $false) } catch { }
+                            try {
+                                (Get-Item -LiteralPath $path -ErrorAction Stop).OpenSubKey("", $true).DeleteValue("", $false)
+                            } catch {
+                                Write-WinForgeLog -Level "WARN" -Component "Snapshot" -Message "Failed to delete default value at '$path': $($_.Exception.Message)"
+                            }
                         } else {
                             Remove-ItemProperty -LiteralPath $path -Name $name -Force -ErrorAction SilentlyContinue
                         }

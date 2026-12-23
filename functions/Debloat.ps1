@@ -388,8 +388,10 @@ function Invoke-WinForgeEnableDefender {
         }
         try {
             $svc = Get-Service -Name "WinDefend" -ErrorAction SilentlyContinue
-            if ($svc -and $svc.Status -ne "Running") { Start-Service -Name "WinDefend" -ErrorAction SilentlyContinue }
-        } catch { }
+            if ($svc -and $svc.Status -ne "Running") { Start-Service -Name "WinDefend" -ErrorAction Stop }
+        } catch {
+            Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Could not start WinDefend service: $($_.Exception.Message)"
+        }
 
         Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Windows Defender protections and SmartScreen restored."
         return $true
@@ -430,7 +432,9 @@ function Invoke-WinForgeXboxUninstall {
         if (Test-WinForgeAdmin) {
             Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR" -Name "AllowGameDVR" -Value 0 -Type "DWord"
         }
-    } catch { }
+    } catch {
+        Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Xbox GameDVR policy update partially failed: $($_.Exception.Message)"
+    }
     Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Xbox apps and Game Bar cleanup finished ($removed package instances removed)."
     return $true
 }
@@ -537,9 +541,11 @@ function Invoke-WinForgePostCacheCleanup {
                 $svc = Get-Service -Name $t.ServiceName -ErrorAction SilentlyContinue
                 if ($svc -and $svc.Status -eq "Running") {
                     try {
-                        Stop-Service -Name $t.ServiceName -Force -ErrorAction SilentlyContinue
+                        Stop-Service -Name $t.ServiceName -Force -ErrorAction Stop
                         $null = $stoppedSvcs.Add($t.ServiceName)
-                    } catch { }
+                    } catch {
+                        Write-WinForgeLog -Level "WARN" -Component "Cleanup" -Message "Could not stop service '$($t.ServiceName)' before cache cleanup: $($_.Exception.Message)"
+                    }
                 }
             }
             $removed += [int](Clear-WinForgeDirectoryContents -Path $t.Path -Filter $t.Filter -ExcludePath $t.ExcludePath)
@@ -551,7 +557,11 @@ function Invoke-WinForgePostCacheCleanup {
         return $true
     } finally {
         foreach ($svcName in $stoppedSvcs) {
-            try { Start-Service -Name $svcName -ErrorAction SilentlyContinue } catch { }
+            try {
+                Start-Service -Name $svcName -ErrorAction Stop
+            } catch {
+                Write-WinForgeLog -Level "WARN" -Component "Cleanup" -Message "Could not restart service '$svcName' after cache cleanup: $($_.Exception.Message)"
+            }
         }
     }
 }

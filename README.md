@@ -13,7 +13,7 @@
 
 ---
 
-WinForge packages post-install Windows provisioning, reversible registry tweaks, safe Appx bloatware cleanup, telemetry service tuning, Hosts telemetry blocking, DNS benchmarking, and Winget app installation into a single compiled file: [`dist/WinForge.cmd`](dist/WinForge.cmd) (~`1.8 MB`).
+WinForge packages post-install Windows provisioning, reversible registry tweaks, safe Appx bloatware cleanup, telemetry service tuning, Hosts telemetry blocking, DNS benchmarking, and Winget app installation into a single compiled file: [`dist/WinForge.cmd`](dist/WinForge.cmd) (~`1.7 MB`).
 
 ## Guided Flow (GUI)
 
