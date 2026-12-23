@@ -70,7 +70,7 @@ foreach ($c in $cfgFiles) {
     }
     $jsonBytes = $utf8Read.GetBytes($rawJson)
     $msOut = New-Object System.IO.MemoryStream
-    $gzOut = New-Object System.IO.Compression.GZipStream ($msOut, [System.IO.Compression.CompressionLevel]::Fastest, $true)
+    $gzOut = New-Object System.IO.Compression.GZipStream ($msOut, [System.IO.Compression.CompressionLevel]::Optimal, $true)
     $gzOut.Write($jsonBytes, 0, $jsonBytes.Length)
     $gzOut.Dispose()
     $b64Gz = [Convert]::ToBase64String($msOut.ToArray())

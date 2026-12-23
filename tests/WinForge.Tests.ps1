@@ -1630,7 +1630,7 @@ $startSrc65 = Get-Content -LiteralPath (Join-Path $root "scripts\start.ps1") -Ra
 $mainSrc65 = Get-Content -LiteralPath (Join-Path $root "scripts\main.ps1") -Raw
 $twSrc65 = Get-Content -LiteralPath (Join-Path $root "functions\Tweaks.ps1") -Raw
 $k1Ok65 = (-not ($compSrc65 -match 'WF_ARGS=%\*')) -and ($compSrc65 -match '-File "%WF_PS1%" %\*')
-$k2Ok65 = (-not ($startSrc65 -match 'raw\.githubusercontent\.com|DownloadString')) -and ($startSrc65 -match '-not \$DryRun -and -not \$DryRunGui')
+$k2Ok65 = (-not ($startSrc65 -match 'raw\.githubusercontent\.com|DownloadString')) -and ($startSrc65 -match '-not \$DryRun -and -not \$DryRunGui') -and ($startSrc65 -match 'ExpectedHash') -and ($startSrc65 -match 'S-1-5-32-544') -and ($startSrc65 -match 'GetConsoleWindow') -and ($compSrc65 -match 'CompressionLevel\]::Optimal')
 $y1Ok65 = -not ($twSrc65 -match 'ResetServerAddresses -AddressFamily IPv4')
 $fakeFailTw65 = [PSCustomObject]@{ Id = "QA_Exit1"; Title = "QA Exit 1"; Registry = @(); ApplyScript = @("cmd.exe /c exit 1"); UndoScript = @() }
 $y2Ok65 = (-not (Invoke-WinForgeTweak -Tweak $fakeFailTw65 -Action "Apply"))

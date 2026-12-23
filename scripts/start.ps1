@@ -144,27 +144,105 @@ if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
 }
 
 function New-WinForgeElevationCommand {
+    <# Builds a SHA-256-pinned elevated bootstrap that stages payload inside an Admin-only ProgramData directory (prevents %TEMP% TOCTOU). #>
     param(
         [string]$ScriptPath,
         [hashtable]$Parameters = @{},
         [switch]$HeadlessMode
     )
 
+    $expectedHash = ""
+    $cmdSourcePath = if ($env:WF_CMD -and (Test-Path -LiteralPath $env:WF_CMD)) { $env:WF_CMD } else { "" }
+    if ($ScriptPath -and (Test-Path -LiteralPath $ScriptPath)) {
+        try {
+            $sha = [System.Security.Cryptography.SHA256]::Create()
+            try {
+                $rawBytes = [System.IO.File]::ReadAllBytes($ScriptPath)
+                $expectedHash = [BitConverter]::ToString($sha.ComputeHash($rawBytes)).Replace("-", "").ToLowerInvariant()
+            } finally {
+                $sha.Dispose()
+            }
+        } catch { }
+    }
+
     $launchData = @{
-        ScriptPath = $ScriptPath
-        Parameters = $Parameters
-        Headless   = [bool]$HeadlessMode
+        ScriptPath    = $ScriptPath
+        CmdSourcePath = $cmdSourcePath
+        ExpectedHash  = $expectedHash
+        Parameters    = $Parameters
+        Headless      = [bool]$HeadlessMode
     }
     $serialized = [System.Management.Automation.PSSerializer]::Serialize($launchData)
     $payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($serialized))
 
     $bootstrap = @"
+`$ErrorActionPreference = 'Stop'
 `$launchXml = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('$payload'))
 `$launch = [System.Management.Automation.PSSerializer]::Deserialize(`$launchXml)
 `$invokeParameters = `$launch.Parameters
 if (`$launch.Headless) { `$env:WINFORGE_HEADLESS_CHILD = '1' }
-if (`$launch.ScriptPath -and (Test-Path -LiteralPath `$launch.ScriptPath)) {
-    & `$launch.ScriptPath @invokeParameters
+
+`$isElevated = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+`$srcBytes = `$null
+if (`$launch.CmdSourcePath -and (Test-Path -LiteralPath `$launch.CmdSourcePath)) {
+    `$marker = '# === WINFORGE_' + 'PAYLOAD_START ==='
+    `$cmdText = [System.IO.File]::ReadAllText(`$launch.CmdSourcePath, [System.Text.Encoding]::UTF8)
+    `$idx = `$cmdText.IndexOf(`$marker)
+    if (`$idx -ge 0) {
+        `$extracted = `$cmdText.Substring(`$idx + `$marker.Length).TrimStart([char]13, [char]10)
+        `$bom = [byte[]](0xEF, 0xBB, 0xBF)
+        `$body = [System.Text.Encoding]::UTF8.GetBytes(`$extracted)
+        `$srcBytes = New-Object byte[] (`$bom.Length + `$body.Length)
+        [Array]::Copy(`$bom, 0, `$srcBytes, 0, `$bom.Length)
+        [Array]::Copy(`$body, 0, `$srcBytes, `$bom.Length, `$body.Length)
+    }
+}
+if (-not `$srcBytes -and `$launch.ScriptPath -and (Test-Path -LiteralPath `$launch.ScriptPath)) {
+    `$srcBytes = [System.IO.File]::ReadAllBytes(`$launch.ScriptPath)
+}
+if (-not `$srcBytes) { throw 'WinForge elevation source payload not found.' }
+
+if (`$launch.ExpectedHash) {
+    `$sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        `$actualHash = [BitConverter]::ToString(`$sha.ComputeHash(`$srcBytes)).Replace('-', '').ToLowerInvariant()
+    } finally {
+        `$sha.Dispose()
+    }
+    if (`$actualHash -ne `$launch.ExpectedHash) {
+        throw 'WinForge elevation aborted: payload SHA-256 mismatch (file changed before elevation).'
+    }
+}
+
+`$runPath = `$launch.ScriptPath
+`$cleanupPath = ''
+if (`$isElevated) {
+    `$secRoot = Join-Path `$env:ProgramData 'WinForge'
+    `$secDir  = Join-Path `$secRoot 'runtime'
+    foreach (`$d in @(`$secRoot, `$secDir)) {
+        if (-not (Test-Path -LiteralPath `$d)) {
+            New-Item -ItemType Directory -Force -Path `$d | Out-Null
+        }
+        `$acl = New-Object System.Security.AccessControl.DirectorySecurity
+        `$acl.SetAccessRuleProtection(`$true, `$false)
+        `$sysSid = New-Object System.Security.Principal.SecurityIdentifier('S-1-5-18')
+        `$admSid = New-Object System.Security.Principal.SecurityIdentifier('S-1-5-32-544')
+        `$inherit = [System.Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit'
+        `$acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule(`$sysSid, 'FullControl', `$inherit, 'None', 'Allow')))
+        `$acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule(`$admSid, 'FullControl', `$inherit, 'None', 'Allow')))
+        Set-Acl -LiteralPath `$d -AclObject `$acl
+    }
+    `$runPath = Join-Path `$secDir ('winforge_elevated_' + [guid]::NewGuid().ToString('N') + '.ps1')
+    [System.IO.File]::WriteAllBytes(`$runPath, `$srcBytes)
+    `$cleanupPath = `$runPath
+}
+
+try {
+    & `$runPath @invokeParameters
+} finally {
+    if (`$cleanupPath -and (Test-Path -LiteralPath `$cleanupPath)) {
+        Remove-Item -LiteralPath `$cleanupPath -Force -ErrorAction SilentlyContinue
+    }
 }
 "@
     return [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($bootstrap))
@@ -255,6 +333,22 @@ try {
     $Host.UI.RawUI.WindowTitle = "WinForge"
     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 } catch { }
+
+# Hide console window smoothly when launching interactive WPF GUI (CLI modes keep stdout intact)
+if (-not $Help -and -not $ListPresets -and -not $Headless -and -not $DryRun -and -not $Revert -and -not $RestoreSnapshot -and -not $PowerPlan -and -not $Maintenance -and -not $ComputerName -and -not $Config -and -not $Preset) {
+    try {
+        Add-Type -Namespace WinForgeNative -Name ConsoleUtil -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("kernel32.dll")]
+public static extern System.IntPtr GetConsoleWindow();
+[System.Runtime.InteropServices.DllImport("user32.dll")]
+public static extern bool ShowWindow(System.IntPtr hWnd, int nCmdShow);
+'@ -ErrorAction SilentlyContinue
+        $hwnd = [WinForgeNative.ConsoleUtil]::GetConsoleWindow()
+        if ($hwnd -ne [IntPtr]::Zero) {
+            $null = [WinForgeNative.ConsoleUtil]::ShowWindow($hwnd, 0)
+        }
+    } catch { }
+}
 
 if (-not $sync.configs) {
     $sync.configs = @{}

@@ -172,15 +172,17 @@ function Invoke-WinForgeElevate {
         }
         $psCmd = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
         $locArg = if ($sync.CurrentLocale) { $sync.CurrentLocale } else { "en-US" }
-        $dryArg = if ($sync.StartInDryRun -or ($sync.Controls -and $sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked)) { " -DryRunGui" } else { "" }
-        $safeScript = $entry -replace "'", "''"
-        $safeLoc = $locArg -replace "'", "''"
-        $cmdLine = if ($isTmpEntry) {
-            "`$env:WINFORGE_TMP_ENTRY = '$safeScript'; & '$safeScript' -Locale '$safeLoc'$dryArg"
+        $isDryGui = [bool]($sync.StartInDryRun -or ($sync.Controls -and $sync.Controls["ChkDryRunGui"] -and $sync.Controls["ChkDryRunGui"].IsChecked))
+        $elevParams = @{ Locale = $locArg }
+        if ($isDryGui) { $elevParams["DryRunGui"] = $true }
+        if (Get-Command New-WinForgeElevationCommand -ErrorAction SilentlyContinue) {
+            $encCmd = New-WinForgeElevationCommand -ScriptPath $entry -Parameters $elevParams
         } else {
-            "& '$safeScript' -Locale '$safeLoc'$dryArg"
+            $safeScript = $entry -replace "'", "''"
+            $safeLoc = $locArg -replace "'", "''"
+            $dryFlag = if ($isDryGui) { " -DryRunGui" } else { "" }
+            $encCmd = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("& '$safeScript' -Locale '$safeLoc'$dryFlag"))
         }
-        $encCmd = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmdLine))
         $args = @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $encCmd)
         $null = Start-Process -FilePath $psCmd -ArgumentList $args -Verb RunAs -ErrorAction Stop
         if ($sync.Form) { $sync.Form.Close() }
