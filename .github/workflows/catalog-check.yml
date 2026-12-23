@@ -1,0 +1,43 @@
+name: Catalog Check
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-winget-ids:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Verify Winget package IDs in config/applications.json
+        shell: pwsh
+        run: |
+          $apps = Get-Content -LiteralPath "config/applications.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+          $missing = @()
+          foreach ($a in $apps) {
+            $rawId = [string]$a.WingetId
+            if ([string]::IsNullOrWhiteSpace($rawId)) { continue }
+            $srcArgs = @()
+            $pkgId = $rawId
+            if ($rawId -match '^msstore:(.+)$') {
+              $pkgId = $Matches[1]; $srcArgs = @("--source", "msstore")
+            } elseif ($rawId -match '^(9[A-Z0-9]{11}|XP[A-Z0-9]{12})$') {
+              $srcArgs = @("--source", "msstore")
+            }
+            $null = & winget.exe show --id $pkgId --exact @srcArgs --accept-source-agreements --disable-interactivity 2>$null
+            if ($LASTEXITCODE -ne 0) {
+              $missing += "$($a.Id) ($rawId) [exit $LASTEXITCODE]"
+            }
+          }
+          if ($missing.Count -gt 0) {
+            Write-Host "Missing or unavailable Winget packages ($($missing.Count)):" -ForegroundColor Yellow
+            $missing | ForEach-Object { Write-Host "  - $_" }
+            exit 1
+          }
+          Write-Host "All $($apps.Count) Winget IDs resolved cleanly." -ForegroundColor Green

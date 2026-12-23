@@ -938,7 +938,7 @@ $xpTarget = Resolve-WinForgeWingetTarget -RawId "XP99VR13M7072R"
 $xpOk = ($xpTarget.PackageId -eq "XP99VR13M7072R") -and ($xpTarget.SourceArgs -contains "msstore")
 
 $sync.OverrideOsBuild = 22631
-$win10OnlyTw = $sync.configs.tweaks | Where-Object { $_.Id -eq "FC_DisableNewsandnterests" } | Select-Object -First 1
+$win10OnlyTw = $sync.configs.tweaks | Where-Object { $_.Id -eq "FC_DisableNewsandInterests" } | Select-Object -First 1
 $win11OnlyTw = $sync.configs.tweaks | Where-Object { $_.Id -eq "FC_DisableWidgets" } | Select-Object -First 1
 $maxBuildWin11Ok = ($null -ne $win10OnlyTw) -and ($null -ne $win11OnlyTw) -and (-not (Test-WinForgeTweakSupported -Tweak $win10OnlyTw)) -and (Test-WinForgeTweakSupported -Tweak $win11OnlyTw)
 $sync.OverrideOsBuild = 19045
@@ -969,11 +969,11 @@ Assert-True ($maintDryOk -and $pwrDryOk -and $badCfgOk -and ($nonAsciiPs1.Count 
 $sync.CurrentLocale = "en-US"
 $sync.OverrideOsBuild = 22631
 Initialize-WinForgeCatalogModels
-$uiWin11HasWin10 = @($sync.TweakItems | Where-Object { $_.Id -eq "FC_DisableNewsandnterests" }).Count
+$uiWin11HasWin10 = @($sync.TweakItems | Where-Object { $_.Id -eq "FC_DisableNewsandInterests" }).Count
 $uiWin11HasWidgets = @($sync.TweakItems | Where-Object { $_.Id -eq "FC_DisableWidgets" }).Count
 $sync.OverrideOsBuild = 19045
 Initialize-WinForgeCatalogModels
-$uiWin10HasWin10 = @($sync.TweakItems | Where-Object { $_.Id -eq "FC_DisableNewsandnterests" }).Count
+$uiWin10HasWin10 = @($sync.TweakItems | Where-Object { $_.Id -eq "FC_DisableNewsandInterests" }).Count
 $uiWin10HasWidgets = @($sync.TweakItems | Where-Object { $_.Id -eq "FC_DisableWidgets" }).Count
 $sync.Remove("OverrideOsBuild")
 $uiMaxBuildOk = ($uiWin11HasWin10 -eq 0) -and ($uiWin11HasWidgets -eq 1) -and ($uiWin10HasWin10 -eq 1) -and ($uiWin10HasWidgets -eq 0)
@@ -1298,7 +1298,7 @@ foreach ($tid50 in $newTw50.Keys) {
     }
     foreach ($pk50 in @($stdP, $devP, $gamP, $minP)) { if ($pk50.Tweaks -notcontains $tid50) { $newTwOk50 = $false } }
 }
-$subjective50 = @("FC_EnableDarkMode","FC_HideSearchfromTaskbar","FC_ShowSearchconOnly","FC_DisableHibernation","WPFTweaksDisableIPv6","FC_DoNotncludeDriversinUpdates")
+$subjective50 = @("FC_EnableDarkMode","FC_HideSearchfromTaskbar","FC_ShowSearchIconOnly","FC_DisableHibernation","WPFTweaksDisableIPv6","FC_DoNotIncludeDriversinUpdates")
 $subjAllExist50 = (@($subjective50 | Where-Object { $sync.configs.tweaks.Id -notcontains $_ }).Count -eq 0)
 $subjOk50 = $subjAllExist50 -and (@($stdP.Tweaks | Where-Object { $subjective50 -contains $_ }).Count -eq 0) -and (@($minP.Tweaks | Where-Object { $subjective50 -contains $_ }).Count -eq 0)
 $tweakIds50 = @($tw50 | ForEach-Object { [string]$_.Id })
@@ -1309,7 +1309,7 @@ foreach ($pk50 in @($stdP, $devP, $gamP, $minP)) {
 }
 $essApps50 = @("7zip","everything","fxsound","eartrumpet","twinkletray","localsend","notepadplus","vc2015_64","dotnet8")
 $essAppsOk50 = ($stdP.Apps.Count -eq $essApps50.Count) -and (@($essApps50 | Where-Object { $stdP.Apps -notcontains $_ }).Count -eq 0)
-$safeAdded50 = @("FC_EnableLongPaths","FC_ShowBSODDetails","FC_DoNotRestartDevicesAutomatically","FC_DoNotDownloadDeviceconsandnfo","FC_HideDuplicateRemovableDrives")
+$safeAdded50 = @("FC_EnableLongPaths","FC_ShowBSODDetails","FC_DoNotRestartDevicesAutomatically","FC_DoNotDownloadDeviceIconsandInfo","FC_HideDuplicateRemovableDrives")
 $optDropped50 = @("FC_DisableLocationTracking","FC_DisableFindMyDevice","FC_DisableGameBar","FC_DisableGameDVR","WPFTweaksDisableBGapps","FC_DisableStorageSense","WPFTweaksStorage")
 $bgOk50 = (@($safeAdded50 | Where-Object { $stdP.Tweaks -notcontains $_ }).Count -eq 0) -and (@($optDropped50 | Where-Object { $stdP.Tweaks -contains $_ }).Count -eq 0) -and ($stdP.Tweaks -contains "WPFTweaksTelemetry") -and ($stdP.Tweaks -contains "WPFTweaksWindowsAI") -and ($stdP.Tweaks -contains "WPFTweaksEdgeDebloat") -and ($minP.Tweaks -contains "WPFTweaksTelemetry")
 Assert-True (($tw50.Count -eq 121) -and $newTwOk50 -and $subjOk50 -and $presetIdsOk50 -and $essAppsOk50 -and $bgOk50) "v1.0.0 tweaks: 121 tweaks, 5 safe tweaks added, 7 side-effect tweaks kept optional, EssentialFresh apps curated (Essential: $($stdP.Apps.Count) apps/$($stdP.Tweaks.Count) tweaks, Minimal: $($minP.Tweaks.Count) tweaks)"
@@ -1630,7 +1630,7 @@ $startSrc65 = Get-Content -LiteralPath (Join-Path $root "scripts\start.ps1") -Ra
 $mainSrc65 = Get-Content -LiteralPath (Join-Path $root "scripts\main.ps1") -Raw
 $twSrc65 = Get-Content -LiteralPath (Join-Path $root "functions\Tweaks.ps1") -Raw
 $k1Ok65 = (-not ($compSrc65 -match 'WF_ARGS=%\*')) -and ($compSrc65 -match '-File "%WF_PS1%" %\*')
-$k2Ok65 = (-not ($startSrc65 -match 'raw\.githubusercontent\.com|DownloadString')) -and ($startSrc65 -match '-not \$DryRun -and -not \$DryRunGui') -and ($startSrc65 -match 'ExpectedHash') -and ($startSrc65 -match 'S-1-5-32-544') -and ($startSrc65 -match 'GetConsoleWindow') -and ($compSrc65 -match 'CompressionLevel\]::Optimal')
+$k2Ok65 = (-not ($startSrc65 -match 'raw\.githubusercontent\.com|DownloadString')) -and ($startSrc65 -match '-not \$DryRun -and -not \$DryRunGui') -and ($startSrc65 -match 'ExpectedHash') -and ($startSrc65 -match 'S-1-5-32-544') -and ($startSrc65 -match 'GetConsoleWindow') -and ($compSrc65 -match 'CompressionLevel\]::Optimal') -and ((Resolve-WinForgeTweakIdAlias "FC_DisableEdgeAFeatures") -eq "FC_DisableEdgeAIFeatures") -and ((Resolve-WinForgeTweakIdAlias "FC_NeverRestartWhileSignedn") -eq "FC_NeverRestartWhileSignedIn") -and ((Resolve-WinForgeTweakIdAlias "FC_DoNotDownloadDeviceconsandnfo") -eq "FC_DoNotDownloadDeviceIconsandInfo") -and ($mainSrc65 -match 'Resolve-WinForgeTweakIdAlias')
 $y1Ok65 = -not ($twSrc65 -match 'ResetServerAddresses -AddressFamily IPv4')
 $fakeFailTw65 = [PSCustomObject]@{ Id = "QA_Exit1"; Title = "QA Exit 1"; Registry = @(); ApplyScript = @("cmd.exe /c exit 1"); UndoScript = @() }
 $y2Ok65 = (-not (Invoke-WinForgeTweak -Tweak $fakeFailTw65 -Action "Apply"))

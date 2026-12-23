@@ -217,6 +217,15 @@ function Invoke-WinForgeHeadlessPlan {
                 $null = New-WinForgeTweakSnapshot -Tweaks $targetTweakObjs
             }
             foreach ($tw in $targetTweakObjs) {
+                if ($tweakAction -eq "Apply" -and $tw.Id -eq "WinForge_UltimatePerformance") {
+                    try {
+                        $bat = Get-CimInstance -ClassName Win32_Battery -ErrorAction SilentlyContinue
+                        if ($bat) {
+                            Write-WinForgeLog -Level "INFO" -Component "Power" -Message "Skipped 'WinForge_UltimatePerformance' on battery-powered laptop to preserve thermals and battery life."
+                            continue
+                        }
+                    } catch { }
+                }
                 $appliedTweaks += $tw
                 $twOk = Invoke-WinForgeTweak -Tweak $tw -Action $tweakAction
                 if (-not $twOk) { $hadFailure = $true }
@@ -364,7 +373,7 @@ if ($Headless -or $Preset -or $Config -or $DryRun -or $Revert -or $RestoreSnapsh
                 $sync.CurrentLocale = Resolve-WinForgeLocale -RequestedLocale ([string]$cfgObj.Locale)
             }
             $cfgApps   = if ($cfgObj.PSObject.Properties["Apps"] -and $cfgObj.Apps) { @($cfgObj.Apps | ForEach-Object { [string]$_ }) } else { @() }
-            $cfgTweaks = if ($cfgObj.PSObject.Properties["Tweaks"] -and $cfgObj.Tweaks) { @($cfgObj.Tweaks | ForEach-Object { [string]$_ }) } else { @() }
+            $cfgTweaks = if ($cfgObj.PSObject.Properties["Tweaks"] -and $cfgObj.Tweaks) { @($cfgObj.Tweaks | ForEach-Object { Resolve-WinForgeTweakIdAlias ([string]$_) }) } else { @() }
             $cfgDeb    = if ($cfgObj.PSObject.Properties["Debloat"] -and $cfgObj.Debloat) { @($cfgObj.Debloat | ForEach-Object { [string]$_ }) } else { @() }
             $cfgDns    = if ($cfgObj.PSObject.Properties["Dns"] -and $cfgObj.Dns) { [string]$cfgObj.Dns } else { "__KEEP__" }
             $cfgOd     = [bool]($cfgObj.PSObject.Properties["OneDrive"] -and $cfgObj.OneDrive)

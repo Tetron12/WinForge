@@ -225,7 +225,24 @@ function Show-WinForgeUI {
 
     foreach ($expChkCtrl in @("ChkExpressOneDrive", "ChkExpressEdge", "ChkExpressDefender", "ChkExpressXbox")) {
         Register-WinForgeCheckBoxChanged -ControlName $expChkCtrl -Handler {
-            if (-not $sync.SyncingExpressChecks) { $sync.UserOverrodeSelections = $true }
+            param($sender, $e)
+            if (-not $sync.SyncingExpressChecks) {
+                if ($sender -and $sender.Name -eq "ChkExpressDefender" -and $sender.IsChecked -and (-not $sync.ConfirmingDefender)) {
+                    $sync.ConfirmingDefender = $true
+                    try {
+                        $warnMsg = Get-WinForgeText -Key "MsgConfirmDisableDefender"
+                        $ans = [System.Windows.MessageBox]::Show($sync.Form, $warnMsg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning, [System.Windows.MessageBoxResult]::No)
+                        if ($ans -ne [System.Windows.MessageBoxResult]::Yes) {
+                            $sender.IsChecked = $false
+                            Sync-WinForgeDefenderTamperBanner
+                            return
+                        }
+                    } finally {
+                        $sync.ConfirmingDefender = $false
+                    }
+                }
+                $sync.UserOverrodeSelections = $true
+            }
             Sync-WinForgeDefenderTamperBanner
         }
     }

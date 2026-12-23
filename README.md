@@ -1,7 +1,7 @@
 <div align="center">
-  <img src="assets/winforge_logo.png" alt="WinForge Logo" width="84" />
+  <img src="assets/winforge_logo.png" alt="WinForge Logo" width="76" />
   <h1>WinForge</h1>
-  <p><strong>Post-Installation Workstation Setup, Batch App Installer, GPU Advisor, and System Optimization Suite for Windows 10 &amp; 11</strong></p>
+  <p><strong>Post-install Windows 10 &amp; 11 setup, safe debloat, tweaks, and Winget browser/app installer in one standalone script.</strong></p>
 
   <p>
     <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0078D6?style=flat-square&logo=windows" alt="Windows 10 / 11" />
@@ -13,100 +13,86 @@
 
 ---
 
-**WinForge** brings automated post-install workstation provisioning, curated Winget package deployment, hardware-aware GPU driver diagnostics, pre-installed app cleanup, and reversible system tweaks together in a single self-contained, gzip-compressed Windows script ([`dist/WinForge.cmd`](dist/WinForge.cmd), ~`2.3 MB`).
+WinForge packages post-install Windows provisioning, reversible registry tweaks, safe Appx bloatware cleanup, telemetry service tuning, Hosts telemetry blocking, DNS benchmarking, and Winget app installation into a single compiled file: [`dist/WinForge.cmd`](dist/WinForge.cmd) (~`1.8 MB`).
 
-## Preview
+## Guided Flow (GUI)
 
-![WinForge Home — Recommended Setup & Custom Mode](assets/preview_home.png)
+WinForge opens in a compact, centered `840×540` matte-graphite window with 3 steps:
 
-![WinForge Unified Obsidian-Glass Applications Step](assets/preview_apps.png)
+1. **Optional Windows Components** — Choose whether to remove **OneDrive**, **Microsoft Edge** (keeps WebView2), **Xbox & Game Bar**, or disable **Windows Defender & SmartScreen** (all OFF by default).
+2. **Select Browsers** — Clean grid of mainstream browsers (`Chrome`, `Firefox`, `Brave`, `Opera`, `Zen Browser`, `Tor Browser`). Already-installed apps are hidden automatically.
+3. **Confirm & Apply** — Creates a System Restore Point and pre-change Registry Snapshot automatically. Includes **Test mode** (locked ON when not elevated; OFF by default when running as Administrator), **Copy changes** (exact commands for review), and a slide-up color-coded **Logs** drawer.
 
-## Capabilities
+Keyboard shortcuts: `Ctrl+F` (search), `Ctrl+L` (toggle logs), `Ctrl+1..3` (jump step), `Esc` (close logs / clear search), `Alt+Left/Right/Home` (navigate).
 
-- **Win11Debloat-Style Guided 3-Step Flow (Compact & Centered)**: Opens in a compact, screen-centered `980×620` matte-graphite window (`#111317` canvas, `#181B21` panels, zero shadows, zero gradients, zero distracting animations) with a single **Recommended Setup** flow: **1. Optional Windows Components** (Edge / OneDrive / Defender / Xbox) -> **2. Select Applications** (141 curated Winget apps) -> **3. Review & Apply** (smart summary, reboot reasons, Dry-Run preview, one-click rollback, and keyboard shortcuts `Ctrl+F`, `Ctrl+L`, `Ctrl+1..3`, `Space`, `Esc`, `Alt+Left/Right/Home`).
-- **Instant Startup, Compact Bundle & Smart Caching**: Compiles deterministically into a single `~2.3 MB` `dist/WinForge.cmd` via `LF`-normalized gzip+Base64 config compression (cleaning up its temp runtime file safely on exit without racing UAC elevation). Renders immediately while cached hardware telemetry (including TPM 2.0 & Secure Boot status), current DNS inspection, and per-step system scanners run asynchronously via a thread-safe UI pump (`ConcurrentQueue`). Winget/dependency downloads disable PowerShell progress bar rendering (`$ProgressPreference = 'SilentlyContinue'`) to prevent PS 5.1 throttling.
-- **Curated Applications (141 Apps / 11 Categories)**: Focuses strictly on transformative non-built-in power tools with embedded PNG brand icons, a unified frosted Category Accordion starting with **Recommended Picks** (29 curated power tools), **bilingual EN/TR diacritic-insensitive semantic search** (e.g., `tarayici`, `pdf`, `zip`, `sifre`, `muzik`, `oyun`), automatic installed-app detection, custom Winget ID input, live Winget search, PC installed app import, official Winget JSON export/import, Winget scope `user`/`machine`, offline bundle download, bulk uninstall, and automatic transient Winget retry.
-- **Automatic GPU & Driver Advisor**: Inspects multi-GPU PCI Vendor/Device IDs (`NVIDIA 10DE`, `AMD 1002`, `Intel 8086`), driver age, and automatically queries Windows Update driver offers in the background (plus AMD/Intel Winget version checks); detects fallback Microsoft Basic Display Adapters, provides a one-click Windows Update GPU driver block guard, displays recommended GPU driver tools & diagnostics (`DDU`, `GPU-Z`), links official driver portals, and shows 5 core runtimes (`VC++ x64/x86`, `DirectX`, `.NET 8`, `.NET 9`) as 2-column selection cards.
-- **Cleanup & Services Engine (163 Debloat Targets / 14 Curated Services)**: Unified 2x2 icon-plate quick toggles for **OneDrive**, **Microsoft Edge** (preserving WebView2), **Windows Defender & SmartScreen** (with live Tamper Protection detection), and **Xbox & Game Bar**, plus automatic safe bloatware cleanup, preset telemetry service tuning, and post-setup cache cleanup inside **Recommended Setup**.
-- **System Tweaks, Live Update Policy, Maintenance & Auto-DNS Advisor (121 Tweaks / 8 DoH Presets)**: Scans current registry state (`Applied` vs `Default`), reads the active Windows Update policy automatically (`Get-WinForgeWindowsUpdatePolicy`), creates pre-apply Registry Snapshots with **History & Diff** and one-click/auto rollback, includes Windows **Computer Name** rename & validation, Power Plan / Hibernation controls, Hosts Telemetry Guard, Smart Maintenance (`DISM + SFC Repair`, `Winget Reset`, `DNS & Winsock Flush`), and continuously benchmarks upstream DNS providers (`Cloudflare`, `Google`, `Quad9`, `OpenDNS`, `AdGuard`) with live Windows 11 DoH verification.
-- **24-Language Localization, Accessibility, Drag & Drop & UAC Continuity**: Auto-detects the OS display language, switches across all 24 locales (`412` keys) live at runtime (including RTL layout for `ar-SA`), provides `AutomationProperties.Name` + tooltips across icon-only controls, supports smart `.json` drag-and-drop summaries (reporting new uninstalled apps + tweaks/cleanup queued), preserves selections across UAC elevation, and exports single-file dark HTML setup reports.
+> **Security Notice — Windows Defender:** The *Disable Windows Defender & SmartScreen* toggle is **never enabled by default** in any preset and requires an extra confirmation prompt. Disabling real-time protection leaves your PC exposed unless another antivirus is installed. Because this script includes optional Defender-disabling logic, some security scanners may flag it heuristically; inspect the source and verify checksums/attestation before running.
 
-## Usage
+## Download & Verify
 
-### Quick Download & Launch (Verify SHA-256)
-
-Download `WinForge.cmd` and `WinForge.cmd.sha256` from the [GitHub Release page](https://github.com/Tetron12/WinForge/releases/latest) (recommended), or grab the latest build from `main` and verify its hash before running:
+Download `WinForge.cmd` and `WinForge.cmd.sha256` from the [Releases page](https://github.com/Tetron12/WinForge/releases/latest), then verify integrity before launching:
 
 ```powershell
-# Download from Releases (recommended) and verify SHA-256:
+# Verify SHA-256 checksum
 Get-FileHash .\WinForge.cmd -Algorithm SHA256
 Get-Content .\WinForge.cmd.sha256
-.\WinForge.cmd
+
+# Verify GitHub build provenance attestation (requires GitHub CLI)
+gh attestation verify .\WinForge.cmd --repo Tetron12/WinForge
 ```
 
-*(Note: Unverified remote download inside UAC elevation is disabled; `WinForge.cmd` must be present locally to elevate.)*
+Double-click `WinForge.cmd` to start. UAC elevation re-extracts and verifies the payload SHA-256 inside an Admin-only `%ProgramData%\WinForge\runtime\` directory before executing. *(If UAC is declined, WinForge stays open in locked Test mode.)*
 
-### Quick Local Launch (Single-File `WinForge.cmd`)
-
-1. Download [`WinForge.cmd`](dist/WinForge.cmd) (and optionally `WinForge.cmd.sha256`) from the [GitHub Release page](https://github.com/Tetron12/WinForge/releases/latest).
-2. *(Optional)* Verify file integrity in PowerShell:
-   ```powershell
-   Get-FileHash .\WinForge.cmd -Algorithm SHA256
-   Get-Content .\WinForge.cmd.sha256
-   ```
-3. **Double-click `WinForge.cmd`** (bypasses Windows 11's default `Restricted` PowerShell execution policy and Mark-of-the-Web block automatically).
-4. Accept the Windows UAC Administrator prompt when asked. WinForge elevates automatically (or continues cleanly in Standard User mode if UAC is declined) and launches the WPF interface on a dedicated STA runspace.
-
-### Headless CLI
+## Headless CLI
 
 ```powershell
-# Launch the GUI directly
+# Launch GUI (or preview safely in Test mode)
 .\dist\WinForge.cmd
+.\dist\WinForge.cmd -DryRunGui
 
-# Preview planned actions safely without modifying Windows (-DryRun)
-.\dist\WinForge.cmd -Headless -Preset DeveloperWorkstation -DryRun
-
-# Apply a setup preset headlessly (EssentialFresh | DeveloperWorkstation | GamingLowLatency | MinimalPrivacy), revert tweaks, or list presets
+# Built-in presets: EssentialFresh | DeveloperWorkstation | GamingLowLatency | MinimalPrivacy
+.\dist\WinForge.cmd -ListPresets
+.\dist\WinForge.cmd -Headless -Preset EssentialFresh -DryRun
 .\dist\WinForge.cmd -Headless -Preset DeveloperWorkstation
 .\dist\WinForge.cmd -Headless -Preset EssentialFresh -Revert
-.\dist\WinForge.cmd -Headless -Config .\winforge-profile.json -WingetScope user -SkipRestorePoint
-.\dist\WinForge.cmd -ListPresets
 
-# Maintenance, computer rename, power plans, snapshots, locale & CLI help
-.\dist\WinForge.cmd -Headless -PowerPlan ULTIMATE -Maintenance SystemHealth -ComputerName WORKSTATION-01
+# Custom profile JSON, rollback, maintenance & help
+.\dist\WinForge.cmd -Headless -Config .\winforge-profile.json -WingetScope user -SkipRestorePoint
 .\dist\WinForge.cmd -Headless -RestoreSnapshot
-.\dist\WinForge.cmd -Locale tr-TR -NoElevation
+.\dist\WinForge.cmd -Headless -Maintenance SystemHealth
 .\dist\WinForge.cmd -Help
 ```
+
+## Documentation
+
+- [`docs/TWEAKS.md`](docs/TWEAKS.md) — Complete table of all tweaks, categories, defaults, and reversibility.
+- [`CHANGELOG.md`](CHANGELOG.md) — Release and change history.
+- [`SECURITY.md`](SECURITY.md) — Verification and vulnerability reporting.
 
 ## Project Structure
 
 ```text
 WinForge/
-├── assets/          # Embedded icon and header artwork
-├── config/          # Declarative JSON catalogs (apps, tweaks, debloat, services, DNS, GPU, presets, 24 locales)
-├── dist/            # Compiled standalone WinForge.cmd (generated by Compile.ps1)
-├── functions/       # Modular PowerShell + WPF logic modules (including Automation.ps1)
-├── scripts/         # CLI entrypoint and dedicated STA UI runner
-├── tests/           # Automated validation suite (PowerShell 5.1 & 7+)
-├── xaml/            # Fluent dark WPF MainWindow layout
+├── assets/          # Logo, ICO, and component PNG icons
+├── config/          # JSON catalogs (apps, tweaks, debloat, services, DNS, GPU, presets, 24 locales)
+├── dist/            # Compiled standalone WinForge.cmd
+├── docs/            # Auto-generated reference docs (TWEAKS.md)
+├── functions/       # Modular PowerShell + WPF logic
+├── scripts/         # CLI bootstrap (start.ps1) and entrypoint (main.ps1)
+├── tests/           # Automated test suite (PS 5.1 & PS 7+)
+├── tools/           # Static hygiene & locale parity audit (audit.py)
+├── xaml/            # WPF MainWindow layout
 └── Compile.ps1      # Deterministic single-file builder
 ```
 
-## Building & Testing from Source
-
-WinForge compiles deterministically into a single standalone [`dist/WinForge.cmd`](dist/WinForge.cmd):
+## Build & Test from Source
 
 ```powershell
-# Rebuild dist/WinForge.cmd
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Compile.ps1
-
-# Run automated validation suite (PowerShell 5.1 and PowerShell 7+)
+python tools/audit.py
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\WinForge.Tests.ps1
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\tests\WinForge.Tests.ps1
 ```
 
-## Security & License
+## License
 
-- See [SECURITY.md](SECURITY.md) for script verification (`Get-FileHash`) and vulnerability reporting.
-- Licensed under the [MIT License](LICENSE).
+[MIT License](LICENSE)

@@ -790,6 +790,33 @@ function Export-WinForgeConfig {
     }
 }
 
+function Resolve-WinForgeTweakIdAlias {
+    <# Maps legacy tweak IDs (missing 'I' from older catalog builds) to canonical IDs so existing user profiles stay compatible. #>
+    param([string]$TweakId)
+    if ([string]::IsNullOrWhiteSpace($TweakId)) { return $TweakId }
+    $aliases = @{
+        "FC_DisableAServiceAutostart"             = "FC_DisableAIServiceAutostart"
+        "FC_DisableChromeAFeatures"               = "FC_DisableChromeAIFeatures"
+        "FC_DisableEdgeAFeatures"                 = "FC_DisableEdgeAIFeatures"
+        "FC_DisableNotepadAFeatures"              = "FC_DisableNotepadAIFeatures"
+        "FC_DisablePaintAFeatures"                = "FC_DisablePaintAIFeatures"
+        "FC_DisableEdgemportonLaunch"             = "FC_DisableEdgeImportonLaunch"
+        "FC_RemovencludeinLibraryfromContextMenu" = "FC_RemoveIncludeinLibraryfromContextMenu"
+        "FC_DisableSilentAppnstallation"          = "FC_DisableSilentAppInstallation"
+        "FC_AlwaysShowAllTraycons"                = "FC_AlwaysShowAllTrayIcons"
+        "FC_DisableNewsandnterests"               = "FC_DisableNewsandInterests"
+        "FC_ShowSearchconOnly"                    = "FC_ShowSearchIconOnly"
+        "FC_UseSmallTaskbarcons"                  = "FC_UseSmallTaskbarIcons"
+        "FC_NeverRestartWhileSignedn"             = "FC_NeverRestartWhileSignedIn"
+        "FC_DownloadUpdatesButAskBeforenstalling" = "FC_DownloadUpdatesButAskBeforeInstalling"
+        "FC_DoNotncludeDriversinUpdates"          = "FC_DoNotIncludeDriversinUpdates"
+        "FC_DoNotnstallUpdatesEarly"              = "FC_DoNotInstallUpdatesEarly"
+        "FC_DoNotDownloadDeviceconsandnfo"        = "FC_DoNotDownloadDeviceIconsandInfo"
+    }
+    if ($aliases.ContainsKey($TweakId)) { return $aliases[$TweakId] }
+    return $TweakId
+}
+
 function Import-WinForgeConfig {
     param(
         [Parameter(Mandatory = $true)]
@@ -804,7 +831,7 @@ function Import-WinForgeConfig {
         $twSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
         $debSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
         if ($cfg.PSObject.Properties["Apps"] -and $cfg.Apps)       { foreach ($a in $cfg.Apps) { if ($a) { $null = $appSet.Add([string]$a) } } }
-        if ($cfg.PSObject.Properties["Tweaks"] -and $cfg.Tweaks)   { foreach ($t in $cfg.Tweaks) { if ($t) { $null = $twSet.Add([string]$t) } } }
+        if ($cfg.PSObject.Properties["Tweaks"] -and $cfg.Tweaks)   { foreach ($t in $cfg.Tweaks) { if ($t) { $null = $twSet.Add((Resolve-WinForgeTweakIdAlias ([string]$t))) } } }
         if ($cfg.PSObject.Properties["Debloat"] -and $cfg.Debloat) { foreach ($d in $cfg.Debloat) { if ($d) { $null = $debSet.Add([string]$d) } } }
 
         $sync.SelectedAppIds     = $appSet

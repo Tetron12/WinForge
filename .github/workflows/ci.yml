@@ -10,12 +10,15 @@ on:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Compile standalone WinForge.cmd
         shell: powershell
@@ -35,32 +38,18 @@ jobs:
       - name: Run static ASCII, dead-code & localization hygiene audit
         shell: pwsh
         run: |
-          $py = @'
-          import glob, re, json, sys
-          ps1_files = sorted(glob.glob('functions/*.ps1') + glob.glob('scripts/*.ps1') + ['Compile.ps1'])
-          all_ps = ''
-          high_bytes = []
-          for f in ps1_files:
-              raw = open(f, 'rb').read()
-              hb = [b for b in raw if b > 127]
-              if hb: high_bytes.append((f, len(hb)))
-              all_ps += '\n' + raw.decode('utf-8')
-          xaml = open('xaml/MainWindow.xaml', encoding='utf-8').read()
-          locs = json.load(open('config/locales.json', encoding='utf-8'))
-          tests = open('tests/WinForge.Tests.ps1', encoding='utf-8').read()
-          ref = all_ps + '\n' + tests + '\n' + xaml
-          fns = re.findall(r'(?m)^function\s+([A-Za-z0-9_-]+)', all_ps)
-          dead_fns = [fn for fn in fns if len(re.findall(r'\b' + re.escape(fn) + r'\b', ref)) < 2]
-          en_keys = list(locs['en-US'].keys())
-          unused_keys = [k for k in en_keys if not (re.search(r'\b' + re.escape(k) + r'\b', ref) or k.startswith('Cat'))]
-          xaml_res = re.findall(r'x:Key="([^"]+)"', xaml)
-          unused_res = [r for r in xaml_res if len(re.findall(r'\b' + re.escape(r) + r'\b', xaml + '\n' + all_ps)) < 2]
-          print(f'HighByte={high_bytes} DeadFns={dead_fns} UnusedKeys={unused_keys} UnusedRes={unused_res}')
-          if high_bytes or dead_fns or unused_keys or unused_res:
-              sys.exit(1)
-          '@
-          $py | python -
+          python tools/audit.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run PSScriptAnalyzer (errors only)
+        shell: pwsh
+        run: |
+          Install-Module -Name PSScriptAnalyzer -Scope CurrentUser -Force -ErrorAction Stop
+          $findings = Invoke-ScriptAnalyzer -Path functions, scripts, Compile.ps1 -Recurse -Severity Error
+          if ($findings) {
+            $findings | Format-Table -AutoSize
+            exit 1
+          }
 
       - name: Run test suite on Windows PowerShell 5.1
         shell: powershell

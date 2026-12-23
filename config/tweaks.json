@@ -243,7 +243,7 @@
                        ]
     },
     {
-        "Id":  "FC_DisableAServiceAutostart",
+        "Id":  "FC_DisableAIServiceAutostart",
         "Title":  "Disable AI Service Autostart",
         "Category":  "AI",
         "Restart":  "system",
@@ -266,7 +266,7 @@
                        ]
     },
     {
-        "Id":  "FC_DisableChromeAFeatures",
+        "Id":  "FC_DisableChromeAIFeatures",
         "Title":  "Disable Chrome AI Features",
         "Category":  "AI",
         "Restart":  "",
@@ -441,7 +441,7 @@
                        ]
     },
     {
-        "Id":  "FC_DisableEdgeAFeatures",
+        "Id":  "FC_DisableEdgeAIFeatures",
         "Title":  "Disable Edge AI Features",
         "Category":  "AI",
         "Restart":  "",
@@ -513,7 +513,7 @@
                        ]
     },
     {
-        "Id":  "FC_DisableNotepadAFeatures",
+        "Id":  "FC_DisableNotepadAIFeatures",
         "Title":  "Disable Notepad AI Features",
         "Category":  "AI",
         "Restart":  "",
@@ -536,7 +536,7 @@
                        ]
     },
     {
-        "Id":  "FC_DisablePaintAFeatures",
+        "Id":  "FC_DisablePaintAIFeatures",
         "Title":  "Disable Paint AI Features",
         "Category":  "AI",
         "Restart":  "",
@@ -818,7 +818,7 @@
                        ]
     },
     {
-        "Id":  "FC_DisableEdgemportonLaunch",
+        "Id":  "FC_DisableEdgeImportonLaunch",
         "Title":  "Disable Edge Import on Launch",
         "Category":  "Edge",
         "Restart":  "",
@@ -1107,7 +1107,7 @@
                        ]
     },
     {
-        "Id":  "FC_RemovencludeinLibraryfromContextMenu",
+        "Id":  "FC_RemoveIncludeinLibraryfromContextMenu",
         "Title":  "Remove Include in Library from Context Menu",
         "Category":  "Explorer",
         "Restart":  "explorer",
@@ -1559,7 +1559,7 @@
                        ]
     },
     {
-        "Id":  "FC_DisableSilentAppnstallation",
+        "Id":  "FC_DisableSilentAppInstallation",
         "Title":  "Disable Silent App Installation",
         "Category":  "Privacy",
         "Restart":  "",
@@ -1940,7 +1940,7 @@
         "MinBuild":  22000
     },
     {
-        "Id":  "FC_AlwaysShowAllTraycons",
+        "Id":  "FC_AlwaysShowAllTrayIcons",
         "Title":  "Always Show All Tray Icons",
         "Category":  "Taskbar",
         "Restart":  "",
@@ -1964,7 +1964,7 @@
         "MaxBuild":  21999
     },
     {
-        "Id":  "FC_DisableNewsandnterests",
+        "Id":  "FC_DisableNewsandInterests",
         "Title":  "Disable News and Interests",
         "Category":  "Taskbar",
         "Restart":  "",
@@ -2066,7 +2066,7 @@
                        ]
     },
     {
-        "Id":  "FC_ShowSearchconOnly",
+        "Id":  "FC_ShowSearchIconOnly",
         "Title":  "Show Search Icon Only",
         "Category":  "Taskbar",
         "Restart":  "",
@@ -2136,7 +2136,7 @@
         "MinBuild":  22000
     },
     {
-        "Id":  "FC_UseSmallTaskbarcons",
+        "Id":  "FC_UseSmallTaskbarIcons",
         "Title":  "Use Small Taskbar Icons",
         "Category":  "Taskbar",
         "Restart":  "",
@@ -2530,7 +2530,7 @@
                        ]
     },
     {
-        "Id":  "FC_NeverRestartWhileSignedn",
+        "Id":  "FC_NeverRestartWhileSignedIn",
         "Title":  "Never Restart While Signed In",
         "Category":  "Updates",
         "Restart":  "",
@@ -2553,7 +2553,7 @@
                        ]
     },
     {
-        "Id":  "FC_DownloadUpdatesButAskBeforenstalling",
+        "Id":  "FC_DownloadUpdatesButAskBeforeInstalling",
         "Title":  "Download Updates But Ask Before Installing",
         "Category":  "Updates",
         "Restart":  "",
@@ -2576,7 +2576,7 @@
                        ]
     },
     {
-        "Id":  "FC_DoNotncludeDriversinUpdates",
+        "Id":  "FC_DoNotIncludeDriversinUpdates",
         "Title":  "Do Not Include Drivers in Updates",
         "Category":  "Updates",
         "Restart":  "",
@@ -2622,7 +2622,7 @@
                        ]
     },
     {
-        "Id":  "FC_DoNotnstallUpdatesEarly",
+        "Id":  "FC_DoNotInstallUpdatesEarly",
         "Title":  "Do Not Install Updates Early",
         "Category":  "Updates",
         "Restart":  "",
@@ -2668,7 +2668,7 @@
                        ]
     },
     {
-        "Id":  "FC_DoNotDownloadDeviceconsandnfo",
+        "Id":  "FC_DoNotDownloadDeviceIconsandInfo",
         "Title":  "Do Not Download Device Icons and Info",
         "Category":  "Updates",
         "Restart":  "",
