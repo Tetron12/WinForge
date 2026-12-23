@@ -9553,35 +9553,34 @@ $sync.XamlText = @'
                                     </StackPanel>
 
                                     <!-- 3. Warnings (only shown if applicable) -->
-                                    <Border x:Name="BorderReviewAdminWarn" BorderBrush="#6B4D1C" BorderThickness="1" CornerRadius="10" Margin="0,0,0,10" ClipToBounds="True" Visibility="Collapsed">
-                                        <Border.Background>
-                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                <GradientStop Color="#261D0F" Offset="0"/>
-                                                <GradientStop Color="#1B1610" Offset="1"/>
-                                            </LinearGradientBrush>
-                                        </Border.Background>
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="3.5"/>
-                                                <ColumnDefinition Width="*"/>
-                                            </Grid.ColumnDefinitions>
-                                            <Border Grid.Column="0" Background="#F59E0B"/>
-                                            <DockPanel Grid.Column="1" Margin="13,11,13,11" LastChildFill="True">
-                                                <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="8" Background="#322512" BorderBrush="#78541A" BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center">
-                                                    <TextBlock Text="&#xEA18;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#FBBF24" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                </Border>
-                                                <Button x:Name="BtnReviewElevate" DockPanel.Dock="Right" Style="{StaticResource SecondaryBtn}" Height="30" Padding="12,0" Margin="14,0,0,0" VerticalAlignment="Center" Background="#322411" BorderBrush="#A16B19" Foreground="#FEF3C7" Visibility="Collapsed">
-                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <TextBlock Text="&#xEA18;" FontFamily="Segoe MDL2 Assets" FontSize="11.5" Foreground="#FBBF24" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                                        <TextBlock Tag="loc:BtnRestartAsAdmin" Text="Restart as Admin" FontSize="12" FontWeight="SemiBold" Foreground="#FEF3C7" VerticalAlignment="Center"/>
-                                                    </StackPanel>
-                                                </Button>
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Tag="loc:ReviewAdminWarnTitle" Text="Administrator Privileges Required" FontSize="12.5" FontWeight="SemiBold" Foreground="#FDE68A" Margin="0,0,0,2"/>
-                                                    <TextBlock Tag="loc:ReviewAdminWarnText" Text="Running without Administrator privileges. System policies, OneDrive removal, DNS updates, and Restore Points require elevation." Foreground="#D6C294" FontSize="11.5" TextWrapping="Wrap" LineHeight="16"/>
-                                                </StackPanel>
-                                            </DockPanel>
-                                        </Grid>
+                                    <Border x:Name="BorderReviewAdminWarn" Background="#161920" BorderBrush="#282E3A" BorderThickness="1" CornerRadius="10" Padding="15,12" Margin="0,0,0,10" Visibility="Collapsed">
+                                        <DockPanel LastChildFill="True">
+                                            <TextBlock DockPanel.Dock="Left" Text="&#xEA18;" FontFamily="Segoe MDL2 Assets" FontSize="17" Foreground="#F59E0B" Margin="0,0,13,0" VerticalAlignment="Center"/>
+                                            <Button x:Name="BtnReviewElevate" DockPanel.Dock="Right" Height="32" Padding="14,0" Margin="16,0,0,0" VerticalAlignment="Center" Cursor="Hand" FocusVisualStyle="{x:Null}" Visibility="Collapsed">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border x:Name="bd" Background="#F1F5F9" BorderBrush="#F1F5F9" BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="bd" Property="Background" Value="#FFFFFF"/>
+                                                                <Setter TargetName="bd" Property="BorderBrush" Value="#FFFFFF"/>
+                                                            </Trigger>
+                                                            <Trigger Property="IsPressed" Value="True">
+                                                                <Setter TargetName="bd" Property="Background" Value="#CBD5E1"/>
+                                                                <Setter TargetName="bd" Property="BorderBrush" Value="#CBD5E1"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                                <TextBlock Tag="loc:BtnRestartAsAdmin" Text="Restart as Admin" FontSize="12" FontWeight="SemiBold" Foreground="#0F172A" VerticalAlignment="Center"/>
+                                            </Button>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Tag="loc:ReviewAdminWarnTitle" Text="Administrator Privileges Required" FontSize="12.5" FontWeight="SemiBold" Foreground="#F8FAFC" Margin="0,0,0,2"/>
+                                                <TextBlock Tag="loc:ReviewAdminWarnText" Text="Running without Administrator privileges. System policies, OneDrive removal, DNS updates, and Restore Points require elevation." Foreground="#8B949E" FontSize="11.5" TextWrapping="Wrap" LineHeight="16"/>
+                                            </StackPanel>
+                                        </DockPanel>
                                     </Border>
 
                                     <Border x:Name="BorderReviewDiskWarn" Background="#241D12" BorderBrush="#6E4E1B" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,8" Visibility="Collapsed">
