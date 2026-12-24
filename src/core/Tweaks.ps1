@@ -465,41 +465,6 @@ function Invoke-WinForgePhysicalAdaptersDns {
     }
 }
 
-function Get-WinForgeDnsVerification {
-    <# Inspects target network adapters' current DNS servers and Windows 11 DoH encryption bindings. #>
-    try {
-        $adapters = @(Get-WinForgeTargetDnsAdapters)
-        if ($adapters.Count -eq 0) {
-            return [PSCustomObject]@{ ServersText = "-"; DohText = "-"; Adapters = @() }
-        }
-        $serverList = @()
-        $dohMatched = @()
-        $hasDohCmd = ($null -ne (Get-Command Get-DnsClientDohServerAddress -ErrorAction SilentlyContinue))
-        foreach ($ad in $adapters) {
-            $cfg4 = Get-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue
-            if ($cfg4 -and $cfg4.ServerAddresses) {
-                $serverList += @($cfg4.ServerAddresses)
-            }
-        }
-        $uniq = @($serverList | Select-Object -Unique)
-        if ($hasDohCmd -and $uniq.Count -gt 0) {
-            foreach ($ip in $uniq) {
-                try {
-                    $doh = Get-DnsClientDohServerAddress -ServerAddress $ip -ErrorAction SilentlyContinue
-                    if ($doh -and $doh.DohTemplate) {
-                        $dohMatched += "$ip -> $($doh.DohTemplate)"
-                    }
-                } catch { }
-            }
-        }
-        $srvText = if ($uniq.Count -gt 0) { $uniq -join ", " } else { "DHCP / Auto" }
-        $dohText = if ($dohMatched.Count -gt 0) { ($dohMatched -join "; ") } else { "Off / Standard" }
-        return [PSCustomObject]@{ ServersText = $srvText; DohText = $dohText; Adapters = @($adapters.Name) }
-    } catch {
-        return [PSCustomObject]@{ ServersText = "-"; DohText = "-"; Adapters = @() }
-    }
-}
-
 function Send-WinForgeShellSettingChange {
     try {
         if (-not ('WinForge.ShellNotify' -as [type])) {
@@ -796,14 +761,6 @@ function Set-WinForgePowerPlan {
     return $false
 }
 
-function Get-WinForgeHibernationEnabled {
-    try {
-        $p = Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\Power" -Name "HibernateEnabled" -ErrorAction SilentlyContinue
-        if ($p -and $p.PSObject.Properties["HibernateEnabled"] -and $null -ne $p.HibernateEnabled) { return ([int]$p.HibernateEnabled -ne 0) }
-    } catch { }
-    return $true
-}
-
 function Set-WinForgeHibernationEnabled {
     param([bool]$Enabled)
     if (-not (Test-WinForgeAdmin)) {
@@ -819,19 +776,6 @@ function Set-WinForgeHibernationEnabled {
         }
     } catch { }
     return $false
-}
-
-function Get-WinForgeWindowsUpdatePolicy {
-    <# Inspects WinForge-managed Windows Update policy keys and returns Default, SecurityOnly, or ManualNotify. #>
-    try {
-        $wuPol = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate"
-        $auPol = "$wuPol\AU"
-        $wu = if (Test-Path -LiteralPath $wuPol) { Get-ItemProperty -LiteralPath $wuPol -ErrorAction SilentlyContinue } else { $null }
-        $au = if (Test-Path -LiteralPath $auPol) { Get-ItemProperty -LiteralPath $auPol -ErrorAction SilentlyContinue } else { $null }
-        if ($au -and $au.PSObject.Properties["AUOptions"] -and $au.AUOptions -eq 2) { return "ManualNotify" }
-        if ($wu -and (($wu.PSObject.Properties["DeferFeatureUpdates"] -and $wu.DeferFeatureUpdates -eq 1) -or ($wu.PSObject.Properties["DeferFeatureUpdatesPeriodInDays"] -and $wu.DeferFeatureUpdatesPeriodInDays -ge 90))) { return "SecurityOnly" }
-    } catch { }
-    return "Default"
 }
 
 function Set-WinForgeWindowsUpdatePolicy {
@@ -881,80 +825,6 @@ function Set-WinForgeWindowsUpdatePolicy {
         return $false
     }
     return $false
-}
-
-function Get-WinForgeTweakSnapshotList {
-    <# Returns saved pre-WinForge registry snapshots ordered newest first. #>
-    $list = @()
-    $dir = Get-WinForgeTweakSnapshotDir
-    if (-not (Test-Path -LiteralPath $dir)) { return $list }
-    try {
-        foreach ($f in @(Get-ChildItem -LiteralPath $dir -Filter "snapshot_*.json" -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)) {
-            $meta = try { ([System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)) | ConvertFrom-Json } catch { $null }
-            $hasCreated = ($meta -and $meta.PSObject.Properties["CreatedAt"] -and $meta.CreatedAt)
-            $hasCount   = ($meta -and $meta.PSObject.Properties["EntryCount"] -and $null -ne $meta.EntryCount)
-            $hasEntries = ($meta -and $meta.PSObject.Properties["Entries"] -and $meta.Entries)
-            $cntVal     = if ($hasCount) { [int]$meta.EntryCount } elseif ($hasEntries) { @($meta.Entries).Count } else { 0 }
-            $list += [PSCustomObject]@{
-                Path       = $f.FullName
-                FileName   = $f.Name
-                CreatedAt  = if ($hasCreated) { [string]$meta.CreatedAt } else { $f.LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss") }
-                EntryCount = $cntVal
-                Display    = "$($f.Name) ($cntVal)"
-            }
-        }
-    } catch { }
-    return $list
-}
-
-function Get-WinForgeTweakSnapshotDiff {
-    <# Compares a saved registry snapshot against current live Windows registry state and returns readable diff rows. #>
-    param([string]$SnapshotPath = "")
-    if (-not $SnapshotPath) { $SnapshotPath = Get-WinForgeLatestTweakSnapshot }
-    if (-not $SnapshotPath -or -not (Test-Path -LiteralPath $SnapshotPath)) { return @() }
-    $rows = @()
-    try {
-        $snap = [System.IO.File]::ReadAllText($SnapshotPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
-        foreach ($ent in $snap.Entries) {
-            $path = [string]$ent.Path
-            $name = [string]$ent.Name
-            $beforeText = if ([bool]$ent.Existed) { [string]$ent.Value } else { "<absent>" }
-            Initialize-WinForgeRegistryHive -Path $path
-            $nowText = "<absent>"
-            if (Test-Path -LiteralPath $path) {
-                try {
-                    $regValName = if ($name -eq "(Default)") { "" } else { $name }
-                    $item = Get-Item -LiteralPath $path -ErrorAction Stop
-                    $cur = $item.GetValue($regValName, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
-                    if ($null -ne $cur) {
-                        if ($item.GetValueKind($regValName) -eq [Microsoft.Win32.RegistryValueKind]::Binary) {
-                            $nowText = ([byte[]]$cur | ForEach-Object { $_.ToString("X2") }) -join " "
-                        } else {
-                            $nowText = [string]$cur
-                        }
-                    }
-                } catch { }
-            }
-            $rows += [PSCustomObject]@{
-                TweakId = [string]$ent.TweakId
-                Path    = $path
-                Name    = $name
-                Before  = $beforeText
-                Current = $nowText
-                Changed = ($beforeText -cne $nowText)
-            }
-        }
-    } catch { }
-    return $rows
-}
-
-function Test-WinForgeHostsGuardActive {
-    $hostsPath = Join-Path $env:SystemRoot "System32\drivers\etc\hosts"
-    if (-not (Test-Path -LiteralPath $hostsPath)) { return $false }
-    try {
-        $txt = [System.IO.File]::ReadAllText($hostsPath, [System.Text.Encoding]::UTF8)
-        return ($txt -match '# BEGIN WINFORGE TELEMETRY GUARD')
-    } catch { return $false }
 }
 
 function Invoke-WinForgeHostsTelemetryGuard {

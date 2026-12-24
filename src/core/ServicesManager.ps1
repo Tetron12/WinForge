@@ -31,60 +31,6 @@ function Save-WinForgeServiceOriginalMode {
     }
 }
 
-function Get-WinForgeServiceItems {
-    <# Scans configured Windows optional services for live status and startup mode. #>
-    $results = @()
-    if (-not ($sync -and $sync.configs -and $sync.configs.services)) { return $results }
-
-    $liveByName = @{}
-    try {
-        $cimSvcs = Get-CimInstance Win32_Service -ErrorAction Stop
-        foreach ($cs in $cimSvcs) {
-            if ($cs.Name) { $liveByName[$cs.Name] = $cs }
-        }
-    } catch {
-        try {
-            foreach ($gs in (Get-Service -ErrorAction SilentlyContinue)) {
-                $sm = try { [string]$gs.StartType } catch { "Unknown" }
-                if ($sm -eq "Automatic") { $sm = "Auto" }
-                $liveByName[$gs.Name] = [PSCustomObject]@{
-                    Name        = $gs.Name
-                    DisplayName = $gs.DisplayName
-                    State       = [string]$gs.Status
-                    StartMode   = $sm
-                }
-            }
-        } catch { }
-    }
-
-    foreach ($svcDef in $sync.configs.services) {
-        $live = $liveByName[$svcDef.Name]
-        $present = ($null -ne $live)
-        $rawMode = if ($present -and $live.StartMode) { [string]$live.StartMode } else { "Absent" }
-        $normMode = switch ($rawMode) {
-            "Auto"      { "Automatic" }
-            "Automatic" { "Automatic" }
-            "Manual"    { "Manual" }
-            "Disabled"  { "Disabled" }
-            default     { $rawMode }
-        }
-        $stateText = if ($present -and $live.State) { [string]$live.State } else { "Absent" }
-        $results += [PSCustomObject]@{
-            Name           = [string]$svcDef.Name
-            DisplayName    = if ($present -and $live.DisplayName) { [string]$live.DisplayName } else { [string]$svcDef.DisplayName }
-            Category       = [string]$svcDef.Category
-            TargetMode     = [string]$svcDef.TargetMode
-            Recommendation = [string]$svcDef.Recommendation
-            DescKey        = [string]$svcDef.DescKey
-            Present        = $present
-            IsRunning      = ($stateText -eq "Running")
-            StateText      = $stateText
-            StartMode      = $normMode
-        }
-    }
-    return $results
-}
-
 function Set-WinForgeServiceStartMode {
     <# Changes a Windows service StartupType safely (recording pre-WinForge StartMode) and stops it when disabling. #>
     param(

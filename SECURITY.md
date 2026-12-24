@@ -11,7 +11,7 @@ WinForge automates Windows system configuration, Winget software deployment, App
 
 ## Scope of Support
 
-Only the latest `main` branch and its freshly compiled [`dist/WinForge.cmd`](dist/WinForge.cmd) artifact are actively maintained with security fixes.
+Only the latest `main` branch and its freshly compiled [GitHub Release `WinForge.cmd`](https://github.com/Tetron12/WinForge/releases/latest) artifact are actively maintained with security fixes.
 
 ## Reporting a Vulnerability
 

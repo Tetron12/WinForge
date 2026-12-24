@@ -160,37 +160,6 @@ function Invoke-WinForgeOneDriveUninstall {
     }
 }
 
-function Invoke-WinForgeRestoreOneDrive {
-    <# Clears OneDrive policy blocks, restores Explorer sidebar pin, and runs OneDrive installer. #>
-    if (-not (Test-WinForgeAdmin)) {
-        Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Administrator rights required to restore OneDrive policies."
-        return $false
-    }
-
-    try {
-        $odPol = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\OneDrive"
-        if (Test-Path -LiteralPath $odPol) {
-            Remove-ItemProperty -LiteralPath $odPol -Name "DisableFileSyncNGSC" -ErrorAction SilentlyContinue
-        }
-        Set-WinForgeRegistryValue -Path "HKCU:\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}" -Name "System.IsPinnedToNameSpaceTree" -Value 1 -Type "DWord"
-
-        $setup64 = Join-Path $env:SystemRoot "SysWOW64\OneDriveSetup.exe"
-        $setup32 = Join-Path $env:SystemRoot "System32\OneDriveSetup.exe"
-        $installer = if (Test-Path $setup64) { $setup64 } elseif (Test-Path $setup32) { $setup32 } else { "" }
-        if ($installer) {
-            Start-Process -FilePath $installer -ArgumentList "/silent" -Wait -NoNewWindow
-        } elseif (Get-Command Invoke-WinForgeWingetInstallById -ErrorAction SilentlyContinue) {
-            $null = Invoke-WinForgeWingetInstallById -RawId "Microsoft.OneDrive" -DisplayName "OneDrive"
-        }
-
-        Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "OneDrive policy cleared and installer completed."
-        return $true
-    } catch {
-        Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "OneDrive restore failed: $($_.Exception.Message)"
-        return $false
-    }
-}
-
 function Test-WinForgeEdgePresent {
     <# Checks whether Microsoft Edge browser binaries or Edge Stable AppX package are installed. #>
     try {
@@ -273,36 +242,6 @@ function Invoke-WinForgeEdgeUninstall {
     }
 }
 
-function Invoke-WinForgeRestoreEdge {
-    <# Clears Edge block policies and reinstalls Microsoft Edge cleanly via Winget. #>
-    if (-not (Test-WinForgeAdmin)) {
-        Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Administrator rights required to restore Microsoft Edge policies."
-        return $false
-    }
-    try {
-        $euPath = "HKLM:\SOFTWARE\Microsoft\EdgeUpdate"
-        if (Test-Path -LiteralPath $euPath) {
-            Remove-ItemProperty -LiteralPath $euPath -Name "DoNotUpdateToEdgeWithChromium" -ErrorAction SilentlyContinue
-        }
-        $euDevPath = "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdateDev"
-        if (Test-Path -LiteralPath $euDevPath) {
-            Remove-ItemProperty -LiteralPath $euDevPath -Name "AllowUninstall" -ErrorAction SilentlyContinue
-        }
-        if (Get-Command Invoke-WinForgeWingetInstallById -ErrorAction SilentlyContinue) {
-            $code = Invoke-WinForgeWingetInstallById -RawId "Microsoft.Edge" -DisplayName "Microsoft Edge"
-            if (-not (Test-WinForgeWingetSuccessCode -ExitCode ([int]$code))) {
-                Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Edge Winget reinstall exited with code $code."
-                return $false
-            }
-        }
-        Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Microsoft Edge policies cleared and browser restored."
-        return $true
-    } catch {
-        Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "Microsoft Edge restore failed: $($_.Exception.Message)"
-        return $false
-    }
-}
-
 function Test-WinForgeDefenderActive {
     <# Checks whether Windows Defender Antivirus real-time protection or WinDefend service is currently active. #>
     try {
@@ -371,55 +310,6 @@ function Invoke-WinForgeDisableDefender {
     }
 }
 
-function Invoke-WinForgeEnableDefender {
-    <# Re-enables Windows Defender real-time protection, SmartScreen, and clears WinForge disable policies. #>
-    if (-not (Test-WinForgeAdmin)) {
-        Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Administrator rights required to restore Windows Defender policies."
-        return $false
-    }
-
-    try {
-        $polKey = "HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender"
-        if (Test-Path -LiteralPath $polKey) {
-            Remove-ItemProperty -LiteralPath $polKey -Name "DisableAntiSpyware" -ErrorAction SilentlyContinue
-        }
-        $rtKey = "HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection"
-        if (Test-Path -LiteralPath $rtKey) {
-            foreach ($name in @("DisableRealtimeMonitoring", "DisableBehaviorMonitoring", "DisableOnAccessProtection", "DisableScanOnDownload")) {
-                Remove-ItemProperty -LiteralPath $rtKey -Name $name -ErrorAction SilentlyContinue
-            }
-        }
-        $notifKey = "HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender Security Center\Notifications"
-        if (Test-Path -LiteralPath $notifKey) {
-            Remove-ItemProperty -LiteralPath $notifKey -Name "DisableNotifications" -ErrorAction SilentlyContinue
-        }
-        $sysKey = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\System"
-        if (Test-Path -LiteralPath $sysKey) {
-            Remove-ItemProperty -LiteralPath $sysKey -Name "EnableSmartScreen" -ErrorAction SilentlyContinue
-        }
-
-        if (Get-Command Set-MpPreference -ErrorAction SilentlyContinue) {
-            try {
-                Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableBlockAtFirstSeen $false -DisableIOAVProtection $false -DisableScriptScanning $false -DisableArchiveScanning $false -ErrorAction Stop
-            } catch {
-                Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Set-MpPreference restore was partially restricted: $($_.Exception.Message)"
-            }
-        }
-        try {
-            $svc = Get-Service -Name "WinDefend" -ErrorAction SilentlyContinue
-            if ($svc -and $svc.Status -ne "Running") { Start-Service -Name "WinDefend" -ErrorAction Stop }
-        } catch {
-            Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Could not start WinDefend service: $($_.Exception.Message)"
-        }
-
-        Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Windows Defender protections and SmartScreen restored."
-        return $true
-    } catch {
-        Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "Windows Defender restore failed: $($_.Exception.Message)"
-        return $false
-    }
-}
-
 function Test-WinForgeXboxPresent {
     <# Checks whether any Xbox gaming Appx packages are installed. #>
     param([System.Collections.Generic.HashSet[string]]$InstalledSet = $null)
@@ -456,29 +346,6 @@ function Invoke-WinForgeXboxUninstall {
     }
     Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Xbox apps and Game Bar cleanup finished ($removed package instances removed)."
     return $true
-}
-
-function Invoke-WinForgeRestoreXbox {
-    <# Re-enables Xbox Game Bar / GameDVR policies and restores core Xbox Gaming App packages. #>
-    try {
-        Set-WinForgeRegistryValue -Path "HKCU:\System\GameConfigStore" -Name "GameDVR_Enabled" -Value 1 -Type "DWord"
-        Set-WinForgeRegistryValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR" -Name "AppCaptureEnabled" -Value 1 -Type "DWord"
-        if (Test-WinForgeAdmin) {
-            $dvrPol = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR"
-            if (Test-Path -LiteralPath $dvrPol) {
-                Remove-ItemProperty -LiteralPath $dvrPol -Name "AllowGameDVR" -ErrorAction SilentlyContinue
-            }
-        }
-        if (Get-Command Invoke-WinForgeWingetInstallById -ErrorAction SilentlyContinue) {
-            $null = Invoke-WinForgeWingetInstallById -RawId "msstore:9MV0B5HZVK9Z" -DisplayName "Xbox"
-            $null = Invoke-WinForgeWingetInstallById -RawId "msstore:9NZKPSTSNW4P" -DisplayName "Xbox Game Bar"
-        }
-        Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Xbox Game Bar policies and core packages restored."
-        return $true
-    } catch {
-        Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "Xbox restore failed: $($_.Exception.Message)"
-        return $false
-    }
 }
 
 function Get-WinForgeCacheCleanupTargets {

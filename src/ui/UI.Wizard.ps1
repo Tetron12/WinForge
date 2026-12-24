@@ -219,51 +219,6 @@ function Set-WinForgeExpressRecommendedDefaults {
     Write-WinForgeLog -Level "OK" -Component "Setup" -Message "Ready (SmartMaint, $pwrLabel, HostsGuard, AutoDNS)."
 }
 
-# === 3. Reset & Clean-Slate State ===
-
-function Clear-WinForgeCustomSetupSelections {
-    <# Resets all queued apps, runtimes, cleanup targets, tweaks, power, DNS, and post-setup options. #>
-    $sync.UserOverrodeSelections = $true
-    $sync.UserTouchedApps = $true
-    $sync.IsExpressMode = $true
-    $sync.InExpressModulesView = $false
-    $sync.SelectedSmartMaintenance = $false
-    $sync.SelectedCleanCache = $false
-    $sync.SelectedPowerPlanGuid = ""
-    $sync.SelectedHibernation = $null
-    $sync.SelectedHostsGuard = $null
-    $sync.SelectedDns = "__KEEP__"
-    $sync["SelectedServiceModes"] = @{}
-
-    if ($sync.AppItems) {
-        foreach ($a in $sync.AppItems) { $a.IsSelected = $false }
-        Update-WinForgeAppsView
-    }
-    if ($sync.RuntimeItems) {
-        foreach ($r in $sync.RuntimeItems) { $r.IsSelected = $false }
-    }
-    if ($sync.GpuCardsModel) {
-        foreach ($g in $sync.GpuCardsModel) {
-            $g.QueuePrimaryTool = $false
-            $g.QueueDdu = $false
-        }
-    }
-    if ($sync.DebloatItems) {
-        foreach ($d in $sync.DebloatItems) { $d.IsSelected = $false }
-    }
-    if ($sync.TweakItems) {
-        foreach ($t in $sync.TweakItems) { $t.IsSelected = $false }
-    }
-    if ($sync.Controls) {
-        foreach ($chk in @("ChkExpressOneDrive", "ChkExpressEdge", "ChkExpressDefender", "ChkExpressXbox")) {
-            if ($sync.Controls[$chk]) { $sync.Controls[$chk].IsChecked = $false }
-        }
-        Sync-WinForgeDryRunToggleByAdmin -ApplyDefault
-        Sync-WinForgeDefenderTamperBanner
-    }
-    Write-WinForgeLog -Level "INFO" -Component "Setup" -Message "Selections reset."
-}
-
 # === 4. Catalog, Runtime, GPU & Post-Action Sync ===
 
 function New-WinForgeLocalizedGpuCards {

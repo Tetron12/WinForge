@@ -910,63 +910,6 @@ function Import-WinForgeConfig {
     }
 }
 
-function Export-WinForgeWingetJsonPackages {
-    <# Exports selected Step 1 applications in official winget export JSON schema 2.0 format. #>
-    param(
-        [Parameter(Mandatory = $true)][string]$FilePath,
-        [string[]]$WingetIds = @()
-    )
-    try {
-        $ids = @($WingetIds | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique)
-        if ($ids.Count -eq 0 -and $sync -and $sync["AppItems"]) {
-            $ids = @($sync["AppItems"] | Where-Object { $_.IsSelected -and $_.WingetId } | ForEach-Object { [string]$_.WingetId } | Select-Object -Unique)
-        }
-        $pkgs = @()
-        foreach ($wid in $ids) {
-            $t = Resolve-WinForgeWingetTarget -RawId $wid
-            if ($t.PackageId) { $pkgs += [ordered]@{ PackageIdentifier = $t.PackageId } }
-        }
-        $doc = [ordered]@{
-            '$schema'      = "https://aka.ms/winget-packages.schema.2.0.json"
-            CreationDate   = (Get-Date).ToString("o")
-            Sources        = @(
-                [ordered]@{
-                    Packages      = $pkgs
-                    SourceDetails = [ordered]@{ Name = "winget"; Type = "Microsoft.PreIndexed.Package" }
-                }
-            )
-        }
-        [System.IO.File]::WriteAllText($FilePath, ($doc | ConvertTo-Json -Depth 6), [System.Text.UTF8Encoding]::new($false))
-        Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Exported $($pkgs.Count) Winget packages -> $FilePath"
-        return $pkgs.Count
-    } catch {
-        Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Winget JSON export failed: $($_.Exception.Message)"
-        return -1
-    }
-}
-
-function Import-WinForgeWingetJsonPackages {
-    <# Reads package identifiers from an official winget export JSON file cleanly. #>
-    param([Parameter(Mandatory = $true)][string]$FilePath)
-    $ids = New-Object System.Collections.Generic.List[string]
-    try {
-        if (-not (Test-Path -LiteralPath $FilePath)) { return @() }
-        $doc = [System.IO.File]::ReadAllText($FilePath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
-        if ($doc -and $doc.Sources) {
-            foreach ($src in $doc.Sources) {
-                if ($src -and $src.Packages) {
-                    foreach ($p in $src.Packages) {
-                        if ($p -and $p.PackageIdentifier -and (-not $ids.Contains([string]$p.PackageIdentifier))) {
-                            $ids.Add([string]$p.PackageIdentifier)
-                        }
-                    }
-                }
-            }
-        }
-    } catch { }
-    return @($ids)
-}
-
 function Test-WinForgeComputerName {
     <# Validates a Windows NetBIOS computer name (1..15 chars, A-Z/0-9/hyphen, no leading/trailing hyphen, not all digits). #>
     param([string]$Name = "")

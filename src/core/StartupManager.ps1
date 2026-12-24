@@ -288,37 +288,6 @@ function Test-WinForgeStartupTargetOrphan {
     return ($null -eq (Get-Command $resolved -ErrorAction SilentlyContinue))
 }
 
-function Remove-WinForgeStartupItem {
-    <# Removes an orphan or unwanted Run registry value, Startup folder file, or Scheduled Task startup entry. #>
-    param([Parameter(Mandatory = $true)]$StartupItem)
-    if (-not $StartupItem) { return $false }
-    if ($StartupItem.RequiresAdm -and (-not (Test-WinForgeAdmin))) {
-        Write-WinForgeLog -Level "WARN" -Component "Startup" -Message "Administrator rights required to remove startup entry '$($StartupItem.Name)'."
-        return $false
-    }
-    try {
-        if ($StartupItem.Scope -eq "ScheduledTask") {
-            Unregister-ScheduledTask -TaskPath $StartupItem.TaskPath -TaskName $StartupItem.TaskName -Confirm:$false -ErrorAction Stop
-        } elseif ($StartupItem.Scope -in @("StartupUser", "StartupCommon")) {
-            if (Test-Path -LiteralPath $StartupItem.Command) {
-                Remove-Item -LiteralPath $StartupItem.Command -Force -ErrorAction Stop
-            }
-        } else {
-            if (Test-Path -LiteralPath $StartupItem.RunPath) {
-                Remove-ItemProperty -LiteralPath $StartupItem.RunPath -Name $StartupItem.Name -Force -ErrorAction Stop
-            }
-            if ($StartupItem.PSObject.Properties["ApprovedPath"] -and $StartupItem.ApprovedPath -and (Test-Path -LiteralPath $StartupItem.ApprovedPath)) {
-                Remove-ItemProperty -LiteralPath $StartupItem.ApprovedPath -Name $StartupItem.Name -Force -ErrorAction SilentlyContinue
-            }
-        }
-        Write-WinForgeLog -Level "OK" -Component "Startup" -Message "Removed startup entry '$($StartupItem.Name)' ($($StartupItem.ScopeLabel))."
-        return $true
-    } catch {
-        Write-WinForgeLog -Level "ERROR" -Component "Startup" -Message "Failed removing startup entry '$($StartupItem.Name)': $($_.Exception.Message)"
-        return $false
-    }
-}
-
 function Disable-WinForgeNewStartupEntries {
     <# Disables only newly added enabled startup entries not present in BaselineKeys captured before app installs. #>
     param(

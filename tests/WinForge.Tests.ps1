@@ -663,7 +663,6 @@ try {
 } finally {
     if (Test-Path -LiteralPath $stTempPath) { Remove-Item -LiteralPath $stTempPath -Recurse -Force -ErrorAction SilentlyContinue }
 }
-$hasRestoreDef = ($null -ne (Get-Command Invoke-WinForgeEnableDefender -ErrorAction SilentlyContinue))
 $mainSrc = Get-Content -LiteralPath (Join-Path $root "src\main.ps1") -Raw
 $headlessExitOk = ($mainSrc -match '\$hadFailure') -and ($mainSrc -match 'exit 1')
 $failCfgPath = Join-Path (Get-WinForgeTempDir) "fail_exit_test.json"
@@ -672,12 +671,10 @@ $failRes = Invoke-WinForgeDistScript -Params @{ Headless = $true; Config = $fail
 $failOut = $failRes.Output
 $failCodeOk = ($failRes.ExitCode -eq 1) -and ($failOut -match 'errors|Unknown|not found|failed')
 Remove-Item -LiteralPath $failCfgPath -Force -ErrorAction SilentlyContinue
-Assert-True ($stToggleOk -and $hasRestoreDef -and $headlessExitOk -and $failCodeOk) "Startup Manager Registry toggle round-trip, Invoke-WinForgeEnableDefender, and Headless failure exit code 1 verified"
+Assert-True ($stToggleOk -and $headlessExitOk -and $failCodeOk) "Startup Manager Registry toggle round-trip and Headless failure exit code 1 verified"
 
-# 33. App Uninstall/Search, OneDrive/Xbox Restore, Startup Folder/Location, Applied Filter, DNS Verify, Localized Reports & -UpgradeAll Removal
-$fnPhase2Ok = ($null -ne (Get-Command Uninstall-WinForgeAppsById -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Search-WinForgeWingetPackages -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Invoke-WinForgeRestoreOneDrive -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Invoke-WinForgeRestoreXbox -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Get-WinForgeDnsVerification -ErrorAction SilentlyContinue))
+# 33. Startup Folder/Location, Applied Filter, Localized Reports & -UpgradeAll Removal
 $exeExtract = Get-WinForgeStartupExecutablePath -Command "`"$env:SystemRoot\System32\notepad.exe`" -NoProfile"
-$dnsVer = Get-WinForgeDnsVerification
 $sync.CurrentLocale = "tr-TR"
 $trDiag = Get-WinForgeDiagnosticSummary
 $sync.CurrentLocale = "de-DE"
@@ -691,7 +688,7 @@ $upRemovedExit = $LASTEXITCODE
 $ErrorActionPreference = $prevEap33
 $upRemovedOk = ($upRemovedExit -ne 0) -and (($upRemovedOut -replace '\s+', '') -match 'UpgradeAll') -and ($startElevSrc -notmatch '\[switch\]\$UpgradeAll') -and (-not (Get-Command $distScript).Parameters.ContainsKey("UpgradeAll"))
 $phase2XamlOk = ($xamlUxRaw -match 'x:Name="LstApps"') -and ($xamlUxRaw -match 'x:Name="LstAppCategories"') -and ($xamlUxRaw -match 'x:Name="BadgeAppSelectionCount"') -and (-not ($xamlUxRaw -match 'x:Name="ChkAppsInstalledOnly"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsUninstallSelected"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnSearchCustomWinget"')) -and (-not ($xamlUxRaw -match 'x:Name="BorderWingetSearchResults"')) -and ($xamlUxRaw -match 'x:Name="BtnReviewRestartExplorer"')
-Assert-True ($fnPhase2Ok -and (Test-Path -LiteralPath $exeExtract) -and ($null -ne $dnsVer) -and $locRepOk -and $upRemovedOk -and $phase2XamlOk) "Winget Uninstall/Search, OneDrive/Xbox restore, Startup path resolver, DNS verify, localized reports, -UpgradeAll removal & XAML controls verified"
+Assert-True ((Test-Path -LiteralPath $exeExtract) -and $locRepOk -and $upRemovedOk -and $phase2XamlOk) "Startup path resolver, localized reports, -UpgradeAll removal & XAML controls verified"
 
 # 34. Log Rotation, Last Profile Path Helper, CardTooltip, Batch Partial Warning, ScheduledTask Startup, Offline GPU & Dry-Run Preview
 $rotLog = Join-Path (Get-WinForgeTempDir) "rot_test.log"
@@ -766,17 +763,14 @@ try {
 }
 Assert-True $snapOk "Pre-apply Registry Snapshot & original-value Restore-WinForgeTweakSnapshot round-trip verified"
 
-# 37. Services Manager, Power Plans, Update Policy, Edge Restore, Winget Offline, App-Upgrade/Pin/AutoUpgrade Removal & RestorePoint Isolation
-$svcItems = @(Get-WinForgeServiceItems)
+# 37. Services Catalog, Power Plans, App-Upgrade/Pin/AutoUpgrade Removal & RestorePoint Isolation
 $powerPlans = @(Get-WinForgePowerPlans)
-$curUpPol = Get-WinForgeWindowsUpdatePolicy
-$hibState = Get-WinForgeHibernationEnabled
 $noAutoUpFn = ($null -eq (Get-Command Get-WinForgeAutoUpgradeTaskState -ErrorAction SilentlyContinue)) -and ($null -eq (Get-Command Set-WinForgeAutoUpgradeTask -ErrorAction SilentlyContinue)) -and ($null -eq (Get-Command Set-WinForgeWingetPin -ErrorAction SilentlyContinue)) -and ($null -eq (Get-Command Get-WinForgePinnedWingetIds -ErrorAction SilentlyContinue)) -and ($null -eq (Get-Command Sync-WinForgeAppsScopeUi -ErrorAction SilentlyContinue))
 $noUpgradeLocKeys = @("BtnAutoUpgradeOff", "BtnAutoUpgradeOn", "MsgAutoUpgradeDisabled", "MsgAutoUpgradeEnabled", "BtnUpgradeApps", "MsgConfirmUpgradeAll", "MsgUpgradeFinished", "StatusUpgradable", "ChkAppsUpgradableOnly", "BtnUpgradeSelected", "MsgConfirmUpgradeSelected", "BtnAppsPin", "MsgAppsPinned", "MsgAppsUnpinned")
 $noAutoUpLoc = (@($noUpgradeLocKeys | Where-Object { $sync.configs.locales.'en-US'.PSObject.Properties[$_] }).Count -eq 0)
-$fnPhase4Ok = ($svcItems.Count -ge 14) -and ($powerPlans.Count -ge 1) -and ($curUpPol -in @("Default", "SecurityOnly", "ManualNotify")) -and ($hibState -is [bool]) -and ($null -ne (Get-Command Invoke-WinForgeRestoreEdge -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Set-WinForgeServiceStartMode -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Invoke-WinForgeMaintenanceTask -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Save-WinForgeOfflineWingetPackages -ErrorAction SilentlyContinue)) -and $noAutoUpFn -and $noAutoUpLoc
+$fnPhase4Ok = ($sync.configs.services.Count -ge 14) -and ($powerPlans.Count -ge 1) -and ($null -ne (Get-Command Set-WinForgeServiceStartMode -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Invoke-WinForgeMaintenanceTask -ErrorAction SilentlyContinue)) -and $noAutoUpFn -and $noAutoUpLoc
 $rpIsoOk = ($wizLiveSrc -match 'restorePointFailed\s*=\s*\$true') -and (-not ($wizLiveSrc -match 'New-WinForgeRestorePoint\)\)\s*\{\s*\$otherFail\+\+'))
-Assert-True ($fnPhase4Ok -and $rpIsoOk) "Services catalog (14+), Power plans, Update policy, Edge restore, Winget Offline, App-Upgrade/Pin/AutoUpgrade removal & RestorePoint isolation verified"
+Assert-True ($fnPhase4Ok -and $rpIsoOk) "Services catalog (14+), Power plans, App-Upgrade/Pin/AutoUpgrade removal & RestorePoint isolation verified"
 
 # 38. Responsive Grid Helper, All New XAML Controls & 24-Locale Full Key Parity
 $phase4XamlOk = (-not ($xamlUxRaw -match 'x:Name="CmbWingetScope"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsPinSelected"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsOfflineDownload"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsAutoUpgradeTask"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnTweaksRestoreSnapshot"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnMaintHealth"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnMaintWingetReset"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnMaintNetFlush"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnMaintRestoreSnapshot"')) -and ($wizLiveSrc -match 'Restore-WinForgeTweakSnapshot -SnapshotPath')
@@ -807,46 +801,18 @@ $dry39Res = Invoke-WinForgeDistScript -Params @{ Headless = $true; Config = $cfg
 $dry39Out = $dry39Res.Output
 $dry39Ok = ($dry39Res.ExitCode -eq 0) -and ($dry39Out -match 'powercfg /setactive') -and ($dry39Out -match 'HostsGuard') -and ($dry39Out -match 'NetworkFlush')
 Remove-Item -LiteralPath $cfg39 -Force -ErrorAction SilentlyContinue
-$wgJsonPath = Join-Path (Get-WinForgeTempDir) "winget_bridge_test.json"
-$wgExpCnt = Export-WinForgeWingetJsonPackages -FilePath $wgJsonPath -WingetIds @("7zip.7zip", "Git.Git")
-$wgImpIds = @(Import-WinForgeWingetJsonPackages -FilePath $wgJsonPath)
-Remove-Item -LiteralPath $wgJsonPath -Force -ErrorAction SilentlyContinue
-$wgBridgeOk = ($wgExpCnt -eq 2) -and ($wgImpIds.Count -eq 2) -and ($wgImpIds -contains "Git.Git")
 $tel39 = Get-WinForgeSystemTelemetry
 $secTelOk = ($null -ne $tel39.PSObject.Properties["SecureBootState"]) -and ($null -ne $tel39.PSObject.Properties["TpmReady"]) -and ($coreCrashSrc -match 'Dependencies\*\.zip')
-Assert-True ($exp39Ok -and $imp39Ok -and $dry39Ok -and $wgBridgeOk -and $secTelOk) "ServiceModes/PowerPlan/HostsGuard config & headless DryRun, Winget JSON bridge, TPM/SecureBoot telemetry & Dependencies bootstrap verified"
+Assert-True ($exp39Ok -and $imp39Ok -and $dry39Ok -and $secTelOk) "ServiceModes/PowerPlan/HostsGuard config & headless DryRun, TPM/SecureBoot telemetry & Dependencies bootstrap verified"
 
-# 40. Snapshot History/Diff, Startup Orphan Detection & Delete, AMD/Intel Advisor, Risk Filter & Final Controls
-$snapDiffReg = "HKCU:\Software\WinForgeDiffViewTest"
-$diffOk = $false
-try {
-    if (Test-Path -LiteralPath $snapDiffReg) { Remove-Item -LiteralPath $snapDiffReg -Recurse -Force -ErrorAction SilentlyContinue }
-    New-Item -Path $snapDiffReg -Force | Out-Null
-    Set-ItemProperty -LiteralPath $snapDiffReg -Name "TestVal" -Value 10 -Type DWord
-    $diffTw = [PSCustomObject]@{ Id = "WF_Diff"; Title = "Diff"; Registry = @([PSCustomObject]@{ Path = $snapDiffReg; Name = "TestVal"; ApplyValue = "20"; DefaultValue = "10"; Type = "dword" }) }
-    $sf = New-WinForgeTweakSnapshot -Tweaks @($diffTw)
-    $null = Invoke-WinForgeTweak -Tweak $diffTw -Action "Apply"
-    $diffRows = @(Get-WinForgeTweakSnapshotDiff -SnapshotPath $sf)
-    $snapList = @(Get-WinForgeTweakSnapshotList)
-    $diffOk = ($diffRows.Count -eq 1) -and $diffRows[0].Changed -and ($diffRows[0].Before -eq "10") -and ($diffRows[0].Current -eq "20") -and ($snapList.Count -ge 1)
-    if ($sf) { Remove-Item -LiteralPath $sf -Force -ErrorAction SilentlyContinue }
-} finally {
-    if (Test-Path -LiteralPath $snapDiffReg) { Remove-Item -LiteralPath $snapDiffReg -Recurse -Force -ErrorAction SilentlyContinue }
-}
+# 40. Startup Orphan Detection, AMD/Intel Advisor, Risk Filter & Final Controls
 $orphanTrue = Test-WinForgeStartupTargetOrphan -Command '"C:\WinForge_NoSuchPath_9999\missing_tool.exe" --silent'
 $orphanFalse = Test-WinForgeStartupTargetOrphan -Command "`"$env:SystemRoot\System32\notepad.exe`""
-$stDelReg = "HKCU:\Software\WinForgeTestStartupDelete"
-New-Item -Path $stDelReg -Force | Out-Null
-Set-ItemProperty -LiteralPath $stDelReg -Name "GhostEntry" -Value "C:\WinForge\ghost.exe"
-$delMock = [PSCustomObject]@{ Name = "GhostEntry"; Scope = "HKCU"; ScopeLabel = "Current User"; RunPath = $stDelReg; ApprovedPath = $null; RequiresAdm = $false }
-$delRes = Remove-WinForgeStartupItem -StartupItem $delMock
-$delRemProp = (Get-ItemProperty -LiteralPath $stDelReg -Name "GhostEntry" -ErrorAction SilentlyContinue)
-Remove-Item -LiteralPath $stDelReg -Recurse -Force -ErrorAction SilentlyContinue
-$orphanStartupOk = $orphanTrue -and (-not $orphanFalse) -and $delRes -and ($null -eq $delRemProp)
+$orphanStartupOk = $orphanTrue -and (-not $orphanFalse)
 $gpuAdvSrc = Get-Content -LiteralPath (Join-Path $root "src\core\GpuAdvisor.ps1") -Raw
-$phase6FnsOk = ($null -ne (Get-Command Get-WinForgeInstalledWingetPackageObjects -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Test-WinForgeHostsGuardActive -ErrorAction SilentlyContinue)) -and ($gpuAdvSrc -match 'Get-WinForgeWingetPackageLatestVersion') -and ($null -ne ($sync.TweakItems | Select-Object -First 1).RiskLevel)
+$phase6FnsOk = ($gpuAdvSrc -match 'Get-WinForgeWingetPackageLatestVersion') -and ($null -ne ($sync.TweakItems | Select-Object -First 1).RiskLevel)
 $phase6XamlOk = ($xamlUxRaw -notmatch 'x:Name="TelSecurity"') -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsImportPc"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsImportWinget"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsExportWinget"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnTweaksSnapshotDiff"')) -and (-not ($xamlUxRaw -match 'x:Name="BorderSnapshotDiffOverlay"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnToggleHostsGuard"')) -and (-not ($xamlUxRaw -match 'x:Name="CmbPostAction"')) -and (-not ($xamlUxRaw -match 'x:Key="ReviewCardBtn"'))
-Assert-True ($diffOk -and $orphanStartupOk -and $phase6FnsOk -and $phase6XamlOk) "Snapshot history/diff, Startup orphan detection & removal, AMD/Intel Winget check, RiskLevel filter & Phase 6 controls verified"
+Assert-True ($orphanStartupOk -and $phase6FnsOk -and $phase6XamlOk) "Startup orphan detection, AMD/Intel Winget check, RiskLevel filter & Phase 6 controls verified"
 
 # 41. Services DescKey 24-Locale Coverage, Format Placeholder Parity, Full Catalog_i18n Parity & GPU Drivers Schema
 $expectedSvcDescKeys = @(
@@ -913,10 +879,9 @@ try {
     $defSnap = New-WinForgeTweakSnapshot -Tweaks @($defTw)
     $null = Invoke-WinForgeTweak -Tweak $defTw -Action "Apply"
     $duringDef = (Get-Item -LiteralPath $defRegPath).GetValue("")
-    $defDiff = @(Get-WinForgeTweakSnapshotDiff -SnapshotPath $defSnap)
     $defRes = Restore-WinForgeTweakSnapshot -SnapshotPath $defSnap
     $afterDef = (Get-Item -LiteralPath $defRegPath).GetValue("", $null)
-    $defSnapOk = ($duringDef -eq "WinForgeTest") -and ($defDiff.Count -eq 1) -and $defDiff[0].Changed -and ($defRes.Restored -eq 1) -and ($null -eq $afterDef)
+    $defSnapOk = ($duringDef -eq "WinForgeTest") -and ($defRes.Restored -eq 1) -and ($null -eq $afterDef)
     if ($defSnap) { Remove-Item -LiteralPath $defSnap -Force -ErrorAction SilentlyContinue }
 } finally {
     if (Test-Path -LiteralPath $defRegPath) { Remove-Item -LiteralPath $defRegPath -Recurse -Force -ErrorAction SilentlyContinue }
@@ -1344,14 +1309,14 @@ if ($cloneOk50) {
     $cloneOk50 = ([string]$presetRaw50.DiagTrack -eq "Disabled")
 }
 $qFnOk50 = ($null -ne (Get-Command Get-WinForgeQueuedServiceModes -ErrorAction SilentlyContinue))
-Clear-WinForgeCustomSetupSelections
+$sync["SelectedServiceModes"] = @{}
 $clearedOk50 = (@($sync["SelectedServiceModes"].Keys).Count -eq 0)
 $sync.AppItems = $null
 
 $svcDry50 = $dryOut
 $svcDryExit50 = $dryExit
 $svcDryOk50 = ($svcDryExit50 -eq 0) -and ($svcDry50 -match 'DiagTrack=Disabled') -and ($svcDry50 -match 'WerSvc=Manual')
-Assert-True ($svcModesOk50 -and $cloneOk50 -and $qFnOk50 -and $clearedOk50 -and $svcDryOk50) "Default ServiceModes: 9 safe services cloned into UI queue (non-mutating), cleared on reset, headless DryRun lists Name=Mode (ExitCode: $svcDryExit50)"
+Assert-True ($svcModesOk50 -and $cloneOk50 -and $qFnOk50 -and $clearedOk50 -and $svcDryOk50) "Default ServiceModes: 9 safe services cloned into UI queue (non-mutating), headless DryRun lists Name=Mode (ExitCode: $svcDryExit50)"
 
 # 50e. Appx debloat auto-selection: non-essential bloat pre-selected, core Windows utilities stay optional
 $dbl50 = @($sync.configs.appx_debloat)
@@ -1578,7 +1543,7 @@ Assert-True ($assets59Ok -and $xaml59Ok) "Wave 59: Distracting halo/aurora overl
 $cmdSize60KB = [math]::Round((Get-Item -LiteralPath (Join-Path $root "dist\WinForge.cmd")).Length / 1KB, 1)
 $anim60Ok = (-not ($xamlSrc52 -match 'x:Key="AnimHomeHalo"')) -and (-not ($xamlSrc52 -match 'x:Key="AnimAuroraSweep"')) -and (-not ($xamlSrc52 -match 'x:Name="secScale"')) -and (-not ($xamlSrc52 -match 'x:Name="revScale"')) -and ($xamlSrc52 -match 'x:Name="HomeEmblemCard"') -and (-not ($ui59Src -match 'Sync-WinForgeAmbientAnimations')) -and (-not ($ui59Src -match 'Start-WinForgeBannerEntrance'))
 $comp60Ok = ($compile59Src -match 'Expand-WinForgeGzipJson') -and ($cmdSize60KB -lt 2600)
-$wuWire60Ok = ($null -ne (Get-Command Get-WinForgeWindowsUpdatePolicy -ErrorAction SilentlyContinue)) -and ($null -eq (Get-Command Confirm-WinForgeHomeQuickApply -ErrorAction SilentlyContinue))
+$wuWire60Ok = ($null -ne (Get-Command Set-WinForgeWindowsUpdatePolicy -ErrorAction SilentlyContinue)) -and ($null -eq (Get-Command Confirm-WinForgeHomeQuickApply -ErrorAction SilentlyContinue))
 Assert-True ($anim60Ok -and $comp60Ok -and $wuWire60Ok) "Wave 60: Calm static UI, gzip bundle ($cmdSize60KB KB) & live WU policy verified"
 
 # 61. ProgressPreference Speed Fix, CIM Caching, Self-Cleanup Runtime, Semantic Search, Reboot Reasons & A11y
