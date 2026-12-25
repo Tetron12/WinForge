@@ -4,111 +4,97 @@
     "DisplayName": "Connected User Experiences and Telemetry",
     "Category": "Telemetry",
     "TargetMode": "Disabled",
-    "Recommendation": "safe",
-    "DescKey": "SvcDesc_DiagTrack"
+    "Recommendation": "safe"
   },
   {
     "Name": "dmwappushservice",
     "DisplayName": "WAP Push Message Routing Service",
     "Category": "Telemetry",
     "TargetMode": "Disabled",
-    "Recommendation": "safe",
-    "DescKey": "SvcDesc_dmwappushservice"
+    "Recommendation": "safe"
   },
   {
     "Name": "WerSvc",
     "DisplayName": "Windows Error Reporting Service",
     "Category": "Telemetry",
     "TargetMode": "Manual",
-    "Recommendation": "safe",
-    "DescKey": "SvcDesc_WerSvc"
+    "Recommendation": "safe"
   },
   {
     "Name": "MapsBroker",
     "DisplayName": "Downloaded Maps Manager",
     "Category": "Background",
     "TargetMode": "Disabled",
-    "Recommendation": "safe",
-    "DescKey": "SvcDesc_MapsBroker"
+    "Recommendation": "safe"
   },
   {
     "Name": "Fax",
     "DisplayName": "Fax Service",
     "Category": "Legacy",
     "TargetMode": "Disabled",
-    "Recommendation": "safe",
-    "DescKey": "SvcDesc_Fax"
+    "Recommendation": "safe"
   },
   {
     "Name": "RetailDemo",
     "DisplayName": "Retail Demo Service",
     "Category": "Legacy",
     "TargetMode": "Disabled",
-    "Recommendation": "safe",
-    "DescKey": "SvcDesc_RetailDemo"
+    "Recommendation": "safe"
   },
   {
     "Name": "RemoteRegistry",
     "DisplayName": "Remote Registry",
     "Category": "Security",
     "TargetMode": "Disabled",
-    "Recommendation": "safe",
-    "DescKey": "SvcDesc_RemoteRegistry"
+    "Recommendation": "safe"
   },
   {
     "Name": "SysMain",
     "DisplayName": "SysMain (Superfetch)",
     "Category": "Performance",
     "TargetMode": "Manual",
-    "Recommendation": "caution",
-    "DescKey": "SvcDesc_SysMain"
+    "Recommendation": "caution"
   },
   {
     "Name": "XblAuthManager",
     "DisplayName": "Xbox Live Auth Manager",
     "Category": "Gaming",
     "TargetMode": "Manual",
-    "Recommendation": "caution",
-    "DescKey": "SvcDesc_XblAuthManager"
+    "Recommendation": "caution"
   },
   {
     "Name": "XblGameSave",
     "DisplayName": "Xbox Live Game Save",
     "Category": "Gaming",
     "TargetMode": "Manual",
-    "Recommendation": "caution",
-    "DescKey": "SvcDesc_XblGameSave"
+    "Recommendation": "caution"
   },
   {
     "Name": "XboxNetApiSvc",
     "DisplayName": "Xbox Live Networking Service",
     "Category": "Gaming",
     "TargetMode": "Manual",
-    "Recommendation": "caution",
-    "DescKey": "SvcDesc_XboxNetApiSvc"
+    "Recommendation": "caution"
   },
   {
     "Name": "WSearch",
     "DisplayName": "Windows Search Indexer",
     "Category": "Performance",
     "TargetMode": "Manual",
-    "Recommendation": "caution",
-    "DescKey": "SvcDesc_WSearch"
+    "Recommendation": "caution"
   },
   {
     "Name": "NvTelemetryContainer",
     "DisplayName": "NVIDIA Telemetry Container",
     "Category": "Telemetry",
     "TargetMode": "Disabled",
-    "Recommendation": "safe",
-    "DescKey": "SvcDesc_NvTelemetryContainer"
+    "Recommendation": "safe"
   },
   {
     "Name": "diagnosticshub.standardcollector.service",
     "DisplayName": "Diagnostics Hub Standard Collector",
     "Category": "Telemetry",
     "TargetMode": "Disabled",
-    "Recommendation": "safe",
-    "DescKey": "SvcDesc_DiagHubCollector"
+    "Recommendation": "safe"
   }
 ]

@@ -71,7 +71,7 @@ function Show-WinForgeUI {
             "ImgExpressOneDrive" = $sync.configs.assets.OneDrivePng
             "ImgExpressDefender" = $sync.configs.assets.DefenderPng
             "ImgExpressXbox"     = $sync.configs.assets.XboxPng
-            "ImgExpressEdge"     = if ($sync.configs.app_icons -and $sync.configs.app_icons.PSObject.Properties["edge"]) { [string]$sync.configs.app_icons.edge } else { $null }
+            "ImgExpressEdge"     = $sync.configs.assets.EdgePng
         }
         foreach ($ik in $expressIconMap.Keys) {
             $b64 = $expressIconMap[$ik]
@@ -225,15 +225,15 @@ function Show-WinForgeUI {
 
     foreach ($expChkCtrl in @("ChkExpressOneDrive", "ChkExpressEdge", "ChkExpressDefender", "ChkExpressXbox")) {
         Register-WinForgeCheckBoxChanged -ControlName $expChkCtrl -Handler {
-            param($sender, $e)
+            param($evtSrc)
             if (-not $sync.SyncingExpressChecks) {
-                if ($sender -and $sender.Name -eq "ChkExpressDefender" -and $sender.IsChecked -and (-not $sync.ConfirmingDefender)) {
+                if ($evtSrc -and $evtSrc.Name -eq "ChkExpressDefender" -and $evtSrc.IsChecked -and (-not $sync.ConfirmingDefender)) {
                     $sync.ConfirmingDefender = $true
                     try {
                         $warnMsg = Get-WinForgeText -Key "MsgConfirmDisableDefender"
                         $ans = [System.Windows.MessageBox]::Show($sync.Form, $warnMsg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning, [System.Windows.MessageBoxResult]::No)
                         if ($ans -ne [System.Windows.MessageBoxResult]::Yes) {
-                            $sender.IsChecked = $false
+                            $evtSrc.IsChecked = $false
                             Sync-WinForgeDefenderTamperBanner
                             return
                         }
@@ -259,9 +259,9 @@ function Show-WinForgeUI {
         $chkKey = $expressCardMap[$cardKey]
         if ($cardEl -and $sync.Controls[$chkKey]) {
             $cardEl.Add_MouseLeftButtonUp({
-                param($sender, $e)
-                $cur = $e.OriginalSource -as [System.Windows.DependencyObject]
-                while ($cur -and $cur -ne $sender) {
+                param($evtSrc, $evtArgs)
+                $cur = $evtArgs.OriginalSource -as [System.Windows.DependencyObject]
+                while ($cur -and $cur -ne $evtSrc) {
                     if ($cur -is [System.Windows.Controls.Primitives.ToggleButton]) { return }
                     if (-not ($cur -is [System.Windows.Media.Visual] -or $cur -is [System.Windows.Media.Media3D.Visual3D])) {
                         $cur = [System.Windows.LogicalTreeHelper]::GetParent($cur)
@@ -344,7 +344,7 @@ function Show-WinForgeUI {
                 $resetTimer = New-Object System.Windows.Threading.DispatcherTimer
                 $resetTimer.Interval = [TimeSpan]::FromMilliseconds(1800)
                 $resetTimer.Add_Tick(({
-                    param($s, $e)
+                    param($s)
                     $s.Stop()
                     if ($sync.Controls["TxtReviewCopyAi"]) { $sync.Controls["TxtReviewCopyAi"].Text = Get-WinForgeText -Key "BtnCopyForAi" }
                     if ($sync.Controls["IconReviewCopyAi"]) {
@@ -564,23 +564,24 @@ function Show-WinForgeUI {
     # === 7. Keyboard Shortcuts, Drag-Drop & Window Lifecycle ===
 
     $window.Add_PreviewKeyDown({
-        param($sender, $e)
+        param($evtSrc, $evtArgs)
+        $null = $evtSrc
         $mods = [System.Windows.Input.Keyboard]::Modifiers
         $ctrlDown = (($mods -band [System.Windows.Input.ModifierKeys]::Control) -eq [System.Windows.Input.ModifierKeys]::Control)
         $altDown  = (($mods -band [System.Windows.Input.ModifierKeys]::Alt) -eq [System.Windows.Input.ModifierKeys]::Alt)
 
-        if ($ctrlDown -and $e.Key -eq [System.Windows.Input.Key]::F) {
+        if ($ctrlDown -and $evtArgs.Key -eq [System.Windows.Input.Key]::F) {
             if ([int]$sync.CurrentWizardStep -eq 1 -and $sync.Controls["TxtAppSearch"]) {
                 $null = $sync.Controls["TxtAppSearch"].Focus()
-                $e.Handled = $true
+                $evtArgs.Handled = $true
             }
-        } elseif ($ctrlDown -and $e.Key -eq [System.Windows.Input.Key]::L) {
+        } elseif ($ctrlDown -and $evtArgs.Key -eq [System.Windows.Input.Key]::L) {
             if ($sync.Controls["BtnToggleLogs"]) {
                 $sync.Controls["BtnToggleLogs"].RaiseEvent((New-Object System.Windows.RoutedEventArgs([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
-                $e.Handled = $true
+                $evtArgs.Handled = $true
             }
-        } elseif ($ctrlDown -and ($e.Key -in @([System.Windows.Input.Key]::D1, [System.Windows.Input.Key]::D2, [System.Windows.Input.Key]::D3))) {
-            $kNum = ([int]$e.Key - [int][System.Windows.Input.Key]::D0)
+        } elseif ($ctrlDown -and ($evtArgs.Key -in @([System.Windows.Input.Key]::D1, [System.Windows.Input.Key]::D2, [System.Windows.Input.Key]::D3))) {
+            $kNum = ([int]$evtArgs.Key - [int][System.Windows.Input.Key]::D0)
             if (-not $sync.UserOverrodeSelections -and (-not $sync.SelectedDns -or $sync.SelectedDns -eq "__KEEP__")) {
                 Set-WinForgeExpressRecommendedDefaults
             }
@@ -597,25 +598,25 @@ function Show-WinForgeUI {
             } else {
                 Set-WinForgeWizardStep 5
             }
-            $e.Handled = $true
-        } elseif ($e.Key -eq [System.Windows.Input.Key]::Escape) {
+            $evtArgs.Handled = $true
+        } elseif ($evtArgs.Key -eq [System.Windows.Input.Key]::Escape) {
             if ($sync.Controls["GridLogOverlay"] -and $sync.Controls["GridLogOverlay"].Visibility -eq [System.Windows.Visibility]::Visible) {
                 if ($sync["SetLogDrawerOpen"]) { & $sync["SetLogDrawerOpen"] $false }
-                $e.Handled = $true
+                $evtArgs.Handled = $true
             } else {
                 $focused = [System.Windows.Input.Keyboard]::FocusedElement
                 if ($focused -is [System.Windows.Controls.TextBox] -and $focused.Name -eq "TxtAppSearch" -and -not [string]::IsNullOrEmpty($focused.Text)) {
                     $focused.Text = ""
-                    $e.Handled = $true
+                    $evtArgs.Handled = $true
                 }
             }
         } elseif ($altDown) {
             $cur = if ($null -ne $sync.CurrentWizardStep) { [int]$sync.CurrentWizardStep } else { 0 }
-            $realKey = if ($e.Key -eq [System.Windows.Input.Key]::System) { $e.SystemKey } else { $e.Key }
+            $realKey = if ($evtArgs.Key -eq [System.Windows.Input.Key]::System) { $evtArgs.SystemKey } else { $evtArgs.Key }
             if ($realKey -eq [System.Windows.Input.Key]::Home) {
                 Set-WinForgeExpressHomeView -ShowModules $false
                 Set-WinForgeWizardStep 0
-                $e.Handled = $true
+                $evtArgs.Handled = $true
             } elseif ($cur -ge 1 -and $realKey -eq [System.Windows.Input.Key]::Left) {
                 if ($cur -eq 1) {
                     Set-WinForgeExpressHomeView -ShowModules $true
@@ -623,28 +624,30 @@ function Show-WinForgeUI {
                 } else {
                     Set-WinForgeWizardStep (Get-WinForgeAdjacentWizardStep -CurrentStep $cur -Direction "Back")
                 }
-                $e.Handled = $true
+                $evtArgs.Handled = $true
             } elseif ($cur -ge 1 -and $cur -lt 5 -and $realKey -eq [System.Windows.Input.Key]::Right) {
                 Set-WinForgeWizardStep (Get-WinForgeAdjacentWizardStep -CurrentStep $cur -Direction "Next")
-                $e.Handled = $true
+                $evtArgs.Handled = $true
             }
         }
     })
 
     $window.Add_DragOver({
-        param($sender, $e)
+        param($evtSrc, $evtArgs)
+        $null = $evtSrc
         $okDrop = $false
-        if ($e.Data.GetDataPresent([System.Windows.DataFormats]::FileDrop)) {
-            $files = @($e.Data.GetData([System.Windows.DataFormats]::FileDrop))
+        if ($evtArgs.Data.GetDataPresent([System.Windows.DataFormats]::FileDrop)) {
+            $files = @($evtArgs.Data.GetData([System.Windows.DataFormats]::FileDrop))
             if ($files.Count -gt 0 -and $files[0] -match '\.json$') { $okDrop = $true }
         }
-        $e.Effects = if ($okDrop) { [System.Windows.DragDropEffects]::Copy } else { [System.Windows.DragDropEffects]::None }
-        $e.Handled = $true
+        $evtArgs.Effects = if ($okDrop) { [System.Windows.DragDropEffects]::Copy } else { [System.Windows.DragDropEffects]::None }
+        $evtArgs.Handled = $true
     })
     $window.Add_Drop({
-        param($sender, $e)
-        if (-not $e.Data.GetDataPresent([System.Windows.DataFormats]::FileDrop)) { return }
-        $files = @($e.Data.GetData([System.Windows.DataFormats]::FileDrop))
+        param($evtSrc, $evtArgs)
+        $null = $evtSrc
+        if (-not $evtArgs.Data.GetDataPresent([System.Windows.DataFormats]::FileDrop)) { return }
+        $files = @($evtArgs.Data.GetData([System.Windows.DataFormats]::FileDrop))
         if ($files.Count -gt 0 -and ($files[0] -match '\.json$') -and (Test-Path -LiteralPath $files[0])) {
             if (Import-WinForgeConfig -FilePath $files[0]) {
                 if ($sync.StatusText) {
@@ -658,17 +661,18 @@ function Show-WinForgeUI {
         }
     })
     $window.Add_Closing({
-        param($sender, $e)
+        param($evtSrc, $evtArgs)
         if ($sync.IsApplyingSetup) {
             $closeMsg = Get-WinForgeText -Key "MsgConfirmCloseBusy"
-            $ans = [System.Windows.MessageBox]::Show($sender, $closeMsg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
-            if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { $e.Cancel = $true }
+            $ans = [System.Windows.MessageBox]::Show($evtSrc, $closeMsg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Warning)
+            if ($ans -ne [System.Windows.MessageBoxResult]::Yes) { $evtArgs.Cancel = $true }
         }
     })
     $window.Dispatcher.Add_UnhandledException({
-        param($sender, $e)
-        $e.Handled = $true
-        $msg = if ($e.Exception) { $e.Exception.Message } else { "Unknown UI error" }
+        param($evtSrc, $evtArgs)
+        $null = $evtSrc
+        $evtArgs.Handled = $true
+        $msg = if ($evtArgs.Exception) { $evtArgs.Exception.Message } else { "Unknown UI error" }
         Write-WinForgeLog -Level "ERROR" -Component "UI" -Message "Handled UI exception: $msg"
     })
     $window.Add_Closed({ Close-WinForgeRunspacePool })

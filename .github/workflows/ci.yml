@@ -18,7 +18,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Compile standalone WinForge.cmd
         shell: powershell
@@ -43,16 +43,16 @@ jobs:
       - name: Run static ASCII, dead-code & localization hygiene audit
         shell: pwsh
         run: |
-          python tools/audit.py --strict-keys
+          python tools/audit.py --strict-keys --fail-unused
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Run PSScriptAnalyzer (errors only)
+      - name: Run PSScriptAnalyzer (errors and warnings)
         shell: pwsh
         run: |
           Install-Module -Name PSScriptAnalyzer -Scope CurrentUser -Force -ErrorAction Stop
           $findings = @()
           foreach ($p in @("src", "tools\Compile.ps1")) {
-            $findings += @(Invoke-ScriptAnalyzer -Path $p -Recurse -Severity Error)
+            $findings += @(Invoke-ScriptAnalyzer -Path $p -Recurse -Settings tools\PSScriptAnalyzerSettings.psd1)
           }
           if ($findings) {
             $findings | Format-Table -AutoSize

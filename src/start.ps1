@@ -274,7 +274,7 @@ if (-not (Test-Path -LiteralPath $logDir)) {
 }
 
 function Resolve-WinForgeElevationScript {
-    param([string]$CurrentPath, [string]$WorkDir)
+    param([string]$CurrentPath)
     if ($CurrentPath -and (Test-Path -LiteralPath $CurrentPath)) { return $CurrentPath }
     if ($env:WF_CMD -and (Test-Path -LiteralPath $env:WF_CMD)) { return $env:WF_CMD }
     Write-Host "WinForge elevation requires a local WinForge.cmd file (unverified remote download disabled). Download WinForge.cmd from Releases and verify its SHA-256 hash." -ForegroundColor Yellow
@@ -283,7 +283,7 @@ function Resolve-WinForgeElevationScript {
 
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $Help -and -not $DryRun -and -not $DryRunGui -and -not $NoElevation -and -not $isAdmin) {
-    $entryForElev = Resolve-WinForgeElevationScript -CurrentPath $PSCommandPath -WorkDir $logDir
+    $entryForElev = Resolve-WinForgeElevationScript -CurrentPath $PSCommandPath
     if ($entryForElev) {
         $elevParams = @{}
         foreach ($p in $PSBoundParameters.GetEnumerator()) {

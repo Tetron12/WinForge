@@ -481,8 +481,9 @@ function Register-WinForgeAppsEvents {
         $sync.Controls["LstAppCategories"].AddHandler(
             [System.Windows.Controls.Primitives.ButtonBase]::ClickEvent,
             [System.Windows.RoutedEventHandler]{
-                param($sender, $e)
-                $btn = $e.OriginalSource -as [System.Windows.Controls.Button]
+                param($evtSrc, $evtArgs)
+                $null = $evtSrc
+                $btn = $evtArgs.OriginalSource -as [System.Windows.Controls.Button]
                 if ($btn -and $btn.Tag) {
                     $sync["SelectedAppCategoryKey"] = [string]$btn.Tag
                     if ($sync.Controls["TxtAppSearch"] -and -not [string]::IsNullOrEmpty($sync.Controls["TxtAppSearch"].Text)) {
@@ -504,7 +505,7 @@ function Register-WinForgeAppsEvents {
         $searchDebounce = New-Object System.Windows.Threading.DispatcherTimer
         $searchDebounce.Interval = [TimeSpan]::FromMilliseconds(60)
         $searchDebounce.Add_Tick({
-            param($s, $e)
+            param($s)
             $s.Stop()
             Update-WinForgeAppsView
         })
@@ -551,9 +552,10 @@ function Register-WinForgeAppsEvents {
     $lstApps = $sync.Controls["LstApps"]
     if ($lstApps) {
         $onTileCheckRouted = [System.Windows.RoutedEventHandler]{
-            param($sender, $e)
+            param($evtSrc, $evtArgs)
+            $null = $evtSrc
             if ($sync["UpdatingListViews"]) { return }
-            if ($e.OriginalSource -is [System.Windows.Controls.CheckBox] -and $e.OriginalSource.IsLoaded) {
+            if ($evtArgs.OriginalSource -is [System.Windows.Controls.CheckBox] -and $evtArgs.OriginalSource.IsLoaded) {
                 & $onAppCardChanged
             }
         }.GetNewClosure()
@@ -561,8 +563,9 @@ function Register-WinForgeAppsEvents {
         $lstApps.AddHandler([System.Windows.Controls.Primitives.ToggleButton]::UncheckedEvent, $onTileCheckRouted)
 
         $lstApps.Add_MouseLeftButtonUp({
-            param($sender, $e)
-            $cur = $e.OriginalSource
+            param($evtSrc, $evtArgs)
+            $null = $evtSrc
+            $cur = $evtArgs.OriginalSource
             $cardBorder = $null
             while ($cur -is [System.Windows.DependencyObject]) {
                 if (($cur -is [System.Windows.Controls.CheckBox]) -or ($cur -is [System.Windows.Controls.Primitives.ToggleButton]) -or ($cur -is [System.Windows.Controls.Button])) { return }
@@ -579,8 +582,9 @@ function Register-WinForgeAppsEvents {
         }.GetNewClosure())
 
         $lstApps.Add_PreviewKeyDown({
-            param($sender, $e)
-            if ($e.Key -ne [System.Windows.Input.Key]::Space) { return }
+            param($evtSrc, $evtArgs)
+            $null = $evtSrc
+            if ($evtArgs.Key -ne [System.Windows.Input.Key]::Space) { return }
             $focused = [System.Windows.Input.Keyboard]::FocusedElement
             if ($focused -is [System.Windows.Controls.CheckBox] -or $focused -is [System.Windows.Controls.Primitives.ToggleButton]) { return }
             $cur = $focused -as [System.Windows.DependencyObject]

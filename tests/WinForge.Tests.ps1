@@ -112,9 +112,9 @@ foreach ($lp in $localeProps) {
         if ([string]::IsNullOrWhiteSpace($v)) { $allLocalesComplete = $false; break }
     }
 }
-Assert-True ($enKeys.Count -ge 200) "Localization schema covers full UI ($($enKeys.Count) keys per language)"
+Assert-True ($enKeys.Count -ge 180) "Localization schema covers full UI ($($enKeys.Count) keys per language)"
 Assert-True $allLocalesComplete "All 24 locales contain non-empty translations for all $($enKeys.Count) keys"
-Assert-True (-not [string]::IsNullOrWhiteSpace((Get-WinForgeText -Key "PresetEssentialTitle" -LocaleCode "tr-TR")) -and (Get-WinForgeText -Key "PresetEssentialTitle" -LocaleCode "tr-TR") -ne "Essential Fresh PC") "Turkish preset title is natively localized"
+Assert-True (-not [string]::IsNullOrWhiteSpace((Get-WinForgeText -Key "BtnHomeExpressStart" -LocaleCode "tr-TR")) -and (Get-WinForgeText -Key "BtnHomeExpressStart" -LocaleCode "tr-TR") -ne "Start Setup") "Turkish home button is natively localized"
 $validAppIds = [System.Collections.Generic.HashSet[string]]::new([string[]]$sync.configs.applications.Id)
 $validTweakIds = [System.Collections.Generic.HashSet[string]]::new([string[]]$sync.configs.tweaks.Id)
 $stdP = Get-WinForgeDefaults
@@ -122,7 +122,8 @@ $defaultsValidOk = ($null -ne $stdP) -and ($null -eq $sync.configs.presets) -and
 $stdAntiBloatOk = ($stdP.Tweaks -contains "FC_DisableBingSearchinStartMenu") -and ($stdP.Tweaks -contains "FC_DisableSearchBoxSuggestions") -and ($stdP.Tweaks -contains "FC_DisableCopilotonTaskbar") -and ($stdP.Tweaks -contains "FC_DisableRecall") -and ($stdP.Tweaks -contains "WPFTweaksEdgeDebloat") -and ($stdP.Tweaks.Count -ge 50)
 Assert-True $defaultsValidOk "Neutral defaults.json loaded cleanly with valid tweak IDs ($($stdP.Tweaks.Count) tweaks, 0 presets)"
 Assert-True $stdAntiBloatOk "Default setup pre-selects all Bing search, AI, Edge bloat, and annoyance tweaks ($($stdP.Tweaks.Count) tweaks)"
-Assert-True ($sync.configs.applications.Count -ge 130 -and $sync.configs.applications.Count -le 160 -and ($sync.configs.applications.Id -contains "opera") -and (-not ($sync.configs.applications.Id -contains "malwarebytes")) -and ($sync.configs.applications.Id -contains "spotify") -and ($sync.configs.applications.Id -contains "golang") -and ($sync.configs.applications.Id -contains "clink") -and ($sync.configs.applications.Id -contains "bitwarden")) "Curated application catalog ($($sync.configs.applications.Count) apps) verified"
+$expectedBrowsers3 = @("brave", "chrome", "firefox", "opera", "tor", "ZenBrowser")
+Assert-True ($sync.configs.applications.Count -eq 6 -and (@($expectedBrowsers3 | Where-Object { -not ($sync.configs.applications.Id -contains $_) }).Count -eq 0)) "Curated browsers-only application catalog ($($sync.configs.applications.Count) browsers) verified"
 Assert-True ($sync.configs.tweaks.Count -ge 100) "Tweaks catalog loaded ($($sync.configs.tweaks.Count) tweaks)"
 Assert-True ($sync.configs.appx_debloat.Count -ge 150) "Appx debloat catalog loaded ($($sync.configs.appx_debloat.Count) items)"
 $spacedAppx = @($sync.configs.appx_debloat | Where-Object { $_.Name -cmatch '\s(?!(?:of|by|in|to|on|at|or|an|as|is|my)\b)[a-z]{1,2}\s' })
@@ -168,7 +169,7 @@ try {
         $cleanHeaderOk = (-not $sync.Controls.ContainsKey("BtnRestorePoint")) -and (-not $sync.Controls.ContainsKey("BtnExportCfg")) -and (-not $sync.Controls.ContainsKey("BtnImportCfg")) -and (-not $sync.Controls.ContainsKey("TxtCultureCode")) -and ($null -ne $sync.Controls["CmbLocale"]) -and (-not $sync.Controls.ContainsKey("BadgeDryRunHeader")) -and (-not $sync.Controls.ContainsKey("BadgeAdmin")) -and (-not $sync.Controls.ContainsKey("BtnElevateAdmin")) -and (-not $sync.Controls.ContainsKey("BtnBundleEssential")) -and (-not $sync.Controls.ContainsKey("BtnBundleDev")) -and (-not $sync.Controls.ContainsKey("BtnOvRepairWinget")) -and (-not $sync.Controls.ContainsKey("BtnOvRestartExplorer")) -and (-not $sync.Controls.ContainsKey("BtnRestartExplorer")) -and (-not $sync.Controls.ContainsKey("ChkRestartExplorer"))
         $telLocOk = $true
         foreach ($tk in @("TelOsLabel", "TelCpuLabel", "TelRamLabel", "TelToolingLabel", "HomeWelcomeTitle", "OptQuickApps", "OptQuickCleanup", "OptQuickTweaks", "BtnHomeQuickApply", "BtnHomeReloadLast", "LblSideQueueTitle", "BtnSidePreview", "BtnSideApply", "BtnCopySummary", "BtnLoadConfig", "BtnSaveConfig", "LblMaintTools", "BtnMaintHealth", "BtnMaintWingetReset", "BtnMaintNetFlush", "BtnRestoreSnapshot", "BtnSnapshotDiff", "LblSideNavTitle", "NavSideHome", "NavSideApps", "NavSideCleanup", "NavSideTweaks", "NavSideUtilities", "NavSideApply", "LblStep1Title", "LblStep2Title", "LblStep3Title", "LblStep4Title")) {
-            if ([string]::IsNullOrWhiteSpace((Get-WinForgeText -Key $tk))) { $telLocOk = $false }
+            if ($sync.configs.locales.'en-US'.PSObject.Properties[$tk]) { $telLocOk = $false }
         }
         $twoProfilesOk = (-not $sync.Controls.ContainsKey("HomeProfileItems")) -and (-not $sync.Controls.ContainsKey("TelOS")) -and (-not $sync.Controls.ContainsKey("TelCPU")) -and (-not $sync.Controls.ContainsKey("ChkQuickApps")) -and (-not $sync.Controls.ContainsKey("BtnHomeQuickApply")) -and ($null -ne $sync.Controls["BtnHomeExpressStart"]) -and (-not $sync.Controls.ContainsKey("BtnHomeStartWizard")) -and $telLocOk
         $tablessWizardOk = (-not $sync.Controls.ContainsKey("NavOverview")) -and ($null -ne $sync.Controls["WizardNavBar"]) -and ($sync.Controls["WizardNavBar"].Visibility -eq [System.Windows.Visibility]::Collapsed)
@@ -220,7 +221,7 @@ Assert-True ($states.Count -eq 15) "Registry tweak live state scanner inspected 
 # 8. Config Export/Import Roundtrip
 $tmpCfg = Join-Path (Get-WinForgeTempDir) "roundtrip_test.json"
 $sync.CurrentLocale = "de-DE"
-$sync.SelectedAppIds = @("7zip", "git")
+$sync.SelectedAppIds = @("chrome", "firefox")
 $sync.SelectedTweakIds = @("FC_ShowFileExtensions")
 $sync.SelectedDebloatIds = @("Clipchamp.Clipchamp")
 $sync.SelectedOneDrive = $true
@@ -230,7 +231,7 @@ $sync.SelectedAppIds = @()
 $sync.SelectedOneDrive = $false
 $sync.SelectedDns = "__KEEP__"
 $impOk = Import-WinForgeConfig -FilePath $tmpCfg
-Assert-True ($expOk -and $impOk -and ($sync.SelectedAppIds -contains "7zip") -and ($sync.SelectedDebloatIds -contains "Clipchamp.Clipchamp") -and $sync.SelectedOneDrive -and ($sync.SelectedDns -eq "Cloudflare") -and ($sync.CurrentLocale -eq "de-DE")) "Config Export/Import roundtrip preserved apps, cleanup, OneDrive, DNS, and locale"
+Assert-True ($expOk -and $impOk -and ($sync.SelectedAppIds -contains "chrome") -and ($sync.SelectedDebloatIds -contains "Clipchamp.Clipchamp") -and $sync.SelectedOneDrive -and ($sync.SelectedDns -eq "Cloudflare") -and ($sync.CurrentLocale -eq "de-DE")) "Config Export/Import roundtrip preserved apps, cleanup, OneDrive, DNS, and locale"
 Remove-Item -LiteralPath $tmpCfg -Force -ErrorAction SilentlyContinue
 
 # 9. Category Localization & Jargon-Free Term Verification
@@ -295,7 +296,7 @@ $dryExit = $LASTEXITCODE
 Assert-True (($dryExit -eq 0) -and ($dryOut -match '\[DRY-RUN\]') -and ($dryOut -match 'FC_ShowFileExtensions')) "Compiled dist\WinForge.cmd -Headless -DryRun succeeds cleanly (ExitCode: $dryExit)"
 
 $tmpDryCfg = Join-Path (Get-WinForgeTempDir) "e2e_cfg_test.json"
-'{"Locale":"tr-TR","Apps":["7zip"],"Tweaks":["FC_ShowFileExtensions"],"Debloat":["Clipchamp.Clipchamp"],"OneDrive":false,"Dns":"__KEEP__"}' | Set-Content -LiteralPath $tmpDryCfg -Encoding UTF8
+'{"Locale":"tr-TR","Apps":["chrome"],"Tweaks":["FC_ShowFileExtensions"],"Debloat":["Clipchamp.Clipchamp"],"OneDrive":false,"Dns":"__KEEP__"}' | Set-Content -LiteralPath $tmpDryCfg -Encoding UTF8
 $cfgRes = Invoke-WinForgeDistScript -Params @{ Headless = $true; Config = $tmpDryCfg; DryRun = $true; NoElevation = $true }
 $cfgOut = $cfgRes.Output
 $cfgExit = $cfgRes.ExitCode
@@ -344,12 +345,12 @@ $operaVis = Get-WinForgeAppVisual -AppId "opera" -Category "Browsers"
 $braveVis = Get-WinForgeAppVisual -AppId "brave" -Category "Browsers"
 $embeddedIconCount = @($sync.configs.applications | Where-Object { $sync.configs.app_icons.PSObject.Properties[$_.Id] -and $sync.configs.app_icons.PSObject.Properties[$_.Id].Value }).Count
 $presetMissingIcons = @(@($stdP.Apps + $devP.Apps) | Select-Object -Unique | Where-Object { -not ($sync.configs.app_icons.PSObject.Properties[$_] -and $sync.configs.app_icons.PSObject.Properties[$_].Value) })
-Assert-True ($operaApp -and $operaApp.WingetId -eq "Opera.Opera" -and $operaVis.ImageBytes -and $operaVis.ImageBytes.Length -gt 64 -and $braveVis.ImageBytes -and $braveVis.ImageBytes.Length -gt 64 -and $operaVis.Glyph -and $operaVis.Fg -and ($embeddedIconCount -eq $sync.configs.applications.Count) -and ($presetMissingIcons.Count -eq 0) -and ($sync.configs.applications.Id -contains "7zip") -and ($sync.configs.applications.Id -contains "python3")) "Catalog icon coverage verified ($embeddedIconCount/$($sync.configs.applications.Count) PNG brand logos; all Standard & Developer preset apps have icons)"
+Assert-True ($operaApp -and $operaApp.WingetId -eq "Opera.Opera" -and $operaVis.ImageBytes -and $operaVis.ImageBytes.Length -gt 64 -and $braveVis.ImageBytes -and $braveVis.ImageBytes.Length -gt 64 -and $operaVis.Glyph -and $operaVis.Fg -and ($embeddedIconCount -eq $sync.configs.applications.Count) -and ($presetMissingIcons.Count -eq 0) -and ($sync.configs.applications.Id -contains "brave") -and ($sync.configs.applications.Id -contains "firefox")) "Catalog icon coverage verified ($embeddedIconCount/$($sync.configs.applications.Count) PNG brand logos)"
 
 # 15. Fast Async Telemetry, Step-Scanning Navigation Guard, Installed Apps Auto-Uncheck & Clean Console
 $sync.AppItems = @(
-    [PSCustomObject]@{ Id = "7zip"; Name = "7-Zip"; StatusKey = "StatusInstalled"; IsSelected = $true },
-    [PSCustomObject]@{ Id = "fxsound";  Name = "FxSound";   StatusKey = "StatusAvailable"; IsSelected = $false }
+    [PSCustomObject]@{ Id = "chrome"; Name = "Chrome"; StatusKey = "StatusInstalled"; IsSelected = $true },
+    [PSCustomObject]@{ Id = "firefox";  Name = "Firefox";   StatusKey = "StatusAvailable"; IsSelected = $false }
 )
 $sync.UserTouchedApps = $false
 Set-WinForgeDefaultSelections -InitialSync
@@ -778,7 +779,7 @@ $enCount38 = @($sync.configs.locales.'en-US'.PSObject.Properties).Count
 $locParity38Ok = $true
 foreach ($lp38 in @($sync.configs.locales.PSObject.Properties)) {
     if (@($lp38.Value.PSObject.Properties).Count -ne $enCount38) { $locParity38Ok = $false; break }
-    if ($lp38.Name -ne "en-US" -and ($lp38.Value.PresetMinimalTitle -eq "Minimal Privacy" -or $lp38.Value.BtnMaintHealth -eq "DISM + SFC Repair")) {
+    if ($lp38.Name -ne "en-US" -and ($lp38.Value.BtnHomeExpressStart -eq "Start Setup")) {
         $locParity38Ok = $false; break
     }
 }
@@ -814,22 +815,16 @@ $phase6FnsOk = ($gpuAdvSrc -match 'Get-WinForgeWingetPackageLatestVersion') -and
 $phase6XamlOk = ($xamlUxRaw -notmatch 'x:Name="TelSecurity"') -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsImportPc"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsImportWinget"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsExportWinget"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnTweaksSnapshotDiff"')) -and (-not ($xamlUxRaw -match 'x:Name="BorderSnapshotDiffOverlay"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnToggleHostsGuard"')) -and (-not ($xamlUxRaw -match 'x:Name="CmbPostAction"')) -and (-not ($xamlUxRaw -match 'x:Key="ReviewCardBtn"'))
 Assert-True ($orphanStartupOk -and $phase6FnsOk -and $phase6XamlOk) "Startup orphan detection, AMD/Intel Winget check, RiskLevel filter & Phase 6 controls verified"
 
-# 41. Services DescKey 24-Locale Coverage, Format Placeholder Parity, Full Catalog_i18n Parity & GPU Drivers Schema
-$expectedSvcDescKeys = @(
-    "SvcDesc_DiagTrack", "SvcDesc_dmwappushservice", "SvcDesc_WerSvc", "SvcDesc_MapsBroker",
-    "SvcDesc_Fax", "SvcDesc_RetailDemo", "SvcDesc_RemoteRegistry", "SvcDesc_SysMain",
-    "SvcDesc_XblAuthManager", "SvcDesc_XblGameSave", "SvcDesc_XboxNetApiSvc", "SvcDesc_WSearch",
-    "SvcDesc_NvTelemetryContainer", "SvcDesc_DiagHubCollector"
+# 41. Services Schema Cleanup, Format Placeholder Parity, Full Catalog_i18n Parity & GPU Drivers Schema
+$expectedSvcNames41 = @(
+    "DiagTrack", "dmwappushservice", "WerSvc", "MapsBroker",
+    "Fax", "RetailDemo", "RemoteRegistry", "SysMain",
+    "XblAuthManager", "XblGameSave", "XboxNetApiSvc", "WSearch",
+    "NvTelemetryContainer", "diagnosticshub.standardcollector.service"
 )
-$svcDescOk = ($sync.configs.services.Count -eq $expectedSvcDescKeys.Count)
+$svcDescOk = ($sync.configs.services.Count -eq $expectedSvcNames41.Count)
 foreach ($svcEntry in $sync.configs.services) {
-    $dk = [string]$svcEntry.DescKey
-    if ([string]::IsNullOrWhiteSpace($dk) -or ($expectedSvcDescKeys -notcontains $dk)) { $svcDescOk = $false; break }
-    foreach ($lp41 in $localeProps) {
-        $dProp = $lp41.Value.PSObject.Properties[$dk]
-        if ((-not $dProp) -or [string]::IsNullOrWhiteSpace([string]$dProp.Value)) { $svcDescOk = $false; break }
-    }
-    if (-not $svcDescOk) { break }
+    if (($expectedSvcNames41 -notcontains [string]$svcEntry.Name) -or ($svcEntry.PSObject.Properties["DescKey"])) { $svcDescOk = $false; break }
 }
 $phRegex = [regex]'\{\d+\}'
 $phParityOk = $true
@@ -860,7 +855,7 @@ foreach ($ovProp in @($sync.configs.catalog_i18n.PSObject.Properties)) {
     if (-not $catParity41Ok) { break }
 }
 $gpuSchemaOk = ($sync.configs.gpu_drivers.CoreRuntimes.Count -ge 5) -and (@($sync.configs.gpu_drivers.CoreRuntimes | Where-Object { [string]::IsNullOrWhiteSpace($_.Id) -or [string]::IsNullOrWhiteSpace($_.WingetId) }).Count -eq 0)
-Assert-True ($svcDescOk -and $phParityOk -and $catParity41Ok -and $gpuSchemaOk) "Services DescKey 24-locale coverage, format-placeholder parity, exact 23-locale catalog_i18n parity & GPU schema verified"
+Assert-True ($svcDescOk -and $phParityOk -and $catParity41Ok -and $gpuSchemaOk) "Services schema cleanup, format-placeholder parity, exact 23-locale catalog_i18n parity & GPU schema verified"
 
 # 42. Phase 1 Backend Regressions: Binary/QWord Conversion, (Default) Snapshot/Diff/Restore, Process Args, Space-Path Startup & XP Store ID
 $bin1 = Convert-WinForgeRegValue -ValueText "0A" -ValueType "binary"
@@ -976,7 +971,7 @@ $minTw = [PSCustomObject]@{ Id = "WF_StrictMin"; Title = "ScriptOnly"; ApplyScri
 $st = Test-WinForgeTweakState -Tweak $minTw
 $snapOut = New-WinForgeTweakSnapshot -Tweaks @($minTw)
 $cfgStrict = Join-Path (Get-WinForgeTempDir) "strict_min_cfg.json"
-[System.IO.File]::WriteAllText($cfgStrict, '{"Apps":["7zip"]}', [System.Text.Encoding]::UTF8)
+[System.IO.File]::WriteAllText($cfgStrict, '{"Apps":["chrome"]}', [System.Text.Encoding]::UTF8)
 $impStrict = Import-WinForgeConfig -FilePath $cfgStrict
 $expStrict = Export-WinForgeConfig -FilePath $cfgStrict
 Remove-Item -LiteralPath $cfgStrict -Force -ErrorAction SilentlyContinue
@@ -1013,7 +1008,7 @@ try {
     $sync.CurrentLocale = "de-DE"
     Initialize-WinForgeCatalogModels
     $deAppCat = [string]$sync.AppCatItems[0].Display
-    $comboOk = ($enAppCat -eq "All Categories") -and ($sync.AppCatItems.Count -ge 10) -and ($deAppCat -ne $enAppCat)
+    $comboOk = ($enAppCat -eq "All Categories") -and ($sync.AppCatItems.Count -ge 2) -and ($deAppCat -ne $enAppCat)
     $w46.Close()
 } finally {
     $sync.Form = $null
@@ -1036,7 +1031,7 @@ $iconIdList47 = @($sync.configs.app_icons.PSObject.Properties.Name)
 $orphanIcons47 = @($iconIdList47 | Where-Object { -not $appIdSet47.Contains($_) })
 $leakedBloat47 = @($bannedAppIds | Where-Object { $appIdSet47.Contains($_) -or ($iconIdList47 -contains $_) })
 $catCounts47 = @($sync.configs.applications | Group-Object Category | Where-Object { $_.Count -lt 4 }).Count
-$dduKeepOk = $appIdSet47.Contains("ddu") -and $appIdSet47.Contains("vc2015_64") -and $appIdSet47.Contains("dotnet8") -and $appIdSet47.Contains("dotnet9")
+$dduKeepOk = $sync.configs.gpu_drivers.CoreRuntimes.Count -ge 5
 
 $absorbedTwIds = @("FC_DisableStartAccountNotifications", "FC_DisableSearchHighlights", "FC_DisableEdgeBackgroundMode", "FC_DisableWindowsErrorReporting")
 $twIdSet47 = [System.Collections.Generic.HashSet[string]]::new([string[]]$sync.configs.tweaks.Id, [StringComparer]::OrdinalIgnoreCase)
@@ -1068,16 +1063,22 @@ foreach ($ov48 in @($sync.configs.catalog_i18n.PSObject.Properties)) {
 }
 
 $locCount48 = @($sync.configs.locales.'en-US'.PSObject.Properties).Count
-$wave48Keys = @(
+$wave48PrunedKeys = @(
     "BtnHomeCustomSetup", "TipHomeCustomSetup", "MsgCustomSetupLoaded", "LblComputerNameTitle", "HintComputerName",
     "OptHostsGuardQueue", "MsgComputerNameApplied", "MsgComputerNameInvalid", "MsgComputerNameReboot",
-    "OptPostDisableNewStartup", "OptPostCleanShortcuts", "MsgInstallingProgress", "BtnExportHtmlReport", "MsgHtmlReportSaved",
+    "OptPostDisableNewStartup", "OptPostCleanShortcuts"
+)
+$wave48ActiveKeys = @(
+    "MsgInstallingProgress", "BtnExportHtmlReport", "MsgHtmlReportSaved",
     "ErrWingetNetwork", "ErrWingetHash", "ErrWingetAdmin", "ErrWingetInUse", "ErrWingetNotFound", "ErrWingetCancelled", "ErrWingetGeneric"
 )
-$loc48Ok = ($locCount48 -ge 250)
+$loc48Ok = ($locCount48 -ge 180)
 foreach ($lp48 in $localeProps) {
     if (@($lp48.Value.PSObject.Properties).Count -ne $locCount48) { $loc48Ok = $false; break }
-    foreach ($wk in $wave48Keys) {
+    foreach ($pk in $wave48PrunedKeys) {
+        if ($lp48.Value.PSObject.Properties[$pk]) { $loc48Ok = $false; break }
+    }
+    foreach ($wk in $wave48ActiveKeys) {
         if ([string]::IsNullOrWhiteSpace([string]$lp48.Value.PSObject.Properties[$wk].Value)) { $loc48Ok = $false; break }
     }
     if (-not $loc48Ok) { break }
@@ -1135,23 +1136,25 @@ if ($relYmlOk) {
 }
 Assert-True ($tw48Ok -and $loc48Ok -and $compOk -and $wgDiagOk -and $deskCleanOk -and $startupDryOk -and $htmlEscOk -and $wave48XamlOk -and $relYmlOk) "Wave 73-76: 116 tweaks, 24x354 locales, ComputerName, Winget diagnostics, Desktop/Startup cleanup, HTML XSS escaping, XAML & release.yml verified"
 
-# 49. Step 1 Compact Category Accordion & Recommended Redesign
-$recAppsCfg = @($sync.configs.applications | Where-Object { $_.PSObject.Properties["Recommended"] -and $_.Recommended })
+# 49. Step 1 Compact Browsers Picker & Pruned Category Keys
 $locCount49 = @($sync.configs.locales.'en-US'.PSObject.Properties).Count
-$accLocKeys = @("Cat_Recommended", "BtnAppsExpandAll", "BtnAppsCollapseAll")
-$loc49Ok = ($locCount49 -ge 250)
+$keptCatKeys49 = @("Cat_Browsers", "Cat_Utilities")
+$prunedCatKeys49 = @("Cat_Recommended", "BtnAppsExpandAll", "BtnAppsCollapseAll")
+$loc49Ok = ($locCount49 -ge 180)
 foreach ($lp49 in $localeProps) {
     if (@($lp49.Value.PSObject.Properties).Count -ne $locCount49) { $loc49Ok = $false; break }
-    foreach ($ak in $accLocKeys) {
+    foreach ($ak in $keptCatKeys49) {
         if ([string]::IsNullOrWhiteSpace([string]$lp49.Value.PSObject.Properties[$ak].Value)) { $loc49Ok = $false; break }
+    }
+    foreach ($pk49 in $prunedCatKeys49) {
+        if ($lp49.Value.PSObject.Properties[$pk49]) { $loc49Ok = $false; break }
     }
     if (-not $loc49Ok) { break }
 }
 
 $accLiveOk = $false
-# v1.0.0: pick a Recommended power tool that lives in both Recommended and its native category
-$pickCfg49 = $sync.configs.applications | Where-Object { $_.Id -eq "bitwarden" } | Select-Object -First 1
-$pickId49 = "bitwarden"; $pickCat49 = [string]$pickCfg49.Category; $pickName49 = [string]$pickCfg49.Name
+$pickCfg49 = $sync.configs.applications | Where-Object { $_.Id -eq "brave" } | Select-Object -First 1
+$pickId49 = "brave"; $pickCat49 = [string]$pickCfg49.Category; $pickName49 = [string]$pickCfg49.Name
 try {
     $r49 = New-Object System.Xml.XmlNodeReader ([xml]$xamlRaw)
     $w49 = [System.Windows.Markup.XamlReader]::Load($r49)
@@ -1213,35 +1216,31 @@ try {
     $sync.SelectedAppCategoryKey = $null
 }
 $accXamlOk = ($xamlUxRaw -match 'x:Name="LstAppCategories"') -and ($xamlUxRaw -match 'x:Name="TxtAppsViewTitle"') -and (-not ($xamlUxRaw -match 'CategoryAccordionExpander')) -and (-not ($xamlUxRaw -match 'x:Name="ChkAppsHideInstalled"'))
-Assert-True (($recAppsCfg.Count -ge 20) -and $loc49Ok -and $accXamlOk -and $accLiveOk) "Apps modular Browsers picker (auto-hide installed, collapsed single rail, zero double-count & instant search) verified"
+Assert-True ($loc49Ok -and $accXamlOk -and $accLiveOk) "Apps modular Browsers picker (auto-hide installed, collapsed single rail, zero double-count & instant search) verified"
 
-# 50. v1.0.0 Release: Curated Catalog (141 apps), 121 Tweaks, Preset ServiceModes, Debloat Defaults & Registry Conflict Guard
+# 50. v1.0.1 Release: Browsers-Only Curated Catalog (6 browsers), EdgePng Inlined, 121 Tweaks, Preset ServiceModes & Registry Conflict Guard
 $apps50 = @($sync.configs.applications)
 $appIds50 = @($apps50 | ForEach-Object { [string]$_.Id })
-$removed50 = @("sharex","greenshot","vlc","mpv","imageglass","irfanview","adobe","sumatra","pdfgear","malwarebytes")
-$added50 = [ordered]@{ fxsound = @("FxSound.FxSound","Multimedia Tools"); twinkletray = @("xanderfrangos.twinkletray","Utilities"); flowlauncher = @("Flow-Launcher.Flow-Launcher","Utilities"); copyq = @("hluk.CopyQ","Utilities"); windhawk = @("RamenSoftware.Windhawk","Utilities"); bitwarden = @("Bitwarden.Bitwarden","Security"); ytdlp = @("yt-dlp.yt-dlp","Multimedia Tools"); ffmpeg = @("Gyan.FFmpeg","Multimedia Tools"); losslesscut = @("ch.LosslessCut","Multimedia Tools"); zoomit = @("Microsoft.Sysinternals.ZoomIt","Microsoft Tools"); notion = @("Notion.Notion","Document"); figma = @("Figma.Figma","Pro Tools") }
-$recExpected50 = @("fxsound","twinkletray","eartrumpet","flowlauncher","copyq","windhawk","localsend","everything","7zip","wiztree","powertoys","autohotkey","bitwarden","keepassxc","qbittorrent","rufus","ventoy","simplewall","hwinfo","ffmpeg","ytdlp","losslesscut","notepadplus","vscode","git","python3","nodejslts","dotnet8","vc2015_64")
-$recActual50 = @($apps50 | Where-Object { $_.PSObject.Properties["Recommended"] -and $_.Recommended } | ForEach-Object { [string]$_.Id })
-$goneOk50 = (@($removed50 | Where-Object { $appIds50 -contains $_ }).Count -eq 0)
-$newOk50 = $true
-foreach ($k50 in $added50.Keys) {
-    $a50 = $apps50 | Where-Object { $_.Id -eq $k50 } | Select-Object -First 1
-    $ic50 = $sync.configs.app_icons.PSObject.Properties[$k50]
-    $vis50 = Get-WinForgeAppVisual -AppId $k50 -Category ([string]$added50[$k50][1])
-    if (-not ($a50 -and $a50.WingetId -eq $added50[$k50][0] -and $a50.Category -eq $added50[$k50][1] -and $ic50 -and ([string]$ic50.Value).Length -gt 200 -and $vis50.ImageBytes -and $vis50.ImageBytes.Length -gt 64)) { $newOk50 = $false }
-}
+$expected50 = @("brave", "chrome", "firefox", "opera", "tor", "ZenBrowser")
 $iconIds50 = @($sync.configs.app_icons.PSObject.Properties | ForEach-Object { $_.Name })
 $orphans50 = @($iconIds50 | Where-Object { $appIds50 -notcontains $_ }).Count
-$recOk50 = ($appIds50.Count -eq 141) -and ($recActual50.Count -eq $recExpected50.Count) -and (@($recExpected50 | Where-Object { $recActual50 -notcontains $_ }).Count -eq 0) -and (@($recActual50 | Where-Object { @("vlc","sharex","chrome","firefox","edge","sumatra","malwarebytes","imageglass") -contains $_ }).Count -eq 0)
+$browsersOk50 = ($appIds50.Count -eq 6) -and (@($expected50 | Where-Object { $appIds50 -notcontains $_ }).Count -eq 0) -and ($apps50 | Where-Object { $_.Category -ne "Browsers" }).Count -eq 0
+$iconsOk50 = ($orphans50 -eq 0) -and ($iconIds50.Count -eq 6)
+foreach ($k50 in $expected50) {
+    $ic50 = $sync.configs.app_icons.PSObject.Properties[$k50]
+    $vis50 = Get-WinForgeAppVisual -AppId $k50 -Category "Browsers"
+    if (-not ($ic50 -and ([string]$ic50.Value).Length -gt 200 -and $vis50.ImageBytes -and $vis50.ImageBytes.Length -gt 64)) { $iconsOk50 = $false }
+}
+$compileSrc50 = [System.IO.File]::ReadAllText((Join-Path $root "tools\Compile.ps1"), [System.Text.Encoding]::UTF8)
+$edgeInlineOk50 = ($compileSrc50 -match "EdgePng\s*=\s*'iVBORw0KGgo") -and (-not ($iconIds50 -contains "edge"))
 $i18nApps50 = $true
 foreach ($lp50 in $sync.configs.catalog_i18n.PSObject.Properties) {
     $ap50 = $lp50.Value.Apps
-    if (@($ap50.PSObject.Properties).Count -ne 141) { $i18nApps50 = $false }
-    foreach ($k50 in $added50.Keys) { if (-not $ap50.PSObject.Properties[$k50]) { $i18nApps50 = $false } }
-    foreach ($r50 in $removed50) { if ($ap50.PSObject.Properties[$r50]) { $i18nApps50 = $false } }
+    if (@($ap50.PSObject.Properties).Count -ne 6) { $i18nApps50 = $false }
+    foreach ($k50 in $expected50) { if (-not $ap50.PSObject.Properties[$k50]) { $i18nApps50 = $false } }
     if (@($lp50.Value.Tweaks.PSObject.Properties).Count -ne $sync.configs.tweaks.Count) { $i18nApps50 = $false }
 }
-Assert-True ($goneOk50 -and $newOk50 -and ($orphans50 -eq 0) -and ($iconIds50.Count -eq 141) -and $recOk50 -and $i18nApps50) "v1.0.0 catalog: 141 apps, 10 built-in-covered apps removed, 12 power tools with Winget IDs/icons, 29 Recommended, 0 orphan icons, 23-lang parity (orphans: $orphans50)"
+Assert-True ($browsersOk50 -and $iconsOk50 -and $edgeInlineOk50 -and $i18nApps50) "v1.0.1 catalog: 6 browsers, 0 orphan icons, EdgePng inlined in Compile.ps1, 23-lang parity (orphans: $orphans50)"
 
 # 50b. 121 tweaks incl. 5 new Privacy/System tweaks wired into presets with DefaultSelected
 $tw50 = @($sync.configs.tweaks)
@@ -1298,7 +1297,7 @@ $svcDiag50 = if ($stdP.ServiceModes -is [System.Collections.IDictionary]) { $std
 $svcWer50 = if ($stdP.ServiceModes -is [System.Collections.IDictionary]) { $stdP.ServiceModes["WerSvc"] } else { $stdP.ServiceModes.WerSvc }
 $svcModesOk50 = $svcModesOk50 -and ($svcDiag50 -eq "Disabled") -and ($svcWer50 -eq "Manual")
 
-$sync.AppItems = @([PSCustomObject]@{ Id = "7zip"; Name = "7-Zip"; StatusKey = "StatusAvailable"; IsSelected = $false })
+$sync.AppItems = @([PSCustomObject]@{ Id = "chrome"; Name = "Chrome"; StatusKey = "StatusAvailable"; IsSelected = $false })
 $sync.UserTouchedApps = $false
 Set-WinForgeDefaultSelections -InitialSync
 $queued50 = $sync["SelectedServiceModes"]
@@ -1479,7 +1478,7 @@ if ($sideXamlOk55) {
         $sync.NoDefaultAppsInGui = $true
         $sync.UserTouchedApps = $false
         $prevApps55 = $sync.AppItems
-        $sync.AppItems = @([PSCustomObject]@{ Id = "7zip"; Name = "7-Zip"; Category = "Utilities"; IsSelected = $true })
+        $sync.AppItems = @([PSCustomObject]@{ Id = "chrome"; Name = "Chrome"; Category = "Browsers"; IsSelected = $true })
         Set-WinForgeDefaultSelections -InitialSync
         $noDefAppsOk55 = (-not $sync.AppItems[0].IsSelected)
         $sync.AppItems = $prevApps55

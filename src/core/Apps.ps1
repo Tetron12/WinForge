@@ -358,10 +358,10 @@ function Invoke-WinForgeWingetInstallById {
     $label = if ($DisplayName) { $DisplayName } else { $target.PackageId }
     $baseArgs = @("install", "--id", $target.PackageId, "--exact") + $target.SourceArgs
     $tailArgs = @("--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity")
-    $args = $baseArgs + $scopeArgs + $tailArgs
+    $argList = $baseArgs + $scopeArgs + $tailArgs
 
     Write-WinForgeLog -Component "Apps" -Message "Installing '$label' via Winget ($($target.PackageId))..."
-    $code = Invoke-WinForgeWingetCommand -ArgumentList $args -Label $label
+    $code = Invoke-WinForgeWingetCommand -ArgumentList $argList -Label $label
 
     # If a forced --scope (user/machine) had no applicable installer (0x8A15002B), retry cleanly without --scope
     if ($scopeArgs.Count -gt 0 -and ($code -in @(-1978335189, -1978335212, -1978335216)) -and (-not ($sync -and $sync["CancelSetupRequested"]))) {
@@ -371,7 +371,7 @@ function Invoke-WinForgeWingetInstallById {
         # Retry once automatically on transient network/installer lock failures
         Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Transient failure installing '$label' (ExitCode: $code). Retrying once..."
         Start-Sleep -Seconds 2
-        $code = Invoke-WinForgeWingetCommand -ArgumentList $args -Label $label -LogSummary
+        $code = Invoke-WinForgeWingetCommand -ArgumentList $argList -Label $label -LogSummary
     }
     return $code
 }

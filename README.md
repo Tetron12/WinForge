@@ -41,6 +41,8 @@ Get-Content .\WinForge.cmd.sha256
 gh attestation verify .\WinForge.cmd --repo Tetron12/WinForge
 ```
 
+**VirusTotal / Antivirus Transparency:** Because `WinForge.cmd` is a standalone script that includes optional Defender-disabling logic, some scanners may report heuristic false positives. You can check the release file hash or upload `WinForge.cmd` directly at [virustotal.com](https://www.virustotal.com/) before running, or compile your own copy from source with `tools/Compile.ps1`.
+
 Double-click `WinForge.cmd` to start. UAC elevation re-extracts and verifies the payload SHA-256 inside an Admin-only `%ProgramData%\WinForge\runtime\` directory before executing. *(If UAC is declined, WinForge stays open in locked Test mode.)*
 
 ## Headless CLI

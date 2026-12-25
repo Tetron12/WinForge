@@ -118,7 +118,7 @@ function Invoke-WinForgeMaintenanceTask {
                     return $false
                 }
                 Write-WinForgeLog -Component "Maintenance" -Message "Running DISM /Online /Cleanup-Image /RestoreHealth..."
-                $dismOut = & dism.exe /Online /Cleanup-Image /RestoreHealth 2>&1
+                $null = & dism.exe /Online /Cleanup-Image /RestoreHealth 2>&1
                 $dismCode = $LASTEXITCODE
                 if ($dismCode -ne 0) {
                     Write-WinForgeLog -Level "WARN" -Component "Maintenance" -Message "DISM exited with code $dismCode."

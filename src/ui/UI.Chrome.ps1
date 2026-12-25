@@ -181,8 +181,8 @@ function Invoke-WinForgeElevate {
             $dryFlag = if ($isDryGui) { " -DryRunGui" } else { "" }
             $encCmd = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("& '$safeScript' -Locale '$safeLoc'$dryFlag"))
         }
-        $args = @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $encCmd)
-        $null = Start-Process -FilePath $psCmd -ArgumentList $args -Verb RunAs -ErrorAction Stop
+        $argList = @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $encCmd)
+        $null = Start-Process -FilePath $psCmd -ArgumentList $argList -Verb RunAs -ErrorAction Stop
         if ($sync.Form) { $sync.Form.Close() }
         return $true
     } catch {

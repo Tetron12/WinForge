@@ -2,6 +2,21 @@
 
 All notable changes to WinForge follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-25
+
+### Changed
+- Trimmed `config/applications.json`, `config/app_icons.json`, and all 23 `config/i18n/*.json` overlays to the **6 GUI browsers** (`brave`, `chrome`, `firefox`, `opera`, `tor`, `ZenBrowser`), shrinking `dist/WinForge.cmd` from `1,710.2 KB` down to `1,110.3 KB` (~35% smaller).
+- Inlined the `edge` component icon directly into `tools/Compile.ps1` (`EdgePng`) for `ImgExpressEdge` to maintain exact 6-to-6 parity between applications, icons, and i18n overlays.
+- Pruned **85 unused keys** from `config/locales.json` across all 24 languages (`274` → `189` entries, `188` excluding `_meta`), including unused `Cat_*` category keys (keeping `Cat_Utilities` for custom Winget entries).
+- Removed unused `DescKey` field from all 14 entries in `config/services.json`.
+- Enabled `--fail-unused` in `.github/workflows/ci.yml` (`python tools/audit.py --strict-keys --fail-unused`) to prevent dead functions or unused locale keys from regressing.
+- Added `tools/PSScriptAnalyzerSettings.psd1` and upgraded the CI `PSScriptAnalyzer` check to enforce `-Severity Error,Warning`.
+- Upgraded pinned GitHub Actions SHAs across `ci.yml`, `release.yml`, and `catalog-check.yml` to Node 24-native releases (`actions/checkout@v7.0.1`, `actions/attest-build-provenance@v4.2.2`, `softprops/action-gh-release@v3.1.1`).
+- Added VirusTotal / SHA-256 verification transparency note to `README.md`.
+
+### Fixed
+- Resolved all real `PSScriptAnalyzer` warnings: renamed `$args` shadowing in `src/core/Apps.ps1` and `src/ui/UI.Chrome.ps1`, dropped unused `$dismOut` in `src/core/ServicesManager.ps1`, removed unused `$WorkDir` / `$wingetId` parameters in `src/start.ps1` and `src/ui/UI.Wizard.ps1`, and cleaned up WPF handler `$sender`/`$e` warnings in `src/ui/UI.Apps.ps1` and `src/ui/UI.ps1`.
+
 ## [1.0.0] - 2026-12-24
 
 ### Added

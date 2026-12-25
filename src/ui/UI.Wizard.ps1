@@ -1119,7 +1119,7 @@ function Invoke-WinForgeQueuedSetup {
                 }
                 if ($AppIds -and $AppIds.Count -gt 0 -and -not $sync.CancelSetupRequested) {
                     $onPkgProg = {
-                        param($idx, $total, $appName, $wingetId)
+                        param($idx, $total, $appName)
                         $pMsg = Get-WinForgeText -Key "MsgInstallingProgress" -FormatArgs @($idx, $total, $appName)
                         $sync.PendingProgressState = @{
                             IsDeterminate = $true; IsBusy = $true; Current = ($progCur + $idx); Total = $progTotal; Label = $pMsg; Dirty = $true
