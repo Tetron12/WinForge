@@ -53,12 +53,12 @@ Auto-generated from `config/tweaks.json` (121 tweaks) via `python tools/generate
 | `FC_DisableEdgeUserFeedback` | Edge | Disable Edge User Feedback | Yes | Yes | Prevents users from submitting feedback to Microsoft from Edge. |
 | `FC_HideDriveLetters` | Explorer | Hide Drive Letters | No | Yes | Shows drive names without the letter in front, so This PC reads Windows instead of Windows (C:). The letters keep working everywhere you type a path. |
 | `FC_HideDuplicateRemovableDrives` | Explorer | Hide Duplicate Removable Drives | Yes | Yes | Removes the second entry a USB stick gets in the navigation pane, where it already stands under This PC. |
-| `FC_HideGalleryfromNavigationPane` | Explorer | Hide Gallery from Navigation Pane | No | Yes | Takes the Gallery entry out of the navigation pane. Your photos stay where they are. |
+| `FC_HideGalleryfromNavigationPane` | Explorer | Hide Gallery from Navigation Pane | Yes | Yes | Takes the Gallery entry out of the navigation pane. Your photos stay where they are. |
 | `FC_HideHomefromNavigationPane` | Explorer | Hide Home from Navigation Pane | No | Yes | Takes the Home entry out of the navigation pane, the one that lists recent and recommended files. |
 | `FC_HideOneDrivefromNavigationPane` | Explorer | Hide OneDrive from Navigation Pane | Yes | Yes | Takes the OneDrive entry out of the navigation pane. Nothing is unlinked and nothing is deleted, the folder is only no longer pinned there. |
 | `FC_OpenFileExplorerinThisPC` | Explorer | Open File Explorer in This PC | Yes | Yes | Opens File Explorer on This PC instead of Home, so the drives are the first thing you see. |
-| `FC_RemoveGiveAccessTofromContextMenu` | Explorer | Remove Give Access To from Context Menu | No | Yes | Removes the sharing submenu from the right click menu of files, folders and drives. Sharing itself keeps working through the Properties dialog. |
-| `FC_RemoveIncludeinLibraryfromContextMenu` | Explorer | Remove Include in Library from Context Menu | No | Yes | Removes the library entry from the right click menu of folders. The libraries themselves stay. |
+| `FC_RemoveGiveAccessTofromContextMenu` | Explorer | Remove Give Access To from Context Menu | Yes | Yes | Removes the sharing submenu from the right click menu of files, folders and drives. Sharing itself keeps working through the Properties dialog. |
+| `FC_RemoveIncludeinLibraryfromContextMenu` | Explorer | Remove Include in Library from Context Menu | Yes | Yes | Removes the library entry from the right click menu of folders. The libraries themselves stay. |
 | `FC_ShowFileExtensions` | Explorer | Show File Extensions | Yes | Yes | Shows the file type at the end of every name, which is how you see that an invoice.pdf.exe is a program. |
 | `FC_ShowHiddenFilesandFolders` | Explorer | Show Hidden Files and Folders | No | Yes | Shows files and folders Windows keeps out of sight. System files stay hidden, those have a switch of their own. |
 | `FC_DisableGameBar` | Gaming | Disable Game Bar | No | Yes | Stops the Game Bar overlay from opening on Win+G and from greeting you when a game starts. Game Mode itself is untouched. |

@@ -75,7 +75,10 @@
                    "FC_ShowBSODDetails",
                    "FC_DoNotRestartDevicesAutomatically",
                    "FC_DoNotDownloadDeviceIconsandInfo",
-                   "FC_HideDuplicateRemovableDrives"
+                   "FC_HideDuplicateRemovableDrives",
+                   "FC_HideGalleryfromNavigationPane",
+                   "FC_RemoveGiveAccessTofromContextMenu",
+                   "FC_RemoveIncludeinLibraryfromContextMenu"
                ],
     "DebloatDefaultSafe":  true,
     "ServiceModes":  {
