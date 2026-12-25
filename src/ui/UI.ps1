@@ -167,14 +167,18 @@ function Show-WinForgeUI {
                 try {
                     [System.Windows.Clipboard]::SetText($txt)
                     if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgLogsCopied" }
-                } catch { }
+                } catch {
+                    Write-WinForgeLog -Level "WARN" -Component "UI" -Message "Failed to copy logs to clipboard: $($_.Exception.Message)"
+                }
             }
         })
     }
     if ($sync.Controls["BtnOpenLogFile"]) {
         $sync.Controls["BtnOpenLogFile"].Add_Click({
             if ($sync.LogFile -and (Test-Path -LiteralPath $sync.LogFile)) {
-                try { Start-Process -FilePath "notepad.exe" -ArgumentList @($sync.LogFile) } catch { }
+                try { Start-Process -FilePath "notepad.exe" -ArgumentList @($sync.LogFile) } catch {
+                    Write-WinForgeLog -Level "WARN" -Component "UI" -Message "Failed to open log file: $($_.Exception.Message)"
+                }
             }
         })
     }
@@ -280,7 +284,9 @@ function Show-WinForgeUI {
     if ($sync.Controls["BtnExpressOpenSecurity"]) {
         $sync.Controls["BtnExpressOpenSecurity"].Add_Click({
             try { Start-Process "windowsdefender://threatsettings" } catch {
-                try { Start-Process "ms-settings:windowsdefender" } catch { }
+                try { Start-Process "ms-settings:windowsdefender" } catch {
+                    Write-WinForgeLog -Level "WARN" -Component "UI" -Message "Failed to open Windows Security settings: $($_.Exception.Message)"
+                }
             }
         })
     }
@@ -356,7 +362,9 @@ function Show-WinForgeUI {
                     }
                 }).GetNewClosure())
                 $resetTimer.Start()
-            } catch { }
+            } catch {
+                Write-WinForgeLog -Level "WARN" -Component "UI" -Message "Failed to copy AI review prompt: $($_.Exception.Message)"
+            }
         })
     }
     Register-WinForgeCheckBoxChanged -ControlName "ChkDryRunGui" -Handler {
@@ -378,13 +386,17 @@ function Show-WinForgeUI {
             try {
                 [System.Windows.Clipboard]::SetText($reportTxt)
                 if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgReportCopied" }
-            } catch { }
+            } catch {
+                Write-WinForgeLog -Level "WARN" -Component "UI" -Message "Failed to copy setup report: $($_.Exception.Message)"
+            }
         })
     }
     if ($sync.Controls["BtnOpenSetupLog"]) {
         $sync.Controls["BtnOpenSetupLog"].Add_Click({
             if ($sync.LogFile -and (Test-Path -LiteralPath $sync.LogFile)) {
-                try { Start-Process -FilePath "notepad.exe" -ArgumentList @($sync.LogFile) } catch { }
+                try { Start-Process -FilePath "notepad.exe" -ArgumentList @($sync.LogFile) } catch {
+                    Write-WinForgeLog -Level "WARN" -Component "UI" -Message "Failed to open log file: $($_.Exception.Message)"
+                }
             }
         })
     }
@@ -398,7 +410,9 @@ function Show-WinForgeUI {
                 try {
                     [System.IO.File]::WriteAllText($dlg.FileName, $reportTxt, [System.Text.Encoding]::UTF8)
                     if ($sync.StatusText) { $sync.StatusText.Text = Get-WinForgeText -Key "MsgReportSaved" }
-                } catch { }
+                } catch {
+                    Write-WinForgeLog -Level "WARN" -Component "UI" -Message "Failed to save setup report: $($_.Exception.Message)"
+                }
             }
         })
     }

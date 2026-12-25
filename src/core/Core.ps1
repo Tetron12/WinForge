@@ -31,7 +31,7 @@ function Invoke-WinForgeWithLogMutex {
     } finally {
         if ($mutex) {
             if ($acquired) {
-                try { $mutex.ReleaseMutex() } catch { }
+                try { $mutex.ReleaseMutex() } catch { <# Mutex may not be owned if abandoned/timed out #> $null = $_ }
             }
             $mutex.Dispose()
         }
@@ -52,7 +52,7 @@ function Invoke-WinForgeLogRotation {
             Move-Item -LiteralPath $LogPath -Destination "$LogPath.prev.log" -Force -ErrorAction Stop
             return $true
         }
-    } catch { }
+    } catch { <# Fall back to keeping current log file when rotation fails #> $null = $_ }
     return $false
 }
 
@@ -74,7 +74,7 @@ function Write-WinForgeLog {
                 $null = Invoke-WinForgeLogRotation -LogPath $sync["LogFile"]
                 [System.IO.File]::AppendAllText($sync["LogFile"], ($line + [Environment]::NewLine), [System.Text.Encoding]::UTF8)
             }
-        } catch { }
+        } catch { <# Never recurse back into Write-WinForgeLog on file IO error #> $null = $_ }
     }
 
     try {
@@ -99,8 +99,7 @@ function Write-WinForgeLog {
         if ($sync["Form"].Dispatcher.CheckAccess()) {
             try {
                 Add-WinForgeUiLogEntry -Line $line
-            } catch { }
-        } else {
+            } catch { <# Fall back to PendingLogQueue when UI thread is unavailable #> $null = $_ }
             if (-not $sync["PendingLogQueue"]) {
                 $sync["PendingLogQueue"] = [System.Collections.Concurrent.ConcurrentQueue[hashtable]]::new()
             }
@@ -342,7 +341,7 @@ function Set-WinForgeBusyState {
                 Dirty         = $true
             }
         }
-    } catch { }
+    } catch { <# Window may be closing while setting busy state #> $null = $_ }
 }
 
 function Set-WinForgeProgress {
@@ -369,7 +368,7 @@ function Set-WinForgeProgress {
                 Dirty         = $true
             }
         }
-    } catch { }
+    } catch { <# Window may be closing while updating progress #> $null = $_ }
 }
 
 function Invoke-WinForgeUiPump {
@@ -397,9 +396,9 @@ function Invoke-WinForgeUiPump {
     }
 
     if ($sync.DnsBenchmarkTask -and $sync.DnsBenchmark -and $sync.DnsBenchmark.Completed -and $sync.DnsBenchmarkTask.Handle.IsCompleted) {
-        try { $null = $sync.DnsBenchmarkTask.PowerShell.EndInvoke($sync.DnsBenchmarkTask.Handle) } catch { }
-        try { $sync.DnsBenchmarkTask.PowerShell.Dispose() } catch { }
-        try { $sync.DnsBenchmarkTask.Runspace.Close(); $sync.DnsBenchmarkTask.Runspace.Dispose() } catch { }
+        try { $null = $sync.DnsBenchmarkTask.PowerShell.EndInvoke($sync.DnsBenchmarkTask.Handle) } catch { <# Ignore stopped task EndInvoke error #> $null = $_ }
+        try { $sync.DnsBenchmarkTask.PowerShell.Dispose() } catch { <# Best-effort disposal #> $null = $_ }
+        try { $sync.DnsBenchmarkTask.Runspace.Close(); $sync.DnsBenchmarkTask.Runspace.Dispose() } catch { <# Best-effort runspace cleanup #> $null = $_ }
         $sync.DnsBenchmarkTask = $null
     }
 }
@@ -415,21 +414,21 @@ function Close-WinForgeRunspacePool {
             while ($sync.PendingLogQueue.TryDequeue([ref]$discard)) { }
         }
         if ($sync.DnsBenchmarkTask) {
-            try { $null = $sync.DnsBenchmarkTask.PowerShell.BeginStop($null, $null) } catch { }
-            try { $null = $sync.DnsBenchmarkTask.Runspace.BeginClose($null, $null) } catch { }
+            try { $null = $sync.DnsBenchmarkTask.PowerShell.BeginStop($null, $null) } catch { <# Best-effort async stop on shutdown #> $null = $_ }
+            try { $null = $sync.DnsBenchmarkTask.Runspace.BeginClose($null, $null) } catch { <# Best-effort async close on shutdown #> $null = $_ }
             $sync.DnsBenchmarkTask = $null
         }
         if ($sync.ActiveJobs) {
             foreach ($j in @($sync.ActiveJobs)) {
-                try { $null = $j.PowerShell.BeginStop($null, $null) } catch { }
+                try { $null = $j.PowerShell.BeginStop($null, $null) } catch { <# Best-effort job stop on shutdown #> $null = $_ }
             }
             $sync.ActiveJobs.Clear()
         }
         if ($sync.RunspacePool) {
-            try { $null = $sync.RunspacePool.BeginClose($null, $null) } catch { }
+            try { $null = $sync.RunspacePool.BeginClose($null, $null) } catch { <# Best-effort pool close on shutdown #> $null = $_ }
             $sync.RunspacePool = $null
         }
-    } catch { }
+    } catch { <# Ignore shutdown race conditions #> $null = $_ }
 }
 
 function New-WinForgeRestorePoint {
@@ -459,7 +458,7 @@ function New-WinForgeRestorePoint {
                     EventType        = [uint32]100
                 } -ErrorAction Stop
                 if ($cimRes -and [uint32]$cimRes.ReturnValue -eq 0) { $cimOk = $true }
-            } catch { }
+            } catch { <# Fall back to Checkpoint-Computer below #> $null = $_ }
             if (-not $cimOk) {
                 $safeDesc = $Description -replace "'", "''"
                 $psArgs = @("-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", "Enable-ComputerRestore -Drive '$env:SystemDrive\' -ErrorAction SilentlyContinue; Checkpoint-Computer -Description '$safeDesc' -RestorePointType 'MODIFY_SETTINGS' -ErrorAction Stop")
@@ -497,9 +496,9 @@ function Test-WinForgeInternetConnection {
                     $tcp.EndConnect($ar)
                     return $true
                 }
-            } catch { }
+            } catch { <# Endpoint unreachable; try next probe host #> $null = $_ }
             finally {
-                if ($tcp) { try { $tcp.Close() } catch { } }
+                if ($tcp) { try { $tcp.Close() } catch { <# Best-effort socket close #> $null = $_ } }
             }
         }
         return $false
@@ -613,14 +612,14 @@ function Get-WinForgeSystemTelemetry {
                     $sb = Confirm-SecureBootUEFI -ErrorAction Stop
                     $secBoot = if ($sb) { "ON" } else { "OFF" }
                 }
-            } catch { }
+            } catch { <# SecureBoot cmdlet unavailable on non-UEFI/non-admin sessions #> $null = $_ }
             $tpmReady = $false
             try {
                 if (Get-Command Get-Tpm -ErrorAction SilentlyContinue) {
                     $tpm = Get-Tpm -ErrorAction SilentlyContinue
                     if ($tpm) { $tpmReady = [bool]($tpm.TpmPresent -and $tpm.TpmReady) }
                 }
-            } catch { }
+            } catch { <# TPM cmdlet requires elevation or supported hardware #> $null = $_ }
             $hw = [PSCustomObject]@{
                 OSCaption       = $osCaption
                 OSBuild         = $osBuild

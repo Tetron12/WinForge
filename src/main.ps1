@@ -200,7 +200,7 @@ function Invoke-WinForgeHeadlessPlan {
             }
             $isLaptop = $false
             if ($tweakAction -eq "Apply") {
-                try { $isLaptop = [bool](Get-CimInstance -ClassName Win32_Battery -ErrorAction SilentlyContinue) } catch { }
+                try { $isLaptop = [bool](Get-CimInstance -ClassName Win32_Battery -ErrorAction SilentlyContinue) } catch { <# Default to desktop when battery CIM query fails #> $null = $_ }
             }
             foreach ($tw in $targetTweakObjs) {
                 if ($tweakAction -eq "Apply" -and $isLaptop -and ($tw.Id -in @("WinForge_UltimatePerformance", "FC_DisablePowerThrottling"))) {
@@ -447,7 +447,7 @@ $uiShell.Runspace = $sync.UIRunspace
         try {
             Add-Type -AssemblyName PresentationFramework -ErrorAction SilentlyContinue
             [System.Windows.MessageBox]::Show($errMsg + "`n`nLog: $($sync.LogFile)", "WinForge", "OK", "Error") | Out-Null
-        } catch { }
+        } catch { <# Fallback message box optional when UI session failed #> $null = $_ }
         throw
     }
 })
@@ -464,7 +464,7 @@ try {
 }
 
 $uiShell.Dispose()
-try { $sync.UIRunspace.Close() } catch { }
+try { $sync.UIRunspace.Close() } catch { <# Best-effort runspace close #> $null = $_ }
 $sync.UIRunspace.Dispose()
 $sync.Remove("UIRunspace")
 
@@ -478,7 +478,7 @@ if ($uiFailed) {
             Write-Host "`nPress Enter to close..." -ForegroundColor Yellow
             $null = Read-Host
         }
-    } catch { }
+    } catch { <# Ignore console prompt errors in headless/redirected hosts #> $null = $_ }
     $global:LASTEXITCODE = 1
     if ($script:WinForgeIsFileProcess) { exit 1 }
     return 1

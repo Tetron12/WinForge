@@ -56,7 +56,7 @@ function Start-WinForgeFadeSlideIn {
         $aY = New-Object System.Windows.Media.Animation.DoubleAnimation(6.0, 0.0, $dur)
         $aY.EasingFunction = $ease
         $tt.BeginAnimation([System.Windows.Media.TranslateTransform]::YProperty, $aY)
-    } catch { }
+    } catch { <# Slide animation is optional visual polish #> $null = $_ }
 }
 
 function Set-WinForgeExpressHomeView {
@@ -197,7 +197,7 @@ function Set-WinForgeExpressRecommendedDefaults {
         try {
             $hwTel = Get-WinForgeSystemTelemetry
             if ($hwTel -and $null -ne $hwTel.HasBattery) { $hasBattery = [bool]$hwTel.HasBattery }
-        } catch { }
+        } catch { <# Default to desktop power profile when battery probe fails #> $null = $_ }
     }
     $sync.SelectedSmartMaintenance = $true
     $sync.SelectedPowerPlanGuid = if ($hasBattery) { "" } else { "ULTIMATE" }

@@ -7,7 +7,7 @@ function Initialize-WinForgeAppxModule {
         try {
             Import-Module Appx -UseWindowsPowerShell -WarningAction SilentlyContinue -ErrorAction Stop
             return ($null -ne (Get-Command Get-AppxPackage -ErrorAction SilentlyContinue))
-        } catch { }
+        } catch { <# Appx module compat shim may fail on stripped Windows images #> $null = $_ }
     }
     return $false
 }
@@ -51,7 +51,7 @@ function Remove-WinForgeAppxPackages {
     $isAdmin = Test-WinForgeAdmin
     $hasNativeAppx = Initialize-WinForgeAppxModule
     if ($hasNativeAppx -and $isAdmin -and $PSVersionTable.PSEdition -eq 'Core' -and -not (Get-Command Get-AppxProvisionedPackage -ErrorAction SilentlyContinue)) {
-        try { Import-Module Dism -UseWindowsPowerShell -WarningAction SilentlyContinue -ErrorAction SilentlyContinue } catch { }
+        try { Import-Module Dism -UseWindowsPowerShell -WarningAction SilentlyContinue -ErrorAction SilentlyContinue } catch { <# Dism compat shim optional #> $null = $_ }
     }
     $removed = 0
 
@@ -118,7 +118,7 @@ function Test-WinForgeOneDrivePresent {
         }
         $hkcu = Get-ItemProperty "HKCU:\Software\Microsoft\OneDrive" -ErrorAction SilentlyContinue
         if ($hkcu -and ($hkcu.Version -or $hkcu.CurrentVersionPath -or $hkcu.UserFolder)) { return $true }
-    } catch { }
+    } catch { <# Treat inaccessible OneDrive registry key as absent #> $null = $_ }
     return $false
 }
 
@@ -173,7 +173,7 @@ function Test-WinForgeEdgePresent {
         if (Initialize-WinForgeAppxModule) {
             if (Get-AppxPackage -Name "Microsoft.MicrosoftEdge.Stable" -ErrorAction SilentlyContinue) { return $true }
         }
-    } catch { }
+    } catch { <# Treat failed Edge Appx probe as absent #> $null = $_ }
     return $false
 }
 
@@ -256,7 +256,7 @@ function Test-WinForgeDefenderActive {
         }
         $svc = Get-Service -Name "WinDefend" -ErrorAction SilentlyContinue
         return ($svc -and $svc.Status -eq "Running")
-    } catch { }
+    } catch { <# Assume Defender is active when service probe fails #> $null = $_ }
     return $true
 }
 
@@ -267,7 +267,7 @@ function Test-WinForgeDefenderTamperProtected {
             $st = Get-MpComputerStatus -ErrorAction SilentlyContinue
             if ($st) { return [bool]$st.IsTamperProtected }
         }
-    } catch { }
+    } catch { <# Defender status cmdlet unavailable or denied #> $null = $_ }
     return $false
 }
 
@@ -327,7 +327,7 @@ function Test-WinForgeXboxPresent {
             $appxSet = Get-WinForgeInstalledAppxSet
             foreach ($t in $targets) { if ($appxSet.Contains($t)) { return $true } }
         }
-    } catch { }
+    } catch { <# Treat failed Xbox Appx probe as absent #> $null = $_ }
     return $false
 }
 
@@ -398,7 +398,7 @@ function Clear-WinForgeDirectoryContents {
         try {
             Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop
             $cleared++
-        } catch { }
+        } catch { <# In-use temp/cache files are expected to fail deletion #> $null = $_ }
     }
     return $cleared
 }

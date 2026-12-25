@@ -160,10 +160,12 @@ function New-WinForgeElevationCommand {
                 [Array]::Copy($bom, 0, $hashBytes, 0, $bom.Length)
                 [Array]::Copy($body, 0, $hashBytes, $bom.Length, $body.Length)
             }
-        } catch { }
+        } catch {
+            Write-Verbose "Elevation payload read fallback: $($_.Exception.Message)"
+        }
     }
     if (-not $hashBytes -and $ScriptPath -and (Test-Path -LiteralPath $ScriptPath)) {
-        try { $hashBytes = [System.IO.File]::ReadAllBytes($ScriptPath) } catch { }
+        try { $hashBytes = [System.IO.File]::ReadAllBytes($ScriptPath) } catch { Write-Verbose "Script hash read failed: $($_.Exception.Message)" }
     }
     if ($hashBytes) {
         try {
@@ -173,7 +175,9 @@ function New-WinForgeElevationCommand {
             } finally {
                 $sha.Dispose()
             }
-        } catch { }
+        } catch {
+            Write-Verbose "SHA-256 compute skipped: $($_.Exception.Message)"
+        }
     }
 
     $launchData = @{
@@ -326,7 +330,9 @@ function Remove-WinForgeSelfRuntime {
         if ((-not $script:WinForgeKeepSelfFile) -and $script:WinForgeSelfRuntimeFile -and (Test-Path -LiteralPath $script:WinForgeSelfRuntimeFile)) {
             Remove-Item -LiteralPath $script:WinForgeSelfRuntimeFile -Force -ErrorAction SilentlyContinue
         }
-    } catch { }
+    } catch {
+        Write-Verbose "Self-runtime cleanup skipped: $($_.Exception.Message)"
+    }
 }
 
 $ErrorActionPreference = "Continue"
@@ -345,7 +351,9 @@ if ($DryRunGui) { $sync.StartInDryRun = $true }
 try {
     $Host.UI.RawUI.WindowTitle = "WinForge"
     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-} catch { }
+} catch {
+    Write-Verbose "Console title/encoding skipped: $($_.Exception.Message)"
+}
 
 # Hide console window smoothly when launching interactive WPF GUI (CLI modes keep stdout intact)
 if (-not $Help -and -not $Headless -and -not $DryRun -and -not $Revert -and -not $RestoreSnapshot -and -not $PowerPlan -and -not $Maintenance -and -not $ComputerName -and -not $Config) {
@@ -360,7 +368,9 @@ public static extern bool ShowWindow(System.IntPtr hWnd, int nCmdShow);
         if ($hwnd -ne [IntPtr]::Zero) {
             $null = [WinForgeNative.ConsoleUtil]::ShowWindow($hwnd, 0)
         }
-    } catch { }
+    } catch {
+        Write-Verbose "Console hide skipped: $($_.Exception.Message)"
+    }
 }
 
 if (-not $sync.configs) {

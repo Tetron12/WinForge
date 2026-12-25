@@ -68,9 +68,9 @@ function Invoke-WinForgeDnsBenchmarkRound {
                     $ms = [math]::Round($c.Watch.Elapsed.TotalMilliseconds, 1)
                 }
             }
-        } catch { }
+        } catch { <# ICMP probe failed; fall through to TCP fallback #> $null = $_ }
         finally {
-            try { $c.Client.Close() } catch { }
+            try { $c.Client.Close() } catch { <# Best-effort socket close #> $null = $_ }
         }
         if ($ms -lt 0) {
             # TCP/443 fallback when upstream UDP/53 is blocked by firewall
@@ -84,7 +84,7 @@ function Invoke-WinForgeDnsBenchmarkRound {
                     $sw2.Stop()
                     $ms = [math]::Round($sw2.Elapsed.TotalMilliseconds, 1)
                 }
-            } catch { }
+            } catch { <# TCP DNS probe timed out or was blocked #> $null = $_ }
             finally { if ($tcp) { $tcp.Close() } }
         }
         $scores[$c.Key] = $ms
@@ -106,9 +106,9 @@ function Start-WinForgeAutoDnsBenchmark {
     $totalRounds = [Math]::Max(1, [int][Math]::Floor($DurationSeconds / [Math]::Max(1, $IntervalSeconds)))
     $sync.CancelDnsBenchmark = $true
     if ($sync.DnsBenchmarkTask) {
-        try { $null = $sync.DnsBenchmarkTask.PowerShell.Stop() } catch { }
-        try { $sync.DnsBenchmarkTask.PowerShell.Dispose() } catch { }
-        try { $sync.DnsBenchmarkTask.Runspace.Close(); $sync.DnsBenchmarkTask.Runspace.Dispose() } catch { }
+        try { $null = $sync.DnsBenchmarkTask.PowerShell.Stop() } catch { <# Task may already have finished #> $null = $_ }
+        try { $sync.DnsBenchmarkTask.PowerShell.Dispose() } catch { <# Best-effort disposal #> $null = $_ }
+        try { $sync.DnsBenchmarkTask.Runspace.Close(); $sync.DnsBenchmarkTask.Runspace.Dispose() } catch { <# Best-effort runspace cleanup #> $null = $_ }
         $sync.DnsBenchmarkTask = $null
     }
     $sync.CancelDnsBenchmark = $false
@@ -184,8 +184,7 @@ function Start-WinForgeAutoDnsBenchmark {
                     }
                 }
             }
-        } catch {
-        } finally {
+        } catch { <# Benchmark cancellation or probe error terminates loop cleanly #> $null = $_ } finally {
             if ($BenchState) {
                 $BenchState.Running = $false
                 $BenchState.Completed = $true
@@ -285,7 +284,9 @@ function Resolve-WinForgeAutoWinget {
                     if (Test-WinForgeInternetConnection) {
                         & winget.exe source update --disable-interactivity 2>$null | Out-Null
                     }
-                } catch { }
+                } catch {
+                    Write-WinForgeLog -Level "WARN" -Component "Winget" -Message "Background winget source update failed: $($_.Exception.Message)"
+                }
             }
         }
         return $true
@@ -365,7 +366,7 @@ function Start-WinForgeAutoAppsScan {
                 if ($dnDirs | Where-Object { $_.Name -match '^8\.' }) { $extra["dotnet8"] = $true }
                 if ($dnDirs | Where-Object { $_.Name -match '^9\.' }) { $extra["dotnet9"] = $true }
             }
-        } catch { }
+        } catch { <# Treat missing/unreadable dotnet shared folder as not installed #> $null = $_ }
         return @{ WingetSet = $wSet; ExtraInstalled = $extra; Smart = $DoSmart }
     } -OnComplete {
         param($res)

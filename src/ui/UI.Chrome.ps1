@@ -13,7 +13,7 @@ function Set-WinForgeWindowChrome {
             $Window.Left = [Math]::Round($wa.Left + (($wa.Width - $Window.Width) / 2))
             $Window.Top  = [Math]::Round($wa.Top  + (($wa.Height - $Window.Height) / 2))
         }
-    } catch { }
+    } catch { <# Centering fallback handled by WPF WindowStartupLocation #> $null = $_ }
     $Window.Add_SourceInitialized({
         try {
             if (-not ('WinForge.DwmNative' -as [type])) {
@@ -39,7 +39,7 @@ namespace WinForge {
                 $round = 2
                 $null = [WinForge.DwmNative]::DwmSetWindowAttribute($hwnd, 33, [ref]$round, 4)
             }
-        } catch { }
+        } catch { <# Rounded DWM frame is optional on older builds #> $null = $_ }
     })
 }
 

@@ -43,7 +43,7 @@ function Resolve-WinForgeLocale {
             $candidates += $sysCulture.Name
             $candidates += $sysCulture.TwoLetterISOLanguageName
         }
-    } catch { }
+    } catch { <# Fall back to en-US if OS culture lookup fails #> $null = $_ }
 
     $aliasMap = @{
         "tr" = "tr-TR"; "en" = "en-US"; "de" = "de-DE"; "fr" = "fr-FR"; "es" = "es-ES";
@@ -175,13 +175,17 @@ function Import-WinForgeCatalogI18n {
         try {
             $loaded = Expand-WinForgeGzipJson $sync.LazyGzipConfigs[$gzKey]
             $sync.LazyGzipConfigs.Remove($gzKey)
-        } catch { }
+        } catch {
+            Write-WinForgeLog -Level "WARN" -Component "Locale" -Message "Failed to decompress catalog overlay '$LocaleCode': $($_.Exception.Message)"
+        }
     } elseif ($sync.LazyI18nPaths -and $sync.LazyI18nPaths.ContainsKey($LocaleCode)) {
         $p = [string]$sync.LazyI18nPaths[$LocaleCode]
         if ($p -and (Test-Path -LiteralPath $p)) {
             try {
                 $loaded = [System.IO.File]::ReadAllText($p, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
-            } catch { }
+            } catch {
+                Write-WinForgeLog -Level "WARN" -Component "Locale" -Message "Failed to load catalog overlay '$LocaleCode': $($_.Exception.Message)"
+            }
         }
     }
     if ($loaded) {

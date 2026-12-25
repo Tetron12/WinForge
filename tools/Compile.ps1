@@ -164,7 +164,7 @@ $null = $sb.Insert(0, $cmdHeader)
 $compileSw.Stop()
 $cmdSizeKB = [math]::Round((Get-Item -LiteralPath $cmdFile).Length / 1KB, 1)
 $elapsedSec = [math]::Round($compileSw.Elapsed.TotalSeconds, 2)
-Write-Host "Compiled standalone WinForge.cmd ($cmdSizeKB KB) in ${elapsedSec}s -> $cmdFile"
+Write-Output "Compiled standalone WinForge.cmd ($cmdSizeKB KB) in ${elapsedSec}s -> $cmdFile"
 
 if ($Run) {
     & cmd.exe /c "`"$cmdFile`""

@@ -481,7 +481,7 @@ namespace WinForge {
         }
         $res = [IntPtr]::Zero
         $null = [WinForge.ShellNotify]::SendMessageTimeout([IntPtr]0xffff, 0x001A, [IntPtr]::Zero, "ImmersiveColorSet", 2, 100, [ref]$res)
-    } catch { }
+    } catch { <# Theme broadcast is best-effort shell polish #> $null = $_ }
 }
 
 function Restart-WinForgeExplorer {
@@ -547,7 +547,9 @@ function New-WinForgeTweakSnapshot {
                                 $valStr = [string]$cur
                             }
                         }
-                    } catch { }
+                    } catch {
+                        Write-WinForgeLog -Level "WARN" -Component "Snapshot" -Message "Could not capture value '$($reg.Name)' at '$($reg.Path)': $($_.Exception.Message)"
+                    }
                 }
                 $entries += [PSCustomObject]@{
                     TweakId   = [string]$tw.Id
@@ -621,7 +623,7 @@ function Restore-WinForgeTweakSnapshot {
                             } catch {
                                 Write-WinForgeLog -Level "WARN" -Component "Snapshot" -Message "Failed to delete default value at '$path': $($_.Exception.Message)"
                             } finally {
-                                if ($subKey) { try { $subKey.Dispose() } catch { } }
+                                if ($subKey) { try { $subKey.Dispose() } catch { <# Best-effort key handle disposal #> $null = $_ } }
                             }
                         } else {
                             Remove-ItemProperty -LiteralPath $path -Name $name -Force -ErrorAction SilentlyContinue
@@ -667,7 +669,9 @@ function Get-WinForgePowerPlans {
                 }
             }
         }
-    } catch { }
+    } catch {
+        Write-WinForgeLog -Level "WARN" -Component "Power" -Message "Failed to enumerate power plans: $($_.Exception.Message)"
+    }
     return $plans
 }
 
@@ -689,7 +693,7 @@ function Test-WinForgeIsUltimatePowerScheme {
                     return $true
                 }
             }
-        } catch { }
+        } catch { <# Fall back to false if powercfg query fails #> $null = $_ }
     }
     return $false
 }
@@ -704,7 +708,7 @@ function Get-WinForgeActivePowerPlan {
                 Name = $Matches[2].Trim()
             }
         }
-    } catch { }
+    } catch { <# Return null when active power plan cannot be queried #> $null = $_ }
     return $null
 }
 
@@ -756,7 +760,7 @@ function Set-WinForgePowerPlan {
             Write-WinForgeLog -Level "WARN" -Component "Power" -Message "Requested power plan $PlanGuidOrAlias, but Windows kept active scheme '$($activeNow.Guid)'."
             return $false
         }
-    } catch { }
+    } catch { <# Fall through to failure warning below #> $null = $_ }
     Write-WinForgeLog -Level "WARN" -Component "Power" -Message "Failed to switch power plan ($PlanGuidOrAlias)."
     return $false
 }
@@ -774,7 +778,7 @@ function Set-WinForgeHibernationEnabled {
             Write-WinForgeLog -Level "OK" -Component "Power" -Message "Set Windows Hibernation -> $arg."
             return $true
         }
-    } catch { }
+    } catch { <# Return false when hibernation state probe fails #> $null = $_ }
     return $false
 }
 

@@ -105,14 +105,14 @@ function Get-WinForgeInstalledWingetIds {
         try {
             $prevEnc = [Console]::OutputEncoding
             [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-        } catch { }
+        } catch { <# Non-interactive hosts may disallow OutputEncoding changes #> $null = $_ }
         $raw = & winget.exe list --accept-source-agreements --disable-interactivity 2>$null
         foreach ($row in (ConvertFrom-WinForgeWingetTable -Lines $raw)) {
             if ($row -and $row.Id) { $null = $installed.Add($row.Id) }
         }
-    } catch { }
+    } catch { <# Return partial/empty set when winget list fails #> $null = $_ }
     finally {
-        if ($prevEnc) { try { [Console]::OutputEncoding = $prevEnc } catch { } }
+        if ($prevEnc) { try { [Console]::OutputEncoding = $prevEnc } catch { <# Best-effort encoding restore #> $null = $_ } }
     }
     return $installed
 }
@@ -125,7 +125,7 @@ function Test-WinForgeWingetSourceFresh {
         if (Test-Path -LiteralPath $dbPath) {
             return (([DateTime]::UtcNow - (Get-Item -LiteralPath $dbPath).LastWriteTimeUtc).TotalHours -lt $MaxAgeHours)
         }
-    } catch { }
+    } catch { <# Treat unreadable cache timestamp as stale #> $null = $_ }
     return $false
 }
 
@@ -200,7 +200,7 @@ function Test-WinForgeWingetPackageInstalled {
                         if ($dn -ieq $cand -or $dn -imatch "^$esc\s+(?:v?\d|\()") { return $true }
                     }
                 }
-            } catch { }
+            } catch { <# Skip unreadable uninstall subkey during app detection #> $null = $_ }
         }
     }
 
@@ -209,16 +209,16 @@ function Test-WinForgeWingetPackageInstalled {
         try {
             $prevEnc = [Console]::OutputEncoding
             [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-        } catch { }
+        } catch { <# Non-interactive hosts may disallow OutputEncoding changes #> $null = $_ }
         $raw = & winget.exe list --id $target.PackageId --exact --accept-source-agreements --disable-interactivity 2>$null
         foreach ($row in (ConvertFrom-WinForgeWingetTable -Lines $raw)) {
             if ($row -and $row.Id -and ($row.Id -ieq $target.PackageId)) {
                 return $true
             }
         }
-    } catch { }
+    } catch { <# Return false when single-app winget probe fails #> $null = $_ }
     finally {
-        if ($prevEnc) { try { [Console]::OutputEncoding = $prevEnc } catch { } }
+        if ($prevEnc) { try { [Console]::OutputEncoding = $prevEnc } catch { <# Best-effort encoding restore #> $null = $_ } }
     }
 
     return $false
@@ -269,7 +269,7 @@ function Invoke-WinForgeWingetCommand {
         $lastLiveMetric = ""
         while (-not $proc.WaitForExit(200)) {
             if ($sync -and $sync["CancelSetupRequested"]) {
-                try { $proc.Kill(); $null = $proc.WaitForExit(1000) } catch { }
+                try { $proc.Kill(); $null = $proc.WaitForExit(1000) } catch { <# Process may already have exited #> $null = $_ }
                 Write-WinForgeLog -Level "WARN" -Component "Winget" -Message "[$Label] Cancelled active winget process."
                 return -1073741510
             }
@@ -310,7 +310,7 @@ function Invoke-WinForgeWingetCommand {
                             }
                         }
                     } finally { $fs.Dispose() }
-                } catch { }
+                } catch { <# Output file may be locked briefly while process flushes #> $null = $_ }
             }
         }
         $code = [int]$proc.ExitCode
@@ -336,7 +336,7 @@ function Invoke-WinForgeWingetCommand {
         }
         return $code
     } finally {
-        if ($proc) { try { $proc.Dispose() } catch { } }
+        if ($proc) { try { $proc.Dispose() } catch { <# Best-effort process handle disposal #> $null = $_ } }
         Remove-Item -LiteralPath $outPath, $errPath -Force -ErrorAction SilentlyContinue
     }
 }
@@ -405,7 +405,7 @@ function Get-WinForgeWingetFailureReason {
             if (-not [string]::IsNullOrWhiteSpace($locText) -and $locText -ne $reasonKey) {
                 $reasonText = $locText
             }
-        } catch { }
+        } catch { <# Fall back to built-in English diagnostic text #> $null = $_ }
     }
     return [PSCustomObject]@{
         ExitCode  = $ExitCode
@@ -443,7 +443,7 @@ function Install-WinForgeApps {
             if (([DateTime]::UtcNow - [DateTime]$sync["InstalledWingetScanTime"]).TotalSeconds -lt 120) {
                 $installedSet = $sync["InstalledWingetSet"]
             }
-        } catch { }
+        } catch { <# Fall back to live Winget query #> $null = $_ }
     }
     if (-not $installedSet) {
         Write-WinForgeLog -Component "Apps" -Message "Scanning installed packages to skip existing apps..."
@@ -496,7 +496,9 @@ function Install-WinForgeApps {
         }
 
         if ($OnItemProgress) {
-            try { & $OnItemProgress $stepIdx $batchTotal ([string]$app.Name) ([string]$app.WingetId) } catch { }
+            try { & $OnItemProgress $stepIdx $batchTotal ([string]$app.Name) ([string]$app.WingetId) } catch {
+                Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Progress callback failed for '$($app.Name)': $($_.Exception.Message)"
+            }
         }
 
         $target = Resolve-WinForgeWingetTarget -RawId $app.WingetId

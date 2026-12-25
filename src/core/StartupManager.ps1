@@ -16,7 +16,7 @@ function Get-WinForgeStartupApprovedState {
         if ($bytes.Length -ge 1) {
             return (($bytes[0] % 2) -eq 0)
         }
-    } catch { }
+    } catch { <# Treat unreadable StartupApproved flag as enabled #> $null = $_ }
     return $true
 }
 
@@ -96,7 +96,9 @@ function Get-WinForgeStartupItems {
                     IsOrphan     = [bool]$isOrp
                 }
             }
-        } catch { }
+        } catch {
+            Write-WinForgeLog -Level "WARN" -Component "Startup" -Message "Failed to enumerate startup registry key: $($_.Exception.Message)"
+        }
     }
 
     $userStartupPath = [Environment]::GetFolderPath("Startup")
@@ -140,7 +142,9 @@ function Get-WinForgeStartupItems {
                     IsOrphan     = [bool]$isOrp
                 }
             }
-        } catch { }
+        } catch {
+            Write-WinForgeLog -Level "WARN" -Component "Startup" -Message "Failed to enumerate startup registry key: $($_.Exception.Message)"
+        }
     }
 
     if (Get-Command Get-ScheduledTask -ErrorAction SilentlyContinue) {
@@ -173,7 +177,9 @@ function Get-WinForgeStartupItems {
                     IsOrphan     = [bool]$isOrp
                 }
             }
-        } catch { }
+        } catch {
+            Write-WinForgeLog -Level "WARN" -Component "Startup" -Message "Failed to enumerate startup registry key: $($_.Exception.Message)"
+        }
     }
 
     return @($items | Sort-Object Name, ScopeLabel)
@@ -266,10 +272,10 @@ function Get-WinForgeStartupExecutablePath {
             if ($sc -and (-not [string]::IsNullOrWhiteSpace($sc.TargetPath))) {
                 return [string]$sc.TargetPath
             }
-        } catch { }
+        } catch { <# Malformed shortcut falls back to empty target #> $null = $_ }
         finally {
-            if ($sc) { try { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($sc) | Out-Null } catch { } }
-            if ($sh) { try { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($sh) | Out-Null } catch { } }
+            if ($sc) { try { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($sc) | Out-Null } catch { <# Best-effort COM release #> $null = $_ } }
+            if ($sh) { try { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($sh) | Out-Null } catch { <# Best-effort COM release #> $null = $_ } }
         }
     }
     return $candidate

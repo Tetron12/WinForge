@@ -51,7 +51,7 @@ function Get-WinForgeGpuVramMB {
                 }
             }
         }
-    } catch { }
+    } catch { <# Return fallback bytes when image decode fails #> $null = $_ }
 
     if ($null -ne $FallbackBytes) {
         $fb = if ($FallbackBytes -is [int]) {
@@ -90,9 +90,9 @@ function Get-WinForgeWindowsUpdateGpuOffers {
                 }
             }
         } else {
-            try { $job.RequestAbort() } catch { }
+            try { $job.RequestAbort() } catch { <# Best-effort WU search abort #> $null = $_ }
         }
-    } catch { }
+    } catch { <# Return empty list when Windows Update GPU query fails #> $null = $_ }
     return $offers
 }
 
@@ -107,7 +107,7 @@ function Get-WinForgeOnlineNvidiaLatest {
                 Version = [string]$d.Version
             }
         }
-    } catch { }
+    } catch { <# Return null when cached driver version cannot be parsed #> $null = $_ }
     return $null
 }
 
@@ -121,7 +121,7 @@ function Get-WinForgeWingetPackageLatestVersion {
         foreach ($line in $raw) {
             if ($line -match '^\s*Version:\s*(.+)$') { return $Matches[1].Trim() }
         }
-    } catch { }
+    } catch { <# Return empty version when winget show fails #> $null = $_ }
     return ""
 }
 
