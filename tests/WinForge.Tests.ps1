@@ -1658,6 +1658,31 @@ foreach ($lp67 in $localeProps) {
 }
 Assert-True ($clnFnOk67 -and $guardOk67 -and $dryClnOk67 -and $undoOk67 -and $debWire67 -and $xamlUndo67 -and $locOk67) "Wave 67: Deep leftover cleanup, protected path guards, full undo state roundtrip, compact hero undo buttons & 24-locale keys verified"
 
+# 68. Unified Cleanup Engine Consolidation: All cleanup lives exclusively in src\core\Cleanup.ps1
+$otherCoreSrc68 = (@(Get-ChildItem -Path (Join-Path $root "src\core") -Filter "*.ps1" | Where-Object { $_.Name -ne "Cleanup.ps1" } | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw }) -join "`n")
+$onlyInCleanup68 = ($otherCoreSrc68 -notmatch 'function\s+(Get-WinForgeCacheCleanupTargets|Clear-WinForgeDirectoryContents|Invoke-WinForgePostCacheCleanup|Get-WinForgeDesktopShortcutSnapshot|Remove-WinForgeNewDesktopShortcuts|Invoke-WinForgeDeepLeftoverCleanup|Remove-WinForgeBrokenShortcuts|Clear-WinForgeStaleRuntimeFiles|Remove-WinForgeLeftoverKey|Remove-WinForgeTempPatternMatches)\b')
+$cacheLabels68 = @(Get-WinForgeCacheCleanupTargets -IsAdmin $true | ForEach-Object { $_.Label })
+$newCaches68 = ($cacheLabels68 -contains "User CrashDumps") -and ($cacheLabels68 -contains "WinGet Download Cache")
+$lnkSandbox68 = Join-Path (Get-WinForgeTempDir) "broken_lnk_sandbox"
+$brkOk68 = $false
+try {
+    New-Item -ItemType Directory -Force -Path $lnkSandbox68 | Out-Null
+    $sh68 = New-Object -ComObject WScript.Shell
+    $badLnk = Join-Path $lnkSandbox68 "DeadApp.lnk"
+    $goodLnk = Join-Path $lnkSandbox68 "GoodApp.lnk"
+    $s1 = $sh68.CreateShortcut($badLnk); $s1.TargetPath = "C:\WinForge_NoSuchApp_99999\missing.exe"; $s1.Save()
+    $s2 = $sh68.CreateShortcut($goodLnk); $s2.TargetPath = "$env:SystemRoot\System32\notepad.exe"; $s2.Save()
+    [System.Runtime.InteropServices.Marshal]::ReleaseComObject($s1) | Out-Null
+    [System.Runtime.InteropServices.Marshal]::ReleaseComObject($s2) | Out-Null
+    [System.Runtime.InteropServices.Marshal]::ReleaseComObject($sh68) | Out-Null
+    $rmCnt68 = 0
+    Remove-WinForgeBrokenShortcuts -ShortcutDirs @($lnkSandbox68) -RemovedCount ([ref]$rmCnt68)
+    $brkOk68 = ($rmCnt68 -eq 1) -and (-not (Test-Path -LiteralPath $badLnk)) -and (Test-Path -LiteralPath $goodLnk)
+} finally {
+    if (Test-Path -LiteralPath $lnkSandbox68) { Remove-Item -LiteralPath $lnkSandbox68 -Recurse -Force -ErrorAction SilentlyContinue }
+}
+Assert-True ($onlyInCleanup68 -and $newCaches68 -and $brkOk68) "Wave 68: Unified Cleanup.ps1 consolidation, CrashDumps/WinGet cache targets & broken shortcut cleaner verified"
+
 if ($script:WfDistRunspace) {
     try { $script:WfDistRunspace.Close(); $script:WfDistRunspace.Dispose() } catch { }
 }

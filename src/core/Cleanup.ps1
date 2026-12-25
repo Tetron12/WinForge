@@ -1,7 +1,180 @@
-# === WinForge Deep Leftover Cleanup & Full Undo State ===
+# === WinForge Unified Cleanup Engine & Full Undo State ===
+# Single source of truth for ALL leftover, cache, shortcut, temp, orphan, and undo-state operations.
+
+function Get-WinForgeCacheCleanupTargets {
+    <# Returns structured safe Windows junk/cache cleanup targets (Temp, WU, Delivery Optimization, WER, CrashDumps, WinGet, D3DSCache, Thumbnails). #>
+    param([bool]$IsAdmin = (Test-WinForgeAdmin))
+
+    $targets = @()
+    $wfTemp = (Get-WinForgeTempDir).TrimEnd('\')
+    if (-not [string]::IsNullOrWhiteSpace($env:TEMP)) {
+        $targets += [PSCustomObject]@{ Label = "User Temp"; Path = $env:TEMP; Filter = ""; ExcludePath = $wfTemp; ServiceName = ""; AdminOnly = $false }
+    }
+    if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
+        $targets += [PSCustomObject]@{ Label = "WER Report Queue (User)"; Path = (Join-Path $env:LOCALAPPDATA "Microsoft\Windows\WER\ReportQueue"); Filter = ""; ExcludePath = ""; ServiceName = ""; AdminOnly = $false }
+        $targets += [PSCustomObject]@{ Label = "WER Report Archive (User)"; Path = (Join-Path $env:LOCALAPPDATA "Microsoft\Windows\WER\ReportArchive"); Filter = ""; ExcludePath = ""; ServiceName = ""; AdminOnly = $false }
+        $targets += [PSCustomObject]@{ Label = "User CrashDumps"; Path = (Join-Path $env:LOCALAPPDATA "CrashDumps"); Filter = ""; ExcludePath = ""; ServiceName = ""; AdminOnly = $false }
+        $targets += [PSCustomObject]@{ Label = "WinGet Download Cache"; Path = (Join-Path $env:LOCALAPPDATA "Temp\WinGet"); Filter = ""; ExcludePath = ""; ServiceName = ""; AdminOnly = $false }
+        $targets += [PSCustomObject]@{ Label = "DirectX Shader Cache"; Path = (Join-Path $env:LOCALAPPDATA "D3DSCache"); Filter = ""; ExcludePath = ""; ServiceName = ""; AdminOnly = $false }
+        $targets += [PSCustomObject]@{ Label = "Explorer Thumbnail Cache"; Path = (Join-Path $env:LOCALAPPDATA "Microsoft\Windows\Explorer"); Filter = "thumbcache_*.db"; ExcludePath = ""; ServiceName = ""; AdminOnly = $false }
+    }
+    if ($IsAdmin) {
+        if (-not [string]::IsNullOrWhiteSpace($env:SystemRoot)) {
+            $targets += [PSCustomObject]@{ Label = "Windows Temp"; Path = (Join-Path $env:SystemRoot "Temp"); Filter = ""; ExcludePath = ""; ServiceName = ""; AdminOnly = $true }
+            $targets += [PSCustomObject]@{ Label = "Windows Update Download Cache"; Path = (Join-Path $env:SystemRoot "SoftwareDistribution\Download"); Filter = ""; ExcludePath = ""; ServiceName = "wuauserv"; AdminOnly = $true }
+            $targets += [PSCustomObject]@{ Label = "Delivery Optimization Cache"; Path = (Join-Path $env:SystemRoot "ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache"); Filter = ""; ExcludePath = ""; ServiceName = "DoSvc"; AdminOnly = $true }
+            $targets += [PSCustomObject]@{ Label = "Delivery Optimization Legacy Cache"; Path = (Join-Path $env:SystemRoot "SoftwareDistribution\DeliveryOptimization\Cache"); Filter = ""; ExcludePath = ""; ServiceName = "DoSvc"; AdminOnly = $true }
+        }
+        if (-not [string]::IsNullOrWhiteSpace($env:ProgramData)) {
+            $targets += [PSCustomObject]@{ Label = "WER Report Queue (System)"; Path = (Join-Path $env:ProgramData "Microsoft\Windows\WER\ReportQueue"); Filter = ""; ExcludePath = ""; ServiceName = ""; AdminOnly = $true }
+            $targets += [PSCustomObject]@{ Label = "WER Report Archive (System)"; Path = (Join-Path $env:ProgramData "Microsoft\Windows\WER\ReportArchive"); Filter = ""; ExcludePath = ""; ServiceName = ""; AdminOnly = $true }
+        }
+    }
+    return $targets
+}
+
+function Clear-WinForgeDirectoryContents {
+    <# Safely clears files/subfolders inside a cache folder, skipping locked/in-use items without throwing. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [string]$Filter = "",
+        [string]$ExcludePath = ""
+    )
+    if ([string]::IsNullOrWhiteSpace($Path) -or (-not (Test-Path -LiteralPath $Path))) { return 0 }
+    $cleared = 0
+    $items = if (-not [string]::IsNullOrWhiteSpace($Filter)) {
+        @(Get-ChildItem -LiteralPath $Path -Filter $Filter -File -Force -ErrorAction SilentlyContinue)
+    } else {
+        @(Get-ChildItem -LiteralPath $Path -Force -ErrorAction SilentlyContinue)
+    }
+    foreach ($item in $items) {
+        if (-not $item) { continue }
+        if ($ExcludePath -and ($item.FullName.TrimEnd('\') -ieq $ExcludePath.TrimEnd('\'))) { continue }
+        try {
+            Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop
+            $cleared++
+        } catch { <# In-use temp/cache files are expected to fail deletion #> $null = $_ }
+    }
+    return $cleared
+}
+
+function Invoke-WinForgePostCacheCleanup {
+    <# Clears stale Temp, Windows Update, Delivery Optimization, WER, CrashDumps, WinGet cache, DirectX D3DSCache, and Explorer thumbnail caches safely. #>
+    param([switch]$DryRun)
+
+    $isAdmin = Test-WinForgeAdmin
+    $targets = @(Get-WinForgeCacheCleanupTargets -IsAdmin $isAdmin)
+
+    if ($DryRun) {
+        foreach ($t in $targets) {
+            $scopeNote = if ($t.Filter) { "$($t.Path)\$($t.Filter)" } else { $t.Path }
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [CacheClean] $($t.Label): $scopeNote"
+        }
+        return $true
+    }
+
+    $removed = 0
+    $stoppedSvcs = New-Object System.Collections.Generic.List[string]
+    try {
+        foreach ($t in $targets) {
+            if ([string]::IsNullOrWhiteSpace($t.Path) -or (-not (Test-Path -LiteralPath $t.Path))) { continue }
+            if ($t.ServiceName -and (-not $stoppedSvcs.Contains($t.ServiceName))) {
+                $svc = Get-Service -Name $t.ServiceName -ErrorAction SilentlyContinue
+                if ($svc -and $svc.Status -eq "Running") {
+                    try {
+                        Stop-Service -Name $t.ServiceName -Force -ErrorAction Stop
+                        $null = $stoppedSvcs.Add($t.ServiceName)
+                    } catch {
+                        Write-WinForgeLog -Level "WARN" -Component "Cleanup" -Message "Could not stop service '$($t.ServiceName)' before cache cleanup: $($_.Exception.Message)"
+                    }
+                }
+            }
+            $removed += [int](Clear-WinForgeDirectoryContents -Path $t.Path -Filter $t.Filter -ExcludePath $t.ExcludePath)
+        }
+        Write-WinForgeLog -Level "OK" -Component "Cleanup" -Message "Post-setup cache cleanup finished ($removed items cleared across Temp, WU, DO, WER, CrashDumps, WinGet, D3DSCache, Thumbnails)."
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "WARN" -Component "Cleanup" -Message "Partial cache cleanup completed ($removed items cleared)."
+        return $true
+    } finally {
+        foreach ($svcName in $stoppedSvcs) {
+            try {
+                Start-Service -Name $svcName -ErrorAction Stop
+            } catch {
+                Write-WinForgeLog -Level "WARN" -Component "Cleanup" -Message "Could not restart service '$svcName' after cache cleanup: $($_.Exception.Message)"
+            }
+        }
+    }
+}
+
+function Get-WinForgeDesktopShortcutSnapshot {
+    <# Captures existing .lnk and .url shortcut file paths across User and Public Desktop folders. #>
+    param([string[]]$DesktopDirs = @())
+
+    $dirs = @($DesktopDirs | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($dirs.Count -eq 0) {
+        $uDesk = [Environment]::GetFolderPath("Desktop")
+        if (-not [string]::IsNullOrWhiteSpace($uDesk)) { $dirs += $uDesk }
+        if (-not [string]::IsNullOrWhiteSpace($env:PUBLIC)) {
+            $dirs += (Join-Path $env:PUBLIC "Desktop")
+        }
+    }
+
+    $paths = New-Object System.Collections.Generic.List[string]
+    foreach ($d in ($dirs | Select-Object -Unique)) {
+        if (-not (Test-Path -LiteralPath $d)) { continue }
+        foreach ($f in @(Get-ChildItem -LiteralPath $d -File -ErrorAction SilentlyContinue)) {
+            if ($f -and ($f.Extension -in @(".lnk", ".url"))) {
+                $null = $paths.Add($f.FullName)
+            }
+        }
+    }
+    return @($paths)
+}
+
+function Remove-WinForgeNewDesktopShortcuts {
+    <# Removes only newly created .lnk/.url Desktop shortcuts that were not present in BaselinePaths. #>
+    param(
+        [string[]]$BaselinePaths = @(),
+        [switch]$DryRun,
+        [string[]]$DesktopDirs = @()
+    )
+
+    $baseSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($bp in @($BaselinePaths)) {
+        if (-not [string]::IsNullOrWhiteSpace($bp)) { $null = $baseSet.Add($bp.Trim()) }
+    }
+
+    $current = @(Get-WinForgeDesktopShortcutSnapshot -DesktopDirs $DesktopDirs)
+    $removedPaths = New-Object System.Collections.Generic.List[string]
+    foreach ($p in $current) {
+        if ($baseSet.Contains($p)) { continue }
+        if ($DryRun) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [Shortcuts] Would remove new desktop shortcut: $p"
+            $null = $removedPaths.Add($p)
+        } else {
+            try {
+                if (Test-Path -LiteralPath $p) {
+                    Remove-Item -LiteralPath $p -Force -ErrorAction Stop
+                    $null = $removedPaths.Add($p)
+                }
+            } catch {
+                Write-WinForgeLog -Level "WARN" -Component "Cleanup" -Message "Could not remove desktop shortcut '$p': $($_.Exception.Message)"
+            }
+        }
+    }
+    if (-not $DryRun -and $removedPaths.Count -gt 0) {
+        Write-WinForgeLog -Level "OK" -Component "Cleanup" -Message "Removed $($removedPaths.Count) newly added desktop shortcut(s)."
+    }
+    return [PSCustomObject]@{
+        RemovedCount = $removedPaths.Count
+        RemovedPaths = @($removedPaths)
+        DryRun       = [bool]$DryRun
+    }
+}
 
 function Remove-WinForgeLeftoverPath {
-    <# Safely removes a leftover file or directory (never touches user profile root or synced OneDrive docs). #>
+    <# Safely removes a leftover file or directory (never touches user profile root, Windows/Program Files roots, or synced OneDrive docs). #>
     param(
         [Parameter(Mandatory = $true)][string]$Path,
         [switch]$DryRun,
@@ -37,6 +210,73 @@ function Remove-WinForgeLeftoverPath {
         Write-WinForgeLog -Level "WARN" -Component "Cleanup" -Message "Could not remove leftover '$norm' (may be in use): $($_.Exception.Message)"
         return $false
     }
+}
+
+function Remove-WinForgeLeftoverKey {
+    <# Safely deletes a leftover uninstall/shell registry key if present. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [switch]$DryRun,
+        [ref]$CleanedCount
+    )
+    if ([string]::IsNullOrWhiteSpace($Path) -or (-not (Test-Path -LiteralPath $Path))) { return $false }
+    if ($DryRun) {
+        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [LeftoverCleanup] Remove registry key: $Path"
+        if ($CleanedCount) { $CleanedCount.Value++ }
+        return $true
+    }
+    try {
+        Remove-Item -LiteralPath $Path -Recurse -Force -ErrorAction Stop
+        if ($CleanedCount) { $CleanedCount.Value++ }
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "WARN" -Component "Cleanup" -Message "Could not remove registry key '$Path': $($_.Exception.Message)"
+        return $false
+    }
+}
+
+function Remove-WinForgeTempPatternMatches {
+    <# Cleans leftover temp files/folders matching filename patterns (e.g. OneDrive*, MicrosoftEdge*). #>
+    param(
+        [Parameter(Mandatory = $true)][string[]]$Patterns,
+        [switch]$DryRun,
+        [ref]$RemovedCount
+    )
+    $tempDirs = @()
+    if (-not [string]::IsNullOrWhiteSpace($env:TEMP)) { $tempDirs += $env:TEMP }
+    if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) { $tempDirs += (Join-Path $env:LOCALAPPDATA "Temp") }
+    foreach ($td in ($tempDirs | Select-Object -Unique)) {
+        if (-not (Test-Path -LiteralPath $td)) { continue }
+        foreach ($pat in $Patterns) {
+            try {
+                foreach ($item in @(Get-ChildItem -LiteralPath $td -Filter $pat -Force -ErrorAction SilentlyContinue)) {
+                    if ($item) {
+                        $null = Remove-WinForgeLeftoverPath -Path $item.FullName -DryRun:$DryRun -RemovedCount $RemovedCount
+                    }
+                }
+            } catch { <# Skip inaccessible temp match #> $null = $_ }
+        }
+    }
+}
+
+function Clear-WinForgeStaleRuntimeFiles {
+    <# Removes stale winforge_runtime*.ps1 temp files left by previously crashed runs (never deletes current script). #>
+    param(
+        [switch]$DryRun,
+        [ref]$RemovedCount
+    )
+    $wfDir = Get-WinForgeTempDir
+    if (-not $wfDir -or (-not (Test-Path -LiteralPath $wfDir))) { return }
+    $selfPath = if ($script:WinForgeSelfRuntimeFile) { $script:WinForgeSelfRuntimeFile.TrimEnd('\') } else { "" }
+    try {
+        $cutoff = [DateTime]::UtcNow.AddMinutes(-5)
+        foreach ($rf in @(Get-ChildItem -LiteralPath $wfDir -Filter "winforge_runtime*.ps1" -File -ErrorAction SilentlyContinue)) {
+            if (-not $rf) { continue }
+            if ($selfPath -and $rf.FullName.TrimEnd('\').Equals($selfPath, [StringComparison]::OrdinalIgnoreCase)) { continue }
+            if ($rf.LastWriteTimeUtc -gt $cutoff) { continue }
+            $null = Remove-WinForgeLeftoverPath -Path $rf.FullName -DryRun:$DryRun -RemovedCount $RemovedCount
+        }
+    } catch { <# Skip stale runtime probe error #> $null = $_ }
 }
 
 function Disable-WinForgeScheduledTaskByPattern {
@@ -119,7 +359,7 @@ function Remove-WinForgeRunValueMatches {
 }
 
 function Remove-WinForgeMatchingShortcuts {
-    <# Removes Start Menu and Desktop .lnk shortcuts whose filename matches any pattern. #>
+    <# Removes Start Menu, Desktop, and Taskbar pinned .lnk shortcuts whose filename matches any pattern. #>
     param(
         [Parameter(Mandatory = $true)][string[]]$NamePatterns,
         [switch]$DryRun,
@@ -130,7 +370,10 @@ function Remove-WinForgeMatchingShortcuts {
     $userDesk = [Environment]::GetFolderPath("Desktop")
     if ($userDesk) { $dirs += $userDesk }
     if ($env:ProgramData) { $dirs += (Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs") }
-    if ($env:APPDATA) { $dirs += (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs") }
+    if ($env:APPDATA) {
+        $dirs += (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs")
+        $dirs += (Join-Path $env:APPDATA "Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar")
+    }
 
     foreach ($d in ($dirs | Select-Object -Unique)) {
         if (-not $d -or -not (Test-Path -LiteralPath $d)) { continue }
@@ -148,8 +391,51 @@ function Remove-WinForgeMatchingShortcuts {
     }
 }
 
+function Remove-WinForgeBrokenShortcuts {
+    <# Removes dead .lnk shortcuts pointing to deleted local executables (skips shell, URI, System32, and WindowsApps targets). #>
+    param(
+        [switch]$DryRun,
+        [ref]$RemovedCount,
+        [string[]]$ShortcutDirs = @()
+    )
+    $dirs = @($ShortcutDirs | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($dirs.Count -eq 0) {
+        $uDesk = [Environment]::GetFolderPath("Desktop")
+        if ($uDesk) { $dirs += $uDesk }
+        if ($env:PUBLIC) { $dirs += (Join-Path $env:PUBLIC "Desktop") }
+        if ($env:APPDATA) { $dirs += (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs") }
+        if ($env:ProgramData -and (Test-WinForgeAdmin)) { $dirs += (Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs") }
+    }
+    $sh = $null
+    try {
+        $sh = New-Object -ComObject WScript.Shell
+        foreach ($d in ($dirs | Select-Object -Unique)) {
+            if (-not (Test-Path -LiteralPath $d)) { continue }
+            foreach ($lnk in @(Get-ChildItem -LiteralPath $d -Filter "*.lnk" -Recurse -File -ErrorAction SilentlyContinue)) {
+                $sc = $null
+                try {
+                    $sc = $sh.CreateShortcut($lnk.FullName)
+                    $target = [string]$sc.TargetPath
+                    if ([string]::IsNullOrWhiteSpace($target)) { continue }
+                    if ($target -notmatch '^[A-Za-z]:\\') { continue }
+                    if ($target -match '\\WindowsApps\\|\\System32\\|\\SysWOW64\\') { continue }
+                    if (-not (Test-Path -LiteralPath $target)) {
+                        $null = Remove-WinForgeLeftoverPath -Path $lnk.FullName -DryRun:$DryRun -RemovedCount $RemovedCount
+                    }
+                } catch { <# Skip malformed shortcut #> $null = $_ }
+                finally {
+                    if ($sc) { try { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($sc) | Out-Null } catch { <# Best-effort COM release #> $null = $_ } }
+                }
+            }
+        }
+    } catch { <# WScript.Shell unavailable #> $null = $_ }
+    finally {
+        if ($sh) { try { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($sh) | Out-Null } catch { <# Best-effort COM release #> $null = $_ } }
+    }
+}
+
 function Invoke-WinForgeDeepLeftoverCleanup {
-    <# Automatic background leftover cleaner for removed Appx packages and optional Windows components.
+    <# Automatic background leftover cleaner for removed Appx packages, optional Windows components, stale runtime files, and broken shortcuts.
        Preserves WebView2 runtime and personal OneDrive synced files (%USERPROFILE%\OneDrive). #>
     param(
         [string[]]$RemovedAppxIds = @(),
@@ -157,6 +443,7 @@ function Invoke-WinForgeDeepLeftoverCleanup {
         [switch]$Edge,
         [switch]$Defender,
         [switch]$Xbox,
+        [switch]$GeneralLeftovers,
         [switch]$DryRun
     )
 
@@ -192,6 +479,12 @@ function Invoke-WinForgeDeepLeftoverCleanup {
         Disable-WinForgeScheduledTaskByPattern -Patterns @("*OneDrive*") -DryRun:$DryRun -DisabledCount ([ref]$tasksDisabled)
         Remove-WinForgeRunValueMatches -Patterns @("*OneDrive*") -IncludeMachine:$isAdmin -DryRun:$DryRun -CleanedCount ([ref]$regCleaned)
         Remove-WinForgeMatchingShortcuts -NamePatterns @("OneDrive", "Microsoft OneDrive") -DryRun:$DryRun -RemovedCount ([ref]$shortcutsRemoved)
+        Remove-WinForgeTempPatternMatches -Patterns @("OneDrive*") -DryRun:$DryRun -RemovedCount ([ref]$foldersRemoved)
+        $null = Remove-WinForgeLeftoverKey -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OneDriveSetup.exe" -DryRun:$DryRun -CleanedCount ([ref]$regCleaned)
+        if ($isAdmin) {
+            $null = Remove-WinForgeLeftoverKey -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\OneDriveSetup.exe" -DryRun:$DryRun -CleanedCount ([ref]$regCleaned)
+            $null = Remove-WinForgeLeftoverKey -Path "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\OneDriveSetup.exe" -DryRun:$DryRun -CleanedCount ([ref]$regCleaned)
+        }
         $odPaths = @()
         if ($env:LOCALAPPDATA) { $odPaths += (Join-Path $env:LOCALAPPDATA "Microsoft\OneDrive") }
         if ($isAdmin) {
@@ -209,9 +502,10 @@ function Invoke-WinForgeDeepLeftoverCleanup {
 
     # 3. Microsoft Edge deep leftovers (STRICTLY preserves EdgeWebView / EdgeCore for WebView2 apps)
     if ($Edge) {
-        Disable-WinForgeScheduledTaskByPattern -Patterns @("*MicrosoftEdgeUpdate*") -DryRun:$DryRun -DisabledCount ([ref]$tasksDisabled)
+        Disable-WinForgeScheduledTaskByPattern -Patterns @("*MicrosoftEdgeUpdate*", "*MicrosoftEdge*") -DryRun:$DryRun -DisabledCount ([ref]$tasksDisabled)
         Remove-WinForgeRunValueMatches -Patterns @("*MicrosoftEdgeAutoLaunch*", "*msedge*") -IncludeMachine:$isAdmin -DryRun:$DryRun -CleanedCount ([ref]$regCleaned)
         Remove-WinForgeMatchingShortcuts -NamePatterns @("Microsoft Edge") -DryRun:$DryRun -RemovedCount ([ref]$shortcutsRemoved)
+        Remove-WinForgeTempPatternMatches -Patterns @("MicrosoftEdge*", "msedge*") -DryRun:$DryRun -RemovedCount ([ref]$foldersRemoved)
         if ($isAdmin) {
             foreach ($eSvc in @("edgeupdate", "edgeupdatem", "MicrosoftEdgeElevationService")) {
                 if ($DryRun) {
@@ -225,9 +519,14 @@ function Invoke-WinForgeDeepLeftoverCleanup {
         $edgePaths = @()
         if ($env:LOCALAPPDATA) { $edgePaths += (Join-Path $env:LOCALAPPDATA "Microsoft\Edge") }
         if ($isAdmin) {
-            if (${env:ProgramFiles(x86)}) { $edgePaths += (Join-Path ${env:ProgramFiles(x86)} "Microsoft\Edge\Application") }
-            if ($env:ProgramFiles) { $edgePaths += (Join-Path $env:ProgramFiles "Microsoft\Edge\Application") }
-            if (${env:ProgramFiles(x86)}) { $edgePaths += (Join-Path ${env:ProgramFiles(x86)} "Microsoft\EdgeUpdate") }
+            if (${env:ProgramFiles(x86)}) {
+                $edgePaths += (Join-Path ${env:ProgramFiles(x86)} "Microsoft\Edge\Application")
+                $edgePaths += (Join-Path ${env:ProgramFiles(x86)} "Microsoft\EdgeUpdate")
+            }
+            if ($env:ProgramFiles) {
+                $edgePaths += (Join-Path $env:ProgramFiles "Microsoft\Edge\Application")
+                $edgePaths += (Join-Path $env:ProgramFiles "Microsoft\EdgeUpdate")
+            }
         }
         foreach ($ep in $edgePaths) {
             $null = Remove-WinForgeLeftoverPath -Path $ep -DryRun:$DryRun -RemovedCount ([ref]$foldersRemoved)
@@ -238,19 +537,20 @@ function Invoke-WinForgeDeepLeftoverCleanup {
     if ($Defender) {
         Disable-WinForgeScheduledTaskByPattern -Patterns @("*Windows Defender*") -DryRun:$DryRun -DisabledCount ([ref]$tasksDisabled)
         Remove-WinForgeRunValueMatches -Patterns @("SecurityHealth", "*SecurityHealthSystray*") -IncludeMachine:$isAdmin -DryRun:$DryRun -CleanedCount ([ref]$regCleaned)
+        $defDirs = @()
+        if ($env:LOCALAPPDATA) { $defDirs += (Join-Path $env:LOCALAPPDATA "Microsoft\Windows Defender\History") }
         if ($isAdmin -and $env:ProgramData) {
-            foreach ($dp in @(
-                (Join-Path $env:ProgramData "Microsoft\Windows Defender\Scans\History\Service"),
-                (Join-Path $env:ProgramData "Microsoft\Windows Defender\Support")
-            )) {
-                if (Test-Path -LiteralPath $dp) {
-                    if ($DryRun) {
-                        Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [LeftoverCleanup] Clear Defender cache dir: $dp"
-                        $foldersRemoved++
-                    } else {
-                        $null = Clear-WinForgeDirectoryContents -Path $dp
-                        $foldersRemoved++
-                    }
+            $defDirs += (Join-Path $env:ProgramData "Microsoft\Windows Defender\Scans\History\Service")
+            $defDirs += (Join-Path $env:ProgramData "Microsoft\Windows Defender\Support")
+        }
+        foreach ($dp in $defDirs) {
+            if (Test-Path -LiteralPath $dp) {
+                if ($DryRun) {
+                    Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [LeftoverCleanup] Clear Defender cache dir: $dp"
+                    $foldersRemoved++
+                } else {
+                    $null = Clear-WinForgeDirectoryContents -Path $dp
+                    $foldersRemoved++
                 }
             }
         }
@@ -259,7 +559,7 @@ function Invoke-WinForgeDeepLeftoverCleanup {
     # 5. Xbox & Game Bar deep leftovers
     if ($Xbox) {
         Disable-WinForgeScheduledTaskByPattern -Patterns @("*XblGameSaveTask*", "*Xbox*") -DryRun:$DryRun -DisabledCount ([ref]$tasksDisabled)
-        Remove-WinForgeMatchingShortcuts -NamePatterns @("Xbox", "Xbox Console Companion", "Xbox Game Bar") -DryRun:$DryRun -RemovedCount ([ref]$shortcutsRemoved)
+        Remove-WinForgeMatchingShortcuts -NamePatterns @("Xbox", "Xbox Console Companion", "Xbox Game Bar", "Gaming Services") -DryRun:$DryRun -RemovedCount ([ref]$shortcutsRemoved)
         if ($isAdmin) {
             foreach ($xSvc in @("XblAuthManager", "XblGameSave", "XboxNetApiSvc", "XboxGipSvc")) {
                 if ($DryRun) {
@@ -274,17 +574,37 @@ function Invoke-WinForgeDeepLeftoverCleanup {
             $pkgRoot = Join-Path $env:LOCALAPPDATA "Packages"
             if (Test-Path -LiteralPath $pkgRoot) {
                 try {
-                    foreach ($xd in @(Get-ChildItem -LiteralPath $pkgRoot -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -like "Microsoft.Xbox*" -or $_.Name -like "Microsoft.GamingApp*" })) {
+                    foreach ($xd in @(Get-ChildItem -LiteralPath $pkgRoot -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -like "Microsoft.Xbox*" -or $_.Name -like "Microsoft.GamingApp*" -or $_.Name -like "Microsoft.GamingServices*" })) {
                         $null = Remove-WinForgeLeftoverPath -Path $xd.FullName -DryRun:$DryRun -RemovedCount ([ref]$foldersRemoved)
                     }
                 } catch { <# Skip inaccessible Xbox Packages directory #> $null = $_ }
             }
+            foreach ($xp in @((Join-Path $env:LOCALAPPDATA "Microsoft\GameDVR"))) {
+                $null = Remove-WinForgeLeftoverPath -Path $xp -DryRun:$DryRun -RemovedCount ([ref]$foldersRemoved)
+            }
+            $msDir = Join-Path $env:LOCALAPPDATA "Microsoft"
+            if (Test-Path -LiteralPath $msDir) {
+                try {
+                    foreach ($xm in @(Get-ChildItem -LiteralPath $msDir -Directory -Filter "Xbox*" -ErrorAction SilentlyContinue)) {
+                        $null = Remove-WinForgeLeftoverPath -Path $xm.FullName -DryRun:$DryRun -RemovedCount ([ref]$foldersRemoved)
+                    }
+                } catch { <# Skip inaccessible Xbox AppData folder #> $null = $_ }
+            }
         }
+        if ($isAdmin -and $env:ProgramData) {
+            $null = Remove-WinForgeLeftoverPath -Path (Join-Path $env:ProgramData "Microsoft\XboxLive") -DryRun:$DryRun -RemovedCount ([ref]$foldersRemoved)
+        }
+    }
+
+    # 6. General automatic leftovers (stale WinForge temp runtimes & broken shortcuts)
+    if ($GeneralLeftovers) {
+        Clear-WinForgeStaleRuntimeFiles -DryRun:$DryRun -RemovedCount ([ref]$foldersRemoved)
+        Remove-WinForgeBrokenShortcuts -DryRun:$DryRun -RemovedCount ([ref]$shortcutsRemoved)
     }
 
     $total = $foldersRemoved + $shortcutsRemoved + $tasksDisabled + $regCleaned + $servicesDisabled
     if ($total -gt 0 -and -not $DryRun) {
-        Write-WinForgeLog -Level "OK" -Component "Cleanup" -Message "Automatic leftover cleanup done (folders: $foldersRemoved, shortcuts: $shortcutsRemoved, tasks: $tasksDisabled, startup entries: $regCleaned, services: $servicesDisabled)."
+        Write-WinForgeLog -Level "OK" -Component "Cleanup" -Message "Automatic leftover cleanup done (folders: $foldersRemoved, shortcuts: $shortcutsRemoved, tasks: $tasksDisabled, registry: $regCleaned, services: $servicesDisabled)."
     }
 
     return [PSCustomObject]@{
@@ -319,14 +639,12 @@ function New-WinForgeUndoState {
             New-Item -ItemType Directory -Force -Path $dir | Out-Null
         }
 
-        # Capture current active power plan GUID
         $prevPowerGuid = ""
         if ($PowerPlanPlanned -and (Get-Command Get-WinForgeActivePowerPlan -ErrorAction SilentlyContinue)) {
             $ap = Get-WinForgeActivePowerPlan
             if ($ap -and $ap.Guid) { $prevPowerGuid = [string]$ap.Guid }
         }
 
-        # Capture current service start modes before modifying them
         $prevServices = @()
         $svcNamesToSnap = New-Object System.Collections.Generic.HashSet[string]([StringComparer]::OrdinalIgnoreCase)
         foreach ($qs in @($QueuedServices)) {
@@ -353,7 +671,6 @@ function New-WinForgeUndoState {
             } catch { <# Skip inaccessible service during snapshot #> $null = $_ }
         }
 
-        # Capture per-adapter DNS config before changing DNS
         $prevDns = @()
         if ($DnsChangePlanned -and (Get-Command Get-WinForgeTargetDnsAdapters -ErrorAction SilentlyContinue) -and (Get-Command Get-DnsClientServerAddress -ErrorAction SilentlyContinue)) {
             try {
@@ -434,7 +751,6 @@ function Restore-WinForgeUndoState {
         return [PSCustomObject]@{ RegistryRestored = 0; RegistryFailed = 0; HostsRestored = $false; DnsRestored = $false; PowerRestored = $false; ServicesRestored = 0; OptionalRestored = 0; ManualNotes = @(); Failed = 1 }
     }
 
-    # 1. Registry snapshot
     if ($state.RegistrySnapshotPath -and (Test-Path -LiteralPath $state.RegistrySnapshotPath)) {
         if ($DryRun) {
             Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [Undo] Restore registry snapshot: $($state.RegistrySnapshotPath)"
@@ -449,7 +765,6 @@ function Restore-WinForgeUndoState {
         }
     }
 
-    # 2. HostsGuard fenced entries
     if ($state.HostsGuardApplied) {
         if ($DryRun) {
             Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [Undo] Remove WinForge block from Windows hosts"
@@ -459,7 +774,6 @@ function Restore-WinForgeUndoState {
         }
     }
 
-    # 3. DNS per adapter (or reset to DHCP)
     if ($state.DnsChangePlanned) {
         if ($DryRun) {
             Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [Undo] Restore previous DNS configuration"
@@ -492,7 +806,6 @@ function Restore-WinForgeUndoState {
         }
     }
 
-    # 4. Power Plan
     if ($state.PreviousPowerPlanGuid) {
         if ($DryRun) {
             Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [Undo] Restore power plan: $($state.PreviousPowerPlanGuid)"
@@ -502,7 +815,6 @@ function Restore-WinForgeUndoState {
         }
     }
 
-    # 5. Services
     foreach ($ps in @($state.PreviousServices)) {
         if (-not $ps -or -not $ps.Name -or -not $ps.StartMode) { continue }
         if ($DryRun) {
@@ -513,7 +825,6 @@ function Restore-WinForgeUndoState {
         }
     }
 
-    # 6. Hibernation
     if ($null -ne $state.PreviousHibernation) {
         if ($DryRun) {
             Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [Undo] Restore hibernation -> $([bool]$state.PreviousHibernation)"
@@ -522,7 +833,6 @@ function Restore-WinForgeUndoState {
         }
     }
 
-    # 7. Optional Windows Component policy reversals + honest reinstall notes
     $opt = $state.RemovedOptional
     if ($opt) {
         if ($opt.OneDrive) {

@@ -1090,8 +1090,8 @@ function Invoke-WinForgeQueuedSetup {
                 $progCur++; Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Xbox & Game Bar"
                 if (Invoke-WinForgeXboxUninstall) { $debCount++ } else { $otherFail++ }
             }
-            if (-not $sync.CancelSetupRequested -and $DebloatIds -and $DebloatIds.Count -gt 0 -and (Get-Command Invoke-WinForgeDeepLeftoverCleanup -ErrorAction SilentlyContinue)) {
-                $leftoverSummary = Invoke-WinForgeDeepLeftoverCleanup -RemovedAppxIds $DebloatIds
+            if (-not $sync.CancelSetupRequested -and (Get-Command Invoke-WinForgeDeepLeftoverCleanup -ErrorAction SilentlyContinue)) {
+                $leftoverSummary = Invoke-WinForgeDeepLeftoverCleanup -RemovedAppxIds $DebloatIds -GeneralLeftovers
             }
 
             # Stage 4: Applications & Post-Install Cleanup

@@ -170,8 +170,8 @@ function Invoke-WinForgeHeadlessPlan {
             if ($CleanCache -and (Get-Command Invoke-WinForgePostCacheCleanup -ErrorAction SilentlyContinue)) {
                 $null = Invoke-WinForgePostCacheCleanup -DryRun
             }
-            if (($targetDebloat.Count -gt 0 -or $OneDrive -or $RemoveEdge -or $DisableDefender -or $RemoveXbox) -and (Get-Command Invoke-WinForgeDeepLeftoverCleanup -ErrorAction SilentlyContinue)) {
-                $null = Invoke-WinForgeDeepLeftoverCleanup -RemovedAppxIds $targetDebloat -OneDrive:$OneDrive -Edge:$RemoveEdge -Defender:$DisableDefender -Xbox:$RemoveXbox -DryRun
+            if (Get-Command Invoke-WinForgeDeepLeftoverCleanup -ErrorAction SilentlyContinue) {
+                $null = Invoke-WinForgeDeepLeftoverCleanup -RemovedAppxIds $targetDebloat -OneDrive:$OneDrive -Edge:$RemoveEdge -Defender:$DisableDefender -Xbox:$RemoveXbox -GeneralLeftovers -DryRun
             }
             if ($DisableNewStartup) {
                 Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [Startup] Disable newly added startup entries after app installation"
@@ -252,8 +252,8 @@ function Invoke-WinForgeHeadlessPlan {
             if ($RemoveEdge) { if (-not (Invoke-WinForgeEdgeUninstall)) { $hadFailure = $true } }
             if ($DisableDefender) { if (-not (Invoke-WinForgeDisableDefender)) { $hadFailure = $true } }
             if ($RemoveXbox) { if (-not (Invoke-WinForgeXboxUninstall)) { $hadFailure = $true } }
-            if ($targetDebloat.Count -gt 0 -and (Get-Command Invoke-WinForgeDeepLeftoverCleanup -ErrorAction SilentlyContinue)) {
-                $null = Invoke-WinForgeDeepLeftoverCleanup -RemovedAppxIds $targetDebloat
+            if (Get-Command Invoke-WinForgeDeepLeftoverCleanup -ErrorAction SilentlyContinue) {
+                $null = Invoke-WinForgeDeepLeftoverCleanup -RemovedAppxIds $targetDebloat -GeneralLeftovers
             }
         }
 
