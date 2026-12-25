@@ -452,8 +452,11 @@ function Sync-WinForgeDryRunToggleByAdmin {
 function Update-WinForgeReviewSummary {
     <# Updates the Review confirmation button count/style, disk warning, and elevation banner. #>
     Sync-WinForgeDryRunToggleByAdmin
+    if ($sync.Controls["BtnReviewUndoAll"]) {
+        $sync.Controls["BtnReviewUndoAll"].ToolTip = Get-WinForgeText -Key "TipUndoAll"
+    }
     if ($sync.Controls["BtnReviewRollback"]) {
-        $sync.Controls["BtnReviewRollback"].ToolTip = Get-WinForgeText -Key "TipRollbackChanges"
+        $sync.Controls["BtnReviewRollback"].ToolTip = Get-WinForgeText -Key "TipUndoRegistryOnly"
     }
     $selApps = @($sync.AppItems | Where-Object { $_.IsSelected })
     $newApps = @($selApps | Where-Object { -not (Test-WinForgeAppInstalled $_) })
@@ -955,7 +958,7 @@ function Invoke-WinForgeQueuedSetup {
     } -ScriptBlock {
         param($AppIds, $GpuIds, $DebloatIds, $QueuedServices, $Tweaks, $RemoveOneDrive, $RemoveEdge, $DisableDefender, $RemoveXbox, $CleanCache, $DisableNewStartup, $CleanNewShortcuts, $SmartMaint, $CreateRestore, $DnsMode, $DnsDisplay, $UpdatePolicy, $PowerPlanGuid, $Hibernation, $HostsGuard, $PowerPlanDisplay, $WingetScope)
         $setupSw = [System.Diagnostics.Stopwatch]::StartNew()
-        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $installedAppNames = @(); $skippedAppNames = @(); $failedAppNames = @(); $failedAppIds = @(); $failureDetails = @(); $twOk = 0; $twFail = 0; $appliedTweakTitles = @(); $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false; $defChanged = $false; $restorePointFailed = $false; $snapshotPath = ""; $shortcutsRemoved = 0; $startupDisabled = 0
+        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $installedAppNames = @(); $skippedAppNames = @(); $failedAppNames = @(); $failedAppIds = @(); $failureDetails = @(); $twOk = 0; $twFail = 0; $appliedTweakTitles = @(); $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false; $defChanged = $false; $restorePointFailed = $false; $snapshotPath = ""; $undoStatePath = ""; $shortcutsRemoved = 0; $startupDisabled = 0; $leftoverSummary = $null
         $null = Set-WinForgeSleepPrevention -Enable $true
         try {
             $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + @($QueuedServices).Count + $(if ($CreateRestore) { 1 } else { 0 }) + $(if ($SmartMaint) { 1 } else { 0 }) + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($UpdatePolicy -and $UpdatePolicy -ne "Keep") { 1 } else { 0 }) + $(if ($PowerPlanGuid) { 1 } else { 0 }) + $(if ($null -ne $Hibernation) { 1 } else { 0 }) + $(if ($HostsGuard -eq $true) { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 }) + $(if ($RemoveEdge) { 1 } else { 0 }) + $(if ($DisableDefender) { 1 } else { 0 }) + $(if ($RemoveXbox) { 1 } else { 0 }) + $(if ($CleanCache) { 1 } else { 0 })
@@ -981,6 +984,23 @@ function Invoke-WinForgeQueuedSetup {
                 if (Get-Command New-WinForgeTweakSnapshot -ErrorAction SilentlyContinue) {
                     $snapshotPath = New-WinForgeTweakSnapshot -Tweaks $Tweaks
                 }
+            }
+            if (-not $sync.CancelSetupRequested -and (Get-Command New-WinForgeUndoState -ErrorAction SilentlyContinue)) {
+                $willChangeDns = ($DnsMode -and $DnsMode -ne "__KEEP__")
+                $undoStatePath = New-WinForgeUndoState `
+                    -RegistrySnapshotPath $snapshotPath `
+                    -QueuedServices $QueuedServices `
+                    -HostsGuardPlanned ($HostsGuard -eq $true) `
+                    -DnsChangePlanned $willChangeDns `
+                    -PowerPlanPlanned ([bool]$PowerPlanGuid) `
+                    -HibernationPlanned ($null -ne $Hibernation) `
+                    -RemoveOneDrive ([bool]$RemoveOneDrive) `
+                    -RemoveEdge ([bool]$RemoveEdge) `
+                    -DisableDefender ([bool]$DisableDefender) `
+                    -RemoveXbox ([bool]$RemoveXbox) `
+                    -RemovedAppxIds $DebloatIds
+            }
+            if ($Tweaks -and $Tweaks.Count -gt 0 -and -not $sync.CancelSetupRequested) {
                 $twMsg = Get-WinForgeText -Key "ProgressApplyingTweaks"
                 foreach ($tw in $Tweaks) {
                     if ($sync.CancelSetupRequested) {
@@ -1069,6 +1089,9 @@ function Invoke-WinForgeQueuedSetup {
             if ($RemoveXbox -and -not $sync.CancelSetupRequested) {
                 $progCur++; Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Xbox & Game Bar"
                 if (Invoke-WinForgeXboxUninstall) { $debCount++ } else { $otherFail++ }
+            }
+            if (-not $sync.CancelSetupRequested -and $DebloatIds -and $DebloatIds.Count -gt 0 -and (Get-Command Invoke-WinForgeDeepLeftoverCleanup -ErrorAction SilentlyContinue)) {
+                $leftoverSummary = Invoke-WinForgeDeepLeftoverCleanup -RemovedAppxIds $DebloatIds
             }
 
             # Stage 4: Applications & Post-Install Cleanup
@@ -1191,6 +1214,9 @@ function Invoke-WinForgeQueuedSetup {
                 }
             }
             if ($appliedTweakTitles.Count -gt 0) { $repLines += (Get-WinForgeText -Key "ReportLineAppliedTw" -FormatArgs @(($appliedTweakTitles -join ', '))) }
+            if ($leftoverSummary -and $leftoverSummary.TotalActions -gt 0) {
+                $repLines += (Get-WinForgeText -Key "ReportLineLeftoverCleanup" -FormatArgs @([int]$leftoverSummary.FoldersRemoved, [int]$leftoverSummary.ShortcutsRemoved, [int]$leftoverSummary.TasksDisabled, [int]$leftoverSummary.RegCleaned, [int]$leftoverSummary.ServicesDisabled))
+            }
             if ($snapshotPath)                   { $repLines += (Get-WinForgeText -Key "ReportLineSnapshot" -FormatArgs @($snapshotPath)) }
             if ($restorePointFailed)             { $repLines += (Get-WinForgeText -Key "ReviewRestorePointSkippedNote") }
             $repText = $repLines -join [Environment]::NewLine
@@ -1222,6 +1248,8 @@ function Invoke-WinForgeQueuedSetup {
                 OfflineSkipped     = $offlineSkip
                 RestorePointFailed = $restorePointFailed
                 SnapshotPath       = $snapshotPath
+                UndoStatePath      = $undoStatePath
+                LeftoverCleanup    = $leftoverSummary
                 Cancelled          = $wasCancelled
                 ElapsedSeconds     = $elapsedSec
                 DetailedReport     = $repText
@@ -1279,6 +1307,20 @@ function Invoke-WinForgeQueuedSetup {
                 if ($hasFails) { $null = $sync.Controls["BtnRetryFailed"].Focus() }
             }
             $sync["LastSetupSnapshotPath"] = if ($res.SnapshotPath) { [string]$res.SnapshotPath } else { "" }
+            $sync["LastSetupUndoStatePath"] = if ($res.PSObject.Properties["UndoStatePath"] -and $res.UndoStatePath) { [string]$res.UndoStatePath } else { "" }
+            if ($sync.Controls["BorderReviewCleanupSummary"] -and $sync.Controls["TxtReviewCleanupSummary"]) {
+                $lc = if ($res.PSObject.Properties["LeftoverCleanup"]) { $res.LeftoverCleanup } else { $null }
+                if ($lc -and [int]$lc.TotalActions -gt 0) {
+                    $sync.Controls["TxtReviewCleanupSummary"].Text = Get-WinForgeText -Key "LblLeftoverCleanupSummary" -FormatArgs @([int]$lc.FoldersRemoved, [int]$lc.ShortcutsRemoved, [int]$lc.TasksDisabled, [int]$lc.RegCleaned, [int]$lc.ServicesDisabled)
+                    $sync.Controls["BorderReviewCleanupSummary"].Visibility = [System.Windows.Visibility]::Visible
+                } else {
+                    $sync.Controls["BorderReviewCleanupSummary"].Visibility = [System.Windows.Visibility]::Collapsed
+                }
+            }
+            if ($sync.Controls["BtnReviewUndoAll"]) {
+                $hasUndoRes = (-not [string]::IsNullOrWhiteSpace($sync["LastSetupUndoStatePath"])) -and (Test-Path -LiteralPath $sync["LastSetupUndoStatePath"])
+                $sync.Controls["BtnReviewUndoAll"].Visibility = if ($hasUndoRes) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+            }
             if ($sync.Controls["BtnReviewRollback"]) {
                 $hasSnapRes = (-not [string]::IsNullOrWhiteSpace($sync["LastSetupSnapshotPath"])) -and (Test-Path -LiteralPath $sync["LastSetupSnapshotPath"])
                 $sync.Controls["BtnReviewRollback"].Visibility = if ($hasSnapRes) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }

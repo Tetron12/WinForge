@@ -1625,6 +1625,39 @@ $w66Ok = ($mainSrc65 -match '\(\$Headless -or \$DryRun -or \$Revert\)') -and
          ($xamlSrc66 -notmatch 'Sparkle')
 Assert-True $w66Ok "Wave 66: Bare -Headless, runtime leak cleanup, AI service conflict, WindowsIdentity SID, laptop guard, exit codes, Apps match, buffer cap, WQL escape & XAML cleanup verified"
 
+# 67. Deep Leftover Cleanup, Full Undo State, Compact Hero Undo Buttons & 24-Locale Coverage
+$clnSrc67 = Get-Content -LiteralPath (Join-Path $root "src\core\Cleanup.ps1") -Raw
+$clnFnOk67 = ($null -ne (Get-Command Invoke-WinForgeDeepLeftoverCleanup -ErrorAction SilentlyContinue)) -and
+             ($null -ne (Get-Command New-WinForgeUndoState -ErrorAction SilentlyContinue)) -and
+             ($null -ne (Get-Command Restore-WinForgeUndoState -ErrorAction SilentlyContinue))
+$guardOk67 = (-not (Remove-WinForgeLeftoverPath -Path $env:USERPROFILE -DryRun)) -and
+             (-not (Remove-WinForgeLeftoverPath -Path (Join-Path $env:USERPROFILE "OneDrive") -DryRun)) -and
+             (-not (Remove-WinForgeLeftoverPath -Path $env:SystemRoot -DryRun))
+$dryCln67 = Invoke-WinForgeDeepLeftoverCleanup -RemovedAppxIds @("Clipchamp.Clipchamp") -OneDrive -Edge -Defender -Xbox -DryRun
+$dryClnOk67 = ($null -ne $dryCln67) -and ($null -ne $dryCln67.PSObject.Properties["TotalActions"])
+$undoPath67 = New-WinForgeUndoState -HostsGuardPlanned $true -DnsChangePlanned $true -PowerPlanPlanned $true -RemoveOneDrive $true -RemoveEdge $true -DisableDefender $true -RemoveXbox $true -RemovedAppxIds @("Clipchamp.Clipchamp")
+$undoDry67 = if ($undoPath67 -and (Test-Path -LiteralPath $undoPath67)) { Restore-WinForgeUndoState -UndoStatePath $undoPath67 -DryRun } else { $null }
+$undoOk67 = ($null -ne $undoDry67) -and $undoDry67.HostsRestored -and $undoDry67.DnsRestored -and (@($undoDry67.ManualNotes).Count -ge 5)
+if ($undoPath67 -and (Test-Path -LiteralPath $undoPath67)) { Remove-Item -LiteralPath $undoPath67 -Force -ErrorAction SilentlyContinue }
+$debWire67 = ($debSrc66 -match 'Invoke-WinForgeDeepLeftoverCleanup -OneDrive') -and
+             ($debSrc66 -match 'Invoke-WinForgeDeepLeftoverCleanup -Edge') -and
+             ($debSrc66 -match 'Invoke-WinForgeDeepLeftoverCleanup -Defender') -and
+             ($debSrc66 -match 'Invoke-WinForgeDeepLeftoverCleanup -Xbox') -and
+             ($clnSrc67 -notmatch '\$edgePaths[^\r\n]*EdgeWebView') -and
+             ($clnSrc67 -notmatch 'Remove-WinForgeLeftoverPath[^\r\n]*EdgeWebView')
+$xamlUndo67 = ($xamlSrc66 -match 'x:Name="BtnReviewUndoAll"\s+Style="\{StaticResource PrimaryBtn\}"') -and
+              ($xamlSrc66 -match 'x:Name="BtnReviewRollback"\s+Style="\{StaticResource PrimaryBtn\}"') -and
+              ($xamlSrc66 -match 'x:Name="BorderReviewCleanupSummary"')
+$locKeys67 = @("BtnUndoAll","BtnUndoRegistryOnly","TipUndoAll","TipUndoRegistryOnly","MsgConfirmUndoAll","MsgUndoAllDone","LblLeftoverCleanupSummary","ReportLineLeftoverCleanup")
+$locOk67 = $true
+foreach ($lp67 in $localeProps) {
+    foreach ($k67 in $locKeys67) {
+        if ([string]::IsNullOrWhiteSpace([string]$lp67.Value.PSObject.Properties[$k67].Value)) { $locOk67 = $false; break }
+    }
+    if ($lp67.Value.PSObject.Properties["BtnRollbackChanges"] -or $lp67.Value.PSObject.Properties["TipRollbackChanges"]) { $locOk67 = $false; break }
+}
+Assert-True ($clnFnOk67 -and $guardOk67 -and $dryClnOk67 -and $undoOk67 -and $debWire67 -and $xamlUndo67 -and $locOk67) "Wave 67: Deep leftover cleanup, protected path guards, full undo state roundtrip, compact hero undo buttons & 24-locale keys verified"
+
 if ($script:WfDistRunspace) {
     try { $script:WfDistRunspace.Close(); $script:WfDistRunspace.Dispose() } catch { }
 }

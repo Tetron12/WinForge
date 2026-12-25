@@ -449,6 +449,27 @@ function Show-WinForgeUI {
             }
         })
     }
+    if ($sync.Controls["BtnReviewUndoAll"]) {
+        $sync.Controls["BtnReviewUndoAll"].Add_Click({
+            $undoPath = [string]$sync["LastSetupUndoStatePath"]
+            if (-not $undoPath -or -not (Test-Path -LiteralPath $undoPath)) { return }
+            $msg = Get-WinForgeText -Key "MsgConfirmUndoAll"
+            if ([System.Windows.MessageBox]::Show($window, $msg, "WinForge", [System.Windows.MessageBoxButton]::YesNo, [System.Windows.MessageBoxImage]::Question) -ne [System.Windows.MessageBoxResult]::Yes) { return }
+            $null = Start-WinForgeJob -JobName (Get-WinForgeText -Key "StatusWorking") -Parameters @{ Path = $undoPath } -ScriptBlock {
+                param($Path)
+                return (Restore-WinForgeUndoState -UndoStatePath $Path)
+            } -OnComplete {
+                param($res)
+                if ($sync.StatusText -and $res) {
+                    $note = if ($res.ManualNotes -and @($res.ManualNotes).Count -gt 0) { " | " + (@($res.ManualNotes) -join ", ") } else { "" }
+                    $sync.StatusText.Text = (Get-WinForgeText -Key "MsgUndoAllDone" -FormatArgs @([int]$res.RegistryRestored, [int]$res.ServicesRestored, [int]$res.OptionalRestored, [int]$res.Failed)) + $note
+                }
+                if ($sync.Controls["BtnReviewUndoAll"]) { $sync.Controls["BtnReviewUndoAll"].Visibility = [System.Windows.Visibility]::Collapsed }
+                if ($sync.Controls["BtnReviewRollback"]) { $sync.Controls["BtnReviewRollback"].Visibility = [System.Windows.Visibility]::Collapsed }
+                Start-WinForgeAutoTweaksScan
+            }
+        })
+    }
     if ($sync.Controls["BtnReviewRollback"]) {
         $sync.Controls["BtnReviewRollback"].Add_Click({
             $snap = [string]$sync["LastSetupSnapshotPath"]

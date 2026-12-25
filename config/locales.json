@@ -177,7 +177,6 @@
     "StageCleanup": "3. Cleanup",
     "StageApps": "4. Applications",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "Undo Registry Tweaks",
     "MsgProfileDroppedSummary": "{0} ({1} new apps, {2} tweaks/cleanup)",
     "TipMinimize": "Minimize",
     "TipMaximize": "Maximize",
@@ -192,7 +191,14 @@
     "ReviewAdminWarnTitle": "Administrator Privileges Required",
     "MsgConfirmDisableDefender": "Disabling Windows Defender & SmartScreen removes built-in real-time malware protection and leaves your PC exposed unless another antivirus is installed. Are you sure you want to enable this option?",
     "LblSearchResults": "Search Results",
-    "TipRollbackChanges": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)."
+    "BtnUndoAll": "Undo All",
+    "BtnUndoRegistryOnly": "Undo Registry Only",
+    "TipUndoAll": "Reverts registry snapshot, Hosts Guard, DNS, power plan, services, hibernation, and optional component policies (removed Appx/binaries may require Microsoft Store to reinstall).",
+    "TipUndoRegistryOnly": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded).",
+    "MsgConfirmUndoAll": "Undo all reversible changes from this run (Registry, Hosts Guard, DNS, Power Plan, Services, Hibernation, and optional component policies)?",
+    "MsgUndoAllDone": "Undo completed: {0} registry values, {1} services, {2} policy sets restored ({3} failed).",
+    "LblLeftoverCleanupSummary": "Automatic leftover cleanup: {0} folders, {1} shortcuts, {2} tasks, {3} startup entries, {4} services.",
+    "ReportLineLeftoverCleanup": "Automatic leftover cleanup: folders={0}, shortcuts={1}, tasks={2}, startup={3}, services={4}"
   },
   "tr-TR": {
     "_meta": {
@@ -372,7 +378,6 @@
     "StageCleanup": "3. Temizlik",
     "StageApps": "4. Uygulamalar",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "Kayıt Defteri Ayarlarını Geri Al",
     "MsgProfileDroppedSummary": "{0} ({1} yeni uygulama, {2} ayar/temizlik)",
     "TipMinimize": "Küçült",
     "TipMaximize": "Büyüt",
@@ -387,7 +392,14 @@
     "ReviewAdminWarnTitle": "Yönetici Yetkisi Gerekli",
     "MsgConfirmDisableDefender": "Windows Defender ve SmartScreen kapatıldığında yerleşik gerçek zamanlı kötü amaçlı yazılım koruması devre dışı kalır. Başka bir antivirüs kurulu değilse bilgisayarınız savunmasız kalır. Bu seçeneği açmak istediğinize emin misiniz?",
     "LblSearchResults": "Arama Sonuçları",
-    "TipRollbackChanges": "Yalnızca kurulum öncesi yedekten kayıt defteri ayarlarını geri alır (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard ve Güç Planı hariç)."
+    "BtnUndoAll": "Geri Al",
+    "BtnUndoRegistryOnly": "Sadece Kayıt Defterini Geri Al",
+    "TipUndoAll": "Kayıt defteri yedeğini, Hosts Guard, DNS, güç planı, servisler, hazırda bekletme ve isteğe bağlı bileşen politikalarını geri alır (silinen Appx/programlar için Microsoft Store gerekebilir).",
+    "TipUndoRegistryOnly": "Yalnızca kurulum öncesi yedekten kayıt defteri ayarlarını geri alır (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard ve Güç Planı hariç).",
+    "MsgConfirmUndoAll": "Bu kurulumdaki geri alınabilir tüm değişiklikler (Kayıt Defteri, Hosts Guard, DNS, Güç Planı, Servisler, Hazırda Bekletme ve isteğe bağlı bileşen politikaları) geri alınsın mı?",
+    "MsgUndoAllDone": "Geri alma tamamlandı: {0} kayıt defteri, {1} servis, {2} politika grubu geri yüklendi ({3} başarısız).",
+    "LblLeftoverCleanupSummary": "Otomatik kalıntı temizliği: {0} klasör, {1} kısayol, {2} görev, {3} başlangıç girdisi, {4} servis.",
+    "ReportLineLeftoverCleanup": "Otomatik kalıntı temizliği: klasör={0}, kısayol={1}, görev={2}, başlangıç={3}, servis={4}"
   },
   "de-DE": {
     "_meta": {
@@ -567,7 +579,6 @@
     "StageCleanup": "3. Bereinigung",
     "StageApps": "4. Apps",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "Registrierungs-Tweaks rückgängig",
     "MsgProfileDroppedSummary": "{0} ({1} neue Apps, {2} Tweaks/Bereinigung)",
     "TipMinimize": "Minimieren",
     "TipMaximize": "Maximieren",
@@ -582,7 +593,14 @@
     "ReviewAdminWarnTitle": "Administratorrechte erforderlich",
     "MsgConfirmDisableDefender": "Das Deaktivieren von Windows Defender & SmartScreen schaltet den integrierten Echtzeitschutz ab. Möchten Sie diese Option wirklich aktivieren?",
     "LblSearchResults": "Suchergebnisse",
-    "TipRollbackChanges": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)."
+    "BtnUndoAll": "Alles rückgängig",
+    "BtnUndoRegistryOnly": "Nur Registry rückgängig",
+    "TipUndoAll": "Setzt Registry-Snapshot, Hosts Guard, DNS, Energiesparplan, Dienste, Ruhezustand und optionale Komponentenrichtlinien zurück.",
+    "TipUndoRegistryOnly": "Setzt nur Registry-Tweaks aus dem Snapshot zurück (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard und Energiesparplan ausgeschlossen).",
+    "MsgConfirmUndoAll": "Alle umkehrbaren Änderungen dieses Durchlaufs rückgängig machen (Registry, Hosts Guard, DNS, Energiesparplan, Dienste, Ruhezustand und Richtlinien)?",
+    "MsgUndoAllDone": "Rückgängig abgeschlossen: {0} Registry-Werte, {1} Dienste, {2} Richtlinien wiederhergestellt ({3} fehlgeschlagen).",
+    "LblLeftoverCleanupSummary": "Automatische Restbereinigung: {0} Ordner, {1} Verknüpfungen, {2} Aufgaben, {3} Autostart-Einträge, {4} Dienste.",
+    "ReportLineLeftoverCleanup": "Automatische Restbereinigung: Ordner={0}, Verknüpfungen={1}, Aufgaben={2}, Autostart={3}, Dienste={4}"
   },
   "fr-FR": {
     "_meta": {
@@ -762,7 +780,6 @@
     "StageCleanup": "3. Nettoyage",
     "StageApps": "4. Applications",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "Annuler les réglages du registre",
     "MsgProfileDroppedSummary": "{0} ({1} nouvelles applis, {2} réglages/nettoyage)",
     "TipMinimize": "Réduire",
     "TipMaximize": "Agrandir",
@@ -777,7 +794,14 @@
     "ReviewAdminWarnTitle": "Droits d'administrateur requis",
     "MsgConfirmDisableDefender": "La désactivation de Windows Defender & SmartScreen supprime la protection en temps réel intégrée. Voulez-vous vraiment activer cette option ?",
     "LblSearchResults": "Résultats de recherche",
-    "TipRollbackChanges": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)."
+    "BtnUndoAll": "Tout annuler",
+    "BtnUndoRegistryOnly": "Annuler le registre uniquement",
+    "TipUndoAll": "Restaure le registre, Hosts Guard, DNS, plan d'alimentation, services, veille prolongée et stratégies des composants optionnels.",
+    "TipUndoRegistryOnly": "Annule uniquement les réglages du registre (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard et alimentation exclus).",
+    "MsgConfirmUndoAll": "Annuler toutes les modifications réversibles de cette exécution ?",
+    "MsgUndoAllDone": "Annulation terminée : {0} registre, {1} services, {2} stratégies restaurés ({3} échecs).",
+    "LblLeftoverCleanupSummary": "Nettoyage automatique des résidus : {0} dossiers, {1} raccourcis, {2} tâches, {3} démarrages, {4} services.",
+    "ReportLineLeftoverCleanup": "Nettoyage automatique : dossiers={0}, raccourcis={1}, tâches={2}, démarrages={3}, services={4}"
   },
   "es-ES": {
     "_meta": {
@@ -957,7 +981,6 @@
     "StageCleanup": "3. Limpieza",
     "StageApps": "4. Aplicaciones",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "Deshacer ajustes del registro",
     "MsgProfileDroppedSummary": "{0} ({1} apps nuevas, {2} ajustes/limpieza)",
     "TipMinimize": "Minimizar",
     "TipMaximize": "Maximizar",
@@ -972,7 +995,14 @@
     "ReviewAdminWarnTitle": "Se requieren permisos de administrador",
     "MsgConfirmDisableDefender": "Desactivar Windows Defender y SmartScreen elimina la protección en tiempo real integrada. ¿Está seguro de que desea activar esta opción?",
     "LblSearchResults": "Resultados de búsqueda",
-    "TipRollbackChanges": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)."
+    "BtnUndoAll": "Deshacer todo",
+    "BtnUndoRegistryOnly": "Deshacer solo registro",
+    "TipUndoAll": "Revierte instantánea del registro, Hosts Guard, DNS, plan de energía, servicios, hibernación y políticas de componentes opcionales.",
+    "TipUndoRegistryOnly": "Revierte solo ajustes del registro (excluye OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard y energía).",
+    "MsgConfirmUndoAll": "¿Deshacer todos los cambios reversibles de esta ejecución?",
+    "MsgUndoAllDone": "Reversión completada: {0} registro, {1} servicios, {2} políticas restauradas ({3} errores).",
+    "LblLeftoverCleanupSummary": "Limpieza automática de residuos: {0} carpetas, {1} accesos, {2} tareas, {3} inicios, {4} servicios.",
+    "ReportLineLeftoverCleanup": "Limpieza automática: carpetas={0}, accesos={1}, tareas={2}, inicios={3}, servicios={4}"
   },
   "pt-BR": {
     "_meta": {
@@ -1152,7 +1182,6 @@
     "StageCleanup": "3. Limpeza",
     "StageApps": "4. Aplicativos",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "Desfazer ajustes do registro",
     "MsgProfileDroppedSummary": "{0} ({1} novos apps, {2} ajustes/limpeza)",
     "TipMinimize": "Minimizar",
     "TipMaximize": "Maximizar",
@@ -1167,7 +1196,14 @@
     "ReviewAdminWarnTitle": "Privilégios de administrador necessários",
     "MsgConfirmDisableDefender": "Desativar o Windows Defender e SmartScreen remove a proteção em tempo real integrada. Tem certeza de que deseja ativar esta opção?",
     "LblSearchResults": "Resultados da pesquisa",
-    "TipRollbackChanges": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)."
+    "BtnUndoAll": "Desfazer tudo",
+    "BtnUndoRegistryOnly": "Desfazer apenas registro",
+    "TipUndoAll": "Reverte snapshot do registro, Hosts Guard, DNS, plano de energia, serviços, hibernação e políticas opcionais.",
+    "TipUndoRegistryOnly": "Reverte apenas ajustes do registro (exclui OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard e energia).",
+    "MsgConfirmUndoAll": "Desfazer todas as alterações reversíveis desta execução?",
+    "MsgUndoAllDone": "Reversão concluída: {0} registro, {1} serviços, {2} políticas restauradas ({3} falhas).",
+    "LblLeftoverCleanupSummary": "Limpeza automática de resíduos: {0} pastas, {1} atalhos, {2} tarefas, {3} inicializações, {4} serviços.",
+    "ReportLineLeftoverCleanup": "Limpeza automática: pastas={0}, atalhos={1}, tarefas={2}, inicializações={3}, serviços={4}"
   },
   "ru-RU": {
     "_meta": {
@@ -1347,7 +1383,6 @@
     "StageCleanup": "3. Очистка",
     "StageApps": "4. Программы",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "Отменить твики реестра",
     "MsgProfileDroppedSummary": "{0} ({1} новых прил., {2} твиков/очистки)",
     "TipMinimize": "Свернуть",
     "TipMaximize": "Развернуть",
@@ -1362,7 +1397,14 @@
     "ReviewAdminWarnTitle": "Требуются права администратора",
     "MsgConfirmDisableDefender": "Отключение Windows Defender и SmartScreen убирает встроенную защиту в реальном времени. Вы уверены, что хотите включить этот параметр?",
     "LblSearchResults": "Результаты поиска",
-    "TipRollbackChanges": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)."
+    "BtnUndoAll": "Отменить всё",
+    "BtnUndoRegistryOnly": "Отменить только реестр",
+    "TipUndoAll": "Откатывает снимок реестра, Hosts Guard, DNS, схему питания, службы, гибернацию и политики необязательных компонентов.",
+    "TipUndoRegistryOnly": "Откатывает только параметры реестра (без OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard и схемы питания).",
+    "MsgConfirmUndoAll": "Отменить все обратимые изменения этого запуска?",
+    "MsgUndoAllDone": "Откат завершён: {0} реестр, {1} служб, {2} политик восстановлено ({3} ошибок).",
+    "LblLeftoverCleanupSummary": "Автоматическая очистка остатков: {0} папок, {1} ярлыков, {2} задач, {3} автозагрузки, {4} служб.",
+    "ReportLineLeftoverCleanup": "Автоочистка остатков: папки={0}, ярлыки={1}, задачи={2}, автозагрузка={3}, службы={4}"
   },
   "zh-CN": {
     "_meta": {
@@ -1542,7 +1584,6 @@
     "StageCleanup": "3. 清理",
     "StageApps": "4. 应用程序",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "撤销注册表调整",
     "MsgProfileDroppedSummary": "{0}（{1} 个新应用，{2} 项优化/清理）",
     "TipMinimize": "最小化",
     "TipMaximize": "最大化",
@@ -1557,7 +1598,14 @@
     "ReviewAdminWarnTitle": "需要管理员权限",
     "MsgConfirmDisableDefender": "禁用 Windows Defender 和 SmartScreen 将移除内置实时防护。确定要启用此选项吗？",
     "LblSearchResults": "搜索结果",
-    "TipRollbackChanges": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)."
+    "BtnUndoAll": "全部撤销",
+    "BtnUndoRegistryOnly": "仅撤销注册表",
+    "TipUndoAll": "恢复注册表快照、Hosts Guard、DNS、电源计划、服务、休眠及可选组件策略。",
+    "TipUndoRegistryOnly": "仅恢复注册表调整（不包含 OneDrive、Edge、Defender、Xbox、Appx、DNS、Hosts Guard 和电源计划）。",
+    "MsgConfirmUndoAll": "确定撤销本次运行中所有可恢复的更改吗？",
+    "MsgUndoAllDone": "撤销完成：已恢复 {0} 项注册表、{1} 项服务、{2} 组策略（{3} 项失败）。",
+    "LblLeftoverCleanupSummary": "自动残留清理：{0} 个文件夹、{1} 个快捷方式、{2} 个任务、{3} 个启动项、{4} 个服务。",
+    "ReportLineLeftoverCleanup": "自动残留清理：文件夹={0}，快捷方式={1}，任务={2}，启动项={3}，服务={4}"
   },
   "zh-TW": {
     "_meta": {
@@ -1737,7 +1785,6 @@
     "StageCleanup": "3. 清理",
     "StageApps": "4. 應用程式",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "復原登錄檔調整",
     "MsgProfileDroppedSummary": "{0}（{1} 個新應用，{2} 項優化/清理）",
     "TipMinimize": "最小化",
     "TipMaximize": "最大化",
@@ -1752,7 +1799,14 @@
     "ReviewAdminWarnTitle": "需要系統管理員權限",
     "MsgConfirmDisableDefender": "停用 Windows Defender 與 SmartScreen 將移除內建即時防護。確定要啟用此選項嗎？",
     "LblSearchResults": "搜尋結果",
-    "TipRollbackChanges": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)."
+    "BtnUndoAll": "全部復原",
+    "BtnUndoRegistryOnly": "僅復原登錄檔",
+    "TipUndoAll": "還原登錄檔快照、Hosts Guard、DNS、電源計畫、服務、休眠及選用元件原則。",
+    "TipUndoRegistryOnly": "僅還原登錄檔設定（不含 OneDrive、Edge、Defender、Xbox、Appx、DNS、Hosts Guard 及電源計畫）。",
+    "MsgConfirmUndoAll": "確定要復原本次執行中所有可還原的變更嗎？",
+    "MsgUndoAllDone": "復原完成：已還原 {0} 項登錄檔、{1} 項服務、{2} 組原則（{3} 項失敗）。",
+    "LblLeftoverCleanupSummary": "自動殘留清理：{0} 個資料夾、{1} 個捷徑、{2} 個工作、{3} 個啟動項目、{4} 項服務。",
+    "ReportLineLeftoverCleanup": "自動殘留清理：資料夾={0}，捷徑={1}，工作={2}，啟動={3}，服務={4}"
   },
   "ja-JP": {
     "_meta": {
@@ -1932,7 +1986,6 @@
     "StageCleanup": "3. 整理",
     "StageApps": "4. アプリ",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "レジストリ設定を元に戻す",
     "MsgProfileDroppedSummary": "{0} ({1} 個の新規アプリ、{2} 件の設定/整理)",
     "TipMinimize": "最小化",
     "TipMaximize": "最大化",
@@ -1947,7 +2000,14 @@
     "ReviewAdminWarnTitle": "管理者権限が必要です",
     "MsgConfirmDisableDefender": "Windows Defender と SmartScreen を無効にすると、内蔵のリアルタイム保護が停止します。本当に有効にしますか？",
     "LblSearchResults": "検索結果",
-    "TipRollbackChanges": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)."
+    "BtnUndoAll": "すべて元に戻す",
+    "BtnUndoRegistryOnly": "レジストリのみ元に戻す",
+    "TipUndoAll": "レジストリスナップショット、Hosts Guard、DNS、電源プラン、サービス、休止状態、オプション機能のポリシーを元に戻します。",
+    "TipUndoRegistryOnly": "スナップショットからレジストリ設定のみを元に戻します（OneDrive、Edge、Defender、Xbox、Appx、DNS、Hosts Guard、電源プランは対象外）。",
+    "MsgConfirmUndoAll": "今回の実行で元に戻せる変更をすべて復元しますか？",
+    "MsgUndoAllDone": "復元完了: レジストリ {0} 件、サービス {1} 件、ポリシー {2} 件を復元（失敗 {3} 件）。",
+    "LblLeftoverCleanupSummary": "自動残余クリーンアップ: フォルダ {0}、ショートカット {1}、タスク {2}、スタートアップ {3}、サービス {4}。",
+    "ReportLineLeftoverCleanup": "自動残余クリーンアップ: フォルダ={0}, ショートカット={1}, タスク={2}, スタートアップ={3}, サービス={4}"
   },
   "ko-KR": {
     "_meta": {
@@ -2127,7 +2187,6 @@
     "StageCleanup": "3. 정리",
     "StageApps": "4. 앱 설치",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "레지스트리 설정 되돌리기",
     "MsgProfileDroppedSummary": "{0} (새 앱 {1}개, 설정/정리 {2}개)",
     "TipMinimize": "최소화",
     "TipMaximize": "최대화",
@@ -2142,7 +2201,14 @@
     "ReviewAdminWarnTitle": "관리자 권한이 필요합니다",
     "MsgConfirmDisableDefender": "Windows Defender 및 SmartScreen을 끄면 기본 실시간 보호 기능이 비활성화됩니다. 정말 활성화하시겠습니까?",
     "LblSearchResults": "검색 결과",
-    "TipRollbackChanges": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)."
+    "BtnUndoAll": "모두 되돌리기",
+    "BtnUndoRegistryOnly": "레지스트리만 되돌리기",
+    "TipUndoAll": "레지스트리 스냅샷, Hosts Guard, DNS, 전원 계획, 서비스, 최대 절전 모드 및 선택적 구성 요소 정책을 되돌립니다.",
+    "TipUndoRegistryOnly": "레지스트리 설정만 되돌립니다(OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard 및 전원 계획 제외).",
+    "MsgConfirmUndoAll": "이번 실행의 되돌릴 수 있는 모든 변경 사항을 복원하시겠습니까?",
+    "MsgUndoAllDone": "되돌리기 완료: 레지스트리 {0}개, 서비스 {1}개, 정책 {2}개 복원({3}개 실패).",
+    "LblLeftoverCleanupSummary": "자동 잔여물 정리: 폴더 {0}, 바로가기 {1}, 작업 {2}, 시작 프로그램 {3}, 서비스 {4}.",
+    "ReportLineLeftoverCleanup": "자동 잔여물 정리: 폴더={0}, 바로가기={1}, 작업={2}, 시작={3}, 서비스={4}"
   },
   "it-IT": {
     "_meta": {
@@ -2322,7 +2388,6 @@
     "StageCleanup": "3. Pulizia",
     "StageApps": "4. Applicazioni",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "Annulla modifiche del registro",
     "MsgProfileDroppedSummary": "{0} ({1} nuove app, {2} modifiche/pulizia)",
     "TipMinimize": "Riduci a icona",
     "TipMaximize": "Ingrandisci",
@@ -2337,7 +2402,14 @@
     "ReviewAdminWarnTitle": "Privilegi di amministratore richiesti",
     "MsgConfirmDisableDefender": "Disattivare Windows Defender e SmartScreen rimuove la protezione in tempo reale integrata. Sei sicuro di voler abilitare questa opzione?",
     "LblSearchResults": "Risultati di ricerca",
-    "TipRollbackChanges": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)."
+    "BtnUndoAll": "Annulla tutto",
+    "BtnUndoRegistryOnly": "Annulla solo registro",
+    "TipUndoAll": "Ripristina snapshot del registro, Hosts Guard, DNS, piano energetico, servizi, ibernazione e criteri dei componenti opzionali.",
+    "TipUndoRegistryOnly": "Ripristina solo le modifiche al registro (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard ed energia esclusi).",
+    "MsgConfirmUndoAll": "Annullare tutte le modifiche reversibili di questa esecuzione?",
+    "MsgUndoAllDone": "Ripristino completato: {0} registro, {1} servizi, {2} criteri ripristinati ({3} errori).",
+    "LblLeftoverCleanupSummary": "Pulizia automatica residui: {0} cartelle, {1} collegamenti, {2} attività, {3} avvii, {4} servizi.",
+    "ReportLineLeftoverCleanup": "Pulizia automatica: cartelle={0}, collegamenti={1}, attività={2}, avvii={3}, servizi={4}"
   },
   "ar-SA": {
     "_meta": {
@@ -2517,7 +2589,6 @@
     "StageCleanup": "3. التنظيف",
     "StageApps": "4. التطبيقات",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "التراجع عن تعديلات السجل",
     "MsgProfileDroppedSummary": "{0} ({1} تطبيقات جديدة، {2} تعديلات/تنظيف)",
     "TipMinimize": "تصغير",
     "TipMaximize": "تكبير",
@@ -2532,7 +2603,14 @@
     "ReviewAdminWarnTitle": "صلاحيات المسؤول مطلوبة",
     "MsgConfirmDisableDefender": "يؤدي تعطيل Windows Defender وSmartScreen إلى إزالة الحماية المدمجة في الوقت الفعلي. هل أنت متأكد من رغبتك في تفعيل هذا الخيار؟",
     "LblSearchResults": "نتائج البحث",
-    "TipRollbackChanges": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)."
+    "BtnUndoAll": "تراجع عن الكل",
+    "BtnUndoRegistryOnly": "تراجع عن السجل فقط",
+    "TipUndoAll": "يستعيد لقطة السجل وHosts Guard وDNS وخطة الطاقة والخدمات والإسبات وسياسات المكونات الاختيارية.",
+    "TipUndoRegistryOnly": "يستعيد تعديلات السجل فقط (باستثناء OneDrive وEdge وDefender وXbox وAppx وDNS وHosts Guard والطاقة).",
+    "MsgConfirmUndoAll": "هل تريد التراجع عن جميع التغييرات القابلة للاستعادة من هذه العملية؟",
+    "MsgUndoAllDone": "اكتمل التراجع: {0} سجل، {1} خدمات، {2} سياسات تمت استعادتها ({3} فشل).",
+    "LblLeftoverCleanupSummary": "تنظيف البقايا التلقائي: {0} مجلدات، {1} اختصارات، {2} مهام، {3} بدء تشغيل، {4} خدمات.",
+    "ReportLineLeftoverCleanup": "تنظيف البقايا التلقائي: مجلدات={0}، اختصارات={1}، مهام={2}، بدء={3}، خدمات={4}"
   },
   "nl-NL": {
     "_meta": {
@@ -2712,7 +2790,6 @@
     "StageCleanup": "3. Opschonen",
     "StageApps": "4. Apps",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "Registertweaks ongedaan maken",
     "MsgProfileDroppedSummary": "{0} ({1} nieuwe apps, {2} tweaks/opschoning)",
     "TipMinimize": "Minimaliseren",
     "TipMaximize": "Maximaliseren",
@@ -2727,7 +2804,14 @@
     "ReviewAdminWarnTitle": "Administratorrechten vereist",
     "MsgConfirmDisableDefender": "Het uitschakelen van Windows Defender & SmartScreen verwijdert de ingebouwde realtime bescherming. Weet u zeker dat u deze optie wilt inschakelen?",
     "LblSearchResults": "Zoekresultaten",
-    "TipRollbackChanges": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)."
+    "BtnUndoAll": "Alles ongedaan maken",
+    "BtnUndoRegistryOnly": "Alleen register ongedaan maken",
+    "TipUndoAll": "Herstelt register-snapshot, Hosts Guard, DNS, energiebeheer, services, sluimerstand en optionele beleidsregels.",
+    "TipUndoRegistryOnly": "Herstelt alleen registeraanpassingen (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard en energiebeheer uitgesloten).",
+    "MsgConfirmUndoAll": "Alle omkeerbare wijzigingen van deze sessie ongedaan maken?",
+    "MsgUndoAllDone": "Ongedaan maken voltooid: {0} register, {1} services, {2} beleidsregels hersteld ({3} mislukt).",
+    "LblLeftoverCleanupSummary": "Automatische restopruiming: {0} mappen, {1} snelkoppelingen, {2} taken, {3} opstartitems, {4} services.",
+    "ReportLineLeftoverCleanup": "Automatische restopruiming: mappen={0}, snelkoppelingen={1}, taken={2}, opstartitems={3}, services={4}"
   },
   "pl-PL": {
     "_meta": {
@@ -2907,7 +2991,6 @@
     "StageCleanup": "3. Czyszczenie",
     "StageApps": "4. Aplikacje",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "Cofnij zmiany rejestru",
     "MsgProfileDroppedSummary": "{0} ({1} nowych aplik., {2} poprawek/czyszczenia)",
     "TipMinimize": "Minimalizuj",
     "TipMaximize": "Maksymalizuj",
@@ -2922,7 +3005,14 @@
     "ReviewAdminWarnTitle": "Wymagane uprawnienia administratora",
     "MsgConfirmDisableDefender": "Wyłączenie Windows Defender i SmartScreen usuwa wbudowaną ochronę w czasie rzeczywistym. Czy na pewno chcesz włączyć tę opcję?",
     "LblSearchResults": "Wyniki wyszukiwania",
-    "TipRollbackChanges": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)."
+    "BtnUndoAll": "Cofnij wszystko",
+    "BtnUndoRegistryOnly": "Cofnij tylko rejestr",
+    "TipUndoAll": "Przywraca migawkę rejestru, Hosts Guard, DNS, plan zasilania, usługi, hibernację i zasady składników opcjonalnych.",
+    "TipUndoRegistryOnly": "Przywraca tylko zmiany rejestru (bez OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard i zasilania).",
+    "MsgConfirmUndoAll": "Cofnąć wszystkie odwracalne zmiany z tego uruchomienia?",
+    "MsgUndoAllDone": "Cofanie zakończone: przywrócono {0} rejestr, {1} usług, {2} zasad ({3} błędów).",
+    "LblLeftoverCleanupSummary": "Automatyczne czyszczenie pozostałości: {0} folderów, {1} skrótów, {2} zadań, {3} wpisów autostartu, {4} usług.",
+    "ReportLineLeftoverCleanup": "Automatyczne czyszczenie: foldery={0}, skróty={1}, zadania={2}, autostart={3}, usługi={4}"
   },
   "uk-UA": {
     "_meta": {
@@ -3102,7 +3192,6 @@
     "StageCleanup": "3. Очищення",
     "StageApps": "4. Програми",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "Скасувати зміни реєстру",
     "MsgProfileDroppedSummary": "{0} ({1} нових прогр., {2} твіків/очищення)",
     "TipMinimize": "Згорнути",
     "TipMaximize": "Розгорнути",
@@ -3117,7 +3206,14 @@
     "ReviewAdminWarnTitle": "Потрібні права адміністратора",
     "MsgConfirmDisableDefender": "Вимкнення Windows Defender та SmartScreen прибирає вбудований захист у реальному часі. Ви впевнені, що хочете увімкнути цей параметр?",
     "LblSearchResults": "Результати пошуку",
-    "TipRollbackChanges": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)."
+    "BtnUndoAll": "Скасувати все",
+    "BtnUndoRegistryOnly": "Скасувати лише реєстр",
+    "TipUndoAll": "Повертає знімок реєстру, Hosts Guard, DNS, схему живлення, служби, гібернацію та політики необов'язкових компонентів.",
+    "TipUndoRegistryOnly": "Повертає лише параметри реєстру (без OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard і живлення).",
+    "MsgConfirmUndoAll": "Скасувати всі зворотні зміни цього запуску?",
+    "MsgUndoAllDone": "Скасування завершено: {0} реєстр, {1} служб, {2} політик відновлено ({3} помилок).",
+    "LblLeftoverCleanupSummary": "Автоочищення залишків: {0} тек, {1} ярликів, {2} завдань, {3} автозапуску, {4} служб.",
+    "ReportLineLeftoverCleanup": "Автоочищення залишків: теки={0}, ярлики={1}, завдання={2}, автозапуск={3}, служби={4}"
   },
   "hi-IN": {
     "_meta": {
@@ -3297,7 +3393,6 @@
     "StageCleanup": "3. सफाई",
     "StageApps": "4. एप्स",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "रजिस्ट्री बदलाव पूर्ववत करें",
     "MsgProfileDroppedSummary": "{0} ({1} नए ऐप, {2} बदलाव/सफ़ाई)",
     "TipMinimize": "छोटा करें",
     "TipMaximize": "बड़ा करें",
@@ -3312,7 +3407,14 @@
     "ReviewAdminWarnTitle": "व्यवस्थापक अनुमति आवश्यक है",
     "MsgConfirmDisableDefender": "Windows Defender और SmartScreen बंद करने से अंतर्निर्मित रीयल-टाइम सुरक्षा हट जाती है। क्या आप वाकई यह विकल्प चालू करना चाहते हैं?",
     "LblSearchResults": "खोज परिणाम",
-    "TipRollbackChanges": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)."
+    "BtnUndoAll": "सभी पूर्ववत करें",
+    "BtnUndoRegistryOnly": "केवल रजिस्ट्री पूर्ववत करें",
+    "TipUndoAll": "रजिस्ट्री स्नैपशॉट, Hosts Guard, DNS, पावर प्लान, सेवाएँ, हाइबरनेशन और वैकल्पिक नीतियाँ वापस लाता है।",
+    "TipUndoRegistryOnly": "केवल रजिस्ट्री बदलाव वापस लाता है (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard और पावर प्लान शामिल नहीं)।",
+    "MsgConfirmUndoAll": "इस रन के सभी पूर्ववत करने योग्य बदलाव वापस करें?",
+    "MsgUndoAllDone": "पूर्ववत पूर्ण: {0} रजिस्ट्री, {1} सेवाएँ, {2} नीतियाँ बहाल ({3} विफल)।",
+    "LblLeftoverCleanupSummary": "स्वचालित अवशेष सफ़ाई: {0} फ़ोल्डर, {1} शॉर्टकट, {2} कार्य, {3} स्टार्टअप, {4} सेवाएँ।",
+    "ReportLineLeftoverCleanup": "स्वचालित अवशेष सफ़ाई: फ़ोल्डर={0}, शॉर्टकट={1}, कार्य={2}, स्टार्टअप={3}, सेवाएँ={4}"
   },
   "id-ID": {
     "_meta": {
@@ -3492,7 +3594,6 @@
     "StageCleanup": "3. Pembersihan",
     "StageApps": "4. Aplikasi",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "Batalkan Tweak Registri",
     "MsgProfileDroppedSummary": "{0} ({1} aplikasi baru, {2} tweak/pembersihan)",
     "TipMinimize": "Perkecil",
     "TipMaximize": "Perbesar",
@@ -3507,7 +3608,14 @@
     "ReviewAdminWarnTitle": "Hak Administrator Diperlukan",
     "MsgConfirmDisableDefender": "Menonaktifkan Windows Defender & SmartScreen menghapus perlindungan real-time bawaan. Yakin ingin mengaktifkan opsi ini?",
     "LblSearchResults": "Hasil Pencarian",
-    "TipRollbackChanges": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)."
+    "BtnUndoAll": "Urungkan semua",
+    "BtnUndoRegistryOnly": "Urungkan registri saja",
+    "TipUndoAll": "Mengembalikan snapshot registri, Hosts Guard, DNS, paket daya, layanan, hibernasi, dan kebijakan komponen opsional.",
+    "TipUndoRegistryOnly": "Hanya mengembalikan perubahan registri (kecuali OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, dan daya).",
+    "MsgConfirmUndoAll": "Urungkan semua perubahan yang dapat dikembalikan dari proses ini?",
+    "MsgUndoAllDone": "Pemulihan selesai: {0} registri, {1} layanan, {2} kebijakan dipulihkan ({3} gagal).",
+    "LblLeftoverCleanupSummary": "Pembersihan sisa otomatis: {0} folder, {1} pintasan, {2} tugas, {3} startup, {4} layanan.",
+    "ReportLineLeftoverCleanup": "Pembersihan sisa otomatis: folder={0}, pintasan={1}, tugas={2}, startup={3}, layanan={4}"
   },
   "vi-VN": {
     "_meta": {
@@ -3687,7 +3795,6 @@
     "StageCleanup": "3. Dọn dẹp",
     "StageApps": "4. Ứng dụng",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "Hoàn tác tinh chỉnh Registry",
     "MsgProfileDroppedSummary": "{0} ({1} ứng dụng mới, {2} tinh chỉnh/dọn dẹp)",
     "TipMinimize": "Thu nhỏ",
     "TipMaximize": "Phóng to",
@@ -3702,7 +3809,14 @@
     "ReviewAdminWarnTitle": "Yêu cầu quyền quản trị viên",
     "MsgConfirmDisableDefender": "Tắt Windows Defender & SmartScreen sẽ loại bỏ bảo vệ thời gian thực tích hợp. Bạn có chắc muốn bật tùy chọn này không?",
     "LblSearchResults": "Kết quả tìm kiếm",
-    "TipRollbackChanges": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)."
+    "BtnUndoAll": "Hoàn tác tất cả",
+    "BtnUndoRegistryOnly": "Chỉ hoàn tác Registry",
+    "TipUndoAll": "Khôi phục snapshot registry, Hosts Guard, DNS, gói nguồn, dịch vụ, ngủ đông và chính sách thành phần tùy chọn.",
+    "TipUndoRegistryOnly": "Chỉ khôi phục tinh chỉnh registry (loại trừ OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard và nguồn).",
+    "MsgConfirmUndoAll": "Hoàn tác mọi thay đổi có thể khôi phục từ lần chạy này?",
+    "MsgUndoAllDone": "Hoàn tác xong: {0} registry, {1} dịch vụ, {2} chính sách đã khôi phục ({3} lỗi).",
+    "LblLeftoverCleanupSummary": "Tự động dọn tệp dư: {0} thư mục, {1} lối tắt, {2} tác vụ, {3} khởi động, {4} dịch vụ.",
+    "ReportLineLeftoverCleanup": "Tự động dọn tệp dư: thư mục={0}, lối tắt={1}, tác vụ={2}, khởi động={3}, dịch vụ={4}"
   },
   "th-TH": {
     "_meta": {
@@ -3882,7 +3996,6 @@
     "StageCleanup": "3. ล้างระบบ",
     "StageApps": "4. แอป",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "ย้อนกลับการตั้งค่ารีจิสทรี",
     "MsgProfileDroppedSummary": "{0} (แอปใหม่ {1}, ปรับแต่ง/ล้าง {2})",
     "TipMinimize": "ย่อหน้าต่าง",
     "TipMaximize": "ขยายหน้าต่าง",
@@ -3897,7 +4010,14 @@
     "ReviewAdminWarnTitle": "ต้องใช้สิทธิ์ผู้ดูแลระบบ",
     "MsgConfirmDisableDefender": "การปิด Windows Defender และ SmartScreen จะปิดการป้องกันแบบเรียลไทม์ในตัว คุณแน่ใจหรือไม่ว่าต้องการเปิดใช้ตัวเลือกนี้?",
     "LblSearchResults": "ผลการค้นหา",
-    "TipRollbackChanges": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)."
+    "BtnUndoAll": "เลิกทำทั้งหมด",
+    "BtnUndoRegistryOnly": "เลิกทำเฉพาะรีจิสทรี",
+    "TipUndoAll": "ย้อนกลับรีจิสทรี, Hosts Guard, DNS, แผนพลังงาน, บริการ, ไฮเบอร์เนต และนโยบายส่วนประกอบเสริม",
+    "TipUndoRegistryOnly": "ย้อนกลับเฉพาะค่ารีจิสทรี (ไม่รวม OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard และแผนพลังงาน)",
+    "MsgConfirmUndoAll": "ต้องการย้อนกลับการเปลี่ยนแปลงที่กู้คืนได้ทั้งหมดจากรอบนี้หรือไม่?",
+    "MsgUndoAllDone": "เลิกทำเสร็จสิ้น: รีจิสทรี {0}, บริการ {1}, นโยบาย {2} ({3} ล้มเหลว)",
+    "LblLeftoverCleanupSummary": "ล้างไฟล์ตกค้างอัตโนมัติ: โฟลเดอร์ {0}, ทางลัด {1}, งาน {2}, เริ่มต้น {3}, บริการ {4}",
+    "ReportLineLeftoverCleanup": "ล้างไฟล์ตกค้างอัตโนมัติ: โฟลเดอร์={0}, ทางลัด={1}, งาน={2}, เริ่มต้น={3}, บริการ={4}"
   },
   "sv-SE": {
     "_meta": {
@@ -4077,7 +4197,6 @@
     "StageCleanup": "3. Rensning",
     "StageApps": "4. Appar",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "Ångra registerändringar",
     "MsgProfileDroppedSummary": "{0} ({1} nya appar, {2} justeringar/rensning)",
     "TipMinimize": "Minimera",
     "TipMaximize": "Maximera",
@@ -4092,7 +4211,14 @@
     "ReviewAdminWarnTitle": "Administratörsbehörighet krävs",
     "MsgConfirmDisableDefender": "Om du inaktiverar Windows Defender och SmartScreen tas det inbyggda realtidsskyddet bort. Är du säker på att du vill aktivera detta alternativ?",
     "LblSearchResults": "Sökresultat",
-    "TipRollbackChanges": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)."
+    "BtnUndoAll": "Ångra allt",
+    "BtnUndoRegistryOnly": "Ångra endast registret",
+    "TipUndoAll": "Återställer registersnapshot, Hosts Guard, DNS, energischema, tjänster, viloläge och valfria komponentprinciper.",
+    "TipUndoRegistryOnly": "Återställer endast registerändringar (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard och energi exkluderas).",
+    "MsgConfirmUndoAll": "Ångra alla återställbara ändringar från den här körningen?",
+    "MsgUndoAllDone": "Återställning klar: {0} register, {1} tjänster, {2} principer återställda ({3} misslyckades).",
+    "LblLeftoverCleanupSummary": "Automatisk restrensning: {0} mappar, {1} genvägar, {2} uppgifter, {3} autostart, {4} tjänster.",
+    "ReportLineLeftoverCleanup": "Automatisk restrensning: mappar={0}, genvägar={1}, uppgifter={2}, autostart={3}, tjänster={4}"
   },
   "cs-CZ": {
     "_meta": {
@@ -4272,7 +4398,6 @@
     "StageCleanup": "3. Čištění",
     "StageApps": "4. Aplikace",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "Vrátit úpravy registru",
     "MsgProfileDroppedSummary": "{0} ({1} nových aplikací, {2} úprav/čištění)",
     "TipMinimize": "Minimalizovat",
     "TipMaximize": "Maximalizovat",
@@ -4287,7 +4412,14 @@
     "ReviewAdminWarnTitle": "Vyžadována oprávnění správce",
     "MsgConfirmDisableDefender": "Vypnutím Windows Defender a SmartScreen odstraníte integrovanou ochranu v reálném čase. Opravdu chcete tuto možnost zapnout?",
     "LblSearchResults": "Výsledky hledání",
-    "TipRollbackChanges": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)."
+    "BtnUndoAll": "Vrátit vše",
+    "BtnUndoRegistryOnly": "Vrátit jen registr",
+    "TipUndoAll": "Obnoví zálohu registru, Hosts Guard, DNS, napájení, služby, hibernaci a zásady volitelných součástí.",
+    "TipUndoRegistryOnly": "Vrátí pouze změny registru (kromě OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard a napájení).",
+    "MsgConfirmUndoAll": "Vrátit všechny vratné změny z tohoto spuštění?",
+    "MsgUndoAllDone": "Vrácení dokončeno: {0} registr, {1} služeb, {2} zásad obnoveno ({3} chyb).",
+    "LblLeftoverCleanupSummary": "Automatické čištění zbytků: {0} složek, {1} zástupců, {2} úloh, {3} po spuštění, {4} služeb.",
+    "ReportLineLeftoverCleanup": "Automatické čištění: složky={0}, zástupci={1}, úlohy={2}, po spuštění={3}, služby={4}"
   },
   "ro-RO": {
     "_meta": {
@@ -4467,7 +4599,6 @@
     "StageCleanup": "3. Curățare",
     "StageApps": "4. Aplicații",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "Anulează modificările registry",
     "MsgProfileDroppedSummary": "{0} ({1} aplicații noi, {2} setări/curățare)",
     "TipMinimize": "Minimizează",
     "TipMaximize": "Maximizează",
@@ -4482,7 +4613,14 @@
     "ReviewAdminWarnTitle": "Sunt necesare drepturi de administrator",
     "MsgConfirmDisableDefender": "Dezactivarea Windows Defender și SmartScreen elimină protecția în timp real integrată. Sigur doriți să activați această opțiune?",
     "LblSearchResults": "Rezultate căutare",
-    "TipRollbackChanges": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)."
+    "BtnUndoAll": "Anulează tot",
+    "BtnUndoRegistryOnly": "Anulează doar registrul",
+    "TipUndoAll": "Restaurează registrul, Hosts Guard, DNS, planul de energie, serviciile, hibernarea și politicile componentelor opționale.",
+    "TipUndoRegistryOnly": "Restaurează doar modificările din registru (fără OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard și energie).",
+    "MsgConfirmUndoAll": "Anulați toate modificările reversibile din această rulare?",
+    "MsgUndoAllDone": "Anulare finalizată: {0} registru, {1} servicii, {2} politici restaurate ({3} eșuate).",
+    "LblLeftoverCleanupSummary": "Curățare automată reziduuri: {0} dosare, {1} scurtături, {2} sarcini, {3} pornire, {4} servicii.",
+    "ReportLineLeftoverCleanup": "Curățare automată: dosare={0}, scurtături={1}, sarcini={2}, pornire={3}, servicii={4}"
   },
   "el-GR": {
     "_meta": {
@@ -4662,7 +4800,6 @@
     "StageCleanup": "3. Καθαρισμός",
     "StageApps": "4. Εφαρμογές",
     "LblReviewPrefixDns": "DNS",
-    "BtnRollbackChanges": "Αναίρεση ρυθμίσεων μητρώου",
     "MsgProfileDroppedSummary": "{0} ({1} νέες εφαρμ., {2} ρυθμίσεις/καθαρισμός)",
     "TipMinimize": "Ελαχιστοποίηση",
     "TipMaximize": "Μεγιστοποίηση",
@@ -4677,6 +4814,13 @@
     "ReviewAdminWarnTitle": "Απαιτούνται δικαιώματα διαχειριστή",
     "MsgConfirmDisableDefender": "Η απενεργοποίηση των Windows Defender και SmartScreen αφαιρεί την ενσωματωμένη προστασία σε πραγματικό χρόνο. Είστε σίγουροι ότι θέλετε να ενεργοποιήσετε αυτήν την επιλογή;",
     "LblSearchResults": "Αποτελέσματα αναζήτησης",
-    "TipRollbackChanges": "Reverts only registry tweaks from the pre-setup snapshot (OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard, and Power Plan are excluded)."
+    "BtnUndoAll": "Αναίρεση όλων",
+    "BtnUndoRegistryOnly": "Αναίρεση μόνο μητρώου",
+    "TipUndoAll": "Επαναφέρει στιγμιότυπο μητρώου, Hosts Guard, DNS, σχέδιο ενέργειας, υπηρεσίες, αδρανοποίηση και πολιτικές προαιρετικών στοιχείων.",
+    "TipUndoRegistryOnly": "Επαναφέρει μόνο ρυθμίσεις μητρώου (εκτός OneDrive, Edge, Defender, Xbox, Appx, DNS, Hosts Guard και ενέργειας).",
+    "MsgConfirmUndoAll": "Να αναιρεθούν όλες οι αναστρέψιμες αλλαγές αυτής της εκτέλεσης;",
+    "MsgUndoAllDone": "Η αναίρεση ολοκληρώθηκε: {0} μητρώο, {1} υπηρεσίες, {2} πολιτικές αποκαταστάθηκαν ({3} αποτυχίες).",
+    "LblLeftoverCleanupSummary": "Αυτόματος καθαρισμός υπολειμμάτων: {0} φάκελοι, {1} συντομεύσεις, {2} εργασίες, {3} εκκίνηση, {4} υπηρεσίες.",
+    "ReportLineLeftoverCleanup": "Αυτόματος καθαρισμός: φάκελοι={0}, συντομεύσεις={1}, εργασίες={2}, εκκίνηση={3}, υπηρεσίες={4}"
   }
 }

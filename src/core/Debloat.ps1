@@ -130,10 +130,21 @@ function Invoke-WinForgeOneDriveUninstall {
 
     try {
         Write-WinForgeLog -Component "Debloat" -Message "Stopping OneDrive and running uninstaller..."
-        Get-Process -Name "OneDrive" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-        $setup64 = Join-Path $env:SystemRoot "SysWOW64\OneDriveSetup.exe"
-        $setup32 = Join-Path $env:SystemRoot "System32\OneDriveSetup.exe"
-        $uninstaller = if (Test-Path $setup64) { $setup64 } elseif (Test-Path $setup32) { $setup32 } else { "" }
+        foreach ($odProcName in @("OneDrive", "OneDriveStandaloneUpdater", "FileCoAuth")) {
+            Get-Process -Name $odProcName -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        }
+        $odCandidates = @(
+            (Join-Path $env:SystemRoot "SysWOW64\OneDriveSetup.exe"),
+            (Join-Path $env:SystemRoot "System32\OneDriveSetup.exe")
+        )
+        if ($env:LOCALAPPDATA) {
+            $localOdRoot = Join-Path $env:LOCALAPPDATA "Microsoft\OneDrive"
+            if (Test-Path -LiteralPath $localOdRoot) {
+                $localSetups = @(Get-ChildItem -LiteralPath $localOdRoot -Filter "OneDriveSetup.exe" -Recurse -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)
+                foreach ($ls in $localSetups) { $odCandidates += $ls.FullName }
+            }
+        }
+        $uninstaller = ($odCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1)
 
         $odExitCode = 0
         if ($uninstaller) {
@@ -144,9 +155,18 @@ function Invoke-WinForgeOneDriveUninstall {
             }
         }
 
-        # Prevent OneDrive from auto-reinstalling and hide from Explorer sidebar
+        if (Initialize-WinForgeAppxModule) {
+            $null = Remove-WinForgeAppxPackages -PackageIds @("Microsoft.OneDriveSync", "Microsoft.OneDrive")
+        }
+
+        # Prevent OneDrive from auto-reinstalling and hide from Explorer sidebar (32 & 64-bit)
         Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\OneDrive" -Name "DisableFileSyncNGSC" -Value 1 -Type "DWord"
         Set-WinForgeRegistryValue -Path "HKCU:\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}" -Name "System.IsPinnedToNameSpaceTree" -Value 0 -Type "DWord"
+        Set-WinForgeRegistryValue -Path "HKCU:\Software\Classes\WOW6432Node\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}" -Name "System.IsPinnedToNameSpaceTree" -Value 0 -Type "DWord"
+
+        if (Get-Command Invoke-WinForgeDeepLeftoverCleanup -ErrorAction SilentlyContinue) {
+            $null = Invoke-WinForgeDeepLeftoverCleanup -OneDrive
+        }
 
         if ($odExitCode -notin @(0, 3010, 1641) -and (Test-WinForgeOneDrivePresent)) {
             Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "OneDrive appears still present after uninstaller exit code $odExitCode."
@@ -213,21 +233,20 @@ function Invoke-WinForgeEdgeUninstall {
         }
 
         if (Initialize-WinForgeAppxModule) {
-            foreach ($ep in @(Get-AppxPackage -Name "Microsoft.MicrosoftEdge.Stable" -AllUsers -ErrorAction SilentlyContinue)) {
-                if ($ep -and $ep.PackageFullName) {
-                    Remove-AppxPackage -Package $ep.PackageFullName -AllUsers -ErrorAction SilentlyContinue
+            foreach ($edgePkgName in @("Microsoft.MicrosoftEdge.Stable", "Microsoft.MicrosoftEdgeDevToolsClient")) {
+                foreach ($ep in @(Get-AppxPackage -Name $edgePkgName -AllUsers -ErrorAction SilentlyContinue)) {
+                    if ($ep -and $ep.PackageFullName) {
+                        Remove-AppxPackage -Package $ep.PackageFullName -AllUsers -ErrorAction SilentlyContinue
+                    }
                 }
             }
         }
 
-        # Block automatic re-push via EdgeUpdate policy and remove desktop shortcuts
+        # Block automatic re-push via EdgeUpdate policies and clean leftovers (preserving WebView2)
         Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Microsoft\EdgeUpdate" -Name "DoNotUpdateToEdgeWithChromium" -Value 1 -Type "DWord"
-        $desktopLinks = @()
-        if ($env:PUBLIC) { $desktopLinks += (Join-Path $env:PUBLIC "Desktop\Microsoft Edge.lnk") }
-        $userDesktop = [Environment]::GetFolderPath("Desktop")
-        if ($userDesktop) { $desktopLinks += (Join-Path $userDesktop "Microsoft Edge.lnk") }
-        foreach ($lnk in $desktopLinks) {
-            if ($lnk -and (Test-Path -LiteralPath $lnk)) { Remove-Item -LiteralPath $lnk -Force -ErrorAction SilentlyContinue }
+        Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate" -Name "InstallDefault" -Value 0 -Type "DWord"
+        if (Get-Command Invoke-WinForgeDeepLeftoverCleanup -ErrorAction SilentlyContinue) {
+            $null = Invoke-WinForgeDeepLeftoverCleanup -Edge
         }
 
         if ($edgeExitCode -notin @(0, 19, 3010, 1641) -and (Test-WinForgeEdgePresent)) {
@@ -288,7 +307,7 @@ function Invoke-WinForgeDisableDefender {
 
         if (Get-Command Set-MpPreference -ErrorAction SilentlyContinue) {
             try {
-                Set-MpPreference -DisableRealtimeMonitoring $true -DisableBehaviorMonitoring $true -DisableBlockAtFirstSeen $true -DisableIOAVProtection $true -DisableScriptScanning $true -DisableArchiveScanning $true -ErrorAction Stop
+                Set-MpPreference -DisableRealtimeMonitoring $true -DisableBehaviorMonitoring $true -DisableBlockAtFirstSeen $true -DisableIOAVProtection $true -DisableScriptScanning $true -DisableArchiveScanning $true -MAPSReporting Disabled -SubmitSamplesConsent NeverSend -ErrorAction Stop
             } catch {
                 Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Set-MpPreference was partially blocked (Tamper Protection may be active): $($_.Exception.Message)"
             }
@@ -299,8 +318,16 @@ function Invoke-WinForgeDisableDefender {
         foreach ($name in @("DisableRealtimeMonitoring", "DisableBehaviorMonitoring", "DisableOnAccessProtection", "DisableScanOnDownload")) {
             Set-WinForgeRegistryValue -Path $rtKey -Name $name -Value 1 -Type "DWord"
         }
+        Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Spynet" -Name "SpynetReporting" -Value 0 -Type "DWord"
+        Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Spynet" -Name "SubmitSamplesConsent" -Value 2 -Type "DWord"
         Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender Security Center\Notifications" -Name "DisableNotifications" -Value 1 -Type "DWord"
         Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\System" -Name "EnableSmartScreen" -Value 0 -Type "DWord"
+        Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\System" -Name "ShellSmartScreenLevel" -Value "Off" -Type "String"
+        Set-WinForgeRegistryValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\AppHost" -Name "EnableWebContentEvaluation" -Value 0 -Type "DWord"
+
+        if (Get-Command Invoke-WinForgeDeepLeftoverCleanup -ErrorAction SilentlyContinue) {
+            $null = Invoke-WinForgeDeepLeftoverCleanup -Defender
+        }
 
         Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Windows Defender policies & SmartScreen disable configuration applied."
         return $true
@@ -332,17 +359,23 @@ function Test-WinForgeXboxPresent {
 }
 
 function Invoke-WinForgeXboxUninstall {
-    <# Removes Xbox gaming Appx packages and disables Xbox Game Bar / GameDVR. #>
-    $targets = @("Microsoft.GamingApp", "Microsoft.XboxApp", "Microsoft.XboxGameOverlay", "Microsoft.XboxGamingOverlay", "Microsoft.XboxIdentityProvider", "Microsoft.XboxSpeechToTextOverlay", "Microsoft.Xbox.TCUI")
+    <# Removes Xbox gaming Appx packages, disables Game Bar / GameDVR, services, tasks, and cleans leftovers. #>
+    $targets = @("Microsoft.GamingApp", "Microsoft.GamingServices", "Microsoft.XboxApp", "Microsoft.XboxGameOverlay", "Microsoft.XboxGamingOverlay", "Microsoft.XboxIdentityProvider", "Microsoft.XboxSpeechToTextOverlay", "Microsoft.Xbox.TCUI", "Microsoft.XboxLiveGames", "Microsoft.XboxGameCallableUI")
     $removed = [int](Remove-WinForgeAppxPackages -PackageIds $targets)
     try {
         Set-WinForgeRegistryValue -Path "HKCU:\System\GameConfigStore" -Name "GameDVR_Enabled" -Value 0 -Type "DWord"
         Set-WinForgeRegistryValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR" -Name "AppCaptureEnabled" -Value 0 -Type "DWord"
+        Set-WinForgeRegistryValue -Path "HKCU:\Software\Microsoft\Windows\GameDVR" -Name "UseNexusForGameBarEnabled" -Value 0 -Type "DWord"
+        Set-WinForgeRegistryValue -Path "HKCU:\Software\Microsoft\GameBar" -Name "ShowStartupPanel" -Value 0 -Type "DWord"
+        Set-WinForgeRegistryValue -Path "HKCU:\Software\Microsoft\GameBar" -Name "UseNexusForGameBarEnabled" -Value 0 -Type "DWord"
         if (Test-WinForgeAdmin) {
             Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR" -Name "AllowGameDVR" -Value 0 -Type "DWord"
         }
     } catch {
         Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Xbox GameDVR policy update partially failed: $($_.Exception.Message)"
+    }
+    if (Get-Command Invoke-WinForgeDeepLeftoverCleanup -ErrorAction SilentlyContinue) {
+        $null = Invoke-WinForgeDeepLeftoverCleanup -Xbox
     }
     Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Xbox apps and Game Bar cleanup finished ($removed package instances removed)."
     return $true
