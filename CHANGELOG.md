@@ -2,6 +2,21 @@
 
 All notable changes to WinForge follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.2] - 2026-12-25
+
+### Added
+- Unified **[src/core/Cleanup.ps1](src/core/Cleanup.ps1)** module consolidating all cache, temp, shortcut, leftover, and undo-state logic in one place (`Debloat.ps1` now contains zero cleanup functions).
+- Deep automatic leftover cleanup (`Invoke-WinForgeDeepLeftoverCleanup`) for removed Appx packages (`%LOCALAPPDATA%\Packages\<PackageId>_*`), OneDrive, Microsoft Edge, Windows Defender & SmartScreen, Xbox & Game Bar, stale `winforge_runtime*.ps1` files, and broken `.lnk` shortcuts (`User CrashDumps` and `WinGet Download Cache` added to cache cleanup targets).
+- Full pre-apply undo state snapshot (`New-WinForgeUndoState` / `Restore-WinForgeUndoState`) covering Registry snapshot, Hosts Guard, per-adapter DNS, Power Plan, Services, Hibernation, and optional component policies.
+- Dedicated **`BorderReviewCleanupSummary`** panel and **two compact hero-style undo buttons** (`BtnReviewUndoAll` / `BtnReviewRollback`, matching `PrimaryBtn`) in the completion banner across all 24 languages (`194` active keys).
+- Added 3 safe, zero-animation-impact Explorer cleanup tweaks to `config/defaults.json` (`76` → `79`): `FC_HideGalleryfromNavigationPane`, `FC_RemoveGiveAccessTofromContextMenu`, `FC_RemoveIncludeinLibraryfromContextMenu`.
+- Added `Wave 67` and `Wave 68` regression tests covering protected path guards, deep leftover cleanup, undo state roundtrip, unified `Cleanup.ps1` consolidation, and broken shortcut cleanup.
+
+### Changed
+- Eliminated all **94 empty `catch` blocks** across `src/` (logging real errors via `Write-WinForgeLog -Level "WARN"`, adding `Write-Verbose` in `src/start.ps1`, and documenting intentional benign ignores with `<# reason #> $null = $_`), and enforced `PSAvoidUsingEmptyCatchBlock` in `tools/PSScriptAnalyzerSettings.psd1`.
+- Switched `tools/Compile.ps1` output from `Write-Host` to `Write-Output`.
+- Hardened `Invoke-WinForgeOneDriveUninstall`, `Invoke-WinForgeEdgeUninstall`, `Invoke-WinForgeDisableDefender`, and `Invoke-WinForgeXboxUninstall` to perform full component teardown while strictly preserving `%USERPROFILE%\OneDrive` personal files and `EdgeWebView` / `WebView2`.
+
 ## [1.0.1] - 2026-12-25
 
 ### Changed
