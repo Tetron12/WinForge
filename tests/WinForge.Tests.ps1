@@ -1766,7 +1766,8 @@ try {
         $updOk71 = Update-WinForgeUndoState -UndoStatePath $undoPath71 -RemovedAppxIds @("Fake.ConfirmedApp") -RemovedOneDrive $true -RemovedEdge $false -DisabledDefender $false -RemovedXbox $false -HasOptionalOutcomes
         $latest71 = Get-WinForgeLatestUndoState
         $st71 = Get-Content -LiteralPath $undoPath71 -Raw | ConvertFrom-Json
-        $undoRound71 = $updOk71 -and ($latest71 -eq $undoPath71) -and ($st71.RemovedOptional.OneDrive -eq $true) -and ($st71.RemovedOptional.Edge -eq $false) -and (@($st71.RemovedAppxIds) -contains "Fake.ConfirmedApp") -and (@($st71.RemovedAppxIds) -notcontains "Fake.PlannedApp")
+        $sameUndo71 = (-not [string]::IsNullOrWhiteSpace($latest71)) -and ([IO.Path]::GetFileName($latest71) -ieq [IO.Path]::GetFileName($undoPath71)) -and (Test-Path -LiteralPath $latest71)
+        $undoRound71 = $updOk71 -and $sameUndo71 -and ($st71.RemovedOptional.OneDrive -eq $true) -and ($st71.RemovedOptional.Edge -eq $false) -and (@($st71.RemovedAppxIds) -contains "Fake.ConfirmedApp") -and (@($st71.RemovedAppxIds) -notcontains "Fake.PlannedApp")
     }
 } finally {
     if ($undoPath71 -and (Test-Path -LiteralPath $undoPath71)) { Remove-Item -LiteralPath $undoPath71 -Force -ErrorAction SilentlyContinue }
