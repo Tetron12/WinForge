@@ -197,10 +197,35 @@ function Invoke-WinForgeHeadlessPlan {
         }
         # Stage 2: Tweaks, Update Policy, Power Plan, Hibernation, Hosts Guard & DNS
         $appliedTweaks = @()
+        $snapshotPath = ""
+        $undoStatePath = ""
         if ($targetTweakObjs.Count -gt 0) {
             if ($tweakAction -eq "Apply" -and (Get-Command New-WinForgeTweakSnapshot -ErrorAction SilentlyContinue)) {
-                $null = New-WinForgeTweakSnapshot -Tweaks $targetTweakObjs
+                $snapshotPath = New-WinForgeTweakSnapshot -Tweaks $targetTweakObjs
             }
+        }
+        if (-not $Revert -and (Get-Command New-WinForgeUndoState -ErrorAction SilentlyContinue)) {
+            $queuedSvcsForUndo = @()
+            if ($ServiceModes -and $ServiceModes.Count -gt 0) {
+                foreach ($sk in $ServiceModes.Keys) {
+                    $queuedSvcsForUndo += [PSCustomObject]@{ Name = [string]$sk; StartMode = [string]$ServiceModes[$sk] }
+                }
+            }
+            $willChangeDns = ($Dns -and $Dns -ne "__KEEP__")
+            $undoStatePath = New-WinForgeUndoState `
+                -RegistrySnapshotPath $snapshotPath `
+                -QueuedServices $queuedSvcsForUndo `
+                -HostsGuardPlanned ($HostsGuard -eq $true) `
+                -DnsChangePlanned $willChangeDns `
+                -PowerPlanPlanned ([bool]$PowerPlanGuid) `
+                -HibernationPlanned ($null -ne $Hibernation) `
+                -RemoveOneDrive ([bool]$OneDrive) `
+                -RemoveEdge ([bool]$RemoveEdge) `
+                -DisableDefender ([bool]$DisableDefender) `
+                -RemoveXbox ([bool]$RemoveXbox) `
+                -RemovedAppxIds $targetDebloat
+        }
+        if ($targetTweakObjs.Count -gt 0) {
             $isLaptop = $false
             if ($tweakAction -eq "Apply") {
                 try { $isLaptop = [bool](Get-CimInstance -ClassName Win32_Battery -ErrorAction SilentlyContinue) } catch { <# Default to desktop when battery CIM query fails #> $null = $_ }
@@ -253,10 +278,14 @@ function Invoke-WinForgeHeadlessPlan {
                     if (-not (Set-WinForgeServiceStartMode -ServiceName $sKey -StartMode ([string]$ServiceModes[$sKey]) -IgnoreMissing -SkipIfDisabled)) { $hadFailure = $true }
                 }
             }
-            if ($OneDrive) { if (-not (Invoke-WinForgeOneDriveUninstall)) { $hadFailure = $true } }
-            if ($RemoveEdge) { if (-not (Invoke-WinForgeEdgeUninstall)) { $hadFailure = $true } }
-            if ($DisableDefender) { if (-not (Invoke-WinForgeDisableDefender)) { $hadFailure = $true } }
-            if ($RemoveXbox) { if (-not (Invoke-WinForgeXboxUninstall)) { $hadFailure = $true } }
+            $odOk = $false; $edgeOk = $false; $defOk = $false; $xboxOk = $false
+            if ($OneDrive) { if (Invoke-WinForgeOneDriveUninstall) { $odOk = $true } else { $hadFailure = $true } }
+            if ($RemoveEdge) { if (Invoke-WinForgeEdgeUninstall) { $edgeOk = $true } else { $hadFailure = $true } }
+            if ($DisableDefender) { if (Invoke-WinForgeDisableDefender) { $defOk = $true } else { $hadFailure = $true } }
+            if ($RemoveXbox) { if (Invoke-WinForgeXboxUninstall) { $xboxOk = $true } else { $hadFailure = $true } }
+            if ($undoStatePath -and (Get-Command Update-WinForgeUndoState -ErrorAction SilentlyContinue)) {
+                $null = Update-WinForgeUndoState -UndoStatePath $undoStatePath -RemovedAppxIds $confirmedRemovedAppxIds -RemovedOneDrive $odOk -RemovedEdge $edgeOk -DisabledDefender $defOk -RemovedXbox $xboxOk -HasOptionalOutcomes
+            }
             if (Get-Command Invoke-WinForgeDeepLeftoverCleanup -ErrorAction SilentlyContinue) {
                 $null = Invoke-WinForgeDeepLeftoverCleanup -RemovedAppxIds $confirmedRemovedAppxIds -GeneralLeftovers
             }
@@ -274,7 +303,12 @@ function Invoke-WinForgeHeadlessPlan {
             if (Resolve-WinForgeAutoWinget) {
                 foreach ($gPkg in $extraWingetIds) {
                     $gCode = Invoke-WinForgeWingetInstallById -RawId $gPkg -Scope $WingetScope
-                    if (-not (Test-WinForgeWingetSuccessCode -ExitCode ([int]$gCode))) { $hadFailure = $true }
+                    if (-not (Test-WinForgeWingetSuccessCode -ExitCode ([int]$gCode))) {
+                        $hadFailure = $true
+                    } elseif (-not (Test-WinForgeWingetPackageInstalled -RawId $gPkg)) {
+                        Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Installer exited ($gCode) but '$gPkg' was not detected after install."
+                        $hadFailure = $true
+                    }
                 }
             } else {
                 $hadFailure = $true
@@ -315,6 +349,7 @@ WinForge CLI Usage:
   .\WinForge.cmd -Headless -Revert                  Revert default tweaks
   .\WinForge.cmd -Headless -Config .\profile.json   Apply custom JSON profile
   .\WinForge.cmd -Headless -RestoreSnapshot         Restore pre-WinForge registry snapshot
+  .\WinForge.cmd -Headless -RestoreUndo             Restore latest full undo state (registry, hosts, DNS, power, services, tasks)
   .\WinForge.cmd -Headless -PowerPlan ULTIMATE      Switch active Windows power plan
   .\WinForge.cmd -Headless -Maintenance SystemHealth Run SystemHealth, WingetReset, or NetworkFlush
   .\WinForge.cmd -Headless -ComputerName DEV-PC     Rename Windows computer (NetBIOS 1-15 chars)
@@ -326,13 +361,22 @@ WinForge CLI Usage:
 }
 
 # Headless CLI Execution Mode
-if ($Headless -or $Config -or $DryRun -or $Revert -or $RestoreSnapshot -or $PowerPlan -or $Maintenance -or $ComputerName) {
+if ($Headless -or $Config -or $DryRun -or $Revert -or $RestoreSnapshot -or $RestoreUndo -or $PowerPlan -or $Maintenance -or $ComputerName) {
     $sync.CurrentLocale = Resolve-WinForgeLocale -RequestedLocale $Locale
     if ($WingetScope) { $sync.WingetScope = $WingetScope }
-    Write-WinForgeLog -Component "Headless" -Message "Starting headless WinForge execution (Locale: $($sync.CurrentLocale), DryRun: $([bool]$DryRun), Revert: $([bool]$Revert), RestoreSnapshot: $([bool]$RestoreSnapshot))..."
+    Write-WinForgeLog -Component "Headless" -Message "Starting headless WinForge execution (Locale: $($sync.CurrentLocale), DryRun: $([bool]$DryRun), Revert: $([bool]$Revert), RestoreSnapshot: $([bool]$RestoreSnapshot), RestoreUndo: $([bool]$RestoreUndo))..."
 
     $headlessOk = $true
-    if ($RestoreSnapshot) {
+    if ($RestoreUndo) {
+        $latestUndo = if (Get-Command Get-WinForgeLatestUndoState -ErrorAction SilentlyContinue) { Get-WinForgeLatestUndoState } else { "" }
+        if (-not $latestUndo) {
+            Write-WinForgeLog -Level "ERROR" -Component "Undo" -Message "No saved undo_state_*.json file found."
+            $headlessOk = $false
+        } else {
+            $ru = Restore-WinForgeUndoState -UndoStatePath $latestUndo -DryRun:$DryRun
+            if ($ru -and $ru.Failed -gt 0) { $headlessOk = $false }
+        }
+    } elseif ($RestoreSnapshot) {
         $sr = Restore-WinForgeTweakSnapshot
         if ($sr -and $sr.Failed -gt 0) { $headlessOk = $false }
     }
@@ -354,7 +398,7 @@ if ($Headless -or $Config -or $DryRun -or $Revert -or $RestoreSnapshot -or $Powe
         $cnOut = Set-WinForgeComputerName -NewName $ComputerName -DryRun:$DryRun
         if (-not $cnOut.Success) { $headlessOk = $false }
     }
-    if (($Headless -or $DryRun -or $Revert) -and -not $Config -and -not $RestoreSnapshot -and -not $Maintenance -and -not $PowerPlan -and -not $ComputerName) {
+    if (($Headless -or $DryRun -or $Revert) -and -not $Config -and -not $RestoreSnapshot -and -not $RestoreUndo -and -not $Maintenance -and -not $PowerPlan -and -not $ComputerName) {
         $defObj = Get-WinForgeDefaults
         if (-not $defObj) {
             Write-WinForgeLog -Level "ERROR" -Component "Headless" -Message "Default configuration (config/defaults.json) not loaded."

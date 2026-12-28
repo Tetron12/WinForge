@@ -2,6 +2,35 @@
 
 All notable changes to WinForge follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.4] - 2026-12-29
+
+### Added
+- Added headless `-RestoreUndo` support with full `New-WinForgeUndoState` / `Update-WinForgeUndoState` parity across `src/start.ps1` and `src/main.ps1`.
+- Added string-aware `ConvertFrom-WinForgeJsonc` helper in `src/core/Apps.ps1` for Winget `settings.json` JSONC comments, plus `__FILE_ABSENT__` tracking so undo cleans up files created by WinForge without touching user-added settings.
+- Added `Get-WinForgeLatestUndoState` and `Update-WinForgeUndoState` in `src/core/Cleanup.ps1` so undo records confirmed removed Appx IDs and actually succeeded optional components.
+- Added SHA-256 pinning and Admin-only staging (`WINFORGE_ELEVATE_STATE_FILE`) for `elevate_state.json`, plus `ReparsePoint` (symlink/junction) checks on `%ProgramData%\WinForge` staging directories.
+- Added string-aware PowerShell/XAML comment stripping in `tools/audit.py`, SHA-256 output in `tools/Compile.ps1`, and Wave 71 & Wave 72 regression tests (`137` assertions on PS 5.1 and PS 7+).
+
+### Changed
+- `Invoke-WinForgeSmartMaintenance` now runs `winget source update` when Winget is healthy but stale (>12h), falling back to `winget source reset --force` only when Winget is broken or update fails.
+- `Invoke-WinForgeMaintenanceTask -TaskKind NetworkFlush` now logs a reboot-recommended note after `netsh winsock reset`.
+- `tools/Compile.ps1` skips loading `app_icons`, `catalog_i18n_*`, and visual assets in all non-GUI CLI modes (not only `-Headless`) and uses consistent `GZipStream(..., $true)` disposal.
+- `GpuAdvisor.ps1` releases Windows Update COM objects in `finally` and adds `--source winget`, `$LASTEXITCODE`, and UTF-8 encoding handling to `Get-WinForgeWingetPackageLatestVersion`.
+- `Localization.ps1` replaces `HashSet[int]` / `RuntimeHelpers.GetHashCode` with `ConditionalWeakTable[object, object]` for collision-free WPF reference tracking.
+- `StartupManager.ps1` separates Startup Folder and Scheduled Task enumeration error logs.
+- `UI.ps1` keeps undo buttons visible when a rollback reports partial failures (`Failed > 0`) and logs rejected drag-and-drop JSON files.
+- `docs/TWEAKS.md` header references `-RestoreUndo`.
+
+### Fixed
+- Fixed `Write-WinForgeLog` queueing bug in `src/core/Core.ps1` so UI-thread logs are no longer duplicated and background runspace logs now reach the UI log drawer.
+- Fixed retry mode (`RetryAppIds`) in `src/ui/UI.Wizard.ps1` overwriting `LastSetupUndoStatePath` / `LastSetupSnapshotPath` with an empty undo state.
+- Fixed `GpuIds` install loops in `src/ui/UI.Wizard.ps1` and `src/main.ps1` to verify installations with `Test-WinForgeWingetPackageInstalled`.
+- Fixed `Repair-WinForgeWinget` to enforce Microsoft Authenticode signature verification on extracted `deps.zip` `.appx`/`.msix` dependencies.
+- Fixed `Invoke-WinForgeDisableDefender` to return `$false` and log a warning when Tamper Protection blocks `Set-MpPreference`.
+- Fixed `Restore-WinForgeUndoState` DoH `AllowFallbackToUdp` comparison, DNS IPv4/`netsh` restore fallback, and PS 5.1 single-item array unrolling / empty property count bugs for `settings.json`.
+- Fixed `Import-WinForgeConfig` to reject unrelated JSON files without wiping current selections.
+- Fixed `Resolve-WinForgeAutoWinget` to check `$LASTEXITCODE` before marking `WingetSourceUpdated = $true`.
+
 ## [1.0.3] - 2026-12-28
 
 ### Added

@@ -59,6 +59,7 @@ Double-click `WinForge.cmd` to start. UAC elevation re-extracts and verifies the
 # Custom profile JSON, rollback, maintenance & help
 .\dist\WinForge.cmd -Headless -Config .\winforge-profile.json -WingetScope user -SkipRestorePoint
 .\dist\WinForge.cmd -Headless -RestoreSnapshot
+.\dist\WinForge.cmd -Headless -RestoreUndo
 .\dist\WinForge.cmd -Headless -Maintenance SystemHealth
 .\dist\WinForge.cmd -Help
 ```

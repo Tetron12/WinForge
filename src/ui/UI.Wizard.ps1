@@ -954,11 +954,11 @@ function Invoke-WinForgeQueuedSetup {
         RemoveOneDrive = $removeOneDrive; RemoveEdge = $removeEdge; DisableDefender = $disableDefender; RemoveXbox = $removeXbox
         CleanCache = $cleanCache; DisableNewStartup = $disableNewStartup; CleanNewShortcuts = $cleanNewShortcuts; SmartMaint = $smartMaint
         CreateRestore = $createRestore; DnsMode = $dnsSel; DnsDisplay = $dnsDisplay; UpdatePolicy = $upPolicy
-        PowerPlanGuid = $powerPlanGuid; Hibernation = $hibernationSel; HostsGuard = $hostsGuard; PowerPlanDisplay = $powerPlanDisp; WingetScope = $wingetScope
+        PowerPlanGuid = $powerPlanGuid; Hibernation = $hibernationSel; HostsGuard = $hostsGuard; PowerPlanDisplay = $powerPlanDisp; WingetScope = $wingetScope; IsRetryMode = $isRetryMode
     } -ScriptBlock {
-        param($AppIds, $GpuIds, $DebloatIds, $QueuedServices, $Tweaks, $RemoveOneDrive, $RemoveEdge, $DisableDefender, $RemoveXbox, $CleanCache, $DisableNewStartup, $CleanNewShortcuts, $SmartMaint, $CreateRestore, $DnsMode, $DnsDisplay, $UpdatePolicy, $PowerPlanGuid, $Hibernation, $HostsGuard, $PowerPlanDisplay, $WingetScope)
+        param($AppIds, $GpuIds, $DebloatIds, $QueuedServices, $Tweaks, $RemoveOneDrive, $RemoveEdge, $DisableDefender, $RemoveXbox, $CleanCache, $DisableNewStartup, $CleanNewShortcuts, $SmartMaint, $CreateRestore, $DnsMode, $DnsDisplay, $UpdatePolicy, $PowerPlanGuid, $Hibernation, $HostsGuard, $PowerPlanDisplay, $WingetScope, $IsRetryMode)
         $setupSw = [System.Diagnostics.Stopwatch]::StartNew()
-        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $installedAppNames = @(); $skippedAppNames = @(); $failedAppNames = @(); $failedAppIds = @(); $failureDetails = @(); $twOk = 0; $twFail = 0; $appliedTweakTitles = @(); $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false; $defChanged = $false; $restorePointFailed = $false; $snapshotPath = ""; $undoStatePath = ""; $shortcutsRemoved = 0; $startupDisabled = 0; $leftoverSummary = $null
+        $appsOk = 0; $appsSkip = 0; $appsFail = 0; $installedAppNames = @(); $skippedAppNames = @(); $failedAppNames = @(); $failedAppIds = @(); $failureDetails = @(); $twOk = 0; $twFail = 0; $appliedTweakTitles = @(); $debCount = 0; $otherFail = 0; $dnsChanged = $false; $offlineSkip = $false; $wingetReboot = $false; $odChanged = $false; $edgeChanged = $false; $defChanged = $false; $xboxChanged = $false; $restorePointFailed = $false; $snapshotPath = ""; $undoStatePath = ""; $shortcutsRemoved = 0; $startupDisabled = 0; $leftoverSummary = $null
         $null = Set-WinForgeSleepPrevention -Enable $true
         try {
             $progTotal = @($Tweaks).Count + @($AppIds).Count + @($GpuIds).Count + @($QueuedServices).Count + $(if ($CreateRestore) { 1 } else { 0 }) + $(if ($SmartMaint) { 1 } else { 0 }) + $(if ($DnsMode -and $DnsMode -ne "__KEEP__") { 1 } else { 0 }) + $(if ($UpdatePolicy -and $UpdatePolicy -ne "Keep") { 1 } else { 0 }) + $(if ($PowerPlanGuid) { 1 } else { 0 }) + $(if ($null -ne $Hibernation) { 1 } else { 0 }) + $(if ($HostsGuard -eq $true) { 1 } else { 0 }) + $(if ($DebloatIds -and $DebloatIds.Count -gt 0) { 1 } else { 0 }) + $(if ($RemoveOneDrive) { 1 } else { 0 }) + $(if ($RemoveEdge) { 1 } else { 0 }) + $(if ($DisableDefender) { 1 } else { 0 }) + $(if ($RemoveXbox) { 1 } else { 0 }) + $(if ($CleanCache) { 1 } else { 0 })
@@ -985,7 +985,7 @@ function Invoke-WinForgeQueuedSetup {
                     $snapshotPath = New-WinForgeTweakSnapshot -Tweaks $Tweaks
                 }
             }
-            if (-not $sync.CancelSetupRequested -and (Get-Command New-WinForgeUndoState -ErrorAction SilentlyContinue)) {
+            if (-not $IsRetryMode -and -not $sync.CancelSetupRequested -and (Get-Command New-WinForgeUndoState -ErrorAction SilentlyContinue)) {
                 $willChangeDns = ($DnsMode -and $DnsMode -ne "__KEEP__")
                 $undoStatePath = New-WinForgeUndoState `
                     -RegistrySnapshotPath $snapshotPath `
@@ -1079,11 +1079,11 @@ function Invoke-WinForgeQueuedSetup {
             }
             if ($RemoveOneDrive -and -not $sync.CancelSetupRequested) {
                 $progCur++; Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "OneDrive"
-                if (Invoke-WinForgeOneDriveUninstall) { $debCount++ } else { $otherFail++ }
+                if (Invoke-WinForgeOneDriveUninstall) { $odChanged = $true; $debCount++ } else { $otherFail++ }
             }
             if ($RemoveEdge -and -not $sync.CancelSetupRequested) {
                 $progCur++; Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Microsoft Edge"
-                if (Invoke-WinForgeEdgeUninstall) { $debCount++ } else { $otherFail++ }
+                if (Invoke-WinForgeEdgeUninstall) { $edgeChanged = $true; $debCount++ } else { $otherFail++ }
             }
             if ($DisableDefender -and -not $sync.CancelSetupRequested) {
                 $progCur++; Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Windows Defender"
@@ -1091,7 +1091,10 @@ function Invoke-WinForgeQueuedSetup {
             }
             if ($RemoveXbox -and -not $sync.CancelSetupRequested) {
                 $progCur++; Set-WinForgeProgress -Current $progCur -Total $progTotal -Message "Xbox & Game Bar"
-                if (Invoke-WinForgeXboxUninstall) { $debCount++ } else { $otherFail++ }
+                if (Invoke-WinForgeXboxUninstall) { $xboxChanged = $true; $debCount++ } else { $otherFail++ }
+            }
+            if ($undoStatePath -and (Get-Command Update-WinForgeUndoState -ErrorAction SilentlyContinue)) {
+                $null = Update-WinForgeUndoState -UndoStatePath $undoStatePath -RemovedAppxIds $confirmedRemovedAppxIds -RemovedOneDrive $odChanged -RemovedEdge $edgeChanged -DisabledDefender $defChanged -RemovedXbox $xboxChanged -HasOptionalOutcomes
             }
             if (-not $sync.CancelSetupRequested -and (Get-Command Invoke-WinForgeDeepLeftoverCleanup -ErrorAction SilentlyContinue)) {
                 $leftoverSummary = Invoke-WinForgeDeepLeftoverCleanup -RemovedAppxIds $confirmedRemovedAppxIds -GeneralLeftovers
@@ -1131,8 +1134,24 @@ function Invoke-WinForgeQueuedSetup {
                         }
                         $code = Invoke-WinForgeWingetInstallById -RawId $pkg -Scope $WingetScope
                         if (Test-WinForgeWingetSuccessCode -ExitCode $code) {
-                            if ($code -eq 3010 -or $code -eq 1641) { $wingetReboot = $true }
-                            $appsOk++
+                            $gpuVerified = Test-WinForgeWingetPackageInstalled -RawId $pkg
+                            if ($gpuVerified) {
+                                if ($code -eq -1978335189 -or $code -eq -1978335135) {
+                                    $appsSkip++
+                                } else {
+                                    if ($code -eq 3010 -or $code -eq 1641) { $wingetReboot = $true }
+                                    $appsOk++
+                                }
+                            } else {
+                                $verifyMsg = "Installer exited ($code) but '$($norm.PackageId)' was not detected after install."
+                                Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message $verifyMsg
+                                $appsFail++
+                                $failedAppNames += $norm.PackageId
+                                if (Get-Command Get-WinForgeWingetFailureReason -ErrorAction SilentlyContinue) {
+                                    $gDiag = Get-WinForgeWingetFailureReason -ExitCode ([int]$code)
+                                    $failureDetails += [PSCustomObject]@{ Name = $norm.PackageId; WingetId = $pkg; ExitCode = [int]$code; ReasonKey = $gDiag.ReasonKey; Reason = $verifyMsg }
+                                }
+                            }
                         } else {
                             $appsFail++
                             $failedAppNames += $norm.PackageId
@@ -1252,6 +1271,7 @@ function Invoke-WinForgeQueuedSetup {
                 RestorePointFailed = $restorePointFailed
                 SnapshotPath       = $snapshotPath
                 UndoStatePath      = $undoStatePath
+                IsRetryMode        = [bool]$IsRetryMode
                 LeftoverCleanup    = $leftoverSummary
                 Cancelled          = $wasCancelled
                 ElapsedSeconds     = $elapsedSec
@@ -1309,8 +1329,11 @@ function Invoke-WinForgeQueuedSetup {
                 $sync.Controls["BtnRetryFailed"].Visibility = if ($hasFails) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
                 if ($hasFails) { $null = $sync.Controls["BtnRetryFailed"].Focus() }
             }
-            $sync["LastSetupSnapshotPath"] = if ($res.SnapshotPath) { [string]$res.SnapshotPath } else { "" }
-            $sync["LastSetupUndoStatePath"] = if ($res.PSObject.Properties["UndoStatePath"] -and $res.UndoStatePath) { [string]$res.UndoStatePath } else { "" }
+            $isRetryRes = [bool]($res.PSObject.Properties["IsRetryMode"] -and $res.IsRetryMode)
+            if (-not $isRetryRes) {
+                $sync["LastSetupSnapshotPath"] = if ($res.SnapshotPath) { [string]$res.SnapshotPath } else { "" }
+                $sync["LastSetupUndoStatePath"] = if ($res.PSObject.Properties["UndoStatePath"] -and $res.UndoStatePath) { [string]$res.UndoStatePath } else { "" }
+            }
             if ($sync.Controls["BorderReviewCleanupSummary"] -and $sync.Controls["TxtReviewCleanupSummary"]) {
                 $lc = if ($res.PSObject.Properties["LeftoverCleanup"]) { $res.LeftoverCleanup } else { $null }
                 if ($lc -and [int]$lc.TotalActions -gt 0) {

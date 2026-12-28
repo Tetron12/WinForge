@@ -277,16 +277,23 @@ function Resolve-WinForgeAutoWinget {
             $null = Enable-WinForgeFastWingetNetwork
         }
         if ((-not $SkipSourceUpdate) -and $sync -and (-not $sync.WingetSourceUpdated)) {
-            $sync.WingetSourceUpdated = $true
             $needsRefresh = -not (Test-WinForgeWingetSourceFresh -MaxAgeHours 12)
             if ($needsRefresh) {
                 try {
                     if (Test-WinForgeInternetConnection) {
+                        $global:LASTEXITCODE = 0
                         & winget.exe source update --disable-interactivity 2>$null | Out-Null
+                        if ($LASTEXITCODE -eq 0) {
+                            $sync.WingetSourceUpdated = $true
+                        } else {
+                            Write-WinForgeLog -Level "WARN" -Component "Winget" -Message "Background winget source update exited with code $LASTEXITCODE."
+                        }
                     }
                 } catch {
                     Write-WinForgeLog -Level "WARN" -Component "Winget" -Message "Background winget source update failed: $($_.Exception.Message)"
                 }
+            } else {
+                $sync.WingetSourceUpdated = $true
             }
         }
         return $true

@@ -319,9 +319,12 @@ function Invoke-WinForgeDisableDefender {
     }
 
     try {
+        $tamperProtected = $false
+        $mpPrefBlocked = $false
         if (Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue) {
             $st = Get-MpComputerStatus -ErrorAction SilentlyContinue
             if ($st -and $st.IsTamperProtected) {
+                $tamperProtected = $true
                 Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Windows Security Tamper Protection is ON. Turn off Tamper Protection in Windows Security settings first if real-time protection stays active."
             }
         }
@@ -330,6 +333,7 @@ function Invoke-WinForgeDisableDefender {
             try {
                 Set-MpPreference -DisableRealtimeMonitoring $true -DisableBehaviorMonitoring $true -DisableBlockAtFirstSeen $true -DisableIOAVProtection $true -DisableScriptScanning $true -DisableArchiveScanning $true -MAPSReporting Disabled -SubmitSamplesConsent NeverSend -ErrorAction Stop
             } catch {
+                $mpPrefBlocked = $true
                 Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Set-MpPreference was partially blocked (Tamper Protection may be active): $($_.Exception.Message)"
             }
         }
@@ -350,6 +354,10 @@ function Invoke-WinForgeDisableDefender {
             $null = Invoke-WinForgeDeepLeftoverCleanup -Defender
         }
 
+        if ($tamperProtected -and $mpPrefBlocked) {
+            Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Windows Defender policies & SmartScreen settings were written, but Tamper Protection blocked live protection changes."
+            return $false
+        }
         Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Windows Defender policies & SmartScreen disable configuration applied."
         return $true
     } catch {

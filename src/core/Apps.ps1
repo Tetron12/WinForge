@@ -1,5 +1,50 @@
 # WinForge App Suite - Unattended Batch Installer & Winget Engine
 
+function ConvertFrom-WinForgeJsonc {
+    <# Strips // line comments and /* */ block comments outside JSON string literals before ConvertFrom-Json. #>
+    param([AllowNull()][string]$Text)
+    if ([string]::IsNullOrEmpty($Text)) { return "" }
+    $sb = New-Object System.Text.StringBuilder $Text.Length
+    $inStr = $false
+    $esc = $false
+    $i = 0
+    $n = $Text.Length
+    while ($i -lt $n) {
+        $ch = $Text[$i]
+        if ($inStr) {
+            $null = $sb.Append($ch)
+            if ($esc) { $esc = $false }
+            elseif ($ch -eq '\') { $esc = $true }
+            elseif ($ch -eq '"') { $inStr = $false }
+            $i++
+            continue
+        }
+        if ($ch -eq '"') {
+            $inStr = $true
+            $null = $sb.Append($ch)
+            $i++
+            continue
+        }
+        if ($ch -eq '/' -and ($i + 1) -lt $n) {
+            $nx = $Text[$i + 1]
+            if ($nx -eq '/') {
+                $i += 2
+                while ($i -lt $n -and $Text[$i] -ne "`n" -and $Text[$i] -ne "`r") { $i++ }
+                continue
+            }
+            if ($nx -eq '*') {
+                $i += 2
+                while (($i + 1) -lt $n -and -not ($Text[$i] -eq '*' -and $Text[$i + 1] -eq '/')) { $i++ }
+                $i = if (($i + 1) -lt $n) { $i + 2 } else { $n }
+                continue
+            }
+        }
+        $null = $sb.Append($ch)
+        $i++
+    }
+    return $sb.ToString()
+}
+
 function Resolve-WinForgeWingetTarget {
     <# Normalizes Winget package IDs, separating msstore: prefixes into explicit --source msstore arguments. #>
     param([string]$RawId)
@@ -147,7 +192,7 @@ function Enable-WinForgeFastWingetNetwork {
             return $true
         }
         $raw = [System.IO.File]::ReadAllText($settingsPath, [System.Text.Encoding]::UTF8)
-        $cleanJson = [regex]::Replace($raw, '(?m)^\s*//.*$', '')
+        $cleanJson = ConvertFrom-WinForgeJsonc -Text $raw
         $obj = $cleanJson | ConvertFrom-Json -ErrorAction Stop
         if (-not $obj) { return $false }
         $curDl = ""

@@ -464,8 +464,10 @@ function Show-WinForgeUI {
                     $note = if ($res.ManualNotes -and @($res.ManualNotes).Count -gt 0) { " | " + (@($res.ManualNotes) -join ", ") } else { "" }
                     $sync.StatusText.Text = (Get-WinForgeText -Key "MsgUndoAllDone" -FormatArgs @([int]$res.RegistryRestored, [int]$res.ServicesRestored, [int]$res.OptionalRestored, [int]$res.Failed)) + $note
                 }
-                if ($sync.Controls["BtnReviewUndoAll"]) { $sync.Controls["BtnReviewUndoAll"].Visibility = [System.Windows.Visibility]::Collapsed }
-                if ($sync.Controls["BtnReviewRollback"]) { $sync.Controls["BtnReviewRollback"].Visibility = [System.Windows.Visibility]::Collapsed }
+                if ($res -and [int]$res.Failed -eq 0) {
+                    if ($sync.Controls["BtnReviewUndoAll"]) { $sync.Controls["BtnReviewUndoAll"].Visibility = [System.Windows.Visibility]::Collapsed }
+                    if ($sync.Controls["BtnReviewRollback"]) { $sync.Controls["BtnReviewRollback"].Visibility = [System.Windows.Visibility]::Collapsed }
+                }
                 Start-WinForgeAutoTweaksScan
             }
         })
@@ -486,7 +488,7 @@ function Show-WinForgeUI {
                 if ($sync.StatusText -and $res) {
                     $sync.StatusText.Text = Get-WinForgeText -Key "MsgSnapshotRestored" -FormatArgs @([int]$res.Restored, [int]$res.Failed)
                 }
-                if ($sync.Controls["BtnReviewRollback"]) { $sync.Controls["BtnReviewRollback"].Visibility = [System.Windows.Visibility]::Collapsed }
+                if ($res -and [int]$res.Failed -eq 0 -and $sync.Controls["BtnReviewRollback"]) { $sync.Controls["BtnReviewRollback"].Visibility = [System.Windows.Visibility]::Collapsed }
                 Start-WinForgeAutoTweaksScan
             }
         })
@@ -571,10 +573,13 @@ function Show-WinForgeUI {
         Register-WinForgeAppsEvents
         New-WinForgeLocalizedRuntimes
 
-        $elevState = Join-Path (Get-WinForgeTempDir) "elevate_state.json"
-        if (Test-Path -LiteralPath $elevState) {
-            $null = Import-WinForgeConfig -FilePath $elevState
-            Remove-Item -LiteralPath $elevState -Force -ErrorAction SilentlyContinue
+        $elevStateTemp = Join-Path (Get-WinForgeTempDir) "elevate_state.json"
+        $elevStateVerified = if ($env:WINFORGE_ELEVATE_STATE_FILE -and (Test-Path -LiteralPath $env:WINFORGE_ELEVATE_STATE_FILE)) { $env:WINFORGE_ELEVATE_STATE_FILE } else { "" }
+        if ($elevStateVerified) {
+            $null = Import-WinForgeConfig -FilePath $elevStateVerified
+            Remove-Item -LiteralPath $elevStateVerified -Force -ErrorAction SilentlyContinue
+            if (Test-Path -LiteralPath $elevStateTemp) { Remove-Item -LiteralPath $elevStateTemp -Force -ErrorAction SilentlyContinue }
+            $env:WINFORGE_ELEVATE_STATE_FILE = $null
             if ($null -ne $sync.ImportedWizardStep -and [int]$sync.ImportedWizardStep -gt 0) {
                 $sync.PendingStepJump = [int]$sync.ImportedWizardStep
             }
@@ -582,6 +587,14 @@ function Show-WinForgeUI {
                 $sync.PendingStepJump = 5
                 $sync.PendingQuickApply = $true
                 $sync.ImportedAutoApply = $false
+            }
+        } elseif (Test-Path -LiteralPath $elevStateTemp) {
+            # Unverified fallback state file: ignore AutoApply to prevent temp-file TOCTOU execution
+            $null = Import-WinForgeConfig -FilePath $elevStateTemp
+            Remove-Item -LiteralPath $elevStateTemp -Force -ErrorAction SilentlyContinue
+            $sync.ImportedAutoApply = $false
+            if ($null -ne $sync.ImportedWizardStep -and [int]$sync.ImportedWizardStep -gt 0) {
+                $sync.PendingStepJump = [int]$sync.ImportedWizardStep
             }
         } else {
             Set-WinForgeDefaultSelections -InitialSync
@@ -692,6 +705,8 @@ function Show-WinForgeUI {
                     $sync.StatusText.Text = Get-WinForgeText -Key "MsgProfileDroppedSummary" -FormatArgs @([System.IO.Path]::GetFileName($files[0]), $newAppCnt, ($twCnt + $debCnt))
                 }
                 if (Test-WinForgeStepReady -StepIndex 5) { Set-WinForgeWizardStep 5 } else { $sync.PendingStepJump = 5 }
+            } else {
+                Write-WinForgeLog -Level "WARN" -Component "Config" -Message "Dropped JSON file was not a recognized WinForge profile: $($files[0])"
             }
         }
     })

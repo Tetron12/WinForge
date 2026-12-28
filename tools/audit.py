@@ -7,6 +7,91 @@ import re
 import sys
 
 
+def strip_ps_comments(text: str) -> str:
+    """Strip PowerShell # line and <# ... #> block comments outside quoted strings/here-strings."""
+    out = []
+    i = 0
+    n = len(text)
+    in_sq = False
+    in_dq = False
+    in_here_sq = False
+    in_here_dq = False
+    while i < n:
+        ch = text[i]
+        if in_here_sq:
+            out.append(ch)
+            if ch == "'" and i + 1 < n and text[i + 1] == "@" and (i == 0 or text[i - 1] in "\r\n"):
+                out.append("@")
+                i += 2
+                in_here_sq = False
+                continue
+            i += 1
+            continue
+        if in_here_dq:
+            out.append(ch)
+            if ch == '"' and i + 1 < n and text[i + 1] == "@" and (i == 0 or text[i - 1] in "\r\n"):
+                out.append("@")
+                i += 2
+                in_here_dq = False
+                continue
+            i += 1
+            continue
+        if in_sq:
+            out.append(ch)
+            if ch == "'":
+                if i + 1 < n and text[i + 1] == "'":
+                    out.append("'")
+                    i += 2
+                    continue
+                in_sq = False
+            i += 1
+            continue
+        if in_dq:
+            out.append(ch)
+            if ch == "`" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if ch == '"':
+                in_dq = False
+            i += 1
+            continue
+        if ch == "@" and i + 1 < n and text[i + 1] == "'" and (i + 2 >= n or text[i + 2] in "\r\n"):
+            out.append("@'")
+            i += 2
+            in_here_sq = True
+            continue
+        if ch == "@" and i + 1 < n and text[i + 1] == '"' and (i + 2 >= n or text[i + 2] in "\r\n"):
+            out.append('@"')
+            i += 2
+            in_here_dq = True
+            continue
+        if ch == "'":
+            out.append(ch)
+            in_sq = True
+            i += 1
+            continue
+        if ch == '"':
+            out.append(ch)
+            in_dq = True
+            i += 1
+            continue
+        if ch == "<" and i + 1 < n and text[i + 1] == "#":
+            end = text.find("#>", i + 2)
+            if end == -1:
+                break
+            out.append(" ")
+            i = end + 2
+            continue
+        if ch == "#":
+            while i < n and text[i] not in "\r\n":
+                i += 1
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
 def main() -> int:
     root = pathlib.Path(__file__).resolve().parent.parent
     strict_keys = "--strict-keys" in sys.argv
@@ -15,13 +100,16 @@ def main() -> int:
         list((root / "src").rglob("*.ps1")) + [root / "tools" / "Compile.ps1"]
     )
     all_ps = ""
+    all_ps_nc = ""
     high_bytes = []
     for path in ps1_files:
         raw = path.read_bytes()
         hb = [b for b in raw if b > 127]
         if hb:
             high_bytes.append((str(path.relative_to(root)), len(hb)))
-        all_ps += "\n" + raw.decode("utf-8")
+        decoded = raw.decode("utf-8")
+        all_ps += "\n" + decoded
+        all_ps_nc += "\n" + strip_ps_comments(decoded)
 
     # Verify tests/WinForge.Tests.ps1 is valid UTF-8 with BOM (required by PS 5.1 for Turkish assertions)
     tests_path = root / "tests" / "WinForge.Tests.ps1"
@@ -38,9 +126,10 @@ def main() -> int:
     en_keys = list(locs["en-US"].keys())
     en_set = set(en_keys)
 
-    # 1. Production-only references (excluding tests/ so real dead code is never masked by test assertions)
-    prod_ref = all_ps + "\n" + xaml
-    fns = re.findall(r"(?m)^function\s+([A-Za-z0-9_-]+)", all_ps)
+    # 1. Production-only references (excluding comments & tests/ so real dead code is never masked)
+    xaml_nc = re.sub(r"<!--[\s\S]*?-->", " ", xaml)
+    prod_ref = all_ps_nc + "\n" + xaml_nc
+    fns = re.findall(r"(?m)^function\s+([A-Za-z0-9_-]+)", all_ps_nc)
     dead_fns_prod = [fn for fn in fns if len(re.findall(r"\b" + re.escape(fn) + r"\b", prod_ref)) < 2]
 
     # 1b. Undefined *-WinForge* function calls and hidden empty catch blocks (including inside strings/here-strings)

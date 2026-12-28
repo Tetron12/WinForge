@@ -159,7 +159,8 @@ function Invoke-WinForgeMaintenanceTask {
                 }
                 $netOk = ($ipCode -eq 0 -and $wsCode -eq 0)
                 $netLvl = if ($netOk) { "OK" } else { "WARN" }
-                Write-WinForgeLog -Level $netLvl -Component "Maintenance" -Message "DNS cache & network stack reset finished (ipconfig=$ipCode, netsh=$wsCode)."
+                $rebootNote = if (Test-WinForgeAdmin) { " (reboot recommended after Winsock reset)" } else { "" }
+                Write-WinForgeLog -Level $netLvl -Component "Maintenance" -Message "DNS cache & network stack reset finished (ipconfig=$ipCode, netsh=$wsCode)$rebootNote."
                 return $netOk
             }
         }
@@ -186,13 +187,27 @@ function Invoke-WinForgeSmartMaintenance {
         $wgOk = if (Get-Command Test-WinForgeWinget -ErrorAction SilentlyContinue) { Test-WinForgeWinget } else { $true }
         $hasNet = if (Get-Command Test-WinForgeInternetConnection -ErrorAction SilentlyContinue) { Test-WinForgeInternetConnection } else { $true }
         $wgFresh = if ($wgOk -and (Get-Command Test-WinForgeWingetSourceFresh -ErrorAction SilentlyContinue)) { Test-WinForgeWingetSourceFresh -MaxAgeHours 12 } else { $wgOk }
-        if (-not $wgOk -or ((-not $wgFresh) -and $hasNet)) {
+        if (-not $wgOk) {
             if ($DryRun) {
                 Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [SmartMaint] Winget repair/source reset needed (Ready=$wgOk, Fresh=$wgFresh)"
                 $wingetFixed = $true
             } else {
                 Write-WinForgeLog -Component "Maintenance" -Message "Smart Maintenance: refreshing or repairing Winget..."
                 $wingetFixed = [bool](Invoke-WinForgeMaintenanceTask -TaskKind "WingetReset")
+            }
+        } elseif ((-not $wgFresh) -and $hasNet) {
+            if ($DryRun) {
+                Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [SmartMaint] Winget source index stale (>12h); run winget source update (reset only on failure)"
+                $wingetFixed = $true
+            } else {
+                Write-WinForgeLog -Component "Maintenance" -Message "Smart Maintenance: Winget index is older than 12h; updating sources..."
+                $updCode = Invoke-WinForgeWingetCommand -ArgumentList @("source", "update", "--disable-interactivity") -Label "WingetSourceUpdate" -LogSummary
+                if ($updCode -eq 0) {
+                    $wingetFixed = $true
+                } else {
+                    Write-WinForgeLog -Level "WARN" -Component "Maintenance" -Message "Winget source update exited with code $updCode; running full source reset..."
+                    $wingetFixed = [bool](Invoke-WinForgeMaintenanceTask -TaskKind "WingetReset")
+                }
             }
         } else {
             Write-WinForgeLog -Level "INFO" -Component "Maintenance" -Message "Smart Maintenance: Winget is healthy; source reset skipped."

@@ -761,13 +761,16 @@ function New-WinForgeUndoState {
             if (Test-Path -LiteralPath $wgSettings) {
                 try {
                     $wgRaw = [System.IO.File]::ReadAllText($wgSettings, [System.Text.Encoding]::UTF8)
-                    $wgObj = ([regex]::Replace($wgRaw, '(?m)^\s*//.*$', '')) | ConvertFrom-Json -ErrorAction Stop
+                    $wgClean = if (Get-Command ConvertFrom-WinForgeJsonc -ErrorAction SilentlyContinue) { ConvertFrom-WinForgeJsonc -Text $wgRaw } else { [regex]::Replace($wgRaw, '(?m)^\s*//.*$', '') }
+                    $wgObj = $wgClean | ConvertFrom-Json -ErrorAction Stop
                     if ($wgObj -and $wgObj.PSObject.Properties["network"] -and $wgObj.network -and $wgObj.network.PSObject.Properties["downloader"]) {
                         $prevWingetDl = [string]$wgObj.network.downloader
                     } else {
                         $prevWingetDl = "__UNSET__"
                     }
                 } catch { <# Skip Winget settings backup when JSON cannot be parsed #> $null = $_ }
+            } else {
+                $prevWingetDl = "__FILE_ABSENT__"
             }
         }
 
@@ -812,6 +815,54 @@ function New-WinForgeUndoState {
     } catch {
         Write-WinForgeLog -Level "WARN" -Component "Undo" -Message "Could not save full undo state: $($_.Exception.Message)"
         return ""
+    }
+}
+
+function Get-WinForgeLatestUndoState {
+    <# Returns the newest undo_state_*.json file in the backups folder, or empty string if none exists. #>
+    try {
+        $dir = Get-WinForgeTweakSnapshotDir
+        if (-not $dir -or (-not (Test-Path -LiteralPath $dir))) { return "" }
+        $latest = Get-ChildItem -LiteralPath $dir -Filter "undo_state_*.json" -File -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTimeUtc -Descending |
+            Select-Object -First 1
+        if ($latest) { return $latest.FullName }
+    } catch { <# Return empty string when backups folder cannot be enumerated #> $null = $_ }
+    return ""
+}
+
+function Update-WinForgeUndoState {
+    <# Updates an existing undo_state_*.json with actually confirmed removed Appx IDs and succeeded optional components. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$UndoStatePath,
+        [AllowNull()][string[]]$RemovedAppxIds = $null,
+        [bool]$RemovedOneDrive = $false,
+        [bool]$RemovedEdge = $false,
+        [bool]$DisabledDefender = $false,
+        [bool]$RemovedXbox = $false,
+        [switch]$HasOptionalOutcomes
+    )
+    if ([string]::IsNullOrWhiteSpace($UndoStatePath) -or (-not (Test-Path -LiteralPath $UndoStatePath))) { return $false }
+    try {
+        $state = [System.IO.File]::ReadAllText($UndoStatePath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json -ErrorAction Stop
+        if (-not $state) { return $false }
+        if ($null -ne $RemovedAppxIds) {
+            $state.RemovedAppxIds = @($RemovedAppxIds | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        }
+        if ($HasOptionalOutcomes) {
+            $state.RemovedOptional = [PSCustomObject]@{
+                OneDrive = [bool]$RemovedOneDrive
+                Edge     = [bool]$RemovedEdge
+                Defender = [bool]$DisabledDefender
+                Xbox     = [bool]$RemovedXbox
+            }
+        }
+        $json = $state | ConvertTo-Json -Depth 6
+        [System.IO.File]::WriteAllText($UndoStatePath, $json, [System.Text.UTF8Encoding]::new($false))
+        return $true
+    } catch {
+        Write-WinForgeLog -Level "WARN" -Component "Undo" -Message "Could not update undo state '$UndoStatePath': $($_.Exception.Message)"
+        return $false
     }
 }
 
@@ -869,16 +920,45 @@ function Restore-WinForgeUndoState {
             if ($prevList.Count -gt 0) {
                 $anyDnsErr = $false
                 foreach ($ad in $prevList) {
+                    $alias = [string]$ad.InterfaceAlias
+                    $v4Prev = @($ad.IPv4 | Where-Object { $_ })
+                    $v6Prev = @($ad.IPv6 | Where-Object { $_ })
                     try {
-                        if ($ad.IsDhcp -or (@($ad.IPv4).Count -eq 0 -and @($ad.IPv6).Count -eq 0)) {
-                            Set-DnsClientServerAddress -InterfaceAlias ([string]$ad.InterfaceAlias) -ResetServerAddresses -ErrorAction Stop
+                        if ($ad.IsDhcp -or ($v4Prev.Count -eq 0 -and $v6Prev.Count -eq 0)) {
+                            try {
+                                Set-DnsClientServerAddress -InterfaceAlias $alias -ResetServerAddresses -ErrorAction Stop
+                            } catch {
+                                $global:LASTEXITCODE = 0
+                                $null = & netsh.exe interface ipv4 set dnsservers "name=$alias" source=dhcp 2>$null
+                                $rc4 = $LASTEXITCODE
+                                $global:LASTEXITCODE = 0
+                                $null = & netsh.exe interface ipv6 set dnsservers "name=$alias" source=dhcp 2>$null
+                                if ($rc4 -ne 0 -and $LASTEXITCODE -ne 0) { throw }
+                            }
                         } else {
-                            $combined = @($ad.IPv4) + @($ad.IPv6)
-                            Set-DnsClientServerAddress -InterfaceAlias ([string]$ad.InterfaceAlias) -ServerAddresses $combined -ErrorAction Stop
+                            $combined = @($v4Prev) + @($v6Prev)
+                            try {
+                                Set-DnsClientServerAddress -InterfaceAlias $alias -ServerAddresses $combined -ErrorAction Stop
+                            } catch {
+                                if ($v4Prev.Count -gt 0) {
+                                    try {
+                                        Set-DnsClientServerAddress -InterfaceAlias $alias -ServerAddresses $v4Prev -ErrorAction Stop
+                                    } catch {
+                                        $global:LASTEXITCODE = 0
+                                        $null = & netsh.exe interface ipv4 set dnsservers "name=$alias" static $v4Prev[0] primary 2>$null
+                                        if ($LASTEXITCODE -ne 0) { throw }
+                                        if ($v4Prev.Count -gt 1) {
+                                            $null = & netsh.exe interface ipv4 add dnsservers "name=$alias" $v4Prev[1] index=2 2>$null
+                                        }
+                                    }
+                                } else {
+                                    throw
+                                }
+                            }
                         }
                     } catch {
                         $anyDnsErr = $true
-                        Write-WinForgeLog -Level "WARN" -Component "Undo" -Message "Failed to restore DNS on '$($ad.InterfaceAlias)': $($_.Exception.Message)"
+                        Write-WinForgeLog -Level "WARN" -Component "Undo" -Message "Failed to restore DNS on '$alias': $($_.Exception.Message)"
                     }
                 }
                 Clear-DnsClientCache -ErrorAction SilentlyContinue
@@ -900,7 +980,7 @@ function Restore-WinForgeUndoState {
                             Remove-DnsClientDohServerAddress -ServerAddress $addr -ErrorAction SilentlyContinue
                         } else {
                             $origDoh = $prevDohMap[$addr]
-                            if (([string]$curDoh.DohTemplate -ne [string]$origDoh.DohTemplate) -or ([bool]$curDoh.AutoUpgrade -ne [bool]$origDoh.AutoUpgrade)) {
+                            if (([string]$curDoh.DohTemplate -ne [string]$origDoh.DohTemplate) -or ([bool]$curDoh.AutoUpgrade -ne [bool]$origDoh.AutoUpgrade) -or ([bool]$curDoh.AllowFallbackToUdp -ne [bool]$origDoh.AllowFallbackToUdp)) {
                                 Set-DnsClientDohServerAddress -ServerAddress $addr -DohTemplate ([string]$origDoh.DohTemplate) -AllowFallbackToUdp ([bool]$origDoh.AllowFallbackToUdp) -AutoUpgrade ([bool]$origDoh.AutoUpgrade) -ErrorAction SilentlyContinue | Out-Null
                             }
                         }
@@ -957,8 +1037,20 @@ function Restore-WinForgeUndoState {
         } elseif (Test-Path -LiteralPath $wgSettings) {
             try {
                 $wgRaw = [System.IO.File]::ReadAllText($wgSettings, [System.Text.Encoding]::UTF8)
-                $wgObj = ([regex]::Replace($wgRaw, '(?m)^\s*//.*$', '')) | ConvertFrom-Json -ErrorAction Stop
-                if ($wgObj -and $wgObj.PSObject.Properties["network"] -and $wgObj.network) {
+                $wgClean = if (Get-Command ConvertFrom-WinForgeJsonc -ErrorAction SilentlyContinue) { ConvertFrom-WinForgeJsonc -Text $wgRaw } else { [regex]::Replace($wgRaw, '(?m)^\s*//.*$', '') }
+                $wgObj = $wgClean | ConvertFrom-Json -ErrorAction Stop
+                if ($prevDl -eq "__FILE_ABSENT__") {
+                    $topProps = @($wgObj.PSObject.Properties.Name)
+                    $onlyWinForgeTop = (@($topProps | Where-Object { $_ -notin @('$schema', 'network') }).Count -eq 0)
+                    $netProps = @(if ($wgObj.PSObject.Properties["network"] -and $wgObj.network) { $wgObj.network.PSObject.Properties | ForEach-Object { $_.Name } })
+                    if ($onlyWinForgeTop -and $netProps.Count -eq 1 -and $netProps[0] -eq "downloader" -and ([string]$wgObj.network.downloader -eq "wininet")) {
+                        Remove-Item -LiteralPath $wgSettings -Force -ErrorAction Stop
+                    } elseif ($wgObj -and $wgObj.PSObject.Properties["network"] -and $wgObj.network -and ([string]$wgObj.network.downloader -eq "wininet")) {
+                        $wgObj.network.PSObject.Properties.Remove("downloader")
+                        if (@($wgObj.network.PSObject.Properties).Count -eq 0) { $wgObj.PSObject.Properties.Remove("network") }
+                        [System.IO.File]::WriteAllText($wgSettings, ($wgObj | ConvertTo-Json -Depth 6), [System.Text.UTF8Encoding]::new($false))
+                    }
+                } elseif ($wgObj -and $wgObj.PSObject.Properties["network"] -and $wgObj.network) {
                     if ($prevDl -eq "__UNSET__") {
                         $wgObj.network.PSObject.Properties.Remove("downloader")
                     } else {

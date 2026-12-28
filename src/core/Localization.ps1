@@ -246,14 +246,16 @@ function Set-WinForgeLocale {
     if (-not $sync.Form) { return $resolved }
 
     $applyUi = {
-        $visited = New-Object 'System.Collections.Generic.HashSet[int]'
+        $visited = New-Object 'System.Runtime.CompilerServices.ConditionalWeakTable[object, object]'
+        $visitedMarker = New-Object object
         $queue = New-Object System.Collections.Queue
         $queue.Enqueue($sync.Form)
         while ($queue.Count -gt 0) {
             $node = $queue.Dequeue()
             if ($null -eq $node) { continue }
-            $hash = [System.Runtime.CompilerServices.RuntimeHelpers]::GetHashCode($node)
-            if (-not $visited.Add($hash)) { continue }
+            $existingVal = $null
+            if ($visited.TryGetValue($node, [ref]$existingVal)) { continue }
+            $visited.Add($node, $visitedMarker)
 
             if ($node -is [System.Windows.FrameworkElement] -and $node.Tag -is [string]) {
                 if ($node.Tag.StartsWith("loc:")) {

@@ -1742,6 +1742,96 @@ $minifier70 = ($compSrc70 -match 'function Remove-WinForgeJsonWhitespace')
 $a11y70 = (([regex]::Matches($xamlSrc70, 'AutomationProperties\.Name=')).Count -ge 11)
 Assert-True ($elevFix70 -and $rpRestore70 -and $pkgCheck70 -and $wgWire70 -and $minifier70 -and $a11y70) "Wave 70: Elevation -WorkDir fix, RestorePoint frequency restore, Winget digest/signature verification, JSON minify & XAML A11y verified"
 
+# 71. Log queue routing, ReparsePoint guard, deps signature check, JSONC, Defender Tamper status, Undo accuracy, Retry guard, GPU verification & headless -RestoreUndo
+$coreSrc71  = Get-Content -LiteralPath (Join-Path $root "src\core\Core.ps1") -Raw
+$startSrc71 = Get-Content -LiteralPath (Join-Path $root "src\start.ps1") -Raw
+$debSrc71   = Get-Content -LiteralPath (Join-Path $root "src\core\Debloat.ps1") -Raw
+$clnSrc71   = Get-Content -LiteralPath (Join-Path $root "src\core\Cleanup.ps1") -Raw
+$wizSrc71   = Get-Content -LiteralPath (Join-Path $root "src\ui\UI.Wizard.ps1") -Raw
+$mainSrc71  = Get-Content -LiteralPath (Join-Path $root "src\main.ps1") -Raw
+$logFix71 = ($coreSrc71 -match 'Add-WinForgeUiLogEntry -Line \$line[\s\S]*?\} catch \{[\s\S]*?PendingLogQueue"\]\.Enqueue[\s\S]*?\} else \{[\s\S]*?PendingLogQueue"\]\.Enqueue')
+$reparse71 = ($startSrc71 -match 'FileAttributes\]::ReparsePoint') -and ($startSrc71 -match '\[switch\]\$RestoreUndo')
+$depsSig71 = ($coreSrc71 -match '\$candidateDeps[\s\S]*?Test-WinForgeDownloadedPackage -FilePath \$dp -RequireMicrosoftSignature')
+$jsoncIn71 = "{`n  // line comment`n  `"`$schema`": `"https://aka.ms/winget-settings.schema.json`", /* block */`n  `"network`": { `"downloader`": `"wininet`" } // trailing`n}"
+$jsoncObj71 = (ConvertFrom-WinForgeJsonc -Text $jsoncIn71) | ConvertFrom-Json
+$jsoncOk71 = ($jsoncObj71.'$schema' -eq "https://aka.ms/winget-settings.schema.json") -and ($jsoncObj71.network.downloader -eq "wininet")
+$defHonest71 = ($debSrc71 -match '\$tamperProtected -and \$mpPrefBlocked')
+$dohDns71 = ($clnSrc71 -match 'AllowFallbackToUdp -ne \[bool\]\$origDoh\.AllowFallbackToUdp') -and ($clnSrc71 -match 'netsh\.exe interface ipv4 set dnsservers') -and ($clnSrc71 -match '__FILE_ABSENT__')
+$retryGpu71 = ($wizSrc71 -match 'if \(-not \$IsRetryMode -and -not \$sync\.CancelSetupRequested') -and ($wizSrc71 -match 'if \(-not \$isRetryRes\)') -and ($wizSrc71 -match 'gpuVerified = Test-WinForgeWingetPackageInstalled') -and ($mainSrc71 -match 'Test-WinForgeWingetPackageInstalled -RawId \$gPkg')
+$hlUndo71 = ($mainSrc71 -match 'if \(\$RestoreUndo\)') -and ($mainSrc71 -match 'Update-WinForgeUndoState') -and ($wizSrc71 -match 'Update-WinForgeUndoState')
+$undoRound71 = $false
+$undoPath71 = New-WinForgeUndoState -RemoveOneDrive $true -RemoveEdge $true -RemovedAppxIds @("Fake.PlannedApp")
+try {
+    if ($undoPath71 -and (Test-Path -LiteralPath $undoPath71)) {
+        $updOk71 = Update-WinForgeUndoState -UndoStatePath $undoPath71 -RemovedAppxIds @("Fake.ConfirmedApp") -RemovedOneDrive $true -RemovedEdge $false -DisabledDefender $false -RemovedXbox $false -HasOptionalOutcomes
+        $latest71 = Get-WinForgeLatestUndoState
+        $st71 = Get-Content -LiteralPath $undoPath71 -Raw | ConvertFrom-Json
+        $undoRound71 = $updOk71 -and ($latest71 -eq $undoPath71) -and ($st71.RemovedOptional.OneDrive -eq $true) -and ($st71.RemovedOptional.Edge -eq $false) -and (@($st71.RemovedAppxIds) -contains "Fake.ConfirmedApp") -and (@($st71.RemovedAppxIds) -notcontains "Fake.PlannedApp")
+    }
+} finally {
+    if ($undoPath71 -and (Test-Path -LiteralPath $undoPath71)) { Remove-Item -LiteralPath $undoPath71 -Force -ErrorAction SilentlyContinue }
+}
+Assert-True ($logFix71 -and $reparse71 -and $depsSig71 -and $jsoncOk71 -and $defHonest71 -and $dohDns71 -and $retryGpu71 -and $hlUndo71 -and $undoRound71) "Wave 71: Log queue routing, ReparsePoint guard, deps signature check, JSONC, Defender Tamper status, Undo accuracy, Retry guard, GPU verification & headless -RestoreUndo verified"
+
+# 72. Behavioral tests: elevate_state SHA-256 pinning, invalid JSON rejection, Winget __FILE_ABSENT__ roundtrip, Undo partial-fail UX, ConditionalWeakTable, GpuAdvisor COM/source & StartupManager logs
+$badCfg72 = Join-Path (Get-WinForgeTempDir) "not_a_profile_72.json"
+$invalidRej72 = $false
+$prevOver72 = $sync.UserOverrodeSelections
+$prevTwSet72 = $sync.SelectedTweakIds
+try {
+    [System.IO.File]::WriteAllText($badCfg72, '{"name":"random-package","version":"1.0.0"}', [System.Text.UTF8Encoding]::new($false))
+    $sync.UserOverrodeSelections = $false
+    $sync.SelectedTweakIds = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $null = $sync.SelectedTweakIds.Add("KeepMe_72")
+    $impBad72 = Import-WinForgeConfig -FilePath $badCfg72
+    $invalidRej72 = (-not $impBad72) -and (-not $sync.UserOverrodeSelections) -and $sync.SelectedTweakIds.Contains("KeepMe_72")
+} finally {
+    $sync.UserOverrodeSelections = $prevOver72
+    $sync.SelectedTweakIds = $prevTwSet72
+    Remove-Item -LiteralPath $badCfg72 -Force -ErrorAction SilentlyContinue
+}
+
+$wgRound72 = $false
+$origLocal72 = $env:LOCALAPPDATA
+$fakeLocal72 = Join-Path (Get-WinForgeTempDir) "fake_local_72"
+$fakeState72 = Join-Path $fakeLocal72 "Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState"
+$fakeSet72 = Join-Path $fakeState72 "settings.json"
+$undoWg72 = ""
+try {
+    New-Item -ItemType Directory -Force -Path $fakeState72 | Out-Null
+    $env:LOCALAPPDATA = $fakeLocal72
+    $undoWg72 = New-WinForgeUndoState
+    $enOk72 = Enable-WinForgeFastWingetNetwork
+    $created72 = Test-Path -LiteralPath $fakeSet72
+    $null = Restore-WinForgeUndoState -UndoStatePath $undoWg72
+    $removedClean72 = (-not (Test-Path -LiteralPath $fakeSet72))
+
+    # Re-create with extra user key; undo must remove only network.downloader and keep file
+    [System.IO.File]::WriteAllText($fakeSet72, '{"$schema":"https://aka.ms/winget-settings.schema.json","network":{"downloader":"wininet"},"telemetry":{"disable":true}}', [System.Text.UTF8Encoding]::new($false))
+    $null = Restore-WinForgeUndoState -UndoStatePath $undoWg72
+    $keptUser72 = Test-Path -LiteralPath $fakeSet72
+    $keptObj72 = if ($keptUser72) { (Get-Content -LiteralPath $fakeSet72 -Raw | ConvertFrom-Json) } else { $null }
+    $userKeyOk72 = ($null -ne $keptObj72) -and ($keptObj72.telemetry.disable -eq $true) -and (-not $keptObj72.PSObject.Properties["network"])
+    $wgRound72 = $enOk72 -and $created72 -and $removedClean72 -and $userKeyOk72
+} finally {
+    $env:LOCALAPPDATA = $origLocal72
+    if ($undoWg72 -and (Test-Path -LiteralPath $undoWg72)) { Remove-Item -LiteralPath $undoWg72 -Force -ErrorAction SilentlyContinue }
+    if (Test-Path -LiteralPath $fakeLocal72) { Remove-Item -LiteralPath $fakeLocal72 -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+$startSrc72 = Get-Content -LiteralPath (Join-Path $root "src\start.ps1") -Raw
+$chromeSrc72 = Get-Content -LiteralPath (Join-Path $root "src\ui\UI.Chrome.ps1") -Raw
+$uiSrc72 = Get-Content -LiteralPath (Join-Path $root "src\ui\UI.ps1") -Raw
+$locSrc72 = Get-Content -LiteralPath (Join-Path $root "src\core\Localization.ps1") -Raw
+$gpuSrc72 = Get-Content -LiteralPath (Join-Path $root "src\core\GpuAdvisor.ps1") -Raw
+$stSrc72 = Get-Content -LiteralPath (Join-Path $root "src\core\StartupManager.ps1") -Raw
+$statePin72 = ($startSrc72 -match 'ExpectedStateHash') -and ($startSrc72 -match 'WINFORGE_ELEVATE_STATE_FILE') -and ($chromeSrc72 -match '-ExpectedStateHash \$stateHash') -and ($uiSrc72 -match 'WINFORGE_ELEVATE_STATE_FILE') -and ($uiSrc72 -match 'Unverified fallback state file')
+$undoBtn72 = ($uiSrc72 -match 'if \(\$res -and \[int\]\$res\.Failed -eq 0\)') -and ($uiSrc72 -match 'if \(\$res -and \[int\]\$res\.Failed -eq 0 -and \$sync\.Controls\["BtnReviewRollback"\]\)')
+$cwt72 = ($locSrc72 -match 'ConditionalWeakTable') -and ($locSrc72 -notmatch 'RuntimeHelpers\]::GetHashCode')
+$gpuOk72 = ($gpuSrc72 -match 'ReleaseComObject\(\$comObj\)') -and ($gpuSrc72 -match '--source winget') -and ($gpuSrc72 -match 'OutputEncoding = \[System\.Text\.Encoding\]::UTF8')
+$stLog72 = ($stSrc72 -match 'Failed to enumerate startup folder') -and ($stSrc72 -match 'Failed to enumerate scheduled logon tasks')
+Assert-True ($invalidRej72 -and $wgRound72 -and $statePin72 -and $undoBtn72 -and $cwt72 -and $gpuOk72 -and $stLog72) "Wave 72: elevate_state SHA-256 pinning, invalid JSON rejection, Winget __FILE_ABSENT__ roundtrip, Undo partial-fail UX, ConditionalWeakTable, GpuAdvisor COM/source & StartupManager logs verified"
+
 if ($script:WfDistRunspace) {
     try { $script:WfDistRunspace.Close(); $script:WfDistRunspace.Dispose() } catch { }
 }

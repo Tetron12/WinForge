@@ -99,7 +99,13 @@ function Write-WinForgeLog {
         if ($sync["Form"].Dispatcher.CheckAccess()) {
             try {
                 Add-WinForgeUiLogEntry -Line $line
-            } catch { <# Fall back to PendingLogQueue when UI thread is unavailable #> $null = $_ }
+            } catch {
+                if (-not $sync["PendingLogQueue"]) {
+                    $sync["PendingLogQueue"] = [System.Collections.Concurrent.ConcurrentQueue[hashtable]]::new()
+                }
+                $sync["PendingLogQueue"].Enqueue(@{ Line = $line })
+            }
+        } else {
             if (-not $sync["PendingLogQueue"]) {
                 $sync["PendingLogQueue"] = [System.Collections.Concurrent.ConcurrentQueue[hashtable]]::new()
             }
@@ -619,9 +625,15 @@ function Repair-WinForgeWinget {
                         }
                         Expand-Archive -Path $depZip -DestinationPath $depDir -Force
                         $arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64" -or $env:PROCESSOR_ARCHITEW6432 -eq "ARM64") { "arm64" } elseif ([Environment]::Is64BitOperatingSystem) { "x64" } else { "x86" }
-                        $depPaths = @(Get-ChildItem -LiteralPath $depDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object {
+                        $candidateDeps = @(Get-ChildItem -LiteralPath $depDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object {
                             $_.Extension -in @(".appx", ".msix") -and ($_.FullName -match "\\$arch\\" -or $_.Name -match "_$arch")
                         } | ForEach-Object { $_.FullName })
+                        foreach ($dp in $candidateDeps) {
+                            if (-not (Test-WinForgeDownloadedPackage -FilePath $dp -RequireMicrosoftSignature)) {
+                                throw "Winget dependency package failed Microsoft signature check: $(Split-Path -Leaf $dp)"
+                            }
+                        }
+                        $depPaths = $candidateDeps
                     } catch {
                         Write-WinForgeLog -Level "WARN" -Component "Winget" -Message "Winget dependency download/extract skipped: $($_.Exception.Message)"
                     }
@@ -859,6 +871,22 @@ function Import-WinForgeConfig {
             throw "Configuration file not found: $FilePath"
         }
         $cfg = [System.IO.File]::ReadAllText($FilePath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        if (-not $cfg) {
+            throw "Configuration file is empty or invalid JSON: $FilePath"
+        }
+        $knownKeys = @(
+            "Apps", "CustomApps", "RuntimeIds", "Tweaks", "Debloat", "OneDrive", "RemoveEdge",
+            "DisableDefender", "RemoveXbox", "CleanCache", "DisableNewStartup", "CleanNewShortcuts",
+            "ComputerName", "Dns", "UpdatePolicy", "PowerPlanGuid", "Hibernation", "HostsGuard",
+            "SmartMaintenance", "ServiceModes", "GpuPrimaryTool", "GpuDdu", "Locale"
+        )
+        $hasKnownKey = $false
+        foreach ($kk in $knownKeys) {
+            if ($cfg.PSObject.Properties[$kk]) { $hasKnownKey = $true; break }
+        }
+        if (-not $hasKnownKey) {
+            throw "File does not contain any recognized WinForge profile fields: $FilePath"
+        }
         $appSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
         $twSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
         $debSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)

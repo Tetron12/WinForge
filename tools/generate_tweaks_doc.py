@@ -26,7 +26,7 @@ def main() -> int:
     lines = [
         "# WinForge Tweaks Reference",
         "",
-        f"Auto-generated from `config/tweaks.json` ({len(rows)} tweaks) via `python tools/generate_tweaks_doc.py`. Every registry change is backed up to `%TEMP%\\WinForge\\backups\\` before applying and can be rolled back with `-RestoreSnapshot` or `-Revert`.",
+        f"Auto-generated from `config/tweaks.json` ({len(rows)} tweaks) via `python tools/generate_tweaks_doc.py`. Every registry change is backed up to `%TEMP%\\WinForge\\backups\\` before applying and can be rolled back with `-RestoreSnapshot`, `-RestoreUndo`, or `-Revert`.",
         "",
         "| ID | Category | Title | Default | Reversible | Description |",
         "| --- | --- | --- | :---: | :---: | --- |",

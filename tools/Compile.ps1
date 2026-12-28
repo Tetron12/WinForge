@@ -113,15 +113,16 @@ foreach ($lf in $i18nFiles) {
     $minI18n = Remove-WinForgeJsonWhitespace -JsonText $rawI18n
     $rawBytes = $utf8Read.GetBytes($minI18n)
     $msOut = New-Object System.IO.MemoryStream
-    $gzOut = New-Object System.IO.Compression.GZipStream ($msOut, [System.IO.Compression.CompressionLevel]::Optimal)
+    $gzOut = New-Object System.IO.Compression.GZipStream ($msOut, [System.IO.Compression.CompressionLevel]::Optimal, $true)
     $gzOut.Write($rawBytes, 0, $rawBytes.Length)
     $gzOut.Dispose()
     $b64Gz = [Convert]::ToBase64String($msOut.ToArray())
     $msOut.Dispose()
     $deferredLines.Add("        `$sync.LazyGzipConfigs['catalog_i18n_$($lf.BaseName)'] = '$b64Gz'")
 }
+$cliSkipCond = '(-not ($Headless -or $DryRun -or $Revert -or $RestoreSnapshot -or $RestoreUndo -or $Maintenance -or $PowerPlan -or $ComputerName -or $Config))'
 if ($skipForCliLines.Count -gt 0 -or $deferredLines.Count -gt 0) {
-    $null = $sb.Append("    if (-not `$Headless) {`r`n")
+    $null = $sb.Append("    if $cliSkipCond {`r`n")
     foreach ($sl in $skipForCliLines) { $null = $sb.Append($sl).Append("`r`n") }
     foreach ($dl in $deferredLines) { $null = $sb.Append($dl).Append("`r`n") }
     $null = $sb.Append("    }`r`n")
@@ -138,7 +139,7 @@ $assetsObj = [ordered]@{
     EdgePng     = 'iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAACXBIWXMAAAsTAAALEwEAmpwYAAAEuklEQVR4nO2cbUwUVxTGn92dWYZl90NAAYugLKgY/8C0RmvTtqmm2n6QpsQ2tTZJ/2ht2qaNSY1/9F+b5p/6q0mV1F+N9YMaI5Q00Q+aFBRjQFEK0hVBpCwuFBCFXaBs2X1655nF6OywMMzZ3ZmH3P2SnZn7zr3n7O7uPXPOfe+dK8BqtVqtVqvVarVarVar1Wq1Wq1W658sS1/N6y0tLcvL34n/1L/l+b7nS6n+W0/i9Y/c84+pL77uS03K53839b3q46l0v+m+5kO50uN/rB58nV/zG0q9l5r/u6tP9rT2bL1uV3fV59fP6eG2b1u/L2nM4cL352/H6M9p9/7P+U5h5+79v6/zM0d/v9P6e5L14aW5S3L1jS/7v/K82N2r4X+p59Yvz685k5p9f/7b6T/H9/q/O/nS58cU/5M7L4g39j51+3+n49W/9P/T+P3v+c7h5f5b2mO6L18b279K/cW393c+p31y/7f7t5z4z/qP9rX7u/O3n/p9j5v/l/wN/3/m2b+X5/hX3/l79v9f7f9e/nfr+9u8D+X8G8X7f9e/uB79T+B/oL7f+z/k+q/x1B7b/z+e96x0R6uP+71z9N/t3hL9sL/r+l9d/rS9P9u3qH0+s/n2nH0cD5/3+u/r7wF9657vK9p/+36p/g2v2B4F55r7/kG9e/O3r8r6M6vL58L2H9f/V7v9l9P/j/P+X3u3/t/q/p9J/9/9l/f+p55f+H4T/Z/6N/h4Y/j+H/L/k/4N/j9D/3fL+n+j3/p9h/9b/S/4/7+j/43j/69v/7/+l/z8B+F6wX8B1hA+5K68AAAAASUVORK5CYII='
 }
 $assetsJson = $assetsObj | ConvertTo-Json -Compress
-$null = $sb.Append("if (-not `$Help -and -not `$Headless) {`r`n`$sync.configs.assets = @'`r`n")
+$null = $sb.Append("if (-not `$Help -and $cliSkipCond) {`r`n`$sync.configs.assets = @'`r`n")
 $null = $sb.Append($assetsJson)
 $null = $sb.Append("`r`n'@ | ConvertFrom-Json`r`n}`r`n")
 
@@ -188,7 +189,9 @@ $null = $sb.Insert(0, $cmdHeader)
 $compileSw.Stop()
 $cmdSizeKB = [math]::Round((Get-Item -LiteralPath $cmdFile).Length / 1KB, 1)
 $elapsedSec = [math]::Round($compileSw.Elapsed.TotalSeconds, 2)
+$cmdSha256 = (Get-FileHash -LiteralPath $cmdFile -Algorithm SHA256).Hash.ToLowerInvariant()
 Write-Output "Compiled standalone WinForge.cmd ($cmdSizeKB KB) in ${elapsedSec}s -> $cmdFile"
+Write-Output "SHA-256: $cmdSha256"
 
 if ($Run) {
     & cmd.exe /c "`"$cmdFile`""

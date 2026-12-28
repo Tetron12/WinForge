@@ -51,7 +51,7 @@ function Get-WinForgeGpuVramMB {
                 }
             }
         }
-    } catch { <# Return fallback bytes when image decode fails #> $null = $_ }
+    } catch { <# Fall back to AdapterRAM bytes when registry qwMemorySize query fails #> $null = $_ }
 
     if ($null -ne $FallbackBytes) {
         $fb = if ($FallbackBytes -is [int]) {
@@ -71,6 +71,9 @@ function Get-WinForgeGpuVramMB {
 function Get-WinForgeWindowsUpdateGpuOffers {
     param([int]$TimeoutSeconds = 8)
     $offers = @()
+    $session = $null
+    $searcher = $null
+    $job = $null
     try {
         $session = New-Object -ComObject Microsoft.Update.Session
         $searcher = $session.CreateUpdateSearcher()
@@ -93,6 +96,13 @@ function Get-WinForgeWindowsUpdateGpuOffers {
             try { $job.RequestAbort() } catch { <# Best-effort WU search abort #> $null = $_ }
         }
     } catch { <# Return empty list when Windows Update GPU query fails #> $null = $_ }
+    finally {
+        foreach ($comObj in @($job, $searcher, $session)) {
+            if ($comObj) {
+                try { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($comObj) | Out-Null } catch { <# Best-effort COM release #> $null = $_ }
+            }
+        }
+    }
     return $offers
 }
 
@@ -107,7 +117,7 @@ function Get-WinForgeOnlineNvidiaLatest {
                 Version = [string]$d.Version
             }
         }
-    } catch { <# Return null when cached driver version cannot be parsed #> $null = $_ }
+    } catch { <# Return null when NVIDIA online driver lookup fails or times out #> $null = $_ }
     return $null
 }
 
@@ -116,12 +126,21 @@ function Get-WinForgeWingetPackageLatestVersion {
     param([Parameter(Mandatory = $true)][string]$PackageId)
     if (-not (Get-Command Test-WinForgeWinget -ErrorAction SilentlyContinue)) { return "" }
     if (-not (Test-WinForgeWinget)) { return "" }
+    $prevEnc = $null
     try {
-        $raw = & winget.exe show --id $PackageId --exact --accept-source-agreements --disable-interactivity 2>$null
+        try {
+            $prevEnc = [Console]::OutputEncoding
+            [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+        } catch { <# Non-interactive hosts may disallow OutputEncoding changes #> $null = $_ }
+        $raw = & winget.exe show --id $PackageId --exact --source winget --accept-source-agreements --disable-interactivity 2>$null
+        if ($LASTEXITCODE -ne 0) { return "" }
         foreach ($line in $raw) {
             if ($line -match '^\s*Version:\s*(.+)$') { return $Matches[1].Trim() }
         }
     } catch { <# Return empty version when winget show fails #> $null = $_ }
+    finally {
+        if ($prevEnc) { try { [Console]::OutputEncoding = $prevEnc } catch { <# Best-effort encoding restore #> $null = $_ } }
+    }
     return ""
 }
 

@@ -165,8 +165,18 @@ function Invoke-WinForgeElevate {
     $statePath = Join-Path $workDir "elevate_state.json"
     try {
         $sync["PendingAutoApplyAfterElevate"] = [bool]$AutoApply
+        $stateHash = ""
         if (Get-Command Export-WinForgeConfig -ErrorAction SilentlyContinue) {
-            $null = Export-WinForgeConfig -FilePath $statePath
+            $exportedOk = Export-WinForgeConfig -FilePath $statePath
+            if ($exportedOk -and (Test-Path -LiteralPath $statePath)) {
+                $shaSt = [System.Security.Cryptography.SHA256]::Create()
+                try {
+                    $stBytes = [System.IO.File]::ReadAllBytes($statePath)
+                    $stateHash = [BitConverter]::ToString($shaSt.ComputeHash($stBytes)).Replace("-", "").ToLowerInvariant()
+                } finally {
+                    $shaSt.Dispose()
+                }
+            }
         }
         $psCmd = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
         $locArg = if ($sync.CurrentLocale) { $sync.CurrentLocale } else { "en-US" }
@@ -174,7 +184,7 @@ function Invoke-WinForgeElevate {
         $elevParams = @{ Locale = $locArg }
         if ($isDryGui) { $elevParams["DryRunGui"] = $true }
         if (Get-Command New-WinForgeElevationCommand -ErrorAction SilentlyContinue) {
-            $encCmd = New-WinForgeElevationCommand -ScriptPath $entry -Parameters $elevParams
+            $encCmd = New-WinForgeElevationCommand -ScriptPath $entry -Parameters $elevParams -StatePath $statePath -ExpectedStateHash $stateHash
         } else {
             Write-WinForgeLog -Level "ERROR" -Component "Elevation" -Message "SHA-256 elevation builder unavailable; aborting unpinned elevation."
             return $false

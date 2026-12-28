@@ -143,7 +143,7 @@ function Get-WinForgeStartupItems {
                 }
             }
         } catch {
-            Write-WinForgeLog -Level "WARN" -Component "Startup" -Message "Failed to enumerate startup registry key: $($_.Exception.Message)"
+            Write-WinForgeLog -Level "WARN" -Component "Startup" -Message "Failed to enumerate startup folder '$($fs.FolderPath)': $($_.Exception.Message)"
         }
     }
 
@@ -178,7 +178,7 @@ function Get-WinForgeStartupItems {
                 }
             }
         } catch {
-            Write-WinForgeLog -Level "WARN" -Component "Startup" -Message "Failed to enumerate startup registry key: $($_.Exception.Message)"
+            Write-WinForgeLog -Level "WARN" -Component "Startup" -Message "Failed to enumerate scheduled logon tasks: $($_.Exception.Message)"
         }
     }
 
@@ -219,7 +219,7 @@ function Set-WinForgeStartupItemState {
         Write-WinForgeLog -Level "WARN" -Component "Startup" -Message "Startup entry '$($StartupItem.Name)' ($($StartupItem.ScopeLabel)) does not support disable/enable toggle; remove it instead."
         return $false
     }
-    if (-not $StartupItem -or -not $valName) {
+    if (-not $valName) {
         return $false
     }
     if ($StartupItem.RequiresAdm -and (-not (Test-WinForgeAdmin))) {

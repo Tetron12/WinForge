@@ -25,6 +25,8 @@
     Optional Winget installation scope override for headless runs (user or machine).
 .PARAMETER RestoreSnapshot
     Restores registry entries from the most recent pre-WinForge backup snapshot in headless mode.
+.PARAMETER RestoreUndo
+    Restores the most recent full pre-WinForge undo state (registry, hosts, DNS/DoH, power, services, tasks, hibernation) in headless mode.
 .PARAMETER PowerPlan
     Optional Windows power plan GUID (or 'ULTIMATE') to activate in headless mode.
 .PARAMETER Maintenance
@@ -58,6 +60,7 @@ param(
     [ValidateSet("", "user", "machine")]
     [string]$WingetScope = "",
     [switch]$RestoreSnapshot,
+    [switch]$RestoreUndo,
     [string]$PowerPlan = "",
     [ValidateSet("", "SystemHealth", "WingetReset", "NetworkFlush")]
     [string]$Maintenance = "",
@@ -141,7 +144,9 @@ function New-WinForgeElevationCommand {
     param(
         [string]$ScriptPath,
         [hashtable]$Parameters = @{},
-        [switch]$HeadlessMode
+        [switch]$HeadlessMode,
+        [string]$StatePath = "",
+        [string]$ExpectedStateHash = ""
     )
 
     $expectedHash = ""
@@ -181,11 +186,13 @@ function New-WinForgeElevationCommand {
     }
 
     $launchData = @{
-        ScriptPath    = $ScriptPath
-        CmdSourcePath = $cmdSourcePath
-        ExpectedHash  = $expectedHash
-        Parameters    = $Parameters
-        Headless      = [bool]$HeadlessMode
+        ScriptPath        = $ScriptPath
+        CmdSourcePath     = $cmdSourcePath
+        ExpectedHash      = $expectedHash
+        Parameters        = $Parameters
+        Headless          = [bool]$HeadlessMode
+        StatePath         = $StatePath
+        ExpectedStateHash = $ExpectedStateHash
     }
     $serialized = [System.Management.Automation.PSSerializer]::Serialize($launchData)
     $payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($serialized))
@@ -238,6 +245,10 @@ if (`$isElevated) {
         if (-not (Test-Path -LiteralPath `$d)) {
             New-Item -ItemType Directory -Force -Path `$d | Out-Null
         }
+        `$dItem = Get-Item -LiteralPath `$d -Force -ErrorAction Stop
+        if (`$dItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+            throw "WinForge elevation aborted: staging directory '`$d' is a symlink/junction."
+        }
         `$acl = New-Object System.Security.AccessControl.DirectorySecurity
         `$acl.SetAccessRuleProtection(`$true, `$false)
         `$sysSid = New-Object System.Security.Principal.SecurityIdentifier('S-1-5-18')
@@ -252,9 +263,34 @@ if (`$isElevated) {
     `$cleanupPath = `$runPath
 }
 
+`$stateCleanupPath = ''
+if (`$launch.StatePath -and `$launch.ExpectedStateHash -and (Test-Path -LiteralPath `$launch.StatePath)) {
+    `$stateBytes = [System.IO.File]::ReadAllBytes(`$launch.StatePath)
+    `$shaSt = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        `$actualStHash = [BitConverter]::ToString(`$shaSt.ComputeHash(`$stateBytes)).Replace('-', '').ToLowerInvariant()
+    } finally {
+        `$shaSt.Dispose()
+    }
+    if (`$actualStHash -ne `$launch.ExpectedStateHash) {
+        Remove-Item -LiteralPath `$launch.StatePath -Force -ErrorAction SilentlyContinue
+        throw 'WinForge elevation aborted: elevate_state.json SHA-256 mismatch (state changed before elevation).'
+    }
+    if (`$isElevated) {
+        `$stagedState = Join-Path `$secDir ('elevate_state_' + [guid]::NewGuid().ToString('N') + '.json')
+        [System.IO.File]::WriteAllBytes(`$stagedState, `$stateBytes)
+        `$env:WINFORGE_ELEVATE_STATE_FILE = `$stagedState
+        `$stateCleanupPath = `$stagedState
+    }
+}
+
 try {
     & `$runPath @invokeParameters
 } finally {
+    `$env:WINFORGE_ELEVATE_STATE_FILE = `$null
+    if (`$stateCleanupPath -and (Test-Path -LiteralPath `$stateCleanupPath)) {
+        Remove-Item -LiteralPath `$stateCleanupPath -Force -ErrorAction SilentlyContinue
+    }
     if (`$cleanupPath -and (Test-Path -LiteralPath `$cleanupPath)) {
         Remove-Item -LiteralPath `$cleanupPath -Force -ErrorAction SilentlyContinue
     }
@@ -295,7 +331,7 @@ if (-not $Help -and -not $DryRun -and -not $DryRunGui -and -not $NoElevation -an
         }
         $psCmd = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
 
-        if ($Headless -or $Config -or $DryRun -or $Revert -or $RestoreSnapshot -or $PowerPlan -or $Maintenance -or $ComputerName) {
+        if ($Headless -or $Config -or $DryRun -or $Revert -or $RestoreSnapshot -or $RestoreUndo -or $PowerPlan -or $Maintenance -or $ComputerName) {
             try {
                 $enc = New-WinForgeElevationCommand -ScriptPath $entryForElev -Parameters $elevParams -HeadlessMode
                 $elevProc = Start-Process -FilePath $psCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $enc) -Verb RunAs -Wait -PassThru -ErrorAction Stop
@@ -356,7 +392,7 @@ try {
 }
 
 # Hide console window smoothly when launching interactive WPF GUI (CLI modes keep stdout intact)
-if (-not $Help -and -not $Headless -and -not $DryRun -and -not $Revert -and -not $RestoreSnapshot -and -not $PowerPlan -and -not $Maintenance -and -not $ComputerName -and -not $Config) {
+if (-not $Help -and -not $Headless -and -not $DryRun -and -not $Revert -and -not $RestoreSnapshot -and -not $RestoreUndo -and -not $PowerPlan -and -not $Maintenance -and -not $ComputerName -and -not $Config) {
     try {
         Add-Type -Namespace WinForgeNative -Name ConsoleUtil -MemberDefinition @'
 [System.Runtime.InteropServices.DllImport("kernel32.dll")]
