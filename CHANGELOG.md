@@ -2,6 +2,34 @@
 
 All notable changes to WinForge follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.3] - 2026-12-28
+
+### Added
+- Implemented `Test-WinForgeHibernationEnabled` in **[src/core/Tweaks.ps1](src/core/Tweaks.ps1)** so `New-WinForgeUndoState` genuinely captures and restores Windows hibernation state.
+- Added `Test-WinForgeDownloadedPackage` in **[src/core/Core.ps1](src/core/Core.ps1)** to validate optional GitHub API `sha256:` digests and require a valid Microsoft Authenticode signature on downloaded Winget `.msixbundle` packages during `Repair-WinForgeWinget`.
+- Added `Clear-WinForgeOldBackups` retention helper in **[src/core/Cleanup.ps1](src/core/Cleanup.ps1)** keeping the newest 10 `snapshot_*.json` and `undo_state_*.json` files.
+- Added `-ExcludePatterns` support to `Disable-WinForgeScheduledTaskByPattern` and expanded `New-WinForgeUndoState` / `Restore-WinForgeUndoState` to also save and restore disabled scheduled tasks (`PreviousEnabledTasks`), DoH AutoUpgrade entries (`PreviousDohServers`), and Winget `network.downloader` settings (`PreviousWingetDownloader`).
+- Added string-aware UTF-8 JSON minifier (`Remove-WinForgeJsonWhitespace`) in **[tools/Compile.ps1](tools/Compile.ps1)** (shrinking `dist/WinForge.cmd` to `1,178.4 KB` without PS 5.1 `\uXXXX` expansion).
+- Added CI smoke test step (`.\dist\WinForge.cmd -Help` and `.\dist\WinForge.cmd -Headless -DryRun`) in `.github/workflows/ci.yml`, dynamic GPU Winget ID extraction in `.github/workflows/catalog-check.yml`, and VirusTotal lookup link output in `.github/workflows/release.yml`.
+- Upgraded `tools/audit.py` to detect empty `catch { }` blocks inside strings/here-strings and undefined `*-WinForge*` function calls.
+- Added `AutomationProperties.Name` to the 4 optional-component toggle switches and browser card checkbox in `src/MainWindow.xaml` (`6` → `11`).
+- Added `Wave 69` and `Wave 70` regression tests in `tests/WinForge.Tests.ps1` (`135` assertions passing on PS 5.1 and PS 7+).
+
+### Changed
+- Preserved `Microsoft\EdgeUpdate`, `edgeupdate`/`edgeupdatem` services, and `*MicrosoftEdgeUpdate*` scheduled tasks during Edge leftover cleanup so **WebView2 Runtime** continues receiving security updates.
+- Guarded `Remove-WinForgeBrokenShortcuts` with `DriveType::Fixed` and `IsReady` checks so shortcuts pointing to disconnected USB, external, or network drives are never removed.
+- Restored `SystemRestorePointCreationFrequency` to its previous state (or removed it if unset) in `finally` inside `New-WinForgeRestorePoint`.
+- Updated `Remove-WinForgeAppxPackages` with optional `[ref]$RemovedPackageIds` and `[ref]$FailedPackageIds` (keeping `[int]` return compatibility) and passed only confirmed removed Appx IDs to `Invoke-WinForgeDeepLeftoverCleanup`.
+- Moved OneDrive and Edge leftover cleanup to execute only after uninstaller exit-code / presence verification succeeds.
+- Logged `Enable-WinForgeFastWingetNetwork` changes to Winget `settings.json`, removed the obsolete `clink` branch inside `Invoke-WinForgePostAppConfig`, logged an `XboxGipSvc` wireless controller note in `Invoke-WinForgeXboxUninstall`, and updated `README.md` bundle size (`~1.7 MB` → `~1.15 MB`).
+
+### Fixed
+- Fixed nonexistent `Get-WinForgeGpuInfo` call in `src/main.ps1` → `Get-WinForgeGpuDiagnostics` (restoring headless `GpuPrimaryTool` support).
+- Fixed `$reg.Name` / `$reg.Path` typo in `New-WinForgeTweakSnapshot` warning log → `$r.Name` / `$r.Path`.
+- Fixed stale `-WorkDir $workDir` argument passed to `Resolve-WinForgeElevationScript` in `src/ui/UI.Chrome.ps1` and removed the unpinned elevation fallback.
+- Eliminated the last 2 empty `catch { }` blocks hidden inside string literals (`src/start.ps1` and `src/core/Debloat.ps1`).
+- Added `Microsoft.GamingServices` to `Test-WinForgeXboxPresent` to match `Invoke-WinForgeXboxUninstall`.
+
 ## [1.0.2] - 2026-12-25
 
 ### Added

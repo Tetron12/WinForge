@@ -47,6 +47,7 @@ jobs:
           $hash = (Get-FileHash -LiteralPath "dist\WinForge.cmd" -Algorithm SHA256).Hash.ToLowerInvariant()
           [System.IO.File]::WriteAllText((Resolve-Path "dist").Path + "\WinForge.cmd.sha256", "$hash  WinForge.cmd`n", [System.Text.UTF8Encoding]::new($false))
           Write-Host "SHA256: $hash"
+          Write-Host "VirusTotal: https://www.virustotal.com/gui/file/$hash"
 
       - name: Attest build provenance
         if: github.event.repository.private == false

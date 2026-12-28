@@ -43,6 +43,23 @@ def main() -> int:
     fns = re.findall(r"(?m)^function\s+([A-Za-z0-9_-]+)", all_ps)
     dead_fns_prod = [fn for fn in fns if len(re.findall(r"\b" + re.escape(fn) + r"\b", prod_ref)) < 2]
 
+    # 1b. Undefined *-WinForge* function calls and hidden empty catch blocks (including inside strings/here-strings)
+    defined_fn_set = set(fns)
+    undef_wf_calls = []
+    empty_catches = []
+    for path in ps1_files:
+        txt = path.read_text(encoding="utf-8")
+        rel = str(path.relative_to(root))
+        for m in re.finditer(r"\bcatch\s*\{\s*\}", txt):
+            ln = txt.count("\n", 0, m.start()) + 1
+            empty_catches.append(f"{rel}:{ln}")
+        for m in re.finditer(r"\b((?:Get|Set|New|Remove|Clear|Invoke|Test|Start|Stop|Resolve|Convert(?:From|To)?|Enable|Disable|Repair|Restart|Send|Sync|Save|Restore|Update|Initialize|Close|Add|Show|Find|Format|Export|Import|Select)-WinForge[A-Za-z0-9]+)\b", txt):
+            cname = m.group(1)
+            if cname not in defined_fn_set:
+                ln = txt.count("\n", 0, m.start()) + 1
+                undef_wf_calls.append(f"{rel}:{ln}:{cname}")
+    undef_wf_calls = sorted(set(undef_wf_calls))
+
     # 2. Missing locale keys used in production code (Get-WinForgeText -Key, loc:, tip:)
     used_gwt = set(re.findall(r'Get-WinForgeText\s+-Key\s+["\']([A-Za-z0-9_]+)["\']', all_ps))
     used_loc = set(re.findall(r'Tag="(?:loc|tip):([A-Za-z0-9_]+)"', xaml))
@@ -136,7 +153,8 @@ def main() -> int:
         f"MissingKeys={missing_keys} UnusedRes={unused_res} LocaleDrift={locale_drift} "
         f"I18nCount={len(i18n_files)} I18nDrift={i18n_drift} "
         f"DefaultsConflicts={defaults_conflicts} "
-        f"ProdDeadFnsCount={len(dead_fns_prod)} ProdUnusedKeysCount={len(unused_keys_prod)}"
+        f"ProdDeadFnsCount={len(dead_fns_prod)} ProdUnusedKeysCount={len(unused_keys_prod)} "
+        f"EmptyCatches={empty_catches} UndefWfCalls={undef_wf_calls}"
     )
     if strict_keys and dead_fns_prod:
         print(f"ProdDeadFns(info)={dead_fns_prod}")
@@ -152,6 +170,8 @@ def main() -> int:
         or (len(i18n_files) != 23)
         or bool(i18n_drift)
         or bool(defaults_conflicts)
+        or bool(empty_catches)
+        or bool(undef_wf_calls)
         or (fail_unused and (bool(dead_fns_prod) or bool(unused_keys_prod)))
     )
     return 1 if failed else 0

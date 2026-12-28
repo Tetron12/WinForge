@@ -283,6 +283,7 @@ function Disable-WinForgeScheduledTaskByPattern {
     <# Disables scheduled tasks matching name/path patterns (safe and reversible via Enable-ScheduledTask). #>
     param(
         [Parameter(Mandatory = $true)][string[]]$Patterns,
+        [string[]]$ExcludePatterns = @(),
         [switch]$DryRun,
         [ref]$DisabledCount
     )
@@ -297,6 +298,11 @@ function Disable-WinForgeScheduledTaskByPattern {
                 if ($full -like $pat -or $t.TaskName -like $pat) { $matched = $true; break }
             }
             if (-not $matched) { continue }
+            $excluded = $false
+            foreach ($ex in $ExcludePatterns) {
+                if ($full -like $ex -or $t.TaskName -like $ex) { $excluded = $true; break }
+            }
+            if ($excluded) { continue }
             if ($t.State -eq "Disabled") { continue }
             if ($DryRun) {
                 Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [LeftoverCleanup] Disable task: $full"
@@ -419,6 +425,10 @@ function Remove-WinForgeBrokenShortcuts {
                     if ([string]::IsNullOrWhiteSpace($target)) { continue }
                     if ($target -notmatch '^[A-Za-z]:\\') { continue }
                     if ($target -match '\\WindowsApps\\|\\System32\\|\\SysWOW64\\') { continue }
+                    try {
+                        $drv = [System.IO.DriveInfo]::new($target.Substring(0, 3))
+                        if ((-not $drv.IsReady) -or ($drv.DriveType -ne [System.IO.DriveType]::Fixed)) { continue }
+                    } catch { <# Skip shortcut pointing to unavailable or non-standard drive #> $null = $_; continue }
                     if (-not (Test-Path -LiteralPath $target)) {
                         $null = Remove-WinForgeLeftoverPath -Path $lnk.FullName -DryRun:$DryRun -RemovedCount $RemovedCount
                     }
@@ -500,20 +510,18 @@ function Invoke-WinForgeDeepLeftoverCleanup {
         }
     }
 
-    # 3. Microsoft Edge deep leftovers (STRICTLY preserves EdgeWebView / EdgeCore for WebView2 apps)
+    # 3. Microsoft Edge deep leftovers (STRICTLY preserves EdgeWebView, EdgeCore, and EdgeUpdate so WebView2 keeps receiving security updates)
     if ($Edge) {
-        Disable-WinForgeScheduledTaskByPattern -Patterns @("*MicrosoftEdgeUpdate*", "*MicrosoftEdge*") -DryRun:$DryRun -DisabledCount ([ref]$tasksDisabled)
+        Disable-WinForgeScheduledTaskByPattern -Patterns @("*MicrosoftEdge*") -ExcludePatterns @("*MicrosoftEdgeUpdate*") -DryRun:$DryRun -DisabledCount ([ref]$tasksDisabled)
         Remove-WinForgeRunValueMatches -Patterns @("*MicrosoftEdgeAutoLaunch*", "*msedge*") -IncludeMachine:$isAdmin -DryRun:$DryRun -CleanedCount ([ref]$regCleaned)
         Remove-WinForgeMatchingShortcuts -NamePatterns @("Microsoft Edge") -DryRun:$DryRun -RemovedCount ([ref]$shortcutsRemoved)
         Remove-WinForgeTempPatternMatches -Patterns @("MicrosoftEdge*", "msedge*") -DryRun:$DryRun -RemovedCount ([ref]$foldersRemoved)
         if ($isAdmin) {
-            foreach ($eSvc in @("edgeupdate", "edgeupdatem", "MicrosoftEdgeElevationService")) {
-                if ($DryRun) {
-                    Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [LeftoverCleanup] Disable service: $eSvc"
-                    $servicesDisabled++
-                } elseif (Get-Command Set-WinForgeServiceStartMode -ErrorAction SilentlyContinue) {
-                    if (Set-WinForgeServiceStartMode -ServiceName $eSvc -StartMode "Disabled" -IgnoreMissing) { $servicesDisabled++ }
-                }
+            if ($DryRun) {
+                Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [LeftoverCleanup] Disable service: MicrosoftEdgeElevationService"
+                $servicesDisabled++
+            } elseif (Get-Command Set-WinForgeServiceStartMode -ErrorAction SilentlyContinue) {
+                if (Set-WinForgeServiceStartMode -ServiceName "MicrosoftEdgeElevationService" -StartMode "Disabled" -IgnoreMissing) { $servicesDisabled++ }
             }
         }
         $edgePaths = @()
@@ -521,15 +529,16 @@ function Invoke-WinForgeDeepLeftoverCleanup {
         if ($isAdmin) {
             if (${env:ProgramFiles(x86)}) {
                 $edgePaths += (Join-Path ${env:ProgramFiles(x86)} "Microsoft\Edge\Application")
-                $edgePaths += (Join-Path ${env:ProgramFiles(x86)} "Microsoft\EdgeUpdate")
             }
             if ($env:ProgramFiles) {
                 $edgePaths += (Join-Path $env:ProgramFiles "Microsoft\Edge\Application")
-                $edgePaths += (Join-Path $env:ProgramFiles "Microsoft\EdgeUpdate")
             }
         }
         foreach ($ep in $edgePaths) {
             $null = Remove-WinForgeLeftoverPath -Path $ep -DryRun:$DryRun -RemovedCount ([ref]$foldersRemoved)
+        }
+        if (-not $DryRun) {
+            Write-WinForgeLog -Level "INFO" -Component "Cleanup" -Message "Edge leftovers cleaned (WebView2 runtime and EdgeUpdate updater preserved for WebView2 security updates)."
         }
     }
 
@@ -617,6 +626,28 @@ function Invoke-WinForgeDeepLeftoverCleanup {
     }
 }
 
+function Clear-WinForgeOldBackups {
+    <# Prunes old snapshot_*.json or undo_state_*.json backup files, keeping the newest KeepCount items. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$Pattern,
+        [int]$KeepCount = 10
+    )
+    $pruned = 0
+    if ($KeepCount -lt 1) { return 0 }
+    try {
+        $dir = Get-WinForgeTweakSnapshotDir
+        if (-not $dir -or (-not (Test-Path -LiteralPath $dir))) { return 0 }
+        $oldFiles = @(Get-ChildItem -LiteralPath $dir -Filter $Pattern -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTimeUtc -Descending | Select-Object -Skip $KeepCount)
+        foreach ($f in $oldFiles) {
+            try {
+                Remove-Item -LiteralPath $f.FullName -Force -ErrorAction Stop
+                $pruned++
+            } catch { <# Best-effort old backup retention cleanup #> $null = $_ }
+        }
+    } catch { <# Skip retention error when backups dir is inaccessible #> $null = $_ }
+    return $pruned
+}
+
 function New-WinForgeUndoState {
     <# Captures a comprehensive pre-apply undo state file covering Registry snapshot, Hosts, DNS, Power Plan, Services, Hibernation & Optional Components. #>
     param(
@@ -654,7 +685,7 @@ function New-WinForgeUndoState {
             foreach ($xs in @("XblAuthManager", "XblGameSave", "XboxNetApiSvc", "XboxGipSvc")) { $null = $svcNamesToSnap.Add($xs) }
         }
         if ($RemoveEdge) {
-            foreach ($es in @("edgeupdate", "edgeupdatem", "MicrosoftEdgeElevationService")) { $null = $svcNamesToSnap.Add($es) }
+            $null = $svcNamesToSnap.Add("MicrosoftEdgeElevationService")
         }
         foreach ($sn in $svcNamesToSnap) {
             try {
@@ -671,7 +702,30 @@ function New-WinForgeUndoState {
             } catch { <# Skip inaccessible service during snapshot #> $null = $_ }
         }
 
+        $prevEnabledTasks = @()
+        $taskPats = @()
+        if ($RemoveOneDrive) { $taskPats += "*OneDrive*" }
+        if ($RemoveEdge) { $taskPats += "*MicrosoftEdge*" }
+        if ($DisableDefender) { $taskPats += "*Windows Defender*" }
+        if ($RemoveXbox) { $taskPats += @("*XblGameSaveTask*", "*Xbox*") }
+        if ($taskPats.Count -gt 0 -and (Get-Command Get-ScheduledTask -ErrorAction SilentlyContinue)) {
+            try {
+                foreach ($tk in @(Get-ScheduledTask -ErrorAction SilentlyContinue)) {
+                    if (-not $tk -or -not $tk.TaskName -or $tk.State -eq "Disabled") { continue }
+                    $full = "$($tk.TaskPath)$($tk.TaskName)"
+                    $hit = $false
+                    foreach ($tp in $taskPats) {
+                        if ($full -like $tp -or $tk.TaskName -like $tp) { $hit = $true; break }
+                    }
+                    if ($hit -and ($full -notlike "*MicrosoftEdgeUpdate*")) {
+                        $prevEnabledTasks += [PSCustomObject]@{ TaskPath = [string]$tk.TaskPath; TaskName = [string]$tk.TaskName }
+                    }
+                }
+            } catch { <# Skip task snapshot when ScheduledTasks module fails #> $null = $_ }
+        }
+
         $prevDns = @()
+        $prevDohServers = @()
         if ($DnsChangePlanned -and (Get-Command Get-WinForgeTargetDnsAdapters -ErrorAction SilentlyContinue) -and (Get-Command Get-DnsClientServerAddress -ErrorAction SilentlyContinue)) {
             try {
                 foreach ($ad in @(Get-WinForgeTargetDnsAdapters)) {
@@ -686,7 +740,35 @@ function New-WinForgeUndoState {
                         IsDhcp         = ($v4Addrs.Count -eq 0 -and $v6Addrs.Count -eq 0)
                     }
                 }
+                if (Get-Command Get-DnsClientDohServerAddress -ErrorAction SilentlyContinue) {
+                    foreach ($ds in @(Get-DnsClientDohServerAddress -ErrorAction SilentlyContinue)) {
+                        if ($ds -and $ds.ServerAddress) {
+                            $prevDohServers += [PSCustomObject]@{
+                                ServerAddress      = [string]$ds.ServerAddress
+                                DohTemplate        = [string]$ds.DohTemplate
+                                AllowFallbackToUdp = [bool]$ds.AllowFallbackToUdp
+                                AutoUpgrade        = [bool]$ds.AutoUpgrade
+                            }
+                        }
+                    }
+                }
             } catch { <# Fall back to DHCP reset on undo if DNS query fails #> $null = $_ }
+        }
+
+        $prevWingetDl = $null
+        if ($env:LOCALAPPDATA) {
+            $wgSettings = Join-Path $env:LOCALAPPDATA "Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\settings.json"
+            if (Test-Path -LiteralPath $wgSettings) {
+                try {
+                    $wgRaw = [System.IO.File]::ReadAllText($wgSettings, [System.Text.Encoding]::UTF8)
+                    $wgObj = ([regex]::Replace($wgRaw, '(?m)^\s*//.*$', '')) | ConvertFrom-Json -ErrorAction Stop
+                    if ($wgObj -and $wgObj.PSObject.Properties["network"] -and $wgObj.network -and $wgObj.network.PSObject.Properties["downloader"]) {
+                        $prevWingetDl = [string]$wgObj.network.downloader
+                    } else {
+                        $prevWingetDl = "__UNSET__"
+                    }
+                } catch { <# Skip Winget settings backup when JSON cannot be parsed #> $null = $_ }
+            }
         }
 
         $prevHib = $null
@@ -700,8 +782,11 @@ function New-WinForgeUndoState {
             HostsGuardApplied     = $HostsGuardPlanned
             DnsChangePlanned      = $DnsChangePlanned
             PreviousDns           = @($prevDns)
+            PreviousDohServers    = @($prevDohServers)
             PreviousPowerPlanGuid = $prevPowerGuid
             PreviousServices      = @($prevServices)
+            PreviousEnabledTasks  = @($prevEnabledTasks)
+            PreviousWingetDownloader = $prevWingetDl
             PreviousHibernation   = $prevHib
             RemovedOptional       = [PSCustomObject]@{
                 OneDrive = $RemoveOneDrive
@@ -721,6 +806,7 @@ function New-WinForgeUndoState {
         }
         $json = $stateObj | ConvertTo-Json -Depth 6
         [System.IO.File]::WriteAllText($outPath, $json, [System.Text.Encoding]::UTF8)
+        $null = Clear-WinForgeOldBackups -Pattern "undo_state_*.json" -KeepCount 10
         Write-WinForgeLog -Level "OK" -Component "Undo" -Message "Saved full undo state -> $outPath"
         return $outPath
     } catch {
@@ -801,6 +887,28 @@ function Restore-WinForgeUndoState {
             } elseif (Get-Command Invoke-WinForgePhysicalAdaptersDns -ErrorAction SilentlyContinue) {
                 if (Invoke-WinForgePhysicalAdaptersDns -Reset) { $dnsOk = $true } else { $failed++ }
             }
+            if ($state.PSObject.Properties["PreviousDohServers"] -and $state.PreviousDohServers -and (Get-Command Get-DnsClientDohServerAddress -ErrorAction SilentlyContinue)) {
+                $prevDohMap = @{}
+                foreach ($pd in @($state.PreviousDohServers)) {
+                    if ($pd -and $pd.ServerAddress) { $prevDohMap[[string]$pd.ServerAddress] = $pd }
+                }
+                foreach ($curDoh in @(Get-DnsClientDohServerAddress -ErrorAction SilentlyContinue)) {
+                    if (-not $curDoh -or -not $curDoh.ServerAddress) { continue }
+                    $addr = [string]$curDoh.ServerAddress
+                    try {
+                        if (-not $prevDohMap.ContainsKey($addr)) {
+                            Remove-DnsClientDohServerAddress -ServerAddress $addr -ErrorAction SilentlyContinue
+                        } else {
+                            $origDoh = $prevDohMap[$addr]
+                            if (([string]$curDoh.DohTemplate -ne [string]$origDoh.DohTemplate) -or ([bool]$curDoh.AutoUpgrade -ne [bool]$origDoh.AutoUpgrade)) {
+                                Set-DnsClientDohServerAddress -ServerAddress $addr -DohTemplate ([string]$origDoh.DohTemplate) -AllowFallbackToUdp ([bool]$origDoh.AllowFallbackToUdp) -AutoUpgrade ([bool]$origDoh.AutoUpgrade) -ErrorAction SilentlyContinue | Out-Null
+                            }
+                        }
+                    } catch {
+                        Write-WinForgeLog -Level "WARN" -Component "Undo" -Message "Could not restore DoH entry for '$addr': $($_.Exception.Message)"
+                    }
+                }
+            }
         } else {
             $manualNotes += "DNS"
         }
@@ -822,6 +930,45 @@ function Restore-WinForgeUndoState {
             $svcRestored++
         } elseif (Get-Command Set-WinForgeServiceStartMode -ErrorAction SilentlyContinue) {
             if (Set-WinForgeServiceStartMode -ServiceName ([string]$ps.Name) -StartMode ([string]$ps.StartMode) -IgnoreMissing) { $svcRestored++ } else { $failed++ }
+        }
+    }
+
+    if ($state.PSObject.Properties["PreviousEnabledTasks"] -and $state.PreviousEnabledTasks) {
+        foreach ($pt in @($state.PreviousEnabledTasks)) {
+            if (-not $pt -or -not $pt.TaskName) { continue }
+            $tPath = if ($pt.TaskPath) { [string]$pt.TaskPath } else { "\" }
+            if ($DryRun) {
+                Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [Undo] Re-enable scheduled task: $tPath$($pt.TaskName)"
+            } elseif (Get-Command Enable-ScheduledTask -ErrorAction SilentlyContinue) {
+                try {
+                    Enable-ScheduledTask -TaskPath $tPath -TaskName ([string]$pt.TaskName) -ErrorAction Stop | Out-Null
+                } catch {
+                    Write-WinForgeLog -Level "WARN" -Component "Undo" -Message "Could not re-enable scheduled task '$tPath$($pt.TaskName)': $($_.Exception.Message)"
+                }
+            }
+        }
+    }
+
+    if ($state.PSObject.Properties["PreviousWingetDownloader"] -and $null -ne $state.PreviousWingetDownloader -and $env:LOCALAPPDATA) {
+        $prevDl = [string]$state.PreviousWingetDownloader
+        $wgSettings = Join-Path $env:LOCALAPPDATA "Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\settings.json"
+        if ($DryRun) {
+            Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [Undo] Restore Winget network.downloader -> $prevDl"
+        } elseif (Test-Path -LiteralPath $wgSettings) {
+            try {
+                $wgRaw = [System.IO.File]::ReadAllText($wgSettings, [System.Text.Encoding]::UTF8)
+                $wgObj = ([regex]::Replace($wgRaw, '(?m)^\s*//.*$', '')) | ConvertFrom-Json -ErrorAction Stop
+                if ($wgObj -and $wgObj.PSObject.Properties["network"] -and $wgObj.network) {
+                    if ($prevDl -eq "__UNSET__") {
+                        $wgObj.network.PSObject.Properties.Remove("downloader")
+                    } else {
+                        $wgObj.network | Add-Member -MemberType NoteProperty -Name "downloader" -Value $prevDl -Force
+                    }
+                    [System.IO.File]::WriteAllText($wgSettings, ($wgObj | ConvertTo-Json -Depth 6), [System.Text.UTF8Encoding]::new($false))
+                }
+            } catch {
+                Write-WinForgeLog -Level "WARN" -Component "Undo" -Message "Could not restore Winget settings.json: $($_.Exception.Message)"
+            }
         }
     }
 

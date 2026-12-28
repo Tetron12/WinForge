@@ -141,6 +141,9 @@ function Enable-WinForgeFastWingetNetwork {
                 network   = [ordered]@{ downloader = "wininet" }
             }
             [System.IO.File]::WriteAllText($settingsPath, ($payload | ConvertTo-Json -Depth 4), [System.Text.UTF8Encoding]::new($false))
+            if (Get-Command Write-WinForgeLog -ErrorAction SilentlyContinue) {
+                Write-WinForgeLog -Level "INFO" -Component "Winget" -Message "Configured Winget downloader to 'wininet' in settings.json for faster downloads."
+            }
             return $true
         }
         $raw = [System.IO.File]::ReadAllText($settingsPath, [System.Text.Encoding]::UTF8)
@@ -158,6 +161,10 @@ function Enable-WinForgeFastWingetNetwork {
                 $obj.network | Add-Member -MemberType NoteProperty -Name "downloader" -Value "wininet" -Force
             }
             [System.IO.File]::WriteAllText($settingsPath, ($obj | ConvertTo-Json -Depth 6), [System.Text.UTF8Encoding]::new($false))
+            if (Get-Command Write-WinForgeLog -ErrorAction SilentlyContinue) {
+                $prevLabel = if ($curDl) { $curDl } else { "default" }
+                Write-WinForgeLog -Level "INFO" -Component "Winget" -Message "Switched Winget downloader '$prevLabel' -> 'wininet' in settings.json."
+            }
             return $true
         }
         return $true
@@ -573,28 +580,8 @@ function Sync-WinForgeEnvironmentPath {
 }
 
 function Invoke-WinForgePostAppConfig {
-    <# Applies clean post-install integration for CLI developer tools (e.g., Clink cmd.exe autorun hook). #>
+    <# Extension hook for optional post-install integration (currently no browser requires extra hooks). #>
     param([Parameter(Mandatory = $true)]$App)
-    if ($App.Id -eq "clink" -or $App.WingetId -eq "chrisant996.Clink") {
-        Sync-WinForgeEnvironmentPath
-        $candidates = @(
-            (Join-Path $env:ProgramFiles "clink\clink_x64.exe"),
-            (Join-Path $env:ProgramFiles "clink\clink.exe"),
-            (Join-Path ${env:ProgramFiles(x86)} "clink\clink_x64.exe"),
-            (Join-Path $env:LOCALAPPDATA "Programs\clink\clink_x64.exe")
-        )
-        $clinkCmd = Get-Command clink -ErrorAction SilentlyContinue
-        if ($clinkCmd) { $candidates = @($clinkCmd.Source) + $candidates }
-        foreach ($exe in $candidates) {
-            if ($exe -and (Test-Path -LiteralPath $exe)) {
-                try {
-                    & $exe autorun install --quiet 2>$null | Out-Null
-                    Write-WinForgeLog -Level "OK" -Component "Apps" -Message "Configured Clink autorun integration for cmd.exe."
-                } catch {
-                    Write-WinForgeLog -Level "WARN" -Component "Apps" -Message "Clink autorun configuration failed: $($_.Exception.Message)"
-                }
-                break
-            }
-        }
-    }
+    if ($null -eq $App) { return }
+    Sync-WinForgeEnvironmentPath
 }

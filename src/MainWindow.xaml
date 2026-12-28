@@ -619,7 +619,7 @@
                                                         <Border DockPanel.Dock="Left" Width="40" Height="40" CornerRadius="9" Background="#22262E" VerticalAlignment="Top" Margin="0,0,12,0">
                                                             <Image x:Name="ImgExpressOneDrive" Width="28" Height="28" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                         </Border>
-                                                        <CheckBox x:Name="ChkExpressOneDrive" DockPanel.Dock="Right" Style="{StaticResource PillToggleSwitch}" IsChecked="False" VerticalAlignment="Top" Margin="10,2,0,0"/>
+                                                        <CheckBox x:Name="ChkExpressOneDrive" DockPanel.Dock="Right" Style="{StaticResource PillToggleSwitch}" IsChecked="False" VerticalAlignment="Top" Margin="10,2,0,0" AutomationProperties.Name="Remove OneDrive"/>
                                                         <StackPanel>
                                                             <DockPanel LastChildFill="True" Margin="0,0,0,5">
                                                                 <Border x:Name="BadgeExpressOneDriveState" DockPanel.Dock="Right" Background="#22262E" CornerRadius="8" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
@@ -653,7 +653,7 @@
                                                         <Border DockPanel.Dock="Left" Width="40" Height="40" CornerRadius="9" Background="#22262E" VerticalAlignment="Top" Margin="0,0,12,0">
                                                             <Image x:Name="ImgExpressEdge" Width="28" Height="28" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                         </Border>
-                                                        <CheckBox x:Name="ChkExpressEdge" DockPanel.Dock="Right" Style="{StaticResource PillToggleSwitch}" IsChecked="False" VerticalAlignment="Top" Margin="10,2,0,0"/>
+                                                        <CheckBox x:Name="ChkExpressEdge" DockPanel.Dock="Right" Style="{StaticResource PillToggleSwitch}" IsChecked="False" VerticalAlignment="Top" Margin="10,2,0,0" AutomationProperties.Name="Remove Microsoft Edge"/>
                                                         <StackPanel>
                                                             <DockPanel LastChildFill="True" Margin="0,0,0,5">
                                                                 <Border x:Name="BadgeExpressEdgeState" DockPanel.Dock="Right" Background="#22262E" CornerRadius="8" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
@@ -687,7 +687,7 @@
                                                         <Border DockPanel.Dock="Left" Width="40" Height="40" CornerRadius="9" Background="#22262E" VerticalAlignment="Top" Margin="0,0,12,0">
                                                             <Image x:Name="ImgExpressDefender" Width="28" Height="28" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                         </Border>
-                                                        <CheckBox x:Name="ChkExpressDefender" DockPanel.Dock="Right" Style="{StaticResource PillToggleSwitch}" IsChecked="False" VerticalAlignment="Top" Margin="10,2,0,0"/>
+                                                        <CheckBox x:Name="ChkExpressDefender" DockPanel.Dock="Right" Style="{StaticResource PillToggleSwitch}" IsChecked="False" VerticalAlignment="Top" Margin="10,2,0,0" AutomationProperties.Name="Disable Windows Defender and SmartScreen"/>
                                                         <StackPanel>
                                                             <DockPanel LastChildFill="True" Margin="0,0,0,5">
                                                                 <Border x:Name="BadgeExpressDefenderState" DockPanel.Dock="Right" Background="#22262E" CornerRadius="8" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
@@ -721,7 +721,7 @@
                                                         <Border DockPanel.Dock="Left" Width="40" Height="40" CornerRadius="9" Background="#22262E" VerticalAlignment="Top" Margin="0,0,12,0">
                                                             <Image x:Name="ImgExpressXbox" Width="28" Height="28" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                         </Border>
-                                                        <CheckBox x:Name="ChkExpressXbox" DockPanel.Dock="Right" Style="{StaticResource PillToggleSwitch}" IsChecked="False" VerticalAlignment="Top" Margin="10,2,0,0"/>
+                                                        <CheckBox x:Name="ChkExpressXbox" DockPanel.Dock="Right" Style="{StaticResource PillToggleSwitch}" IsChecked="False" VerticalAlignment="Top" Margin="10,2,0,0" AutomationProperties.Name="Remove Xbox and Game Bar"/>
                                                         <StackPanel>
                                                             <DockPanel LastChildFill="True" Margin="0,0,0,5">
                                                                 <Border x:Name="BadgeExpressXboxState" DockPanel.Dock="Right" Background="#22262E" CornerRadius="8" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
@@ -923,7 +923,7 @@
                                                                     </StackPanel>
 
                                                                     <!-- Tactile Selection Checkbox -->
-                                                                    <CheckBox x:Name="chkCard" Grid.Column="2" IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                                                    <CheckBox x:Name="chkCard" Grid.Column="2" IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" Margin="10,0,0,0" AutomationProperties.Name="{Binding Name}"/>
                                                                 </Grid>
                                                             </Border>
                                                             <DataTemplate.Triggers>

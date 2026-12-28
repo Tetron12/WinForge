@@ -439,10 +439,22 @@ function New-WinForgeRestorePoint {
         return $false
     }
 
+    $srKeyPath = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore"
+    $hadFreqProp = $false
+    $prevFreqVal = $null
+    $changedFreq = $false
     try {
         Write-WinForgeLog -Component "RestorePoint" -Message "Enabling System Restore on system drive and creating checkpoint..."
-        if (Test-Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore") {
-            Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore" -Name "SystemRestorePointCreationFrequency" -Value 0 -Type "DWord"
+        if (Test-Path $srKeyPath) {
+            try {
+                $srProps = Get-ItemProperty -LiteralPath $srKeyPath -ErrorAction SilentlyContinue
+                if ($srProps -and $srProps.PSObject.Properties["SystemRestorePointCreationFrequency"]) {
+                    $hadFreqProp = $true
+                    $prevFreqVal = $srProps.SystemRestorePointCreationFrequency
+                }
+            } catch { <# Treat unreadable frequency property as unset #> $null = $_ }
+            Set-WinForgeRegistryValue -Path $srKeyPath -Name "SystemRestorePointCreationFrequency" -Value 0 -Type "DWord"
+            $changedFreq = $true
         }
 
         if (Get-Command Checkpoint-Computer -ErrorAction SilentlyContinue) {
@@ -473,6 +485,18 @@ function New-WinForgeRestorePoint {
     } catch {
         Write-WinForgeLog -Level "ERROR" -Component "RestorePoint" -Message "Failed to create restore point: $($_.Exception.Message)"
         return $false
+    } finally {
+        if ($changedFreq -and (Test-Path $srKeyPath)) {
+            try {
+                if ($hadFreqProp) {
+                    Set-WinForgeRegistryValue -Path $srKeyPath -Name "SystemRestorePointCreationFrequency" -Value $prevFreqVal -Type "DWord"
+                } else {
+                    Remove-ItemProperty -LiteralPath $srKeyPath -Name "SystemRestorePointCreationFrequency" -Force -ErrorAction SilentlyContinue
+                }
+            } catch {
+                Write-WinForgeLog -Level "WARN" -Component "RestorePoint" -Message "Could not restore SystemRestorePointCreationFrequency: $($_.Exception.Message)"
+            }
+        }
     }
 }
 
@@ -519,6 +543,42 @@ function Test-WinForgeWinget {
     }
 }
 
+function Test-WinForgeDownloadedPackage {
+    <# Verifies optional GitHub API sha256 digest and Authenticode Microsoft publisher signature on downloaded packages. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$FilePath,
+        [string]$ExpectedDigest = "",
+        [switch]$RequireMicrosoftSignature
+    )
+    if (-not (Test-Path -LiteralPath $FilePath)) { return $false }
+    if ($ExpectedDigest -and $ExpectedDigest -match '^sha256:([0-9A-Fa-f]{64})$') {
+        $want = $Matches[1].ToLowerInvariant()
+        $got = (Get-FileHash -LiteralPath $FilePath -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($got -ne $want) {
+            Write-WinForgeLog -Level "ERROR" -Component "Winget" -Message "SHA-256 digest mismatch for '$(Split-Path -Leaf $FilePath)' (expected $want, got $got)."
+            return $false
+        }
+    }
+    if ($RequireMicrosoftSignature -and (Get-Command Get-AuthenticodeSignature -ErrorAction SilentlyContinue)) {
+        try {
+            $sig = Get-AuthenticodeSignature -FilePath $FilePath -ErrorAction Stop
+            if ($sig.Status -ne "Valid") {
+                Write-WinForgeLog -Level "ERROR" -Component "Winget" -Message "Signature check failed for '$(Split-Path -Leaf $FilePath)' (status: $($sig.Status))."
+                return $false
+            }
+            $subj = if ($sig.SignerCertificate) { [string]$sig.SignerCertificate.Subject } else { "" }
+            if ($subj -notmatch 'O=Microsoft Corporation|CN=Microsoft') {
+                Write-WinForgeLog -Level "ERROR" -Component "Winget" -Message "Unexpected publisher signature for '$(Split-Path -Leaf $FilePath)': $subj"
+                return $false
+            }
+        } catch {
+            Write-WinForgeLog -Level "ERROR" -Component "Winget" -Message "Authenticode check failed for '$(Split-Path -Leaf $FilePath)': $($_.Exception.Message)"
+            return $false
+        }
+    }
+    return $true
+}
+
 function Repair-WinForgeWinget {
     Write-WinForgeLog -Component "Winget" -Message "Bootstrapping / repairing Windows Package Manager (winget)..."
     try {
@@ -553,6 +613,10 @@ function Repair-WinForgeWinget {
                         $depZip = Join-Path $tmpDir "deps.zip"
                         $depDir = Join-Path $tmpDir "deps"
                         Invoke-WebRequest -Uri $depAsset.browser_download_url -OutFile $depZip -UseBasicParsing -TimeoutSec 60
+                        $depDigest = if ($depAsset.PSObject.Properties["digest"] -and $depAsset.digest) { [string]$depAsset.digest } else { "" }
+                        if (-not (Test-WinForgeDownloadedPackage -FilePath $depZip -ExpectedDigest $depDigest)) {
+                            throw "Winget dependency archive failed integrity check."
+                        }
                         Expand-Archive -Path $depZip -DestinationPath $depDir -Force
                         $arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64" -or $env:PROCESSOR_ARCHITEW6432 -eq "ARM64") { "arm64" } elseif ([Environment]::Is64BitOperatingSystem) { "x64" } else { "x86" }
                         $depPaths = @(Get-ChildItem -LiteralPath $depDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object {
@@ -564,6 +628,10 @@ function Repair-WinForgeWinget {
                 }
                 if ($asset) {
                     Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $msixPath -UseBasicParsing -TimeoutSec 60
+                    $assetDigest = if ($asset.PSObject.Properties["digest"] -and $asset.digest) { [string]$asset.digest } else { "" }
+                    if (-not (Test-WinForgeDownloadedPackage -FilePath $msixPath -ExpectedDigest $assetDigest -RequireMicrosoftSignature)) {
+                        throw "Downloaded Winget package failed integrity or Microsoft signature verification."
+                    }
                     if ($depPaths.Count -gt 0) {
                         Add-AppxPackage -Path $msixPath -DependencyPath $depPaths -ErrorAction Stop
                     } else {

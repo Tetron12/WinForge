@@ -265,7 +265,7 @@ try {
             if (`$spFull.StartsWith(`$tmpRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath `$spFull)) {
                 Remove-Item -LiteralPath `$spFull -Force -ErrorAction SilentlyContinue
             }
-        } catch { }
+        } catch { <# Ignore best-effort temp runtime cleanup failure #> `$null = `$_ }
     }
 }
 "@

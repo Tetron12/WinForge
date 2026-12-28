@@ -31,7 +31,18 @@ jobs:
               $targets += [PSCustomObject]@{ Label = "runtime:$($rt.Id)"; RawId = [string]$rt.WingetId }
             }
           }
-          foreach ($gid in @("AMD.Adrenalin", "Intel.GraphicsSoftware", "TechPowerUp.NVCleanstall", "TechPowerUp.GPU-Z", "Intel.IntelDriverAndSupportAssistant", "Wagnardsoft.DisplayDriverUninstaller")) {
+          $gpuAdvisorText = Get-Content -LiteralPath "src/core/GpuAdvisor.ps1" -Raw -Encoding UTF8
+          $gpuIds = New-Object System.Collections.Generic.List[string]
+          foreach ($m in [regex]::Matches($gpuAdvisorText, '(?:"|\x27)([A-Za-z0-9][A-Za-z0-9_-]*\.[A-Za-z0-9_.-]+)(?:"|\x27)')) {
+            $cand = $m.Groups[1].Value
+            if ($cand -match '^(AMD|Intel|TechPowerUp|Wagnardsoft|Nvidia)\.') {
+              if (-not $gpuIds.Contains($cand)) { $null = $gpuIds.Add($cand) }
+            }
+          }
+          if (-not $gpuIds.Contains("Wagnardsoft.DisplayDriverUninstaller")) {
+            $null = $gpuIds.Add("Wagnardsoft.DisplayDriverUninstaller")
+          }
+          foreach ($gid in $gpuIds) {
             $targets += [PSCustomObject]@{ Label = "gpu:$gid"; RawId = $gid }
           }
           $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)

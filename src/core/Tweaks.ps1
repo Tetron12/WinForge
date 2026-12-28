@@ -548,7 +548,7 @@ function New-WinForgeTweakSnapshot {
                             }
                         }
                     } catch {
-                        Write-WinForgeLog -Level "WARN" -Component "Snapshot" -Message "Could not capture value '$($reg.Name)' at '$($reg.Path)': $($_.Exception.Message)"
+                        Write-WinForgeLog -Level "WARN" -Component "Snapshot" -Message "Could not capture value '$($r.Name)' at '$($r.Path)': $($_.Exception.Message)"
                     }
                 }
                 $entries += [PSCustomObject]@{
@@ -580,6 +580,9 @@ function New-WinForgeTweakSnapshot {
         $json = $payload | ConvertTo-Json -Depth 6
         [System.IO.File]::WriteAllText($snapPath, $json, [System.Text.UTF8Encoding]::new($false))
         [System.IO.File]::WriteAllText($latestPath, $json, [System.Text.UTF8Encoding]::new($false))
+        if (Get-Command Clear-WinForgeOldBackups -ErrorAction SilentlyContinue) {
+            $null = Clear-WinForgeOldBackups -Pattern "snapshot_*.json" -KeepCount 10
+        }
         Write-WinForgeLog -Level "OK" -Component "Snapshot" -Message "Saved pre-change registry snapshot ($($entries.Count) values) -> $snapPath"
         return $snapPath
     } catch {
@@ -762,6 +765,25 @@ function Set-WinForgePowerPlan {
         }
     } catch { <# Fall through to failure warning below #> $null = $_ }
     Write-WinForgeLog -Level "WARN" -Component "Power" -Message "Failed to switch power plan ($PlanGuidOrAlias)."
+    return $false
+}
+
+function Test-WinForgeHibernationEnabled {
+    <# Reads current Windows hibernation state from power registry policy (falls back to hiberfil.sys). #>
+    try {
+        $pwrKey = Get-ItemProperty -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Control\Power" -ErrorAction SilentlyContinue
+        if ($pwrKey) {
+            if ($null -ne $pwrKey.PSObject.Properties["HibernateEnabled"]) {
+                return ([int]$pwrKey.HibernateEnabled -ne 0)
+            }
+            if ($null -ne $pwrKey.PSObject.Properties["HibernateEnabledDefault"]) {
+                return ([int]$pwrKey.HibernateEnabledDefault -ne 0)
+            }
+        }
+        if ($env:SystemDrive -and (Test-Path -LiteralPath (Join-Path $env:SystemDrive "hiberfil.sys"))) {
+            return $true
+        }
+    } catch { <# Treat inaccessible power policy as unknown/disabled #> $null = $_ }
     return $false
 }
 

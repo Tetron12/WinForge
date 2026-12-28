@@ -91,8 +91,8 @@ function Invoke-WinForgeHeadlessPlan {
         if ($wid) { $null = $queuedWingetSet.Add($wid) }
     }
     $extraWingetIds = @()
-    if ($GpuPrimaryTool -and (Get-Command Get-WinForgeGpuInfo -ErrorAction SilentlyContinue)) {
-        foreach ($g in (Get-WinForgeGpuInfo)) {
+    if ($GpuPrimaryTool -and (Get-Command Get-WinForgeGpuDiagnostics -ErrorAction SilentlyContinue)) {
+        foreach ($g in (Get-WinForgeGpuDiagnostics)) {
             if ($g.PrimaryTool -and (-not $queuedWingetSet.Contains([string]$g.PrimaryTool)) -and ($extraWingetIds -notcontains $g.PrimaryTool)) {
                 $extraWingetIds += [string]$g.PrimaryTool
             }
@@ -242,7 +242,12 @@ function Invoke-WinForgeHeadlessPlan {
             }
 
             # Stage 3: Cleanup, Services & Optional Components (matches GUI stage order)
-            if ($targetDebloat.Count -gt 0) { $null = Remove-WinForgeAppxPackages -PackageIds $targetDebloat }
+            $confirmedRemovedAppxIds = @()
+            if ($targetDebloat.Count -gt 0) {
+                $rmIdsList = @()
+                $null = Remove-WinForgeAppxPackages -PackageIds $targetDebloat -RemovedPackageIds ([ref]$rmIdsList)
+                $confirmedRemovedAppxIds = @($rmIdsList)
+            }
             if ($ServiceModes -and $ServiceModes.Count -gt 0 -and (Get-Command Set-WinForgeServiceStartMode -ErrorAction SilentlyContinue)) {
                 foreach ($sKey in $ServiceModes.Keys) {
                     if (-not (Set-WinForgeServiceStartMode -ServiceName $sKey -StartMode ([string]$ServiceModes[$sKey]) -IgnoreMissing -SkipIfDisabled)) { $hadFailure = $true }
@@ -253,7 +258,7 @@ function Invoke-WinForgeHeadlessPlan {
             if ($DisableDefender) { if (-not (Invoke-WinForgeDisableDefender)) { $hadFailure = $true } }
             if ($RemoveXbox) { if (-not (Invoke-WinForgeXboxUninstall)) { $hadFailure = $true } }
             if (Get-Command Invoke-WinForgeDeepLeftoverCleanup -ErrorAction SilentlyContinue) {
-                $null = Invoke-WinForgeDeepLeftoverCleanup -RemovedAppxIds $targetDebloat -GeneralLeftovers
+                $null = Invoke-WinForgeDeepLeftoverCleanup -RemovedAppxIds $confirmedRemovedAppxIds -GeneralLeftovers
             }
         }
 

@@ -1061,10 +1061,13 @@ function Invoke-WinForgeQueuedSetup {
 
             # Stage 3: Cleanup, Services & Optional Components
             $sync["ActiveSetupStage"] = 3
+            $confirmedRemovedAppxIds = @()
             if ($DebloatIds -and $DebloatIds.Count -gt 0 -and -not $sync.CancelSetupRequested) {
                 $progCur++
                 Set-WinForgeProgress -Current $progCur -Total $progTotal -Message (Get-WinForgeText -Key "ProgressApplyingCleanup")
-                $debCount = [int](Remove-WinForgeAppxPackages -PackageIds $DebloatIds)
+                $rmIdsList = @()
+                $debCount = [int](Remove-WinForgeAppxPackages -PackageIds $DebloatIds -RemovedPackageIds ([ref]$rmIdsList))
+                $confirmedRemovedAppxIds = @($rmIdsList)
             }
             if ($QueuedServices -and $QueuedServices.Count -gt 0 -and -not $sync.CancelSetupRequested -and (Get-Command Set-WinForgeServiceStartMode -ErrorAction SilentlyContinue)) {
                 foreach ($qs in $QueuedServices) {
@@ -1091,7 +1094,7 @@ function Invoke-WinForgeQueuedSetup {
                 if (Invoke-WinForgeXboxUninstall) { $debCount++ } else { $otherFail++ }
             }
             if (-not $sync.CancelSetupRequested -and (Get-Command Invoke-WinForgeDeepLeftoverCleanup -ErrorAction SilentlyContinue)) {
-                $leftoverSummary = Invoke-WinForgeDeepLeftoverCleanup -RemovedAppxIds $DebloatIds -GeneralLeftovers
+                $leftoverSummary = Invoke-WinForgeDeepLeftoverCleanup -RemovedAppxIds $confirmedRemovedAppxIds -GeneralLeftovers
             }
 
             # Stage 4: Applications & Post-Install Cleanup

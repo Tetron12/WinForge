@@ -40,7 +40,9 @@ function Get-WinForgeInstalledAppxSet {
 function Remove-WinForgeAppxPackages {
     param(
         [Parameter(Mandatory = $true)]
-        [string[]]$PackageIds
+        [string[]]$PackageIds,
+        [ref]$RemovedPackageIds = $null,
+        [ref]$FailedPackageIds = $null
     )
 
     if (-not $PackageIds -or $PackageIds.Count -eq 0) {
@@ -54,17 +56,30 @@ function Remove-WinForgeAppxPackages {
         try { Import-Module Dism -UseWindowsPowerShell -WarningAction SilentlyContinue -ErrorAction SilentlyContinue } catch { <# Dism compat shim optional #> $null = $_ }
     }
     $removed = 0
+    $removedIds = New-Object System.Collections.Generic.List[string]
+    $failedIds = New-Object System.Collections.Generic.List[string]
 
     foreach ($pkgId in $PackageIds) {
+        $pkgFailed = $false
+        $pkgRemovedCount = 0
         try {
             Write-WinForgeLog -Component "Debloat" -Message "Removing Appx package: $pkgId"
             if (-not $hasNativeAppx -and $PSVersionTable.PSEdition -eq 'Core') {
                 $safePkg = $pkgId -replace "'", "''"
                 $allFlag = if ($isAdmin) { "-AllUsers" } else { "" }
-                $cmdText = "`$pkgs = @(Get-AppxPackage -Name '$safePkg' $allFlag -ErrorAction SilentlyContinue); `$cnt = 0; foreach (`$p in `$pkgs) { try { Remove-AppxPackage -Package `$p.PackageFullName $allFlag -ErrorAction Stop; `$cnt++ } catch { } }; Write-Output `$cnt"
-                $outCnt = (& powershell.exe -NoProfile -NonInteractive -Command $cmdText 2>$null | Select-Object -Last 1)
-                $parsedCnt = 0
-                if ([int]::TryParse("$outCnt", [ref]$parsedCnt)) { $removed += $parsedCnt }
+                $cmdText = "`$pkgs = @(Get-AppxPackage -Name '$safePkg' $allFlag -ErrorAction SilentlyContinue); `$cnt = 0; `$err = 0; foreach (`$p in `$pkgs) { try { Remove-AppxPackage -Package `$p.PackageFullName $allFlag -ErrorAction Stop; `$cnt++ } catch { `$err++; Write-Verbose `$_.Exception.Message } }; Write-Output (`"`$cnt|`$err`")"
+                $outRes = (& powershell.exe -NoProfile -NonInteractive -Command $cmdText 2>$null | Select-Object -Last 1)
+                $parts = "$outRes" -split '\|'
+                $parsedCnt = 0; $parsedErr = 0
+                if ($parts.Count -ge 1 -and [int]::TryParse($parts[0], [ref]$parsedCnt)) {
+                    $removed += $parsedCnt
+                    $pkgRemovedCount += $parsedCnt
+                }
+                if ($parts.Count -ge 2 -and [int]::TryParse($parts[1], [ref]$parsedErr) -and $parsedErr -gt 0) {
+                    $pkgFailed = $true
+                }
+                if ($pkgFailed) { $null = $failedIds.Add($pkgId) }
+                elseif ($pkgRemovedCount -gt 0) { $null = $removedIds.Add($pkgId) }
                 continue
             }
             $userPkgs = if ($isAdmin) {
@@ -81,7 +96,9 @@ function Remove-WinForgeAppxPackages {
                         Remove-AppxPackage -Package $p.PackageFullName -ErrorAction Stop
                     }
                     $removed++
+                    $pkgRemovedCount++
                 } catch {
+                    $pkgFailed = $true
                     Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Could not remove $($p.PackageFullName): $($_.Exception.Message)"
                 }
             }
@@ -95,10 +112,15 @@ function Remove-WinForgeAppxPackages {
                 }
             }
         } catch {
+            $pkgFailed = $true
             Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Could not fully remove $pkgId`: $($_.Exception.Message)"
         }
+        if ($pkgFailed) { $null = $failedIds.Add($pkgId) }
+        elseif ($pkgRemovedCount -gt 0) { $null = $removedIds.Add($pkgId) }
     }
 
+    if ($RemovedPackageIds) { $RemovedPackageIds.Value = @($removedIds) }
+    if ($FailedPackageIds) { $FailedPackageIds.Value = @($failedIds) }
     Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Debloat pass complete. Processed $($PackageIds.Count) targets ($removed package instances removed)."
     return $removed
 }
@@ -160,17 +182,16 @@ function Invoke-WinForgeOneDriveUninstall {
         }
 
         # Prevent OneDrive from auto-reinstalling and hide from Explorer sidebar (32 & 64-bit)
+        if ($odExitCode -notin @(0, 3010, 1641) -and (Test-WinForgeOneDrivePresent)) {
+            Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "OneDrive appears still present after uninstaller exit code $odExitCode; skipping leftover deletion to avoid corrupting installation."
+            return $false
+        }
         Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\OneDrive" -Name "DisableFileSyncNGSC" -Value 1 -Type "DWord"
         Set-WinForgeRegistryValue -Path "HKCU:\Software\Classes\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}" -Name "System.IsPinnedToNameSpaceTree" -Value 0 -Type "DWord"
         Set-WinForgeRegistryValue -Path "HKCU:\Software\Classes\WOW6432Node\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}" -Name "System.IsPinnedToNameSpaceTree" -Value 0 -Type "DWord"
 
         if (Get-Command Invoke-WinForgeDeepLeftoverCleanup -ErrorAction SilentlyContinue) {
             $null = Invoke-WinForgeDeepLeftoverCleanup -OneDrive
-        }
-
-        if ($odExitCode -notin @(0, 3010, 1641) -and (Test-WinForgeOneDrivePresent)) {
-            Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "OneDrive appears still present after uninstaller exit code $odExitCode."
-            return $false
         }
         Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "OneDrive removed and disabled via policy."
         return $true
@@ -242,18 +263,18 @@ function Invoke-WinForgeEdgeUninstall {
             }
         }
 
-        # Block automatic re-push via EdgeUpdate policies and clean leftovers (preserving WebView2)
+        if ($edgeExitCode -notin @(0, 19, 3010, 1641) -and (Test-WinForgeEdgePresent)) {
+            Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "Microsoft Edge appears still installed after uninstaller exit code $edgeExitCode; skipping leftover deletion to avoid corrupting installation."
+            return $false
+        }
+
+        # Block automatic re-push via EdgeUpdate policies and clean leftovers (preserving WebView2 & EdgeUpdate updater)
         Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Microsoft\EdgeUpdate" -Name "DoNotUpdateToEdgeWithChromium" -Value 1 -Type "DWord"
         Set-WinForgeRegistryValue -Path "HKLM:\SOFTWARE\Policies\Microsoft\EdgeUpdate" -Name "InstallDefault" -Value 0 -Type "DWord"
         if (Get-Command Invoke-WinForgeDeepLeftoverCleanup -ErrorAction SilentlyContinue) {
             $null = Invoke-WinForgeDeepLeftoverCleanup -Edge
         }
-
-        if ($edgeExitCode -notin @(0, 19, 3010, 1641) -and (Test-WinForgeEdgePresent)) {
-            Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "Microsoft Edge appears still installed after uninstaller exit code $edgeExitCode."
-            return $false
-        }
-        Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Microsoft Edge uninstalled (WebView2 runtime preserved)."
+        Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Microsoft Edge uninstalled (WebView2 runtime and EdgeUpdate updater preserved)."
         return $true
     } catch {
         Write-WinForgeLog -Level "ERROR" -Component "Debloat" -Message "Microsoft Edge removal failed: $($_.Exception.Message)"
@@ -340,7 +361,7 @@ function Invoke-WinForgeDisableDefender {
 function Test-WinForgeXboxPresent {
     <# Checks whether any Xbox gaming Appx packages are installed. #>
     param([System.Collections.Generic.HashSet[string]]$InstalledSet = $null)
-    $targets = @("Microsoft.GamingApp", "Microsoft.XboxApp", "Microsoft.XboxGameOverlay", "Microsoft.XboxGamingOverlay", "Microsoft.XboxIdentityProvider", "Microsoft.XboxSpeechToTextOverlay", "Microsoft.Xbox.TCUI")
+    $targets = @("Microsoft.GamingApp", "Microsoft.GamingServices", "Microsoft.XboxApp", "Microsoft.XboxGameOverlay", "Microsoft.XboxGamingOverlay", "Microsoft.XboxIdentityProvider", "Microsoft.XboxSpeechToTextOverlay", "Microsoft.Xbox.TCUI")
     if ($InstalledSet) {
         foreach ($t in $targets) { if ($InstalledSet.Contains($t)) { return $true } }
         return $false
@@ -375,6 +396,7 @@ function Invoke-WinForgeXboxUninstall {
         Write-WinForgeLog -Level "WARN" -Component "Debloat" -Message "Xbox GameDVR policy update partially failed: $($_.Exception.Message)"
     }
     if (Get-Command Invoke-WinForgeDeepLeftoverCleanup -ErrorAction SilentlyContinue) {
+        Write-WinForgeLog -Level "INFO" -Component "Debloat" -Message "Disabling Xbox background services (including XboxGipSvc, which is used by wireless Xbox controllers)."
         $null = Invoke-WinForgeDeepLeftoverCleanup -Xbox
     }
     Write-WinForgeLog -Level "OK" -Component "Debloat" -Message "Xbox apps and Game Bar cleanup finished ($removed package instances removed)."

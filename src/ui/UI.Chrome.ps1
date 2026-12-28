@@ -154,7 +154,7 @@ function Invoke-WinForgeElevate {
     $entry = if ($sync.EntryScriptPath -and (Test-Path -LiteralPath $sync.EntryScriptPath)) {
         $sync.EntryScriptPath
     } elseif (Get-Command Resolve-WinForgeElevationScript -ErrorAction SilentlyContinue) {
-        Resolve-WinForgeElevationScript -CurrentPath "" -WorkDir $workDir
+        Resolve-WinForgeElevationScript -CurrentPath ""
     } else {
         ""
     }
@@ -176,10 +176,8 @@ function Invoke-WinForgeElevate {
         if (Get-Command New-WinForgeElevationCommand -ErrorAction SilentlyContinue) {
             $encCmd = New-WinForgeElevationCommand -ScriptPath $entry -Parameters $elevParams
         } else {
-            $safeScript = $entry -replace "'", "''"
-            $safeLoc = $locArg -replace "'", "''"
-            $dryFlag = if ($isDryGui) { " -DryRunGui" } else { "" }
-            $encCmd = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("& '$safeScript' -Locale '$safeLoc'$dryFlag"))
+            Write-WinForgeLog -Level "ERROR" -Component "Elevation" -Message "SHA-256 elevation builder unavailable; aborting unpinned elevation."
+            return $false
         }
         $argList = @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $encCmd)
         $null = Start-Process -FilePath $psCmd -ArgumentList $argList -Verb RunAs -ErrorAction Stop

@@ -62,16 +62,38 @@ function Expand-WinForgeGzipJson {
 }
 '@
 $cfgFiles = Get-ChildItem -Path (Join-Path $root "config") -Filter "*.json" | Sort-Object Name
+function Remove-WinForgeJsonWhitespace {
+    <# Minifies JSON whitespace outside string literals while preserving raw UTF-8 characters (avoids PS 5.1 \uXXXX bloat). #>
+    param([Parameter(Mandatory = $true)][string]$JsonText)
+    $out = New-Object System.Text.StringBuilder ($JsonText.Length)
+    $inStr = $false
+    $esc = $false
+    for ($i = 0; $i -lt $JsonText.Length; $i++) {
+        $ch = $JsonText[$i]
+        if ($inStr) {
+            $null = $out.Append($ch)
+            if ($esc) { $esc = $false }
+            elseif ($ch -eq '\') { $esc = $true }
+            elseif ($ch -eq '"') { $inStr = $false }
+        } else {
+            if ($ch -eq '"') {
+                $inStr = $true
+                $null = $out.Append($ch)
+            } elseif ($ch -ne ' ' -and $ch -ne "`t" -and $ch -ne "`r" -and $ch -ne "`n") {
+                $null = $out.Append($ch)
+            }
+        }
+    }
+    return $out.ToString()
+}
 $null = $sb.Append("if (-not `$Help) {`r`n")
 $null = $sb.Append("    `$sync.LazyGzipConfigs = @{}`r`n")
 $deferredLines = New-Object System.Collections.Generic.List[string]
 $skipForCliLines = New-Object System.Collections.Generic.List[string]
 foreach ($c in $cfgFiles) {
     $rawJson = [System.IO.File]::ReadAllText($c.FullName, $utf8Read)
-    if ($rawJson.IndexOf("`r") -ge 0) {
-        $rawJson = $rawJson.Replace("`r`n", "`n").Replace("`r", "`n")
-    }
-    $jsonBytes = $utf8Read.GetBytes($rawJson)
+    $minJson = Remove-WinForgeJsonWhitespace -JsonText $rawJson
+    $jsonBytes = $utf8Read.GetBytes($minJson)
     $msOut = New-Object System.IO.MemoryStream
     $gzOut = New-Object System.IO.Compression.GZipStream ($msOut, [System.IO.Compression.CompressionLevel]::Optimal, $true)
     $gzOut.Write($jsonBytes, 0, $jsonBytes.Length)
@@ -87,7 +109,9 @@ foreach ($c in $cfgFiles) {
 # Embed per-language catalog i18n overlays lazily (decompressed only when user switches to that locale)
 $i18nFiles = Get-ChildItem -Path (Join-Path $root "config\i18n") -Filter "*.json" | Sort-Object Name
 foreach ($lf in $i18nFiles) {
-    $rawBytes = [System.IO.File]::ReadAllBytes($lf.FullName)
+    $rawI18n = [System.IO.File]::ReadAllText($lf.FullName, $utf8Read)
+    $minI18n = Remove-WinForgeJsonWhitespace -JsonText $rawI18n
+    $rawBytes = $utf8Read.GetBytes($minI18n)
     $msOut = New-Object System.IO.MemoryStream
     $gzOut = New-Object System.IO.Compression.GZipStream ($msOut, [System.IO.Compression.CompressionLevel]::Optimal)
     $gzOut.Write($rawBytes, 0, $rawBytes.Length)

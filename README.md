@@ -14,7 +14,7 @@
 
 ---
 
-WinForge packages post-install Windows provisioning, reversible registry tweaks, safe Appx bloatware cleanup, telemetry service tuning, Hosts telemetry blocking, DNS benchmarking, and Winget app installation into a single compiled file published on [GitHub Releases](https://github.com/Tetron12/WinForge/releases/latest): `WinForge.cmd` (~`1.7 MB`). *(Build locally anytime with `tools/Compile.ps1`.)*
+WinForge packages post-install Windows provisioning, reversible registry tweaks, safe Appx bloatware cleanup, telemetry service tuning, Hosts telemetry blocking, DNS benchmarking, and Winget app installation into a single compiled file published on [GitHub Releases](https://github.com/Tetron12/WinForge/releases/latest): `WinForge.cmd` (~`1.15 MB`). *(Build locally anytime with `tools/Compile.ps1`.)*
 
 ## Guided Flow (GUI)
 

@@ -1683,6 +1683,65 @@ try {
 }
 Assert-True ($onlyInCleanup68 -and $newCaches68 -and $brkOk68) "Wave 68: Unified Cleanup.ps1 consolidation, CrashDumps/WinGet cache targets & broken shortcut cleaner verified"
 
+# 69. Audit Hardening & Safety Fixes (GpuDiagnostics, snapshot $r log, EdgeUpdate preservation, safe Appx leftover, Undo tasks/DoH/Winget, backup retention)
+$mainSrc69 = Get-Content -LiteralPath (Join-Path $root "src\main.ps1") -Raw
+$twSrc69   = Get-Content -LiteralPath (Join-Path $root "src\core\Tweaks.ps1") -Raw
+$debSrc69  = Get-Content -LiteralPath (Join-Path $root "src\core\Debloat.ps1") -Raw
+$clnSrc69  = Get-Content -LiteralPath (Join-Path $root "src\core\Cleanup.ps1") -Raw
+$appsSrc69 = Get-Content -LiteralPath (Join-Path $root "src\core\Apps.ps1") -Raw
+$startSrc69 = Get-Content -LiteralPath (Join-Path $root "src\start.ps1") -Raw
+$wizSrc69  = Get-Content -LiteralPath (Join-Path $root "src\ui\UI.Wizard.ps1") -Raw
+$gpuFix69 = ($mainSrc69 -match 'Get-WinForgeGpuDiagnostics') -and ($mainSrc69 -notmatch 'Get-WinForgeGpuInfo')
+$snapLog69 = ($twSrc69 -notmatch '\$reg\.Name|\$reg\.Path') -and ($twSrc69 -match 'Clear-WinForgeOldBackups')
+$noEmptyCatch69 = ($startSrc69 -notmatch '\bcatch\s*\{\s*\}') -and ($debSrc69 -notmatch '\bcatch\s*\{\s*\}')
+$edgeKeep69 = ($clnSrc69 -match 'ExcludePatterns\s+@\("\*MicrosoftEdgeUpdate\*"\)') -and ($clnSrc69 -notmatch 'ProgramFiles.*Microsoft\\EdgeUpdate') -and ($clnSrc69 -notmatch 'edgeupdatem')
+$safeAppx69 = ($mainSrc69 -match '-RemovedPackageIds') -and ($wizSrc69 -match '-RemovedPackageIds') -and ($debSrc69 -match 'skipping leftover deletion to avoid corrupting installation')
+$xboxParity69 = ($debSrc69 -match 'function Test-WinForgeXboxPresent[\s\S]*?Microsoft\.GamingServices')
+$undoExt69 = ($clnSrc69 -match 'PreviousEnabledTasks') -and ($clnSrc69 -match 'PreviousDohServers') -and ($clnSrc69 -match 'PreviousWingetDownloader') -and ($clnSrc69 -match 'DriveType\]::Fixed')
+$appsClean69 = ($appsSrc69 -match 'Switched Winget downloader') -and ($appsSrc69 -notmatch 'chrisant996\.Clink')
+$retOk69 = $false
+$retDir69 = Get-WinForgeTweakSnapshotDir
+try {
+    if (-not (Test-Path -LiteralPath $retDir69)) { New-Item -ItemType Directory -Force -Path $retDir69 | Out-Null }
+    for ($i69 = 1; $i69 -le 12; $i69++) {
+        $fp69 = Join-Path $retDir69 ("wf_ret_test_{0:D2}.json" -f $i69)
+        [System.IO.File]::WriteAllText($fp69, "{}")
+        (Get-Item -LiteralPath $fp69).LastWriteTimeUtc = [DateTime]::UtcNow.AddMinutes($i69)
+    }
+    $pruned69 = Clear-WinForgeOldBackups -Pattern "wf_ret_test_*.json" -KeepCount 5
+    $left69 = @(Get-ChildItem -LiteralPath $retDir69 -Filter "wf_ret_test_*.json" -File -ErrorAction SilentlyContinue).Count
+    $retOk69 = ($pruned69 -eq 7) -and ($left69 -eq 5)
+} finally {
+    Get-ChildItem -LiteralPath $retDir69 -Filter "wf_ret_test_*.json" -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+}
+Assert-True ($gpuFix69 -and $snapLog69 -and $noEmptyCatch69 -and $edgeKeep69 -and $safeAppx69 -and $xboxParity69 -and $undoExt69 -and $appsClean69 -and $retOk69) "Wave 69: GpuDiagnostics fix, snapshot log var, EdgeUpdate preservation, safe Appx leftover, extended Undo state, fixed-drive shortcut guard & backup retention verified"
+
+# 70. Elevation -WorkDir fix, RestorePoint frequency restore, Winget download digest/signature guard, JSON minifier & XAML A11y
+$chromeSrc70 = Get-Content -LiteralPath (Join-Path $root "src\ui\UI.Chrome.ps1") -Raw
+$coreSrc70   = Get-Content -LiteralPath (Join-Path $root "src\core\Core.ps1") -Raw
+$compSrc70   = Get-Content -LiteralPath (Join-Path $root "tools\Compile.ps1") -Raw
+$xamlSrc70   = Get-Content -LiteralPath (Join-Path $root "src\MainWindow.xaml") -Raw
+$elevFix70   = ($chromeSrc70 -notmatch 'Resolve-WinForgeElevationScript[^\r\n]*-WorkDir') -and ($chromeSrc70 -match 'aborting unpinned elevation')
+$rpRestore70 = ($coreSrc70 -match '\$hadFreqProp') -and ($coreSrc70 -match 'Could not restore SystemRestorePointCreationFrequency')
+$pkgFn70     = ($null -ne (Get-Command Test-WinForgeDownloadedPackage -ErrorAction SilentlyContinue))
+$pkgCheck70  = $false
+if ($pkgFn70) {
+    $pkgTmp70 = Join-Path (Get-WinForgeTempDir) "wf_digest_test.bin"
+    try {
+        [System.IO.File]::WriteAllText($pkgTmp70, "winforge-integrity-check")
+        $realSha70 = (Get-FileHash -LiteralPath $pkgTmp70 -Algorithm SHA256).Hash.ToLowerInvariant()
+        $goodDig70 = Test-WinForgeDownloadedPackage -FilePath $pkgTmp70 -ExpectedDigest "sha256:$realSha70"
+        $badDig70  = Test-WinForgeDownloadedPackage -FilePath $pkgTmp70 -ExpectedDigest ("sha256:" + ("0" * 64))
+        $pkgCheck70 = $goodDig70 -and (-not $badDig70)
+    } finally {
+        if (Test-Path -LiteralPath $pkgTmp70) { Remove-Item -LiteralPath $pkgTmp70 -Force -ErrorAction SilentlyContinue }
+    }
+}
+$wgWire70 = ($coreSrc70 -match 'Test-WinForgeDownloadedPackage[^\r\n]*-RequireMicrosoftSignature')
+$minifier70 = ($compSrc70 -match 'function Remove-WinForgeJsonWhitespace')
+$a11y70 = (([regex]::Matches($xamlSrc70, 'AutomationProperties\.Name=')).Count -ge 11)
+Assert-True ($elevFix70 -and $rpRestore70 -and $pkgCheck70 -and $wgWire70 -and $minifier70 -and $a11y70) "Wave 70: Elevation -WorkDir fix, RestorePoint frequency restore, Winget digest/signature verification, JSON minify & XAML A11y verified"
+
 if ($script:WfDistRunspace) {
     try { $script:WfDistRunspace.Close(); $script:WfDistRunspace.Dispose() } catch { }
 }
