@@ -1,8 +1,24 @@
 name: Feature Request
-description: Suggest a new application, tweak, cleanup rule, or UI enhancement.
+description: Suggest a new application, tweak, cleanup rule, translation, or UI enhancement.
 title: "[Feature]: "
 labels: [ "enhancement" ]
 body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Tweaks & Services
+        - Appx Debloat & Cleanup
+        - Browsers / Winget Catalog
+        - DNS / DoH
+        - Localization (i18n)
+        - GUI / UX
+        - Headless CLI
+        - Security / Tooling
+        - Other
+    validations:
+      required: true
   - type: textarea
     id: summary
     attributes:
@@ -19,4 +35,4 @@ body:
     id: notes
     attributes:
       label: Additional context
-      description: Any compatibility, rollback, or Windows 11 notes.
+      description: Any compatibility, rollback/reversibility, or Windows 11 notes.

@@ -1,0 +1,34 @@
+changelog:
+  exclude:
+    labels:
+      - duplicate
+      - invalid
+      - wontfix
+  categories:
+    - title: Features & Enhancements
+      labels:
+        - enhancement
+        - feature
+    - title: Bug Fixes
+      labels:
+        - bug
+    - title: Security & Integrity
+      labels:
+        - security
+    - title: Tweaks & Catalog
+      labels:
+        - tweaks
+        - catalog
+    - title: Localization
+      labels:
+        - i18n
+    - title: Documentation
+      labels:
+        - documentation
+    - title: CI, Tooling & Maintenance
+      labels:
+        - ci
+        - dependencies
+    - title: Other Changes
+      labels:
+        - "*"

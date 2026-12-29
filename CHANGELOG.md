@@ -98,6 +98,13 @@ All notable changes to WinForge follow [Semantic Versioning](https://semver.org/
 - Weekly scheduled Winget catalog check workflow (`.github/workflows/catalog-check.yml`), standalone `tools/audit.py --strict-keys`, `PSScriptAnalyzer` CI step, and build provenance attestation (`actions/attest-build-provenance`) in `release.yml`.
 - Auto-generated tweak reference table in [`docs/TWEAKS.md`](docs/TWEAKS.md).
 - Battery-aware guard skipping `WinForge_UltimatePerformance` on laptops in headless runs.
+
+[Unreleased]: https://github.com/Tetron12/WinForge/compare/v1.0.4...HEAD
+[1.0.4]: https://github.com/Tetron12/WinForge/compare/v1.0.3...v1.0.4
+[1.0.3]: https://github.com/Tetron12/WinForge/compare/v1.0.2...v1.0.3
+[1.0.2]: https://github.com/Tetron12/WinForge/compare/v1.0.1...v1.0.2
+[1.0.1]: https://github.com/Tetron12/WinForge/compare/v1.0.0...v1.0.1
+[1.0.0]: https://github.com/Tetron12/WinForge/releases/tag/v1.0.0
 - `Test mode` (`ChkDryRunGui`) automatically locks ON and grayed out when running without elevation; defaults OFF and interactive when elevated.
 
 ### Changed

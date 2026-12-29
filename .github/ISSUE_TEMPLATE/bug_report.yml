@@ -5,7 +5,7 @@ labels: [ "bug" ]
 body:
   - type: markdown
     attributes:
-      value: Thank you for reporting an issue. Please do not report security vulnerabilities here; use the repository Security tab instead.
+      value: Thank you for reporting an issue. Please **do not** report security vulnerabilities here—use the repository **Security -> Advisories** tab instead.
   - type: textarea
     id: description
     attributes:
@@ -21,6 +21,24 @@ body:
         1. Launch WinForge
         2. Choose optional components / browsers ...
         3. Observe error ...
+    validations:
+      required: true
+  - type: input
+    id: winforge_version
+    attributes:
+      label: WinForge Version
+      placeholder: e.g. v1.0.4 (or commit SHA if built from source)
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Execution Mode
+      options:
+        - GUI (Admin)
+        - GUI (Test mode / Standard User)
+        - Headless CLI
+        - Headless CLI (-DryRun)
     validations:
       required: true
   - type: input
