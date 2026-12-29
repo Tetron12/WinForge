@@ -19,11 +19,9 @@
     ·
     <a href="docs/TWEAKS.md">Tweaks Reference</a>
     ·
-    <a href="docs/ARCHITECTURE.md">Architecture</a>
-    ·
     <a href="SECURITY.md">Security Policy</a>
     ·
-    <a href="CONTRIBUTING.md">Contributing</a>
+    <a href="CHANGELOG.md">Changelog</a>
   </p>
 </div>
 
@@ -154,7 +152,7 @@ WinForge/
 ├── .github/             # Logo PNG, issue/PR templates, Dependabot, release config, CI/Release workflows
 ├── config/              # JSON catalogs (apps, tweaks, debloat, services, DNS, GPU, defaults, locales, icons)
 │   └── i18n/            # 23 per-language catalog overlays (lazy-loaded per active locale)
-├── docs/                # Auto-generated TWEAKS.md reference & ARCHITECTURE.md overview
+├── docs/                # Auto-generated reference docs (TWEAKS.md)
 ├── src/
 │   ├── core/            # Core engine, localization, apps, debloat, cleanup/undo, tweaks, services, GPU, automation
 │   ├── ui/              # WPF controllers, chrome, scanners, 3-step wizard flow
@@ -164,8 +162,6 @@ WinForge/
 ├── tests/               # Isolated automated test suite (PowerShell 5.1 & 7+)
 ├── tools/               # Compile.ps1, static audit.py, generate_tweaks_doc.py, PSScriptAnalyzerSettings.psd1
 ├── CHANGELOG.md         # Release and change history
-├── CODE_OF_CONDUCT.md   # Community standards (Contributor Covenant v2.1)
-├── CONTRIBUTING.md      # Local setup, coding rules, and PR checklist
 ├── LICENSE              # MIT License
 ├── README.md            # Project overview
 └── SECURITY.md          # Security model and private vulnerability reporting
@@ -189,11 +185,8 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\tests\WinForge.Tests.ps1
 ## Documentation
 
 - [`docs/TWEAKS.md`](docs/TWEAKS.md) — Complete auto-generated table of all `121` tweaks, categories, defaults, and reversibility.
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Build pipeline, elevation security model, and undo/rollback flow.
 - [`CHANGELOG.md`](CHANGELOG.md) — Versioned release history.
 - [`SECURITY.md`](SECURITY.md) — Verification steps and private vulnerability reporting.
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) — How to contribute tweaks, fixes, and translations.
-- [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) — Community expectations.
 
 ## License
 
