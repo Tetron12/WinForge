@@ -33,6 +33,34 @@ function Get-WinForgeCacheCleanupTargets {
     return $targets
 }
 
+function Test-WinForgeSamePath {
+    <# Compares two Windows paths case-insensitively, falling back to 8.3 short-path canonicalization when needed (e.g., RUNNER~1 vs runneradmin). #>
+    param(
+        [string]$PathA,
+        [string]$PathB
+    )
+    if ([string]::IsNullOrWhiteSpace($PathA) -or [string]::IsNullOrWhiteSpace($PathB)) { return $false }
+    $normA = $PathA.TrimEnd('\')
+    $normB = $PathB.TrimEnd('\')
+    if ($normA.Equals($normB, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+    $leafA = [System.IO.Path]::GetFileName($normA)
+    $leafB = [System.IO.Path]::GetFileName($normB)
+    if ($leafA -and $leafB -and ($leafA -ieq $leafB) -and (Test-Path -LiteralPath $normA) -and (Test-Path -LiteralPath $normB)) {
+        $fso = $null
+        try {
+            $fso = New-Object -ComObject Scripting.FileSystemObject
+            $sa = if (Test-Path -LiteralPath $normA -PathType Container) { $fso.GetFolder($normA).ShortPath } else { $fso.GetFile($normA).ShortPath }
+            $sb = if (Test-Path -LiteralPath $normB -PathType Container) { $fso.GetFolder($normB).ShortPath } else { $fso.GetFile($normB).ShortPath }
+            return $sa.Equals($sb, [StringComparison]::OrdinalIgnoreCase)
+        } catch {
+            $null = $_
+        } finally {
+            if ($fso) { try { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($fso) } catch { $null = $_ } }
+        }
+    }
+    return $false
+}
+
 function Clear-WinForgeDirectoryContents {
     <# Safely clears files/subfolders inside a cache folder, skipping locked/in-use items without throwing. #>
     param(
@@ -49,7 +77,7 @@ function Clear-WinForgeDirectoryContents {
     }
     foreach ($item in $items) {
         if (-not $item) { continue }
-        if ($ExcludePath -and ($item.FullName.TrimEnd('\') -ieq $ExcludePath.TrimEnd('\'))) { continue }
+        if ($ExcludePath -and (Test-WinForgeSamePath -PathA $item.FullName -PathB $ExcludePath)) { continue }
         try {
             Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop
             $cleared++
@@ -191,7 +219,7 @@ function Remove-WinForgeLeftoverPath {
     if ($env:OneDriveCommercial) { $guardRoots += $env:OneDriveCommercial }
     if ($env:USERPROFILE) { $guardRoots += (Join-Path $env:USERPROFILE "OneDrive") }
     foreach ($g in $guardRoots) {
-        if ($g -and $norm.Equals($g.TrimEnd('\'), [StringComparison]::OrdinalIgnoreCase)) {
+        if ($g -and (Test-WinForgeSamePath -PathA $norm -PathB $g)) {
             Write-WinForgeLog -Level "WARN" -Component "Cleanup" -Message "Skipped protected path '$norm'."
             return $false
         }
@@ -272,7 +300,7 @@ function Clear-WinForgeStaleRuntimeFiles {
         $cutoff = [DateTime]::UtcNow.AddMinutes(-5)
         foreach ($rf in @(Get-ChildItem -LiteralPath $wfDir -Filter "winforge_runtime*.ps1" -File -ErrorAction SilentlyContinue)) {
             if (-not $rf) { continue }
-            if ($selfPath -and $rf.FullName.TrimEnd('\').Equals($selfPath, [StringComparison]::OrdinalIgnoreCase)) { continue }
+            if ($selfPath -and (Test-WinForgeSamePath -PathA $rf.FullName -PathB $selfPath)) { continue }
             if ($rf.LastWriteTimeUtc -gt $cutoff) { continue }
             $null = Remove-WinForgeLeftoverPath -Path $rf.FullName -DryRun:$DryRun -RemovedCount $RemovedCount
         }

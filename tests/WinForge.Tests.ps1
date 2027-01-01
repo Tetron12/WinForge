@@ -2290,7 +2290,10 @@ try {
     $fKeep78 = Join-Path $clnDir78 "keep.tmp"; [System.IO.File]::WriteAllText($fKeep78, "k")
     $fDrop78 = Join-Path $clnDir78 "drop.tmp"; [System.IO.File]::WriteAllText($fDrop78, "d")
     $fTxt78 = Join-Path $clnDir78 "note.txt"; [System.IO.File]::WriteAllText($fTxt78, "t")
-    $nClr78 = Clear-WinForgeDirectoryContents -Path $clnDir78 -Filter "*.tmp" -ExcludePath $fKeep78
+    $fso78 = New-Object -ComObject Scripting.FileSystemObject
+    $shortKeep78 = $fso78.GetFile($fKeep78).ShortPath
+    [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($fso78)
+    $nClr78 = Clear-WinForgeDirectoryContents -Path $clnDir78 -Filter "*.tmp" -ExcludePath $shortKeep78
     $clnOk78 = ($nClr78 -eq 1) -and (Test-Path -LiteralPath $fKeep78) -and (-not (Test-Path -LiteralPath $fDrop78)) -and (Test-Path -LiteralPath $fTxt78)
 } finally {
     if (Test-Path -LiteralPath $clnDir78) { Remove-Item -LiteralPath $clnDir78 -Recurse -Force -ErrorAction SilentlyContinue }
@@ -2407,7 +2410,7 @@ try {
 } finally {
     $sync.Remove("OverrideOsBuild")
 }
-Assert-True ($clnOk78 -and $staleOk78 -and $stAppOk78 -and $protAllBlocked78 -and $mutexConcOk78 -and $logCapsOk78 -and $locAliasesOk78 -and $locFallbackOk78 -and $buildMatrixOk78) "Wave 78: Cleanup filter/exclude/stale, StartupApproved, protected roots, 4-thread mutex (80/80), UI log caps (300/256KB), 24-locale aliases & OS build matrix verified"
+Assert-True ($clnOk78 -and $staleOk78 -and $stAppOk78 -and $protAllBlocked78 -and $mutexConcOk78 -and $logCapsOk78 -and $locAliasesOk78 -and $locFallbackOk78 -and $buildMatrixOk78) "Wave 78: Cleanup filter/exclude/stale, StartupApproved, protected roots, 4-thread mutex ($($mLines78.Count)/80), UI log caps (300/256KB), 24-locale aliases & OS build matrix verified (cln=$clnOk78 stale=$staleOk78 stApp=$stAppOk78 prot=$protAllBlocked78 mutex=$mutexConcOk78 caps=$logCapsOk78 loc=$locAliasesOk78 fb=$locFallbackOk78 bld=$buildMatrixOk78)"
 
 # 79. Deep Helper Edge Cases: Startup Path, Process Arg Quoting, Winget Codes/Search, Reg Conversion, Hide Tokens & Full Snapshot Matrix
 $stPathOk79 = ((Get-WinForgeStartupExecutablePath -Command "`"$env:SystemRoot\System32\notepad.exe`" /p") -eq "$env:SystemRoot\System32\notepad.exe") -and
