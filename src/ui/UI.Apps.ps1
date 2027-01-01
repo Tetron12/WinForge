@@ -317,7 +317,7 @@ function Test-WinForgeAppSearchMatch {
     if ($hay -like "*$qNorm*") { return $true }
 
     $catKeywords = @{
-        "Browsers"         = "tarayici browser web internet chrome firefox edge brave"
+        "Browsers"         = "tarayici browser web internet"
         "Communications"   = "sohbet iletisim chat mesaj mail eposta discord telegram zoom"
         "Development"      = "gelistirici kod code dev ide git terminal python node"
         "Document"         = "ofis office pdf belge not markdown word excel yazilim"
@@ -586,6 +586,7 @@ function Register-WinForgeAppsEvents {
             $null = $evtSrc
             if ($evtArgs.Key -ne [System.Windows.Input.Key]::Space) { return }
             $focused = [System.Windows.Input.Keyboard]::FocusedElement
+            if (-not $focused) { $focused = $evtArgs.OriginalSource }
             if ($focused -is [System.Windows.Controls.CheckBox] -or $focused -is [System.Windows.Controls.Primitives.ToggleButton]) { return }
             $cur = $focused -as [System.Windows.DependencyObject]
             $cardBorder = $null
@@ -598,7 +599,7 @@ function Register-WinForgeAppsEvents {
                 if ($chk) {
                     $chk.IsChecked = (-not [bool]$chk.IsChecked)
                     if (-not $chk.IsLoaded) { & $onAppCardChanged }
-                    $e.Handled = $true
+                    $evtArgs.Handled = $true
                 }
             }
         }.GetNewClosure())

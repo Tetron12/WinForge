@@ -20,7 +20,7 @@ function Invoke-WinForgeWithLogMutex {
     $mutex = $null
     $acquired = $false
     try {
-        $mutex = New-Object System.Threading.Mutex($false, "WinForgeLogMutex")
+        $mutex = New-Object System.Threading.Mutex($false, "Local\WinForgeLogMutex")
         try {
             $acquired = $mutex.WaitOne(2000)
         } catch [System.Threading.AbandonedMutexException] {
@@ -585,6 +585,30 @@ function Test-WinForgeDownloadedPackage {
     return $true
 }
 
+function Save-WinForgeDownload {
+    <# Streams large downloads directly to disk via built-in curl.exe (with strict timeouts), falling back to Invoke-WebRequest. #>
+    param(
+        [Parameter(Mandatory = $true)][string]$Uri,
+        [Parameter(Mandatory = $true)][string]$OutFile,
+        [int]$TimeoutSeconds = 180
+    )
+    $curlExe = Join-Path $env:SystemRoot "System32\curl.exe"
+    if (Test-Path -LiteralPath $curlExe) {
+        $global:LASTEXITCODE = 0
+        $null = & $curlExe -fsSL --retry 2 --connect-timeout 15 --speed-time 30 --speed-limit 10240 --max-time $TimeoutSeconds -o $OutFile $Uri 2>$null
+        if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $OutFile) -and (Get-Item -LiteralPath $OutFile).Length -gt 0) {
+            return $true
+        }
+        Remove-Item -LiteralPath $OutFile -Force -ErrorAction SilentlyContinue
+    }
+    Invoke-WebRequest -Uri $Uri -OutFile $OutFile -UseBasicParsing -TimeoutSec $TimeoutSeconds -ErrorAction Stop
+    if ((Test-Path -LiteralPath $OutFile) -and (Get-Item -LiteralPath $OutFile).Length -gt 0) {
+        return $true
+    }
+    Remove-Item -LiteralPath $OutFile -Force -ErrorAction SilentlyContinue
+    return $false
+}
+
 function Repair-WinForgeWinget {
     Write-WinForgeLog -Component "Winget" -Message "Bootstrapping / repairing Windows Package Manager (winget)..."
     try {
@@ -618,7 +642,7 @@ function Repair-WinForgeWinget {
                     try {
                         $depZip = Join-Path $tmpDir "deps.zip"
                         $depDir = Join-Path $tmpDir "deps"
-                        Invoke-WebRequest -Uri $depAsset.browser_download_url -OutFile $depZip -UseBasicParsing -TimeoutSec 60
+                        $null = Save-WinForgeDownload -Uri $depAsset.browser_download_url -OutFile $depZip -TimeoutSeconds 180
                         $depDigest = if ($depAsset.PSObject.Properties["digest"] -and $depAsset.digest) { [string]$depAsset.digest } else { "" }
                         if (-not (Test-WinForgeDownloadedPackage -FilePath $depZip -ExpectedDigest $depDigest)) {
                             throw "Winget dependency archive failed integrity check."
@@ -639,7 +663,7 @@ function Repair-WinForgeWinget {
                     }
                 }
                 if ($asset) {
-                    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $msixPath -UseBasicParsing -TimeoutSec 60
+                    $null = Save-WinForgeDownload -Uri $asset.browser_download_url -OutFile $msixPath -TimeoutSeconds 240
                     $assetDigest = if ($asset.PSObject.Properties["digest"] -and $asset.digest) { [string]$asset.digest } else { "" }
                     if (-not (Test-WinForgeDownloadedPackage -FilePath $msixPath -ExpectedDigest $assetDigest -RequireMicrosoftSignature)) {
                         throw "Downloaded Winget package failed integrity or Microsoft signature verification."
@@ -911,8 +935,8 @@ function Import-WinForgeConfig {
         $sync.SelectedUpdatePolicy    = if ($cfg.PSObject.Properties["UpdatePolicy"] -and $cfg.UpdatePolicy) { [string]$cfg.UpdatePolicy } else { "Keep" }
         $rawRt = if ($cfg.PSObject.Properties["RuntimeIds"] -and $cfg.RuntimeIds -and ($cfg.RuntimeIds -is [System.Collections.IEnumerable]) -and -not ($cfg.RuntimeIds -is [string])) { @($cfg.RuntimeIds | Where-Object { $_ } | ForEach-Object { [string]$_ }) } else { @() }
         $rawCust = if ($cfg.PSObject.Properties["CustomApps"] -and $cfg.CustomApps -and (($cfg.CustomApps -is [System.Collections.IEnumerable]) -or $cfg.CustomApps.PSObject.Properties["WingetId"])) { @($cfg.CustomApps | Where-Object { $_ -and ($_.WingetId -or $_.Id) }) } else { @() }
-        $sync.SelectedRuntimeIds      = $rawRt
-        $sync.SelectedCustomApps      = $rawCust
+        $sync.SelectedRuntimeIds      = @($rawRt)
+        $sync.SelectedCustomApps      = @($rawCust)
         $sync.SelectedPowerPlanGuid   = if ($cfg.PSObject.Properties["PowerPlanGuid"] -and $cfg.PowerPlanGuid) { [string]$cfg.PowerPlanGuid } else { "" }
         $sync.SelectedHibernation     = if ($cfg.PSObject.Properties["Hibernation"] -and $null -ne $cfg.Hibernation) { [bool]$cfg.Hibernation } else { $null }
         $sync.SelectedHostsGuard      = if ($cfg.PSObject.Properties["HostsGuard"] -and $null -ne $cfg.HostsGuard) { [bool]$cfg.HostsGuard } else { $null }
@@ -1110,6 +1134,7 @@ function Export-WinForgeHtmlReport {
         $failNames  = @(& $getProp $ReportModel "FailedAppNames" @() | Where-Object { $_ })
         $failDetails = @(& $getProp $ReportModel "FailureDetails" @() | Where-Object { $_ })
         $twTitles   = @(& $getProp $ReportModel "AppliedTweakTitles" @() | Where-Object { $_ })
+        $detailText = [string](& $getProp $ReportModel "DetailedReport" "")
 
         $sb = New-Object System.Text.StringBuilder
         $null = $sb.AppendLine("<!DOCTYPE html>")
@@ -1197,6 +1222,10 @@ function Export-WinForgeHtmlReport {
         if ($powerText)  { $null = $sb.AppendLine("<tr><th>Power Plan</th><td>$(ConvertTo-WinForgeHtmlEncoded $powerText)</td></tr>") }
         $null = $sb.AppendLine("<tr><th>Post-Setup Cleanup</th><td>New startup disabled: $startupN &#183; New desktop shortcuts removed: $shortcutsN</td></tr>")
         $null = $sb.AppendLine("</tbody></table></div>")
+
+        if ($detailText -and $appsOk -eq 0 -and $appsSkip -eq 0 -and $appsFail -eq 0 -and $twOk -eq 0 -and $twFail -eq 0 -and $debRemoved -eq 0) {
+            $null = $sb.AppendLine("<div class=`"sec`"><h2>Summary</h2><pre style=`"margin:0;white-space:pre-wrap;font-family:Consolas,monospace;font-size:12px;color:var(--text)`">$(ConvertTo-WinForgeHtmlEncoded $detailText)</pre></div>")
+        }
 
         $null = $sb.AppendLine("</div></body></html>")
         [System.IO.File]::WriteAllText($Path, $sb.ToString(), [System.Text.UTF8Encoding]::new($false))

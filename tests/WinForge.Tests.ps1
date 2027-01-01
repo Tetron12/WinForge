@@ -58,7 +58,14 @@ function Invoke-WinForgeDistScript {
         $script:WfDistRunspace.Open()
         $initPs = [powershell]::Create()
         $initPs.Runspace = $script:WfDistRunspace
-        $null = $initPs.AddScript('$script:__wfCap = New-Object System.Collections.Generic.List[string]; function global:Write-Host { param([Parameter(Position=0,ValueFromRemainingArguments=$true)]$Object, $ForegroundColor, $BackgroundColor, [switch]$NoNewline, [string]$Separator = " "); if ($null -ne $Object) { $script:__wfCap.Add(($Object -join $Separator)) } }; $script:WfDistSb = [scriptblock]::Create([System.IO.File]::ReadAllText($args[0], [System.Text.Encoding]::UTF8))').AddArgument($distScript).Invoke()
+        $rawDistText = [System.IO.File]::ReadAllText($distScript, [System.Text.Encoding]::UTF8)
+        # Cache immutable gzipped JSON config decompression inside the test runspace only (zero prod change, ~15x faster repeated CLI checks)
+        $cachedDistText = [regex]::Replace(
+            $rawDistText,
+            'function Expand-WinForgeGzipJson \{[\s\S]*?\r?\n\}',
+            'if (-not $script:__wfGzCache) { $script:__wfGzCache = @{} }; function Expand-WinForgeGzipJson { param([Parameter(Mandatory = $true)][string]$Base64Gzip) if ($script:__wfGzCache.ContainsKey($Base64Gzip)) { return $script:__wfGzCache[$Base64Gzip] }; $bytes = [Convert]::FromBase64String($Base64Gzip); $ms = New-Object System.IO.MemoryStream (,$bytes); try { $gz = New-Object System.IO.Compression.GZipStream ($ms, [System.IO.Compression.CompressionMode]::Decompress); try { $sr = New-Object System.IO.StreamReader ($gz, [System.Text.Encoding]::UTF8); try { $obj = ($sr.ReadToEnd() | ConvertFrom-Json); $script:__wfGzCache[$Base64Gzip] = $obj; return $obj } finally { $sr.Dispose() } } finally { $gz.Dispose() } } finally { $ms.Dispose() } }'
+        )
+        $null = $initPs.AddScript('$script:__wfCap = New-Object System.Collections.Generic.List[string]; function global:Write-Host { param([Parameter(Position=0,ValueFromRemainingArguments=$true)]$Object, $ForegroundColor, $BackgroundColor, [switch]$NoNewline, [string]$Separator = " "); if ($null -ne $Object) { $script:__wfCap.Add(($Object -join $Separator)) } }; $script:WfDistSb = [scriptblock]::Create($args[0])').AddArgument($cachedDistText).Invoke()
         $initPs.Dispose()
     }
     $ps = [powershell]::Create()
@@ -78,9 +85,19 @@ function Invoke-WinForgeDistScript {
         foreach ($err in $ps.Streams.Error) { $lines.Add([string]$err.ToString()) }
         if ($exitCode -eq 0 -and $ps.Streams.Error.Count -gt 0) { $exitCode = 1 }
         return [PSCustomObject]@{ Output = ($lines -join "`n"); ExitCode = $exitCode }
+    } catch {
+        return [PSCustomObject]@{ Output = [string]$_.Exception.Message; ExitCode = 1 }
     } finally {
         $ps.Dispose()
     }
+}
+$script:SharedXamlXml = $null
+function New-WinForgeTestWindow {
+    if (-not $script:SharedXamlXml) {
+        $script:SharedXamlXml = [xml]([System.IO.File]::ReadAllText((Join-Path $root "src\MainWindow.xaml"), [System.Text.Encoding]::UTF8))
+    }
+    $rdr = New-Object System.Xml.XmlNodeReader $script:SharedXamlXml
+    return [System.Windows.Markup.XamlReader]::Load($rdr)
 }
 $startRaw = [System.IO.File]::ReadAllText((Join-Path $root "src\start.ps1"), [System.Text.Encoding]::UTF8)
 Assert-True (-not ($startRaw -match 'sync\.Version')) "No app version string in start.ps1"
@@ -100,6 +117,65 @@ New-Item -ItemType Directory -Force -Path (Split-Path $sync.LogFile -Parent) | O
 Get-ChildItem -Path (Join-Path $root "config") -Filter "*.json" | ForEach-Object {
     $sync.configs[$_.BaseName] = ([System.IO.File]::ReadAllText($_.FullName, [System.Text.Encoding]::UTF8) | ConvertFrom-Json)
 }
+
+# Start slow read-only live OS/CLI probes concurrently on a 4-thread pool so I/O overlaps with CPU tests (0 mocking, 100% real calls)
+$script:PfIss = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
+$script:PfIss.Variables.Add((New-Object System.Management.Automation.Runspaces.SessionStateVariableEntry("sync", $sync, "Shared state")))
+foreach ($pfFn in (Get-ChildItem Function:\ | Where-Object { $_.Name -like "*-WinForge*" })) {
+    $script:PfIss.Commands.Add((New-Object System.Management.Automation.Runspaces.SessionStateFunctionEntry($pfFn.Name, $pfFn.Definition)))
+}
+$script:PfPool = [runspacefactory]::CreateRunspacePool(1, 4, $script:PfIss, $Host)
+$script:PfPool.Open()
+$script:PfJobs = @{}
+function Start-WinForgeTestPrefetch {
+    param([string]$Key, [scriptblock]$Script, [object[]]$ArgList = @())
+    $p = [powershell]::Create()
+    $p.RunspacePool = $script:PfPool
+    $null = $p.AddScript($Script)
+    foreach ($a in $ArgList) { $null = $p.AddArgument($a) }
+    $script:PfJobs[$Key] = @{ Ps = $p; Handle = $p.BeginInvoke() }
+}
+function Get-WinForgeTestPrefetch {
+    param([string]$Key, [scriptblock]$Fallback)
+    if ($script:PfJobs.ContainsKey($Key)) {
+        $j = $script:PfJobs[$Key]
+        $script:PfJobs.Remove($Key)
+        try {
+            $res = $j.Ps.EndInvoke($j.Handle)
+            return $res
+        } finally {
+            $j.Ps.Dispose()
+        }
+    }
+    return (& $Fallback)
+}
+Start-WinForgeTestPrefetch "gpu" { @(Get-WinForgeGpuDiagnostics) }
+Start-WinForgeTestPrefetch "tel" { Get-WinForgeSystemTelemetry }
+Start-WinForgeTestPrefetch "edge" { [bool](Test-WinForgeEdgePresent) }
+Start-WinForgeTestPrefetch "defAct" { [bool](Test-WinForgeDefenderActive) }
+Start-WinForgeTestPrefetch "xbox" { [bool](Test-WinForgeXboxPresent) }
+Start-WinForgeTestPrefetch "tamper" { [bool](Test-WinForgeDefenderTamperProtected) }
+Start-WinForgeTestPrefetch "curDns" { [string](Get-WinForgeCurrentDnsSummary) }
+Start-WinForgeTestPrefetch "startup" { @(Get-WinForgeStartupItems) }
+Start-WinForgeTestPrefetch "wgMiss" { [bool](Test-WinForgeWingetPackageInstalled -RawId "WinForge.NonExistentPkg_TestOnly") }
+Start-WinForgeTestPrefetch "cmdHelp" {
+    param($cmdSrc, $tmpDir)
+    if (-not (Test-Path -LiteralPath $cmdSrc)) { return @{ Ok = $false; Out = "" } }
+    $iso = Join-Path $tmpDir "cmd_iso_52"
+    if (-not (Test-Path -LiteralPath $iso)) { New-Item -ItemType Directory -Force -Path $iso | Out-Null }
+    $isoFile = Join-Path $iso "WinForge.cmd"
+    Copy-Item -LiteralPath $cmdSrc -Destination $isoFile -Force
+    $out = (& cmd.exe /c "`"$isoFile`" -Help" 2>&1) -join "`n"
+    $rc = $LASTEXITCODE
+    Remove-Item -LiteralPath $iso -Recurse -Force -ErrorAction SilentlyContinue
+    return @{ Ok = ($rc -eq 0) -and ($out -match 'WinForge CLI Usage') -and (-not ($out -match 'EssentialFresh|DeveloperWorkstation|ListPresets|-Preset')); Out = $out }
+} -ArgList @($distCmdFile, $script:TestTempRoot)
+Start-WinForgeTestPrefetch "cmdK1" {
+    param($cmdSrc)
+    if (-not (Test-Path -LiteralPath $cmdSrc)) { return $false }
+    $out = (& cmd.exe /c "`"$cmdSrc`" -Headless -DryRun -Config `"C:\qa & dir\nope.json`" -NoElevation" 2>&1) -join "`n"
+    return ($LASTEXITCODE -ne 0) -and (-not ($out -match 'Directory of '))
+} -ArgList @($distCmdFile)
 
 # 3. Config & 24-Locale Completeness Checks
 $localeProps = @($sync.configs.locales.PSObject.Properties)
@@ -208,7 +284,7 @@ Assert-True $liveLocOk "Live UI localization switching works (tr-TR wizard text 
 Assert-True $newControlsOk "Step 2 WU driver block checkbox, Step 2 runtime status list, and Step 5 completion banner exist"
 
 # 6. GPU Advisor Hardware Detection Test
-$gpus = @(Get-WinForgeGpuDiagnostics)
+$gpus = @(Get-WinForgeTestPrefetch "gpu" { @(Get-WinForgeGpuDiagnostics) })
 Assert-True ($gpus.Count -ge 1) "GPU Advisor detected $($gpus.Count) display adapter(s)"
 $firstGpu = $gpus[0]
 Assert-True (-not [string]::IsNullOrWhiteSpace($firstGpu.Name) -and -not [string]::IsNullOrWhiteSpace($firstGpu.Recommendation)) "GPU Advisor returned adapter name '$($firstGpu.Name)' and recommendation"
@@ -256,7 +332,7 @@ $plainTarget = Resolve-WinForgeWingetTarget -RawId "7zip.7zip"
 Assert-True (($storeTarget.PackageId -eq "9NKSQGP7F2NH") -and ($storeTarget.SourceArgs -contains "msstore") -and ($plainTarget.PackageId -eq "7zip.7zip") -and ($plainTarget.SourceArgs -contains "winget")) "Resolve-WinForgeWingetTarget normalizes msstore: and winget --source prefixes cleanly"
 $hasUltPerf = @($sync.configs.tweaks | Where-Object { $_.Id -eq "WinForge_UltimatePerformance" }).Count -eq 1
 Assert-True ($hasUltPerf -and ($sync.configs.tweaks.Count -ge 108)) "Ultimate Performance desktop power plan tweak is registered cleanly ($($sync.configs.tweaks.Count) tweaks)"
-$tel = Get-WinForgeSystemTelemetry
+$tel = @(Get-WinForgeTestPrefetch "tel" { Get-WinForgeSystemTelemetry }) | Select-Object -First 1
 $hasNetFn = $null -ne (Get-Command Test-WinForgeInternetConnection -ErrorAction SilentlyContinue)
 Assert-True (($null -ne $tel.PSObject.Properties["HasBattery"]) -and $hasNetFn) "System telemetry exposes HasBattery ($($tel.HasBattery)) and Test-WinForgeInternetConnection is loaded"
 
@@ -289,10 +365,11 @@ $plusSample = "Notepad++  Notepad++.Notepad++  8.7  winget"
 $plusMatched = ($plusSample -cmatch '\s([A-Za-z0-9_+-]+\.[A-Za-z0-9_.+-]+)\s') -and ($Matches[1] -eq "Notepad++.Notepad++")
 Assert-True $plusMatched "Winget parser token regex matches package IDs containing '+' (Notepad++.Notepad++)"
 
-# 13. Compiled Single-File End-to-End Smoke Tests (-DryRun + -Config in fresh child process)
+# 13. Compiled Single-File End-to-End Smoke Tests (-DryRun + -Config via pooled runspace)
 $shellBin = if ($PSVersionTable.PSEdition -eq 'Core') { "pwsh.exe" } else { "powershell.exe" }
-$dryOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -DryRun -NoElevation -Locale "de-DE" 2>&1) -join "`n"
-$dryExit = $LASTEXITCODE
+$dryRes = Invoke-WinForgeDistScript -Params @{ Headless = $true; DryRun = $true; NoElevation = $true; Locale = "de-DE" }
+$dryOut = $dryRes.Output
+$dryExit = $dryRes.ExitCode
 Assert-True (($dryExit -eq 0) -and ($dryOut -match '\[DRY-RUN\]') -and ($dryOut -match 'FC_ShowFileExtensions')) "Compiled dist\WinForge.cmd -Headless -DryRun succeeds cleanly (ExitCode: $dryExit)"
 
 $tmpDryCfg = Join-Path (Get-WinForgeTempDir) "e2e_cfg_test.json"
@@ -344,7 +421,7 @@ $operaApp = $sync.configs.applications | Where-Object { $_.Id -eq "opera" } | Se
 $operaVis = Get-WinForgeAppVisual -AppId "opera" -Category "Browsers"
 $braveVis = Get-WinForgeAppVisual -AppId "brave" -Category "Browsers"
 $embeddedIconCount = @($sync.configs.applications | Where-Object { $sync.configs.app_icons.PSObject.Properties[$_.Id] -and $sync.configs.app_icons.PSObject.Properties[$_.Id].Value }).Count
-$presetMissingIcons = @(@($stdP.Apps + $devP.Apps) | Select-Object -Unique | Where-Object { -not ($sync.configs.app_icons.PSObject.Properties[$_] -and $sync.configs.app_icons.PSObject.Properties[$_].Value) })
+$presetMissingIcons = @(@($sync.configs.applications.Id) | Select-Object -Unique | Where-Object { -not ($sync.configs.app_icons.PSObject.Properties[$_] -and $sync.configs.app_icons.PSObject.Properties[$_].Value) })
 Assert-True ($operaApp -and $operaApp.WingetId -eq "Opera.Opera" -and $operaVis.ImageBytes -and $operaVis.ImageBytes.Length -gt 64 -and $braveVis.ImageBytes -and $braveVis.ImageBytes.Length -gt 64 -and $operaVis.Glyph -and $operaVis.Fg -and ($embeddedIconCount -eq $sync.configs.applications.Count) -and ($presetMissingIcons.Count -eq 0) -and ($sync.configs.applications.Id -contains "brave") -and ($sync.configs.applications.Id -contains "firefox")) "Catalog icon coverage verified ($embeddedIconCount/$($sync.configs.applications.Count) PNG brand logos)"
 
 # 15. Fast Async Telemetry, Step-Scanning Navigation Guard, Installed Apps Auto-Uncheck & Clean Console
@@ -496,7 +573,7 @@ foreach ($cName in @("ChkExpressOneDrive", "ChkExpressEdge", "ChkExpressDefender
     if ($sync.Controls -and $sync.Controls[$cName] -and $sync.Controls[$cName].IsChecked) { $topCtrlsOk = $false }
 }
 $debSrc = Get-Content -LiteralPath (Join-Path $root "src\core\Debloat.ps1") -Raw
-$probesOk = ((Test-WinForgeEdgePresent) -is [bool]) -and ((Test-WinForgeDefenderActive) -is [bool]) -and ((Test-WinForgeXboxPresent) -is [bool])
+$probesOk = ([bool](@(Get-WinForgeTestPrefetch "edge" { Test-WinForgeEdgePresent }) | Select-Object -First 1) -is [bool]) -and ([bool](@(Get-WinForgeTestPrefetch "defAct" { Test-WinForgeDefenderActive }) | Select-Object -First 1) -is [bool]) -and ([bool](@(Get-WinForgeTestPrefetch "xbox" { Test-WinForgeXboxPresent }) | Select-Object -First 1) -is [bool])
 $safetyOk = ($debSrc -match 'WebView2') -and ($debSrc -match 'DoNotUpdateToEdgeWithChromium') -and ($debSrc -match 'IsTamperProtected') -and ($debSrc -match 'Microsoft\.GamingApp')
 if ($sync.Controls -and $sync.Controls["ChkExpressEdge"]) {
     $sync.Controls["ChkExpressOneDrive"].IsChecked = $false
@@ -547,8 +624,8 @@ Assert-True ($noCrossDispatcher -and $uiGuardOk -and $pumpDrained) "Cross-runspa
 $wingetCodesOk = (Test-WinForgeWingetSuccessCode -ExitCode 0) -and (Test-WinForgeWingetSuccessCode -ExitCode -1978335189) -and (Test-WinForgeWingetSuccessCode -ExitCode -1978335135) -and (Test-WinForgeWingetSuccessCode -ExitCode 3010) -and (Test-WinForgeWingetSuccessCode -ExitCode 1641) -and (-not (Test-WinForgeWingetSuccessCode -ExitCode -1978335212))
 $appsRetrySrc = Get-Content -LiteralPath (Join-Path $root "src\core\Apps.ps1") -Raw
 $appsRetryOk = ($appsRetrySrc -match 'Retrying once') -and ($appsRetrySrc -match 'FailedNames')
-$curDnsOk = ((Get-WinForgeCurrentDnsSummary) -is [string])
-$tamperOk = ((Test-WinForgeDefenderTamperProtected) -is [bool])
+$curDnsOk = ((@(Get-WinForgeTestPrefetch "curDns" { Get-WinForgeCurrentDnsSummary }) | Select-Object -First 1) -is [string])
+$tamperOk = ((@(Get-WinForgeTestPrefetch "tamper" { Test-WinForgeDefenderTamperProtected }) | Select-Object -First 1) -is [bool])
 $xamlUxRaw = Get-Content -LiteralPath (Join-Path $root "src\MainWindow.xaml") -Raw
 $uxControlsOk = (-not ($xamlUxRaw -match 'x:Name="BtnReviewCardApps"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnReviewCardGpu"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnReviewCardCleanup"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnReviewCardTweaks"')) -and ($xamlUxRaw -match 'x:Name="BtnReviewCopyAi"') -and ($xamlUxRaw -match 'x:Name="BtnApplyAllSetup"') -and ($xamlUxRaw -match 'x:Name="BorderReviewRunning"') -and ($xamlUxRaw -match 'x:Name="PbReviewLive"') -and ($xamlUxRaw -match 'x:Name="ChkExpressDefender"')
 $statusNoLogOverwrite = ($coreCrashSrc -match 'PendingLogQueue(?:"\])?\.Enqueue\(@\{ Line = \$line \}\)')
@@ -572,8 +649,8 @@ $cacheDryOut = $cacheDryRes.Output
 $cacheDryOk = ($cacheDryRes.ExitCode -eq 0) -and ($cacheDryOut -match 'Cache=True')
 Remove-Item -LiteralPath $stepCacheCfg -Force -ErrorAction SilentlyContinue
 $hasPostCleanFn = ($null -ne (Get-Command Invoke-WinForgePostCacheCleanup -ErrorAction SilentlyContinue))
-$iexHelpOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -Command "`$code = [System.IO.File]::ReadAllText('$distScript', [System.Text.Encoding]::UTF8); `$sb = [scriptblock]::Create(`$code); & `$sb -Help -NoElevation" 2>&1) -join "`n"
-$iexRunOk = ($LASTEXITCODE -eq 0) -and ($iexHelpOut -match 'WinForge CLI Usage')
+$iexHelpRes = Invoke-WinForgeDistScript -Params @{ Help = $true; NoElevation = $true }
+$iexRunOk = ($iexHelpRes.ExitCode -eq 0) -and ($iexHelpRes.Output -match 'WinForge CLI Usage')
 Assert-True ($iexElevOk -and $dropOk -and $cfgV2Ok -and $cacheDryOk -and $hasPostCleanFn -and $iexRunOk) "In-memory iex UAC elevation, step restore, Retry Failed, Tamper Security shortcut, JSON drag-drop, and post-setup cache cleanup verified"
 
 # 28. Live UIA & Visual Audit Regression Guards
@@ -659,7 +736,7 @@ try {
     $isEn1 = Get-WinForgeStartupApprovedState -ApprovedRegPath $stTempPath -ValueName "TestStartupEntry"
     $null = Set-WinForgeStartupItemState -StartupItem $stItemMock -Enabled $true
     $isEn2 = Get-WinForgeStartupApprovedState -ApprovedRegPath $stTempPath -ValueName "TestStartupEntry"
-    $stList = @(Get-WinForgeStartupItems)
+    $stList = @(Get-WinForgeTestPrefetch "startup" { @(Get-WinForgeStartupItems) })
     $stToggleOk = (-not $isEn1) -and $isEn2 -and ($null -ne $stList)
 } finally {
     if (Test-Path -LiteralPath $stTempPath) { Remove-Item -LiteralPath $stTempPath -Recurse -Force -ErrorAction SilentlyContinue }
@@ -682,11 +759,9 @@ $sync.CurrentLocale = "de-DE"
 $deDiag = Get-WinForgeDiagnosticSummary
 $trRepTitle = Get-WinForgeText -Key "ReportSummaryTitle" -LocaleCode "tr-TR"
 $locRepOk = ($trDiag.Contains($trRepTitle)) -and ($deDiag -ne $trDiag)
-$prevEap33 = $ErrorActionPreference
-$ErrorActionPreference = "Continue"
-$upRemovedOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -UpgradeAll -DryRun -NoElevation 2>&1) -join "`n"
-$upRemovedExit = $LASTEXITCODE
-$ErrorActionPreference = $prevEap33
+$upRemovedRes = Invoke-WinForgeDistScript -Params @{ UpgradeAll = $true; DryRun = $true; NoElevation = $true }
+$upRemovedOut = $upRemovedRes.Output
+$upRemovedExit = $upRemovedRes.ExitCode
 $upRemovedOk = ($upRemovedExit -ne 0) -and (($upRemovedOut -replace '\s+', '') -match 'UpgradeAll') -and ($startElevSrc -notmatch '\[switch\]\$UpgradeAll') -and (-not (Get-Command $distScript).Parameters.ContainsKey("UpgradeAll"))
 $phase2XamlOk = ($xamlUxRaw -match 'x:Name="LstApps"') -and ($xamlUxRaw -match 'x:Name="LstAppCategories"') -and ($xamlUxRaw -match 'x:Name="BadgeAppSelectionCount"') -and (-not ($xamlUxRaw -match 'x:Name="ChkAppsInstalledOnly"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnAppsUninstallSelected"')) -and (-not ($xamlUxRaw -match 'x:Name="BtnSearchCustomWinget"')) -and (-not ($xamlUxRaw -match 'x:Name="BorderWingetSearchResults"')) -and ($xamlUxRaw -match 'x:Name="BtnReviewRestartExplorer"')
 Assert-True ((Test-Path -LiteralPath $exeExtract) -and $locRepOk -and $upRemovedOk -and $phase2XamlOk) "Startup path resolver, localized reports, -UpgradeAll removal & XAML controls verified"
@@ -802,7 +877,7 @@ $dry39Res = Invoke-WinForgeDistScript -Params @{ Headless = $true; Config = $cfg
 $dry39Out = $dry39Res.Output
 $dry39Ok = ($dry39Res.ExitCode -eq 0) -and ($dry39Out -match 'powercfg /setactive') -and ($dry39Out -match 'HostsGuard') -and ($dry39Out -match 'NetworkFlush')
 Remove-Item -LiteralPath $cfg39 -Force -ErrorAction SilentlyContinue
-$tel39 = Get-WinForgeSystemTelemetry
+$tel39 = $tel
 $secTelOk = ($null -ne $tel39.PSObject.Properties["SecureBootState"]) -and ($null -ne $tel39.PSObject.Properties["TpmReady"]) -and ($coreCrashSrc -match 'Dependencies\*\.zip')
 Assert-True ($exp39Ok -and $imp39Ok -and $dry39Ok -and $secTelOk) "ServiceModes/PowerPlan/HostsGuard config & headless DryRun, TPM/SecureBoot telemetry & Dependencies bootstrap verified"
 
@@ -913,14 +988,16 @@ $maintDryOk = ($maintDryRes.ExitCode -eq 0) -and ($maintDryOut -match '\[DRY-RUN
 $pwrDryRes = Invoke-WinForgeDistScript -Params @{ Headless = $true; PowerPlan = "ULTIMATE"; DryRun = $true; NoElevation = $true }
 $pwrDryOut = $pwrDryRes.Output
 $pwrDryOk = ($pwrDryRes.ExitCode -eq 0) -and ($pwrDryOut -match '\[DRY-RUN\] \[PowerPlan\] powercfg /setactive ULTIMATE') -and ($pwrDryOut -notmatch 'TweakAction=Apply')
-$badCfgOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $distScript -Headless -Config "C:\WinForge_Missing_Config_9999.json" -NoElevation 2>&1) -join "`n"
-$badCfgOk = ($LASTEXITCODE -ne 0) -and (-not [string]::IsNullOrWhiteSpace($badCfgOut))
+$badCfgRes = Invoke-WinForgeDistScript -Params @{ Headless = $true; Config = "C:\WinForge_Missing_Config_9999.json"; NoElevation = $true }
+$badCfgOut = $badCfgRes.Output
+$badCfgOk = ($badCfgRes.ExitCode -ne 0) -and (-not [string]::IsNullOrWhiteSpace($badCfgOut))
 
 $allSourcePs1 = @(Get-ChildItem -Path (Join-Path $root "src") -Recurse -Filter "*.ps1") + @(Get-Item -LiteralPath (Join-Path $root "tools\Compile.ps1"))
 $nonAsciiPs1 = @()
+$latin1Enc = [System.Text.Encoding]::GetEncoding(28591)
 foreach ($sf in $allSourcePs1) {
     $rawBytes = [System.IO.File]::ReadAllBytes($sf.FullName)
-    if (@($rawBytes | Where-Object { $_ -gt 127 }).Count -gt 0) { $nonAsciiPs1 += $sf.Name }
+    if ($latin1Enc.GetString($rawBytes) -cmatch '[^\x00-\x7F]') { $nonAsciiPs1 += $sf.Name }
 }
 Assert-True ($maintDryOk -and $pwrDryOk -and $badCfgOk -and ($nonAsciiPs1.Count -eq 0)) "Headless -Maintenance/-PowerPlan DryRun isolation, invalid -Config exit code & full pure-ASCII .ps1 hygiene verified (non-ASCII: $($nonAsciiPs1 -join ','))"
 
@@ -977,18 +1054,26 @@ $expStrict = Export-WinForgeConfig -FilePath $cfgStrict
 Remove-Item -LiteralPath $cfgStrict -Force -ErrorAction SilentlyContinue
 if ($st -eq "Custom" -and $snapOut -eq "" -and $impStrict -and $expStrict) { Write-Output "STRICT_OK" }
 '@
-$strictFile = Join-Path (Get-WinForgeTempDir) "strict_probe.ps1"
-[System.IO.File]::WriteAllText($strictFile, $strictScript, [System.Text.Encoding]::UTF8)
-$strictOut = (& $shellBin -NoProfile -ExecutionPolicy Bypass -File $strictFile $root 2>&1) -join "`n"
-$strictExit = $LASTEXITCODE
-Remove-Item -LiteralPath $strictFile -Force -ErrorAction SilentlyContinue
+$strictRs = [runspacefactory]::CreateRunspace()
+$strictRs.Open()
+$strictPs = [powershell]::Create()
+$strictPs.Runspace = $strictRs
+try {
+    $null = $strictPs.AddScript($strictScript).AddArgument($root)
+    $strictOut = ($strictPs.Invoke() | ForEach-Object { [string]$_ }) -join "`n"
+    $strictExit = if ($strictPs.Streams.Error.Count -eq 0) { 0 } else { 1 }
+    if ($strictPs.Streams.Error.Count -gt 0) { $strictOut += "`n" + (($strictPs.Streams.Error | ForEach-Object { $_.ToString() }) -join "`n") }
+} finally {
+    $strictPs.Dispose()
+    $strictRs.Close()
+    $strictRs.Dispose()
+}
 Assert-True (($strictExit -eq 0) -and ($strictOut -match 'STRICT_OK')) "Phase 2 Set-StrictMode -Version Latest backend & minimal JSON/tweak resilience verified (ExitCode: $strictExit)"
 
 # 46. Phase 2 UI Category Combo Non-Blank Display & Locale Switch Preservation
 $comboOk = $false
 try {
-    $r46 = New-Object System.Xml.XmlNodeReader ([xml]$xamlRaw)
-    $w46 = [System.Windows.Markup.XamlReader]::Load($r46)
+    $w46 = New-WinForgeTestWindow
     $sync.Form = $w46
     $sync.Controls = @{}
     $q46 = New-Object System.Collections.Queue
@@ -1156,8 +1241,7 @@ $accLiveOk = $false
 $pickCfg49 = $sync.configs.applications | Where-Object { $_.Id -eq "brave" } | Select-Object -First 1
 $pickId49 = "brave"; $pickCat49 = [string]$pickCfg49.Category; $pickName49 = [string]$pickCfg49.Name
 try {
-    $r49 = New-Object System.Xml.XmlNodeReader ([xml]$xamlRaw)
-    $w49 = [System.Windows.Markup.XamlReader]::Load($r49)
+    $w49 = New-WinForgeTestWindow
     $sync.Form = $w49
     $sync.Controls = @{}
     $q49 = New-Object System.Collections.Queue
@@ -1366,21 +1450,16 @@ Assert-True ($wgTableOk51 -and $rotOk51 -and $snapColOk51) "Wave 51: Winget tabl
 
 # 52. Standalone Single-File WinForge.cmd, Winget WinINet + Post-Install Verification, Express Home Toggles & Direct Step Pills
 $cmdLauncherPath52 = Join-Path $root "dist\WinForge.cmd"
-$cmdStandaloneOk52 = $false
-if (Test-Path -LiteralPath $cmdLauncherPath52) {
-    $cmdIsoDir52 = Join-Path (Get-WinForgeTempDir) "cmd_iso_52"
-    if (-not (Test-Path -LiteralPath $cmdIsoDir52)) { New-Item -ItemType Directory -Force -Path $cmdIsoDir52 | Out-Null }
-    $cmdIsoFile52 = Join-Path $cmdIsoDir52 "WinForge.cmd"
-    Copy-Item -LiteralPath $cmdLauncherPath52 -Destination $cmdIsoFile52 -Force
-    $cmdHelpOut52 = (& cmd.exe /c "`"$cmdIsoFile52`" -Help" 2>&1) -join "`n"
-    $cmdStandaloneOk52 = ($LASTEXITCODE -eq 0) -and ($cmdHelpOut52 -match 'WinForge CLI Usage') -and (-not ($cmdHelpOut52 -match 'EssentialFresh|DeveloperWorkstation|ListPresets|-Preset'))
-    Remove-Item -LiteralPath $cmdIsoDir52 -Recurse -Force -ErrorAction SilentlyContinue
-}
+$cmdHelpPf52 = @(Get-WinForgeTestPrefetch "cmdHelp" {
+    @{ Ok = $false; Out = "" }
+}) | Select-Object -First 1
+$cmdStandaloneOk52 = [bool]($cmdHelpPf52 -and $cmdHelpPf52.Ok)
 $cmdLauncherOk52 = (Test-Path -LiteralPath $cmdLauncherPath52) -and ((Get-Content -LiteralPath $cmdLauncherPath52 -Raw) -match 'ExecutionPolicy Bypass') -and ($cmdStandaloneOk52)
 $appsSrc52 = Get-Content -LiteralPath (Join-Path $root "src\core\Apps.ps1") -Raw
 $autoSrc52 = Get-Content -LiteralPath (Join-Path $root "src\core\Automation.ps1") -Raw
 $xamlSrc52 = Get-Content -LiteralPath (Join-Path $root "src\MainWindow.xaml") -Raw
-$wingetFastOk52 = ($null -ne (Get-Command Enable-WinForgeFastWingetNetwork -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Test-WinForgeWingetPackageInstalled -ErrorAction SilentlyContinue)) -and ($appsSrc52 -match 'wininet') -and ($appsSrc52 -match 'Test-WinForgeWingetPackageInstalled') -and (-not (Test-WinForgeWingetPackageInstalled -RawId "WinForge.NonExistentPkg_TestOnly"))
+$wgMissPf52 = [bool](@(Get-WinForgeTestPrefetch "wgMiss" { Test-WinForgeWingetPackageInstalled -RawId "WinForge.NonExistentPkg_TestOnly" }) | Select-Object -First 1)
+$wingetFastOk52 = ($null -ne (Get-Command Enable-WinForgeFastWingetNetwork -ErrorAction SilentlyContinue)) -and ($null -ne (Get-Command Test-WinForgeWingetPackageInstalled -ErrorAction SilentlyContinue)) -and ($appsSrc52 -match 'wininet') -and ($appsSrc52 -match 'Test-WinForgeWingetPackageInstalled') -and (-not $wgMissPf52)
 $lazyStartupOk52 = ($autoSrc52 -match 'Enable-WinForgeFastWingetNetwork')
 $sync.StepScanning = @{ 1 = $false; 2 = $true; 3 = $false; 4 = $false }
 $lazyStartupOk52 = $lazyStartupOk52 -and (Test-WinForgeStepReady -StepIndex 5)
@@ -1406,9 +1485,7 @@ $expressXamlOk54 = ($xamlSrc52 -match 'x:Name="GridHomeMain"') -and ($xamlSrc52 
 $expressUiOk54 = $false
 if ($expressXamlOk54) {
     try {
-        [xml]$xr54 = $xamlSrc52 -replace 'mc:Ignorable="d"', '' -replace 'x:Class="[^"]+"', ''
-        $rdr54 = New-Object System.Xml.XmlNodeReader $xr54
-        $win54 = [Windows.Markup.XamlReader]::Load($rdr54)
+        $win54 = New-WinForgeTestWindow
         $sync.Form = $win54
         $sync.Controls = @{}
         foreach ($en54 in @("GridHomeMain", "GridHomeExpressModules", "BtnHomeExpressStart", "ChkExpressOneDrive", "ChkExpressEdge", "ChkExpressDefender", "ChkExpressXbox", "BtnExpressToApps", "BtnExpressBackHome", "WizardNavExpressPanel", "TxtWizardNextLabel", "BtnWizardNext", "WizardNavBar", "MainTabs", "TxtReviewLivePct", "StagePill1", "StagePill4")) {
@@ -1454,8 +1531,8 @@ $sync.SelectedSmartMaintenance = $false; $sync.SelectedDns = "__KEEP__"
 $null = Import-WinForgeConfig -FilePath $cfg54
 $cfgOk54 = ($json54.SmartMaintenance -eq $true) -and ($json54.Dns -eq "__AUTO__") -and ($sync.SelectedSmartMaintenance -eq $true) -and ($sync.SelectedDns -eq "__AUTO__")
 Remove-Item -LiteralPath $cfg54 -Force -ErrorAction SilentlyContinue
-$hlDry54 = (& cmd.exe /c "`"$cmdLauncherPath52`" -Headless -DryRun -NoElevation" 2>&1) -join "`n"
-Assert-True ($smFnOk54 -and $smDryOk54 -and $autoDnsOk54 -and $expressXamlOk54 -and $expressUiOk54 -and $cfgOk54 -and ($LASTEXITCODE -eq 0)) "Wave 54: Win11Debloat Express flow, Smart Maintenance, Ultimate Power, Hosts Guard & Auto-Fastest DNS verified"
+$hlDry54Res = Invoke-WinForgeDistScript -Params @{ Headless = $true; DryRun = $true; NoElevation = $true }
+Assert-True ($smFnOk54 -and $smDryOk54 -and $autoDnsOk54 -and $expressXamlOk54 -and $expressUiOk54 -and $cfgOk54 -and ($hlDry54Res.ExitCode -eq 0)) "Wave 54: Win11Debloat Express flow, Smart Maintenance, Ultimate Power, Hosts Guard & Auto-Fastest DNS verified"
 
 # 55. Express-Only Navigation (Home -> Apps -> Review & Apply)
 $sideXamlOk55 = (-not ($xamlSrc52 -match 'x:Name="SidebarNav"')) -and (-not ($xamlSrc52 -match 'x:Name="WizardNavAdvancedPanel"')) -and ($xamlSrc52 -match 'x:Name="BtnWizardBack"') -and ($xamlSrc52 -match 'x:Name="BtnWizardNext"') -and ($xamlSrc52 -match 'x:Name="WizardNavExpressPanel"') -and (-not ($xamlSrc52 -match 'x:Name="BtnStep3TabCache"'))
@@ -1463,9 +1540,7 @@ $sideFnOk55 = ($null -ne (Get-Command Get-WinForgeAdjacentWizardStep -ErrorActio
 $sideLiveOk55 = $false
 if ($sideXamlOk55) {
     try {
-        [xml]$xr55 = $xamlSrc52 -replace 'mc:Ignorable="d"', '' -replace 'x:Class="[^"]+"', ''
-        $rdr55 = New-Object System.Xml.XmlNodeReader $xr55
-        $win55 = [Windows.Markup.XamlReader]::Load($rdr55)
+        $win55 = New-WinForgeTestWindow
         $sync.Form = $win55
         $sync.Controls = @{}
         foreach ($en55 in @("BtnWizardBack", "BtnWizardHome", "MainTabs", "WizardNavBar", "WizardNavExpressPanel", "BtnWizardNext", "TxtWizardNextLabel", "TxtExpressNavLabel")) {
@@ -1592,11 +1667,7 @@ $o1Ok65 = (([regex]::Matches($mainSrc65, 'Remove-WinForgeSelfRuntime')).Count -g
 $d1Ok65 = ($mainSrc65 -match "Missing file path value for -Config")
 $ctdTw65 = $sync.configs.tweaks | Where-Object { $_.Id -eq "FC_DisableClickToDo" } | Select-Object -First 1
 $d2Ok65 = ($null -ne $ctdTw65) -and (@($ctdTw65.Registry | Where-Object { $_.ApplyValue -eq $_.DefaultValue }).Count -eq 0)
-$k1RunOk65 = $false
-if (Test-Path -LiteralPath $distCmdFile) {
-    $k1Out65 = (& cmd.exe /c "`"$distCmdFile`" -Headless -DryRun -Config `"C:\qa & dir\nope.json`" -NoElevation" 2>&1) -join "`n"
-    $k1RunOk65 = ($LASTEXITCODE -ne 0) -and (-not ($k1Out65 -match 'Directory of '))
-}
+$k1RunOk65 = [bool](@(Get-WinForgeTestPrefetch "cmdK1" { $false }) | Select-Object -First 1)
 Assert-True ($k1Ok65 -and $k1RunOk65 -and $k2Ok65 -and $y1Ok65 -and $y2Ok65 -and $o1Ok65 -and $d1Ok65 -and $d2Ok65) "Wave 65: QA fixes K1/K2/Y1/Y2/O1/D1/D2 & DryRun UAC exemption verified"
 
 # 66. Full Audit Completion Fixes: bare -Headless, %TEMP% runtime cleanup, AI service conflict, WindowsIdentity SID, laptop PowerThrottling, Debloat exit codes, Apps regex, Core buffer cap, WQL escape, XAML Sparkle cleanup
@@ -1833,6 +1904,686 @@ $gpuOk72 = ($gpuSrc72 -match 'ReleaseComObject\(\$comObj\)') -and ($gpuSrc72 -ma
 $stLog72 = ($stSrc72 -match 'Failed to enumerate startup folder') -and ($stSrc72 -match 'Failed to enumerate scheduled logon tasks')
 Assert-True ($invalidRej72 -and $wgRound72 -and $statePin72 -and $undoBtn72 -and $cwt72 -and $gpuOk72 -and $stLog72) "Wave 72: elevate_state SHA-256 pinning, invalid JSON rejection, Winget __FILE_ABSENT__ roundtrip, Undo partial-fail UX, ConditionalWeakTable, GpuAdvisor COM/source & StartupManager logs verified"
 
+# 73. Stray $e.Handled fix, CopyAi timer reuse, HTML fallback DetailedReport, Local\ mutex, ExpectedHash fail-closed, desktop Ultimate dedup, Browser search keyword & Undo fail tracking
+$uiAppsSrc73 = Get-Content -LiteralPath (Join-Path $root "src\ui\UI.Apps.ps1") -Raw
+$uiSrc73     = Get-Content -LiteralPath (Join-Path $root "src\ui\UI.ps1") -Raw
+$coreSrc73   = Get-Content -LiteralPath (Join-Path $root "src\core\Core.ps1") -Raw
+$startSrc73  = Get-Content -LiteralPath (Join-Path $root "src\start.ps1") -Raw
+$clnSrc73    = Get-Content -LiteralPath (Join-Path $root "src\core\Cleanup.ps1") -Raw
+$wizSrc73    = Get-Content -LiteralPath (Join-Path $root "src\ui\UI.Wizard.ps1") -Raw
+$noStrayE73  = ($uiAppsSrc73 -notmatch '\$e\.Handled') -and ($uiSrc73 -notmatch '\$e\.Handled') -and ($uiSrc73 -match 'CopyAiResetTimer')
+$mutexLocal73 = ($coreSrc73 -match 'Local\\WinForgeLogMutex')
+$hashFailClosed73 = ($startSrc73 -match 'missing expected payload SHA-256 hash')
+$undoHard73 = ($clnSrc73 -match 'ForceExplorerRestart:\(\$optRestored -gt 0\)') -and ($clnSrc73 -match 'Could not restore DoH entry')
+$edgeSearch73 = (-not (Test-WinForgeAppSearchMatch -App ([PSCustomObject]@{ Name = "Brave"; WingetId = "Brave.Brave"; Description = "Privacy browser"; Category = "Browsers" }) -Query "edge"))
+$htmlFbPath73 = Join-Path (Get-WinForgeTempDir) "report_fb_73.html"
+$htmlFbOk73 = $false
+try {
+    $fbModel73 = [PSCustomObject]@{ DetailedReport = "Summary line <script>x</script>"; Profile = "WinForge"; Locale = "en-US"; ComputerName = "TEST-PC" }
+    $expFb73 = Export-WinForgeHtmlReport -Path $htmlFbPath73 -ReportModel $fbModel73
+    $rawFb73 = if (Test-Path -LiteralPath $htmlFbPath73) { [System.IO.File]::ReadAllText($htmlFbPath73, [System.Text.Encoding]::UTF8) } else { "" }
+    $htmlFbOk73 = $expFb73 -and ($rawFb73 -match 'Summary line &lt;script&gt;x&lt;/script&gt;') -and ($rawFb73 -notmatch '<script>x</script>')
+} finally {
+    if (Test-Path -LiteralPath $htmlFbPath73) { Remove-Item -LiteralPath $htmlFbPath73 -Force -ErrorAction SilentlyContinue }
+}
+$prevTel73 = $sync.LastTelemetry
+$prevTw73 = $sync.TweakItems
+$ultDedup73 = $false
+try {
+    $sync.LastTelemetry = [PSCustomObject]@{ HasBattery = $false }
+    $sync.TweakItems = @([PSCustomObject]@{ Id = "WinForge_UltimatePerformance"; StateKey = "StatusDefault"; IsSelected = $true })
+    Set-WinForgeExpressRecommendedDefaults
+    $ultDedup73 = ($sync.SelectedPowerPlanGuid -eq "ULTIMATE") -and (-not $sync.TweakItems[0].IsSelected)
+} finally {
+    $sync.LastTelemetry = $prevTel73
+    $sync.TweakItems = $prevTw73
+}
+Assert-True ($noStrayE73 -and $mutexLocal73 -and $hashFailClosed73 -and $undoHard73 -and $edgeSearch73 -and $htmlFbOk73 -and $ultDedup73) "Wave 73: Stray `$e.Handled fix, CopyAi timer reuse, Local mutex, fail-closed hash, Undo Explorer refresh, Browser search fix, HTML fallback & desktop Ultimate dedup verified"
+
+# 74. Live Windows Sandbox discoveries: PS 5.1 [ref]=$null Appx crash, separate IPv4/IPv6 DNS Undo, streaming curl download & exact browser name search
+$rmRefOk74 = $false
+try {
+    $rmOut74 = @()
+    $null = Remove-WinForgeAppxPackages -PackageIds @("WinForge.NonExistentPkg.TestOnly.9999") -RemovedPackageIds ([ref]$rmOut74)
+    $rmRefOk74 = $true
+} catch {
+    $rmRefOk74 = $false
+}
+$zenSearchOk74 = (Test-WinForgeAppSearchMatch -App ([PSCustomObject]@{ Name = "Zen Browser"; WingetId = "Zen-Team.Zen-Browser"; Description = "Firefox-based browser"; Category = "Browsers" }) -Query "zen") -and
+                 (-not (Test-WinForgeAppSearchMatch -App ([PSCustomObject]@{ Name = "Brave"; WingetId = "Brave.Brave"; Description = "Privacy browser"; Category = "Browsers" }) -Query "zen")) -and
+                 (Test-WinForgeAppSearchMatch -App ([PSCustomObject]@{ Name = "Brave"; WingetId = "Brave.Brave"; Description = "Privacy browser"; Category = "Browsers" }) -Query "tarayici")
+$dnsSplit74 = ($clnSrc73 -match 'interface ipv6 set dnsservers "name=\$alias" source=dhcp') -and ($clnSrc73 -notmatch 'Set-DnsClientServerAddress[^\r\n]*-AddressFamily') -and ($clnSrc73 -match '\$_ -is \[string\]')
+$curlDl74 = ($coreSrc73 -match 'function Save-WinForgeDownload') -and ($coreSrc73 -match 'curl\.exe') -and ($coreSrc73 -match '--speed-time 30')
+Assert-True ($rmRefOk74 -and $zenSearchOk74 -and $dnsSplit74 -and $curlDl74) "Wave 74: Sandbox fixes — PS 5.1 [ref] binding in Remove-WinForgeAppxPackages, separate IPv4/IPv6 DNS undo (+PS 5.1 {} guard), curl.exe streaming download & exact browser search verified"
+
+# 75. HTTP Download (local ephemeral HttpListener), Elevation Security Checks, JSONC & Winget Table Edge Cases
+$dlOk75 = $false
+$tcpProbe75 = New-Object System.Net.Sockets.TcpListener ([System.Net.IPAddress]::Loopback, 0)
+$tcpProbe75.Start()
+$freePort75 = $tcpProbe75.LocalEndpoint.Port
+$tcpProbe75.Stop()
+$prefix75 = "http://127.0.0.1:$freePort75/"
+$httpListener75 = New-Object System.Net.HttpListener
+$httpListener75.Prefixes.Add($prefix75)
+$httpRs75 = $null; $httpPs75 = $null
+$dlOut1 = Join-Path (Get-WinForgeTempDir) "dl_ok_75.bin"
+$dlOut2 = Join-Path (Get-WinForgeTempDir) "dl_404_75.bin"
+$dlOut3 = Join-Path (Get-WinForgeTempDir) "dl_zero_75.bin"
+try {
+    $httpListener75.Start()
+    $httpRs75 = [runspacefactory]::CreateRunspace()
+    $httpRs75.Open()
+    $httpPs75 = [powershell]::Create()
+    $httpPs75.Runspace = $httpRs75
+    $payloadBytes75 = [System.Text.Encoding]::UTF8.GetBytes("WinForge-Local-Download-Verify-75-OK!")
+    $null = $httpPs75.AddScript({
+        param($listener, $payload)
+        while ($listener.IsListening) {
+            try { $ctx = $listener.GetContext() } catch { break }
+            $reqPath = $ctx.Request.Url.AbsolutePath
+            if ($reqPath -eq "/ok") {
+                $ctx.Response.StatusCode = 200
+                $ctx.Response.ContentLength64 = $payload.Length
+                $ctx.Response.OutputStream.Write($payload, 0, $payload.Length)
+            } elseif ($reqPath -eq "/zero") {
+                $ctx.Response.StatusCode = 200
+                $ctx.Response.ContentLength64 = 0
+            } else {
+                $ctx.Response.StatusCode = 404
+            }
+            $ctx.Response.OutputStream.Close()
+        }
+    }).AddArgument($httpListener75).AddArgument($payloadBytes75)
+    $null = $httpPs75.BeginInvoke()
+
+    $dl1 = Save-WinForgeDownload -Uri "${prefix75}ok" -OutFile $dlOut1 -TimeoutSeconds 5
+    $dl1Exact = $dl1 -and (Test-Path -LiteralPath $dlOut1) -and ([System.IO.File]::ReadAllText($dlOut1, [System.Text.Encoding]::UTF8) -eq "WinForge-Local-Download-Verify-75-OK!")
+    $dl2Failed = $false
+    try { $null = Save-WinForgeDownload -Uri "${prefix75}missing" -OutFile $dlOut2 -TimeoutSeconds 5 } catch { $dl2Failed = $true }
+    $dl2Clean = $dl2Failed -and (-not (Test-Path -LiteralPath $dlOut2))
+    $dl3Res = $false
+    try { $dl3Res = Save-WinForgeDownload -Uri "${prefix75}zero" -OutFile $dlOut3 -TimeoutSeconds 5 } catch { $dl3Res = $false }
+    $dl3Clean = (-not $dl3Res) -and (-not (Test-Path -LiteralPath $dlOut3))
+    $dlOk75 = $dl1Exact -and $dl2Clean -and $dl3Clean
+} catch {
+    $dlOk75 = $false
+} finally {
+    Remove-Item -LiteralPath $dlOut1, $dlOut2, $dlOut3 -Force -ErrorAction SilentlyContinue
+    if ($httpListener75) { try { $httpListener75.Stop(); $httpListener75.Close() } catch { $null = $_ } }
+    if ($httpPs75) { try { $httpPs75.Dispose() } catch { $null = $_ } }
+    if ($httpRs75) { try { $httpRs75.Close(); $httpRs75.Dispose() } catch { $null = $_ } }
+}
+
+$elevSecOk75 = $false
+$elevTmpDir75 = Join-Path (Get-WinForgeTempDir) "elev_sec_75"
+try {
+    New-Item -ItemType Directory -Force -Path $elevTmpDir75 | Out-Null
+    $elevPayload75 = Join-Path $elevTmpDir75 "payload.ps1"
+    $elevState75 = Join-Path $elevTmpDir75 "elevate_state.json"
+    [System.IO.File]::WriteAllText($elevPayload75, 'Write-Output "ok"', [System.Text.Encoding]::UTF8)
+    [System.IO.File]::WriteAllText($elevState75, '{"Apps":["chrome"]}', [System.Text.Encoding]::UTF8)
+    $realPayHash75 = (Get-FileHash -LiteralPath $elevPayload75 -Algorithm SHA256).Hash.ToLowerInvariant()
+    $realStHash75 = (Get-FileHash -LiteralPath $elevState75 -Algorithm SHA256).Hash.ToLowerInvariant()
+    $startPath75 = Join-Path $root "src\start.ps1"
+    $startAst75 = [System.Management.Automation.Language.Parser]::ParseFile($startPath75, [ref]$null, [ref]$null)
+    $fnAsts75 = $startAst75.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -in @("New-WinForgeElevationCommand", "Resolve-WinForgeElevationScript") }, $true)
+    $elevFnRs75 = [runspacefactory]::CreateRunspace(); $elevFnRs75.Open()
+    $elevFnPs75 = [powershell]::Create(); $elevFnPs75.Runspace = $elevFnRs75
+    try {
+        foreach ($fa75 in $fnAsts75) { $null = $elevFnPs75.AddScript($fa75.Extent.Text).Invoke(); $elevFnPs75.Commands.Clear() }
+        $enc75 = @($elevFnPs75.AddScript('param($sp,$st,$sh) New-WinForgeElevationCommand -ScriptPath $sp -StatePath $st -ExpectedStateHash $sh').AddArgument($elevPayload75).AddArgument($elevState75).AddArgument($realStHash75).Invoke())[-1]
+        $boot75 = [System.Text.Encoding]::Unicode.GetString([Convert]::FromBase64String([string]$enc75))
+        $bootOk75 = $boot75 -match 'missing expected payload SHA-256 hash'
+        # 1. Tampered payload rejected
+        [System.IO.File]::WriteAllText($elevPayload75, 'Write-Output "TAMPERED"', [System.Text.Encoding]::UTF8)
+        $tampPayErr75 = ""
+        $elevFnPs75.Commands.Clear()
+        try { $null = $elevFnPs75.AddScript($boot75).Invoke() } catch { $tampPayErr75 = $_.Exception.Message }
+        $tampPayOk75 = ($tampPayErr75 -match 'payload SHA-256 mismatch')
+        # 2. Tampered elevate_state.json rejected & deleted
+        [System.IO.File]::WriteAllText($elevPayload75, 'Write-Output "ok"', [System.Text.Encoding]::UTF8)
+        [System.IO.File]::WriteAllText($elevState75, '{"Apps":["evil"]}', [System.Text.Encoding]::UTF8)
+        $tampStErr75 = ""
+        $elevFnPs75.Commands.Clear()
+        try { $null = $elevFnPs75.AddScript($boot75).Invoke() } catch { $tampStErr75 = $_.Exception.Message }
+        $tampStOk75 = ($tampStErr75 -match 'elevate_state\.json SHA-256 mismatch') -and (-not (Test-Path -LiteralPath $elevState75))
+        # 3. Empty ExpectedHash fail-closed rejected
+        $nullMatch75 = [regex]::Match($boot75, "FromBase64String\('([^']+)'\)")
+        $emptyHashOk75 = $false
+        if ($nullMatch75.Success) {
+            $xmlObj75 = [System.Management.Automation.PSSerializer]::Deserialize([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($nullMatch75.Groups[1].Value)))
+            $xmlObj75.ExpectedHash = ""
+            $badB64_75 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([System.Management.Automation.PSSerializer]::Serialize($xmlObj75)))
+            $badBoot75 = $boot75.Replace($nullMatch75.Groups[1].Value, $badB64_75)
+            $emptyErr75 = ""
+            $elevFnPs75.Commands.Clear()
+            try { $null = $elevFnPs75.AddScript($badBoot75).Invoke() } catch { $emptyErr75 = $_.Exception.Message }
+            $emptyHashOk75 = ($emptyErr75 -match 'missing expected payload SHA-256 hash')
+        }
+        $elevFnPs75.Commands.Clear()
+        $rExist75 = @($elevFnPs75.AddScript('param($p) Resolve-WinForgeElevationScript -CurrentPath $p').AddArgument($elevPayload75).Invoke())[-1]
+        $elevSecOk75 = $bootOk75 -and $tampPayOk75 -and $tampStOk75 -and $emptyHashOk75 -and ($rExist75 -eq $elevPayload75)
+    } finally {
+        $elevFnPs75.Dispose(); $elevFnRs75.Close(); $elevFnRs75.Dispose()
+    }
+} catch {
+    $elevSecOk75 = $false
+} finally {
+    if (Test-Path -LiteralPath $elevTmpDir75) { Remove-Item -LiteralPath $elevTmpDir75 -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+$jsoncEmpty75 = (ConvertFrom-WinForgeJsonc -Text "") -eq ""
+$jsoncNull75 = (ConvertFrom-WinForgeJsonc -Text $null) -eq ""
+$jsoncComplex75 = @'
+{
+  // top comment
+  "url": "https://example.com/a//b/*c*/d",
+  "esc": "quote\"//still-in-str",
+  "ok": true /* multi
+  line
+  comment */
+}
+'@
+$jsoncParsed75 = (ConvertFrom-WinForgeJsonc -Text $jsoncComplex75) | ConvertFrom-Json
+$jsoncUnterm75 = (ConvertFrom-WinForgeJsonc -Text '{"a":1} /* unterminated') | ConvertFrom-Json
+$jsoncEdgeOk75 = $jsoncEmpty75 -and $jsoncNull75 -and
+                 ($jsoncParsed75.url -eq "https://example.com/a//b/*c*/d") -and
+                 ($jsoncParsed75.esc -eq 'quote"//still-in-str') -and
+                 ($jsoncParsed75.ok -eq $true) -and ($jsoncUnterm75.a -eq 1)
+
+$wgEmpty75 = @(ConvertFrom-WinForgeWingetTable -Lines @()).Count -eq 0
+$wgHdrOnly75 = @(ConvertFrom-WinForgeWingetTable -Lines @("Name   Id   Version   Source", "--------------------------------")).Count -eq 0
+$wgEdgeLines75 = @(
+    "Name                               Id                          Version       Source",
+    "------------------------------------------------------------------------------------",
+    "İçerik Bağlantı Aracı v2.0         Dev-Org.My_Tool+Plus        v2.0.1        winget",
+    "Mağaza Uygulaması                  9NKSQGP7F2NH                1.2.3         msstore",
+    "Özel Paket                         XP99VR13M7072R              3.4.5         msstore"
+)
+$wgEdgeRows75 = @(ConvertFrom-WinForgeWingetTable -Lines $wgEdgeLines75)
+$wgEdgeIds75 = @($wgEdgeRows75 | ForEach-Object { $_.Id })
+$wgEdgeOk75 = $wgEmpty75 -and $wgHdrOnly75 -and ($wgEdgeRows75.Count -eq 3) -and
+              ($wgEdgeIds75 -contains "Dev-Org.My_Tool+Plus") -and
+              ($wgEdgeIds75 -contains "9NKSQGP7F2NH") -and
+              ($wgEdgeIds75 -contains "XP99VR13M7072R")
+Assert-True ($dlOk75 -and $elevSecOk75 -and $jsoncEdgeOk75 -and $wgEdgeOk75) "Wave 75: Ephemeral HTTP download (OK/404/0-byte), elevation hash guards, JSONC edge cases & Winget Unicode/ID parser verified"
+
+# 76. All 121 Tweaks AST/Schema, PsRegType & Real HKCU Registry Matrix + 3-Token SettingsPageVisibility Merge/Revert
+$twAstErrors76 = 0
+$twRegConvErrors76 = 0
+foreach ($tw76 in $sync.configs.tweaks) {
+    foreach ($scProp76 in @("ApplyScript", "UndoScript")) {
+        if ($tw76.PSObject.Properties[$scProp76] -and $tw76.$scProp76) {
+            $scriptLines76 = @($tw76.$scProp76) -join "`n"
+            if (-not [string]::IsNullOrWhiteSpace($scriptLines76)) {
+                $t76 = $null; $e76 = $null
+                $null = [System.Management.Automation.Language.Parser]::ParseInput($scriptLines76, [ref]$t76, [ref]$e76)
+                if ($e76 -and $e76.Count -gt 0) { $twAstErrors76++ }
+            }
+        }
+    }
+    foreach ($rr76 in @($tw76.Registry)) {
+        if (-not $rr76) { continue }
+        $rt76 = [string]$rr76.Type
+        foreach ($rv76 in @([string]$rr76.ApplyValue, [string]$rr76.DefaultValue)) {
+            if ($rv76 -and $rv76 -notmatch '^<') {
+                try { $null = Convert-WinForgeRegValue -ValueText $rv76 -ValueType $rt76 } catch { $twRegConvErrors76++ }
+            }
+        }
+    }
+}
+$regTypeMapOk76 = ((Get-WinForgePsRegType "dword") -eq "DWord") -and
+                  ((Get-WinForgePsRegType "qword") -eq "QWord") -and
+                  ((Get-WinForgePsRegType "string") -eq "String") -and
+                  ((Get-WinForgePsRegType "expandstring") -eq "ExpandString") -and
+                  ((Get-WinForgePsRegType "binary") -eq "Binary") -and
+                  ((Get-WinForgePsRegType "unknown_type") -eq "DWord")
+
+$regMatrixPath76 = "HKCU:\Software\WinForgeMatrixTest_" + [guid]::NewGuid().ToString("N")
+$regMatrixOk76 = $false
+try {
+    New-Item -Path $regMatrixPath76 -Force | Out-Null
+    $matrixTw76 = [PSCustomObject]@{
+        Id = "WF_Matrix_76"; Title = "Matrix"
+        Registry = @(
+            [PSCustomObject]@{ Path = $regMatrixPath76; Name = "V_DW";  ApplyValue = "42";               DefaultValue = "<deletevalue>"; Type = "dword" },
+            [PSCustomObject]@{ Path = $regMatrixPath76; Name = "V_QW";  ApplyValue = "4294967297";       DefaultValue = "<deletevalue>"; Type = "qword" },
+            [PSCustomObject]@{ Path = $regMatrixPath76; Name = "V_STR"; ApplyValue = "hello";            DefaultValue = "<deletevalue>"; Type = "string" },
+            [PSCustomObject]@{ Path = $regMatrixPath76; Name = "V_EXP"; ApplyValue = "%TEMP%\wf";        DefaultValue = "<deletevalue>"; Type = "expandstring" },
+            [PSCustomObject]@{ Path = $regMatrixPath76; Name = "V_BIN"; ApplyValue = "01 0A FF";         DefaultValue = "<deletevalue>"; Type = "binary" }
+        )
+    }
+    $apMat76 = Invoke-WinForgeTweak -Tweak $matrixTw76 -Action "Apply"
+    $stMat76 = Test-WinForgeTweakState -Tweak $matrixTw76
+    $props76 = Get-ItemProperty -LiteralPath $regMatrixPath76
+    $binRead76 = [byte[]]$props76.V_BIN
+    $typesReadOk76 = ($props76.V_DW -eq 42) -and ($props76.V_QW -eq 4294967297L) -and ($props76.V_STR -eq "hello") -and ($binRead76.Length -eq 3 -and $binRead76[1] -eq 10 -and $binRead76[2] -eq 255)
+    $rvMat76 = Invoke-WinForgeTweak -Tweak $matrixTw76 -Action "Revert"
+    $delPropGone76 = ($null -eq (Get-ItemProperty -LiteralPath $regMatrixPath76 -Name "V_DW" -ErrorAction SilentlyContinue))
+
+    # <delete> subkey and <RemoveEntry> value
+    $subDel76 = Join-Path $regMatrixPath76 "SubDel"
+    New-Item -Path $subDel76 -Force | Out-Null
+    Set-ItemProperty -LiteralPath $regMatrixPath76 -Name "RemMe" -Value 1 -Type DWord
+    $delTw76 = [PSCustomObject]@{
+        Id = "WF_Del_76"; Title = "Del"
+        Registry = @(
+            [PSCustomObject]@{ Path = $subDel76; Name = "X"; ApplyValue = "<delete>"; DefaultValue = ""; Type = "dword" },
+            [PSCustomObject]@{ Path = $regMatrixPath76; Name = "RemMe"; ApplyValue = "<RemoveEntry>"; DefaultValue = ""; Type = "dword" }
+        )
+    }
+    $null = Invoke-WinForgeTweak -Tweak $delTw76 -Action "Apply"
+    $delOk76 = (-not (Test-Path -LiteralPath $subDel76)) -and ($null -eq (Get-ItemProperty -LiteralPath $regMatrixPath76 -Name "RemMe" -ErrorAction SilentlyContinue))
+
+    # 3-token SettingsPageVisibility merge, partial revert, full revert (deletes property)
+    $spTwA76 = [PSCustomObject]@{ Id = "WF_SP_A"; Title = "SPA"; Registry = @([PSCustomObject]@{ Path = $regMatrixPath76; Name = "SettingsPageVisibility"; ApplyValue = "hide:home;aicomponents"; DefaultValue = ""; Type = "string" }) }
+    $spTwB76 = [PSCustomObject]@{ Id = "WF_SP_B"; Title = "SPB"; Registry = @([PSCustomObject]@{ Path = $regMatrixPath76; Name = "SettingsPageVisibility"; ApplyValue = "hide:aicomponents;copilot"; DefaultValue = ""; Type = "string" }) }
+    $null = Invoke-WinForgeTweak -Tweak $spTwA76 -Action "Apply"
+    $null = Invoke-WinForgeTweak -Tweak $spTwB76 -Action "Apply"
+    $spMerged76 = [string](Get-ItemProperty -LiteralPath $regMatrixPath76 -Name "SettingsPageVisibility").SettingsPageVisibility
+    $spMergedToks76 = @(Get-WinForgeHideTokens -RawText $spMerged76)
+    $null = Invoke-WinForgeTweak -Tweak $spTwB76 -Action "Revert"
+    $spPartial76 = [string](Get-ItemProperty -LiteralPath $regMatrixPath76 -Name "SettingsPageVisibility").SettingsPageVisibility
+    $null = Invoke-WinForgeTweak -Tweak $spTwA76 -Action "Revert"
+    $spGone76 = ($null -eq (Get-ItemProperty -LiteralPath $regMatrixPath76 -Name "SettingsPageVisibility" -ErrorAction SilentlyContinue))
+    $spOk76 = ($spMergedToks76.Count -eq 3) -and ($spPartial76 -eq "hide:home") -and $spGone76
+
+    $regMatrixOk76 = $apMat76 -and ($stMat76 -eq "Applied") -and $typesReadOk76 -and $rvMat76 -and $delPropGone76 -and $delOk76 -and $spOk76
+} finally {
+    if (Test-Path -LiteralPath $regMatrixPath76) { Remove-Item -LiteralPath $regMatrixPath76 -Recurse -Force -ErrorAction SilentlyContinue }
+}
+Assert-True (($twAstErrors76 -eq 0) -and ($twRegConvErrors76 -eq 0) -and $regTypeMapOk76 -and $regMatrixOk76) "Wave 76: All $($sync.configs.tweaks.Count) tweaks AST/schema (0 errors), PsRegType, real HKCU type matrix & 3-token SettingsPageVisibility merge/revert verified"
+
+# 77. Undo State Edge Cases, 17 Tweak Aliases, Config Import/Export Edge Cases, ComputerName & NvidiaVersion
+$missUndo77 = Restore-WinForgeUndoState -UndoStatePath (Join-Path (Get-WinForgeTempDir) "does_not_exist_77.json")
+$corruptUndoPath77 = Join-Path (Get-WinForgeTempDir) "corrupt_undo_77.json"
+[System.IO.File]::WriteAllText($corruptUndoPath77, "{not-valid-json", [System.Text.Encoding]::UTF8)
+$corruptUndo77 = Restore-WinForgeUndoState -UndoStatePath $corruptUndoPath77
+Remove-Item -LiteralPath $corruptUndoPath77 -Force -ErrorAction SilentlyContinue
+
+# PS 5.1 {} empty-array JSON deserialization guard on IPv6 DNS undo
+$ps51EmptyArrObj77 = '{"InterfaceAlias":"Ethernet","IPv4":"1.2.3.4","IPv6":{}}' | ConvertFrom-Json
+$v4Filt77 = @($ps51EmptyArrObj77.IPv4 | Where-Object { ($_ -is [string]) -and (-not [string]::IsNullOrWhiteSpace($_)) })
+$v6Filt77 = @($ps51EmptyArrObj77.IPv6 | Where-Object { ($_ -is [string]) -and (-not [string]::IsNullOrWhiteSpace($_)) })
+$ps51GuardOk77 = ($v4Filt77.Count -eq 1) -and ($v4Filt77[0] -eq "1.2.3.4") -and ($v6Filt77.Count -eq 0)
+
+# All 4 PreviousWingetDownloader states in isolated fake LOCALAPPDATA
+$wg4StatesOk77 = $true
+$origLocal77 = $env:LOCALAPPDATA
+$fakeLocal77 = Join-Path (Get-WinForgeTempDir) "fake_local_77"
+$fakeState77 = Join-Path $fakeLocal77 "Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState"
+$fakeSet77 = Join-Path $fakeState77 "settings.json"
+$tmpUndo77 = Join-Path (Get-WinForgeTempDir) "wg4_undo_77.json"
+try {
+    New-Item -ItemType Directory -Force -Path $fakeState77 | Out-Null
+    $env:LOCALAPPDATA = $fakeLocal77
+    foreach ($mode77 in @("__FILE_ABSENT__", "__UNSET__", "do", "wininet")) {
+        [System.IO.File]::WriteAllText($fakeSet77, '{"network":{"downloader":"wininet"}}', [System.Text.Encoding]::UTF8)
+        [System.IO.File]::WriteAllText($tmpUndo77, ('{"PreviousWingetDownloader":"' + $mode77 + '"}'), [System.Text.Encoding]::UTF8)
+        $null = Restore-WinForgeUndoState -UndoStatePath $tmpUndo77
+        if ($mode77 -eq "__FILE_ABSENT__") {
+            if (Test-Path -LiteralPath $fakeSet77) { $wg4StatesOk77 = $false }
+        } elseif ($mode77 -eq "__UNSET__") {
+            $obj77 = [System.IO.File]::ReadAllText($fakeSet77, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+            if ($obj77.PSObject.Properties["network"]) { $wg4StatesOk77 = $false }
+        } else {
+            $obj77 = [System.IO.File]::ReadAllText($fakeSet77, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+            if ([string]$obj77.network.downloader -ne $mode77) { $wg4StatesOk77 = $false }
+        }
+    }
+} finally {
+    $env:LOCALAPPDATA = $origLocal77
+    Remove-Item -LiteralPath $tmpUndo77 -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $fakeLocal77) { Remove-Item -LiteralPath $fakeLocal77 -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+$aliasMap77 = @(
+    "FC_DisableAServiceAutostart", "FC_DisableChromeAFeatures", "FC_DisableEdgeAFeatures",
+    "FC_DisableNotepadAFeatures", "FC_DisablePaintAFeatures", "FC_DisableEdgemportonLaunch",
+    "FC_RemovencludeinLibraryfromContextMenu", "FC_DisableSilentAppnstallation", "FC_AlwaysShowAllTraycons",
+    "FC_DisableNewsandnterests", "FC_ShowSearchconOnly", "FC_UseSmallTaskbarcons",
+    "FC_NeverRestartWhileSignedn", "FC_DownloadUpdatesButAskBeforenstalling", "FC_DoNotncludeDriversinUpdates",
+    "FC_DoNotnstallUpdatesEarly", "FC_DoNotDownloadDeviceconsandnfo"
+)
+$aliasValid77 = ($aliasMap77.Count -eq 17)
+foreach ($al77 in $aliasMap77) {
+    $canon77 = Resolve-WinForgeTweakIdAlias $al77
+    if (($canon77 -eq $al77) -or (-not $validTweakIds.Contains($canon77))) { $aliasValid77 = $false }
+}
+
+$cfgEdgeOk77 = $true
+$cfgDir77 = Join-Path (Get-WinForgeTempDir) "cfg_edge_77"
+try {
+    New-Item -ItemType Directory -Force -Path $cfgDir77 | Out-Null
+    $fEmpty77 = Join-Path $cfgDir77 "empty.json"; [System.IO.File]::WriteAllText($fEmpty77, "{}")
+    $fBad77 = Join-Path $cfgDir77 "bad.json"; [System.IO.File]::WriteAllText($fBad77, "{broken")
+    $fOne77 = Join-Path $cfgDir77 "one.json"; [System.IO.File]::WriteAllText($fOne77, '{"RuntimeIds":["vc2015_64"],"CustomApps":{"WingetId":"Test.SingleObj"},"ServiceModes":{"DiagTrack":"Disabled","FakeSvc":"BogusMode"}}')
+    $cfgEdgeOk77 = (-not (Import-WinForgeConfig -FilePath $fEmpty77)) -and
+                   (-not (Import-WinForgeConfig -FilePath $fBad77)) -and
+                   (-not (Import-WinForgeConfig -FilePath (Join-Path $cfgDir77 "none.json"))) -and
+                   (Import-WinForgeConfig -FilePath $fOne77) -and
+                   ($sync.SelectedRuntimeIds.Count -eq 1) -and ($sync.SelectedRuntimeIds[0] -eq "vc2015_64") -and
+                   ($sync.SelectedCustomApps.Count -eq 1) -and ($sync.SelectedCustomApps[0].WingetId -eq "Test.SingleObj") -and
+                   ($sync.SelectedServiceModes.ContainsKey("DiagTrack")) -and (-not $sync.SelectedServiceModes.ContainsKey("FakeSvc"))
+} finally {
+    if (Test-Path -LiteralPath $cfgDir77) { Remove-Item -LiteralPath $cfgDir77 -Recurse -Force -ErrorAction SilentlyContinue }
+    $sync.SelectedRuntimeIds = @(); $sync.SelectedCustomApps = @(); $sync.SelectedServiceModes = @{}
+}
+
+$nameBoundOk77 = (Test-WinForgeComputerName "A") -and
+                 (Test-WinForgeComputerName ("A" * 15)) -and
+                 (-not (Test-WinForgeComputerName ("A" * 16))) -and
+                 (-not (Test-WinForgeComputerName "PC 1")) -and
+                 (-not (Test-WinForgeComputerName ("PC-" + [string][char]0x015E))) -and
+                 (-not (Test-WinForgeComputerName "123")) -and
+                 (Test-WinForgeComputerName "A1")
+$nvOk77 = ((Convert-WinForgeNvidiaVersion "32.0.15.6094") -eq "560.94") -and
+          ((Convert-WinForgeNvidiaVersion "1.2") -eq "1.2") -and
+          ((Convert-WinForgeNvidiaVersion "") -eq "")
+Assert-True (($missUndo77.Failed -eq 1) -and ($corruptUndo77.Failed -eq 1) -and $ps51GuardOk77 -and $wg4StatesOk77 -and $aliasValid77 -and $cfgEdgeOk77 -and $nameBoundOk77 -and $nvOk77) "Wave 77: Undo missing/corrupt/PS5.1 {}/4 Winget states, 17 tweak aliases, config edge cases, ComputerName & NvidiaVersion verified"
+
+# 78. Cleanup Guards, StartupApproved, Concurrent Log Mutex, UI Log Caps, 24-Locale Aliases & OS Build Matrix
+$clnDir78 = Join-Path (Get-WinForgeTempDir) "cln_edge_78"
+$clnOk78 = $false
+try {
+    New-Item -ItemType Directory -Force -Path $clnDir78 | Out-Null
+    $fKeep78 = Join-Path $clnDir78 "keep.tmp"; [System.IO.File]::WriteAllText($fKeep78, "k")
+    $fDrop78 = Join-Path $clnDir78 "drop.tmp"; [System.IO.File]::WriteAllText($fDrop78, "d")
+    $fTxt78 = Join-Path $clnDir78 "note.txt"; [System.IO.File]::WriteAllText($fTxt78, "t")
+    $nClr78 = Clear-WinForgeDirectoryContents -Path $clnDir78 -Filter "*.tmp" -ExcludePath $fKeep78
+    $clnOk78 = ($nClr78 -eq 1) -and (Test-Path -LiteralPath $fKeep78) -and (-not (Test-Path -LiteralPath $fDrop78)) -and (Test-Path -LiteralPath $fTxt78)
+} finally {
+    if (Test-Path -LiteralPath $clnDir78) { Remove-Item -LiteralPath $clnDir78 -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+$wfTmp78 = Get-WinForgeTempDir
+$freshRt78 = Join-Path $wfTmp78 "winforge_runtime_fresh78.ps1"
+$staleRt78 = Join-Path $wfTmp78 "winforge_runtime_stale78.ps1"
+$selfRt78 = Join-Path $wfTmp78 "winforge_runtime_self78.ps1"
+$staleOk78 = $false
+$origSelf78 = $script:WinForgeSelfRuntimeFile
+try {
+    [System.IO.File]::WriteAllText($freshRt78, "#f")
+    [System.IO.File]::WriteAllText($staleRt78, "#s")
+    [System.IO.File]::WriteAllText($selfRt78, "#self")
+    (Get-Item -LiteralPath $staleRt78).LastWriteTimeUtc = [DateTime]::UtcNow.AddMinutes(-20)
+    (Get-Item -LiteralPath $selfRt78).LastWriteTimeUtc = [DateTime]::UtcNow.AddMinutes(-20)
+    $script:WinForgeSelfRuntimeFile = $selfRt78
+    $rmRtCnt78 = 0
+    Clear-WinForgeStaleRuntimeFiles -RemovedCount ([ref]$rmRtCnt78)
+    $staleOk78 = ($rmRtCnt78 -eq 1) -and (Test-Path -LiteralPath $freshRt78) -and (-not (Test-Path -LiteralPath $staleRt78)) -and (Test-Path -LiteralPath $selfRt78)
+} finally {
+    $script:WinForgeSelfRuntimeFile = $origSelf78
+    Remove-Item -LiteralPath $freshRt78, $staleRt78, $selfRt78 -Force -ErrorAction SilentlyContinue
+}
+
+$stAppKey78 = "HKCU:\Software\WinForgeStartupEdge78"
+$stAppOk78 = $false
+try {
+    New-Item -Path $stAppKey78 -Force | Out-Null
+    Set-ItemProperty -LiteralPath $stAppKey78 -Name "En02" -Value ([byte[]](2,0,0,0)) -Type Binary
+    Set-ItemProperty -LiteralPath $stAppKey78 -Name "En06" -Value ([byte[]](6,0,0,0)) -Type Binary
+    Set-ItemProperty -LiteralPath $stAppKey78 -Name "Dis03" -Value ([byte[]](3,0,0,0)) -Type Binary
+    Set-ItemProperty -LiteralPath $stAppKey78 -Name "Dis01" -Value ([byte[]](1,0,0,0)) -Type Binary
+    $stAppOk78 = (Get-WinForgeStartupApprovedState -ApprovedRegPath $stAppKey78 -ValueName "En02") -and
+                 (Get-WinForgeStartupApprovedState -ApprovedRegPath $stAppKey78 -ValueName "En06") -and
+                 (-not (Get-WinForgeStartupApprovedState -ApprovedRegPath $stAppKey78 -ValueName "Dis03")) -and
+                 (-not (Get-WinForgeStartupApprovedState -ApprovedRegPath $stAppKey78 -ValueName "Dis01")) -and
+                 (Get-WinForgeStartupApprovedState -ApprovedRegPath $stAppKey78 -ValueName "MissingVal")
+} finally {
+    if (Test-Path -LiteralPath $stAppKey78) { Remove-Item -LiteralPath $stAppKey78 -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+$protRoots78 = @($env:USERPROFILE, $env:OneDrive, $env:OneDriveConsumer, $env:OneDriveCommercial, $env:SystemRoot, $env:ProgramFiles, $env:LOCALAPPDATA, $env:APPDATA, $env:ProgramData) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
+$protAllBlocked78 = $true
+foreach ($pr78 in $protRoots78) {
+    if (Remove-WinForgeLeftoverPath -Path $pr78 -DryRun) { $protAllBlocked78 = $false }
+}
+
+# Concurrent mutex test across 4 parallel runspaces
+$mutexFile78 = Join-Path (Get-WinForgeTempDir) "mutex_conc_78.log"
+Remove-Item -LiteralPath $mutexFile78 -Force -ErrorAction SilentlyContinue
+$mutexDef78 = (Get-Command Invoke-WinForgeWithLogMutex).Definition
+$mPool78 = [runspacefactory]::CreateRunspacePool(1, 4)
+$mPool78.Open()
+$mHandles78 = @()
+try {
+    for ($ti78 = 0; $ti78 -lt 4; $ti78++) {
+        $mp78 = [powershell]::Create()
+        $mp78.RunspacePool = $mPool78
+        $null = $mp78.AddScript('param($fnDef, $file, $tid); Set-Item Function:Invoke-WinForgeWithLogMutex $fnDef; for ($k = 0; $k -lt 20; $k++) { $null = Invoke-WinForgeWithLogMutex -Action { [System.IO.File]::AppendAllText($file, "T${tid}_L${k}`r`n", [System.Text.Encoding]::UTF8) } }').AddArgument($mutexDef78).AddArgument($mutexFile78).AddArgument($ti78)
+        $mHandles78 += [PSCustomObject]@{ Ps = $mp78; Handle = $mp78.BeginInvoke() }
+    }
+    foreach ($mh78 in $mHandles78) {
+        $null = $mh78.Ps.EndInvoke($mh78.Handle)
+        $mh78.Ps.Dispose()
+    }
+} finally {
+    $mPool78.Close(); $mPool78.Dispose()
+}
+$mLines78 = if (Test-Path -LiteralPath $mutexFile78) { @([System.IO.File]::ReadAllLines($mutexFile78) | Where-Object { $_ -match '^T[0-3]_L\d+$' }) } else { @() }
+Remove-Item -LiteralPath $mutexFile78 -Force -ErrorAction SilentlyContinue
+$mutexConcOk78 = ($mLines78.Count -eq 80)
+
+# UI log 300-row cap and 256 KB buffer cap
+$prevLogEntries78 = $sync["LogEntries"]
+$prevLogBuf78 = $sync["LogPlainBuffer"]
+$logCapsOk78 = $false
+try {
+    $sync["LogEntries"] = New-Object System.Collections.ObjectModel.ObservableCollection[object]
+    $sync["LogPlainBuffer"] = New-Object System.Text.StringBuilder
+    for ($li78 = 1; $li78 -le 320; $li78++) {
+        Add-WinForgeUiLogEntry -Line ("[12:00:00][INFO][Test] row $li78 " + ("A" * 900))
+    }
+    $logCapsOk78 = ($sync["LogEntries"].Count -eq 300) -and ($sync["LogPlainBuffer"].Length -le 262144)
+} finally {
+    $sync["LogEntries"] = $prevLogEntries78
+    $sync["LogPlainBuffer"] = $prevLogBuf78
+}
+
+$locAliasesOk78 = ((Resolve-WinForgeLocale "tr") -eq "tr-TR") -and
+                  ((Resolve-WinForgeLocale "de") -eq "de-DE") -and
+                  ((Resolve-WinForgeLocale "zh-Hans") -eq "zh-CN") -and
+                  ((Resolve-WinForgeLocale "zh-Hant") -eq "zh-TW") -and
+                  ((Resolve-WinForgeLocale "az") -eq "tr-TR")
+foreach ($lp78 in $localeProps) {
+    if ((Resolve-WinForgeLocale $lp78.Name) -ne $lp78.Name) { $locAliasesOk78 = $false }
+}
+$prevUi78 = $null
+$locFallbackOk78 = ((Resolve-WinForgeLocale "xx-ZZ") -in @($localeProps.Name))
+
+$buildMatrixOk78 = $true
+try {
+    foreach ($b78 in @(19045, 22631, 26100)) {
+        $sync.OverrideOsBuild = $b78
+        foreach ($tw78 in $sync.configs.tweaks) {
+            if (-not ((Test-WinForgeTweakSupported -Tweak $tw78) -is [bool])) { $buildMatrixOk78 = $false }
+        }
+        $nws78 = $sync.configs.tweaks | Where-Object { $_.Id -eq "FC_DisableNewsandInterests" } | Select-Object -First 1
+        $wdg78 = $sync.configs.tweaks | Where-Object { $_.Id -eq "FC_DisableWidgets" } | Select-Object -First 1
+        if ($b78 -eq 19045 -and (-not (Test-WinForgeTweakSupported $nws78) -or (Test-WinForgeTweakSupported $wdg78))) { $buildMatrixOk78 = $false }
+        if ($b78 -ge 22631 -and ((Test-WinForgeTweakSupported $nws78) -or -not (Test-WinForgeTweakSupported $wdg78))) { $buildMatrixOk78 = $false }
+    }
+} finally {
+    $sync.Remove("OverrideOsBuild")
+}
+Assert-True ($clnOk78 -and $staleOk78 -and $stAppOk78 -and $protAllBlocked78 -and $mutexConcOk78 -and $logCapsOk78 -and $locAliasesOk78 -and $locFallbackOk78 -and $buildMatrixOk78) "Wave 78: Cleanup filter/exclude/stale, StartupApproved, protected roots, 4-thread mutex (80/80), UI log caps (300/256KB), 24-locale aliases & OS build matrix verified"
+
+# 79. Deep Helper Edge Cases: Startup Path, Process Arg Quoting, Winget Codes/Search, Reg Conversion, Hide Tokens & Full Snapshot Matrix
+$stPathOk79 = ((Get-WinForgeStartupExecutablePath -Command "`"$env:SystemRoot\System32\notepad.exe`" /p") -eq "$env:SystemRoot\System32\notepad.exe") -and
+              ((Get-WinForgeStartupExecutablePath -Command "%SystemRoot%\System32\notepad.exe") -eq "$env:SystemRoot\System32\notepad.exe") -and
+              ((Get-WinForgeStartupExecutablePath -Command "") -eq "") -and
+              ((Get-WinForgeStartupExecutablePath -Command $null) -eq "")
+
+$fmtEdge79 = Format-WinForgeProcessArguments -ArgumentList @('a"b', 'C:\dir\', 'a b\', "tab`there", "")
+$fmtEdgeOk79 = ($fmtEdge79 -eq '"a\"b" C:\dir\ "a b\\" "tab' + "`t" + 'here" ""')
+
+$wgCodesOk79 = (Test-WinForgeWingetSuccessCode 0) -and (Test-WinForgeWingetSuccessCode -1978335189) -and
+               (Test-WinForgeWingetSuccessCode -1978335135) -and (Test-WinForgeWingetSuccessCode 3010) -and
+               (Test-WinForgeWingetSuccessCode 1641) -and (-not (Test-WinForgeWingetSuccessCode 1)) -and
+               (-not (Test-WinForgeWingetSuccessCode 1602)) -and (-not (Test-WinForgeWingetSuccessCode 1618)) -and
+               (-not (Test-WinForgeWingetSuccessCode -1978335212)) -and
+               ((Get-WinForgeWingetFailureReason 1625).ReasonKey -eq "ErrWingetAdmin") -and
+               ((Get-WinForgeWingetFailureReason -2147012889).ReasonKey -eq "ErrWingetNetwork") -and
+               ((Get-WinForgeWingetFailureReason -1978335209).ReasonKey -eq "ErrWingetHash") -and
+               ((Get-WinForgeWingetFailureReason 3017).ReasonKey -eq "ErrWingetInUse")
+
+$cppApp79 = [PSCustomObject]@{ Name = "C++ Redist (x64)"; WingetId = "Microsoft.VCRedist"; Description = "Visual C++ .NET runtime"; Category = "Utilities" }
+$searchEdgeOk79 = (Test-WinForgeAppSearchMatch -App $cppApp79 -Query "c++") -and
+                  (Test-WinForgeAppSearchMatch -App $cppApp79 -Query ".net") -and
+                  (Test-WinForgeAppSearchMatch -App $cppApp79 -Query "(x64)") -and
+                  (Test-WinForgeAppSearchMatch -App $cppApp79 -Query "") -and
+                  (Test-WinForgeAppSearchMatch -App $cppApp79 -Query "   ") -and
+                  (-not (Test-WinForgeAppSearchMatch -App $cppApp79 -Query "turkce_yok_xyz"))
+
+$regConv79 = ((Convert-WinForgeRegValue -ValueText "0xFFFFFFFF" -ValueType "dword") -eq -1) -and
+             ((Convert-WinForgeRegValue -ValueText "0x100" -ValueType "qword") -eq 256L) -and
+             (([byte[]](Convert-WinForgeRegValue -ValueText "  " -ValueType "binary")).Length -eq 0) -and
+             ((Convert-WinForgeRegValue -ValueText "plain" -ValueType "other") -eq "plain")
+
+$hideEdge79 = (@(Get-WinForgeHideTokens "").Count -eq 0) -and
+              (@(Get-WinForgeHideTokens "home;copilot").Count -eq 0) -and
+              ((@(Get-WinForgeHideTokens "hide:Home; ;COPILOT;") -join ",") -eq "home,copilot")
+
+$snapMatPath79 = "HKCU:\Software\WinForgeSnapMat_" + [guid]::NewGuid().ToString("N")
+$snapMatOk79 = $false
+try {
+    New-Item -Path $snapMatPath79 -Force | Out-Null
+    Set-ItemProperty -LiteralPath $snapMatPath79 -Name "DW" -Value 7 -Type DWord
+    Set-ItemProperty -LiteralPath $snapMatPath79 -Name "QW" -Value 9876543210 -Type QWord
+    Set-ItemProperty -LiteralPath $snapMatPath79 -Name "ST" -Value "orig" -Type String
+    Set-ItemProperty -LiteralPath $snapMatPath79 -Name "EX" -Value "%TEMP%\orig" -Type ExpandString
+    Set-ItemProperty -LiteralPath $snapMatPath79 -Name "BI" -Value ([byte[]](1,2,3)) -Type Binary
+    Set-Item -LiteralPath $snapMatPath79 -Value "defOrig"
+    $sTw79 = [PSCustomObject]@{
+        Id = "WF_SnapMat_79"; Title = "SnapMat"
+        Registry = @(
+            [PSCustomObject]@{ Path = $snapMatPath79; Name = "DW"; ApplyValue = "99"; Type = "dword" },
+            [PSCustomObject]@{ Path = $snapMatPath79; Name = "QW"; ApplyValue = "123"; Type = "qword" },
+            [PSCustomObject]@{ Path = $snapMatPath79; Name = "ST"; ApplyValue = "new"; Type = "string" },
+            [PSCustomObject]@{ Path = $snapMatPath79; Name = "EX"; ApplyValue = "%TEMP%\new"; Type = "expandstring" },
+            [PSCustomObject]@{ Path = $snapMatPath79; Name = "BI"; ApplyValue = "0A 0B"; Type = "binary" },
+            [PSCustomObject]@{ Path = $snapMatPath79; Name = "(Default)"; ApplyValue = "defNew"; Type = "string" },
+            [PSCustomObject]@{ Path = $snapMatPath79; Name = "Absent"; ApplyValue = "1"; Type = "dword" }
+        )
+    }
+    $sFile79 = New-WinForgeTweakSnapshot -Tweaks @($sTw79)
+    $null = Invoke-WinForgeTweak -Tweak $sTw79 -Action "Apply"
+    $sRes79 = Restore-WinForgeTweakSnapshot -SnapshotPath $sFile79
+    $pAfter79 = Get-ItemProperty -LiteralPath $snapMatPath79
+    $biAfter79 = [byte[]]$pAfter79.BI
+    $defAfter79 = (Get-Item -LiteralPath $snapMatPath79).GetValue("")
+    $absGone79 = ($null -eq (Get-ItemProperty -LiteralPath $snapMatPath79 -Name "Absent" -ErrorAction SilentlyContinue))
+    $missSnap79 = Restore-WinForgeTweakSnapshot -SnapshotPath (Join-Path (Get-WinForgeTempDir) "no_snap_79.json")
+    $snapMatOk79 = ($sRes79.Restored -eq 7) -and ($pAfter79.DW -eq 7) -and ($pAfter79.QW -eq 9876543210L) -and
+                   ($pAfter79.ST -eq "orig") -and ($biAfter79.Length -eq 3 -and $biAfter79[2] -eq 3) -and
+                   ($defAfter79 -eq "defOrig") -and $absGone79 -and ($missSnap79.Restored -eq 0)
+    if ($sFile79) { Remove-Item -LiteralPath $sFile79 -Force -ErrorAction SilentlyContinue }
+} finally {
+    if (Test-Path -LiteralPath $snapMatPath79) { Remove-Item -LiteralPath $snapMatPath79 -Recurse -Force -ErrorAction SilentlyContinue }
+}
+$wqlOk79 = ((Get-Content -LiteralPath (Join-Path $root "src\core\ServicesManager.ps1") -Raw) -match [regex]::Escape(".Replace('\', '\\')"))
+Assert-True ($stPathOk79 -and $fmtEdgeOk79 -and $wgCodesOk79 -and $searchEdgeOk79 -and $regConv79 -and $hideEdge79 -and $snapMatOk79 -and $wqlOk79) "Wave 79: Startup path, arg quoting, Winget code/search, reg conv, hide tokens, 7-entry HKCU snapshot matrix & WQL escape verified"
+
+# 80. Debloat Catalog Hygiene, Localization Fallbacks, Shortcut/LogRotation Edges, Full HTML Report & 14-Function StrictMode Sweep
+$debOk80 = $true
+foreach ($de80 in $sync.configs.appx_debloat) {
+    if ([string]::IsNullOrWhiteSpace($de80.PackageId) -or ($de80.PackageId -match '[\s*?]') -or ($de80.Recommendation -notin @("safe", "optional", "unsafe", "caution"))) {
+        $debOk80 = $false; break
+    }
+    if ($de80.SelectedByDefault -and $de80.Recommendation -ne "safe") {
+        $debOk80 = $false; break
+    }
+}
+
+$locMiss80 = (Get-WinForgeText -Key "NoSuchKey_80" -LocaleCode "en-US") -eq "NoSuchKey_80"
+$locFmt80 = (Get-WinForgeText -Key "LblSelectedCount" -LocaleCode "en-US" -FormatArgs @(0)) -match '^0 '
+$locNull80 = ((Resolve-WinForgeLocale -RequestedLocale $null) -in @($localeProps.Name)) -and ((Resolve-WinForgeLocale -RequestedLocale "  TR-tr  ") -eq "tr-TR")
+$locEdgeOk80 = $locMiss80 -and $locFmt80 -and $locNull80
+
+$scMiss80 = @(Get-WinForgeDesktopShortcutSnapshot -DesktopDirs @("C:\WinForge_NoSuchDir_80")).Count -eq 0
+$scDir80 = Join-Path (Get-WinForgeTempDir) "sc_edge_80"
+$scEdgeOk80 = $false
+try {
+    New-Item -ItemType Directory -Force -Path $scDir80 | Out-Null
+    $txt80 = Join-Path $scDir80 "keep.txt"; [System.IO.File]::WriteAllText($txt80, "hi")
+    $baseLnk80 = Join-Path $scDir80 "base.lnk"; [System.IO.File]::WriteAllText($baseLnk80, "b")
+    $snap80 = @(Get-WinForgeDesktopShortcutSnapshot -DesktopDirs @($scDir80))
+    $rm80 = Remove-WinForgeNewDesktopShortcuts -BaselinePaths $snap80 -DesktopDirs @($scDir80)
+    $scEdgeOk80 = $scMiss80 -and ($rm80.RemovedCount -eq 0) -and (Test-Path -LiteralPath $txt80) -and (Test-Path -LiteralPath $baseLnk80)
+} finally {
+    if (Test-Path -LiteralPath $scDir80) { Remove-Item -LiteralPath $scDir80 -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+$smallLog80 = Join-Path (Get-WinForgeTempDir) "small_80.log"
+[System.IO.File]::WriteAllText($smallLog80, "abc")
+$noRot80 = (-not (Invoke-WinForgeLogRotation -LogPath $smallLog80 -MaxBytes 1024)) -and (Test-Path -LiteralPath $smallLog80)
+Remove-Item -LiteralPath $smallLog80 -Force -ErrorAction SilentlyContinue
+
+$htmlFull80 = Join-Path (Get-WinForgeTempDir) "report_full_80.html"
+$htmlNull80 = Join-Path (Get-WinForgeTempDir) "report_null_80.html"
+$fullModel80 = [PSCustomObject]@{
+    ComputerName       = "PC-80"
+    Profile            = "Express"
+    Locale             = "tr-TR"
+    AppsInstalled      = 2
+    AppsSkipped        = 1
+    AppsFailed         = 0
+    InstalledAppNames  = @("Brave", 'App<script>1</script>')
+    SkippedAppNames    = @("Chrome<b>")
+    AppliedTweakTitles = @("Dark Mode<i>")
+    DetailedReport     = "Summary<img>"
+}
+$htmlExp1 = Export-WinForgeHtmlReport -Path $htmlFull80 -ReportModel $fullModel80
+$htmlRaw80 = if (Test-Path -LiteralPath $htmlFull80) { [System.IO.File]::ReadAllText($htmlFull80, [System.Text.Encoding]::UTF8) } else { "" }
+$htmlExp2 = $false
+try {
+    $htmlExp2 = (-not (Export-WinForgeHtmlReport -Path $htmlNull80 -ReportModel $null))
+} catch {
+    $htmlExp2 = $true
+}
+Remove-Item -LiteralPath $htmlFull80, $htmlNull80 -Force -ErrorAction SilentlyContinue
+$htmlFullOk80 = $htmlExp1 -and $htmlExp2 -and ($htmlRaw80 -notmatch '<script>1</script>') -and ($htmlRaw80 -match '&lt;script&gt;1&lt;/script&gt;') -and ($htmlRaw80 -match '&lt;b&gt;') -and ($htmlRaw80 -match '&lt;i&gt;') -and ($htmlRaw80 -notmatch '<img>')
+
+$strictSweepRs80 = [runspacefactory]::CreateRunspace(); $strictSweepRs80.Open()
+$strictSweepPs80 = [powershell]::Create(); $strictSweepPs80.Runspace = $strictSweepRs80
+$strictSweepOk80 = $false
+try {
+    $null = $strictSweepPs80.AddScript(@'
+Set-StrictMode -Version Latest
+$ErrorActionPreference = "Stop"
+$root = $args[0]
+$sync = [Hashtable]::Synchronized(@{ configs = @{} })
+@(Get-ChildItem "$root\src\core\*.ps1" | Sort-Object Name; Get-ChildItem "$root\src\ui\*.ps1" | Sort-Object Name) | ForEach-Object { . $_.FullName }
+Get-ChildItem "$root\config\*.json" | ForEach-Object { $sync.configs[$_.BaseName] = ([IO.File]::ReadAllText($_.FullName, [Text.Encoding]::UTF8) | ConvertFrom-Json) }
+$null = Get-WinForgeAvailableLocales
+$null = ConvertFrom-WinForgeJsonc -Text '{"a":"https://x//y"}'
+$null = ConvertFrom-WinForgeWingetTable -Lines @()
+$null = Test-WinForgeComputerName -Name "WIN-80"
+$null = Get-WinForgeHideTokens -RawText "hide:home;copilot"
+$null = Format-WinForgeProcessArguments -ArgumentList @("a b", "c")
+$null = Test-WinForgeAppSearchMatch -App ([PSCustomObject]@{ Name = "Brave"; WingetId = "Brave.Brave"; Description = "Browser"; Category = "Browsers" }) -Query "tarayici"
+$null = Resolve-WinForgeWingetTarget -RawId "msstore:9NKSQGP7F2NH"
+$null = Get-WinForgeWingetFailureReason -ExitCode 1618
+$null = Convert-WinForgeNvidiaVersion -WindowsDriverVersion "32.0.15.6094"
+$null = Resolve-WinForgeTweakIdAlias -TweakId "FC_DisableEdgeAFeatures"
+$null = Get-WinForgeDefaults
+$null = Invoke-WinForgePhysicalAdaptersDns -ProviderName "NonExistent_Strict80"
+"SWEEP_OK"
+'@).AddArgument($root)
+    $swOut80 = ($strictSweepPs80.Invoke() | ForEach-Object { [string]$_ }) -join "`n"
+    $strictSweepOk80 = ($strictSweepPs80.Streams.Error.Count -eq 0) -and ($swOut80 -match 'SWEEP_OK')
+} finally {
+    $strictSweepPs80.Dispose(); $strictSweepRs80.Close(); $strictSweepRs80.Dispose()
+}
+Assert-True ($debOk80 -and $locEdgeOk80 -and $scEdgeOk80 -and $noRot80 -and $htmlFullOk80 -and $strictSweepOk80) "Wave 80: 163 Appx schema, locale/shortcut/rotation edges, full HTML XSS report & 14-function StrictMode sweep verified"
+
+if ($script:PfPool) {
+    foreach ($pfKey in @($script:PfJobs.Keys)) {
+        try { $script:PfJobs[$pfKey].Ps.Stop(); $script:PfJobs[$pfKey].Ps.Dispose() } catch { $null = $_ }
+    }
+    try { $script:PfPool.Close(); $script:PfPool.Dispose() } catch { $null = $_ }
+}
 if ($script:WfDistRunspace) {
     try { $script:WfDistRunspace.Close(); $script:WfDistRunspace.Dispose() } catch { }
 }

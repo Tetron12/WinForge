@@ -354,7 +354,8 @@ function Invoke-WinForgePhysicalAdaptersDns {
 
     $dnsCfg = $null
     if (-not $Reset) {
-        $dnsCfg = $sync.configs.dns.PSObject.Properties[$ProviderName].Value
+        $dnsProp = $sync.configs.dns.PSObject.Properties[$ProviderName]
+        $dnsCfg = if ($dnsProp) { $dnsProp.Value } else { $null }
         if (-not $dnsCfg) {
             Write-WinForgeLog -Level "ERROR" -Component "DNS" -Message "Unknown DNS provider: $ProviderName"
             return $false
@@ -627,6 +628,7 @@ function Restore-WinForgeTweakSnapshot {
                                 Write-WinForgeLog -Level "WARN" -Component "Snapshot" -Message "Failed to delete default value at '$path': $($_.Exception.Message)"
                             } finally {
                                 if ($subKey) { try { $subKey.Dispose() } catch { <# Best-effort key handle disposal #> $null = $_ } }
+                                if ($baseKey) { try { $baseKey.Dispose() } catch { <# Best-effort key handle disposal #> $null = $_ } }
                             }
                         } else {
                             Remove-ItemProperty -LiteralPath $path -Name $name -Force -ErrorAction SilentlyContinue

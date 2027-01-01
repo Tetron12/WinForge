@@ -235,25 +235,24 @@ function Test-WinForgeWingetPackageInstalled {
     if ($target.PackageId -eq "Google.Chrome" -and ($nameCandidates -notcontains "Google Chrome")) {
         $nameCandidates += "Google Chrome"
     }
-    if ($nameCandidates.Count -gt 0) {
-        foreach ($regRoot in @(
-            "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
-            "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*",
-            "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*"
-        )) {
-            try {
-                foreach ($entry in @(Get-ItemProperty $regRoot -ErrorAction SilentlyContinue)) {
-                    $dn = if ($entry.PSObject.Properties["DisplayName"]) { [string]$entry.DisplayName } else { "" }
-                    $keyName = if ($entry.PSObject.Properties["PSChildName"]) { [string]$entry.PSChildName } else { "" }
-                    if ($keyName -and ($keyName -ieq $target.PackageId)) { return $true }
-                    if (-not $dn) { continue }
-                    foreach ($cand in $nameCandidates) {
-                        $esc = [regex]::Escape($cand)
-                        if ($dn -ieq $cand -or $dn -imatch "^$esc\s+(?:v?\d|\()") { return $true }
-                    }
+    foreach ($regRoot in @(
+        "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
+        "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*",
+        "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*"
+    )) {
+        try {
+            foreach ($entry in @(Get-ItemProperty $regRoot -ErrorAction SilentlyContinue)) {
+                $keyName = if ($entry.PSObject.Properties["PSChildName"]) { [string]$entry.PSChildName } else { "" }
+                if ($keyName -and ($keyName -ieq $target.PackageId)) { return $true }
+                if ($nameCandidates.Count -eq 0) { continue }
+                $dn = if ($entry.PSObject.Properties["DisplayName"]) { [string]$entry.DisplayName } else { "" }
+                if (-not $dn) { continue }
+                foreach ($cand in $nameCandidates) {
+                    $esc = [regex]::Escape($cand)
+                    if ($dn -ieq $cand -or $dn -imatch "^$esc\s+(?:v?\d|\()") { return $true }
                 }
-            } catch { <# Skip unreadable uninstall subkey during app detection #> $null = $_ }
-        }
+            }
+        } catch { <# Skip unreadable uninstall subkey during app detection #> $null = $_ }
     }
 
     $prevEnc = $null

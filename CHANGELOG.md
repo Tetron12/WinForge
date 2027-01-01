@@ -2,6 +2,30 @@
 
 All notable changes to WinForge follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.5] - 2027-01-01
+
+### Added
+- Added `Save-WinForgeDownload` streaming downloader in `src/core/Core.ps1` using built-in `curl.exe` (`--retry 2 --connect-timeout 15 --speed-time 30 --speed-limit 10240`) with strict 0-byte rejection and `Invoke-WebRequest` fallback, wired into `Repair-WinForgeWinget`.
+- Added `StrayEventVars` check to `tools/audit.py` flagging stray `$e.Handled` references outside comments.
+- Added comprehensive regression & edge-case test waves **Wave 73–80** in `tests/WinForge.Tests.ps1` (`145` assertions passing on both Windows PowerShell 5.1 and PowerShell 7+): ephemeral HTTP `HttpListener` download tests, AST-extracted elevation bootstrap SHA-256 tamper tests, full 121-tweak AST/schema verification, real `HKCU` registry type & 7-entry snapshot matrices, 3-token `SettingsPageVisibility` merge/revert, concurrent 4-thread mutex test, UI log caps (300 rows / 256 KB), 163 Appx schema audit, full HTML report XSS escaping, and 13-function `Set-StrictMode -Version Latest` sweep.
+
+### Changed
+- Accelerated `tools/Compile.ps1` (~7x faster internal / ~6.5x faster wall time): replaced pure-PowerShell JSON minifier loop with RFC 8259 .NET `[regex]`, prepended the `WinForge.cmd` header before payload assembly (eliminating the 1.2 MB `StringBuilder.Insert(0)` shift), switched to `[IO.Directory]::GetFiles` / in-memory `SHA256` / direct assets JSON serialization, and added a deterministic content-addressed `%TEMP%\WinForge\build_cache` with metadata index (`index.tsv`).
+- Accelerated `tests/WinForge.Tests.ps1` (~2x faster wall time even with 6 new test waves): added in-memory gzip decompression caching inside the pooled dist runspace, shared parsed `[xml]` XAML window loader, Latin-1 regex ASCII check, runspace execution in place of redundant child processes, and a 4-thread live OS/CLI prefetch pool overlapping CIM/Defender/Winget/DNS/CMD calls with CPU tests.
+- Hardened `src/core/ServicesManager.ps1` WQL filter escaping (backslashes escaped before single quotes) and `src/core/Tweaks.ps1` `$baseKey.Dispose()` on `(Default)` snapshot cleanup.
+- Updated `src/core/Apps.ps1` `Test-WinForgeWingetPackageInstalled` to always check Uninstall registry `PSChildName` before falling back to `winget.exe`.
+
+### Fixed
+- Fixed stray `$e.Handled = $true` event variable bugs in `src/ui/UI.Apps.ps1` and `src/ui/UI.ps1` (→ `$evtArgs.Handled = $true`), added `$evtArgs.OriginalSource` fallback in `PreviewKeyDown`, and reused `CopyAiResetTimer` on repeated copy clicks.
+- Fixed PS 5.1 `ParameterBindingArgumentTransformationException` in `src/core/Debloat.ps1` by removing `= $null` defaults on `[ref]` parameters in `Remove-WinForgeAppxPackages`.
+- Fixed IPv4/IPv6 DNS Undo leak and PS 5.1 `{}` empty-array serialization bug in `src/core/Cleanup.ps1` (separate IPv4/IPv6 restore with `netsh ... source=dhcp` fallback and `$_ -is [string]` guard), plus tracked failures in `PreviousDohServers`, `PreviousEnabledTasks`, `PreviousWingetDownloader`, and `PreviousHibernation`, refreshed Explorer after optional policy reverts, and removed empty `"network": {}` when restoring `PreviousWingetDownloader = "__UNSET__"`.
+- Fixed `src/start.ps1` elevation bootstrap to fail closed when `ExpectedHash` is missing/empty.
+- Fixed `src/core/Core.ps1` mutex scope (`Local\WinForgeLogMutex`), `Export-WinForgeHtmlReport` fallback rendering HTML-escaped `DetailedReport`, and single-element array unrolling in `Import-WinForgeConfig` (`@($rawRt)` / `@($rawCust)`).
+- Fixed `src/core/Tweaks.ps1` `Set-StrictMode` null dereference in `Invoke-WinForgePhysicalAdaptersDns` for unknown DNS providers.
+- Fixed `src/ui/UI.Apps.ps1` `"Browsers"` search keywords so `"zen"` matches only Zen Browser and `"edge"` matches 0 browsers (`"tarayici"` still matches all 6).
+- Fixed duplicate `Set-WinForgePowerPlan -PlanGuidOrAlias ULTIMATE` execution on desktop Express defaults and added `-ExpectedName` lookup for GPU tools before `Test-WinForgeWingetPackageInstalled` in `src/ui/UI.Wizard.ps1` and `src/main.ps1`.
+- Fixed `WPFTweaksWindowsAI` `UndoScript` in `config/tweaks.json` to also clear `MicrosoftWindows.Client.CoreAI*` `EndOfLife` entries and re-enable `Recall` when disabled.
+
 ## [1.0.4] - 2026-12-29
 
 ### Added
@@ -98,13 +122,6 @@ All notable changes to WinForge follow [Semantic Versioning](https://semver.org/
 - Weekly scheduled Winget catalog check workflow (`.github/workflows/catalog-check.yml`), standalone `tools/audit.py --strict-keys`, `PSScriptAnalyzer` CI step, and build provenance attestation (`actions/attest-build-provenance`) in `release.yml`.
 - Auto-generated tweak reference table in [`docs/TWEAKS.md`](docs/TWEAKS.md).
 - Battery-aware guard skipping `WinForge_UltimatePerformance` on laptops in headless runs.
-
-[Unreleased]: https://github.com/Tetron12/WinForge/compare/v1.0.4...HEAD
-[1.0.4]: https://github.com/Tetron12/WinForge/compare/v1.0.3...v1.0.4
-[1.0.3]: https://github.com/Tetron12/WinForge/compare/v1.0.2...v1.0.3
-[1.0.2]: https://github.com/Tetron12/WinForge/compare/v1.0.1...v1.0.2
-[1.0.1]: https://github.com/Tetron12/WinForge/compare/v1.0.0...v1.0.1
-[1.0.0]: https://github.com/Tetron12/WinForge/releases/tag/v1.0.0
 - `Test mode` (`ChkDryRunGui`) automatically locks ON and grayed out when running without elevation; defaults OFF and interactive when elevated.
 
 ### Changed
@@ -128,3 +145,11 @@ All notable changes to WinForge follow [Semantic Versioning](https://semver.org/
 - Prevented `Set-WinForgeServiceStartMode -SkipIfDisabled` and `Get-WinForgeQueuedServiceModes` from re-enabling already-disabled services (e.g., `WerSvc`).
 - Sorted `Microsoft.DesktopAppInstaller` packages by version descending before re-registering in `Repair-WinForgeWinget`.
 - Fixed duplicate `Space` key toggle on `LstApps`, disabled toggle knob position, stray `MinHeight="380"` scrollbars, and GPU-composited bottom-sheet log drawer animation.
+
+[Unreleased]: https://github.com/Tetron12/WinForge/compare/v1.0.5...HEAD
+[1.0.5]: https://github.com/Tetron12/WinForge/compare/v1.0.4...v1.0.5
+[1.0.4]: https://github.com/Tetron12/WinForge/compare/v1.0.3...v1.0.4
+[1.0.3]: https://github.com/Tetron12/WinForge/compare/v1.0.2...v1.0.3
+[1.0.2]: https://github.com/Tetron12/WinForge/compare/v1.0.1...v1.0.2
+[1.0.1]: https://github.com/Tetron12/WinForge/compare/v1.0.0...v1.0.1
+[1.0.0]: https://github.com/Tetron12/WinForge/releases/tag/v1.0.0

@@ -136,12 +136,16 @@ def main() -> int:
     defined_fn_set = set(fns)
     undef_wf_calls = []
     empty_catches = []
+    stray_event_vars = []
     for path in ps1_files:
         txt = path.read_text(encoding="utf-8")
         rel = str(path.relative_to(root))
         for m in re.finditer(r"\bcatch\s*\{\s*\}", txt):
             ln = txt.count("\n", 0, m.start()) + 1
             empty_catches.append(f"{rel}:{ln}")
+        for m in re.finditer(r"\$e\.Handled\b", strip_ps_comments(txt)):
+            ln = strip_ps_comments(txt).count("\n", 0, m.start()) + 1
+            stray_event_vars.append(f"{rel}:{ln}")
         for m in re.finditer(r"\b((?:Get|Set|New|Remove|Clear|Invoke|Test|Start|Stop|Resolve|Convert(?:From|To)?|Enable|Disable|Repair|Restart|Send|Sync|Save|Restore|Update|Initialize|Close|Add|Show|Find|Format|Export|Import|Select)-WinForge[A-Za-z0-9]+)\b", txt):
             cname = m.group(1)
             if cname not in defined_fn_set:
@@ -243,7 +247,7 @@ def main() -> int:
         f"I18nCount={len(i18n_files)} I18nDrift={i18n_drift} "
         f"DefaultsConflicts={defaults_conflicts} "
         f"ProdDeadFnsCount={len(dead_fns_prod)} ProdUnusedKeysCount={len(unused_keys_prod)} "
-        f"EmptyCatches={empty_catches} UndefWfCalls={undef_wf_calls}"
+        f"EmptyCatches={empty_catches} UndefWfCalls={undef_wf_calls} StrayEventVars={stray_event_vars}"
     )
     if strict_keys and dead_fns_prod:
         print(f"ProdDeadFns(info)={dead_fns_prod}")
@@ -261,6 +265,7 @@ def main() -> int:
         or bool(defaults_conflicts)
         or bool(empty_catches)
         or bool(undef_wf_calls)
+        or bool(stray_event_vars)
         or (fail_unused and (bool(dead_fns_prod) or bool(unused_keys_prod)))
     )
     return 1 if failed else 0

@@ -276,7 +276,7 @@ function Show-WinForgeUI {
                 $cb = $sync.Controls[$chkKey]
                 if ($cb -and $cb.IsEnabled) {
                     $cb.IsChecked = -not [bool]$cb.IsChecked
-                    $e.Handled = $true
+                    $evtArgs.Handled = $true
                 }
             }.GetNewClosure())
         }
@@ -347,6 +347,7 @@ function Show-WinForgeUI {
                 if ($txt) { $txt.Text = Get-WinForgeText -Key "LblReviewCopied" }
                 if ($ico) { $ico.Text = [string][char]0xE73E; $ico.Foreground = $bc.ConvertFromString("#4ADE80") }
                 $btn.BorderBrush = $bc.ConvertFromString("#246348")
+                if ($sync["CopyAiResetTimer"]) { $sync["CopyAiResetTimer"].Stop() }
                 $resetTimer = New-Object System.Windows.Threading.DispatcherTimer
                 $resetTimer.Interval = [TimeSpan]::FromMilliseconds(1800)
                 $resetTimer.Add_Tick(({
@@ -361,6 +362,7 @@ function Show-WinForgeUI {
                         $sync.Controls["BtnReviewCopyAi"].BorderBrush = ([System.Windows.Media.BrushConverter]::new()).ConvertFromString("#262B35")
                     }
                 }).GetNewClosure())
+                $sync["CopyAiResetTimer"] = $resetTimer
                 $resetTimer.Start()
             } catch {
                 Write-WinForgeLog -Level "WARN" -Component "UI" -Message "Failed to copy AI review prompt: $($_.Exception.Message)"

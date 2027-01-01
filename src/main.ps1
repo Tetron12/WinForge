@@ -302,10 +302,18 @@ function Invoke-WinForgeHeadlessPlan {
         if (-not $Revert -and $extraWingetIds.Count -gt 0) {
             if (Resolve-WinForgeAutoWinget) {
                 foreach ($gPkg in $extraWingetIds) {
+                    $gNorm = Resolve-WinForgeWingetTarget -RawId $gPkg
+                    $gExpName = switch ($gNorm.PackageId) {
+                        "TechPowerUp.NVCleanstall"             { "NVCleanstall" }
+                        "TechPowerUp.GPU-Z"                    { "GPU-Z" }
+                        "Intel.IntelDriverAndSupportAssistant" { "Intel Driver & Support Assistant" }
+                        "Wagnardsoft.DisplayDriverUninstaller" { "Display Driver Uninstaller" }
+                        default                                { "" }
+                    }
                     $gCode = Invoke-WinForgeWingetInstallById -RawId $gPkg -Scope $WingetScope
                     if (-not (Test-WinForgeWingetSuccessCode -ExitCode ([int]$gCode))) {
                         $hadFailure = $true
-                    } elseif (-not (Test-WinForgeWingetPackageInstalled -RawId $gPkg)) {
+                    } elseif (-not (Test-WinForgeWingetPackageInstalled -RawId $gPkg -ExpectedName $gExpName)) {
                         Write-WinForgeLog -Level "ERROR" -Component "Apps" -Message "Installer exited ($gCode) but '$gPkg' was not detected after install."
                         $hadFailure = $true
                     }

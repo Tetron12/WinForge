@@ -731,8 +731,8 @@ function New-WinForgeUndoState {
                 foreach ($ad in @(Get-WinForgeTargetDnsAdapters)) {
                     $v4 = Get-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue
                     $v6 = Get-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -AddressFamily IPv6 -ErrorAction SilentlyContinue
-                    $v4Addrs = if ($v4 -and $v4.ServerAddresses) { @($v4.ServerAddresses) } else { @() }
-                    $v6Addrs = if ($v6 -and $v6.ServerAddresses) { @($v6.ServerAddresses) } else { @() }
+                    $v4Addrs = if ($v4 -and $v4.ServerAddresses) { @($v4.ServerAddresses | Where-Object { $_ } | ForEach-Object { [string]$_ }) } else { @() }
+                    $v6Addrs = if ($v6 -and $v6.ServerAddresses) { @($v6.ServerAddresses | Where-Object { $_ } | ForEach-Object { [string]$_ }) } else { @() }
                     $prevDns += [PSCustomObject]@{
                         InterfaceAlias = [string]$ad.Name
                         IPv4           = $v4Addrs
@@ -921,8 +921,8 @@ function Restore-WinForgeUndoState {
                 $anyDnsErr = $false
                 foreach ($ad in $prevList) {
                     $alias = [string]$ad.InterfaceAlias
-                    $v4Prev = @($ad.IPv4 | Where-Object { $_ })
-                    $v6Prev = @($ad.IPv6 | Where-Object { $_ })
+                    $v4Prev = @($ad.IPv4 | Where-Object { ($_ -is [string]) -and (-not [string]::IsNullOrWhiteSpace($_)) })
+                    $v6Prev = @($ad.IPv6 | Where-Object { ($_ -is [string]) -and (-not [string]::IsNullOrWhiteSpace($_)) })
                     try {
                         if ($ad.IsDhcp -or ($v4Prev.Count -eq 0 -and $v6Prev.Count -eq 0)) {
                             try {
@@ -936,24 +936,35 @@ function Restore-WinForgeUndoState {
                                 if ($rc4 -ne 0 -and $LASTEXITCODE -ne 0) { throw }
                             }
                         } else {
-                            $combined = @($v4Prev) + @($v6Prev)
-                            try {
-                                Set-DnsClientServerAddress -InterfaceAlias $alias -ServerAddresses $combined -ErrorAction Stop
-                            } catch {
-                                if ($v4Prev.Count -gt 0) {
-                                    try {
-                                        Set-DnsClientServerAddress -InterfaceAlias $alias -ServerAddresses $v4Prev -ErrorAction Stop
-                                    } catch {
-                                        $global:LASTEXITCODE = 0
-                                        $null = & netsh.exe interface ipv4 set dnsservers "name=$alias" static $v4Prev[0] primary 2>$null
-                                        if ($LASTEXITCODE -ne 0) { throw }
-                                        if ($v4Prev.Count -gt 1) {
-                                            $null = & netsh.exe interface ipv4 add dnsservers "name=$alias" $v4Prev[1] index=2 2>$null
-                                        }
+                            # Restore IPv4 and IPv6 separately so clearing one family never leaves stale DNS from the other
+                            if ($v4Prev.Count -gt 0) {
+                                try {
+                                    Set-DnsClientServerAddress -InterfaceAlias $alias -ServerAddresses $v4Prev -ErrorAction Stop
+                                } catch {
+                                    $global:LASTEXITCODE = 0
+                                    $null = & netsh.exe interface ipv4 set dnsservers "name=$alias" static $v4Prev[0] primary 2>$null
+                                    if ($LASTEXITCODE -ne 0) { throw }
+                                    if ($v4Prev.Count -gt 1) {
+                                        $null = & netsh.exe interface ipv4 add dnsservers "name=$alias" $v4Prev[1] index=2 2>$null
                                     }
-                                } else {
-                                    throw
                                 }
+                            } else {
+                                $global:LASTEXITCODE = 0
+                                $null = & netsh.exe interface ipv4 set dnsservers "name=$alias" source=dhcp 2>$null
+                            }
+                            if ($v6Prev.Count -gt 0) {
+                                try {
+                                    Set-DnsClientServerAddress -InterfaceAlias $alias -ServerAddresses $v6Prev -ErrorAction Stop
+                                } catch {
+                                    $global:LASTEXITCODE = 0
+                                    $null = & netsh.exe interface ipv6 set dnsservers "name=$alias" static $v6Prev[0] primary 2>$null
+                                    if ($v6Prev.Count -gt 1) {
+                                        $null = & netsh.exe interface ipv6 add dnsservers "name=$alias" $v6Prev[1] index=2 2>$null
+                                    }
+                                }
+                            } else {
+                                $global:LASTEXITCODE = 0
+                                $null = & netsh.exe interface ipv6 set dnsservers "name=$alias" source=dhcp 2>$null
                             }
                         }
                     } catch {
@@ -985,6 +996,7 @@ function Restore-WinForgeUndoState {
                             }
                         }
                     } catch {
+                        $failed++
                         Write-WinForgeLog -Level "WARN" -Component "Undo" -Message "Could not restore DoH entry for '$addr': $($_.Exception.Message)"
                     }
                 }
@@ -1023,6 +1035,7 @@ function Restore-WinForgeUndoState {
                 try {
                     Enable-ScheduledTask -TaskPath $tPath -TaskName ([string]$pt.TaskName) -ErrorAction Stop | Out-Null
                 } catch {
+                    $failed++
                     Write-WinForgeLog -Level "WARN" -Component "Undo" -Message "Could not re-enable scheduled task '$tPath$($pt.TaskName)': $($_.Exception.Message)"
                 }
             }
@@ -1053,12 +1066,14 @@ function Restore-WinForgeUndoState {
                 } elseif ($wgObj -and $wgObj.PSObject.Properties["network"] -and $wgObj.network) {
                     if ($prevDl -eq "__UNSET__") {
                         $wgObj.network.PSObject.Properties.Remove("downloader")
+                        if (@($wgObj.network.PSObject.Properties).Count -eq 0) { $wgObj.PSObject.Properties.Remove("network") }
                     } else {
                         $wgObj.network | Add-Member -MemberType NoteProperty -Name "downloader" -Value $prevDl -Force
                     }
                     [System.IO.File]::WriteAllText($wgSettings, ($wgObj | ConvertTo-Json -Depth 6), [System.Text.UTF8Encoding]::new($false))
                 }
             } catch {
+                $failed++
                 Write-WinForgeLog -Level "WARN" -Component "Undo" -Message "Could not restore Winget settings.json: $($_.Exception.Message)"
             }
         }
@@ -1068,7 +1083,7 @@ function Restore-WinForgeUndoState {
         if ($DryRun) {
             Write-WinForgeLog -Level "INFO" -Component "DryRun" -Message "[DRY-RUN] [Undo] Restore hibernation -> $([bool]$state.PreviousHibernation)"
         } elseif (Get-Command Set-WinForgeHibernationEnabled -ErrorAction SilentlyContinue) {
-            $null = Set-WinForgeHibernationEnabled -Enabled ([bool]$state.PreviousHibernation)
+            if (-not (Set-WinForgeHibernationEnabled -Enabled ([bool]$state.PreviousHibernation))) { $failed++ }
         }
     }
 
@@ -1142,7 +1157,18 @@ function Restore-WinForgeUndoState {
 
     if (-not $DryRun) {
         if (Get-Command Invoke-WinForgeAutoShellRefresh -ErrorAction SilentlyContinue) {
-            Invoke-WinForgeAutoShellRefresh
+            $snapTweaks = @()
+            if ($state.RegistrySnapshotPath -and (Test-Path -LiteralPath $state.RegistrySnapshotPath) -and $sync -and $sync.configs -and $sync.configs.tweaks) {
+                try {
+                    $snapMeta = [System.IO.File]::ReadAllText([string]$state.RegistrySnapshotPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+                    if ($snapMeta -and $snapMeta.PSObject.Properties["TweakIds"] -and $snapMeta.TweakIds) {
+                        $snapIdSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+                        foreach ($sidItem in @($snapMeta.TweakIds)) { if ($sidItem) { $null = $snapIdSet.Add([string]$sidItem) } }
+                        $snapTweaks = @($sync.configs.tweaks | Where-Object { $snapIdSet.Contains([string]$_.Id) })
+                    }
+                } catch { <# Fall back to setting broadcast only when snapshot metadata cannot be parsed #> $null = $_ }
+            }
+            Invoke-WinForgeAutoShellRefresh -Tweaks $snapTweaks -ForceExplorerRestart:($optRestored -gt 0)
         }
         Write-WinForgeLog -Level "OK" -Component "Undo" -Message "Full undo completed (registry: $regRestored restored / $regFailed failed, hosts: $hostsOk, dns: $dnsOk, power: $powerOk, services: $svcRestored, optional policies: $optRestored)."
     }

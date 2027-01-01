@@ -224,16 +224,17 @@ if (-not `$srcBytes -and `$launch.ScriptPath -and (Test-Path -LiteralPath `$laun
 }
 if (-not `$srcBytes) { throw 'WinForge elevation source payload not found.' }
 
-if (`$launch.ExpectedHash) {
-    `$sha = [System.Security.Cryptography.SHA256]::Create()
-    try {
-        `$actualHash = [BitConverter]::ToString(`$sha.ComputeHash(`$srcBytes)).Replace('-', '').ToLowerInvariant()
-    } finally {
-        `$sha.Dispose()
-    }
-    if (`$actualHash -ne `$launch.ExpectedHash) {
-        throw 'WinForge elevation aborted: payload SHA-256 mismatch (file changed before elevation).'
-    }
+if (-not `$launch.ExpectedHash) {
+    throw 'WinForge elevation aborted: missing expected payload SHA-256 hash.'
+}
+`$sha = [System.Security.Cryptography.SHA256]::Create()
+try {
+    `$actualHash = [BitConverter]::ToString(`$sha.ComputeHash(`$srcBytes)).Replace('-', '').ToLowerInvariant()
+} finally {
+    `$sha.Dispose()
+}
+if (`$actualHash -ne `$launch.ExpectedHash) {
+    throw 'WinForge elevation aborted: payload SHA-256 mismatch (file changed before elevation).'
 }
 
 `$runPath = `$launch.ScriptPath

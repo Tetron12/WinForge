@@ -41,8 +41,8 @@ function Remove-WinForgeAppxPackages {
     param(
         [Parameter(Mandatory = $true)]
         [string[]]$PackageIds,
-        [ref]$RemovedPackageIds = $null,
-        [ref]$FailedPackageIds = $null
+        [ref]$RemovedPackageIds,
+        [ref]$FailedPackageIds
     )
 
     if (-not $PackageIds -or $PackageIds.Count -eq 0) {

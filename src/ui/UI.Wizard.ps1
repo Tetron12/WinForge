@@ -208,11 +208,12 @@ function Set-WinForgeExpressRecommendedDefaults {
     if ($sync.TweakItems) {
         $ultTw = $sync.TweakItems | Where-Object { $_.Id -eq "WinForge_UltimatePerformance" } | Select-Object -First 1
         $ptTw  = $sync.TweakItems | Where-Object { $_.Id -eq "FC_DisablePowerThrottling" } | Select-Object -First 1
-        if ($hasBattery) {
-            if ($ultTw) { $ultTw.IsSelected = $false }
-            if ($ptTw)  { $ptTw.IsSelected = $false }
-        } elseif ($ultTw -and $ultTw.StateKey -ne "StatusApplied") {
-            $ultTw.IsSelected = $true
+        if ($ultTw) {
+            # Ultimate Performance is handled via SelectedPowerPlanGuid on desktop to avoid running Set-WinForgePowerPlan twice
+            $ultTw.IsSelected = $false
+        }
+        if ($hasBattery -and $ptTw) {
+            $ptTw.IsSelected = $false
         }
     }
     $pwrLabel = if ($hasBattery) { "Balanced(Laptop)" } else { "Ultimate(Desktop)" }
@@ -1134,7 +1135,14 @@ function Invoke-WinForgeQueuedSetup {
                         }
                         $code = Invoke-WinForgeWingetInstallById -RawId $pkg -Scope $WingetScope
                         if (Test-WinForgeWingetSuccessCode -ExitCode $code) {
-                            $gpuVerified = Test-WinForgeWingetPackageInstalled -RawId $pkg
+                            $expName = switch ($norm.PackageId) {
+                                "TechPowerUp.NVCleanstall"             { "NVCleanstall" }
+                                "TechPowerUp.GPU-Z"                    { "GPU-Z" }
+                                "Intel.IntelDriverAndSupportAssistant" { "Intel Driver & Support Assistant" }
+                                "Wagnardsoft.DisplayDriverUninstaller" { "Display Driver Uninstaller" }
+                                default                                { "" }
+                            }
+                            $gpuVerified = Test-WinForgeWingetPackageInstalled -RawId $pkg -ExpectedName $expName
                             if ($gpuVerified) {
                                 if ($code -eq -1978335189 -or $code -eq -1978335135) {
                                     $appsSkip++
